@@ -35,6 +35,8 @@ const COMPANY_RULES: Array<[Company, RegExp]> = [
 ];
 /** Asking for a documentary lets documentaries in; the word stays in the embedded text. */
 const DOCUMENTARY_RE = /\b(?:documentar(?:y|ies)|docs?)\b/i;
+/** Asking for lesser-known films swaps the popularity and novelty weights. */
+const LESSER_KNOWN_RE = /\b(?:lesser[- ]known|little[- ]known|hidden gems?|obscure|underrated|under the radar)\b/i;
 const MODIFIER_RE = /\b(lighter|darker|shorter|faster)\b/gi;
 const SEED_RE = /\b(?:like|similar to)\s+([^,.;!?]+)/i;
 /** Words that may start a new clause after a title. */
@@ -71,6 +73,7 @@ export async function parseRules(text: string, resolveTitle: ParseDeps['resolveT
   }
 
   if (DOCUMENTARY_RE.test(rest)) out.includeDocumentaries = true;
+  if (LESSER_KNOWN_RE.test(rest)) out.lesserKnown = true;
 
   const seed = rest.match(SEED_RE);
   if (seed) {

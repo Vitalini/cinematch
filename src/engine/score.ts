@@ -78,7 +78,7 @@ export function scoringContext(input: RecommendInput, weights: Weights, seed?: C
     moodId: request.moodId ?? null,
     target,
     moodVector,
-    weights: effectiveWeights(weights, tasteAlpha(weights, profile.ratedCount, profile.taste != null), hasMood),
+    weights: effectiveWeights(weights, tasteAlpha(weights, profile.ratedCount, profile.taste != null), hasMood, request.lesserKnown === true),
     notThisIds: profile.notThisIds,
     notThisPenalty: weights.notThisPenalty,
   };
@@ -97,6 +97,7 @@ function components(c: Candidate, ctx: ScoringContext): Components {
     taste: round6(taste),
     mood: round6(clamp01(mood)),
     quality: round6(c.qualityPct ?? 0),
+    popularity: round6(c.popPct ?? 0),
     novelty: round6(1 - (c.popPct ?? 1)),
   };
 }
@@ -112,7 +113,7 @@ export interface Scored {
 export function scoreCandidate(c: Candidate, ctx: ScoringContext): Scored {
   const comp = components(c, ctx);
   const w = ctx.weights;
-  const baseScore = round6(w.taste * comp.taste + w.mood * comp.mood + w.quality * comp.quality + w.novelty * comp.novelty);
+  const baseScore = round6(w.taste * comp.taste + w.mood * comp.mood + w.quality * comp.quality + w.popularity * comp.popularity + w.novelty * comp.novelty);
   const score = round6(baseScore - (ctx.notThisIds.has(c.id) ? ctx.notThisPenalty : 0));
   return { candidate: c, components: comp, baseScore, score };
 }

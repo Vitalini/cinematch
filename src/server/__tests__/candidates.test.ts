@@ -113,6 +113,8 @@ describe('free-text parser', () => {
   it('lets documentaries in only when the text asks for one', async () => {
     expect((await parse('a music documentary')).request.includeDocumentaries).toBe(true);
     expect((await parse('a music film')).request.includeDocumentaries).toBeUndefined();
+    expect((await parse('a lesser-known thriller')).request.lesserKnown).toBe(true);
+    expect((await parse('an underrated hidden gem')).request.lesserKnown).toBe(true);
   });
 
   it('keeps an unknown title in the text and embeds the rest', async () => {

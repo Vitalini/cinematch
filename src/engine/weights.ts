@@ -7,6 +7,9 @@ export interface Weights {
   taste: number;
   mood: number;
   quality: number;
+  /** Rewards well-known films (`pop_pct`). */
+  popularity: number;
+  /** Rewards lesser-known films (`1 - pop_pct`). A "lesser-known" request swaps it with `popularity`. */
   novelty: number;
   /** Subtracted from the score of a film marked "not this". */
   notThisPenalty: number;
@@ -24,10 +27,11 @@ export interface Weights {
 }
 
 export const DEFAULT_WEIGHTS: Weights = Object.freeze({
-  taste: 0.4,
+  taste: 0.35,
   mood: 0.35,
   quality: 0.15,
-  novelty: 0.1,
+  popularity: 0.1,
+  novelty: 0.05,
   notThisPenalty: 0.2,
   tasteHalfRatings: 3,
   mmrLambda: 0.7,
@@ -48,12 +52,21 @@ export function tasteAlpha(weights: Weights, ratedCount: number, hasTaste: boole
 
 /**
  * The component weights for one request. Taste is scaled by the cold-start share; mood is
- * dropped when the request has no mood, text or seed. The remaining weights are scaled up
- * proportionally so that all four sum to 1.
+ * dropped when the request has no mood, text or seed; a "lesser-known" request swaps the
+ * popularity and novelty weights. The remaining weights are scaled up proportionally so that
+ * all five sum to 1.
  */
-export function effectiveWeights(weights: Weights, alpha: number, hasMood: boolean): Components {
+export function effectiveWeights(weights: Weights, alpha: number, hasMood: boolean, lesserKnown = false): Components {
   const taste = weights.taste * alpha;
-  const rest = { mood: hasMood ? weights.mood : 0, quality: weights.quality, novelty: weights.novelty };
-  const scale = (1 - taste) / (rest.mood + rest.quality + rest.novelty);
-  return { taste, mood: rest.mood * scale, quality: rest.quality * scale, novelty: rest.novelty * scale };
+  const rest = {
+    mood: hasMood ? weights.mood : 0,
+    quality: weights.quality,
+    popularity: lesserKnown ? weights.novelty : weights.popularity,
+    novelty: lesserKnown ? weights.popularity : weights.novelty,
+  };
+  const total = rest.mood + rest.quality + rest.popularity + rest.novelty;
+  // A weight set with nothing but taste gives the rest nothing to scale; taste then takes it all.
+  if (total === 0) return { taste: 1, mood: 0, quality: 0, popularity: 0, novelty: 0 };
+  const scale = (1 - taste) / total;
+  return { taste, mood: rest.mood * scale, quality: rest.quality * scale, popularity: rest.popularity * scale, novelty: rest.novelty * scale };
 }

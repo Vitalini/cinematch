@@ -28,6 +28,8 @@ export interface RecommendRequest {
   seed?: { filmId: string; modifiers: SeedModifier[] };
   /** Number of picks, default 5. */
   k?: number;
+  /** Asks for lesser-known films: popularity and novelty swap their weights. */
+  lesserKnown?: boolean;
   /** Documentaries are left out unless the request asks for them (or the seed is one). */
   includeDocumentaries?: boolean;
 }
@@ -80,6 +82,7 @@ export interface Components {
   taste: number;
   mood: number;
   quality: number;
+  popularity: number;
   novelty: number;
 }
 

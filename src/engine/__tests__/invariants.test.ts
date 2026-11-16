@@ -36,6 +36,7 @@ const arbInput: fc.Arbitrary<RecommendInput> = fc
     ),
     k: fc.option(fc.integer({ min: 1, max: 10 }), { nil: undefined }),
     includeDocumentaries: fc.option(fc.boolean(), { nil: undefined }),
+    lesserKnown: fc.option(fc.boolean(), { nil: undefined }),
     taste: fc.option(vectorOf, { nil: null }),
     ratedCount: fc.integer({ min: 0, max: 60 }),
     excludeIds: idSet,
@@ -146,9 +147,9 @@ describe('engine invariants (fixture catalog)', () => {
 
   it('7: the weights sum to 1 for every rating count and every mood or text combination', () => {
     fc.assert(
-      fc.property(fc.integer({ min: 0, max: 10_000 }), fc.boolean(), fc.boolean(), (n, hasTaste, hasMood) => {
-        const w = effectiveWeights(DEFAULT_WEIGHTS, tasteAlpha(DEFAULT_WEIGHTS, n, hasTaste), hasMood);
-        expect(Math.abs(w.taste + w.mood + w.quality + w.novelty - 1)).toBeLessThanOrEqual(1e-9);
+      fc.property(fc.integer({ min: 0, max: 10_000 }), fc.boolean(), fc.boolean(), fc.boolean(), (n, hasTaste, hasMood, lesserKnown) => {
+        const w = effectiveWeights(DEFAULT_WEIGHTS, tasteAlpha(DEFAULT_WEIGHTS, n, hasTaste), hasMood, lesserKnown);
+        expect(Math.abs(w.taste + w.mood + w.quality + w.popularity + w.novelty - 1)).toBeLessThanOrEqual(1e-9);
         for (const v of Object.values(w)) expect(v).toBeGreaterThanOrEqual(0);
         if (!hasMood) expect(w.mood).toBe(0);
       }),
@@ -220,9 +221,9 @@ describe('engine scenarios', () => {
 
   it('leaves documentaries out unless the request asks for them', async () => {
     const doc = fixtureCandidates.find((c) => c.documentary)!;
-    const ask = (includeDocumentaries?: boolean) => recommend(input({ queryVector: doc.embedding, k: 3, includeDocumentaries }), { source });
-    expect((await ask()).items.map((it) => it.filmId)).not.toContain(doc.id);
-    expect((await ask(true)).items[0]!.filmId).toBe(doc.id);
+    const ask = async (includeDocumentaries?: boolean) => (await recommend(input({ queryVector: doc.embedding, includeDocumentaries, k: 20 }), { source })).items.map((it) => it.filmId);
+    expect(await ask()).not.toContain(doc.id);
+    expect(await ask(true)).toContain(doc.id);
   });
 
   it('keeps kids requests to G, PG or unrated family films', async () => {

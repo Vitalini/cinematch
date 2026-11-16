@@ -12,14 +12,15 @@ describe('weights', () => {
   it('scales taste with the cold start and rescales the rest to sum 1', () => {
     const at = (n: number) => effectiveWeights(DEFAULT_WEIGHTS, tasteAlpha(DEFAULT_WEIGHTS, n, true), true);
     expect(at(0).taste).toBe(0);
-    expect(at(0).mood).toBeCloseTo(0.583333, 6);
-    expect(at(0).quality).toBeCloseTo(0.25, 9);
-    expect(at(0).novelty).toBeCloseTo(0.166667, 6);
+    expect(at(0).mood).toBeCloseTo(0.35 / 0.65, 9);
+    expect(at(0).quality).toBeCloseTo(0.15 / 0.65, 9);
+    expect(at(0).popularity).toBeCloseTo(0.1 / 0.65, 9);
+    expect(at(0).novelty).toBeCloseTo(0.05 / 0.65, 9);
     // Half the taste weight at three ratings: taste matters from the first few likes on.
-    expect(at(3).taste).toBeCloseTo(0.2, 9);
-    expect(at(1).taste).toBeCloseTo(0.1, 9);
+    expect(at(3).taste).toBeCloseTo(0.175, 9);
+    expect(at(1).taste).toBeCloseTo(0.0875, 9);
     expect(at(3).mood / at(3).quality).toBeCloseTo(0.35 / 0.15, 9);
-    expect(at(30).taste).toBeCloseTo(0.4 * 30 / 33, 9);
+    expect(at(30).taste).toBeCloseTo(0.35 * 30 / 33, 9);
     expect(at(60).taste).toBeGreaterThan(at(30).taste);
     for (const n of [0, 1, 3, 30, 60]) expect(sum(at(n))).toBeCloseTo(1, 9);
   });
@@ -33,11 +34,24 @@ describe('weights', () => {
 
   it('drops the mood weight with no mood and no text', () => {
     const w = effectiveWeights(DEFAULT_WEIGHTS, 0, false);
-    expect(w).toEqual({ taste: 0, mood: 0, quality: 0.6, novelty: expect.closeTo(0.4, 9) });
+    expect(w).toEqual({ taste: 0, mood: 0, quality: expect.closeTo(0.5, 9), popularity: expect.closeTo(1 / 3, 9), novelty: expect.closeTo(1 / 6, 9) });
     const full = effectiveWeights(DEFAULT_WEIGHTS, 1, false);
-    expect(full.taste).toBeCloseTo(0.4, 9);
-    expect(full.quality).toBeCloseTo(0.36, 9);
+    expect(full.taste).toBeCloseTo(0.35, 9);
+    expect(full.quality).toBeCloseTo(0.325, 9);
     expect(sum(full)).toBeCloseTo(1, 9);
+  });
+
+  it('favours well-known films by default and swaps that for a lesser-known request', () => {
+    const plain = effectiveWeights(DEFAULT_WEIGHTS, 0, true);
+    const lesser = effectiveWeights(DEFAULT_WEIGHTS, 0, true, true);
+    expect(plain.popularity).toBeGreaterThan(plain.novelty);
+    expect(lesser.popularity).toBeCloseTo(plain.novelty, 9);
+    expect(lesser.novelty).toBeCloseTo(plain.popularity, 9);
+    const known = film({ popPct: 0.9, qualityPct: 0.7 });
+    const obscure = film({ popPct: 0.1, qualityPct: 0.7 });
+    const score = (c: Candidate, lesserKnown?: boolean) => scoreCandidate(c, scoringContext(input({ moodId: 'cozy', lesserKnown }), DEFAULT_WEIGHTS)).score;
+    expect(score(known)).toBeGreaterThan(score(obscure));
+    expect(score(obscure, true)).toBeGreaterThan(score(known, true));
   });
 
   it('gives taste no weight without a taste vector, whatever the rating count', () => {
