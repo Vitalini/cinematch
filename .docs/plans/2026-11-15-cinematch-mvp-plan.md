@@ -14,15 +14,14 @@ execution: code
 
 ## Goal Capsule
 
-- **Objective:** the owner opens the app on a phone in the morning, picks a mood, a time limit and the company (or types a request), and gets 5 films for tonight with a reason on each card. The app runs on a laptop with no API keys, no Docker and no hosted services.
+- **Objective:** a user opens the app on a phone, picks a mood, a time limit and the company (or types a request), and gets 5 films for tonight with a reason on each card. The app runs on a laptop with no API keys, no Docker and no hosted services.
 - **Means:** a key-free catalog built from Wikidata and English Wikipedia, local embeddings, zero-shot mood axes, and a pure TypeScript engine (vector retrieval, filters, weighted ranking, MMR) behind a separate HTTP API (KTD1, KTD3, KTD6).
 - **Authority hierarchy:** owner decisions (Key Decisions D1–D3 and the "Decisions" table in `.docs/plan.md`) > Product Contract (R-IDs) > Planning Contract (KTD-IDs) > unit Approach text. "Licence and source facts" binds every layer.
-- **Execution profile:** 7 stacked PRs built in one night by unattended sequential agents. Each PR has at most 3 units. PR N branches from PR N−1. Nothing merges into `main`.
-- **Stop conditions:**
-  - A unit's acceptance check fails twice in the same way: stop the stack at that unit and leave the branch as is.
+- **Build profile:** 7 stacked PRs, each with at most 3 units. PR N branches from PR N−1. Nothing merges into `main` before review.
+- **Build rules:**
   - A secret-scan or personal-data-scan finding stops the commit. It is never bypassed.
-  - No unit may wait for a human answer. When a brief is ambiguous, take the option this plan names as the default.
-- **Who finishes and ships:** agents commit, push and open draft PRs. The owner reviews and merges in the morning. Hosting and making the repository public are owner actions after tonight.
+  - Where a requirement leaves a choice open, the option this plan names as the default applies.
+- **Shipping:** each PR is opened as a draft and reviewed before it merges. Hosting and making the repository public come after the MVP.
 
 ---
 
@@ -34,7 +33,7 @@ CineMatch builds a local catalog of about 12,000 films from Wikidata (CC0) and E
 
 ### Problem Frame
 
-Genre filters and popularity lists do not answer "what fits tonight". The owner wants picks that combine taste, mood and hard constraints, with quality measured. `.docs/plan.md` settles the scenarios. This plan adapts the delivery to one unattended night with zero keys (D2, D3).
+Genre filters and popularity lists do not answer "what fits tonight". The owner wants picks that combine taste, mood and hard constraints, with quality measured. `.docs/plan.md` settles the scenarios. This plan builds them with zero keys and no hosted services (D2, D3).
 
 ### Requirements
 
@@ -64,7 +63,7 @@ Genre filters and popularity lists do not answer "what fits tonight". The owner 
 
 **Quality gates**
 - R17. Before any UI PR, the engine beats both baselines on golden-set Precision@5, and on MovieLens NDCG@10 when that optional step ran. This rule lives in "Evaluation harness".
-- R18. The release bar from `.docs/plan.md` is Precision@5 ≥ 0.6, NDCG@10 above both baselines, and 7 of 10 test evenings. Tonight it is reported, not enforced, because the golden labels are provisional. It becomes a hard gate after the owner's label review ("After tonight").
+- R18. The release bar from `.docs/plan.md` is Precision@5 ≥ 0.6, NDCG@10 above both baselines, and 7 of 10 test evenings. In the MVP it is reported, not enforced, because the golden labels are provisional. It becomes a hard gate after the owner's label review ("After the MVP").
 
 **Public repository**
 - R19. Every commit is fit to publish: no secrets, no personal data, no third-party data. This rule lives in "Public-repo hygiene".
@@ -74,8 +73,8 @@ Genre filters and popularity lists do not answer "what fits tonight". The owner 
 All are final and are not revisited here.
 
 - **D1 Data.** The backbone is Wikidata plus English Wikipedia: ids, title, year, runtime, genres, people and model text. TMDB is an optional, display-only enrichment (poster, rating badge, attribution) that runs only when `TMDB_API_TOKEN` is set. The quality signal never uses TMDB. Governs R1, R2, R3, R16.
-- **D2 Zero keys, zero infrastructure.** PGlite with pgvector through Drizzle, and no Docker. A zero-shot embedding tagger instead of an LLM. Runtime query embedding plus rules for free text. Template "why" lines. The LLM, and a Haiku batch tagger, sit behind flags with mocked tests and are not run tonight. Node 26 and npm only. Governs R1, R5, R10.
-- **D3 Delivery tonight.** At most 7 stacked PRs, each with ≤ 3 units. Unattended acceptance checks. One `npm run setup`. A committed fixture catalog for network-free tests. Provisional golden labels and one automated tuning pass. MovieLens is optional. Governs R1, R17, R18.
+- **D2 Zero keys, zero infrastructure.** PGlite with pgvector through Drizzle, and no Docker. A zero-shot embedding tagger instead of an LLM. Runtime query embedding plus rules for free text. Template "why" lines. The LLM, and a Haiku batch tagger, sit behind flags with mocked tests and are not run in the MVP. Node 26 and npm only. Governs R1, R5, R10.
+- **D3 MVP delivery.** At most 7 stacked PRs, each with ≤ 3 units. Scripted acceptance checks. One `npm run setup`. A committed fixture catalog for network-free tests. Provisional golden labels and one automated tuning pass. MovieLens is optional. Governs R1, R17, R18.
 - **Non-commercial, owner and friends only.** Governs R19.
 - **Mobile-first web PWA. The recommendation API is separate from the UI.** Governs R4, R11.
 - **Everything is in English: UI, data, moods, golden set, reasons.** Governs R3, R15.
@@ -83,7 +82,7 @@ All are final and are not revisited here.
 
 ### Scope Boundaries
 
-- Not built tonight: see "After tonight".
+- Not built in the MVP: see "After the MVP".
 - Deferred past MVP: translations (a `film_translation` table and a second dictionary), "where to watch", group picks, Letterboxd/IMDb import, collaborative filtering, series, magic-link sign-in, the Telegram bot, the Wikipedia pageviews signal.
 - Outside the product: scraping; ads, paid tiers or affiliate links.
 
@@ -181,7 +180,7 @@ flowchart TB
 
 `npm run setup [-- --limit <n>] [-- --target <n>] [-- --from <step>]` runs these steps in order: `model:fetch` → `ingest` → `text` → `embed` → `axes` → `derive`. Each step records its status and a cursor in `setup_step`, skips finished work by content hash, and prints the measured rate and the ETA after its first 200 items. `--limit 300` builds a fast sample. `npm run setup -- --status` prints one line per step.
 
-**Catalog size: 12,000 films.** The pool is films (P31 = film) with an English Wikipedia article, duration 60–300 min, and a release year from 1920 on. The 12,000 with the most sitelinks are kept, and ties are broken by QID. Before the full build, the PR2 agent runs `--limit 300`. If the projected total is over 55 min, it uses `--target 8000`.
+**Catalog size: 12,000 films.** The pool is films (P31 = film) with an English Wikipedia article, duration 60–300 min, and a release year from 1920 on. The 12,000 with the most sitelinks are kept, and ties are broken by QID. Before the full build, a `--limit 300` run measures the request rate. If the projected total is over 55 min, the build uses `--target 8000`.
 
 | Step | Work for 12,000 films | Expected wall time (UNVERIFIED, measured by `--limit 300`) |
 |---|---|---|
@@ -404,7 +403,7 @@ function recommend(input: RecommendInput, deps: { source: CandidateSource; weigh
 {"query_id":"q01","film_id":"Q0000000","label":"fit","provisional":true}
 ```
 
-- Labelling tonight (U10): `npm run golden:label -- --auto-pool` writes `data/golden/pool.jsonl` with the pooled top 10 of the engine and both baselines per query, shuffled, with the system names hidden. Each film shows title, year, runtime, genres, description and lead excerpt. The implementing agent labels each pair `fit` or `miss` with this rubric: it matches the mood, every constraint holds, and it is a reasonable choice for that evening. Every label has `provisional: true`. The owner reviews them after tonight.
+- Labelling (U10): `npm run golden:label -- --auto-pool` writes `data/golden/pool.jsonl` with the pooled top 10 of the engine and both baselines per query, shuffled, with the system names hidden. Each film shows title, year, runtime, genres, description and lead excerpt. Each pair is labelled `fit` or `miss` with this rubric: it matches the mood, every constraint holds, and it is a reasonable choice for that evening. Every label has `provisional: true`. The owner reviews them after the MVP.
 - Precision@5 = the mean over queries of (fit count in top 5) / 5. An unlabelled film counts as a miss. Judged coverage of the top-5 items must be ≥ 0.9. When it is lower, the gate fails with "label more", and one relabel pass is allowed.
 
 **Baselines (also run on the golden set).**
@@ -419,24 +418,24 @@ function recommend(input: RecommendInput, deps: { source: CandidateSource; weigh
 
 **Gates.**
 
-| Gate | Threshold | Tonight |
+| Gate | Threshold | MVP |
 |---|---|---|
 | Golden Precision@5, engine vs baselines | engine > both baselines | hard (`eval:gate`) |
 | Golden judged coverage | ≥ 0.9 | hard |
 | MovieLens NDCG@10, engine vs baselines | engine > both baselines | hard only when the step ran |
 | Golden Precision@5 absolute | ≥ 0.6 | reported; hard after the owner's label review |
 | Zero-shot axes vs fixture labels | ≥ 75% of values within ±1 | hard (U6) |
-| Owner's 50-film tag review | ≥ 85% accepted | after tonight |
-| LLM judge | used only when agreement ≥ 80% | after tonight |
-| Personal test | 7 of 10 evenings | after tonight |
+| Owner's 50-film tag review | ≥ 85% accepted | after the MVP |
+| LLM judge | used only when agreement ≥ 80% | after the MVP |
+| Personal test | 7 of 10 evenings | after the MVP |
 
-**Weight tuning tonight (one automated pass, U12).**
+**Weight tuning (one automated pass, U12).**
 - Grid: `w_t, w_m, w_q, w_n` in steps of 0.1 that sum to 1 (286 sets) × λ ∈ {0.6, 0.7, 0.8}.
 - Candidates are cached per golden query, so only `rank()` re-runs.
 - Objective: golden Precision@5, with "beats both baselines" as a constraint.
 - `weights.tuned.json` is written only when Precision@5 improves by ≥ 0.02 over the defaults. Otherwise the defaults stay.
 
-### LLM cost estimate (optional layer, not run tonight)
+### LLM cost estimate (optional layer, not run in the MVP)
 
 Prices from https://platform.claude.com/docs/en/about-claude/pricing and https://platform.claude.com/docs/en/models/overview, read 2026-11-15, all VERIFIED. Model: `claude-haiku-5-5`.
 
@@ -499,15 +498,15 @@ The repository will become public with its whole history. The rules hold from th
 
 ### Delivery: stacked PRs
 
-- Worktree: `git worktree add .worktrees/mvp -b mvp/01-foundation main`. Every agent works in `.worktrees/mvp`. PR N starts with `git switch -c mvp/0N-<name>` on top of PR N−1.
-- Each PR is pushed and opened as a draft with `gh pr create --draft --base <previous branch>` (PR1 uses `--base main`). The PR body states the PR's goal, its units and the output of its acceptance checks. If push or `gh` fails, the branch stays local and the next PR continues on top. The morning guide lists the branches.
+- Worktree: `git worktree add .worktrees/mvp -b mvp/01-foundation main`. The work happens in `.worktrees/mvp`. PR N starts with `git switch -c mvp/0N-<name>` on top of PR N−1.
+- Each PR is pushed and opened as a draft with `gh pr create --draft --base <previous branch>` (PR1 uses `--base main`). The PR body states the PR's goal, its units and the output of its acceptance checks. If push or `gh` fails, the branch stays local and the next PR continues on top. The manual test guide lists the branches.
 - Nothing is merged. The plan file is committed in PR1.
 - Parallelism: none. Every PR builds on the previous one, and all of them share `package.json`, `scripts/gate.sh` and one PGlite data dir (KTD2).
 
 ### Assumptions
 
 - About 12,000 Wikidata films meet the pool rules, with at least 85% of them having a usable English lead (`text_quality = full`). U3 and U4 measure this.
-- The 21–48 minute build estimate holds on the owner's laptop. `--limit 300` measures it first.
+- The 21–48 minute build estimate holds on a recent laptop. `--limit 300` measures it first.
 
 ---
 
@@ -726,7 +725,7 @@ Branch `mvp/06-feedback`, base `mvp/05-api-ui`. Waits on: PR5 branch.
 
 ### PR7: Optional layers
 
-Branch `mvp/07-optional-layers`, base `mvp/06-feedback`. Waits on: PR6 branch. Nothing in this PR runs against a live service tonight. All tests are mocked.
+Branch `mvp/07-optional-layers`, base `mvp/06-feedback`. Waits on: PR6 branch. Nothing in this PR runs against a live service. All tests are mocked.
 
 ### U19. Optional TMDB display enrichment
 
@@ -779,13 +778,13 @@ Logs are read with `grep -nE "✘|Error|expected" <log> | head -40`, not in full
 
 - Global: all 7 branches exist and stack in order; `npm run gate` and `npm run gate:full` print `PASS` on the tip branch; `git ls-files data .cache` prints nothing; no abandoned-attempt code is left in any diff.
 - Per unit: its Verification command gives the stated readback.
-- Tonight done: the morning test guide works as written on `mvp/07-optional-layers` with no keys set.
+- MVP done: the manual test guide works as written on `mvp/07-optional-layers` with no keys set.
 
 ---
 
-## Owner-needed items
+## Optional items
 
-Nothing is needed tonight. Every item below is optional or comes after tonight.
+The MVP needs none of these. Every item below is optional or comes after the MVP.
 
 | Item | Cost | Needed for |
 |---|---|---|
@@ -797,9 +796,9 @@ Nothing is needed tonight. Every item below is optional or comes after tonight.
 
 ---
 
-## After tonight
+## After the MVP
 
-Not built or run tonight:
+Not built or run in the MVP:
 - Production release: hosting, managed Postgres, an access code for friends, data sync.
 - The owner's review of the provisional golden labels, after which the Precision@5 ≥ 0.6 gate becomes hard.
 - The owner's 50-film review of the mood axes (≥ 85% accepted).
@@ -812,7 +811,7 @@ Not built or run tonight:
 ## Open risks
 
 - Zero-shot axes may be too coarse for some moods. Only the owner's 50-film review measures this.
-- The provisional golden labels come from the same agent session that built the engine, so they may favour it. The blind pooling reduces this but does not remove it.
+- The provisional golden labels come from one judge who also built the engine, so they may favour it. The blind pooling reduces this but does not remove it.
 - Wikipedia leads often describe production more than plot, which weakens mood signals for some films.
 - Wikidata coverage of MPA ratings is partial, so kids mode may be thin. It falls back to family genres.
 - Wikidata review scores (P444) are sparse and uneven, so quality leans on sitelinks and awards.
@@ -828,7 +827,7 @@ Not built or run tonight:
 
 ---
 
-## Morning test guide
+## Manual test guide
 
 Run from the tip branch:
 
