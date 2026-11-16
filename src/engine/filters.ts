@@ -5,7 +5,10 @@ export const KIDS_MAX_AGE = 8;
 /** The `shorter` modifier asks for at least this many minutes less than the seed. */
 export const SHORTER_BY_MIN = 10;
 
-/** The hard filters of a request. A seed adds itself to the exclusions and may tighten the runtime. */
+/**
+ * The hard filters of a request. Loved and liked films count as seen: they shape the taste
+ * vector but are never picked. A seed adds itself to the exclusions and may tighten the runtime.
+ */
 export function buildFilters(input: RecommendInput, seed?: Candidate | null): Filters {
   const { request, profile } = input;
   let maxRuntimeMin = request.maxRuntimeMin ?? null;
@@ -13,7 +16,7 @@ export function buildFilters(input: RecommendInput, seed?: Candidate | null): Fi
     const limit = seed.runtimeMin - SHORTER_BY_MIN;
     maxRuntimeMin = maxRuntimeMin == null ? limit : Math.min(maxRuntimeMin, limit);
   }
-  const excludeIds = new Set(profile.excludeIds);
+  const excludeIds = new Set([...profile.excludeIds, ...profile.likedIds]);
   if (request.seed) excludeIds.add(request.seed.filmId);
   return {
     maxRuntimeMin,

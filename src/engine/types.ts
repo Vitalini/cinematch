@@ -99,7 +99,7 @@ export interface RecommendResult {
 export interface Filters {
   maxRuntimeMin: number | null;
   kids: boolean;
-  /** Films that must not appear: the profile's exclusions plus the seed itself. */
+  /** Films that must not appear: the profile's exclusions, its liked films and the seed itself. */
   excludeIds: ReadonlySet<string>;
   /** True when the request has an axis target (a mood or a seed): the film needs a mood row. */
   requireMood: boolean;

@@ -72,9 +72,10 @@ function checkResult(r: RecommendResult, i: RecommendInput): void {
   const items = r.items.map((it) => byId.get(it.filmId)!);
   const k = i.request.k ?? 5;
 
-  // 1. Nothing excluded (seen, hidden, disliked), and never the seed itself.
+  // 1. Nothing excluded (seen, hidden, disliked), nothing loved or liked, and never the seed itself.
   for (const it of r.items) {
     expect(i.profile.excludeIds.has(it.filmId)).toBe(false);
+    expect(i.profile.likedIds.has(it.filmId)).toBe(false);
     expect(it.filmId).not.toBe(i.request.seed?.filmId);
   }
   // 2. Every filter holds.
@@ -184,7 +185,7 @@ describe('engine scenarios', () => {
 
   it('names the liked film behind a taste pick and echoes versions and the input hash', async () => {
     const liked = byTitle('Arrival');
-    const i = input({ k: 5 }, { taste: fixtureVector(liked), ratedCount: 30, likedIds: new Set([liked]), excludeIds: new Set([liked]) });
+    const i = input({ k: 5 }, { taste: fixtureVector(liked), ratedCount: 30, likedIds: new Set([liked]) });
     const r = await recommend(i, { source });
     expect(r.items.length).toBe(5);
     expect(r.items.some((it) => it.reasons.some((f) => f.kind === 'similar_to_liked' && f.filmIds.includes(liked)))).toBe(true);
@@ -192,6 +193,15 @@ describe('engine scenarios', () => {
     expect(r.inputHash).toMatch(/^[0-9a-f]{64}$/);
     expect((await recommend(i, { source })).inputHash).toBe(r.inputHash);
     expect((await recommend({ ...i, request: { ...i.request, k: 4 } }, { source })).inputHash).not.toBe(r.inputHash);
+  });
+
+  it('never picks a loved film, even when it is the best match', async () => {
+    const loved = byTitle('Arrival');
+    const free = await recommend(input({ queryVector: fixtureVector(loved), k: 3 }), { source });
+    expect(free.items[0]!.filmId).toBe(loved);
+    const r = await recommend(input({ queryVector: fixtureVector(loved), k: 3 }, { taste: fixtureVector(loved), ratedCount: 1, likedIds: new Set([loved]) }), { source });
+    expect(r.items.map((it) => it.filmId)).not.toContain(loved);
+    expect(r.items.length).toBe(3);
   });
 
   it('keeps kids requests to G, PG or unrated family films', async () => {
