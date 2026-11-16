@@ -14,7 +14,7 @@ API, the web app (onboarding, picks, reactions, lists and the About page) and th
 git clone <repository URL> cinematch && cd cinematch
 npm ci                 # dependencies and the git hooks
 npm run setup          # downloads the model and builds the catalog into data/ (resumable)
-npm run dev            # http://localhost:3100
+npm run dev            # http://localhost:4310
 ```
 
 `npm run setup -- --limit 300` builds a small sample first. Nothing else is needed: no key, no
@@ -110,14 +110,14 @@ copies 8 words in a row from its Wikipedia lead.
 
 ```bash
 npm run model:fetch    # once: the embedding model for free text, into .cache/models
-npm run dev            # http://localhost:3100 (PORT=<n> npm run dev for another port)
+npm run dev            # http://localhost:4310 (PORT=<n> npm run dev for another port)
 ```
 
 Or a production build: `npm run build`, then `npm run start` (same port rules). The server opens
 the catalog in `data/pglite` and loads the language model when it starts; free text works once the
 model is ready, mood buttons work at once. Stop the server before `npm run setup`, the evaluation
 or `npm run gate:full`: PGlite allows one process per data folder. On a phone on the same network,
-open `http://<laptop-ip>:3100`.
+open `http://<laptop-ip>:4310`.
 
 The first visit offers onboarding: mark at least ten films as love, not for me or not seen. Each
 pick card then takes a reaction: add to list, seen with a rating, not this (a score penalty) or
@@ -138,7 +138,7 @@ generated into `data/secret`). The UI talks to the API under `/api/v1`:
 | `GET /api/v1/health` | catalog size and language-model state |
 
 ```bash
-curl -s -X POST localhost:3100/api/v1/recommend -H 'content-type: application/json' \
+curl -s -X POST localhost:4310/api/v1/recommend -H 'content-type: application/json' \
   -d '{"moodId":"cozy","maxRuntimeMin":100,"company":"couple"}'
 ```
 

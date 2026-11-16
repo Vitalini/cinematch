@@ -674,7 +674,7 @@ Branch `mvp/05-api-ui`, base `mvp/04-evaluation`. Waits on: PR4 branch with `eva
 - **Files:** `src/app/api/v1/recommend/route.ts`, `src/app/api/v1/films/search/route.ts`, `src/app/api/v1/onboarding/route.ts`, `src/app/api/v1/health/route.ts`, `src/server/session.ts`, `src/server/recommend-service.ts`, `src/server/__tests__/api.test.ts`.
 - **Approach:** KTD6. Bodies are validated with zod. Every call writes `recommendation_log`. The embedder warms up at the first request.
 - **Test scenarios:** the first call sets a cookie; a tampered cookie gives a new profile; an invalid body gives 400; a text request returns 5 items.
-- **Verification:** with `npm run dev` running, `curl -s -X POST localhost:3000/api/v1/recommend -H 'content-type: application/json' -d '{"moodId":"cozy","company":"solo"}' | jq '.items | length'` prints 5.
+- **Verification:** with `npm run dev` running, `curl -s -X POST localhost:4310/api/v1/recommend -H 'content-type: application/json' -d '{"moodId":"cozy","company":"solo"}' | jq '.items | length'` prints 5.
 
 ### U15. Onboarding, tonight's picks, cards and e2e
 
@@ -831,7 +831,7 @@ npm ci                                # only if node_modules is missing
 npm run setup -- --status             # every step: done
 npm run gate                          # PASS
 npm run eval:gate                     # engine beats baselines; P@5 printed
-npm run dev                           # then open http://localhost:3000 on the phone (same Wi-Fi: http://<laptop-ip>:3000)
+npm run dev                           # then open http://localhost:4310 on the phone (same Wi-Fi: http://<laptop-ip>:4310)
 ```
 
 Stop `npm run dev` before running `setup`, `eval` or `gate:full` again (PGlite allows one process).
