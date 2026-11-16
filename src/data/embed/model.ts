@@ -42,18 +42,35 @@ async function loadEmbedder(allowRemote: boolean): Promise<Embedder> {
   env.cacheDir = MODEL_CACHE_DIR;
   env.allowRemoteModels = allowRemote;
   const extract = await pipeline('feature-extraction', EMBEDDING_MODEL_ID, { dtype: EMBEDDING_DTYPE });
+  const fit = (text: string) => fitTokens(text, (t) => extract.tokenizer.encode(t), (ids) => extract.tokenizer.decode(ids, { skip_special_tokens: true }));
   return {
     model: `${EMBEDDING_MODEL_ID}@${EMBEDDING_DTYPE}`,
     dim: EMBEDDING_DIM,
     async embed(texts) {
       // One text per call: q8 weights quantise activations per call, so a vector embedded next
       // to other texts would depend on them. Single calls also skip padding and run faster on CPU.
-      // BGE uses the [CLS] token as the sentence vector. The tokenizer truncates at 512 tokens.
+      // BGE uses the [CLS] token as the sentence vector.
       const out: Float32Array[] = [];
-      for (const text of texts) out.push((await extract(text, { pooling: 'cls', normalize: true })).data as Float32Array);
+      for (const text of texts) out.push((await extract(fit(text), { pooling: 'cls', normalize: true })).data as Float32Array);
       return out;
     },
   };
+}
+
+/**
+ * A text that fits the model's `MAX_TOKENS`, [CLS] and [SEP] included. The pipeline's own
+ * truncation cuts the closing [SEP], and without it every long text lands on nearly the same
+ * vector (cosine 0.97 between unrelated films). A longer text is cut to its first
+ * `MAX_TOKENS - 2` tokens and decoded, so the tokenizer adds [SEP] again.
+ */
+export function fitTokens(text: string, encode: (t: string) => number[], decode: (ids: number[]) => string): string {
+  let ids = encode(text);
+  let out = text;
+  for (let budget = MAX_TOKENS - 2; ids.length > MAX_TOKENS && budget > 0; budget -= 8) {
+    out = decode(ids.slice(1, 1 + budget));
+    ids = encode(out);
+  }
+  return out;
 }
 
 /** Downloads the weights into the cache once and checks that they produce unit vectors. */
