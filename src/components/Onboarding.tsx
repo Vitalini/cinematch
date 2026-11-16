@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useEffect, useId, useState, type CSSProperties } from 'react';
+import { useEffect, useId, useRef, useState, type CSSProperties } from 'react';
 import { genreLabel, t } from '../i18n/index.ts';
 import type { MarkKind } from '../server/api.ts';
 import type { FilmView } from '../server/films.ts';
@@ -28,6 +28,8 @@ export function Onboarding() {
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
   const [attempt, setAttempt] = useState(0);
+  /** The un-marks still being cleared on the server: saving waits for them, so a clear never lands after a later save. */
+  const clearing = useRef<Promise<void>>(Promise.resolve());
 
   useEffect(() => {
     const ctrl = new AbortController();
@@ -85,7 +87,7 @@ export function Onboarding() {
       else next[filmId] = kind;
       return next;
     });
-    if (unmark && filmId in stored) void clearStored(filmId);
+    if (unmark && filmId in stored) clearing.current = clearing.current.then(() => clearStored(filmId));
   };
   const add = (film: FilmView) => {
     if (!films.some((f) => f.id === film.id)) setLoad({ ...load, films: [film, ...films] });
@@ -94,6 +96,7 @@ export function Onboarding() {
     setSaving(true);
     setSaveError(null);
     try {
+      await clearing.current;
       const cleared = Object.keys(stored).filter((id) => !(id in marks));
       await api('/api/v1/onboarding', { method: 'POST', body: { marks: Object.entries(marks).map(([filmId, kind]) => ({ filmId, kind })), cleared } });
       router.push('/');
