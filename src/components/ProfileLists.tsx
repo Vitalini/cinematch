@@ -1,0 +1,237 @@
+'use client';
+
+import Link from 'next/link';
+import { useCallback, useEffect, useState, type CSSProperties, type ReactNode } from 'react';
+import { genreLabel, t } from '../i18n/index.ts';
+import { api, isAbort } from './api-client.ts';
+import { fetchLists, RATINGS, removeFromList, sendReaction, type ListEntry, type ListName, type Lists } from './feedback-client.ts';
+import { genreColor } from './genre-colors.ts';
+import { RatingPicker } from './RatingPicker.tsx';
+import { ResetProfile } from './ResetProfile.tsx';
+import { Toast, type ToastMessage } from './Toast.tsx';
+
+type Load = { status: 'loading' } | { status: 'error' } | { status: 'ready'; lists: Lists; marked: number };
+type Mode = 'watchlist' | 'history';
+
+let toastId = 0;
+
+const KIND_LABEL: Partial<Record<ListEntry['kind'], string>> = { love: t.lists.loved, dislike: t.lists.disliked, seen: t.lists.seen };
+const isEmpty = (l: Lists) => Object.values(l).every((x) => x.length === 0);
+/** The lists and the number of onboarding marks, which no list shows. */
+const loadAll = async (signal?: AbortSignal): Promise<Load> => {
+  const [lists, profile] = await Promise.all([fetchLists(signal), api<{ marked: number }>('/api/v1/profile', { signal })]);
+  return { status: 'ready', lists, marked: profile.marked };
+};
+
+/**
+ * The watchlist screen, or the history screen with the hidden and "not this" films and the
+ * profile reset. Every change is saved at once and shows a status line.
+ */
+export function ProfileLists({ mode }: { mode: Mode }) {
+  const [load, setLoad] = useState<Load>({ status: 'loading' });
+  const [attempt, setAttempt] = useState(0);
+  const [rating, setRating] = useState<string | null>(null);
+  const [busy, setBusy] = useState<string | null>(null);
+  const [toast, setToast] = useState<ToastMessage | null>(null);
+  const closeToast = useCallback(() => setToast(null), []);
+
+  useEffect(() => {
+    const ctrl = new AbortController();
+    loadAll(ctrl.signal)
+      .then(setLoad)
+      .catch((err) => !isAbort(err) && setLoad({ status: 'error' }));
+    return () => ctrl.abort();
+  }, [attempt]);
+
+  const reload = () => setAttempt((a) => a + 1);
+  const say = (text: string, tone?: 'error') => setToast({ id: ++toastId, text, tone });
+
+  /** Runs one change, then reloads the lists from the server. */
+  const change = async (filmId: string, action: () => Promise<unknown>, done: string) => {
+    setBusy(filmId);
+    try {
+      await action();
+      setRating(null);
+      say(done);
+      setLoad(await loadAll());
+    } catch {
+      say(t.lists.failed, 'error');
+    } finally {
+      setBusy(null);
+    }
+  };
+  const remove = (e: ListEntry, list: ListName) => change(e.film.id, () => removeFromList(e.film.id, list), t.lists.saved);
+  const rate = (e: ListEntry, value?: number) => change(e.film.id, () => sendReaction(e.film.id, 'seen', value != null ? { rating: value } : {}), t.lists.saved);
+
+  if (load.status === 'loading')
+    return (
+      <p className="note" role="status">
+        {t.lists.loading}
+      </p>
+    );
+  if (load.status === 'error')
+    return (
+      <div className="state state-error" role="alert">
+        <p>{t.lists.error}</p>
+        <button
+          type="button"
+          className="button button-ghost"
+          onClick={() => {
+            setLoad({ status: 'loading' });
+            reload();
+          }}
+        >
+          {t.tonight.retry}
+        </button>
+      </div>
+    );
+
+  const { lists } = load;
+  const noProfile = isEmpty(lists) && load.marked === 0;
+
+  return (
+    <div className="lists">
+      {noProfile ? (
+        <div className="state" data-testid="no-profile">
+          <p>{t.lists.noProfile}</p>
+          <div className="banner-actions">
+            <Link className="button" href="/onboarding">
+              {t.lists.noProfileAction}
+            </Link>
+            <Link className="button button-ghost" href="/">
+              {t.lists.toTonight}
+            </Link>
+          </div>
+        </div>
+      ) : mode === 'watchlist' ? (
+        <ListSection title={t.lists.watchlistTitle} count={lists.watchlist.length} empty={t.lists.watchlistEmpty} testId="watchlist" entries={lists.watchlist} hideTitle>
+          {(e) =>
+            rating === e.film.id ? (
+              <RatingPicker title={e.film.title} busy={busy === e.film.id} onRate={(n) => void rate(e, n)} onSkip={() => void rate(e)} onCancel={() => setRating(null)} />
+            ) : (
+              <div className="row-actions">
+                <button type="button" className="button button-ghost button-small" disabled={busy === e.film.id} onClick={() => setRating(e.film.id)}>
+                  {t.lists.markSeen}
+                </button>
+                <button type="button" className="button button-ghost button-small" disabled={busy === e.film.id} aria-label={t.lists.removeLabel(e.film.title)} onClick={() => void remove(e, 'watchlist')}>
+                  {t.lists.remove}
+                </button>
+              </div>
+            )
+          }
+        </ListSection>
+      ) : (
+        <>
+          <ListSection title={t.lists.historyTitle} count={lists.history.length} empty={t.lists.historyEmpty} testId="history" entries={lists.history} hideTitle>
+            {(e) => (
+              <div className="row-actions">
+                {KIND_LABEL[e.kind] && <span className={`badge badge-${e.kind}`}>{KIND_LABEL[e.kind]}</span>}
+                <label className="visually-hidden" htmlFor={`rating-${e.film.id}`}>
+                  {t.lists.ratingLabel(e.film.title)}
+                </label>
+                <select
+                  id={`rating-${e.film.id}`}
+                  className="select"
+                  value={e.rating ?? ''}
+                  disabled={busy === e.film.id}
+                  onChange={(ev) => void rate(e, ev.target.value ? Number(ev.target.value) : undefined)}
+                  data-testid="rating-select"
+                >
+                  <option value="">{t.lists.noRating}</option>
+                  {RATINGS.map((n) => (
+                    <option key={n} value={n}>
+                      {t.lists.rating(n)}
+                    </option>
+                  ))}
+                </select>
+                <button type="button" className="button button-ghost button-small" disabled={busy === e.film.id} aria-label={t.lists.removeLabel(e.film.title)} onClick={() => void remove(e, 'history')}>
+                  {t.lists.remove}
+                </button>
+              </div>
+            )}
+          </ListSection>
+          <ListSection title={t.lists.hiddenTitle} lead={t.lists.hiddenLead} count={lists.hidden.length} empty={t.lists.hiddenEmpty} testId="hidden" entries={lists.hidden}>
+            {(e) => (
+              <div className="row-actions">
+                <button type="button" className="button button-ghost button-small" disabled={busy === e.film.id} aria-label={t.lists.unhideLabel(e.film.title)} onClick={() => void remove(e, 'hidden')}>
+                  {t.lists.unhide}
+                </button>
+              </div>
+            )}
+          </ListSection>
+          {lists.not_this.length > 0 && (
+            <ListSection title={t.lists.notThisTitle} lead={t.lists.notThisLead} count={lists.not_this.length} empty="" testId="not-this" entries={lists.not_this}>
+              {(e) => (
+                <div className="row-actions">
+                  <button type="button" className="button button-ghost button-small" disabled={busy === e.film.id} aria-label={t.lists.showAgainLabel(e.film.title)} onClick={() => void remove(e, 'not_this')}>
+                    {t.lists.showAgain}
+                  </button>
+                </div>
+              )}
+            </ListSection>
+          )}
+        </>
+      )}
+      {mode === 'history' && <ResetProfile onReset={reload} />}
+      <Toast message={toast} onClose={closeToast} />
+    </div>
+  );
+}
+
+function ListSection({
+  title,
+  lead,
+  count,
+  empty,
+  entries,
+  testId,
+  hideTitle,
+  children: actions,
+}: {
+  title: string;
+  lead?: string;
+  count: number;
+  empty: string;
+  entries: readonly ListEntry[];
+  testId: string;
+  /** The page heading already names the list; the section title is for screen readers only. */
+  hideTitle?: boolean;
+  children(e: ListEntry): ReactNode;
+}) {
+  const headingId = `${testId}-title`;
+  return (
+    <section className="list-section" aria-labelledby={headingId} data-testid={testId}>
+      <div className="list-head">
+        <h2 className={hideTitle ? 'visually-hidden' : 'section-title'} id={headingId}>
+          {title}
+        </h2>
+        <p className="note">{t.lists.count(count)}</p>
+      </div>
+      {lead && <p className="help">{lead}</p>}
+      {entries.length === 0 ? (
+        <div className="state">
+          <p>{empty}</p>
+          {testId !== 'hidden' && (
+            <Link className="button button-ghost" href="/">
+              {t.lists.toTonight}
+            </Link>
+          )}
+        </div>
+      ) : (
+        <ul className="film-rows">
+          {entries.map((e) => (
+            <li key={e.film.id} className="film-row" style={{ '--genre': genreColor(e.film.primaryGenre) } as CSSProperties} data-testid="list-film">
+              <div>
+                <h3 className="film-row-title">{e.film.title}</h3>
+                <p className="film-row-meta">
+                  {[e.film.year, e.film.runtimeMin != null ? t.card.minutes(e.film.runtimeMin) : null, ...e.film.genres.slice(0, 2).map(genreLabel)].filter((x) => x != null).join(' · ')}
+                </p>
+              </div>
+              {actions(e)}
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+}

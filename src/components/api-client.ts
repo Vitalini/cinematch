@@ -20,7 +20,7 @@ const MESSAGES: Record<string, string> = {
 };
 
 /** Calls the CineMatch API and throws an `ApiError` with a dictionary message on failure. */
-export async function api<T>(path: string, init: { method?: 'GET' | 'POST'; body?: unknown; signal?: AbortSignal } = {}): Promise<T> {
+export async function api<T>(path: string, init: { method?: 'GET' | 'POST' | 'DELETE'; body?: unknown; signal?: AbortSignal } = {}): Promise<T> {
   let res: Response;
   try {
     res = await fetch(path, {
