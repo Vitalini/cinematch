@@ -33,7 +33,7 @@ export const DEFAULT_WEIGHTS: Weights = Object.freeze({
   popularity: 0.1,
   novelty: 0.05,
   notThisPenalty: 0.2,
-  tasteHalfRatings: 3,
+  tasteHalfRatings: 2,
   mmrLambda: 0.7,
   mmrPool: 50,
   candidatesPerHalf: 200,
@@ -42,7 +42,7 @@ export const DEFAULT_WEIGHTS: Weights = Object.freeze({
 });
 
 /**
- * Share of the taste vector: `n / (n + tasteHalfRatings)`. It is 0 with no profile, 0.5 at
+ * Share of the taste vector: `n / (n + tasteHalfRatings)`. It is 0 with no profile, 0.6 at
  * three ratings and approaches 1, so taste shifts the picks from the first few likes on.
  */
 export function tasteAlpha(weights: Weights, ratedCount: number, hasTaste: boolean): number {
