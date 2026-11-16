@@ -22,6 +22,8 @@ interface StepContext {
   overwriteHaiku: boolean;
   /** Lets the `ingest` step remove stored films outside its selection. */
   prune: boolean;
+  /** Makes the `axes` step tag only films without tags. */
+  untaggedOnly: boolean;
 }
 
 interface Step {
@@ -82,8 +84,8 @@ export const STEPS: Step[] = [
   {
     name: 'axes',
     data: true,
-    async run({ db, log, overwriteHaiku }) {
-      const r = await tagCatalog(db, await getEmbedder(), { log, overwriteHaiku });
+    async run({ db, log, overwriteHaiku, untaggedOnly }) {
+      const r = await tagCatalog(db, await getEmbedder(), { log, overwriteHaiku, untaggedOnly });
       return `${r.films} films tagged`;
     },
   },
@@ -131,6 +133,7 @@ async function main() {
       force: { type: 'boolean', default: false },
       'overwrite-haiku': { type: 'boolean', default: false },
       prune: { type: 'boolean', default: false },
+      'untagged-only': { type: 'boolean', default: false },
     },
   });
   const target = Number(values.limit ?? values.target ?? DEFAULT_TARGET);
@@ -156,7 +159,7 @@ async function main() {
         } else {
           const t0 = Date.now();
           try {
-            const summary = await step.run({ db, target, log: (l) => console.log(l), overwriteHaiku: values['overwrite-haiku'], prune: values.prune });
+            const summary = await step.run({ db, target, log: (l) => console.log(l), overwriteHaiku: values['overwrite-haiku'], prune: values.prune, untaggedOnly: values['untagged-only'] });
             console.log(`${step.name}: done in ${fmt((Date.now() - t0) / 1000)}, ${summary}`);
           } catch (err) {
             await writeStep(db, step.name, 'failed');

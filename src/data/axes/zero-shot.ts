@@ -137,11 +137,13 @@ const parseVector = (v: string | number[]) => (typeof v === 'string' ? Float32Ar
 /**
  * The `axes` setup step: tags every embedded film and stores its axes, moods and family flag.
  * Films tagged by Claude Haiku (`npm run tag:haiku`) keep those tags unless `overwriteHaiku` is set.
+ * With `untaggedOnly`, films that already have tags keep them and only new films are written:
+ * axes are catalog quintiles, so retagging after the catalog grows would move every film a little.
  */
 export async function tagCatalog(
   db: Db,
   embedder: Embedder,
-  opts: { log?: (l: string) => void; overwriteHaiku?: boolean } = {},
+  opts: { log?: (l: string) => void; overwriteHaiku?: boolean; untaggedOnly?: boolean } = {},
 ): Promise<{ films: number; keptHaiku: number; seconds: number }> {
   const log = opts.log ?? (() => {});
   const started = Date.now();
@@ -169,14 +171,14 @@ export async function tagCatalog(
     };
   });
   for (let i = 0; i < values.length; i += 1000) {
-    await db
-      .insert(filmMood)
-      .values(values.slice(i, i + 1000))
-      .onConflictDoUpdate({
-        target: filmMood.filmId,
-        set: excludedSet(filmMood, ['tone', 'pace', 'intensity', 'complexity', 'moods', 'familyOk', 'method', 'methodVersion', 'textHash', 'taggedAt']),
-        ...(opts.overwriteHaiku ? {} : { setWhere: sql`${filmMood.method} <> 'haiku'` }),
-      });
+    const insert = db.insert(filmMood).values(values.slice(i, i + 1000));
+    await (opts.untaggedOnly
+      ? insert.onConflictDoNothing({ target: filmMood.filmId })
+      : insert.onConflictDoUpdate({
+          target: filmMood.filmId,
+          set: excludedSet(filmMood, ['tone', 'pace', 'intensity', 'complexity', 'moods', 'familyOk', 'method', 'methodVersion', 'textHash', 'taggedAt']),
+          ...(opts.overwriteHaiku ? {} : { setWhere: sql`${filmMood.method} <> 'haiku'` }),
+        }));
   }
   const kept = await db.execute<{ n: number }>(sql`select count(*)::int as n from ${filmMood} where ${filmMood.method} = 'haiku'`);
   const keptHaiku = opts.overwriteHaiku ? 0 : (kept.rows[0]?.n ?? 0);
