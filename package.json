@@ -43,7 +43,8 @@
     "eval:gate": "tsx src/eval/gate.ts",
     "tmdb:enrich": "tsx src/data/tmdb/enrich.ts",
     "tmdb:purge": "tsx src/data/tmdb/purge.ts",
-    "llm:try": "tsx src/llm/try.ts"
+    "llm:try": "tsx src/llm/try.ts",
+    "tag:haiku": "tsx src/data/axes/haiku/batch.ts"
   },
   "devDependencies": {
     "@playwright/test": "^1.65.1",
