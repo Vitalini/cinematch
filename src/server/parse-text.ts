@@ -209,7 +209,7 @@ const AXIS_WORDS: Array<[RegExp, Partial<Axes>]> = [
   [/\b(?:simple|straightforward|predictable|easy to follow)\b/i, { complexity: LOW }],
 ];
 
-/** The axes named by the feel words of a text; a later word does not undo an earlier one on the same axis. */
+/** The axes named by the feel words of a text. When two rules set one axis, the rule listed first wins, whatever the word order. */
 export function wordAxes(text: string): Partial<Axes> | null {
   const out: Partial<Axes> = {};
   for (const [re, axes] of AXIS_WORDS) {
