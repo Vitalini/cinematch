@@ -32,10 +32,17 @@ export function axisMatch(a: Axes, b: Axes): number {
   return 1 - AXES.reduce((s, k) => s + Math.abs(a[k] - b[k]), 0) / 4;
 }
 
-/** Mood component against an axis target: axis match, mixed 0.6/0.4 with the mood fit when a mood is named. */
+/**
+ * Share of the axis match in the mood component of a named mood; the rest is the film's mood
+ * fit. Axes alone cannot tell a horror film from a war film (both dark and intense), so the
+ * fit, which measures what the film is about, carries half.
+ */
+export const MOOD_AXIS_SHARE = 0.5;
+
+/** Mood component against an axis target: axis match, mixed with the mood fit when a mood is named. */
 export function targetMatch(mood: NonNullable<Candidate['mood']>, target: Axes, moodId: MoodId | null): number {
   const match = axisMatch(mood.axes, target);
-  return moodId ? 0.6 * match + 0.4 * (mood.fits[moodId] ?? 0) : match;
+  return moodId ? MOOD_AXIS_SHARE * match + (1 - MOOD_AXIS_SHARE) * (mood.fits[moodId] ?? 0) : match;
 }
 
 /** The axis target of a request: the seed's axes shifted by its modifiers, else the mood's target. */

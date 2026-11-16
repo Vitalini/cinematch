@@ -65,10 +65,9 @@ describe('derive step', () => {
     expect(films.find((f) => f.id === 'Q3')!.popPct).toBe(1);
     expect(films.every((f) => f.quality != null)).toBe(true);
     const fits = await h.db.select({ id: filmMood.filmId, fits: filmMood.moodFits }).from(filmMood);
-    for (const f of fits) expect(Object.keys(f.fits!).sort()).toHaveLength(12);
-    // Q3 is tagged only "scary" and is the film least like the cozy centroid, yet its axes sit
-    // on the cozy point: the axis half alone gives it 0.5 * (1 - 0.25 / 4).
-    expect(fits.find((f) => f.id === 'Q3')!.fits!.cozy).toBe(0.47);
+    // One fit per mood with a centroid, for every film, including moods outside its stored top 3.
+    for (const f of fits) expect(Object.keys(f.fits!).sort()).toEqual(['cozy', 'scary']);
+    expect(fits.find((f) => f.id === 'Q3')!.fits).toEqual({ cozy: 0, scary: 1 });
   });
 });
 

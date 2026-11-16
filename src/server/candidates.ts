@@ -4,6 +4,7 @@ import type { CriticScore, MoodFit } from '../db/schema.ts';
 import { KIDS_MAX_AGE } from '../engine/filters.ts';
 import { createMemorySource } from '../engine/memory-source.ts';
 import { AXES, normalisePoint } from '../engine/moods.ts';
+import { MOOD_AXIS_SHARE } from '../engine/score.ts';
 import type { Axes, Candidate, CandidateQuery, CandidateSource, Filters, MoodId } from '../engine/types.ts';
 
 export type VectorBackend = 'pgvector' | 'memory';
@@ -91,7 +92,7 @@ function targetMatchSql(target: Axes, moodId: MoodId | null): SQL {
   const match = sql`(1 - (${dist}) / 4)`;
   if (!moodId) return match;
   const fit = sql`coalesce((m.mood_fits->>${moodId})::float8, (select (x->>'fit')::float8 from jsonb_array_elements(m.moods) x where x->>'id' = ${moodId}), 0)`;
-  return sql`(0.6 * ${match} + 0.4 * ${fit})`;
+  return sql`(${MOOD_AXIS_SHARE} * ${match} + ${1 - MOOD_AXIS_SHARE} * ${fit})`;
 }
 
 async function selectRows(db: Db, where: SQL): Promise<Candidate[]> {

@@ -50,18 +50,17 @@ export function deriveSignals(films: readonly SignalInput[]): Signals[] {
 
 const parseVector = (v: string) => JSON.parse(v) as number[];
 
-/** Writes `film_mood.mood_fits` from the stored vectors, axes and centroids. */
+/** Writes `film_mood.mood_fits` from the stored vectors and the mood centroids. */
 async function deriveMoodFits(db: Db): Promise<void> {
   const centroids = Object.fromEntries(
     (await db.execute<{ mood_id: MoodId; v: string }>(sql`select mood_id, embedding::text as v from ${moodCentroid}`)).rows.map((r) => [r.mood_id, parseVector(r.v)]),
   );
   const rows = (
-    await db.execute<{ id: string; v: string; tone: number; pace: number; intensity: number; complexity: number }>(sql`
-      select fm.film_id as id, e.embedding::text as v, fm.tone, fm.pace, fm.intensity, fm.complexity
-      from ${filmMood} fm join ${filmEmbedding} e on e.film_id = fm.film_id order by fm.film_id`)
+    await db.execute<{ id: string; v: string }>(sql`
+      select fm.film_id as id, e.embedding::text as v from ${filmMood} fm join ${filmEmbedding} e on e.film_id = fm.film_id order by fm.film_id`)
   ).rows;
   const fits = continuousFits(
-    rows.map((r) => ({ vector: parseVector(r.v), axes: { tone: r.tone, pace: r.pace, intensity: r.intensity, complexity: r.complexity } })),
+    rows.map((r) => ({ vector: parseVector(r.v) })),
     centroids,
   );
   for (let i = 0; i < rows.length; i += 2000) {

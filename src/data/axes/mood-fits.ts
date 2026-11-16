@@ -1,4 +1,4 @@
-import { AXES, MOODS, normaliseAxis, type AxisPoint } from '../../engine/moods.ts';
+import { MOODS } from '../../engine/moods.ts';
 import type { MoodId } from '../../engine/types.ts';
 import { dot } from '../../engine/vector.ts';
 import { percentiles } from './zero-shot.ts';
@@ -9,18 +9,16 @@ const round2 = (x: number) => Math.round(x * 100) / 100;
 
 /**
  * A continuous fit of every film to every mood, so a film just outside its stored top 3 still
- * ranks: `0.5 * pct(cos(e_film, centroid)) + 0.5 * (1 - axis distance / 4)`, rounded to 0.01.
- * A mood without a centroid uses the axis term alone. Reuses stored vectors and axes only.
+ * ranks: the catalog percentile of `cos(e_film, mood centroid)`, rounded to 0.01. It measures
+ * what a film is about; the engine adds the axis match itself. A mood without a centroid gets
+ * no entry. Reuses the stored vectors and centroids only.
  */
-export function continuousFits(films: ReadonlyArray<{ vector: ArrayLike<number>; axes: AxisPoint }>, centroids: Partial<Record<MoodId, ArrayLike<number>>>): MoodFits[] {
+export function continuousFits(films: ReadonlyArray<{ vector: ArrayLike<number> }>, centroids: Partial<Record<MoodId, ArrayLike<number>>>): MoodFits[] {
   const out = films.map(() => ({}) as MoodFits);
   for (const m of MOODS) {
     const centroid = centroids[m.id];
-    const pct = centroid ? percentiles(films.map((f) => dot(f.vector, centroid))) : null;
-    films.forEach((f, i) => {
-      const match = 1 - AXES.reduce((s, a) => s + Math.abs(normaliseAxis(f.axes[a]) - normaliseAxis(m.target[a])), 0) / 4;
-      out[i]![m.id] = round2(pct ? 0.5 * pct[i]! + 0.5 * match : match);
-    });
+    if (!centroid) continue;
+    percentiles(films.map((f) => dot(f.vector, centroid))).forEach((p, i) => (out[i]![m.id] = round2(p)));
   }
   return out;
 }

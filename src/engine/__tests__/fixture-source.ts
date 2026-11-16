@@ -55,7 +55,7 @@ export const fixtureCentroids: Partial<Record<MoodId, Float32Array>> = Object.fr
 
 /** Continuous mood fits, as the derive step writes them after the centroids. */
 const fits = continuousFits(
-  fixtureTags.map((t, i) => ({ vector: taggedCandidates[i]!.embedding, axes: t.axes })),
+  taggedCandidates.map((c) => ({ vector: c.embedding })),
   fixtureCentroids,
 );
 

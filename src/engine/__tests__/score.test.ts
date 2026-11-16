@@ -107,12 +107,12 @@ describe('scoring', () => {
     expect(marked.score).toBeCloseTo(plain.score - 0.2, 6);
   });
 
-  it('scores the mood as 0.6 axis match plus 0.4 fit', () => {
+  it('scores the mood as half axis match, half mood fit', () => {
     const c = fixtureCandidates.find((x) => x.id === byTitle('My Neighbor Totoro'))!;
     const s = scoreCandidate(c, scoringContext(input({ moodId: 'cozy' }), DEFAULT_WEIGHTS));
     const t = moodTarget('cozy');
     const match = 1 - (Math.abs(c.mood!.axes.tone - t.tone) + Math.abs(c.mood!.axes.pace - t.pace) + Math.abs(c.mood!.axes.intensity - t.intensity) + Math.abs(c.mood!.axes.complexity - t.complexity)) / 4;
-    expect(s.components.mood).toBeCloseTo(0.6 * match + 0.4 * (c.mood!.fits.cozy ?? 0), 6);
+    expect(s.components.mood).toBeCloseTo(0.5 * match + 0.5 * c.mood!.fits.cozy!, 6);
   });
 
   it('gives every film a mood fit for every mood, so near misses still rank', () => {
