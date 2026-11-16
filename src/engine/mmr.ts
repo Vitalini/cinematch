@@ -54,17 +54,21 @@ export function selectDiverse(scored: readonly Scored[], k: number, weights: Wei
 }
 
 /**
- * Films a bare mood request counts as fitting well: the best this many by the mood component
- * (ties at the cut included). Taste may order films inside this set but never brings one in.
+ * Films a bare mood request counts as fitting it well: the best this many by the score without
+ * the taste term (`fitScore`, the request alone), ties at the cut included. Taste orders the
+ * films inside this set; it never brings one in from outside.
  */
 export const MOOD_FIT_POOL = 30;
 
-/** The films of `scored` that fit the request well: the best `MOOD_FIT_POOL` by the mood component, with ties. */
-export function wellFitting(scored: readonly Scored[]): Scored[] {
-  const moods = scored.map((s) => s.components.mood).sort((a, b) => b - a);
-  const floor = moods[Math.min(MOOD_FIT_POOL, moods.length) - 1] ?? -Infinity;
-  return scored.filter((s) => s.components.mood >= floor);
+/** The films of `scored` that fit the request well: the best `size` by `fitScore`, with ties. */
+export function wellFitting(scored: readonly Scored[], size = MOOD_FIT_POOL): Scored[] {
+  const fits = scored.map((s) => s.fitScore).sort((a, b) => b - a);
+  const floor = fits[Math.min(size, fits.length) - 1] ?? -Infinity;
+  return scored.filter((s) => s.fitScore >= floor);
 }
+
+/** The well-fitting sets a bare mood request tries, the narrowest first and ending with all of `scored`. */
+export const moodFitSets = (scored: readonly Scored[]): Scored[][] => [wellFitting(scored), wellFitting(scored, 3 * MOOD_FIT_POOL), [...scored]];
 
 /** Liked films a profile needs before one pick is kept close to its taste. */
 export const TASTE_PICK_MIN_LIKED = 3;

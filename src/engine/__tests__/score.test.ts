@@ -20,11 +20,13 @@ describe('weights', () => {
     expect(at(0).quality).toBeCloseTo(0.15 / 0.65, 9);
     expect(at(0).popularity).toBeCloseTo(0.1 / 0.65, 9);
     expect(at(0).novelty).toBeCloseTo(0.05 / 0.65, 9);
-    // 60% of the taste weight at three ratings: taste matters from the first few likes on.
-    expect(at(3).taste).toBeCloseTo(0.35 * 0.6, 9);
-    expect(at(2).taste).toBeCloseTo(0.35 * 0.5, 9);
+    // 60% of the taste weight at three ratings: taste matters from the first few likes on. With a
+    // mood it orders the films that fit (`moodTaste`); with nothing else asked it leads (`taste`).
+    expect(at(3).taste).toBeCloseTo(0.1 * 0.6, 9);
+    expect(at(2).taste).toBeCloseTo(0.1 * 0.5, 9);
     expect(at(3).mood / at(3).quality).toBeCloseTo(0.35 / 0.15, 9);
-    expect(at(30).taste).toBeCloseTo(0.35 * 30 / 32, 9);
+    expect(at(30).taste).toBeCloseTo(0.1 * 30 / 32, 9);
+    expect(effectiveWeights(DEFAULT_WEIGHTS, tasteAlpha(DEFAULT_WEIGHTS, 3, true), false).taste).toBeCloseTo(0.35 * 0.6, 9);
     expect(at(60).taste).toBeGreaterThan(at(30).taste);
     for (const n of [0, 2, 3, 30, 60]) expect(sum(at(n))).toBeCloseTo(1, 9);
   });
@@ -136,6 +138,7 @@ describe('taste pick', () => {
     candidate: film({ id: `Q${id}`, embedding: unit(axis), primaryGenre: genre, seriesQid: null, franchiseQid: null }),
     components: { taste: 0.5, mood: 0.5, quality: 0.5, popularity: 0.5, novelty: 0.5 },
     baseScore: score,
+    fitScore: score,
     score,
   });
   const liked = [0, 1, 2].map((i) => film({ id: `Q10${i}`, embedding: unit(i) }));
@@ -158,8 +161,8 @@ describe('taste pick', () => {
     expect(ids(keepTastePick(sameGenre, [...sameGenre, capped], liked, DEFAULT_WEIGHTS, near))).toEqual(ids(sameGenre));
   });
 
-  it('forces no taste pick when the only film close to a liked one fits the mood poorly', () => {
-    const withMood = (s: Scored, mood: number): Scored => ({ ...s, components: { ...s.components, mood } });
+  it('forces no taste pick when the only film close to a liked one fits the request poorly', () => {
+    const withMood = (s: Scored, fit: number): Scored => ({ ...s, fitScore: fit });
     const fitting = Array.from({ length: MOOD_FIT_POOL }, (_, i) => withMood(scored(20 + i, 20 + i, 0.6), 0.9));
     const poor = withMood(close, 0.4);
     const pool = wellFitting([...fitting, poor]);

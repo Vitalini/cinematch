@@ -164,6 +164,8 @@ export interface Scored {
   components: Components;
   /** The weighted sum before the "not this" penalty, in [0, 1]. */
   baseScore: number;
+  /** The weighted sum without the taste term, rescaled to [0, 1]: how well the film fits the request alone. */
+  fitScore: number;
   score: number;
 }
 
@@ -172,5 +174,6 @@ export function scoreCandidate(c: Candidate, ctx: ScoringContext): Scored {
   const w = ctx.weights;
   const baseScore = round6(w.taste * comp.taste + w.mood * comp.mood + w.quality * comp.quality + w.popularity * comp.popularity + w.novelty * comp.novelty);
   const score = round6(baseScore - (ctx.notThisIds.has(c.id) ? ctx.notThisPenalty : 0));
-  return { candidate: c, components: comp, baseScore, score };
+  const fitScore = w.taste < 1 ? round6((baseScore - w.taste * comp.taste) / (1 - w.taste)) : 0;
+  return { candidate: c, components: comp, baseScore, fitScore, score };
 }
