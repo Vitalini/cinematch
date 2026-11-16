@@ -23,7 +23,7 @@ const K = 5;
 function understoodChips(u: Understood): string[] {
   const chips: string[] = [];
   if (u.seed) chips.push(t.understood.like(u.seed.title));
-  if (u.seed?.modifiers.length) chips.push(t.understood.modifiers(joinWords(u.seed.modifiers.map((m) => t.modifiers[m]!))));
+  if (u.seed?.modifiers.length) chips.push(joinWords(u.seed.modifiers.map((m) => t.modifiers[m]!)));
   if (u.moodId) chips.push(t.understood.mood(t.moods[u.moodId].label));
   if (u.axes) {
     const words = axisWords(u.axes, 4);
@@ -31,7 +31,7 @@ function understoodChips(u: Understood): string[] {
   }
   if (u.genres?.length) chips.push(t.understood.genres(joinWords(u.genres.map(genreLabel))));
   if (u.maxRuntimeMin != null) chips.push(t.understood.runtime(u.maxRuntimeMin));
-  chips.push(t.understood.company(t.company[u.company]));
+  chips.push(t.company[u.company]);
   if (u.includeDocumentaries) chips.push(t.understood.documentaries);
   if (u.lesserKnown) chips.push(t.understood.lesserKnown);
   return chips;
@@ -64,7 +64,9 @@ export function Tonight() {
       .catch(() => setMarked(null));
     // Asking for health also starts loading the language model on the server.
     api<{ model: string }>('/api/v1/health')
-      .then((h) => (modelReady.current = h.model === 'ready'))
+      .then((h) => {
+        modelReady.current = h.model === 'ready';
+      })
       .catch(() => {});
   }, []);
 

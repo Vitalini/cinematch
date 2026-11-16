@@ -48,7 +48,10 @@ export function Onboarding() {
     return (
       <div className="state state-error" role="alert">
         <p>{t.onboarding.error}</p>
-        <button type="button" className="button button-ghost" onClick={() => (setLoad({ status: 'loading' }), setAttempt((a) => a + 1))}>
+        <button type="button" className="button button-ghost" onClick={() => {
+            setLoad({ status: 'loading' });
+            setAttempt((a) => a + 1);
+          }}>
           {t.tonight.retry}
         </button>
       </div>

@@ -88,10 +88,8 @@ export const en = {
   understood: {
     mood: (label: string) => `Mood: ${label}`,
     runtime: (min: number) => `Up to ${min} min`,
-    company: (label: string) => label,
     genres: (labels: string) => `Genre: ${labels}`,
     like: (title: string) => `Like ${title}`,
-    modifiers: (words: string) => words,
     documentaries: 'Documentaries included',
     lesserKnown: 'Lesser-known films',
     axes: (words: string) => `Feel: ${words}`,
@@ -122,7 +120,6 @@ export const en = {
   card: {
     minutes: (min: number) => `${min} min`,
     unknownRuntime: 'Runtime unknown',
-    pick: (n: number) => `Pick ${n}`,
     why: 'Why this film',
     genres: 'Genres',
     fromWikipedia: 'From Wikipedia',

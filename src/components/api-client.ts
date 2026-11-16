@@ -9,6 +9,8 @@ export class ApiError extends Error {
   }
 }
 
+export const isAbort = (err: unknown) => err instanceof DOMException && err.name === 'AbortError';
+
 const MESSAGES: Record<string, string> = {
   model_unavailable: t.errors.model,
   invalid_json: t.errors.invalid,
@@ -28,7 +30,7 @@ export async function api<T>(path: string, init: { method?: 'GET' | 'POST'; body
       signal: init.signal,
     });
   } catch (err) {
-    if (err instanceof DOMException && err.name === 'AbortError') throw err;
+    if (isAbort(err)) throw err;
     throw new ApiError('network', t.errors.network);
   }
   const body = (await res.json().catch(() => null)) as { error?: { code?: string } } | null;
@@ -38,5 +40,3 @@ export async function api<T>(path: string, init: { method?: 'GET' | 'POST'; body
   }
   return body as T;
 }
-
-export const isAbort = (err: unknown) => err instanceof DOMException && err.name === 'AbortError';
