@@ -1,0 +1,43 @@
+/**
+ * Builds a complete fixture catalog in one folder: films, text and embeddings from the committed
+ * fixture, zero-shot tags from the committed prompt vectors (no model) and the derived signals.
+ * The e2e server runs on it.
+ *
+ *   npx tsx src/db/fixture-catalog.ts --dir data/pglite-e2e
+ */
+import { isMain, runCli } from '../cli.ts';
+import { promptSet, tagFilms } from '../data/axes/zero-shot.ts';
+import { derive } from '../data/derive.ts';
+import { openDb, urlFromArgs, type Db } from './client.ts';
+import { decodeVector, loadFixture, readFixture, readFixtureEmbeddings } from './load-fixture.ts';
+import { filmMood } from './schema.ts';
+
+export async function loadFixtureCatalog(db: Db): Promise<number> {
+  const films = readFixture();
+  const embeddings = readFixtureEmbeddings();
+  if (!embeddings) throw new Error('fixtures/catalog/embeddings.json is missing: run npm run fixture:embed');
+  await loadFixture(db, films);
+  const tags = tagFilms(
+    films.map((f) => ({ id: f.id, vector: decodeVector(embeddings.films[f.id]!.vector), buckets: f.genre_buckets, mpaRating: f.mpa_rating })),
+    promptSet(new Map(Object.entries(embeddings.prompts).map(([t, v]) => [t, decodeVector(v)]))),
+  );
+  await db
+    .insert(filmMood)
+    .values(tags.map((t) => ({ filmId: t.film_id, ...t.axes, moods: t.moods, familyOk: t.family_ok, method: t.method, methodVersion: t.method_version })))
+    .onConflictDoNothing();
+  await derive(db);
+  return films.length;
+}
+
+if (isMain(import.meta.url)) {
+  runCli(async () => {
+    const url = urlFromArgs(process.argv);
+    if (!url) throw new Error('usage: fixture-catalog --dir <folder>');
+    const { db, close } = await openDb(url);
+    try {
+      console.log(`fixture catalog: ${await loadFixtureCatalog(db)} films`);
+    } finally {
+      await close();
+    }
+  });
+}

@@ -1,0 +1,123 @@
+import { inArray, sql } from 'drizzle-orm';
+import { z } from 'zod';
+import { film, reaction } from '../db/schema.ts';
+import { filmViews, onboardingFilms, searchFilms } from './films.ts';
+import { loadProfile } from './profile.ts';
+import { recommendBody, recommendForProfile } from './recommend-service.ts';
+import { getRuntime, type Runtime } from './runtime.ts';
+import { resolveSession, type Session } from './session.ts';
+
+/** Marks the onboarding screen offers. */
+export const MARK_KINDS = ['love', 'dislike', 'not_seen'] as const;
+export type MarkKind = (typeof MARK_KINDS)[number];
+/** Marks a profile needs before onboarding counts as done. */
+export const ONBOARDING_MIN_MARKS = 10;
+
+export type ErrorCode = 'invalid_json' | 'invalid_request' | 'unknown_film' | 'model_unavailable' | 'server_error';
+
+function json(body: unknown, status = 200, session?: Session): Response {
+  const headers = new Headers({ 'content-type': 'application/json', 'cache-control': 'no-store' });
+  if (session?.setCookie) headers.set('set-cookie', session.setCookie);
+  return new Response(JSON.stringify(body), { status, headers });
+}
+
+const fail = (status: number, code: ErrorCode, message: string, session?: Session, issues?: unknown) => json({ error: { code, message, ...(issues ? { issues } : {}) } }, status, session);
+
+async function readBody<T>(req: Request, schema: z.ZodType<T>): Promise<{ ok: true; value: T } | { ok: false; res: Response }> {
+  let raw: unknown;
+  try {
+    raw = await req.json();
+  } catch {
+    return { ok: false, res: fail(400, 'invalid_json', 'The body is not valid JSON.') };
+  }
+  const parsed = schema.safeParse(raw);
+  if (!parsed.success) return { ok: false, res: fail(400, 'invalid_request', 'The body does not match the schema.', undefined, parsed.error.issues.map((i) => ({ path: i.path.join('.'), message: i.message }))) };
+  return { ok: true, value: parsed.data };
+}
+
+/** The latest onboarding mark per film of a profile. */
+async function marksOf(rt: Runtime, profileId: string): Promise<Array<{ filmId: string; kind: MarkKind }>> {
+  const res = await rt.db.execute<{ film_id: string; kind: string }>(sql`
+    select distinct on (film_id) film_id, kind from reaction
+    where profile_id = ${profileId}
+    order by film_id, created_at desc, id desc`);
+  return res.rows.flatMap((r) => ((MARK_KINDS as readonly string[]).includes(r.kind) ? [{ filmId: r.film_id, kind: r.kind as MarkKind }] : []));
+}
+
+async function profileSummary(rt: Runtime, profileId: string) {
+  const [marks, profile] = await Promise.all([marksOf(rt, profileId), loadProfile(rt.db, profileId)]);
+  return { marked: marks.length, liked: profile.likedIds.size, minMarks: ONBOARDING_MIN_MARKS };
+}
+
+/** `GET /api/v1/health`: catalog size and model state. Starts loading the model when it is idle. */
+export async function handleHealth(rt: Runtime): Promise<Response> {
+  if (rt.modelState() === 'idle') rt.embedder().catch(() => {});
+  const res = await rt.db.execute<{ n: number }>(sql`select count(*)::int as n from film`);
+  return json({ ok: true, films: res.rows[0]?.n ?? 0, catalogVersion: rt.catalogVersion, model: rt.modelState() });
+}
+
+/** `POST /api/v1/recommend`: five picks with reasons for the device profile. */
+export async function handleRecommend(rt: Runtime, req: Request): Promise<Response> {
+  const body = await readBody(req, recommendBody);
+  if (!body.ok) return body.res;
+  const session = await resolveSession(rt.db, req, rt.cookieSecret);
+  if (body.value.text) {
+    try {
+      await rt.embedder();
+    } catch (err) {
+      return fail(503, 'model_unavailable', err instanceof Error ? err.message : 'The language model is not available.', session);
+    }
+  }
+  return json(await recommendForProfile(rt, session.profileId, body.value), 200, session);
+}
+
+/** `GET /api/v1/films/search?q=`: up to eight films by title. */
+export async function handleSearch(rt: Runtime, req: Request): Promise<Response> {
+  const q = (new URL(req.url).searchParams.get('q') ?? '').trim().slice(0, 100);
+  return json({ films: q.length < 2 ? [] : await searchFilms(rt.db, q) });
+}
+
+/** `GET /api/v1/onboarding`: films to mark, with the profile's marks so far. */
+export async function handleOnboardingGet(rt: Runtime, req: Request): Promise<Response> {
+  const session = await resolveSession(rt.db, req, rt.cookieSecret);
+  const [films, marks] = await Promise.all([onboardingFilms(rt.db), marksOf(rt, session.profileId)]);
+  const shown = new Set(films.map((f) => f.id));
+  const extra = await filmViews(rt.db, marks.map((m) => m.filmId).filter((id) => !shown.has(id)));
+  return json({ films: [...films, ...extra], marks, minMarks: ONBOARDING_MIN_MARKS }, 200, session);
+}
+
+const onboardingBody = z
+  .object({ marks: z.array(z.object({ filmId: z.string().regex(/^Q\d+$/), kind: z.enum(MARK_KINDS) }).strict()).min(1).max(100) })
+  .strict();
+
+/** `POST /api/v1/onboarding`: stores marks; the latest mark per film wins. */
+export async function handleOnboardingPost(rt: Runtime, req: Request): Promise<Response> {
+  const body = await readBody(req, onboardingBody);
+  if (!body.ok) return body.res;
+  const session = await resolveSession(rt.db, req, rt.cookieSecret);
+  const ids = [...new Set(body.value.marks.map((m) => m.filmId))];
+  const known = await rt.db.select({ id: film.id }).from(film).where(inArray(film.id, ids));
+  const missing = ids.filter((id) => !known.some((k) => k.id === id));
+  if (missing.length) return fail(400, 'unknown_film', `Unknown film: ${missing.join(', ')}`, session);
+  await rt.db.insert(reaction).values(body.value.marks.map((m) => ({ profileId: session.profileId, filmId: m.filmId, kind: m.kind })));
+  return json(await profileSummary(rt, session.profileId), 200, session);
+}
+
+/** `GET /api/v1/profile`: how many films the device profile has marked. */
+export async function handleProfile(rt: Runtime, req: Request): Promise<Response> {
+  const session = await resolveSession(rt.db, req, rt.cookieSecret);
+  return json(await profileSummary(rt, session.profileId), 200, session);
+}
+
+/** Wraps a handler for a Next.js route: the process runtime, and a JSON 500 on any failure. */
+export function route(handler: (rt: Runtime, req: Request) => Promise<Response>): (req: Request) => Promise<Response> {
+  return async (req) => {
+    try {
+      return await handler(await getRuntime(), req);
+    } catch (err) {
+      console.error('[cinematch]', err);
+      return fail(500, 'server_error', 'The server could not answer this request.');
+    }
+  };
+}
+
