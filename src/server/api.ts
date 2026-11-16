@@ -90,11 +90,12 @@ export async function handleOnboardingGet(rt: Runtime, req: Request): Promise<Re
 
 const onboardingBody = z
   .object({
-    marks: z.array(z.object({ filmId: z.string().regex(/^Q\d+$/), kind: z.enum(MARK_KINDS) }).strict()).min(1).max(100),
-    /** Films the user un-marked: their onboarding marks are deleted. */
+    marks: z.array(z.object({ filmId: z.string().regex(/^Q\d+$/), kind: z.enum(MARK_KINDS) }).strict()).max(100),
+    /** Films the user un-marked: their onboarding marks are deleted. An un-mark is sent alone, at once. */
     cleared: z.array(z.string().regex(/^Q\d+$/)).max(100).default([]),
   })
-  .strict();
+  .strict()
+  .refine((b) => b.marks.length + b.cleared.length > 0, { message: 'expected a mark or a cleared film' });
 
 /** `POST /api/v1/onboarding`: stores marks and clears un-marked films; the latest mark per film wins. */
 export async function handleOnboardingPost(rt: Runtime, req: Request): Promise<Response> {
@@ -110,7 +111,7 @@ export async function handleOnboardingPost(rt: Runtime, req: Request): Promise<R
   if (cleared.length) {
     await rt.db.delete(reaction).where(and(eq(reaction.profileId, session.profileId), inArray(reaction.filmId, cleared), inArray(reaction.kind, [...MARK_KINDS])));
   }
-  await rt.db.insert(reaction).values(body.value.marks.map((m) => ({ profileId: session.profileId, filmId: m.filmId, kind: m.kind })));
+  if (body.value.marks.length) await rt.db.insert(reaction).values(body.value.marks.map((m) => ({ profileId: session.profileId, filmId: m.filmId, kind: m.kind })));
   await rebuildTaste(rt.db, session.profileId);
   return json(await profileSummary(rt, session.profileId), 200, session);
 }
