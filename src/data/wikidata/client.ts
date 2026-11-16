@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
 import { jsonFileCache, realSleep } from '../http-cache.ts';
+import { fromRoot } from '../../paths.ts';
 
 export const WDQS_ENDPOINT = 'https://query.wikidata.org/sparql';
 const ENTITY_PREFIX = 'http://www.wikidata.org/entity/';
@@ -31,7 +31,7 @@ export interface WikidataClient {
 
 /** `CineMatch/<version> (<repository URL>) node/<version>`, per the Wikimedia User-Agent policy. */
 export function defaultUserAgent(): string {
-  const pkg = JSON.parse(readFileSync(resolve(import.meta.dirname, '..', '..', '..', 'package.json'), 'utf8')) as {
+  const pkg = JSON.parse(readFileSync(fromRoot('package.json'), 'utf8')) as {
     version: string;
     repository: { url: string };
   };

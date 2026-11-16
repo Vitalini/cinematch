@@ -1,14 +1,14 @@
 import { existsSync, readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
 import { z } from 'zod';
 import { isMain, runCli } from '../cli.ts';
 import { minAgeFor } from '../data/film-facts.ts';
 import { modelText, textHash, wordCount } from '../data/wikipedia/text.ts';
 import { openDb, urlFromArgs, type Db } from './client.ts';
 import { film, filmEmbedding, filmText, person } from './schema.ts';
+import { fromRoot } from '../paths.ts';
 
-export const FIXTURE_PATH = resolve(import.meta.dirname, '..', '..', 'fixtures', 'catalog', 'films.jsonl');
-export const FIXTURE_EMBEDDINGS_PATH = resolve(import.meta.dirname, '..', '..', 'fixtures', 'catalog', 'embeddings.json');
+export const FIXTURE_PATH = fromRoot('fixtures', 'catalog', 'films.jsonl');
+export const FIXTURE_EMBEDDINGS_PATH = fromRoot('fixtures', 'catalog', 'embeddings.json');
 export const FIXTURE_DIR = 'data/pglite-fixture';
 export const FIXTURE_CATALOG_VERSION = 'fixture-1';
 

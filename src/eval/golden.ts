@@ -3,8 +3,9 @@ import { resolve } from 'node:path';
 import { z } from 'zod';
 import { MOODS } from '../engine/moods.ts';
 import type { MoodId } from '../engine/types.ts';
+import { fromRoot } from '../paths.ts';
 
-export const GOLDEN_DIR = resolve(import.meta.dirname, '..', '..', 'eval', 'golden');
+export const GOLDEN_DIR = fromRoot('eval', 'golden');
 export const QUERIES_FILE = 'queries.jsonl';
 export const LABELS_FILE = 'labels.jsonl';
 /** Share of judged films in the top 5 that every system needs before its Precision@5 counts. */

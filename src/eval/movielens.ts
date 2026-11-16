@@ -19,9 +19,10 @@ import { buildProfile, type Reaction } from '../server/profile.ts';
 import { mostPopular } from './baselines.ts';
 import { bootstrap, ndcgAtK, recallAtK, shuffled } from './metrics.ts';
 import { loadEvalCatalog, writeReport } from './run.ts';
+import { fromRoot } from '../paths.ts';
 
 export const MOVIELENS_URL = 'https://files.grouplens.org/datasets/movielens/ml-latest-small.zip';
-export const MOVIELENS_DIR = resolve(import.meta.dirname, '..', '..', 'data', 'movielens');
+export const MOVIELENS_DIR = fromRoot('data', 'movielens');
 /** The whole run, download included, must finish within this budget. */
 export const BUDGET_MS = 5 * 60_000;
 /** MovieLens stars (0.5-5) at or above this count as a like. */
