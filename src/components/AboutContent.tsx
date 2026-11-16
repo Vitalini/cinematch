@@ -73,7 +73,9 @@ export function AboutContent({ showTmdb }: { showTmdb: boolean }) {
         </div>
       </section>
       <p>
-        <Link href="/">{a.back}</Link>
+        <Link className="tap-link" href="/">
+          {a.back}
+        </Link>
       </p>
     </div>
   );

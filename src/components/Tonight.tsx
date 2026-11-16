@@ -120,7 +120,9 @@ export function Tonight() {
         )}
         {summary != null && summary.tasteFilms > 0 && (
           <p className="taste-note">
-            {t.tonight.tasteNote(summary.tasteFilms)} <Link href="/onboarding">{t.tonight.tasteEdit}</Link>
+            {t.tonight.tasteNote(summary.tasteFilms)} <Link className="tap-link" href="/onboarding">
+              {t.tonight.tasteEdit}
+            </Link>
           </p>
         )}
       </section>

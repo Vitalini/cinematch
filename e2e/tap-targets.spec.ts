@@ -1,0 +1,77 @@
+import { expect, test, type Page } from '@playwright/test';
+
+/** The smallest hit area a control may have on the phone viewport, in CSS pixels. */
+const MIN_TAP = 44;
+
+type Size = { what: string; width: number; height: number };
+
+/** Every visible interactive control on the page with its hit box. */
+const measure = (page: Page): Promise<Size[]> =>
+  page.evaluate(() => {
+    const controls = document.querySelectorAll<HTMLElement>('a[href], button, select, input:not([type="hidden"]), textarea, [role="option"]');
+    return [...controls].flatMap((el) => {
+      if (el.closest('.visually-hidden, [hidden]')) return [];
+      const box = el.getBoundingClientRect();
+      if (box.width === 0 || box.height === 0) return [];
+      // A radio drawn as a segment is an invisible input over its label: the input is the hit box.
+      const label = el.getAttribute('aria-label') ?? el.closest('label')?.textContent ?? el.textContent ?? '';
+      const what = `${el.tagName.toLowerCase()} "${label.trim().replace(/\s+/g, ' ').slice(0, 40)}"`;
+      return [{ what, width: Math.round(box.width * 10) / 10, height: Math.round(box.height * 10) / 10 }];
+    });
+  });
+
+/** Measures the page and fails with every control under the minimum. */
+async function expectTapTargets(page: Page, screen: string) {
+  const sizes = await measure(page);
+  expect(sizes.length, `${screen}: no controls found`).toBeGreaterThan(0);
+  const small = sizes.filter((s) => Math.min(s.width, s.height) < MIN_TAP).map((s) => `${s.what} ${s.width}×${s.height}`);
+  const smallest = Math.min(...sizes.map((s) => Math.min(s.width, s.height)));
+  console.log(`tap targets, ${screen}: ${sizes.length} controls, smallest side ${smallest}px`);
+  expect.soft(small, `${screen}: controls under ${MIN_TAP}px`).toEqual([]);
+}
+
+test('every control is at least 44 px in its smaller side on a 390 px phone', async ({ page }) => {
+  expect(page.viewportSize()?.width).toBe(390);
+
+  await page.goto('/onboarding');
+  const rows = page.getByTestId('onboarding-film');
+  await expect(rows).toHaveCount(15);
+  await expectTapTargets(page, 'onboarding');
+  for (let i = 0; i < 10; i++) await rows.nth(i).getByRole('radio', { name: i < 3 ? 'Love' : "Haven't seen", exact: true }).click();
+  await page.getByTestId('onboarding-continue').click();
+  await expect(page).toHaveURL(/\/$/);
+
+  await expect(page.locator('.taste-note')).toBeVisible();
+  await page.getByRole('button', { name: /^Cozy/ }).click();
+  const cards = page.getByTestId('film-card');
+  await expect(cards).toHaveCount(5);
+  await expectTapTargets(page, 'picks');
+
+  await cards.nth(0).getByRole('button', { name: 'Add to list' }).click();
+  await expect(page.getByTestId('toast')).toBeVisible();
+  await expectTapTargets(page, 'picks with a status line');
+  await cards.nth(1).getByRole('button', { name: 'Seen it' }).click();
+  await expect(page.getByTestId('rating-picker')).toBeVisible();
+  await expectTapTargets(page, 'rating picker');
+  await page.getByTestId('rating-picker').getByRole('button', { name: '6 out of 10' }).click();
+  await expect(page.locator('.results.is-refreshing')).toHaveCount(0);
+
+  await page.goto('/list');
+  await expect(page.getByTestId('watchlist').getByTestId('list-film')).toHaveCount(1);
+  await expectTapTargets(page, 'my list');
+
+  await page.goto('/history');
+  await expect(page.getByTestId('history').getByTestId('list-film').first()).toBeVisible();
+  await expectTapTargets(page, 'history');
+
+  await page.goto('/similar');
+  await page.getByRole('combobox', { name: 'A film you liked' }).fill('Arriv');
+  await expect(page.getByRole('option', { name: /Arrival/ })).toBeVisible();
+  await expectTapTargets(page, 'similar, suggestions');
+  await page.getByRole('option', { name: /Arrival/ }).click();
+  await expect(cards.first()).toBeVisible();
+  await expectTapTargets(page, 'similar, picks');
+
+  await page.goto('/about');
+  await expectTapTargets(page, 'about');
+});
