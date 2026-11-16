@@ -118,11 +118,17 @@ export function createPgSource(db: Db): CandidateSource {
   };
 }
 
-/** Loads every embedded film and the centroids once, then scans them in TypeScript (KTD3 fallback). */
-export async function createMemoryBackedSource(db: Db): Promise<CandidateSource> {
+/** Every embedded film as a candidate, and the mood centroids. */
+export async function loadCatalog(db: Db): Promise<{ films: Candidate[]; centroids: Partial<Record<MoodId, Float32Array>> }> {
   const films = await selectRows(db, sql`true`);
   const res = await db.execute<{ mood_id: MoodId; v: string }>(sql`select mood_id, embedding::text as v from mood_centroid`);
-  return createMemorySource(films, Object.fromEntries(res.rows.map((r) => [r.mood_id, parseVector(r.v)])));
+  return { films, centroids: Object.fromEntries(res.rows.map((r) => [r.mood_id, parseVector(r.v)])) };
+}
+
+/** Loads every embedded film and the centroids once, then scans them in TypeScript (KTD3 fallback). */
+export async function createMemoryBackedSource(db: Db): Promise<CandidateSource> {
+  const { films, centroids } = await loadCatalog(db);
+  return createMemorySource(films, centroids);
 }
 
 export async function createCandidateSource(db: Db, backend: VectorBackend = 'pgvector'): Promise<CandidateSource> {
