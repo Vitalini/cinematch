@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { buildFilters, kidsOk, passesFilters } from '../filters.ts';
 import { keepTastePick, TASTE_PICK_MIN_LIKED } from '../mmr.ts';
 import { rank, seedNeighbourhoods } from '../recommend.ts';
+import { closestLiked } from '../reasons.ts';
 import { axisMatch, moodTarget, requestTarget, scoreCandidate, type Scored, scoringContext, requestFocus, TOPIC_SHARE } from '../score.ts';
 import { catalogScale, relativeSimilarity, scaleFrom } from '../scale.ts';
 import { dot as cosine } from '../vector.ts';
@@ -288,3 +289,29 @@ describe('request first', () => {
   });
 });
 
+describe('reasons', () => {
+  const liked = ['Arrival', 'Primer', 'Paddington 2'].map(byTitle);
+  const films = liked.map((id) => fixtureCandidates.find((c) => c.id === id)!);
+  const scales = { liked: new Map(films.map((f) => [f.id, catalogScale(fixtureCandidates, f.embedding, true)])) };
+
+  it('names at most one liked film, and only a pick among its closest films', () => {
+    for (const c of fixtureCandidates) {
+      const id = closestLiked(c, films, scales);
+      if (id == null) continue;
+      expect(liked).toContain(id);
+      expect(cosine(c.embedding, films.find((f) => f.id === id)!.embedding)).toBeGreaterThanOrEqual(scales.liked.get(id)!.p995);
+    }
+    const far = fixtureCandidates.filter((c) => !liked.includes(c.id)).sort((a, b) => cosine(a.embedding, films[0]!.embedding) - cosine(b.embedding, films[0]!.embedding))[0]!;
+    expect(closestLiked(far, films.slice(0, 1), scales)).toBeNull();
+  });
+
+  it('claims "close to what you described" only for picks near the text', () => {
+    const v = fixtureVector(byTitle('Arrival'));
+    const r = rank(fixtureCandidates, input({ queryVector: v, k: 10 }));
+    const query = catalogScale(fixtureCandidates, v);
+    for (const it of r.items) {
+      const c = fixtureCandidates.find((x) => x.id === it.filmId)!;
+      expect(it.reasons.some((f) => f.kind === 'matches_request')).toBe(cosine(c.embedding, v) >= query.p99);
+    }
+  });
+});
