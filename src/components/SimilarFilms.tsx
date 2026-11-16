@@ -21,7 +21,7 @@ export function SimilarFilms() {
   const [seed, setSeed] = useState<FilmView | null>(null);
   const [modifiers, setModifiers] = useState<OfferedModifier[]>([]);
   const [company, setCompany] = useState<Company>('solo');
-  const { view, run, refresh } = usePicks();
+  const { view, run, refresh, clear } = usePicks();
   const resultsRef = useRef<HTMLHeadingElement>(null);
 
   const ask = (film: FilmView, mods: readonly OfferedModifier[], co: Company) => void run({ seed: { filmId: film.id, modifiers: [...mods].sort() }, company: co, k: PICKS_K });
@@ -30,10 +30,11 @@ export function SimilarFilms() {
     ask(film, modifiers, company);
     if (window.matchMedia('(max-width: 999px)').matches) requestAnimationFrame(() => resultsRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }));
   };
-  /** Modifiers belong to the film they were set for: a new film starts without them. */
+  /** The picks and modifiers belong to the film they were made for: a new film starts without them. */
   const changeFilm = () => {
     setSeed(null);
     setModifiers([]);
+    clear();
   };
   const changeModifiers = (next: OfferedModifier[]) => {
     setModifiers(next);

@@ -119,6 +119,9 @@ test('similar to a film: title suggestions, five cards with reasons, and a modif
   // A new film starts without the modifiers set for the last one.
   await page.getByRole('button', { name: 'Change film' }).click();
   await expect(page.getByRole('button', { name: /^Shorter/ })).toHaveAttribute('aria-pressed', 'false');
+  // The old film's picks leave the screen until the new film has its own.
+  await expect(cards(page)).toHaveCount(0);
+  await expect(page.getByText('Choose a film to see five that are close to it.')).toBeVisible();
   await page.getByRole('combobox', { name: 'A film you liked' }).fill('Die Hard');
   await page.getByRole('option', { name: /Die Hard/ }).click();
   await expect(page.getByTestId('seed-chosen')).toContainText('Die Hard');
