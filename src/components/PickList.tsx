@@ -6,13 +6,24 @@ import type { FilmView } from '../server/films.ts';
 import { LIST_OF, removeFromList, sendReaction, type CardReaction } from './feedback-client.ts';
 import { FilmCard, FilmCardSkeleton } from './FilmCard.tsx';
 import { RatingPicker } from './RatingPicker.tsx';
-import { Toast, type ToastMessage } from './Toast.tsx';
+import { Toast, toastOf, type ToastMessage } from './Toast.tsx';
 import type { PicksView } from './usePicks.ts';
 
 export const PICKS_K = 5;
 
-let toastId = 0;
-const nextToast = (m: Omit<ToastMessage, 'id'>): ToastMessage => ({ ...m, id: ++toastId });
+/** The status line after a reaction was saved. */
+function savedText(kind: CardReaction, title: string, rating?: number): string {
+  switch (kind) {
+    case 'watchlist':
+      return t.actions.added(title);
+    case 'hide':
+      return t.actions.hidden(title);
+    case 'not_this':
+      return t.actions.notThisDone(title);
+    default:
+      return rating != null ? t.actions.seenRated(title, rating) : t.actions.seenSaved(title);
+  }
+}
 
 /**
  * Pick cards with their reactions. Watchlist marks the card; seen, "not this" and hide change
@@ -47,13 +58,13 @@ export function PickList({ view, idle, onRefresh }: { view: PicksView; idle: str
       await removeFromList(film.id, LIST_OF[kind]);
       if (kind === 'watchlist') {
         setListed((s) => toggle(s, film.id, false));
-        setToast(nextToast({ text: t.actions.removed(film.title) }));
+        setToast(toastOf({ text: t.actions.removed(film.title) }));
       } else {
-        setToast(nextToast({ text: t.actions.undone }));
+        setToast(toastOf({ text: t.actions.undone }));
         await onRefresh();
       }
     } catch {
-      setToast(nextToast({ text: t.actions.failed, tone: 'error' }));
+      setToast(toastOf({ text: t.actions.failed, tone: 'error' }));
     }
   };
 
@@ -70,22 +81,12 @@ export function PickList({ view, idle, onRefresh }: { view: PicksView; idle: str
     try {
       await sendReaction(film.id, kind, { ...(value != null ? { rating: value } : {}), ...(data ? { requestId: data.requestId } : {}) });
       setRating(null);
-      const text =
-        kind === 'watchlist'
-          ? t.actions.added(film.title)
-          : kind === 'hide'
-            ? t.actions.hidden(film.title)
-            : kind === 'not_this'
-              ? t.actions.notThisDone(film.title)
-              : value != null
-                ? t.actions.seenRated(film.title, value)
-                : t.actions.seenSaved(film.title);
-      setToast(nextToast({ text, onUndo: () => void undo(film, kind)() }));
+      setToast(toastOf({ text: savedText(kind, film.title, value), onUndo: () => void undo(film, kind)() }));
       if (kind !== 'watchlist') await onRefresh();
     } catch {
       if (kind === 'hide') setGone((s) => toggle(s, film.id, false));
       if (kind === 'watchlist') setListed((s) => toggle(s, film.id, false));
-      setToast(nextToast({ text: t.actions.failed, tone: 'error' }));
+      setToast(toastOf({ text: t.actions.failed, tone: 'error' }));
     } finally {
       setBusy(null);
     }

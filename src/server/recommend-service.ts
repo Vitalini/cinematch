@@ -1,13 +1,12 @@
-import { sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { recommendationLog } from '../db/schema.ts';
 import { MOODS } from '../engine/moods.ts';
 import { DEFAULT_K, recommend } from '../engine/recommend.ts';
 import type { Axes, Company, MoodId, RecommendRequest, SeedModifier } from '../engine/types.ts';
-import { textArray } from './candidates.ts';
 import { filmViews, type FilmView } from './films.ts';
 import { parseText, titleResolver } from './parse-text.ts';
 import { loadProfile } from './profile.ts';
+import { latestReactions } from './reactions.ts';
 import { renderReasons } from './reason-templates.ts';
 import type { Runtime } from './runtime.ts';
 
@@ -68,16 +67,6 @@ async function engineRequest(rt: Runtime, body: RecommendBody): Promise<Recommen
   return { ...base, ...parsed, maxRuntimeMin: minDefined(body.maxRuntimeMin, parsed.maxRuntimeMin), k: body.k };
 }
 
-/** Films of `ids` whose latest reaction puts them on the watchlist. */
-async function watchlisted(rt: Runtime, profileId: string, ids: readonly string[]): Promise<Set<string>> {
-  if (ids.length === 0) return new Set();
-  const res = await rt.db.execute<{ film_id: string; kind: string }>(sql`
-    select distinct on (film_id) film_id, kind from reaction
-    where profile_id = ${profileId} and film_id = any(${textArray(ids)})
-    order by film_id, created_at desc, id desc`);
-  return new Set(res.rows.filter((r) => r.kind === 'watchlist').map((r) => r.film_id));
-}
-
 /** Runs the engine for one profile, renders the reasons and logs the call. */
 export async function recommendForProfile(rt: Runtime, profileId: string, body: RecommendBody): Promise<RecommendResponse> {
   const request = await engineRequest(rt, body);
@@ -88,7 +77,9 @@ export async function recommendForProfile(rt: Runtime, profileId: string, body: 
   const seedId = request.seed?.filmId;
   const views = new Map((await filmViews(rt.db, [...new Set([...result.items.map((i) => i.filmId), ...referenced, ...(seedId ? [seedId] : [])])])).map((v) => [v.id, v]));
   const title = (id: string) => views.get(id)?.title ?? id;
-  const listed = await watchlisted(rt, profileId, result.items.map((i) => i.filmId));
+  // Films on the watchlist keep that mark on their cards.
+  const latest = result.items.length ? await latestReactions(rt.db, profileId, result.items.map((i) => i.filmId)) : [];
+  const listed = new Set(latest.filter((r) => r.kind === 'watchlist').map((r) => r.film_id));
   const modifiers = request.seed?.modifiers ?? [];
 
   // The log keeps the text, not its 768-d vector.

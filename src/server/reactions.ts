@@ -2,6 +2,7 @@ import { and, eq, inArray, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import type { Db } from '../db/client.ts';
 import { profileTaste, reaction, type ReactionKind } from '../db/schema.ts';
+import { textArray, vectorLiteral } from './candidates.ts';
 import { filmViews, type FilmView } from './films.ts';
 import { loadProfile } from './profile.ts';
 
@@ -40,8 +41,6 @@ export type ReactionBody = z.infer<typeof reactionBody>;
 export const removeBody = z.object({ filmId: qid, list: z.enum(LISTS) }).strict();
 export type RemoveBody = z.infer<typeof removeBody>;
 
-const vectorLiteral = (v: Float32Array) => `[${Array.from(v).join(',')}]`;
-
 /** Rewrites `profile_taste` from the reactions, so the stored vector never lags behind them. */
 export async function rebuildTaste(db: Db, profileId: string): Promise<void> {
   const p = await loadProfile(db, profileId);
@@ -74,18 +73,27 @@ export interface ListEntry {
 
 export type Lists = Record<ListName, ListEntry[]>;
 
-/** The profile's lists from the latest reaction per film, the newest first. */
-export async function profileLists(db: Db, profileId: string): Promise<Lists> {
-  const res = await db.execute<{ film_id: string; kind: ReactionKind; rating: number | null; at: string }>(sql`
-    select * from (
+type LatestRow = { film_id: string; kind: ReactionKind; rating: number | null; at: string };
+
+/** The latest reaction per film of a profile (of `filmIds` when given), the newest first. */
+export async function latestReactions(db: Db, profileId: string, filmIds?: readonly string[]): Promise<LatestRow[]> {
+  const only = filmIds ? sql`and film_id = any(${textArray(filmIds)})` : sql``;
+  const res = await db.execute<LatestRow>(sql`
+    select film_id, kind, rating, at from (
       select distinct on (film_id) film_id, kind, rating, created_at as at, id from reaction
-      where profile_id = ${profileId}
+      where profile_id = ${profileId} ${only}
       order by film_id, created_at desc, id desc
     ) latest
     order by at desc, id desc`);
-  const views = new Map((await filmViews(db, res.rows.map((r) => r.film_id))).map((v) => [v.id, v]));
+  return res.rows;
+}
+
+/** The profile's lists from the latest reaction per film, the newest first. */
+export async function profileLists(db: Db, profileId: string): Promise<Lists> {
+  const rows = await latestReactions(db, profileId);
+  const views = new Map((await filmViews(db, rows.map((r) => r.film_id))).map((v) => [v.id, v]));
   const lists: Lists = { watchlist: [], history: [], hidden: [], not_this: [] };
-  for (const r of res.rows) {
+  for (const r of rows) {
     const film = views.get(r.film_id);
     const list = LISTS.find((l) => LIST_KINDS[l].includes(r.kind));
     if (film && list) lists[list].push({ film, kind: r.kind, rating: r.rating, at: new Date(r.at).toISOString() });

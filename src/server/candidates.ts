@@ -44,7 +44,7 @@ const BY_QID = sql.raw('substring(f.id from 2)::bigint');
 
 /** Parses a pgvector text value such as `[0.1,0.2]`. */
 export const parseVector = (v: string) => Float32Array.from(JSON.parse(v) as number[]);
-const vectorLiteral = (v: Float32Array) => `[${Array.from(v).join(',')}]`;
+export const vectorLiteral = (v: Float32Array) => `[${Array.from(v).join(',')}]`;
 /** A text[] parameter; Drizzle would expand a JS array into a row of parameters. QIDs never hold commas or braces. */
 export const textArray = (ids: Iterable<string>) => sql`${`{${[...ids].join(',')}}`}::text[]`;
 

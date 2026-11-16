@@ -11,6 +11,10 @@ export interface ToastMessage {
   onUndo?: () => void;
 }
 
+let lastId = 0;
+/** A message with a fresh id. */
+export const toastOf = (m: Omit<ToastMessage, 'id'>): ToastMessage => ({ ...m, id: ++lastId });
+
 /** How long a message stays on screen. */
 const TOAST_MS = 8000;
 

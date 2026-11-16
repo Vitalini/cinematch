@@ -8,12 +8,10 @@ import { fetchLists, RATINGS, removeFromList, sendReaction, type ListEntry, type
 import { genreColor } from './genre-colors.ts';
 import { RatingPicker } from './RatingPicker.tsx';
 import { ResetProfile } from './ResetProfile.tsx';
-import { Toast, type ToastMessage } from './Toast.tsx';
+import { Toast, toastOf, type ToastMessage } from './Toast.tsx';
 
 type Load = { status: 'loading' } | { status: 'error' } | { status: 'ready'; lists: Lists; marked: number };
 type Mode = 'watchlist' | 'history';
-
-let toastId = 0;
 
 const KIND_LABEL: Partial<Record<ListEntry['kind'], string>> = { love: t.lists.loved, dislike: t.lists.disliked, seen: t.lists.seen };
 const isEmpty = (l: Lists) => Object.values(l).every((x) => x.length === 0);
@@ -44,7 +42,7 @@ export function ProfileLists({ mode }: { mode: Mode }) {
   }, [attempt]);
 
   const reload = () => setAttempt((a) => a + 1);
-  const say = (text: string, tone?: 'error') => setToast({ id: ++toastId, text, tone });
+  const say = (text: string, tone?: 'error') => setToast(toastOf({ text, tone }));
 
   /** Runs one change, then reloads the lists from the server. */
   const change = async (filmId: string, action: () => Promise<unknown>, done: string) => {
@@ -104,7 +102,7 @@ export function ProfileLists({ mode }: { mode: Mode }) {
           </div>
         </div>
       ) : mode === 'watchlist' ? (
-        <ListSection title={t.lists.watchlistTitle} count={lists.watchlist.length} empty={t.lists.watchlistEmpty} testId="watchlist" entries={lists.watchlist} hideTitle>
+        <ListSection title={t.lists.watchlistTitle} count={lists.watchlist.length} empty={t.lists.watchlistEmpty} testId="watchlist" entries={lists.watchlist} hideTitle linkTonight>
           {(e) =>
             rating === e.film.id ? (
               <RatingPicker title={e.film.title} busy={busy === e.film.id} onRate={(n) => void rate(e, n)} onSkip={() => void rate(e)} onCancel={() => setRating(null)} />
@@ -122,7 +120,7 @@ export function ProfileLists({ mode }: { mode: Mode }) {
         </ListSection>
       ) : (
         <>
-          <ListSection title={t.lists.historyTitle} count={lists.history.length} empty={t.lists.historyEmpty} testId="history" entries={lists.history} hideTitle>
+          <ListSection title={t.lists.historyTitle} count={lists.history.length} empty={t.lists.historyEmpty} testId="history" entries={lists.history} hideTitle linkTonight>
             {(e) => (
               <div className="row-actions">
                 {KIND_LABEL[e.kind] && <span className={`badge badge-${e.kind}`}>{KIND_LABEL[e.kind]}</span>}
@@ -160,7 +158,7 @@ export function ProfileLists({ mode }: { mode: Mode }) {
             )}
           </ListSection>
           {lists.not_this.length > 0 && (
-            <ListSection title={t.lists.notThisTitle} lead={t.lists.notThisLead} count={lists.not_this.length} empty="" testId="not-this" entries={lists.not_this}>
+            <ListSection title={t.lists.notThisTitle} lead={t.lists.notThisLead} count={lists.not_this.length} testId="not-this" entries={lists.not_this}>
               {(e) => (
                 <div className="row-actions">
                   <button type="button" className="button button-ghost button-small" disabled={busy === e.film.id} aria-label={t.lists.showAgainLabel(e.film.title)} onClick={() => void remove(e, 'not_this')}>
@@ -186,16 +184,19 @@ function ListSection({
   entries,
   testId,
   hideTitle,
+  linkTonight,
   children: actions,
 }: {
   title: string;
   lead?: string;
   count: number;
-  empty: string;
+  empty?: string;
   entries: readonly ListEntry[];
   testId: string;
   /** The page heading already names the list; the section title is for screen readers only. */
   hideTitle?: boolean;
+  /** Offers a way back to the picks when the list is empty. */
+  linkTonight?: boolean;
   children(e: ListEntry): ReactNode;
 }) {
   const headingId = `${testId}-title`;
@@ -211,7 +212,7 @@ function ListSection({
       {entries.length === 0 ? (
         <div className="state">
           <p>{empty}</p>
-          {testId !== 'hidden' && (
+          {linkTonight && (
             <Link className="button button-ghost" href="/">
               {t.lists.toTonight}
             </Link>

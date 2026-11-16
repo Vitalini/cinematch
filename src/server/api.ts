@@ -16,7 +16,7 @@ export const ONBOARDING_MIN_MARKS = 10;
 
 export type ErrorCode = 'invalid_json' | 'invalid_request' | 'unknown_film' | 'model_unavailable' | 'server_error';
 
-function json(body: unknown, status = 200, session?: Session | { setCookie: string }): Response {
+function json(body: unknown, status = 200, session?: Pick<Session, 'setCookie'>): Response {
   const headers = new Headers({ 'content-type': 'application/json', 'cache-control': 'no-store' });
   if (session?.setCookie) headers.set('set-cookie', session.setCookie);
   return new Response(JSON.stringify(body), { status, headers });
