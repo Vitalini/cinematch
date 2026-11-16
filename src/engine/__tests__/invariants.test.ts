@@ -5,7 +5,8 @@ import { describe, expect, it } from 'vitest';
 import { buildFilters, kidsOk, passesFilters, seriesCapKey } from '../filters.ts';
 import { MOODS } from '../moods.ts';
 import { rank, recommend } from '../recommend.ts';
-import { axisMatch } from '../score.ts';
+import { MOOD_FIT_POOL } from '../mmr.ts';
+import { axisMatch, scoreCandidate, scoringContext } from '../score.ts';
 import type { Candidate, RecommendInput, RecommendResult, SeedModifier } from '../types.ts';
 import { normalize } from '../vector.ts';
 import { DEFAULT_WEIGHTS, effectiveWeights, tasteAlpha } from '../weights.ts';
@@ -50,6 +51,19 @@ const arbInput: fc.Arbitrary<RecommendInput> = fc
     likedIds: idSet,
   })
   .map(({ taste, ratedCount, excludeIds, notThisIds, likedIds, ...request }) => input(request, { taste, ratedCount, excludeIds, notThisIds, likedIds }));
+
+/** A bare mood-button request: a mood, no text, no seed, no genre. */
+const arbMoodInput: fc.Arbitrary<RecommendInput> = fc
+  .tuple(arbInput, fc.constantFrom(...MOODS.map((m) => m.id)))
+  .map(([i, moodId]) => ({ ...i, request: { ...i.request, moodId, queryVector: undefined, axisTarget: undefined, seed: undefined, genres: undefined } }));
+
+/** The mood component a bare mood request needs to count as fitting well: the `MOOD_FIT_POOL`-th best among the eligible films. */
+function moodFloor(i: RecommendInput): number {
+  const ctx = scoringContext(i, DEFAULT_WEIGHTS);
+  const filters = buildFilters(i, null);
+  const moods = fixtureCandidates.filter((c) => passesFilters(c, filters)).map((c) => scoreCandidate(c, ctx).components.mood).sort((a, b) => b - a);
+  return moods[Math.min(MOOD_FIT_POOL, moods.length) - 1] ?? -Infinity;
+}
 
 const seedOf = (i: RecommendInput) => (i.request.seed ? (byId.get(i.request.seed.filmId) ?? null) : null);
 const refsOf = (i: RecommendInput) => ({ seed: seedOf(i), liked: [...i.profile.likedIds].map((id) => byId.get(id)!) });
@@ -159,6 +173,18 @@ describe('engine invariants (fixture catalog)', () => {
         expect(Math.abs(w.taste + w.mood + w.quality + w.popularity + w.novelty - 1)).toBeLessThanOrEqual(1e-9);
         for (const v of Object.values(w)) expect(v).toBeGreaterThanOrEqual(0);
         if (!hasMood) expect(w.mood).toBe(0);
+      }),
+      RUNS,
+    );
+  });
+
+  it('9: a bare mood request forces a taste pick only from the films that fit the mood well', () => {
+    fc.assert(
+      fc.property(arbMoodInput, (i) => {
+        const withTaste = rank(fixtureCandidates, i, DEFAULT_WEIGHTS, refsOf(i)).items;
+        const plain = new Set(rank(fixtureCandidates, i, DEFAULT_WEIGHTS, { liked: [] }).items.map((it) => it.filmId));
+        const floor = moodFloor(i);
+        for (const it of withTaste) if (!plain.has(it.filmId)) expect(it.components.mood).toBeGreaterThanOrEqual(floor);
       }),
       RUNS,
     );

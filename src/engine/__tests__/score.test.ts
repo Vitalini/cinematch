@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { buildFilters, kidsOk, passesFilters } from '../filters.ts';
-import { keepTastePick, TASTE_PICK_MIN_LIKED } from '../mmr.ts';
+import { keepTastePick, MOOD_FIT_POOL, TASTE_PICK_MIN_LIKED, wellFitting } from '../mmr.ts';
 import { rank, seedNeighbourhoods } from '../recommend.ts';
 import { closestLiked } from '../reasons.ts';
 import { axisMatch, moodTarget, requestTarget, scoreCandidate, type Scored, scoringContext, requestFocus, TOPIC_SHARE } from '../score.ts';
@@ -156,6 +156,17 @@ describe('taste pick', () => {
     const sameGenre = picks.map((p, i) => (i < 2 ? scored(i + 1, 11 + i, p.score, 'drama') : p));
     const capped = scored(6, 0, 0.5, 'drama');
     expect(ids(keepTastePick(sameGenre, [...sameGenre, capped], liked, DEFAULT_WEIGHTS, near))).toEqual(ids(sameGenre));
+  });
+
+  it('forces no taste pick when the only film close to a liked one fits the mood poorly', () => {
+    const withMood = (s: Scored, mood: number): Scored => ({ ...s, components: { ...s.components, mood } });
+    const fitting = Array.from({ length: MOOD_FIT_POOL }, (_, i) => withMood(scored(20 + i, 20 + i, 0.6), 0.9));
+    const poor = withMood(close, 0.4);
+    const pool = wellFitting([...fitting, poor]);
+    expect(pool).toHaveLength(MOOD_FIT_POOL);
+    expect(ids(pool)).not.toContain(poor.candidate.id);
+    expect(ids(keepTastePick(picks, pool, liked, DEFAULT_WEIGHTS, near))).toEqual(ids(picks));
+    expect(ids(wellFitting([withMood(close, 0.9), ...fitting]))).toContain(close.candidate.id);
   });
 });
 

@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import { buildFilters, compareQids, passesFilters } from './filters.ts';
-import { keepTastePick, selectDiverse } from './mmr.ts';
+import { keepTastePick, selectDiverse, wellFitting } from './mmr.ts';
 import { closeToLiked, reasonFacts } from './reasons.ts';
 import { catalogScale, type Scales, type SimilarityScale } from './scale.ts';
 import { requestFocus, requestTarget, scoreCandidate, scoringContext, type Scored } from './score.ts';
@@ -52,8 +52,9 @@ export function rank(candidates: readonly Candidate[], input: RecommendInput, we
     diverse = selectDiverse(scored, k, weights);
     if (diverse.length >= k) break;
   }
-  // A request with content keeps its picks on the content; only a bare mood keeps a taste pick.
-  const picked = ctx.focus === 'mood' ? keepTastePick(diverse, scored, liked, weights, (c, l) => closeToLiked(c, l, scales)) : diverse;
+  // A request with content keeps its picks on the content; only a bare mood keeps a taste pick,
+  // and only one that fits the mood well.
+  const picked = ctx.focus === 'mood' ? keepTastePick(diverse, wellFitting(scored), liked, weights, (c, l) => closeToLiked(c, l, scales)) : diverse;
   return {
     items: picked.map((s) => ({ filmId: s.candidate.id, score: s.score, components: s.components, reasons: reasonFacts(s, input, ctx, filters, { ...refs, liked, scales }) })),
     engineVersion: ENGINE_VERSION,
