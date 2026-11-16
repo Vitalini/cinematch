@@ -1,0 +1,83 @@
+import { eq, inArray, sql } from 'drizzle-orm';
+import type { Db } from '../db/client.ts';
+import { filmEmbedding, reaction, type ReactionKind } from '../db/schema.ts';
+import type { RecommendProfile } from '../engine/types.ts';
+import { parseVector } from './candidates.ts';
+import { normalize } from '../engine/vector.ts';
+
+export interface Reaction {
+  filmId: string;
+  kind: ReactionKind;
+  rating?: number | null;
+}
+
+/** A "seen" film with at least this rating (1-10) counts as liked. */
+export const LIKED_RATING = 8;
+
+/** Taste weight of a reaction; 0 means it does not shape the taste vector. */
+export function tasteWeight(r: Reaction): number {
+  switch (r.kind) {
+    case 'love':
+      return 1;
+    case 'seen':
+      return (r.rating ?? 0) >= LIKED_RATING ? 0.8 : 0;
+    case 'watchlist':
+      return 0.3;
+    case 'dislike':
+      return -0.5;
+    default:
+      return 0;
+  }
+}
+
+const EXCLUDING: ReadonlySet<ReactionKind> = new Set(['seen', 'hide', 'dislike']);
+
+/**
+ * Builds the engine profile from reactions in time order; the latest reaction per film wins.
+ * Taste is the normalised weighted sum of the film vectors (null when no weight is left).
+ * `ratedCount` counts films with a non-zero taste weight.
+ */
+export function buildProfile(reactions: readonly Reaction[], vectors: ReadonlyMap<string, Float32Array>): RecommendProfile {
+  const latest = new Map<string, Reaction>();
+  for (const r of reactions) latest.set(r.filmId, r);
+
+  const excludeIds = new Set<string>();
+  const notThisIds = new Set<string>();
+  const likedIds = new Set<string>();
+  let sum: Float32Array | null = null;
+  let ratedCount = 0;
+  for (const r of [...latest.values()].sort((a, b) => (a.filmId < b.filmId ? -1 : 1))) {
+    if (EXCLUDING.has(r.kind)) excludeIds.add(r.filmId);
+    if (r.kind === 'not_this') notThisIds.add(r.filmId);
+    const w = tasteWeight(r);
+    if (w >= 0.8) likedIds.add(r.filmId); // love, or seen and rated 8+
+    const v = vectors.get(r.filmId);
+    if (w === 0 || !v) continue;
+    sum ??= new Float32Array(v.length);
+    for (let i = 0; i < v.length; i++) sum[i]! += w * v[i]!;
+    ratedCount++;
+  }
+  const taste = sum ? normalize(sum) : null;
+  const hasTaste = taste != null && taste.some((x) => x !== 0);
+  return { taste: hasTaste ? taste : null, ratedCount, excludeIds, notThisIds, likedIds };
+}
+
+/** Film vectors by id, from `film_embedding`. */
+export async function filmVectors(db: Db, ids: readonly string[]): Promise<Map<string, Float32Array>> {
+  if (ids.length === 0) return new Map();
+  const rows = await db
+    .select({ id: filmEmbedding.filmId, v: sql<string>`${filmEmbedding.embedding}::text` })
+    .from(filmEmbedding)
+    .where(inArray(filmEmbedding.filmId, [...ids]));
+  return new Map(rows.map((r) => [r.id, parseVector(r.v)]));
+}
+
+/** The engine profile of a stored profile. Read-only: it does not write `profile_taste`. */
+export async function loadProfile(db: Db, profileId: string): Promise<RecommendProfile> {
+  const rows = await db
+    .select({ filmId: reaction.filmId, kind: reaction.kind, rating: reaction.rating })
+    .from(reaction)
+    .where(eq(reaction.profileId, profileId))
+    .orderBy(reaction.createdAt, reaction.id);
+  return buildProfile(rows, await filmVectors(db, [...new Set(rows.map((r) => r.filmId))]));
+}

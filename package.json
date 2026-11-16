@@ -28,7 +28,8 @@
     "text:report": "tsx src/data/wikipedia/text.ts",
     "embed:report": "tsx src/data/embed/embed.ts",
     "axes:report": "tsx src/data/axes/zero-shot.ts",
-    "fixture:check-copy": "tsx scripts/fixture-copy-check.ts"
+    "fixture:check-copy": "tsx scripts/fixture-copy-check.ts",
+    "recommend": "tsx scripts/recommend-cli.ts"
   },
   "devDependencies": {
     "@secretlint/secretlint-rule-preset-recommend": "^13.1.0",
