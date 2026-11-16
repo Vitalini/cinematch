@@ -11,7 +11,7 @@ import type { CandidateQuery, CandidateSource, RecommendInput } from '../../engi
 import { moodTarget } from '../../engine/score.ts';
 import { MOOD_GENRES } from '../../engine/moods.ts';
 import { createMemoryBackedSource, createPgSource } from '../candidates.ts';
-import { axisTargetFromTerms, parseText, textTerms, titleResolver } from '../parse-text.ts';
+import { parseText, titleResolver, wordAxes } from '../parse-text.ts';
 import { buildProfile, loadProfile } from '../profile.ts';
 
 let h: DbHandle;
@@ -163,21 +163,27 @@ describe('free-text parser', () => {
     expect(r.rest).toBe('something lighter tonight');
   });
 
-  it('splits free text into descriptive terms', () => {
-    expect(textTerms('a dark, slow, complex film')).toEqual(['dark', 'slow', 'complex']);
-    expect(textTerms('something bleak but funny with a twist')).toEqual(['bleak', 'funny', 'twist']);
-    expect(textTerms('a film')).toEqual([]);
+  it('maps common feel words onto the axes', () => {
+    expect(wordAxes('gritty war movie')).toEqual({ tone: 1 });
+    expect(wordAxes('a slow, sad film that makes me think')).toEqual({ tone: 0.75, intensity: 1, pace: 0, complexity: 1 });
+    expect(wordAxes('something funny and for a tired evening')).toEqual({ intensity: 0, complexity: 0 });
+    expect(wordAxes('a dark, slow, complex film')).toEqual({ tone: 1, pace: 0, complexity: 1 });
+    expect(wordAxes('a heist film with a clever twist')).toEqual({ complexity: 1 });
+    expect(wordAxes('a slow-burn psychological horror')).toEqual({ pace: 0.25 });
+    expect(wordAxes('a film about a lighthouse keeper')).toBeNull();
   });
 
-  it('maps each term to the one axis it moves most, and ignores weak terms', () => {
-    const d = (tone: number, pace: number, intensity: number, complexity: number) => ({ tone, pace, intensity, complexity });
-    // "dark" moves tone, "slow" moves pace (a little intensity too), "complex" moves complexity.
-    const t = axisTargetFromTerms([d(0.19, -0.02, 0.02, 0.05), d(0.06, -0.15, -0.14, 0), d(0.08, 0.07, 0.07, 0.16), d(0.02, 0.03, 0.01, 0.05)])!;
-    expect(t).toEqual({ tone: expect.closeTo(1, 9), pace: expect.closeTo(0, 9), complexity: expect.closeTo(1, 9) });
-    expect(axisTargetFromTerms([d(-0.12, 0, 0, 0)])).toEqual({ tone: expect.closeTo(0.1, 9) });
-    expect(axisTargetFromTerms([d(0.05, 0.05, 0, 0)])).toBeNull();
-    // Two terms on one axis: the stronger one wins.
-    expect(axisTargetFromTerms([d(0.11, 0, 0, 0), d(-0.2, 0, 0, 0)])).toEqual({ tone: 0 });
+  it('reads the phrases of a real session: genre, runtime and feel together', async () => {
+    const war = (await parse('gritty war movie')).request;
+    expect(war).toMatchObject({ genres: ['war'], axisTarget: { tone: 1 } });
+    expect(war.axisTarget!.pace).toBeUndefined();
+    const funny = (await parse('something funny and short for a tired evening')).request;
+    expect(funny).toMatchObject({ genres: ['comedy'], maxRuntimeMin: 100, axisTarget: { intensity: 0, complexity: 0 } });
+    const sad = (await parse('a slow, sad film that makes me think')).request;
+    expect(sad.axisTarget).toEqual({ tone: 0.75, intensity: 1, pace: 0, complexity: 1 });
+    expect(sad.genres).toBeUndefined();
+    expect((await parse('a courtroom drama')).request).toMatchObject({ genres: ['drama'] });
+    expect((await parse('a courtroom drama')).request.axisTarget).toBeUndefined();
   });
 
   it('lets documentaries in only when the text asks for one', async () => {

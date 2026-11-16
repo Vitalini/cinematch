@@ -68,7 +68,7 @@ export function targetMatch(mood: NonNullable<Candidate['mood']>, target: Partia
   return moodId ? MOOD_AXIS_SHARE * match + (1 - MOOD_AXIS_SHARE) * (mood.fits[moodId] ?? 0) : match;
 }
 
-/** The axis target of a request: the seed's axes shifted by its modifiers, else the mood's target, else the text's axes. */
+/** The axis target of a request: the seed's axes shifted by its modifiers, else the mood's target with any axes the text names, else the text's axes. */
 export function requestTarget(input: RecommendInput, seed?: Candidate | null): Partial<Axes> | null {
   const { request } = input;
   if (request.seed && seed?.mood) {
@@ -76,8 +76,10 @@ export function requestTarget(input: RecommendInput, seed?: Candidate | null): P
     for (const m of request.seed.modifiers) for (const [k, d] of Object.entries(MODIFIER_SHIFT[m])) t[k as keyof Axes] = clamp01(t[k as keyof Axes] + d);
     return t;
   }
-  if (request.moodId) return moodTarget(request.moodId);
-  return request.axisTarget && targetAxes(request.axisTarget).length ? request.axisTarget : null;
+  const named = request.axisTarget && targetAxes(request.axisTarget).length ? request.axisTarget : null;
+  // Axes the text names override the mood's target on those axes ("a sad film that makes me think").
+  if (request.moodId) return { ...moodTarget(request.moodId), ...named };
+  return named;
 }
 
 /** Everything about a request that is the same for every candidate. */

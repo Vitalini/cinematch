@@ -1,8 +1,7 @@
 import { sql } from 'drizzle-orm';
-import { embedPrompts, promptSet, type PromptSet } from '../data/axes/zero-shot.ts';
 import { QUERY_PREFIX, type Embedder } from '../data/embed/model.ts';
 import type { Db } from '../db/client.ts';
-import { AXES, MOOD_GENRES, MOODS, type Axis } from '../engine/moods.ts';
+import { MOOD_GENRES, MOODS } from '../engine/moods.ts';
 import type { Axes, Company, MoodId, RecommendRequest, SeedModifier } from '../engine/types.ts';
 import { dot, meanUnit } from '../engine/vector.ts';
 
@@ -190,71 +189,43 @@ export function nearestMood(queryVector: Float32Array, moods: ReadonlyArray<{ id
   return first && (!second || first.cos - second.cos >= MOOD_MARGIN) ? first.id : null;
 }
 
-/** A text term must move one axis by at least this much (pole-cosine difference against "a film") to set it. */
-export const AXIS_TERM_MIN = 0.1;
-/** The difference at which an axis reaches its pole. */
-export const AXIS_TERM_FULL = 0.15;
-const NEUTRAL_TERM = 'a film';
-const TERM_SPLIT = /,|;|\band\b|\bbut\b|\bor\b|\bwith\b/i;
-const TERM_FILLER = new Set([...FILLER, 'films', 'movies']);
-
-/** Descriptive terms of the text: "a dark, slow, complex film" gives dark, slow and complex. */
-export function textTerms(text: string): string[] {
-  const terms = text
-    .toLowerCase()
-    .split(TERM_SPLIT)
-    .map((t) => t.split(/[^a-z0-9'-]+/).filter((w) => w !== '' && !TERM_FILLER.has(w)).join(' '))
-    .filter((t) => t !== '');
-  return [...new Set(terms)];
-}
-
+const LOW = 0;
+const HIGH = 1;
 /**
- * Each term speaks to the one axis it moves most. A term that moves its axis by at least
- * `AXIS_TERM_MIN` sets that axis on [0, 1], reaching a pole at `AXIS_TERM_FULL`; when two
- * terms speak to one axis, the stronger one wins. Axes no term speaks to stay unset.
+ * Common words for how a film feels, mapped onto the axes. Mapping terms through the embedding
+ * read "gritty war" as fast and "a clever twist" as fast and easy, so the axes come from these
+ * words only.
  */
-export function axisTargetFromTerms(deltas: ReadonlyArray<Record<Axis, number>>): Partial<Axes> | null {
-  const best = new Map<Axis, number>();
-  for (const d of deltas) {
-    const axis = AXES.reduce((a, b) => (Math.abs(d[b]) > Math.abs(d[a]) ? b : a));
-    if (Math.abs(d[axis]) < AXIS_TERM_MIN) continue;
-    if (!best.has(axis) || Math.abs(d[axis]) > Math.abs(best.get(axis)!)) best.set(axis, d[axis]);
+const AXIS_WORDS: Array<[RegExp, Partial<Axes>]> = [
+  [/\b(?:gritty|grim|bleak|brutal|dark|noir|grimy|sinister|disturbing|depressing|violent)\b/i, { tone: HIGH }],
+  [/\b(?:sad|heartbreaking|tragic|tear-?jerker|melancholy|melancholic|weepy)\b/i, { tone: 0.75, intensity: HIGH }],
+  [/\b(?:light|light-?hearted|upbeat|cheerful|happy|sunny|silly|goofy|wholesome|uplifting)\b/i, { tone: LOW }],
+  [/\bslow(?!-burn)\b|\b(?:quiet|contemplative|meditative|unhurried)\b/i, { pace: LOW }],
+  [/\bslow-burn\b/i, { pace: 0.25 }],
+  [/\b(?:fast|fast-paced|action-packed|frantic|energetic|non-?stop|high-octane)\b/i, { pace: HIGH }],
+  [/\b(?:intense|harrowing|gripping|heavy|devastating|draining)\b/i, { intensity: HIGH }],
+  [/\btired\b|\b(?:relaxing|chill|easy|low-?key|breezy|lazy|undemanding|mindless)\b/i, { intensity: LOW, complexity: LOW }],
+  [/\bmakes? (?:me|you|us) think\b|\b(?:thought-?provoking|cerebral|complex|clever|twist(?:s|y)?|mind-?bending|puzzling|philosophical|smart)\b/i, { complexity: HIGH }],
+  [/\b(?:simple|straightforward|predictable|easy to follow)\b/i, { complexity: LOW }],
+];
+
+/** The axes named by the feel words of a text; a later word does not undo an earlier one on the same axis. */
+export function wordAxes(text: string): Partial<Axes> | null {
+  const out: Partial<Axes> = {};
+  for (const [re, axes] of AXIS_WORDS) {
+    if (!re.test(text)) continue;
+    for (const [k, v] of Object.entries(axes) as Array<[keyof Axes, number]>) out[k] ??= v;
   }
-  if (best.size === 0) return null;
-  return Object.fromEntries([...best].map(([a, d]) => [a, 0.5 + 0.5 * Math.max(-1, Math.min(1, d / AXIS_TERM_FULL))]));
-}
-
-const poleCache = new WeakMap<Embedder, Promise<PromptSet>>();
-const poles = (embedder: Embedder) => {
-  let cached = poleCache.get(embedder);
-  if (!cached) poleCache.set(embedder, (cached = embedPrompts(embedder).then(promptSet)));
-  return cached;
-};
-
-/**
- * Maps free text onto the four axes with the pole prompts the tagger uses. Each term is
- * embedded as "a <term> film" and compared with the neutral "a film".
- */
-export async function textAxes(text: string, embedder: Embedder): Promise<Partial<Axes> | null> {
-  const terms = textTerms(text);
-  if (terms.length === 0) return null;
-  const { poles: p } = await poles(embedder);
-  const raw = (v: Float32Array) => Object.fromEntries(AXES.map((a) => [a, dot(v, p[a].high) - dot(v, p[a].low)])) as Record<Axis, number>;
-  const [neutral, ...vectors] = await embedder.embed([NEUTRAL_TERM, ...terms.map((t) => `a ${t} film`)].map((t) => QUERY_PREFIX + t));
-  const base = raw(neutral!);
-  return axisTargetFromTerms(
-    vectors.map((v) => {
-      const r = raw(v);
-      return Object.fromEntries(AXES.map((a) => [a, r[a] - base[a]])) as Record<Axis, number>;
-    }),
-  );
+  return Object.keys(out).length ? out : null;
 }
 
 /**
  * Free text to request fields: rules first, then the rest embedded with the query prefix.
  * Genre words ("courtroom", "sports", "space") become a genre filter and a topical term. A
  * mood is kept next to them only when it stands for one of those genres, so a topic never
- * borrows an unrelated mood; otherwise the text maps onto the axes.
+ * borrows an unrelated mood. Feel words ("gritty", "sad", "slow", "makes me think", "tired")
+ * set the axes they name, next to a mood when there is one. Text with neither is ranked by its
+ * content alone.
  */
 export async function parseText(text: string, deps: ParseDeps): Promise<ParsedText> {
   const out = await parseRules(text, deps.resolveTitle);
@@ -265,12 +236,9 @@ export async function parseText(text: string, deps: ParseDeps): Promise<ParsedTe
   if (genres.length) out.request.genres = genres;
   const moodId = nearestMood(queryVector!, await moodVectors(deps.embedder));
   const topical = genres.length > 0 || out.request.includeDocumentaries === true;
-  if (moodId && (!topical || MOOD_GENRES[moodId].some((g) => genres.includes(g)))) {
-    out.request.moodId = moodId;
-  } else {
-    const axisTarget = await textAxes(out.rest, deps.embedder);
-    if (axisTarget) out.request.axisTarget = axisTarget;
-  }
+  if (moodId && (!topical || MOOD_GENRES[moodId].some((g) => genres.includes(g)))) out.request.moodId = moodId;
+  const axisTarget = wordAxes(out.rest);
+  if (axisTarget) out.request.axisTarget = axisTarget;
   return out;
 }
 
