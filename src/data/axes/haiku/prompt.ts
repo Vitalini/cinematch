@@ -1,7 +1,6 @@
 import type Anthropic from '@anthropic-ai/sdk';
 import { z } from 'zod';
-import { MOODS } from '../../../engine/moods.ts';
-import type { MoodId } from '../../../engine/types.ts';
+import { MOOD_IDS, MOODS } from '../../../engine/moods.ts';
 
 export const METHOD_VERSION = 'haiku-1';
 /** The film text in a prompt is cut to this many characters (about 400 tokens). */
@@ -19,7 +18,6 @@ export interface TagFilm {
   textHash: string;
 }
 
-const MOOD_IDS = MOODS.map((m) => m.id) as [MoodId, ...MoodId[]];
 const axis = z.number().int().min(1).max(5);
 
 /** The tool input the model returns for one film. */

@@ -180,30 +180,26 @@ export async function tagWithHaiku(db: Db, client: Anthropic, opts: TagOptions =
     return attempt === 1 ? missing.flatMap((id) => byId.get(id) ?? []) : [];
   }
 
-  async function run(films: TagFilm[]): Promise<void> {
-    await submit(films, 1);
-    const retry = await settle();
-    if (retry.length) {
-      await submit(retry, 2);
-      await settle();
-    }
+  /** Submits the films that had no valid answer on the first attempt, once. */
+  async function retryOnce(films: TagFilm[]): Promise<void> {
+    if (films.length === 0) return;
+    await submit(films, 2);
+    await settle();
   }
 
   if (cursor.pending) {
     log(`tag:haiku: resuming batch ${cursor.pending.batchId}`);
     byId = new Map((await filmsToTag(db, undefined)).map((f) => [f.id, f]));
-    const attempt = cursor.pending.attempt;
-    const retry = await settle();
-    if (attempt === 1 && retry.length) {
-      await submit(retry, 2);
-      await settle();
-    }
+    await retryOnce(await settle());
   }
   const failed = new Set(cursor.failed);
   const fresh = (await filmsToTag(db, opts.limit)).filter((f) => !failed.has(f.id));
   byId = new Map(fresh.map((f) => [f.id, f]));
   const chunkSize = opts.chunkSize ?? CHUNK_SIZE;
-  for (let i = 0; i < fresh.length; i += chunkSize) await run(fresh.slice(i, i + chunkSize));
+  for (let i = 0; i < fresh.length; i += chunkSize) {
+    await submit(fresh.slice(i, i + chunkSize), 1);
+    await retryOnce(await settle());
+  }
 
   result.failed = cursor.failed.length;
   await save('done');

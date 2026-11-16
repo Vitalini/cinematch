@@ -1,12 +1,11 @@
 import type Anthropic from '@anthropic-ai/sdk';
 import { z } from 'zod';
 import { QUERY_PREFIX } from '../data/embed/model.ts';
-import { MOOD_GENRES, MOODS } from '../engine/moods.ts';
-import type { MoodId, SeedModifier } from '../engine/types.ts';
+import { MOOD_GENRES, MOOD_IDS, MOODS } from '../engine/moods.ts';
+import type { SeedModifier } from '../engine/types.ts';
 import { hasContent, TEXT_GENRE_BUCKETS, textAxes, type ParseDeps, type ParsedText } from '../server/parse-text.ts';
 import type { Llm } from './client.ts';
 
-const MOOD_IDS = MOODS.map((m) => m.id) as [MoodId, ...MoodId[]];
 const MODIFIERS = ['lighter', 'darker', 'shorter', 'faster', 'newer'] as const satisfies readonly SeedModifier[];
 const COMPANIES = ['solo', 'couple', 'kids'] as const;
 

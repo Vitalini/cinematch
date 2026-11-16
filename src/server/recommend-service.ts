@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { recommendationLog } from '../db/schema.ts';
-import { MOODS } from '../engine/moods.ts';
+import { MOOD_IDS } from '../engine/moods.ts';
 import { DEFAULT_K, recommend } from '../engine/recommend.ts';
 import type { Axes, Company, MoodId, RecommendRequest, SeedModifier } from '../engine/types.ts';
 import { genreLabel } from '../i18n/index.ts';
@@ -14,7 +14,6 @@ import { renderReasons } from './reason-templates.ts';
 import type { Runtime } from './runtime.ts';
 
 const qid = z.string().regex(/^Q\d+$/, 'expected a Wikidata QID');
-const MOOD_IDS = MOODS.map((m) => m.id) as [MoodId, ...MoodId[]];
 export const MODIFIERS = ['lighter', 'darker', 'shorter', 'faster', 'newer'] as const satisfies readonly SeedModifier[];
 export const COMPANIES = ['solo', 'couple', 'kids'] as const satisfies readonly Company[];
 
