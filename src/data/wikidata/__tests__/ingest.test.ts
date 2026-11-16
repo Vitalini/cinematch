@@ -117,10 +117,17 @@ describe('ingest', () => {
     ]);
   });
 
-  it('drops films left over from a larger earlier run', async () => {
+  it('keeps films from a larger earlier run, and drops them only when asked to prune', async () => {
+    const ids = async () => (await h.db.select({ id: film.id }).from(film)).map((r) => r.id).sort();
     await ingest(h.db, fakeClient(), { target: 5, now });
+    const five = await ids();
+    expect(five).toHaveLength(5);
+
     await ingest(h.db, fakeClient(), { target: 2, now });
-    expect((await h.db.select({ id: film.id }).from(film)).map((r) => r.id).sort()).toEqual(['Q127367', 'Q17738']);
+    expect(await ids()).toEqual(five);
+
+    await ingest(h.db, fakeClient(), { target: 2, now, prune: true });
+    expect(await ids()).toEqual(['Q127367', 'Q17738']);
   });
 
   it('splits a pool window that hits the server deadline', async () => {

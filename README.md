@@ -79,7 +79,9 @@ npm run setup -- --status               # one line per step
 `npm run setup` runs these steps in order. Each step records its status in the database, and a
 finished step is skipped until an earlier step changes, so the command resumes after an
 interruption. `--only <step>` and `--from <step>` pick steps; `--force` reruns them. The `axes` step keeps
-Haiku tags unless `--overwrite-haiku` is passed.
+Haiku tags unless `--overwrite-haiku` is passed. The `ingest` step only adds and updates films: stored
+films outside a new selection (a smaller `--limit`, say) stay, because golden labels and reactions point
+at them; `--prune` removes them.
 
 | Step | What it does |
 |---|---|

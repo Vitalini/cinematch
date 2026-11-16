@@ -1,4 +1,4 @@
-import { notInArray } from 'drizzle-orm';
+import { count, notInArray } from 'drizzle-orm';
 import type { Db } from '../../db/client.ts';
 import { film, genre, person } from '../../db/schema.ts';
 import { excludedSet } from '../../db/upsert.ts';
@@ -37,6 +37,11 @@ export interface IngestOptions {
   /** Exclusive upper bound; defaults to next year. */
   toYear?: number;
   windowYears?: number;
+  /**
+   * Removes stored films that fall outside this selection. Off by default: golden labels and
+   * reactions are keyed to stored films, so a re-run with another target only adds films.
+   */
+  prune?: boolean;
   now?: () => Date;
   log?: (line: string) => void;
 }
@@ -53,8 +58,8 @@ type FilmRow = typeof film.$inferInsert;
 
 /**
  * Builds the film catalog from WDQS: scans the pool by release-year windows, keeps films by
- * sitelinks (ties by QID), fetches details in batches and writes them. Films from an earlier,
- * larger run that fall outside the new selection are removed.
+ * sitelinks (ties by QID), fetches details in batches and writes them. Stored films outside
+ * the new selection stay unless `prune` is set.
  */
 export async function ingest(db: Db, client: WikidataClient, opts: IngestOptions): Promise<IngestResult> {
   const log = opts.log ?? (() => {});
@@ -111,10 +116,15 @@ export async function ingest(db: Db, client: WikidataClient, opts: IngestOptions
   await writePeople(db, client, kept);
   await writeGenres(db, client, kept, closure);
 
-  // 5. Drop films outside this selection.
+  // 5. Films outside this selection: dropped only on request.
   const keptIds = kept.map((r) => r.id);
-  if (keptIds.length > 0) await db.delete(film).where(notInArray(film.id, keptIds));
-  else await db.delete(film);
+  if (opts.prune) {
+    if (keptIds.length > 0) await db.delete(film).where(notInArray(film.id, keptIds));
+    else await db.delete(film);
+  } else {
+    const [outside] = await db.select({ n: count() }).from(film).where(keptIds.length > 0 ? notInArray(film.id, keptIds) : undefined);
+    if (outside!.n > 0) log(`ingest: kept ${outside!.n} stored films outside this selection (prune removes them)`);
+  }
 
   const missing = missingProperties(kept);
   if (missing.length > 0) {

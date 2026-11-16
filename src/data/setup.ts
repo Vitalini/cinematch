@@ -20,6 +20,8 @@ interface StepContext {
   log: (line: string) => void;
   /** Lets the `axes` step replace Haiku tags with zero-shot ones. */
   overwriteHaiku: boolean;
+  /** Lets the `ingest` step remove stored films outside its selection. */
+  prune: boolean;
 }
 
 interface Step {
@@ -43,9 +45,9 @@ export const STEPS: Step[] = [
   {
     name: 'ingest',
     data: true,
-    async run({ db, target, log }) {
+    async run({ db, target, log, prune }) {
       const client = createWikidataClient({ cacheDir: 'data/cache/wikidata' });
-      const r = await ingest(db, client, { target, log });
+      const r = await ingest(db, client, { target, log, prune });
       return `${r.films} films (pool ${r.pool}), ${client.stats.requests} requests, ${client.stats.cacheHits} cached`;
     },
   },
@@ -128,6 +130,7 @@ async function main() {
       status: { type: 'boolean', default: false },
       force: { type: 'boolean', default: false },
       'overwrite-haiku': { type: 'boolean', default: false },
+      prune: { type: 'boolean', default: false },
     },
   });
   const target = Number(values.limit ?? values.target ?? DEFAULT_TARGET);
@@ -153,7 +156,7 @@ async function main() {
         } else {
           const t0 = Date.now();
           try {
-            const summary = await step.run({ db, target, log: (l) => console.log(l), overwriteHaiku: values['overwrite-haiku'] });
+            const summary = await step.run({ db, target, log: (l) => console.log(l), overwriteHaiku: values['overwrite-haiku'], prune: values.prune });
             console.log(`${step.name}: done in ${fmt((Date.now() - t0) / 1000)}, ${summary}`);
           } catch (err) {
             await writeStep(db, step.name, 'failed');
