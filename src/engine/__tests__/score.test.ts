@@ -100,6 +100,25 @@ describe('filters', () => {
     expect(passesFilters(film({ id: 'Q2', year: null }), f)).toBe(false);
     expect(buildFilters(input({ seed: { filmId: 'Q9', modifiers: [] } }), seed).afterYear).toBeNull();
   });
+
+  it('bounds the tone with "lighter" and "darker" and the pace with "faster", relative to the seed', () => {
+    const mood = fixtureCandidates[0]!.mood!;
+    const at = (tone: number, pace: number) => ({ ...mood, axes: { ...mood.axes, tone, pace } });
+    const seed = film({ id: 'Q9', mood: at(0.5, 0.5) });
+    const lighter = buildFilters(input({ seed: { filmId: 'Q9', modifiers: ['lighter'] } }), seed);
+    expect(passesFilters(film({ id: 'Q2', mood: at(0.25, 0.5) }), lighter)).toBe(true);
+    expect(passesFilters(film({ id: 'Q2', mood: at(0.5, 0.5) }), lighter)).toBe(false);
+    expect(passesFilters(film({ id: 'Q2', mood: at(0.75, 0.5) }), lighter)).toBe(false);
+    const darker = buildFilters(input({ seed: { filmId: 'Q9', modifiers: ['darker'] } }), seed);
+    expect(passesFilters(film({ id: 'Q2', mood: at(0.75, 0.5) }), darker)).toBe(true);
+    expect(passesFilters(film({ id: 'Q2', mood: at(0.5, 0.5) }), darker)).toBe(false);
+    const faster = buildFilters(input({ seed: { filmId: 'Q9', modifiers: ['faster'] } }), seed);
+    expect(passesFilters(film({ id: 'Q2', mood: at(0.5, 0.75) }), faster)).toBe(true);
+    expect(passesFilters(film({ id: 'Q2', mood: at(0.5, 0.5) }), faster)).toBe(false);
+    const none = buildFilters(input({ seed: { filmId: 'Q9', modifiers: [] } }), seed);
+    expect(none).toMatchObject({ axisMin: {}, axisMax: {} });
+    expect(buildFilters(input({ seed: { filmId: 'Q9', modifiers: ['lighter'] } }), film({ id: 'Q9', mood: null }))).toMatchObject({ axisMax: {} });
+  });
 });
 
 describe('taste pick', () => {

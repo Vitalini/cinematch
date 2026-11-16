@@ -1,14 +1,46 @@
-import type { Candidate, Filters, RecommendInput } from './types.ts';
+import type { Axes, Candidate, Filters, RecommendInput, SeedModifier } from './types.ts';
 
 /** The highest `min_age` allowed for company "kids" (PG). */
 export const KIDS_MAX_AGE = 8;
 /** The `shorter` modifier asks for at least this many minutes less than the seed. */
 export const SHORTER_BY_MIN = 10;
+/**
+ * Half a step on the 1-5 axis scale, normalised. Axis values are whole steps, so a bound this far
+ * past the seed admits every film at least one step lighter, darker or faster, and nothing level.
+ */
+export const AXIS_STEP_MARGIN = 0.125;
+
+/** The axis a modifier constrains relative to the seed, and the direction. */
+const MODIFIER_BOUND: Partial<Record<SeedModifier, { axis: keyof Axes; dir: 'min' | 'max' }>> = {
+  lighter: { axis: 'tone', dir: 'max' },
+  darker: { axis: 'tone', dir: 'min' },
+  faster: { axis: 'pace', dir: 'min' },
+};
+
+/**
+ * Axis bounds of a seed request: `lighter` needs a lighter tone than the seed, `darker` a darker
+ * one and `faster` a faster pace. A seed without a mood row sets no bound.
+ */
+export function seedAxisBounds(input: RecommendInput, seed?: Candidate | null): Pick<Filters, 'axisMin' | 'axisMax'> {
+  const axisMin: Partial<Axes> = {};
+  const axisMax: Partial<Axes> = {};
+  const modifiers = input.request.seed?.modifiers ?? [];
+  if (!seed?.mood) return { axisMin, axisMax };
+  for (const m of modifiers) {
+    const bound = MODIFIER_BOUND[m];
+    if (!bound) continue;
+    const v = seed.mood.axes[bound.axis];
+    if (bound.dir === 'max') axisMax[bound.axis] = Math.min(axisMax[bound.axis] ?? 1, v - AXIS_STEP_MARGIN);
+    else axisMin[bound.axis] = Math.max(axisMin[bound.axis] ?? 0, v + AXIS_STEP_MARGIN);
+  }
+  return { axisMin, axisMax };
+}
 
 /**
  * The hard filters of a request. Loved and liked films count as seen: they shape the taste
  * vector but are never picked. A seed adds itself to the exclusions and may tighten the runtime
- * (`shorter`) or ask for films released after it (`newer`).
+ * (`shorter`), ask for films released after it (`newer`) or bound an axis (`lighter`, `darker`,
+ * `faster`; see `seedAxisBounds`).
  */
 export function buildFilters(input: RecommendInput, seed?: Candidate | null): Filters {
   const { request, profile } = input;
@@ -23,6 +55,7 @@ export function buildFilters(input: RecommendInput, seed?: Candidate | null): Fi
   return {
     maxRuntimeMin,
     afterYear,
+    ...seedAxisBounds(input, seed),
     kids: request.company === 'kids',
     excludeIds,
     excludeDocumentaries: !request.includeDocumentaries && seed?.documentary !== true,
@@ -45,6 +78,8 @@ export function passesFilters(c: Candidate, f: Filters): boolean {
   if (f.excludeDocumentaries && c.documentary) return false;
   if (f.requireMood && c.mood == null) return false;
   if (f.genres && !c.genres.some((g) => f.genres!.has(g))) return false;
+  for (const [k, min] of Object.entries(f.axisMin)) if (!c.mood || c.mood.axes[k as keyof Axes] < min) return false;
+  for (const [k, max] of Object.entries(f.axisMax)) if (!c.mood || c.mood.axes[k as keyof Axes] > max) return false;
   return true;
 }
 
