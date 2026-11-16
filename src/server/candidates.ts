@@ -3,8 +3,8 @@ import type { Db } from '../db/client.ts';
 import type { CriticScore, MoodFit } from '../db/schema.ts';
 import { KIDS_MAX_AGE } from '../engine/filters.ts';
 import { createMemorySource } from '../engine/memory-source.ts';
-import { AXES, normalisePoint } from '../engine/moods.ts';
-import { MOOD_AXIS_SHARE } from '../engine/score.ts';
+import { normalisePoint } from '../engine/moods.ts';
+import { MOOD_AXIS_SHARE, targetAxes } from '../engine/score.ts';
 import type { Axes, Candidate, CandidateQuery, CandidateSource, Filters, MoodId } from '../engine/types.ts';
 
 export type VectorBackend = 'pgvector' | 'memory';
@@ -84,12 +84,13 @@ export function filterSql(f: Filters): SQL {
 }
 
 /** The mood component against an axis target, as SQL (it mirrors `targetMatch`). */
-function targetMatchSql(target: Axes, moodId: MoodId | null): SQL {
+function targetMatchSql(target: Partial<Axes>, moodId: MoodId | null): SQL {
+  const axes = targetAxes(target);
   const dist = sql.join(
-    AXES.map((a) => sql`abs((m.${sql.raw(a)} - 1) / 4.0 - ${target[a]})`),
+    axes.map((a) => sql`abs((m.${sql.raw(a)} - 1) / 4.0 - ${target[a]})`),
     sql` + `,
   );
-  const match = sql`(1 - (${dist}) / 4)`;
+  const match = sql`(1 - (${dist}) / ${sql.raw(`${axes.length}.0`)})`;
   if (!moodId) return match;
   const fit = sql`coalesce((m.mood_fits->>${moodId})::float8, (select (x->>'fit')::float8 from jsonb_array_elements(m.moods) x where x->>'id' = ${moodId}), 0)`;
   return sql`(${MOOD_AXIS_SHARE} * ${match} + ${1 - MOOD_AXIS_SHARE} * ${fit})`;

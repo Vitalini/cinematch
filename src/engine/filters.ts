@@ -23,7 +23,7 @@ export function buildFilters(input: RecommendInput, seed?: Candidate | null): Fi
     kids: request.company === 'kids',
     excludeIds,
     excludeDocumentaries: !request.includeDocumentaries && seed?.documentary !== true,
-    requireMood: request.moodId != null || request.seed != null,
+    requireMood: request.moodId != null || request.seed != null || request.axisTarget != null,
   };
 }
 

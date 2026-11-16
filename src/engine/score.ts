@@ -27,10 +27,17 @@ export function moodTarget(moodId: MoodId): Axes {
   return normalisePoint(mood.target);
 }
 
-/** `1 - (sum of absolute axis differences) / 4`, in [0, 1]. */
-export function axisMatch(a: Axes, b: Axes): number {
-  return 1 - AXES.reduce((s, k) => s + Math.abs(a[k] - b[k]), 0) / 4;
+/** Axes present in a target, in the fixed axis order. */
+export const targetAxes = (t: Partial<Axes>) => AXES.filter((k) => t[k] != null);
+
+/** `1 - (mean absolute difference over the target's axes)`, in [0, 1]. With all four axes it is `1 - sum / 4`. */
+export function axisMatch(a: Axes, b: Partial<Axes>): number {
+  const keys = targetAxes(b);
+  return keys.length ? 1 - keys.reduce((s, k) => s + Math.abs(a[k] - b[k]!), 0) / keys.length : 0;
 }
+
+/** Share of the axis match when free text maps onto the axes; the rest is the text similarity. */
+export const AXIS_TEXT_SHARE = 0.6;
 
 /**
  * Share of the axis match in the mood component of a named mood; the rest is the film's mood
@@ -40,29 +47,32 @@ export function axisMatch(a: Axes, b: Axes): number {
 export const MOOD_AXIS_SHARE = 0.5;
 
 /** Mood component against an axis target: axis match, mixed with the mood fit when a mood is named. */
-export function targetMatch(mood: NonNullable<Candidate['mood']>, target: Axes, moodId: MoodId | null): number {
+export function targetMatch(mood: NonNullable<Candidate['mood']>, target: Partial<Axes>, moodId: MoodId | null): number {
   const match = axisMatch(mood.axes, target);
   return moodId ? MOOD_AXIS_SHARE * match + (1 - MOOD_AXIS_SHARE) * (mood.fits[moodId] ?? 0) : match;
 }
 
-/** The axis target of a request: the seed's axes shifted by its modifiers, else the mood's target. */
-export function requestTarget(input: RecommendInput, seed?: Candidate | null): Axes | null {
+/** The axis target of a request: the seed's axes shifted by its modifiers, else the mood's target, else the text's axes. */
+export function requestTarget(input: RecommendInput, seed?: Candidate | null): Partial<Axes> | null {
   const { request } = input;
   if (request.seed && seed?.mood) {
     const t = { ...seed.mood.axes };
     for (const m of request.seed.modifiers) for (const [k, d] of Object.entries(MODIFIER_SHIFT[m])) t[k as keyof Axes] = clamp01(t[k as keyof Axes] + d);
     return t;
   }
-  return request.moodId ? moodTarget(request.moodId) : null;
+  if (request.moodId) return moodTarget(request.moodId);
+  return request.axisTarget && targetAxes(request.axisTarget).length ? request.axisTarget : null;
 }
 
 /** Everything about a request that is the same for every candidate. */
 export interface ScoringContext {
   taste: Float32Array | null;
   moodId: MoodId | null;
-  target: Axes | null;
+  target: Partial<Axes> | null;
   /** Compared by cosine when there is no axis target: the free-text vector, else a seed without axes. */
   moodVector: Float32Array | null;
+  /** Free text that maps onto the axes: mixed into the mood component next to the axis match. */
+  textVector: Float32Array | null;
   weights: Components;
   notThisIds: ReadonlySet<string>;
   notThisPenalty: number;
@@ -73,11 +83,13 @@ export function scoringContext(input: RecommendInput, weights: Weights, seed?: C
   const target = requestTarget(input, seed);
   const moodVector = target ? null : (request.queryVector ?? (request.seed ? (seed?.embedding ?? null) : null));
   const hasMood = target != null || moodVector != null;
+  const textVector = target && !request.moodId && !request.seed ? (request.queryVector ?? null) : null;
   return {
     taste: profile.taste,
     moodId: request.moodId ?? null,
     target,
     moodVector,
+    textVector,
     weights: effectiveWeights(weights, tasteAlpha(weights, profile.ratedCount, profile.taste != null), hasMood, request.lesserKnown === true),
     notThisIds: profile.notThisIds,
     notThisPenalty: weights.notThisPenalty,
@@ -90,6 +102,7 @@ function components(c: Candidate, ctx: ScoringContext): Components {
   let mood = 0.5;
   if (ctx.target && c.mood) {
     mood = targetMatch(c.mood, ctx.target, ctx.moodId);
+    if (ctx.textVector) mood = AXIS_TEXT_SHARE * mood + (1 - AXIS_TEXT_SHARE) * ((dot(c.embedding, ctx.textVector) + 1) / 2);
   } else if (ctx.moodVector) {
     mood = (dot(c.embedding, ctx.moodVector) + 1) / 2;
   }

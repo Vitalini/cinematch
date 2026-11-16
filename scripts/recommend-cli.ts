@@ -50,7 +50,7 @@ function oneOf<T extends string>(value: string | undefined, allowed: readonly T[
 
 const p95 = (xs: number[]) => [...xs].sort((a, b) => a - b)[Math.max(0, Math.ceil(xs.length * 0.95) - 1)]!;
 
-type FilmInfo = { title: string; year: number | null; runtime_min: number | null };
+type FilmInfo = { title: string; year: number | null; runtime_min: number | null; pop_pct: number | null };
 
 function describeFact(f: ReasonFact, title: (id: string) => string): string {
   switch (f.kind) {
@@ -61,7 +61,7 @@ function describeFact(f: ReasonFact, title: (id: string) => string): string {
     case 'mood_match':
       return `fits ${f.moodId}: tone ${f.axes.tone}, pace ${f.axes.pace}, intensity ${f.axes.intensity}, complexity ${f.axes.complexity}`;
     case 'matches_request':
-      return `matches the request (cos ${f.similarity})`;
+      return f.axes ? `matches the request: tone ${f.axes.tone}, pace ${f.axes.pace}, intensity ${f.axes.intensity}, complexity ${f.axes.complexity}` : `matches the request (cos ${f.similarity})`;
     case 'acclaim':
       return `acclaim: ${f.criticScore != null ? `critics ${Math.round(f.criticScore * 100)}%, ` : ''}${f.awardWins} award wins`;
     case 'runtime_fit':
@@ -134,7 +134,7 @@ async function main(): Promise<void> {
     const ids = [...new Set([...result.items.map((i) => i.filmId), ...result.items.flatMap((i) => i.reasons.flatMap((f) => (f.kind === 'similar_to_liked' ? f.filmIds : f.kind === 'similar_to_seed' ? [f.filmId] : [])))])];
     const info = new Map<string, FilmInfo>();
     if (ids.length) {
-      const rows = await db.execute<FilmInfo & { id: string }>(sql`select id, title, year, runtime_min from film where id = any(${textArray(ids)})`);
+      const rows = await db.execute<FilmInfo & { id: string }>(sql`select id, title, year, runtime_min, pop_pct from film where id = any(${textArray(ids)})`);
       for (const r of rows.rows) info.set(r.id, r);
     }
     const title = (id: string) => info.get(id)?.title ?? id;
@@ -144,8 +144,9 @@ async function main(): Promise<void> {
     console.log(`profile: ${profile.ratedCount} rated, ${profile.likedIds.size} liked, ${profile.excludeIds.size} excluded`);
     result.items.forEach((item, n) => {
       const f = info.get(item.filmId);
-      console.log(`${n + 1}. ${f?.title ?? item.filmId} (${f?.year ?? '?'}, ${f?.runtime_min ?? '?'} min) score ${item.score.toFixed(3)}`);
-      console.log(`   ${item.reasons.map((r) => describeFact(r, title)).join('; ') || 'no reason facts'}`);
+      const pop = f?.pop_pct != null ? f.pop_pct.toFixed(2) : '?';
+      const reasons = item.reasons.map((r) => describeFact(r, title)).join('; ') || 'no reason facts';
+      console.log(`${n + 1}. ${f?.title ?? item.filmId} (${f?.year ?? '?'}, ${f?.runtime_min ?? '?'} min, pop ${pop}) score ${item.score.toFixed(3)}: ${reasons}`);
     });
     if (result.items.length < (request.k ?? DEFAULT_K)) console.log(`only ${result.items.length} films pass the filters and caps`);
     console.log(`first call ${firstMs.toFixed(0)} ms; p95 retrieval ms ${p95(times).toFixed(1)} over ${times.length} runs (${backend}); identical output: ${identical ? 'yes' : 'NO'}`);

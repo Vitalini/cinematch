@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { buildFilters, kidsOk, passesFilters, seriesCapKey } from '../filters.ts';
 import { MOODS } from '../moods.ts';
 import { rank, recommend } from '../recommend.ts';
+import { axisMatch } from '../score.ts';
 import type { Candidate, RecommendInput, RecommendResult, SeedModifier } from '../types.ts';
 import { normalize } from '../vector.ts';
 import { DEFAULT_WEIGHTS, effectiveWeights, tasteAlpha } from '../weights.ts';
@@ -28,6 +29,10 @@ const arbInput: fc.Arbitrary<RecommendInput> = fc
   .record({
     moodId: fc.option(fc.constantFrom(...MOODS.map((m) => m.id)), { nil: undefined }),
     queryVector: fc.option(vectorOf, { nil: undefined }),
+    axisTarget: fc.option(
+      fc.record({ tone: fc.double({ min: 0, max: 1, noNaN: true }), pace: fc.double({ min: 0, max: 1, noNaN: true }), complexity: fc.double({ min: 0, max: 1, noNaN: true }) }, { requiredKeys: [] }),
+      { nil: undefined },
+    ),
     maxRuntimeMin: fc.option(fc.integer({ min: 70, max: 200 }), { nil: undefined }),
     company: fc.constantFrom('solo' as const, 'couple' as const, 'kids' as const),
     seed: fc.option(
@@ -208,6 +213,18 @@ describe('engine scenarios', () => {
     const warm = await recommend(input({ moodId: 'tense' }, { taste, ratedCount: 3, likedIds: new Set(liked) }), { source });
     expect(warm.items.map((it) => it.filmId)).not.toEqual(cold.items.map((it) => it.filmId));
     expect(warm.items.some((it) => it.reasons.some((f) => f.kind === 'similar_to_liked'))).toBe(true);
+  });
+
+  it('ranks free text that maps onto the axes by the axis match, not by title words', async () => {
+    const target = { tone: 1, pace: 0, complexity: 1 };
+    const speed = byTitle('Speed');
+    const ask = (axisTarget?: typeof target) => recommend(input({ queryVector: fixtureVector(speed), axisTarget, k: 3 }), { source });
+    const meanMatch = (r: RecommendResult) => r.items.reduce((s, it) => s + axisMatch(byId.get(it.filmId)!.mood!.axes, target), 0) / r.items.length;
+    const textOnly = await ask();
+    const r = await ask(target);
+    expect(r.items.map((it) => it.filmId)).not.toContain(speed);
+    expect(meanMatch(r)).toBeGreaterThan(meanMatch(textOnly));
+    expect(r.items.some((it) => it.reasons.some((f) => f.kind === 'matches_request' && f.axes))).toBe(true);
   });
 
   it('never picks a loved film, even when it is the best match', async () => {

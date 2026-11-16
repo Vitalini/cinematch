@@ -23,6 +23,11 @@ export interface RecommendRequest {
   moodId?: MoodId;
   /** Free text, embedded by the server. */
   queryVector?: Float32Array;
+  /**
+   * Axis values the free text asks for when it names no mood ("a dark, slow, complex film"),
+   * set by the server. Only the axes the text speaks to are present.
+   */
+  axisTarget?: Partial<Axes>;
   maxRuntimeMin?: number;
   company: Company;
   seed?: { filmId: string; modifiers: SeedModifier[] };
@@ -73,7 +78,7 @@ export type ReasonFact =
   | { kind: 'similar_to_liked'; filmIds: string[] }
   | { kind: 'similar_to_seed'; filmId: string }
   | { kind: 'mood_match'; moodId: MoodId; axes: Axes }
-  | { kind: 'matches_request'; similarity: number }
+  | { kind: 'matches_request'; similarity: number; axes?: Axes }
   | { kind: 'acclaim'; criticScore?: number; awardWins: number }
   | { kind: 'runtime_fit'; minutes: number; limit: number }
   | { kind: 'hidden_gem'; popPct: number };
@@ -109,7 +114,7 @@ export interface Filters {
   excludeIds: ReadonlySet<string>;
   /** True unless the request asks for documentaries or the seed is one. */
   excludeDocumentaries: boolean;
-  /** True when the request has an axis target (a mood or a seed): the film needs a mood row. */
+  /** True when the request has an axis target (a mood, a seed or axis text): the film needs a mood row. */
   requireMood: boolean;
 }
 
@@ -117,8 +122,8 @@ export interface Filters {
 export interface CandidateQuery {
   /** Unit query vector for the nearest-neighbour half, or null to rank by quality instead. */
   vector: Float32Array | null;
-  /** Axis target for the mood-match half, or null to skip it. */
-  target: Axes | null;
+  /** Axis target for the mood-match half, or null to skip it. Missing axes are not compared. */
+  target: Partial<Axes> | null;
   moodId: MoodId | null;
   filters: Filters;
   /** Rows per half. */

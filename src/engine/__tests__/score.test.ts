@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { buildFilters, kidsOk, passesFilters } from '../filters.ts';
 import { rank } from '../recommend.ts';
-import { moodTarget, scoreCandidate, scoringContext, tasteSimilarity } from '../score.ts';
+import { axisMatch, moodTarget, scoreCandidate, scoringContext, tasteSimilarity } from '../score.ts';
 import type { Candidate } from '../types.ts';
 import { DEFAULT_WEIGHTS, effectiveWeights, tasteAlpha } from '../weights.ts';
 import { byTitle, fixtureCandidates, fixtureTags, fixtureVector, input } from './fixture-source.ts';
@@ -135,6 +135,14 @@ describe('scoring', () => {
     const s = scoreCandidate(outside, scoringContext(input({ moodId: 'cozy' }), DEFAULT_WEIGHTS));
     expect(s.components.mood).toBeGreaterThan(0.6 * (1 - 1) + 0.4 * 0);
     for (const c of fixtureCandidates) expect(Object.keys(c.mood!.fits)).toHaveLength(12);
+  });
+
+  it('compares only the axes a target names', () => {
+    const c = fixtureCandidates[0]!;
+    const full = axisMatch(c.mood!.axes, { tone: 0, pace: 0, intensity: 0, complexity: 0 });
+    expect(full).toBeCloseTo(1 - (c.mood!.axes.tone + c.mood!.axes.pace + c.mood!.axes.intensity + c.mood!.axes.complexity) / 4, 9);
+    expect(axisMatch(c.mood!.axes, { tone: c.mood!.axes.tone })).toBe(1);
+    expect(axisMatch(c.mood!.axes, {})).toBe(0);
   });
 
   it('scores free text by cosine and taste by cosine to the profile', () => {
