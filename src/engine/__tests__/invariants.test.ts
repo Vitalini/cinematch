@@ -41,6 +41,7 @@ const arbInput: fc.Arbitrary<RecommendInput> = fc
     ),
     k: fc.option(fc.integer({ min: 1, max: 10 }), { nil: undefined }),
     includeDocumentaries: fc.option(fc.boolean(), { nil: undefined }),
+    genres: fc.option(fc.subarray(['drama', 'comedy', 'thriller', 'horror', 'science_fiction', 'romance'], { minLength: 1, maxLength: 2 }), { nil: undefined, freq: 4 }),
     lesserKnown: fc.option(fc.boolean(), { nil: undefined }),
     taste: fc.option(vectorOf, { nil: null }),
     ratedCount: fc.integer({ min: 0, max: 60 }),
@@ -94,6 +95,7 @@ function checkResult(r: RecommendResult, i: RecommendInput): void {
     expect(passesFilters(c, filters)).toBe(true);
     if (filters.maxRuntimeMin != null) expect(c.runtimeMin!).toBeLessThanOrEqual(filters.maxRuntimeMin);
     if (i.request.company === 'kids') expect(kidsOk(c)).toBe(true);
+    if (i.request.genres) expect(c.genres.some((g) => i.request.genres!.includes(g))).toBe(true);
   }
   // 3. Caps.
   checkCaps(items);

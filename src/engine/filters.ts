@@ -24,6 +24,7 @@ export function buildFilters(input: RecommendInput, seed?: Candidate | null): Fi
     excludeIds,
     excludeDocumentaries: !request.includeDocumentaries && seed?.documentary !== true,
     requireMood: request.moodId != null || request.seed != null || request.axisTarget != null,
+    genres: request.genres?.length ? new Set(request.genres) : null,
   };
 }
 
@@ -39,6 +40,7 @@ export function passesFilters(c: Candidate, f: Filters): boolean {
   if (f.kids && !kidsOk(c)) return false;
   if (f.excludeDocumentaries && c.documentary) return false;
   if (f.requireMood && c.mood == null) return false;
+  if (f.genres && !c.genres.some((g) => f.genres!.has(g))) return false;
   return true;
 }
 

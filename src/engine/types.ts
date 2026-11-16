@@ -37,6 +37,11 @@ export interface RecommendRequest {
   lesserKnown?: boolean;
   /** Documentaries are left out unless the request asks for them (or the seed is one). */
   includeDocumentaries?: boolean;
+  /**
+   * Genre buckets the free text names ("a sports film", "something set in space"). A film needs
+   * at least one of them, and the text similarity joins the mood component as a topical term.
+   */
+  genres?: string[];
 }
 
 export interface RecommendProfile {
@@ -64,6 +69,8 @@ export interface Candidate {
   seriesQid: string | null;
   franchiseQid: string | null;
   primaryGenre: string | null;
+  /** Genre buckets of the film. */
+  genres: readonly string[];
   documentary: boolean;
   qualityPct: number | null;
   popPct: number | null;
@@ -116,6 +123,8 @@ export interface Filters {
   excludeDocumentaries: boolean;
   /** True when the request has an axis target (a mood, a seed or axis text): the film needs a mood row. */
   requireMood: boolean;
+  /** Genre buckets a film needs at least one of, or null for any genre. */
+  genres: ReadonlySet<string> | null;
 }
 
 /** What the engine asks a candidate source for. */

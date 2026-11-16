@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { buildFilters, kidsOk, passesFilters } from '../filters.ts';
 import { rank } from '../recommend.ts';
-import { axisMatch, moodTarget, requestTarget, scoreCandidate, scoringContext, tasteSimilarity } from '../score.ts';
+import { axisMatch, moodTarget, requestTarget, scoreCandidate, scoringContext, tasteSimilarity, textSimilarity, TOPIC_SHARE } from '../score.ts';
 import type { Candidate } from '../types.ts';
 import { DEFAULT_WEIGHTS, effectiveWeights, tasteAlpha } from '../weights.ts';
 import { byTitle, fixtureCandidates, fixtureTags, fixtureVector, input } from './fixture-source.ts';
@@ -154,6 +154,21 @@ describe('scoring', () => {
     expect(full).toBeCloseTo(1 - (c.mood!.axes.tone + c.mood!.axes.pace + c.mood!.axes.intensity + c.mood!.axes.complexity) / 4, 9);
     expect(axisMatch(c.mood!.axes, { tone: c.mood!.axes.tone })).toBe(1);
     expect(axisMatch(c.mood!.axes, {})).toBe(0);
+  });
+
+  it('keeps only films of a named genre and scores the text similarity as a topical term', () => {
+    const v = fixtureVector(byTitle('Arrival'));
+    const req = input({ queryVector: v, genres: ['science_fiction'], moodId: 'mind_bending' });
+    const f = buildFilters(req);
+    for (const c of fixtureCandidates) expect(passesFilters(c, f)).toBe(c.genres.includes('science_fiction'));
+    const c = fixtureCandidates.find((x) => x.id === byTitle('Memento'))!;
+    let dot = 0;
+    for (let i = 0; i < c.embedding.length; i++) dot += c.embedding[i]! * v[i]!;
+    const moodOnly = scoreCandidate(c, scoringContext(input({ moodId: 'mind_bending' }), DEFAULT_WEIGHTS)).components.mood;
+    const topical = scoreCandidate(c, scoringContext(req, DEFAULT_WEIGHTS)).components.mood;
+    expect(topical).toBeCloseTo((1 - TOPIC_SHARE) * moodOnly + TOPIC_SHARE * textSimilarity(dot), 6);
+    // With no mood and no axes, the topical term is the whole mood component.
+    expect(scoreCandidate(c, scoringContext(input({ queryVector: v, genres: ['thriller'] }), DEFAULT_WEIGHTS)).components.mood).toBeCloseTo(textSimilarity(dot), 6);
   });
 
   it('scores free text by cosine and taste by cosine to the profile', () => {

@@ -36,6 +36,16 @@ export function axisMatch(a: Axes, b: Partial<Axes>): number {
   return keys.length ? 1 - keys.reduce((s, k) => s + Math.abs(a[k] - b[k]!), 0) / keys.length : 0;
 }
 
+/**
+ * Query-to-film cosines (query prefix against film text) sit between about 0.3 (1st percentile)
+ * and 0.6 (best match). The topical term rescales the cosine over that span.
+ */
+export const TEXT_COS_FLOOR = 0.35;
+export const TEXT_COS_CEIL = 0.6;
+export const textSimilarity = (cos: number) => clamp01((cos - TEXT_COS_FLOOR) / (TEXT_COS_CEIL - TEXT_COS_FLOOR));
+/** Share of the text similarity in the mood component when the text names a genre or topic. */
+export const TOPIC_SHARE = 0.5;
+
 /** Share of the axis match when free text maps onto the axes; the rest is the text similarity. */
 export const AXIS_TEXT_SHARE = 0.6;
 
@@ -79,6 +89,8 @@ export interface ScoringContext {
   moodVector: Float32Array | null;
   /** Free text that maps onto the axes: mixed into the mood component next to the axis match. */
   textVector: Float32Array | null;
+  /** Free text that names a genre or topic: its similarity carries `TOPIC_SHARE` of the mood component. */
+  topicVector: Float32Array | null;
   /** The seed's embedding for a "like X" request with an axis target. */
   seedVector: Float32Array | null;
   weights: Components;
@@ -91,13 +103,15 @@ export function scoringContext(input: RecommendInput, weights: Weights, seed?: C
   const target = requestTarget(input, seed);
   const moodVector = target ? null : (request.queryVector ?? (request.seed ? (seed?.embedding ?? null) : null));
   const hasMood = target != null || moodVector != null;
-  const textVector = target && !request.moodId && !request.seed ? (request.queryVector ?? null) : null;
+  const topicVector = request.genres?.length && !request.seed ? (request.queryVector ?? null) : null;
+  const textVector = target && !request.moodId && !request.seed && !topicVector ? (request.queryVector ?? null) : null;
   return {
     taste: profile.taste,
     moodId: request.moodId ?? null,
     target,
     moodVector,
     textVector,
+    topicVector,
     seedVector: target && request.seed ? (seed?.embedding ?? null) : null,
     weights: effectiveWeights(weights, tasteAlpha(weights, profile.ratedCount, profile.taste != null), hasMood, request.lesserKnown === true),
     notThisIds: profile.notThisIds,
@@ -109,10 +123,14 @@ export function scoringContext(input: RecommendInput, weights: Weights, seed?: C
 function components(c: Candidate, ctx: ScoringContext): Components {
   const taste = ctx.taste ? tasteSimilarity(dot(c.embedding, ctx.taste)) : 0.5;
   let mood = 0.5;
+  const topic = ctx.topicVector ? textSimilarity(dot(c.embedding, ctx.topicVector)) : null;
   if (ctx.target && c.mood) {
     mood = targetMatch(c.mood, ctx.target, ctx.moodId);
+    if (topic != null) mood = (1 - TOPIC_SHARE) * mood + TOPIC_SHARE * topic;
     if (ctx.textVector) mood = AXIS_TEXT_SHARE * mood + (1 - AXIS_TEXT_SHARE) * ((dot(c.embedding, ctx.textVector) + 1) / 2);
     if (ctx.seedVector) mood = SEED_AXIS_SHARE * mood + (1 - SEED_AXIS_SHARE) * tasteSimilarity(dot(c.embedding, ctx.seedVector));
+  } else if (topic != null) {
+    mood = topic;
   } else if (ctx.moodVector) {
     mood = (dot(c.embedding, ctx.moodVector) + 1) / 2;
   }

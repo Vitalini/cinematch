@@ -9,6 +9,7 @@ import { buildFilters, passesFilters } from '../../engine/filters.ts';
 import { recommend } from '../../engine/recommend.ts';
 import type { CandidateQuery, CandidateSource, RecommendInput } from '../../engine/types.ts';
 import { moodTarget } from '../../engine/score.ts';
+import { MOOD_GENRES } from '../../engine/moods.ts';
 import { createMemoryBackedSource, createPgSource } from '../candidates.ts';
 import { axisTargetFromTerms, parseText, textTerms, titleResolver } from '../parse-text.ts';
 import { buildProfile, loadProfile } from '../profile.ts';
@@ -39,6 +40,7 @@ const requests: Array<[string, RecommendInput]> = [
   ['runtime 100', input({ maxRuntimeMin: 100 })],
   ['kids', input({ company: 'kids' })],
   ['kids, cozy, runtime 95', input({ company: 'kids', moodId: 'cozy', maxRuntimeMin: 95 })],
+  ['named genres', input({ genres: ['horror', 'science_fiction'], maxRuntimeMin: 120 })],
   ['excluded films', input({ moodId: 'tense' }, { excludeIds: new Set([byTitle('Prisoners'), byTitle('Sicario'), byTitle('Speed')]) })],
 ];
 
@@ -132,6 +134,19 @@ describe('free-text parser', () => {
     expect((await parse('a music film')).request.includeDocumentaries).toBeUndefined();
     expect((await parse('a lesser-known thriller')).request.lesserKnown).toBe(true);
     expect((await parse('an underrated hidden gem')).request.lesserKnown).toBe(true);
+  });
+
+  it('turns genre and topic words into a genre filter, and keeps only a mood that stands for them', async () => {
+    expect((await parse('a gripping courtroom drama')).request.genres).toEqual(['drama']);
+    expect((await parse('a funny film about a road trip')).request.genres).toEqual(['comedy', 'adventure']);
+    expect((await parse('something set in space')).request.genres).toEqual(['science_fiction']);
+    const doc = (await parse('a music documentary')).request;
+    expect(doc).toMatchObject({ genres: ['music'], includeDocumentaries: true });
+    for (const t of ['a feel-good sports film', 'a music documentary', 'a war film about soldiers', 'a gripping courtroom drama']) {
+      const r = (await parse(t)).request;
+      if (r.moodId) expect(MOOD_GENRES[r.moodId].some((g) => r.genres!.includes(g))).toBe(true);
+    }
+    expect((await parse('a dark, slow, complex film')).request.genres).toBeUndefined();
   });
 
   it('keeps an unknown title in the text and embeds the rest', async () => {
