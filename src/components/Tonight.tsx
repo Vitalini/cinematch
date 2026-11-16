@@ -33,16 +33,21 @@ export function Tonight() {
   const [company, setCompany] = useState<Company>('solo');
   const [query, setQuery] = useState<Query | null>(null);
   const { view, run: request, refresh } = usePicks();
-  const [marked, setMarked] = useState<number | null>(null);
+  const [summary, setSummary] = useState<{ marked: number; tasteFilms: number } | null>(null);
+  const marked = summary?.marked ?? null;
   const [dismissed, setDismissed] = useState(true);
   const modelReady = useRef(false);
   const resultsRef = useRef<HTMLHeadingElement>(null);
 
+  const loadSummary = () => {
+    api<{ marked: number; tasteFilms: number }>('/api/v1/profile')
+      .then((p) => setSummary({ marked: p.marked, tasteFilms: p.tasteFilms }))
+      .catch(() => setSummary(null));
+  };
+
   useEffect(() => {
     setDismissed(readDismissed());
-    api<{ marked: number }>('/api/v1/profile')
-      .then((p) => setMarked(p.marked))
-      .catch(() => setMarked(null));
+    loadSummary();
     // Asking for health also starts loading the language model on the server.
     api<{ model: string }>('/api/v1/health')
       .then((h) => {
@@ -50,6 +55,13 @@ export function Tonight() {
       })
       .catch(() => {});
   }, []);
+
+  /** Reactions change the taste profile, so the "tuned by" count reloads after each refresh. */
+  const refreshAll = async () => {
+    const ok = await refresh();
+    loadSummary();
+    return ok;
+  };
 
   const run = async (q: Query, rt: Runtime, co: Company) => {
     const body = { ...(q.kind === 'mood' ? { moodId: q.moodId } : { text: q.text }), company: co, k: PICKS_K, ...(rt !== 'any' ? { maxRuntimeMin: Number(rt) } : {}) };
@@ -106,9 +118,9 @@ export function Tonight() {
             </div>
           </div>
         )}
-        {marked != null && marked > 0 && (
+        {summary != null && summary.tasteFilms > 0 && (
           <p className="taste-note">
-            {t.tonight.tasteNote(marked)} <Link href="/onboarding">{t.tonight.tasteEdit}</Link>
+            {t.tonight.tasteNote(summary.tasteFilms)} <Link href="/onboarding">{t.tonight.tasteEdit}</Link>
           </p>
         )}
       </section>
@@ -128,7 +140,7 @@ export function Tonight() {
             </h2>
             {view.status === 'done' && <UnderstoodChips understood={view.data.understood} />}
           </div>
-          <PickList view={view} idle={t.tonight.idle} onRefresh={refresh} />
+          <PickList view={view} idle={t.tonight.idle} onRefresh={refreshAll} />
         </section>
       </div>
     </>

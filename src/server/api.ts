@@ -47,7 +47,8 @@ async function marksOf(rt: Runtime, profileId: string): Promise<Array<{ filmId: 
 
 async function profileSummary(rt: Runtime, profileId: string) {
   const [marks, profile] = await Promise.all([marksOf(rt, profileId), loadProfile(rt.db, profileId)]);
-  return { marked: marks.length, liked: profile.likedIds.size, minMarks: ONBOARDING_MIN_MARKS };
+  // `tasteFilms` counts every film that shapes the taste vector: onboarding marks and card reactions.
+  return { marked: marks.length, tasteFilms: profile.ratedCount, liked: profile.likedIds.size, minMarks: ONBOARDING_MIN_MARKS };
 }
 
 /** `GET /api/v1/health`: catalog size and model state. Starts loading the model when it is idle. */
