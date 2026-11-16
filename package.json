@@ -22,7 +22,8 @@
     "db:count": "tsx src/db/count.ts",
     "setup": "tsx src/data/setup.ts",
     "setup:fixture": "tsx src/db/load-fixture.ts",
-    "catalog:reconcile": "tsx src/data/wikidata/reconcile.ts"
+    "catalog:reconcile": "tsx src/data/wikidata/reconcile.ts",
+    "text:report": "tsx src/data/wikipedia/text.ts"
   },
   "devDependencies": {
     "@secretlint/secretlint-rule-preset-recommend": "^13.1.0",

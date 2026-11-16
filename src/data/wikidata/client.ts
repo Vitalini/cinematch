@@ -1,6 +1,6 @@
-import { createHash } from 'node:crypto';
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { jsonFileCache, realSleep } from '../http-cache.ts';
 
 export const WDQS_ENDPOINT = 'https://query.wikidata.org/sparql';
 const ENTITY_PREFIX = 'http://www.wikidata.org/entity/';
@@ -59,8 +59,6 @@ export function parseBindings(json: unknown): Row[] {
   });
 }
 
-const realSleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
-
 /**
  * A serial WDQS client: one request in flight, a descriptive User-Agent, Retry-After on 429,
  * and a hard stop after 3 consecutive 429 responses.
@@ -72,8 +70,7 @@ export function createWikidataClient(opts: WikidataClientOptions = {}): Wikidata
   const sleep = opts.sleep ?? realSleep;
   const maxRetries = opts.maxRetries ?? 3;
   const timeoutMs = opts.timeoutMs ?? 75_000;
-  const cacheDir = opts.cacheDir ?? null;
-  if (cacheDir) mkdirSync(cacheDir, { recursive: true });
+  const cache = jsonFileCache(opts.cacheDir ?? null);
 
   const stats = { requests: 0, cacheHits: 0, rateLimited: 0 };
   let consecutive429 = 0;
@@ -123,18 +120,13 @@ export function createWikidataClient(opts: WikidataClientOptions = {}): Wikidata
   }
 
   async function cached(sparql: string): Promise<Row[]> {
-    const file = cacheDir ? join(cacheDir, `${createHash('sha256').update(sparql).digest('hex').slice(0, 24)}.json`) : null;
-    if (file) {
-      try {
-        const rows = JSON.parse(readFileSync(file, 'utf8')) as Row[];
-        stats.cacheHits++;
-        return rows;
-      } catch {
-        // Not cached yet.
-      }
+    const hit = cache.get<Row[]>(sparql);
+    if (hit) {
+      stats.cacheHits++;
+      return hit;
     }
     const rows = await send(sparql);
-    if (file) writeFileSync(file, JSON.stringify(rows));
+    cache.set(sparql, rows);
     return rows;
   }
 
