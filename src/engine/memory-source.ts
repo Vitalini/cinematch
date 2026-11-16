@@ -1,4 +1,5 @@
 import { compareQids, passesFilters } from './filters.ts';
+import { catalogScale } from './scale.ts';
 import { round6, targetMatch } from './score.ts';
 import type { Candidate, CandidateQuery, CandidateSource, MoodId } from './types.ts';
 import { dot } from './vector.ts';
@@ -35,6 +36,9 @@ export function createMemorySource(films: readonly Candidate[], centroids: Parti
     },
     async moodCentroid(moodId) {
       return centroids[moodId] ?? null;
+    },
+    async similarityScales(refs) {
+      return refs.map((r) => catalogScale(films, r.vector, r.film));
     },
   };
 }

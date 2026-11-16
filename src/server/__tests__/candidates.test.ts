@@ -87,6 +87,19 @@ describe('candidate source: SQL and engine filters agree on the fixture DB', () 
     }
   });
 
+  it('measures the same similarity scales in SQL as in memory, leaving a film reference out', async () => {
+    const refs = [
+      { vector: fixtureVector(arrival()), film: true },
+      { vector: fixtureVector(arrival()), film: false },
+    ];
+    const [a, b] = await pg.similarityScales(refs);
+    const [c, d] = await memory.similarityScales(refs);
+    for (const [x, y] of [[a!, c!], [b!, d!]] as const) for (const k of Object.keys(x) as Array<keyof typeof x>) expect(x[k]).toBeCloseTo(y[k], 5);
+    expect(a!.max).toBeLessThan(0.999);
+    expect(b!.max).toBeCloseTo(1, 5);
+    expect(await pg.similarityScales([])).toEqual([]);
+  });
+
   it('reads the mood centroid and films by id', async () => {
     expect((await pg.moodCentroid('cozy'))?.length).toBe(EMBEDDING_DIM);
     expect(await pg.moodCentroid('unknown' as 'cozy')).toBeNull();

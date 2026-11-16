@@ -1,10 +1,17 @@
 import { compareQids } from './filters.ts';
+import type { Scales } from './scale.ts';
 import { axisMatch, type Scored, type ScoringContext } from './score.ts';
 import type { Candidate, Filters, RankContext, ReasonFact, RecommendInput } from './types.ts';
 import { dot } from './vector.ts';
 
-/** Cosine a pick needs with a liked film to name it: about the top 0.5% of film pairs in the catalog. */
-export const SIMILAR_TO_LIKED_MIN = 0.62;
+/**
+ * True when `c` is among the closest films to the liked film `l`: its cosine reaches the liked
+ * film's own 99.5th catalog percentile (about its 60 nearest films in a 12,000-film catalog).
+ */
+export function closeToLiked(c: Pick<Candidate, 'embedding'>, l: Candidate, scales: Scales): boolean {
+  const s = scales.liked?.get(l.id);
+  return s != null && dot(c.embedding, l.embedding) >= s.p995;
+}
 /** Liked films named per pick. */
 const MAX_LIKED = 2;
 /** Axis match a pick needs to claim the requested mood. */
@@ -22,9 +29,8 @@ export function reasonFacts(s: Scored, input: RecommendInput, ctx: ScoringContex
   const out: ReasonFact[] = [];
 
   const liked = (refs.liked ?? [])
-    .filter((l) => l.id !== c.id && profile.likedIds.has(l.id))
+    .filter((l) => l.id !== c.id && profile.likedIds.has(l.id) && closeToLiked(c, l, refs.scales ?? {}))
     .map((l) => ({ id: l.id, sim: dot(c.embedding, l.embedding) }))
-    .filter((l) => l.sim >= SIMILAR_TO_LIKED_MIN)
     .sort((a, b) => b.sim - a.sim || compareQids(a.id, b.id))
     .slice(0, MAX_LIKED);
   if (liked.length > 0) out.push({ kind: 'similar_to_liked', filmIds: liked.map((l) => l.id) });
