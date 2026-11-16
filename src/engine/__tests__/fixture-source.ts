@@ -1,4 +1,5 @@
 import { CENTROID_FIT, CENTROID_MIN_FILMS, deriveSignals } from '../../data/derive.ts';
+import { continuousFits } from '../../data/axes/mood-fits.ts';
 import { promptSet, tagFilms } from '../../data/axes/zero-shot.ts';
 import type { FilmTag } from '../../data/axes/schema.ts';
 import { minAgeFor } from '../../data/film-facts.ts';
@@ -21,8 +22,8 @@ export const fixtureTags: FilmTag[] = tagFilms(
 /** The fixture has no awards or critic scores, so quality comes from sitelinks alone. */
 const signals = deriveSignals(fixtureFilms.map((f) => ({ id: f.id, sitelinks: f.sitelinks, awardWins: 0, awardNoms: 0, criticScores: [] })));
 
-/** The fixture catalog as engine candidates. */
-export const fixtureCandidates: Candidate[] = fixtureFilms.map((f, i) => {
+/** The fixture catalog as engine candidates, first with the stored top-3 fits. */
+const taggedCandidates: Candidate[] = fixtureFilms.map((f, i) => {
   const tag = fixtureTags[i]!;
   return {
     id: f.id,
@@ -44,13 +45,22 @@ export const fixtureCandidates: Candidate[] = fixtureFilms.map((f, i) => {
 /** Mood centroids computed as the derive step does: films with fit >= 0.8, else the best 20. */
 export const fixtureCentroids: Partial<Record<MoodId, Float32Array>> = Object.fromEntries(
   MOODS.map((m) => {
-    const ranked = fixtureCandidates
+    const ranked = taggedCandidates
       .flatMap((c) => (c.mood?.fits[m.id] != null ? [{ c, fit: c.mood.fits[m.id]! }] : []))
       .sort((a, b) => b.fit - a.fit || (a.c.id < b.c.id ? -1 : 1))
       .filter((x, rank) => x.fit >= CENTROID_FIT || rank < CENTROID_MIN_FILMS);
     return [m.id, ranked.length ? meanUnit(ranked.map((x) => x.c.embedding)) : undefined];
   }).filter(([, v]) => v),
 );
+
+/** Continuous mood fits, as the derive step writes them after the centroids. */
+const fits = continuousFits(
+  fixtureTags.map((t, i) => ({ vector: taggedCandidates[i]!.embedding, axes: t.axes })),
+  fixtureCentroids,
+);
+
+/** The fixture catalog as engine candidates. */
+export const fixtureCandidates: Candidate[] = taggedCandidates.map((c, i) => ({ ...c, mood: { ...c.mood!, fits: fits[i]! } }));
 
 export function fixtureSource(films: readonly Candidate[] = fixtureCandidates): CandidateSource {
   return createMemorySource(films, fixtureCentroids);

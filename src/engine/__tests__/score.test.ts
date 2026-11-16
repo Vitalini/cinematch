@@ -4,7 +4,7 @@ import { rank } from '../recommend.ts';
 import { moodTarget, scoreCandidate, scoringContext } from '../score.ts';
 import type { Candidate } from '../types.ts';
 import { DEFAULT_WEIGHTS, effectiveWeights, tasteAlpha } from '../weights.ts';
-import { byTitle, fixtureCandidates, fixtureVector, input } from './fixture-source.ts';
+import { byTitle, fixtureCandidates, fixtureTags, fixtureVector, input } from './fixture-source.ts';
 
 const sum = (w: object) => (Object.values(w) as number[]).reduce((s, v) => s + v, 0);
 
@@ -105,6 +105,14 @@ describe('scoring', () => {
     const t = moodTarget('cozy');
     const match = 1 - (Math.abs(c.mood!.axes.tone - t.tone) + Math.abs(c.mood!.axes.pace - t.pace) + Math.abs(c.mood!.axes.intensity - t.intensity) + Math.abs(c.mood!.axes.complexity - t.complexity)) / 4;
     expect(s.components.mood).toBeCloseTo(0.6 * match + 0.4 * (c.mood!.fits.cozy ?? 0), 6);
+  });
+
+  it('gives every film a mood fit for every mood, so near misses still rank', () => {
+    const outside = fixtureCandidates.find((c) => !fixtureTags.find((t) => t.film_id === c.id)!.moods.some((m) => m.id === 'cozy'))!;
+    expect(outside.mood!.fits.cozy).toBeGreaterThan(0);
+    const s = scoreCandidate(outside, scoringContext(input({ moodId: 'cozy' }), DEFAULT_WEIGHTS));
+    expect(s.components.mood).toBeGreaterThan(0.6 * (1 - 1) + 0.4 * 0);
+    for (const c of fixtureCandidates) expect(Object.keys(c.mood!.fits)).toHaveLength(12);
   });
 
   it('scores free text by cosine and taste by cosine to the profile', () => {

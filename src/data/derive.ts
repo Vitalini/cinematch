@@ -1,6 +1,8 @@
 import { sql } from 'drizzle-orm';
 import type { Db } from '../db/client.ts';
 import { film, filmEmbedding, filmMood, moodCentroid, type CriticScore } from '../db/schema.ts';
+import type { MoodId } from '../engine/types.ts';
+import { continuousFits } from './axes/mood-fits.ts';
 import { percentiles } from './axes/zero-shot.ts';
 import { fmt, writeStep } from './setup-state.ts';
 
@@ -46,7 +48,32 @@ export function deriveSignals(films: readonly SignalInput[]): Signals[] {
   return films.map((f, i) => ({ id: f.id, quality: quality[i]!, qualityPct: qualityPct[i]!, popPct: pctSl[i]! }));
 }
 
-/** The `derive` setup step: quality and popularity signals, then one centroid per mood. */
+const parseVector = (v: string) => JSON.parse(v) as number[];
+
+/** Writes `film_mood.mood_fits` from the stored vectors, axes and centroids. */
+async function deriveMoodFits(db: Db): Promise<void> {
+  const centroids = Object.fromEntries(
+    (await db.execute<{ mood_id: MoodId; v: string }>(sql`select mood_id, embedding::text as v from ${moodCentroid}`)).rows.map((r) => [r.mood_id, parseVector(r.v)]),
+  );
+  const rows = (
+    await db.execute<{ id: string; v: string; tone: number; pace: number; intensity: number; complexity: number }>(sql`
+      select fm.film_id as id, e.embedding::text as v, fm.tone, fm.pace, fm.intensity, fm.complexity
+      from ${filmMood} fm join ${filmEmbedding} e on e.film_id = fm.film_id order by fm.film_id`)
+  ).rows;
+  const fits = continuousFits(
+    rows.map((r) => ({ vector: parseVector(r.v), axes: { tone: r.tone, pace: r.pace, intensity: r.intensity, complexity: r.complexity } })),
+    centroids,
+  );
+  for (let i = 0; i < rows.length; i += 2000) {
+    const part = JSON.stringify(rows.slice(i, i + 2000).map((r, j) => ({ id: r.id, fits: fits[i + j] })));
+    await db.execute(sql`
+      update ${filmMood} m set mood_fits = v."fits"
+      from jsonb_to_recordset(${part}::jsonb) as v("id" text, "fits" jsonb)
+      where m.film_id = v."id"`);
+  }
+}
+
+/** The `derive` setup step: quality and popularity signals, one centroid per mood, then continuous mood fits. */
 export async function derive(db: Db, opts: { log?: (l: string) => void } = {}): Promise<{ films: number; centroids: number; seconds: number }> {
   const log = opts.log ?? (() => {});
   const started = Date.now();
@@ -77,6 +104,7 @@ export async function derive(db: Db, opts: { log?: (l: string) => void } = {}): 
     where fit >= ${CENTROID_FIT} or rank <= ${CENTROID_MIN_FILMS}
     group by mood_id`);
   const centroids = await db.$count(moodCentroid);
+  await deriveMoodFits(db);
 
   const seconds = (Date.now() - started) / 1000;
   await writeStep(db, STEP, 'done', { counts: { films: signals.length, centroids, seconds: Math.round(seconds) } });

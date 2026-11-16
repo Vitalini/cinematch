@@ -107,6 +107,8 @@ export const filmMood = pgTable(
     intensity: smallint('intensity').notNull(),
     complexity: smallint('complexity').notNull(),
     moods: jsonb('moods').$type<MoodFit[]>().notNull().default([]),
+    /** Continuous fit to every mood, written by `derive` (null until it runs). */
+    moodFits: jsonb('mood_fits').$type<Record<string, number>>(),
     familyOk: boolean('family_ok').notNull().default(false),
     method: text('method').$type<'zero_shot' | 'haiku'>().notNull(),
     methodVersion: text('method_version').notNull(),

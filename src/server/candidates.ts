@@ -27,13 +27,14 @@ type FilmRow = {
   intensity: number | null;
   complexity: number | null;
   moods: MoodFit[] | null;
+  mood_fits: Record<string, number> | null;
   family_ok: boolean | null;
 };
 
 /** Columns of one candidate. Reads only `film`, `film_embedding` and `film_mood`, never `tmdb_display`. */
 const COLUMNS = sql.raw(`f.id, e.embedding::text as v, f.runtime_min, f.min_age, f.series_qid, f.franchise_qid, f.primary_genre,
   'documentary' = any(f.genre_buckets) as documentary, f.quality_pct, f.pop_pct, f.award_wins, f.critic_scores, m.film_id is not null as has_mood,
-  m.tone, m.pace, m.intensity, m.complexity, m.moods, m.family_ok`);
+  m.tone, m.pace, m.intensity, m.complexity, m.moods, m.mood_fits, m.family_ok`);
 const FROM = sql.raw('film f join film_embedding e on e.film_id = f.id left join film_mood m on m.film_id = f.id');
 /** The engine's tie-break: the QID's numeric part, ascending. */
 const BY_QID = sql.raw('substring(f.id from 2)::bigint');
@@ -62,7 +63,8 @@ export function toCandidate(r: FilmRow): Candidate {
     mood: r.has_mood
       ? {
           axes: normalisePoint({ tone: r.tone!, pace: r.pace!, intensity: r.intensity!, complexity: r.complexity! }),
-          fits: Object.fromEntries((r.moods ?? []).map((m) => [m.id, m.fit])),
+          // Continuous fits to every mood once `derive` has run; the stored top 3 before that.
+          fits: r.mood_fits ?? Object.fromEntries((r.moods ?? []).map((m) => [m.id, m.fit])),
           familyOk: r.family_ok === true,
         }
       : null,
@@ -88,7 +90,8 @@ function targetMatchSql(target: Axes, moodId: MoodId | null): SQL {
   );
   const match = sql`(1 - (${dist}) / 4)`;
   if (!moodId) return match;
-  return sql`(0.6 * ${match} + 0.4 * coalesce((select (x->>'fit')::float8 from jsonb_array_elements(m.moods) x where x->>'id' = ${moodId}), 0))`;
+  const fit = sql`coalesce((m.mood_fits->>${moodId})::float8, (select (x->>'fit')::float8 from jsonb_array_elements(m.moods) x where x->>'id' = ${moodId}), 0)`;
+  return sql`(0.6 * ${match} + 0.4 * ${fit})`;
 }
 
 async function selectRows(db: Db, where: SQL): Promise<Candidate[]> {

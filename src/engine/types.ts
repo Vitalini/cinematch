@@ -63,7 +63,7 @@ export interface Candidate {
   awardWins: number;
   /** Mean critic score in [0, 1], when the film has any. */
   criticScore: number | null;
-  /** Null when the film has no `film_mood` row. */
+  /** Null when the film has no `film_mood` row. `fits` holds a continuous fit to every mood once `derive` has run. */
   mood: { axes: Axes; fits: Partial<Record<MoodId, number>>; familyOk: boolean } | null;
 }
 
