@@ -2,7 +2,7 @@ import { AXES, MOODS, normalisePoint } from './moods.ts';
 import { relativeSimilarity, type Scales, type SimilarityScale } from './scale.ts';
 import type { Axes, Candidate, Components, MoodId, RecommendInput, SeedModifier } from './types.ts';
 import { dot } from './vector.ts';
-import { effectiveWeights, tasteAlpha, type Weights } from './weights.ts';
+import { effectiveWeights, tasteAlpha, type Focus, type Weights } from './weights.ts';
 
 /** Axis shift per seed modifier, on top of the hard bounds in `seedAxisBounds`. `shorter` and `newer` change only the filters. */
 const MODIFIER_SHIFT: Record<SeedModifier, Partial<Axes>> = {
@@ -47,9 +47,20 @@ export const MOOD_AXIS_SHARE = 0.5;
 
 /**
  * Share of the axis match for a "like X" request; the rest is the film's similarity to the seed.
- * Axes alone match a space horror to any dark, intense film, so the seed's content carries half.
+ * Similarity to the seed leads: axes alone match a space horror to any dark, intense film.
+ * Modifiers act through hard bounds and the seed's neighbourhood, not through this share.
  */
-export const SEED_AXIS_SHARE = 0.5;
+export const SEED_AXIS_SHARE = 0.2;
+
+/**
+ * `content` when the request names what it is about: a seed film, genre or topic words, or
+ * free text that maps onto no mood and no axis. Otherwise `mood`.
+ */
+export function requestFocus(request: RecommendInput['request']): Focus {
+  if (request.seed) return 'content';
+  if (!request.queryVector) return 'mood';
+  return request.genres?.length || (!request.moodId && !(request.axisTarget && targetAxes(request.axisTarget).length)) ? 'content' : 'mood';
+}
 
 /** Mood component against an axis target: axis match, mixed with the mood fit when a mood is named. */
 export function targetMatch(mood: NonNullable<Candidate['mood']>, target: Partial<Axes>, moodId: MoodId | null): number {
@@ -82,6 +93,7 @@ export interface ScoringContext {
   topicVector: Float32Array | null;
   /** The seed's embedding for a "like X" request with an axis target. */
   seedVector: Float32Array | null;
+  focus: Focus;
   weights: Components;
   notThisIds: ReadonlySet<string>;
   notThisPenalty: number;
@@ -102,6 +114,7 @@ export function scoringContext(input: RecommendInput, weights: Weights, seed?: C
   const hasMood = target != null || moodVector != null;
   const topicVector = request.genres?.length && !request.seed ? (request.queryVector ?? null) : null;
   const textVector = target && !request.moodId && !request.seed && !topicVector ? (request.queryVector ?? null) : null;
+  const focus = requestFocus(request);
   return {
     taste: profile.taste,
     moodId: request.moodId ?? null,
@@ -110,7 +123,8 @@ export function scoringContext(input: RecommendInput, weights: Weights, seed?: C
     textVector,
     topicVector,
     seedVector: target && request.seed ? (seed?.embedding ?? null) : null,
-    weights: effectiveWeights(weights, tasteAlpha(weights, profile.ratedCount, profile.taste != null), hasMood, request.lesserKnown === true),
+    focus,
+    weights: effectiveWeights(weights, tasteAlpha(weights, profile.ratedCount, profile.taste != null), hasMood, request.lesserKnown === true, focus),
     notThisIds: profile.notThisIds,
     notThisPenalty: weights.notThisPenalty,
     scales,

@@ -12,9 +12,7 @@ import { isMain, runCli } from '../cli.ts';
 import { getEmbedder, type Embedder } from '../data/embed/model.ts';
 import { openDb, type Db } from '../db/client.ts';
 import { createMemorySource } from '../engine/memory-source.ts';
-import { rank, recommend, retrievalVector } from '../engine/recommend.ts';
-import { requestTarget } from '../engine/score.ts';
-import { buildFilters } from '../engine/filters.ts';
+import { candidateQuery, rank, recommend } from '../engine/recommend.ts';
 import type { Candidate, CandidateSource, RecommendInput, RecommendRequest } from '../engine/types.ts';
 import { DEFAULT_WEIGHTS, type Weights } from '../engine/weights.ts';
 import { loadCatalog } from '../server/candidates.ts';
@@ -97,20 +95,7 @@ export type Rankings = Record<System, Map<string, string[]>>;
 /** The engine's candidates per query, fetched once so that tuning only re-runs `rank`. */
 export async function cacheCandidates(prepared: readonly PreparedQuery[], catalog: EvalCatalog, weights: Weights = DEFAULT_WEIGHTS): Promise<Map<string, Candidate[]>> {
   const out = new Map<string, Candidate[]>();
-  for (const p of prepared) {
-    const { request } = p.input;
-    const centroid = request.moodId && !request.queryVector && !request.seed ? await catalog.source.moodCentroid(request.moodId) : null;
-    out.set(
-      p.query.id,
-      await catalog.source.candidates({
-        vector: retrievalVector(p.input, weights, p.seed, centroid),
-        target: requestTarget(p.input, p.seed),
-        moodId: request.moodId ?? null,
-        filters: buildFilters(p.input, p.seed),
-        limit: weights.candidatesPerHalf,
-      }),
-    );
-  }
+  for (const p of prepared) out.set(p.query.id, await catalog.source.candidates(await candidateQuery(p.input, weights, p.seed, catalog.source)));
   return out;
 }
 
