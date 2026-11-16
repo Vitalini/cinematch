@@ -8,4 +8,26 @@ export default tseslint.config(
       '@typescript-eslint/no-unused-vars': ['error', { argsIgnorePattern: '^_' }],
     },
   },
+  {
+    // The engine is pure: no UI, database, model, file system or network module (KTD1).
+    files: ['src/engine/**/*.ts'],
+    ignores: ['src/engine/__tests__/**'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            { group: ['drizzle-orm', 'drizzle-orm/*', '@electric-sql/*', 'pg', 'pg/*'], message: 'The engine must not touch the database.' },
+            { group: ['@huggingface/*'], message: 'The engine must not load a model.' },
+            { group: ['next', 'next/*', 'react', 'react/*', 'react-dom', 'react-dom/*'], message: 'The engine must not import UI code.' },
+            {
+              group: ['node:http', 'node:https', 'node:net', 'node:dgram', 'node:dns', 'node:fs', 'node:fs/*', 'node:child_process', 'undici', 'axios'],
+              message: 'The engine must not do I/O.',
+            },
+            { group: ['../*', '!./*'], message: 'The engine imports only its own modules.' },
+          ],
+        },
+      ],
+    },
+  },
 );

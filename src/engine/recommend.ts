@@ -1,0 +1,86 @@
+import { createHash } from 'node:crypto';
+import { buildFilters, compareQids, passesFilters } from './filters.ts';
+import { selectDiverse } from './mmr.ts';
+import { reasonFacts } from './reasons.ts';
+import { requestTarget, scoreCandidate, scoringContext } from './score.ts';
+import type { Candidate, CandidateSource, RankContext, RecommendInput, RecommendResult } from './types.ts';
+import { normalize } from './vector.ts';
+import { DEFAULT_WEIGHTS, ENGINE_VERSION, tasteAlpha, type Weights } from './weights.ts';
+
+export const DEFAULT_K = 5;
+
+/** JSON with sorted keys, sets as sorted arrays and typed arrays as plain arrays. */
+function canonical(value: unknown): unknown {
+  if (value instanceof Set) return [...value].map(String).sort();
+  if (ArrayBuffer.isView(value)) return Array.from(value as unknown as ArrayLike<number>);
+  if (Array.isArray(value)) return value.map(canonical);
+  if (value && typeof value === 'object') {
+    return Object.fromEntries(
+      Object.keys(value)
+        .sort()
+        .filter((k) => (value as Record<string, unknown>)[k] !== undefined)
+        .map((k) => [k, canonical((value as Record<string, unknown>)[k])]),
+    );
+  }
+  return value;
+}
+
+/** SHA-256 of the canonical input JSON. */
+export function inputHash(input: RecommendInput): string {
+  return createHash('sha256').update(JSON.stringify(canonical(input))).digest('hex');
+}
+
+/**
+ * Ranks candidates for one request. Pure and synchronous: the same input gives the same output,
+ * whatever the order of `candidates`. `refs` carries the seed and the liked films, which the
+ * candidate set may not contain.
+ */
+export function rank(candidates: readonly Candidate[], input: RecommendInput, weights: Weights = DEFAULT_WEIGHTS, refs: RankContext = {}): RecommendResult {
+  const filters = buildFilters(input, refs.seed);
+  const ctx = scoringContext(input, weights, refs.seed);
+  const unique = new Map<string, Candidate>();
+  for (const c of [...candidates].sort((a, b) => compareQids(a.id, b.id))) if (!unique.has(c.id)) unique.set(c.id, c);
+  const scored = [...unique.values()].filter((c) => passesFilters(c, filters)).map((c) => scoreCandidate(c, ctx));
+  const k = Math.max(0, Math.floor(input.request.k ?? DEFAULT_K));
+  const picked = selectDiverse(scored, k, weights);
+  return {
+    items: picked.map((s) => ({ filmId: s.candidate.id, score: s.score, components: s.components, reasons: reasonFacts(s, input, ctx, filters, refs) })),
+    engineVersion: ENGINE_VERSION,
+    weights,
+    catalogVersion: input.catalogVersion,
+    inputHash: inputHash(input),
+  };
+}
+
+/**
+ * The retrieval vector: the seed's embedding when there is a seed, else
+ * `normalize(alpha * taste + (1 - alpha) * intent)` with the free-text vector or the mood
+ * centroid as the intent. With no intent it is the taste vector alone, or null.
+ */
+export function retrievalVector(input: RecommendInput, weights: Weights, seed: Candidate | null, centroid: Float32Array | null): Float32Array | null {
+  if (seed) return seed.embedding;
+  const { taste, ratedCount } = input.profile;
+  const intent = input.request.queryVector ?? centroid;
+  if (!intent) return taste ? normalize(taste) : null;
+  if (!taste) return normalize(intent);
+  const alpha = tasteAlpha(weights, ratedCount, true);
+  return normalize(intent.map((v, i) => alpha * taste[i]! + (1 - alpha) * v));
+}
+
+/** Fetches candidates from `source` and ranks them. */
+export async function recommend(input: RecommendInput, deps: { source: CandidateSource; weights?: Weights }): Promise<RecommendResult> {
+  const { source } = deps;
+  const weights = deps.weights ?? DEFAULT_WEIGHTS;
+  const { request, profile } = input;
+  const [seed] = request.seed ? await source.films([request.seed.filmId]) : [];
+  const centroid = request.moodId && !request.queryVector && !request.seed ? await source.moodCentroid(request.moodId) : null;
+  const liked = profile.likedIds.size > 0 ? await source.films([...profile.likedIds].sort(compareQids)) : [];
+  const candidates = await source.candidates({
+    vector: retrievalVector(input, weights, seed ?? null, centroid),
+    target: requestTarget(input, seed),
+    moodId: request.moodId ?? null,
+    filters: buildFilters(input, seed),
+    limit: weights.candidatesPerHalf,
+  });
+  return rank(candidates, input, weights, { seed: seed ?? null, liked });
+}

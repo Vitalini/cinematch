@@ -1,0 +1,132 @@
+import type { Weights } from './weights.ts';
+
+export type MoodId =
+  | 'cozy'
+  | 'funny'
+  | 'feel_good'
+  | 'romantic'
+  | 'adrenaline'
+  | 'tense'
+  | 'scary'
+  | 'mind_bending'
+  | 'moving'
+  | 'dark_gritty'
+  | 'epic'
+  | 'calm_beautiful';
+
+/** Mood axes normalised to [0, 1]. */
+export type Axes = { tone: number; pace: number; intensity: number; complexity: number };
+export type Company = 'solo' | 'couple' | 'kids';
+export type SeedModifier = 'lighter' | 'darker' | 'shorter' | 'faster';
+
+export interface RecommendRequest {
+  moodId?: MoodId;
+  /** Free text, embedded by the server. */
+  queryVector?: Float32Array;
+  maxRuntimeMin?: number;
+  company: Company;
+  seed?: { filmId: string; modifiers: SeedModifier[] };
+  /** Number of picks, default 5. */
+  k?: number;
+}
+
+export interface RecommendProfile {
+  taste: Float32Array | null;
+  ratedCount: number;
+  /** Seen, hidden and disliked films. */
+  excludeIds: ReadonlySet<string>;
+  notThisIds: ReadonlySet<string>;
+  likedIds: ReadonlySet<string>;
+}
+
+export interface RecommendInput {
+  request: RecommendRequest;
+  profile: RecommendProfile;
+  catalogVersion: string;
+}
+
+/** Everything the engine knows about one film. No TMDB field exists here by design. */
+export interface Candidate {
+  id: string;
+  /** Unit vector. */
+  embedding: Float32Array;
+  runtimeMin: number | null;
+  minAge: number | null;
+  seriesQid: string | null;
+  franchiseQid: string | null;
+  primaryGenre: string | null;
+  qualityPct: number | null;
+  popPct: number | null;
+  awardWins: number;
+  /** Mean critic score in [0, 1], when the film has any. */
+  criticScore: number | null;
+  /** Null when the film has no `film_mood` row. */
+  mood: { axes: Axes; fits: Partial<Record<MoodId, number>>; familyOk: boolean } | null;
+}
+
+export type ReasonFact =
+  | { kind: 'similar_to_liked'; filmIds: string[] }
+  | { kind: 'similar_to_seed'; filmId: string }
+  | { kind: 'mood_match'; moodId: MoodId; axes: Axes }
+  | { kind: 'matches_request'; similarity: number }
+  | { kind: 'acclaim'; criticScore?: number; awardWins: number }
+  | { kind: 'runtime_fit'; minutes: number; limit: number }
+  | { kind: 'hidden_gem'; popPct: number };
+
+export interface Components {
+  taste: number;
+  mood: number;
+  quality: number;
+  novelty: number;
+}
+
+export interface RecommendItem {
+  filmId: string;
+  score: number;
+  components: Components;
+  reasons: ReasonFact[];
+}
+
+export interface RecommendResult {
+  items: RecommendItem[];
+  engineVersion: string;
+  weights: Weights;
+  catalogVersion: string;
+  inputHash: string;
+}
+
+/** Hard filters, shared by the engine and the SQL candidate query. */
+export interface Filters {
+  maxRuntimeMin: number | null;
+  kids: boolean;
+  /** Films that must not appear: the profile's exclusions plus the seed itself. */
+  excludeIds: ReadonlySet<string>;
+  /** True when the request has an axis target (a mood or a seed): the film needs a mood row. */
+  requireMood: boolean;
+}
+
+/** What the engine asks a candidate source for. */
+export interface CandidateQuery {
+  /** Unit query vector for the nearest-neighbour half, or null to rank by quality instead. */
+  vector: Float32Array | null;
+  /** Axis target for the mood-match half, or null to skip it. */
+  target: Axes | null;
+  moodId: MoodId | null;
+  filters: Filters;
+  /** Rows per half. */
+  limit: number;
+}
+
+export interface CandidateSource {
+  /** The union of both halves, deduplicated, with the filters applied. */
+  candidates(query: CandidateQuery): Promise<Candidate[]>;
+  /** Films by id, unfiltered (seed and liked films). Unknown ids are skipped. */
+  films(ids: readonly string[]): Promise<Candidate[]>;
+  moodCentroid(moodId: MoodId): Promise<Float32Array | null>;
+}
+
+/** Films the engine needs next to the candidates: the seed and the liked films. */
+export interface RankContext {
+  seed?: Candidate | null;
+  liked?: readonly Candidate[];
+}

@@ -1,0 +1,201 @@
+import { readdirSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import fc from 'fast-check';
+import { describe, expect, it } from 'vitest';
+import { buildFilters, kidsOk, passesFilters, seriesCapKey } from '../filters.ts';
+import { MOODS } from '../moods.ts';
+import { rank, recommend } from '../recommend.ts';
+import type { Candidate, RecommendInput, RecommendResult, SeedModifier } from '../types.ts';
+import { normalize } from '../vector.ts';
+import { DEFAULT_WEIGHTS, effectiveWeights, tasteAlpha } from '../weights.ts';
+import { byTitle, fixtureCandidates, fixtureSource, fixtureVector, input } from './fixture-source.ts';
+
+const RUNS = { numRuns: 500 };
+const ids = fixtureCandidates.map((c) => c.id);
+const byId = new Map(fixtureCandidates.map((c) => [c.id, c]));
+const source = fixtureSource();
+
+const vectorOf = fc.subarray(ids, { minLength: 1, maxLength: 3 }).map((sel) => {
+  const sum = new Float32Array(fixtureVector(sel[0]!).length);
+  for (const id of sel) fixtureVector(id).forEach((v, i) => (sum[i]! += v));
+  return normalize(sum);
+});
+const idSet = fc.subarray(ids, { maxLength: 12 }).map((a) => new Set(a));
+
+const arbInput: fc.Arbitrary<RecommendInput> = fc
+  .record({
+    moodId: fc.option(fc.constantFrom(...MOODS.map((m) => m.id)), { nil: undefined }),
+    queryVector: fc.option(vectorOf, { nil: undefined }),
+    maxRuntimeMin: fc.option(fc.integer({ min: 70, max: 200 }), { nil: undefined }),
+    company: fc.constantFrom('solo' as const, 'couple' as const, 'kids' as const),
+    seed: fc.option(
+      fc.record({ filmId: fc.constantFrom(...ids), modifiers: fc.subarray<SeedModifier>(['lighter', 'darker', 'shorter', 'faster']) }),
+      { nil: undefined, freq: 4 },
+    ),
+    k: fc.option(fc.integer({ min: 1, max: 10 }), { nil: undefined }),
+    taste: fc.option(vectorOf, { nil: null }),
+    ratedCount: fc.integer({ min: 0, max: 60 }),
+    excludeIds: idSet,
+    notThisIds: idSet,
+    likedIds: idSet,
+  })
+  .map(({ taste, ratedCount, excludeIds, notThisIds, likedIds, ...request }) => input(request, { taste, ratedCount, excludeIds, notThisIds, likedIds }));
+
+const seedOf = (i: RecommendInput) => (i.request.seed ? (byId.get(i.request.seed.filmId) ?? null) : null);
+const refsOf = (i: RecommendInput) => ({ seed: seedOf(i), liked: [...i.profile.likedIds].map((id) => byId.get(id)!) });
+
+function checkCaps(items: readonly Candidate[]): void {
+  const count = (key: (c: Candidate) => string | null) => {
+    const m = new Map<string, number>();
+    for (const c of items) {
+      const k = key(c);
+      if (k != null) m.set(k, (m.get(k) ?? 0) + 1);
+    }
+    return Math.max(0, ...m.values());
+  };
+  expect(count(seriesCapKey)).toBeLessThanOrEqual(DEFAULT_WEIGHTS.maxPerSeries);
+  expect(count((c) => c.primaryGenre)).toBeLessThanOrEqual(DEFAULT_WEIGHTS.maxPerGenre);
+}
+
+/** A film the picks left out must be blocked by a cap when the list is short. */
+function blockedByCap(c: Candidate, picked: readonly Candidate[]): boolean {
+  const series = seriesCapKey(c);
+  return (
+    (series != null && picked.filter((p) => seriesCapKey(p) === series).length >= DEFAULT_WEIGHTS.maxPerSeries) ||
+    (c.primaryGenre != null && picked.filter((p) => p.primaryGenre === c.primaryGenre).length >= DEFAULT_WEIGHTS.maxPerGenre)
+  );
+}
+
+function checkResult(r: RecommendResult, i: RecommendInput): void {
+  const seed = seedOf(i);
+  const filters = buildFilters(i, seed);
+  const items = r.items.map((it) => byId.get(it.filmId)!);
+  const k = i.request.k ?? 5;
+
+  // 1. Nothing excluded (seen, hidden, disliked), and never the seed itself.
+  for (const it of r.items) {
+    expect(i.profile.excludeIds.has(it.filmId)).toBe(false);
+    expect(it.filmId).not.toBe(i.request.seed?.filmId);
+  }
+  // 2. Every filter holds.
+  for (const c of items) {
+    expect(passesFilters(c, filters)).toBe(true);
+    if (filters.maxRuntimeMin != null) expect(c.runtimeMin!).toBeLessThanOrEqual(filters.maxRuntimeMin);
+    if (i.request.company === 'kids') expect(kidsOk(c)).toBe(true);
+  }
+  // 3. Caps.
+  checkCaps(items);
+  // 5. Length, components and score ranges.
+  const eligible = fixtureCandidates.filter((c) => passesFilters(c, filters));
+  expect(r.items.length).toBeLessThanOrEqual(Math.min(k, eligible.length));
+  if (r.items.length < Math.min(k, eligible.length)) {
+    for (const c of eligible) if (!items.includes(c)) expect(blockedByCap(c, items)).toBe(true);
+  }
+  expect(new Set(r.items.map((it) => it.filmId)).size).toBe(r.items.length);
+  for (const it of r.items) {
+    for (const v of Object.values(it.components)) expect(v >= 0 && v <= 1).toBe(true);
+    const pre = it.score + (i.profile.notThisIds.has(it.filmId) ? DEFAULT_WEIGHTS.notThisPenalty : 0);
+    expect(pre).toBeGreaterThanOrEqual(-1e-6);
+    expect(pre).toBeLessThanOrEqual(1 + 1e-6);
+  }
+  // 6. Reasons name only liked films or the seed.
+  for (const it of r.items) {
+    for (const f of it.reasons) {
+      if (f.kind === 'similar_to_liked') for (const id of f.filmIds) expect(i.profile.likedIds.has(id)).toBe(true);
+      if (f.kind === 'similar_to_seed') expect(f.filmId).toBe(i.request.seed?.filmId);
+    }
+  }
+}
+
+describe('engine invariants (fixture catalog)', () => {
+  it('1-3, 5, 6: no excluded film, filters and caps hold, ranges and reasons are valid', async () => {
+    await fc.assert(
+      fc.asyncProperty(arbInput, async (i) => {
+        checkResult(await recommend(i, { source }), i);
+      }),
+      RUNS,
+    );
+  });
+
+  it('4: the same input gives a deep-equal output, independent of the candidate order', () => {
+    fc.assert(
+      fc.property(arbInput, fc.shuffledSubarray(fixtureCandidates, { minLength: ids.length }), (i, shuffled) => {
+        const a = rank(fixtureCandidates, i, DEFAULT_WEIGHTS, refsOf(i));
+        expect(rank(shuffled, i, DEFAULT_WEIGHTS, refsOf(i))).toEqual(a);
+        expect(rank([...fixtureCandidates].reverse(), i, DEFAULT_WEIGHTS, refsOf(i))).toEqual(a);
+      }),
+      RUNS,
+    );
+  });
+
+  it('6: every item comes from the candidates', () => {
+    fc.assert(
+      fc.property(arbInput, fc.subarray(fixtureCandidates), (i, subset) => {
+        const allowed = new Set(subset.map((c) => c.id));
+        for (const it of rank(subset, i, DEFAULT_WEIGHTS, refsOf(i)).items) expect(allowed.has(it.filmId)).toBe(true);
+      }),
+      RUNS,
+    );
+  });
+
+  it('7: the weights sum to 1 for every rating count and every mood or text combination', () => {
+    fc.assert(
+      fc.property(fc.integer({ min: 0, max: 10_000 }), fc.boolean(), fc.boolean(), (n, hasTaste, hasMood) => {
+        const w = effectiveWeights(DEFAULT_WEIGHTS, tasteAlpha(DEFAULT_WEIGHTS, n, hasTaste), hasMood);
+        expect(Math.abs(w.taste + w.mood + w.quality + w.novelty - 1)).toBeLessThanOrEqual(1e-9);
+        for (const v of Object.values(w)) expect(v).toBeGreaterThanOrEqual(0);
+        if (!hasMood) expect(w.mood).toBe(0);
+      }),
+      RUNS,
+    );
+  });
+
+  it('8: engine modules import only each other and node:crypto', () => {
+    const dir = join(import.meta.dirname, '..');
+    for (const file of readdirSync(dir).filter((f) => f.endsWith('.ts'))) {
+      const specs = [...readFileSync(join(dir, file), 'utf8').matchAll(/(?:^|\n)\s*(?:import|export)[^'"]*from\s+'([^']+)'/g)].map((m) => m[1]!);
+      for (const s of specs) expect(s === 'node:crypto' || /^\.\/[\w-]+\.ts$/.test(s), `${file} imports ${s}`).toBe(true);
+    }
+  });
+});
+
+describe('engine scenarios', () => {
+  it('returns fewer than 5 rather than break the genre cap', () => {
+    const allDrama = fixtureCandidates.map((c) => ({ ...c, primaryGenre: 'drama' }));
+    const r = rank(allDrama, input({ moodId: 'cozy' }));
+    expect(r.items).toHaveLength(2);
+  });
+
+  it('returns fewer than 5 rather than break the series cap', () => {
+    const oneSeries = fixtureCandidates.map((c, n) => ({ ...c, seriesQid: 'Q1', primaryGenre: `g${n}` }));
+    expect(rank(oneSeries, input({ moodId: 'epic' })).items).toHaveLength(2);
+    const franchise = fixtureCandidates.map((c, n) => ({ ...c, seriesQid: null, franchiseQid: 'Q2', primaryGenre: `g${n}` }));
+    expect(rank(franchise, input({ moodId: 'epic' })).items).toHaveLength(2);
+  });
+
+  it('drops films longer than the seed minus 10 minutes with "shorter"', async () => {
+    const seedId = byTitle('Lawrence of Arabia');
+    const seed = byId.get(seedId)!;
+    const r = await recommend(input({ seed: { filmId: seedId, modifiers: ['shorter'] }, k: 10 }), { source });
+    expect(r.items.length).toBeGreaterThan(0);
+    for (const it of r.items) expect(byId.get(it.filmId)!.runtimeMin!).toBeLessThanOrEqual(seed.runtimeMin! - 10);
+    expect(r.items[0]!.reasons).toContainEqual({ kind: 'similar_to_seed', filmId: seedId });
+  });
+
+  it('names the liked film behind a taste pick and echoes versions and the input hash', async () => {
+    const liked = byTitle('Arrival');
+    const i = input({ k: 5 }, { taste: fixtureVector(liked), ratedCount: 30, likedIds: new Set([liked]), excludeIds: new Set([liked]) });
+    const r = await recommend(i, { source });
+    expect(r.items.length).toBe(5);
+    expect(r.items.some((it) => it.reasons.some((f) => f.kind === 'similar_to_liked' && f.filmIds.includes(liked)))).toBe(true);
+    expect(r).toMatchObject({ engineVersion: 'engine-1', catalogVersion: 'fixture-1', weights: DEFAULT_WEIGHTS });
+    expect(r.inputHash).toMatch(/^[0-9a-f]{64}$/);
+    expect((await recommend(i, { source })).inputHash).toBe(r.inputHash);
+    expect((await recommend({ ...i, request: { ...i.request, k: 4 } }, { source })).inputHash).not.toBe(r.inputHash);
+  });
+
+  it('keeps kids requests to G, PG or unrated family films', async () => {
+    const r = await recommend(input({ moodId: 'adrenaline', company: 'kids', k: 10 }), { source });
+    for (const it of r.items) expect(kidsOk(byId.get(it.filmId)!)).toBe(true);
+  });
+});
