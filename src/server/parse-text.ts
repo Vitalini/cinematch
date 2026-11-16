@@ -60,10 +60,63 @@ const TEXT_GENRES: Array<[RegExp, string]> = [
 /** Genre buckets named in the text. */
 export const textGenres = (text: string) => TEXT_GENRES.filter(([re]) => re.test(text)).map(([, b]) => b);
 
-const MODIFIER_RE = /\b(lighter|darker|shorter|faster)\b/gi;
+const MODIFIER_RE = /\b(lighter|darker|shorter|faster|newer)\b/gi;
 const SEED_RE = /\b(?:like|similar to)\s+([^,.;!?]+)/i;
 /** Words that may start a new clause after a title. */
 const CLAUSE_RE = /\s+(?:but|and|with|under|less|for|in|that|which|only|please)\b.*$/i;
+/**
+ * Words that only join a seed to its modifiers ("but a bit lighter and shorter"). Once a seed
+ * is found they carry no request of their own, so they are dropped from the embedded text.
+ */
+const JOINERS = ['but', 'and', 'or', 'yet', 'though', 'still', 'also', 'just', 'only'];
+const CONNECTIVES = new Set([...JOINERS, 'a', 'an', 'the', 'bit', 'little', 'slightly', 'somewhat', 'much', 'more', 'lot', 'way', 'even', 'than', 'it', 'one']);
+const words = (text: string) => text.split(/\s+/).filter((w) => w !== '');
+const dropConnectives = (text: string) =>
+  words(text)
+    .filter((w) => {
+      const bare = w.toLowerCase().replace(/[^a-z]/g, '');
+      return bare !== '' && !CONNECTIVES.has(bare) && !FILLER.has(bare);
+    })
+    .join(' ');
+/** Drops joining words from the end of a title candidate: "Arrival but" gives "Arrival". */
+function trimTitle(title: string): string {
+  const ws = words(title);
+  while (ws.length > 1 && JOINERS.includes(ws.at(-1)!.toLowerCase())) ws.pop();
+  return ws.join(' ');
+}
+
+interface SeedPhrase {
+  /** Title candidates, the longest first. */
+  titles: string[];
+  modifiers: SeedModifier[];
+  /** The text left once `title` is the seed: no seed phrase, no modifiers, no connective or filler words. */
+  rest(title: string): string;
+}
+
+/**
+ * Finds "like <title>" or "similar to <title>". Modifiers anywhere in the text belong to the
+ * seed and are taken out before the title is read, so "Arrival but lighter" cannot swallow
+ * "lighter" into the title.
+ */
+function parseSeed(text: string): SeedPhrase | null {
+  if (!SEED_RE.test(text)) return null;
+  const modifiers = [...new Set([...text.matchAll(MODIFIER_RE)].map((m) => m[1]!.toLowerCase() as SeedModifier))].sort();
+  const cleaned = text.replace(MODIFIER_RE, ' ').replace(/\s+/g, ' ').trim();
+  const seed = cleaned.match(SEED_RE);
+  if (!seed) return null;
+  const full = trimTitle(seed[1]!.trim());
+  const clipped = trimTitle(full.replace(CLAUSE_RE, '').trim());
+  return {
+    titles: [full, clipped].filter((t, i, all) => t && all.indexOf(t) === i),
+    modifiers,
+    rest(title) {
+      const tail = seed[1]!.trim().slice(title.length);
+      const left = cleaned.slice(0, seed.index) + ' ' + tail + ' ' + cleaned.slice(seed.index! + seed[0].length);
+      return dropConnectives(left.replace(/^[\s,;]+|[\s,;]+$/g, ''));
+    },
+  };
+}
+
 const FILLER = new Set(['a', 'an', 'the', 'film', 'movie', 'something', 'me', 'i', 'want', 'watch', 'to', 'tonight', 'please', 'some', 'show', 'give', 'find', 'one', 'with', 'for']);
 
 const cut = (text: string, match: RegExpMatchArray) => (text.slice(0, match.index) + ' ' + text.slice(match.index! + match[0].length)).replace(/\s+/g, ' ').trim();
@@ -98,19 +151,13 @@ export async function parseRules(text: string, resolveTitle: ParseDeps['resolveT
   if (DOCUMENTARY_RE.test(rest)) out.includeDocumentaries = true;
   if (LESSER_KNOWN_RE.test(rest)) out.lesserKnown = true;
 
-  const seed = rest.match(SEED_RE);
+  const seed = parseSeed(rest);
   if (seed) {
-    const full = seed[1]!.trim();
-    const clipped = full.replace(CLAUSE_RE, '').trim();
-    const tried = [full, clipped].filter((t, i, all) => t && all.indexOf(t) === i);
-    for (const title of tried) {
+    for (const title of seed.titles) {
       const filmId = await resolveTitle(title);
       if (!filmId) continue;
-      const tail = full.slice(title.length);
-      rest = (rest.slice(0, seed.index) + ' ' + tail + rest.slice(seed.index! + seed[0].length)).replace(/\s+/g, ' ').trim();
-      const modifiers = [...new Set([...rest.matchAll(MODIFIER_RE)].map((m) => m[1]!.toLowerCase() as SeedModifier))].sort();
-      rest = rest.replace(MODIFIER_RE, ' ').replace(/\s+/g, ' ').trim();
-      out.seed = { filmId, modifiers };
+      out.seed = { filmId, modifiers: seed.modifiers };
+      rest = seed.rest(title);
       break;
     }
   }
