@@ -51,3 +51,14 @@ test('the About page credits Wikipedia and Wikidata and shows no TMDB notice', a
   await expect(page.getByTestId('credit-wikidata')).toContainText('CC0');
   await expect(page.getByTestId('credit-tmdb')).toHaveCount(0);
 });
+
+test('links to other sites open in a new tab with no opener and no referrer', async ({ page, baseURL }) => {
+  await page.goto('/about');
+  const external = page.locator('a[href^="http"]');
+  await expect(external).toHaveCount(4);
+  for (const link of await external.all()) {
+    expect(await link.getAttribute('href')).not.toContain(new URL(baseURL!).host);
+    await expect(link).toHaveAttribute('target', '_blank');
+    await expect(link).toHaveAttribute('rel', 'noopener noreferrer');
+  }
+});

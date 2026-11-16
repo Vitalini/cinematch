@@ -272,6 +272,7 @@ export const en = {
     codeTitle: 'Code',
     code: 'The source code is under the MIT License. The licence does not cover the data.',
     back: 'Back to tonight',
+    newTab: ' (opens in a new tab)',
   },
   errors: {
     generic: 'The server could not answer. Check that it is running and try again.',
