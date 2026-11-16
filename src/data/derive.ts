@@ -56,11 +56,13 @@ async function deriveMoodFits(db: Db): Promise<void> {
     (await db.execute<{ mood_id: MoodId; v: string }>(sql`select mood_id, embedding::text as v from ${moodCentroid}`)).rows.map((r) => [r.mood_id, parseVector(r.v)]),
   );
   const rows = (
-    await db.execute<{ id: string; v: string }>(sql`
-      select fm.film_id as id, e.embedding::text as v from ${filmMood} fm join ${filmEmbedding} e on e.film_id = fm.film_id order by fm.film_id`)
+    await db.execute<{ id: string; v: string; buckets: string[] }>(sql`
+      select fm.film_id as id, e.embedding::text as v, f.genre_buckets as buckets
+      from ${filmMood} fm join ${filmEmbedding} e on e.film_id = fm.film_id join ${film} f on f.id = fm.film_id
+      order by fm.film_id`)
   ).rows;
   const fits = continuousFits(
-    rows.map((r) => ({ vector: parseVector(r.v) })),
+    rows.map((r) => ({ vector: parseVector(r.v), buckets: r.buckets })),
     centroids,
   );
   for (let i = 0; i < rows.length; i += 2000) {

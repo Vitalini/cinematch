@@ -1,21 +1,6 @@
 import { buildFilters, compareQids, passesFilters } from '../engine/filters.ts';
-import type { Candidate, MoodId, RecommendInput } from '../engine/types.ts';
-
-/** Genre buckets that stand for each mood in the genre-only baseline. */
-export const MOOD_GENRES: Record<MoodId, readonly string[]> = {
-  cozy: ['comedy', 'romance', 'family', 'animation'],
-  funny: ['comedy'],
-  feel_good: ['comedy', 'family', 'music', 'sport'],
-  romantic: ['romance'],
-  adrenaline: ['action', 'thriller'],
-  tense: ['thriller', 'crime', 'mystery'],
-  scary: ['horror'],
-  mind_bending: ['science_fiction', 'mystery'],
-  moving: ['drama', 'romance', 'war'],
-  dark_gritty: ['crime', 'thriller'],
-  epic: ['adventure', 'fantasy', 'action'],
-  calm_beautiful: ['drama', 'romance'],
-};
+import { MOOD_GENRES } from '../engine/moods.ts';
+import type { Candidate, RecommendInput } from '../engine/types.ts';
 
 /** Words in free text that name a genre bucket. */
 const TEXT_GENRES: Array<[RegExp, string]> = [

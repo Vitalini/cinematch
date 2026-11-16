@@ -209,8 +209,8 @@ describe('engine scenarios', () => {
   it('lets three liked films shift the picks of a mood request', async () => {
     const liked = ['Arrival', 'Memento', 'Primer'].map(byTitle);
     const taste = normalize(liked.map(fixtureVector).reduce((s, v) => s.map((x, n) => x + v[n]!), new Float32Array(fixtureVector(liked[0]!).length)));
-    const cold = await recommend(input({ moodId: 'tense' }), { source });
-    const warm = await recommend(input({ moodId: 'tense' }, { taste, ratedCount: 3, likedIds: new Set(liked) }), { source });
+    const cold = await recommend(input({ moodId: 'mind_bending' }), { source });
+    const warm = await recommend(input({ moodId: 'mind_bending' }, { taste, ratedCount: 3, likedIds: new Set(liked) }), { source });
     expect(warm.items.map((it) => it.filmId)).not.toEqual(cold.items.map((it) => it.filmId));
     expect(warm.items.some((it) => it.reasons.some((f) => f.kind === 'similar_to_liked'))).toBe(true);
   });

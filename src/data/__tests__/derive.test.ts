@@ -41,7 +41,7 @@ describe('derive step', () => {
   });
 
   it('stores signals and a unit centroid per mood from its best-fitting films', async () => {
-    await h.db.insert(film).values([1, 2, 3].map((i) => ({ id: `Q${i}`, title: `F${i}`, sitelinks: i * 10 })));
+    await h.db.insert(film).values([1, 2, 3].map((i) => ({ id: `Q${i}`, title: `F${i}`, sitelinks: i * 10, genreBuckets: i === 3 ? ['horror'] : [] })));
     await h.db.insert(filmEmbedding).values([1, 2, 3].map((i) => ({ filmId: `Q${i}`, model: 'stub', embedding: unit(i), textHash: 'h' })));
     await h.db.insert(filmMood).values(
       [1, 2, 3].map((i) => ({
@@ -67,6 +67,7 @@ describe('derive step', () => {
     const fits = await h.db.select({ id: filmMood.filmId, fits: filmMood.moodFits }).from(filmMood);
     // One fit per mood with a centroid, for every film, including moods outside its stored top 3.
     for (const f of fits) expect(Object.keys(f.fits!).sort()).toEqual(['cozy', 'scary']);
+    // Q3 is the closest to the scary centroid and a horror film: full fit.
     expect(fits.find((f) => f.id === 'Q3')!.fits).toEqual({ cozy: 0, scary: 1 });
   });
 });
