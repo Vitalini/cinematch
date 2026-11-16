@@ -4,9 +4,8 @@ CineMatch picks 5 films for tonight. You choose a mood, a time limit and the com
 request. Each pick comes with a reason. The catalog is built locally from Wikidata and English
 Wikipedia. The app needs no API keys, no Docker and no hosted services.
 
-Status: early development. This stage holds the repository skeleton, the database schema, a small
-fixture catalog and the full data build: Wikidata ingest, Wikipedia lead text, local embeddings and
-zero-shot mood axes.
+Status: early development. The data build, the recommendation engine with its evaluation, the HTTP
+API and the web app (onboarding, tonight's picks and the About page) are in place.
 
 ## Prerequisites
 
@@ -65,6 +64,36 @@ The fixture vectors in `fixtures/catalog/embeddings.json` come from our own syno
 `npm run fixture:embed` regenerates them, and `npm run fixture:check-copy` checks that no synopsis
 copies 8 words in a row from its Wikipedia lead.
 
+## Run the app
+
+```bash
+npm run model:fetch    # once: the embedding model for free text, into .cache/models
+npm run dev            # http://localhost:3100 (PORT=<n> npm run dev for another port)
+```
+
+Or a production build: `npm run build`, then `npm run start` (same port rules). The server opens
+the catalog in `data/pglite` and loads the language model when it starts; free text works once the
+model is ready, mood buttons work at once. Stop the server before `npm run setup`, the evaluation
+or `npm run gate:full`: PGlite allows one process per data folder. On a phone on the same network,
+open `http://<laptop-ip>:3100`.
+
+The first visit offers onboarding: mark at least ten films as love, not for me or not seen. The
+profile is anonymous and bound to a signed device cookie (`COOKIE_SECRET`, or a random secret
+generated into `data/secret`). The UI talks to the API under `/api/v1`:
+
+| Route | Does |
+|---|---|
+| `POST /api/v1/recommend` | `{ moodId?, text?, maxRuntimeMin?, company?, seed?, k? }` → five picks with reason lines |
+| `GET /api/v1/films/search?q=` | films by title |
+| `GET`/`POST /api/v1/onboarding` | films to mark; stores `{ marks: [{ filmId, kind }] }` |
+| `GET /api/v1/profile` | how many films the device profile marked |
+| `GET /api/v1/health` | catalog size and language-model state |
+
+```bash
+curl -s -X POST localhost:3100/api/v1/recommend -H 'content-type: application/json' \
+  -d '{"moodId":"cozy","maxRuntimeMin":100,"company":"couple"}'
+```
+
 ## Picks from the command line
 
 ```bash
@@ -93,6 +122,11 @@ The gate runs the secret scan (secretlint) over the tree and the whole git histo
 personal-data scan (`scripts/scan-pii.sh`), the type check, the linter and the unit tests. It needs
 no network and no catalog. Logs go to `.gate-logs/`.
 
+`npm run gate:full` adds the evaluation gate on the local catalog and the e2e specs
+(`npm run e2e`): a fresh fixture catalog in `data/pglite-e2e`, a production build and Playwright on
+a phone viewport against `next start` on `PW_PORT` (default 4317). It stops with a clear message
+when that port is taken. Run `npx playwright install chromium` once before the first e2e run.
+
 The pre-commit hook runs the secret scan and the personal-data scan on staged files. The
 personal-data scan reads extra fixed strings from an untracked `.pii-denylist` file, one per line.
 
@@ -104,7 +138,7 @@ npm run golden:label -- --auto-pool  # unlabelled pooled picks, systems hidden -
 npm run golden:label -- --apply <f>  # merges {query_id, film_id, label} lines into the labels
 npm run eval:tune                    # one grid pass over the weights; report in eval/reports/
 npm run eval:movielens               # optional MovieLens check; prints SKIP when unreachable
-npm run gate:full                    # the quiet gate plus the evaluation gate on the local catalog
+npm run gate:full                    # the quiet gate, the evaluation gate and the e2e specs
 ```
 
 The golden set (`eval/golden/`) holds 48 queries and provisional fit/miss labels keyed by Wikidata
