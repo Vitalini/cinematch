@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { buildFilters, kidsOk, passesFilters } from '../filters.ts';
 import { rank } from '../recommend.ts';
-import { axisMatch, moodTarget, scoreCandidate, scoringContext, tasteSimilarity } from '../score.ts';
+import { axisMatch, moodTarget, requestTarget, scoreCandidate, scoringContext, tasteSimilarity } from '../score.ts';
 import type { Candidate } from '../types.ts';
 import { DEFAULT_WEIGHTS, effectiveWeights, tasteAlpha } from '../weights.ts';
 import { byTitle, fixtureCandidates, fixtureTags, fixtureVector, input } from './fixture-source.ts';
@@ -127,6 +127,17 @@ describe('scoring', () => {
     const t = moodTarget('cozy');
     const match = 1 - (Math.abs(c.mood!.axes.tone - t.tone) + Math.abs(c.mood!.axes.pace - t.pace) + Math.abs(c.mood!.axes.intensity - t.intensity) + Math.abs(c.mood!.axes.complexity - t.complexity)) / 4;
     expect(s.components.mood).toBeCloseTo(0.5 * match + 0.5 * c.mood!.fits.cozy!, 6);
+  });
+
+  it('scores a "like X" request as half axis match, half similarity to the seed', () => {
+    const seed = fixtureCandidates.find((x) => x.id === byTitle('Arrival'))!;
+    const c = fixtureCandidates.find((x) => x.id === byTitle('Memento'))!;
+    const req = input({ seed: { filmId: seed.id, modifiers: [] } });
+    const s = scoreCandidate(c, scoringContext(req, DEFAULT_WEIGHTS, seed));
+    const match = axisMatch(c.mood!.axes, requestTarget(req, seed)!);
+    let dot = 0;
+    for (let i = 0; i < c.embedding.length; i++) dot += c.embedding[i]! * seed.embedding[i]!;
+    expect(s.components.mood).toBeCloseTo(0.5 * match + 0.5 * tasteSimilarity(dot), 6);
   });
 
   it('gives every film a mood fit for every mood, so near misses still rank', () => {

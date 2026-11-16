@@ -46,6 +46,12 @@ export const AXIS_TEXT_SHARE = 0.6;
  */
 export const MOOD_AXIS_SHARE = 0.5;
 
+/**
+ * Share of the axis match for a "like X" request; the rest is the film's similarity to the seed.
+ * Axes alone match a space horror to any dark, intense film, so the seed's content carries half.
+ */
+export const SEED_AXIS_SHARE = 0.5;
+
 /** Mood component against an axis target: axis match, mixed with the mood fit when a mood is named. */
 export function targetMatch(mood: NonNullable<Candidate['mood']>, target: Partial<Axes>, moodId: MoodId | null): number {
   const match = axisMatch(mood.axes, target);
@@ -73,6 +79,8 @@ export interface ScoringContext {
   moodVector: Float32Array | null;
   /** Free text that maps onto the axes: mixed into the mood component next to the axis match. */
   textVector: Float32Array | null;
+  /** The seed's embedding for a "like X" request with an axis target. */
+  seedVector: Float32Array | null;
   weights: Components;
   notThisIds: ReadonlySet<string>;
   notThisPenalty: number;
@@ -90,6 +98,7 @@ export function scoringContext(input: RecommendInput, weights: Weights, seed?: C
     target,
     moodVector,
     textVector,
+    seedVector: target && request.seed ? (seed?.embedding ?? null) : null,
     weights: effectiveWeights(weights, tasteAlpha(weights, profile.ratedCount, profile.taste != null), hasMood, request.lesserKnown === true),
     notThisIds: profile.notThisIds,
     notThisPenalty: weights.notThisPenalty,
@@ -103,6 +112,7 @@ function components(c: Candidate, ctx: ScoringContext): Components {
   if (ctx.target && c.mood) {
     mood = targetMatch(c.mood, ctx.target, ctx.moodId);
     if (ctx.textVector) mood = AXIS_TEXT_SHARE * mood + (1 - AXIS_TEXT_SHARE) * ((dot(c.embedding, ctx.textVector) + 1) / 2);
+    if (ctx.seedVector) mood = SEED_AXIS_SHARE * mood + (1 - SEED_AXIS_SHARE) * tasteSimilarity(dot(c.embedding, ctx.seedVector));
   } else if (ctx.moodVector) {
     mood = (dot(c.embedding, ctx.moodVector) + 1) / 2;
   }
