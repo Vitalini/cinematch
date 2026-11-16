@@ -6,6 +6,7 @@ import { loadFixture } from '../../db/load-fixture.ts';
 import { filmMood, profile, reaction } from '../../db/schema.ts';
 import { byTitle, fixtureCandidates, fixtureTags, fixtureVector, input } from '../../engine/__tests__/fixture-source.ts';
 import { buildFilters, passesFilters } from '../../engine/filters.ts';
+import { createMemorySource } from '../../engine/memory-source.ts';
 import { recommend } from '../../engine/recommend.ts';
 import type { CandidateQuery, CandidateSource, RecommendInput } from '../../engine/types.ts';
 import { moodTarget } from '../../engine/score.ts';
@@ -98,6 +99,21 @@ describe('candidate source: SQL and engine filters agree on the fixture DB', () 
     expect(a!.max).toBeLessThan(0.999);
     expect(b!.max).toBeCloseTo(1, 5);
     expect(await pg.similarityScales([])).toEqual([]);
+  });
+
+  it('returns one scale per reference in order, also when a reference has no other film', async () => {
+    const empty = await openDb('memory:');
+    try {
+      const refs = [
+        { vector: fixtureVector(arrival()), film: true },
+        { vector: fixtureVector(arrival()), film: false },
+      ];
+      const got = await createPgSource(empty.db).similarityScales(refs);
+      expect(got).toEqual(await createMemorySource([], {}).similarityScales(refs));
+      expect(got).toHaveLength(2);
+    } finally {
+      await empty.close();
+    }
   });
 
   it('reads the mood centroid and films by id', async () => {
