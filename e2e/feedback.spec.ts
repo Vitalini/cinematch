@@ -115,6 +115,15 @@ test('similar to a film: title suggestions, five cards with reasons, and a modif
   }
   // The 48-film fixture has no film close to Arrival under 106 minutes, so the true reason is the runtime.
   await expect(page.getByTestId('film-why').first()).toContainText('inside your 106-minute limit');
+
+  // A new film starts without the modifiers set for the last one.
+  await page.getByRole('button', { name: 'Change film' }).click();
+  await expect(page.getByRole('button', { name: /^Shorter/ })).toHaveAttribute('aria-pressed', 'false');
+  await page.getByRole('combobox', { name: 'A film you liked' }).fill('Die Hard');
+  await page.getByRole('option', { name: /Die Hard/ }).click();
+  await expect(page.getByTestId('seed-chosen')).toContainText('Die Hard');
+  await expect(page.getByRole('list', { name: 'Understood' })).toContainText('Like Die Hard');
+  await expect(page.getByRole('list', { name: 'Understood' })).not.toContainText('shorter');
 });
 
 test('reset deletes the profile after a confirmation on the page', async ({ page }) => {

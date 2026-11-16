@@ -30,6 +30,11 @@ export function SimilarFilms() {
     ask(film, modifiers, company);
     if (window.matchMedia('(max-width: 999px)').matches) requestAnimationFrame(() => resultsRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }));
   };
+  /** Modifiers belong to the film they were set for: a new film starts without them. */
+  const changeFilm = () => {
+    setSeed(null);
+    setModifiers([]);
+  };
   const changeModifiers = (next: OfferedModifier[]) => {
     setModifiers(next);
     if (seed) ask(seed, next, company);
@@ -46,7 +51,7 @@ export function SimilarFilms() {
           <div className="seed-chosen" data-testid="seed-chosen">
             <p className="field-label">{t.similar.chosen}</p>
             <p className="seed-title">{describe(seed)}</p>
-            <button type="button" className="button button-ghost button-small" onClick={() => setSeed(null)}>
+            <button type="button" className="button button-ghost button-small" onClick={changeFilm}>
               {t.similar.change}
             </button>
           </div>
