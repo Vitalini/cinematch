@@ -37,9 +37,11 @@ async function main(): Promise<void> {
     const rows = summarize(rankings, labels);
     console.log(checkEngineBeatsBaselines(rows));
     console.log(`P@5 = ${rows.find((r) => r.system === 'engine')!.precision5.toFixed(3)} (target ${P5_TARGET}, provisional)`);
-    const relevance = await openGoldenRun(db, 'relevance', catalog);
-    const relRows = summarize(await runSystems(relevance.prepared, catalog), relevance.labels);
-    console.log(`relevance P@5 (report only): ${relRows.map((r) => `${r.system} ${r.precision5.toFixed(3)}`).join(', ')}`);
+    for (const set of ['relevance', 'mood'] as const) {
+      const run = await openGoldenRun(db, set, catalog);
+      const setRows = summarize(await runSystems(run.prepared, catalog), run.labels);
+      console.log(`${set} P@5 (report only): ${setRows.map((r) => `${r.system} ${r.precision5.toFixed(3)}`).join(', ')}`);
+    }
   } finally {
     await close();
   }

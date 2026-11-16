@@ -1,0 +1,24 @@
+{"id":"m01","kind":"mood","text":"Cozy","request":{"moodId":"cozy","company":"solo"},"profile":"none"}
+{"id":"m02","kind":"mood","text":"Cozy, at most 100 minutes, a couple","request":{"moodId":"cozy","maxRuntimeMin":100,"company":"couple"},"profile":{"love":["Q44578","Q104123","Q47703","Q83495","Q134773","Q172241"],"dislike":["Q160071","Q14566553","Q191100"]}}
+{"id":"m03","kind":"mood","text":"Make me laugh, at most 100 minutes","request":{"moodId":"funny","maxRuntimeMin":100,"company":"solo"},"profile":"none"}
+{"id":"m04","kind":"mood","text":"Make me laugh, at most 100 minutes","request":{"moodId":"funny","maxRuntimeMin":100,"company":"solo"},"profile":{"love":["Q44578","Q104123","Q47703","Q83495","Q134773","Q172241"],"dislike":["Q160071","Q14566553","Q191100"]}}
+{"id":"m05","kind":"mood","text":"Feel good, with kids","request":{"moodId":"feel_good","company":"kids"},"profile":"none"}
+{"id":"m06","kind":"mood","text":"Feel good","request":{"moodId":"feel_good","company":"solo"},"profile":{"love":["Q44578","Q104123","Q47703","Q83495","Q134773","Q172241"],"dislike":["Q160071","Q14566553","Q191100"]}}
+{"id":"m07","kind":"mood","text":"Romantic, a couple","request":{"moodId":"romantic","company":"couple"},"profile":"none"}
+{"id":"m08","kind":"mood","text":"Romantic, a couple","request":{"moodId":"romantic","company":"couple"},"profile":{"love":["Q44578","Q104123","Q47703","Q83495","Q134773","Q172241"],"dislike":["Q160071","Q14566553","Q191100"]}}
+{"id":"m09","kind":"mood","text":"Adrenaline","request":{"moodId":"adrenaline","company":"solo"},"profile":"none"}
+{"id":"m10","kind":"mood","text":"Adrenaline, at most 120 minutes","request":{"moodId":"adrenaline","maxRuntimeMin":120,"company":"solo"},"profile":{"love":["Q44578","Q104123","Q47703","Q83495","Q134773","Q172241"],"dislike":["Q160071","Q14566553","Q191100"]}}
+{"id":"m11","kind":"mood","text":"Edge of the seat, at most 110 minutes","request":{"moodId":"tense","maxRuntimeMin":110,"company":"solo"},"profile":"none"}
+{"id":"m12","kind":"mood","text":"Edge of the seat","request":{"moodId":"tense","company":"solo"},"profile":{"love":["Q44578","Q104123","Q47703","Q83495","Q134773","Q172241"],"dislike":["Q160071","Q14566553","Q191100"]}}
+{"id":"m13","kind":"mood","text":"Scary","request":{"moodId":"scary","company":"solo"},"profile":"none"}
+{"id":"m14","kind":"mood","text":"Scary","request":{"moodId":"scary","company":"solo"},"profile":{"love":["Q44578","Q104123","Q47703","Q83495","Q134773","Q172241"],"dislike":["Q160071","Q14566553","Q191100"]}}
+{"id":"m15","kind":"mood","text":"Make me think","request":{"moodId":"mind_bending","company":"solo"},"profile":"none"}
+{"id":"m16","kind":"mood","text":"Make me think","request":{"moodId":"mind_bending","company":"solo"},"profile":{"love":["Q44578","Q104123","Q47703","Q83495","Q134773","Q172241"],"dislike":["Q160071","Q14566553","Q191100"]}}
+{"id":"m17","kind":"mood","text":"Have a good cry","request":{"moodId":"moving","company":"solo"},"profile":"none"}
+{"id":"m18","kind":"mood","text":"Have a good cry, at most 130 minutes","request":{"moodId":"moving","maxRuntimeMin":130,"company":"solo"},"profile":{"love":["Q44578","Q104123","Q47703","Q83495","Q134773","Q172241"],"dislike":["Q160071","Q14566553","Q191100"]}}
+{"id":"m19","kind":"mood","text":"Dark and gritty","request":{"moodId":"dark_gritty","company":"solo"},"profile":"none"}
+{"id":"m20","kind":"mood","text":"Dark and gritty","request":{"moodId":"dark_gritty","company":"solo"},"profile":{"love":["Q44578","Q104123","Q47703","Q83495","Q134773","Q172241"],"dislike":["Q160071","Q14566553","Q191100"]}}
+{"id":"m21","kind":"mood","text":"Epic adventure","request":{"moodId":"epic","company":"solo"},"profile":"none"}
+{"id":"m22","kind":"mood","text":"Epic adventure","request":{"moodId":"epic","company":"solo"},"profile":{"love":["Q44578","Q104123","Q47703","Q83495","Q134773","Q172241"],"dislike":["Q160071","Q14566553","Q191100"]}}
+{"id":"m23","kind":"mood","text":"Calm and beautiful","request":{"moodId":"calm_beautiful","company":"solo"},"profile":"none"}
+{"id":"m24","kind":"mood","text":"Calm and beautiful, a couple","request":{"moodId":"calm_beautiful","company":"couple"},"profile":{"love":["Q44578","Q104123","Q47703","Q83495","Q134773","Q172241"],"dislike":["Q160071","Q14566553","Q191100"]}}
