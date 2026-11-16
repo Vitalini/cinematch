@@ -1,6 +1,6 @@
 import { and, eq, inArray, sql } from 'drizzle-orm';
 import { z } from 'zod';
-import { film, profile, reaction } from '../db/schema.ts';
+import { film, profile, reaction, recommendationLog } from '../db/schema.ts';
 import { filmViews, onboardingFilms, searchFilms } from './films.ts';
 import { loadProfile } from './profile.ts';
 import { addReaction, profileLists, reactionBody, rebuildTaste, removeBody, removeFromList } from './reactions.ts';
@@ -145,11 +145,13 @@ export async function handleLists(rt: Runtime, req: Request): Promise<Response> 
 }
 
 /**
- * `DELETE /api/v1/profile`: deletes the device profile with its reactions and taste, and clears
+ * `DELETE /api/v1/profile`: deletes the device profile with its reactions, taste and request log, and clears
  * the cookie. The next request starts a new, empty profile.
  */
 export async function handleProfileDelete(rt: Runtime, req: Request): Promise<Response> {
   const id = verifyProfileId(readCookie(req.headers.get('cookie'), COOKIE_NAME), rt.cookieSecret);
+  // The request log keeps the typed text; it goes with the profile rather than being orphaned.
+  if (id) await rt.db.delete(recommendationLog).where(eq(recommendationLog.profileId, id));
   const deleted = id ? await rt.db.delete(profile).where(eq(profile.id, id)).returning({ id: profile.id }) : [];
   return json({ reset: deleted.length > 0 }, 200, { setCookie: clearCookieHeader() });
 }
