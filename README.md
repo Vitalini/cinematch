@@ -96,6 +96,24 @@ no network and no catalog. Logs go to `.gate-logs/`.
 The pre-commit hook runs the secret scan and the personal-data scan on staged files. The
 personal-data scan reads extra fixed strings from an untracked `.pii-denylist` file, one per line.
 
+## Evaluation
+
+```bash
+npm run eval:golden                  # Precision@5 of the engine and both baselines on the golden set
+npm run golden:label -- --auto-pool  # unlabelled pooled picks, systems hidden -> data/golden/pool.jsonl
+npm run golden:label -- --apply <f>  # merges {query_id, film_id, label} lines into the labels
+npm run eval:tune                    # one grid pass over the weights; report in eval/reports/
+npm run eval:movielens               # optional MovieLens check; prints SKIP when unreachable
+npm run gate:full                    # the quiet gate plus the evaluation gate on the local catalog
+```
+
+The golden set (`eval/golden/`) holds 48 queries and provisional fit/miss labels keyed by Wikidata
+QID. Precision@5 counts an unlabelled pick as a miss, and a run fails with "label more" when fewer
+than 90% of any system's top 5 carry a label. The evaluation gate blocks when the engine does not
+beat both the most-popular and the genre-only baseline; the 0.6 Precision@5 target is reported only.
+The MovieLens check downloads `ml-latest-small` into `data/movielens/` (GroupLens; for research use,
+not redistributed here).
+
 ## Data sources and attribution
 
 - **Wikidata** structured data is available under [CC0](https://www.wikidata.org/wiki/Wikidata:Licensing).
