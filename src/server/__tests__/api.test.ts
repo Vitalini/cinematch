@@ -80,6 +80,12 @@ describe('API v1', () => {
     expect(await read(res)).toMatchObject({ marked: 0, liked: 0 });
   });
 
+  it('starts a new profile when the cookie value is not valid URI encoding', async () => {
+    const res = await handleProfile(rt, get('/profile', `${COOKIE_NAME}=%`));
+    expect(res.status).toBe(200);
+    expect(cookieOf(res)).toBeDefined();
+  });
+
   it('answers 400 to an invalid body', async () => {
     for (const body of [{ moodId: 'sleepy' }, { company: 'crowd' }, { maxRuntimeMin: -5 }, { extra: true }, 'not json']) {
       const res = await handleRecommend(rt, post('/recommend', body));

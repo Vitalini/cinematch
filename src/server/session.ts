@@ -26,7 +26,14 @@ export function verifyProfileId(value: string | undefined, secret: string): stri
 export function readCookie(header: string | null, name: string): string | undefined {
   for (const part of header?.split(';') ?? []) {
     const eqAt = part.indexOf('=');
-    if (eqAt > 0 && part.slice(0, eqAt).trim() === name) return decodeURIComponent(part.slice(eqAt + 1).trim());
+    if (eqAt > 0 && part.slice(0, eqAt).trim() === name) {
+      // A malformed value ("%") reads as no cookie: the request gets a new profile, not a 500.
+      try {
+        return decodeURIComponent(part.slice(eqAt + 1).trim());
+      } catch {
+        return undefined;
+      }
+    }
   }
   return undefined;
 }
