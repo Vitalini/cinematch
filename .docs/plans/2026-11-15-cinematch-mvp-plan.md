@@ -338,6 +338,7 @@ function recommend(input: RecommendInput, deps: { source: CandidateSource; weigh
 
 **Filters (hard, R7).**
 - Runtime: `runtime_min ≤ maxRuntimeMin`. With the `shorter` modifier the limit is `≤ seed runtime − 10`.
+- Seed modifiers: `lighter` keeps films whose tone is at least one step lighter than the seed's, `darker` at least one step darker, `faster` at least one step faster in pace, and `newer` films released after the seed.
 - Company `kids`: `min_age ≤ 8`, or `min_age` is null and `family_ok`.
 - `excludeIds` are removed.
 - When a mood is given, the film needs a `film_mood` row.
