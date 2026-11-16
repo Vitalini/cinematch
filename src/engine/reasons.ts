@@ -18,8 +18,9 @@ export function closestLiked(c: Candidate, liked: readonly Candidate[], scales: 
   let best: { id: string; margin: number } | null = null;
   for (const l of liked) {
     const s = scales.liked?.get(l.id);
-    if (l.id === c.id || !s || !closeToLiked(c, l, scales)) continue;
-    const margin = (dot(c.embedding, l.embedding) - s.p995) / Math.max(s.max - s.p995, 1e-9);
+    const cos = dot(c.embedding, l.embedding);
+    if (l.id === c.id || !s || cos < s.p995) continue;
+    const margin = (cos - s.p995) / Math.max(s.max - s.p995, 1e-9);
     if (!best || margin > best.margin || (margin === best.margin && compareQids(l.id, best.id) < 0)) best = { id: l.id, margin };
   }
   return best?.id ?? null;
