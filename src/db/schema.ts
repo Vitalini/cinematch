@@ -1,0 +1,188 @@
+import { sql } from 'drizzle-orm';
+import {
+  bigint,
+  bigserial,
+  boolean,
+  check,
+  date,
+  index,
+  integer,
+  jsonb,
+  pgTable,
+  real,
+  smallint,
+  text,
+  timestamp,
+  uuid,
+  vector,
+} from 'drizzle-orm/pg-core';
+import { EMBEDDING_DIM } from '../data/embed/model.ts';
+
+export type CriticScore = { source: 'rotten_tomatoes' | 'metacritic'; value: number };
+export type TextQuality = 'full' | 'thin' | 'none';
+export type MoodFit = { id: string; fit: number };
+export const REACTION_KINDS = ['love', 'dislike', 'not_seen', 'watchlist', 'watch_now', 'seen', 'not_this', 'hide'] as const;
+export type ReactionKind = (typeof REACTION_KINDS)[number];
+
+const embedding = (name: string) => vector(name, { dimensions: EMBEDDING_DIM });
+const createdAt = () => timestamp('created_at', { withTimezone: true }).notNull().defaultNow();
+
+export const film = pgTable(
+  'film',
+  {
+    id: text('id').primaryKey(),
+    title: text('title').notNull(),
+    description: text('description'),
+    enwikiTitle: text('enwiki_title'),
+    year: smallint('year'),
+    releaseDate: date('release_date'),
+    runtimeMin: smallint('runtime_min'),
+    genreQids: text('genre_qids').array().notNull().default(sql`'{}'::text[]`),
+    genreBuckets: text('genre_buckets').array().notNull().default(sql`'{}'::text[]`),
+    primaryGenre: text('primary_genre'),
+    directorQids: text('director_qids').array().notNull().default(sql`'{}'::text[]`),
+    castQids: text('cast_qids').array().notNull().default(sql`'{}'::text[]`),
+    seriesQid: text('series_qid'),
+    franchiseQid: text('franchise_qid'),
+    mpaRating: text('mpa_rating'),
+    minAge: smallint('min_age'),
+    imdbId: text('imdb_id'),
+    tmdbId: integer('tmdb_id'),
+    sitelinks: integer('sitelinks').notNull().default(0),
+    awardWins: integer('award_wins').notNull().default(0),
+    awardNoms: integer('award_noms').notNull().default(0),
+    criticScores: jsonb('critic_scores').$type<CriticScore[]>().notNull().default([]),
+    quality: real('quality'),
+    qualityPct: real('quality_pct'),
+    popPct: real('pop_pct'),
+    wdRevid: bigint('wd_revid', { mode: 'number' }),
+    fetchedAt: timestamp('fetched_at', { withTimezone: true }),
+    catalogVersion: text('catalog_version'),
+  },
+  (t) => [
+    index('film_runtime_idx').on(t.runtimeMin),
+    index('film_min_age_idx').on(t.minAge),
+    index('film_series_idx').on(t.seriesQid),
+    index('film_franchise_idx').on(t.franchiseQid),
+    index('film_genre_buckets_idx').using('gin', t.genreBuckets),
+    index('film_title_trgm_idx').using('gin', t.title.op('gin_trgm_ops')),
+  ],
+);
+
+export const person = pgTable('person', {
+  id: text('id').primaryKey(),
+  name: text('name').notNull(),
+});
+
+export const genre = pgTable('genre', {
+  id: text('id').primaryKey(),
+  label: text('label').notNull(),
+  bucket: text('bucket').notNull(),
+});
+
+export const filmText = pgTable('film_text', {
+  filmId: text('film_id').primaryKey().references(() => film.id, { onDelete: 'cascade' }),
+  textEn: text('text_en').notNull(),
+  leadExcerpt: text('lead_excerpt'),
+  wordCount: integer('word_count').notNull().default(0),
+  textQuality: text('text_quality').$type<TextQuality>().notNull(),
+  wpRevid: bigint('wp_revid', { mode: 'number' }),
+  textHash: text('text_hash').notNull(),
+  fetchedAt: timestamp('fetched_at', { withTimezone: true }),
+});
+
+export const filmEmbedding = pgTable('film_embedding', {
+  filmId: text('film_id').primaryKey().references(() => film.id, { onDelete: 'cascade' }),
+  model: text('model').notNull(),
+  embedding: embedding('embedding').notNull(),
+  textHash: text('text_hash').notNull(),
+});
+
+export const filmMood = pgTable(
+  'film_mood',
+  {
+    filmId: text('film_id').primaryKey().references(() => film.id, { onDelete: 'cascade' }),
+    tone: smallint('tone').notNull(),
+    pace: smallint('pace').notNull(),
+    intensity: smallint('intensity').notNull(),
+    complexity: smallint('complexity').notNull(),
+    moods: jsonb('moods').$type<MoodFit[]>().notNull().default([]),
+    familyOk: boolean('family_ok').notNull().default(false),
+    method: text('method').$type<'zero_shot' | 'haiku'>().notNull(),
+    methodVersion: text('method_version').notNull(),
+    textHash: text('text_hash'),
+    taggedAt: timestamp('tagged_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    check(
+      'film_mood_axes_range',
+      sql`${t.tone} between 1 and 5 and ${t.pace} between 1 and 5 and ${t.intensity} between 1 and 5 and ${t.complexity} between 1 and 5`,
+    ),
+  ],
+);
+
+export const moodCentroid = pgTable('mood_centroid', {
+  moodId: text('mood_id').primaryKey(),
+  embedding: embedding('embedding').notNull(),
+  nFilms: integer('n_films').notNull(),
+});
+
+/** Display-only poster data. The engine and candidate queries never read it. */
+export const tmdbDisplay = pgTable('tmdb_display', {
+  filmId: text('film_id').primaryKey().references(() => film.id, { onDelete: 'cascade' }),
+  tmdbId: integer('tmdb_id').notNull(),
+  posterPath: text('poster_path'),
+  voteAverage: real('vote_average'),
+  voteCount: integer('vote_count'),
+  fetchedAt: timestamp('fetched_at', { withTimezone: true }).notNull().defaultNow(),
+});
+
+export const profile = pgTable('profile', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  createdAt: createdAt(),
+  lastSeenAt: timestamp('last_seen_at', { withTimezone: true }).notNull().defaultNow(),
+});
+
+export const reaction = pgTable(
+  'reaction',
+  {
+    id: bigserial('id', { mode: 'number' }).primaryKey(),
+    profileId: uuid('profile_id').notNull().references(() => profile.id, { onDelete: 'cascade' }),
+    filmId: text('film_id').notNull().references(() => film.id, { onDelete: 'cascade' }),
+    kind: text('kind').$type<ReactionKind>().notNull(),
+    rating: smallint('rating'),
+    requestId: uuid('request_id'),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    index('reaction_profile_film_idx').on(t.profileId, t.filmId, t.createdAt.desc()),
+    check('reaction_kind_valid', sql.raw(`kind in (${REACTION_KINDS.map((k) => `'${k}'`).join(', ')})`)),
+    check('reaction_rating_range', sql`${t.rating} is null or ${t.rating} between 1 and 10`),
+  ],
+);
+
+export const profileTaste = pgTable('profile_taste', {
+  profileId: uuid('profile_id').primaryKey().references(() => profile.id, { onDelete: 'cascade' }),
+  taste: embedding('taste'),
+  nRated: integer('n_rated').notNull().default(0),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+});
+
+export const recommendationLog = pgTable('recommendation_log', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  profileId: uuid('profile_id').references(() => profile.id, { onDelete: 'set null' }),
+  request: jsonb('request').notNull(),
+  engineVersion: text('engine_version').notNull(),
+  weights: jsonb('weights').notNull(),
+  filmIds: text('film_ids').array().notNull(),
+  llmUsed: boolean('llm_used').notNull().default(false),
+  createdAt: createdAt(),
+});
+
+export const setupStep = pgTable('setup_step', {
+  name: text('name').primaryKey(),
+  status: text('status').$type<'pending' | 'running' | 'done' | 'failed'>().notNull().default('pending'),
+  cursor: jsonb('cursor'),
+  counts: jsonb('counts'),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+});

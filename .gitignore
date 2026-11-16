@@ -12,8 +12,8 @@ playwright-report/
 test-results/
 
 # Local data: third-party or derived from it, never committed
-.data/
-data/
+/.data/
+/data/
 
 # Working notes
 .docs/journal.md

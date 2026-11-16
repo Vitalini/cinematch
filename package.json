@@ -27,6 +27,7 @@
   "devDependencies": {
     "@secretlint/secretlint-rule-preset-recommend": "^13.1.0",
     "@types/node": "^26.6.6",
+    "@types/pg": "^8.23.1",
     "drizzle-kit": "^0.31.11",
     "eslint": "^10.15.0",
     "secretlint": "^14.0.0",
@@ -39,6 +40,7 @@
     "@electric-sql/pglite": "^0.5.16",
     "@electric-sql/pglite-pgvector": "^0.0.17",
     "drizzle-orm": "^0.45.4",
+    "pg": "^8.23.1",
     "zod": "^4.6.7"
   }
 }
