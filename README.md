@@ -34,7 +34,9 @@ npm run catalog:reconcile               # checks the stored catalog
 ```
 
 `npm run setup -- --status` prints one line per setup step. The step is resumable: run it again after
-an interruption and it continues.
+an interruption and it continues. Wikidata responses are cached in `data/cache/wikidata/`; delete
+that folder to fetch fresh data. The ingest sends serial requests with a User-Agent that names this
+repository, and it stops after three rate-limit responses in a row.
 
 ## Checks
 

@@ -3,7 +3,7 @@ import { createHash } from 'node:crypto';
 import { resolve } from 'node:path';
 import { z } from 'zod';
 import { isMain, runCli } from '../cli.ts';
-import { minAgeFor } from '../data/mpa.ts';
+import { minAgeFor } from '../data/film-facts.ts';
 import { openDb, urlFromArgs, type Db } from './client.ts';
 import { film, filmText, person } from './schema.ts';
 
