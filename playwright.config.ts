@@ -24,6 +24,14 @@ export default defineConfig({
     url: `${baseURL}/api/v1/health`,
     reuseExistingServer: false,
     timeout: 120_000,
-    env: { DATABASE_URL: 'pglite:data/pglite-e2e', COOKIE_SECRET: 'e2e-cookie-secret-not-used-anywhere-else', NODE_ENV: 'production' },
+    // Optional keys from the shell are blanked, so the specs always run the no-key app.
+    env: {
+      DATABASE_URL: 'pglite:data/pglite-e2e',
+      COOKIE_SECRET: 'e2e-cookie-secret-not-used-anywhere-else',
+      NODE_ENV: 'production',
+      ANTHROPIC_API_KEY: '',
+      LLM_ENABLED: '',
+      TMDB_API_TOKEN: '',
+    },
   },
 });
