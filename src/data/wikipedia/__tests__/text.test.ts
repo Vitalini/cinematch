@@ -1,9 +1,12 @@
+import { mkdtempSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { asc } from 'drizzle-orm';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { openDb, type DbHandle } from '../../../db/client.ts';
 import { film, filmText, genre, person } from '../../../db/schema.ts';
 import { readStep } from '../../setup-state.ts';
-import { createWikipediaClient, leadParams } from '../client.ts';
+import { createWikipediaClient, leadParams, plotParams, plotSection } from '../client.ts';
 import { buildText, cleanLead, leadExcerpt, modelText, textReport } from '../text.ts';
 
 /**
@@ -157,5 +160,33 @@ describe('text step', () => {
     await buildText(h.db, client());
     const after = await h.db.select({ id: filmText.filmId, hash: filmText.textHash }).from(filmText).orderBy(asc(filmText.filmId));
     expect(after).toEqual(before);
+  });
+});
+
+describe('plot sections', () => {
+  const article = ['Lead paragraph.', '', '== Plot ==', 'A linguist meets visitors.', '=== Part two ===', 'She learns their language.', '', '== Cast ==', 'Someone.'].join('\n');
+
+  it('takes the first plot-like section without its sub-headings, else null', () => {
+    expect(plotSection(article)).toBe('A linguist meets visitors.\nShe learns their language.');
+    expect(plotSection(article.replace('== Plot ==', '== Synopsis =='))).toBe('A linguist meets visitors.\nShe learns their language.');
+    expect(plotSection('Lead.\n\n== Production ==\nFilming.')).toBeNull();
+    expect(plotSection('Lead.\n\n== Plot ==\n\n== Cast ==\nX.')).toBeNull();
+  });
+
+  it('fetches one page per request, caches only the section and answers cache-only lookups', async () => {
+    const calls: string[] = [];
+    const fetch = (async (url: string) => {
+      calls.push(url);
+      return new Response(JSON.stringify({ query: { pages: [{ title: 'Arrival (film)', lastrevid: 7, extract: article }] } }), { status: 200 });
+    }) as unknown as typeof globalThis.fetch;
+    const dir = mkdtempSync(join(tmpdir(), 'plot-'));
+    const client = createWikipediaClient({ fetch, plotCacheDir: dir, sleep: async () => {} });
+    expect(await client.plot('Arrival (film)', { cacheOnly: true })).toBeUndefined();
+    const plot = await client.plot('Arrival (film)');
+    expect(plot).toEqual({ title: 'Arrival (film)', plot: 'A linguist meets visitors.\nShe learns their language.', revid: 7 });
+    expect(await client.plot('Arrival (film)', { cacheOnly: true })).toEqual(plot);
+    expect(calls).toHaveLength(1);
+    expect(new URL(calls[0]!).searchParams.get('titles')).toBe(plotParams('Arrival (film)').titles);
+    expect(new URL(calls[0]!).searchParams.get('maxlag')).toBe('5');
   });
 });

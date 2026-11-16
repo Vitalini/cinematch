@@ -19,12 +19,27 @@ export interface WikipediaClientOptions {
   fetch?: typeof fetch;
   sleep?: (ms: number) => Promise<void>;
   cacheDir?: string | null;
+  /** Folder for plot sections; defaults to `<cacheDir>-plot`. */
+  plotCacheDir?: string | null;
   maxRetries?: number;
   timeoutMs?: number;
 }
 
+/** The plot section of one requested title; `plot` is null when the article has no such section. */
+export interface Plot {
+  title: string;
+  plot: string | null;
+  revid: number | null;
+}
+
 export interface WikipediaClient {
   leads(titles: string[]): Promise<Lead[]>;
+  /**
+   * The plot section of one article: one page per request, since TextExtracts returns a full
+   * extract for one page only. Only the section is cached, not the article. With `cacheOnly`
+   * a title that is not cached gives undefined and no request is made.
+   */
+  plot(title: string, opts?: { cacheOnly?: boolean }): Promise<Plot | undefined>;
   readonly stats: { requests: number; cacheHits: number; rateLimited: number };
 }
 
@@ -60,6 +75,41 @@ export function leadParams(titles: string[]): Record<string, string> {
   };
 }
 
+export function plotParams(title: string): Record<string, string> {
+  return {
+    action: 'query',
+    prop: 'extracts|info',
+    explaintext: '1',
+    exsectionformat: 'wiki',
+    redirects: '1',
+    maxlag: '5',
+    format: 'json',
+    formatversion: '2',
+    titles: title,
+  };
+}
+
+/** Section titles that hold what a film is about, in English Wikipedia film articles. */
+export const PLOT_HEADINGS = ['plot', 'plot summary', 'synopsis', 'premise', 'summary', 'story', 'storyline'];
+
+/**
+ * The first top-level section of a plain-text extract (wiki heading format) whose heading is a
+ * plot heading, without its sub-headings. Null when there is none or it is empty.
+ */
+export function plotSection(extract: string): string | null {
+  const lines = extract.split('\n');
+  const top = (l: string) => /^==[^=].*[^=]==\s*$/.test(l.trim());
+  const start = lines.findIndex((l) => top(l) && PLOT_HEADINGS.includes(l.trim().replace(/^=+|=+$/g, '').trim().toLowerCase()));
+  if (start < 0) return null;
+  const end = lines.findIndex((l, i) => i > start && top(l));
+  const body = lines
+    .slice(start + 1, end < 0 ? undefined : end)
+    .filter((l) => !/^=+.*=+\s*$/.test(l.trim()))
+    .join('\n')
+    .trim();
+  return body === '' ? null : body;
+}
+
 /** Maps every requested title to its page through the `normalized` and `redirects` lists. */
 export function mapLeads(titles: string[], responses: ApiResponse[]): Lead[] {
   const step = new Map<string, string>();
@@ -93,6 +143,7 @@ export function createWikipediaClient(opts: WikipediaClientOptions = {}): Wikipe
   const maxRetries = opts.maxRetries ?? 5;
   const timeoutMs = opts.timeoutMs ?? 30_000;
   const cache = jsonFileCache(opts.cacheDir ?? null);
+  const plotCache = jsonFileCache(opts.plotCacheDir ?? (opts.cacheDir ? `${opts.cacheDir}-plot` : null));
   const stats = { requests: 0, cacheHits: 0, rateLimited: 0 };
   let consecutive429 = 0;
 
@@ -155,6 +206,21 @@ export function createWikipediaClient(opts: WikipediaClientOptions = {}): Wikipe
       }
       cache.set(key, responses);
       return mapLeads(titles, responses);
+    },
+    async plot(title, opts = {}) {
+      const params = plotParams(title);
+      const key = JSON.stringify(params);
+      const hit = plotCache.get<Plot>(key);
+      if (hit) {
+        stats.cacheHits++;
+        return hit;
+      }
+      if (opts.cacheOnly) return undefined;
+      const r = await get(params);
+      const [lead] = mapLeads([title], [r]);
+      const plot: Plot = { title, plot: lead?.extract ? plotSection(lead.extract) : null, revid: lead?.revid ?? null };
+      plotCache.set(key, plot);
+      return plot;
     },
   };
 }
