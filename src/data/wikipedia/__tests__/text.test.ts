@@ -7,7 +7,7 @@ import { openDb, type DbHandle } from '../../../db/client.ts';
 import { film, filmText, genre, person } from '../../../db/schema.ts';
 import { readStep } from '../../setup-state.ts';
 import { createWikipediaClient, leadParams, plotParams, plotSection } from '../client.ts';
-import { buildText, cleanLead, leadExcerpt, modelText, textReport } from '../text.ts';
+import { buildText, cleanLead, cutWords, leadExcerpt, modelText, PLOT_WORDS, textReport } from '../text.ts';
 
 /**
  * The shape of a live TextExtracts answer for 20 titles: one title is a redirect, one needs
@@ -123,6 +123,21 @@ describe('lead text', () => {
 
   it('cuts the excerpt after two sentences and skips initials', () => {
     expect(leadExcerpt('Directed by J. R. Smith, it is a film. It was a hit. It won prizes.')).toBe('Directed by J. R. Smith, it is a film. It was a hit.');
+  });
+
+  it('cuts a plot to a word budget at the last full sentence past half of it', () => {
+    expect(cutWords('One two three.  Four five', 10)).toBe('One two three. Four five');
+    expect(cutWords('One two three. Four five six seven', 5)).toBe('One two three.');
+    expect(cutWords('One. Two three four five six', 5)).toBe('One. Two three four five');
+  });
+
+  it('uses the plot section instead of the lead when there is one', () => {
+    const facts = { title: 'X', year: 2001, description: '2001 film by Y', genres: ['drama film'], directors: ['Y'] };
+    expect(modelText(facts, 'X is a film that won awards.', 'A woman  finds a map.[2] She follows it.')).toBe(
+      'X (2001). 2001 film by Y. Genres: drama film. Directed by Y. A woman finds a map. She follows it.',
+    );
+    const long = Array.from({ length: 400 }, (_, i) => `w${i}`).join(' ');
+    expect(modelText(facts, null, long).split(' ').length).toBe(12 + PLOT_WORDS);
   });
 
   it('fills the document template', () => {
