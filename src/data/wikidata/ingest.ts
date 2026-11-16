@@ -20,6 +20,7 @@ import {
   relationsQuery,
   REVIEWER_LABELS,
   reviewsQuery,
+  byQid,
   type PoolEntry,
 } from './queries.ts';
 
@@ -81,7 +82,7 @@ export async function ingest(db: Db, client: WikidataClient, opts: IngestOptions
   }
   const ranked = [...pool.values()]
     .filter((e) => e.runtimeMin >= MIN_RUNTIME && e.runtimeMin <= MAX_RUNTIME)
-    .sort((a, b) => b.sitelinks - a.sitelinks || qidNum(a.id) - qidNum(b.id));
+    .sort((a, b) => b.sitelinks - a.sitelinks || byQid(a.id, b.id));
   const poolSeconds = (Date.now() - poolStart) / 1000;
   log(`ingest pool: ${ranked.length} eligible films in ${fmt(poolSeconds)}`);
 
@@ -246,22 +247,20 @@ function excludedColumns(sample: FilmRow) {
 
 async function labelsFor(client: WikidataClient, qids: string[]): Promise<Map<string, string>> {
   const out = new Map<string, string>();
-  for (let i = 0; i < qids.length; i += DETAIL_BATCH) {
-    for (const [k, v] of parseLabels(await client.query(labelsQuery(qids.slice(i, i + DETAIL_BATCH))))) out.set(k, v);
+  for (const part of chunks(qids)) {
+    for (const [k, v] of parseLabels(await client.query(labelsQuery(part)))) out.set(k, v);
   }
   return out;
 }
 
 async function writePeople(db: Db, client: WikidataClient, rows: FilmRow[]): Promise<void> {
-  const ids = [...new Set(rows.flatMap((r) => [...(r.directorQids ?? []), ...(r.castQids ?? [])]))].sort(
-    (a, b) => qidNum(a) - qidNum(b),
-  );
+  const ids = [...new Set(rows.flatMap((r) => [...(r.directorQids ?? []), ...(r.castQids ?? [])]))].sort(byQid);
   const labels = await labelsFor(client, ids);
   const values = [...labels].map(([id, name]) => ({ id, name }));
-  for (let i = 0; i < values.length; i += DETAIL_BATCH) {
+  for (const part of chunks(values)) {
     await db
       .insert(person)
-      .values(values.slice(i, i + DETAIL_BATCH))
+      .values(part)
       .onConflictDoUpdate({ target: person.id, set: { name: sql.raw('excluded.name') } });
   }
 }
@@ -272,15 +271,15 @@ async function writeGenres(
   rows: FilmRow[],
   closure: ReadonlyMap<string, ReadonlySet<GenreBucket>>,
 ): Promise<void> {
-  const ids = [...new Set(rows.flatMap((r) => r.genreQids ?? []))].sort((a, b) => qidNum(a) - qidNum(b));
+  const ids = [...new Set(rows.flatMap((r) => r.genreQids ?? []))].sort(byQid);
   const labels = await labelsFor(client, ids);
   const values = ids
     .filter((id) => labels.has(id))
     .map((id) => ({ id, label: labels.get(id)!, bucket: bucketsFor([id], closure)[0] ?? 'other' }));
-  for (let i = 0; i < values.length; i += DETAIL_BATCH) {
+  for (const part of chunks(values)) {
     await db
       .insert(genre)
-      .values(values.slice(i, i + DETAIL_BATCH))
+      .values(part)
       .onConflictDoUpdate({ target: genre.id, set: { label: sql.raw('excluded.label'), bucket: sql.raw('excluded.bucket') } });
   }
 }
@@ -303,4 +302,8 @@ export function missingProperties(rows: FilmRow[]): string[] {
   return checks.filter(([, has]) => !rows.some(has)).map(([name]) => name);
 }
 
-const qidNum = (q: string) => Number(q.slice(1));
+function chunks<T>(items: T[], size = DETAIL_BATCH): T[][] {
+  const out: T[][] = [];
+  for (let i = 0; i < items.length; i += size) out.push(items.slice(i, i + size));
+  return out;
+}

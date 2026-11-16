@@ -174,7 +174,8 @@ export interface Relations {
 export const MAX_CAST = 8;
 
 const qidNum = (q: string) => Number(q.slice(1));
-const byQid = (a: string, b: string) => qidNum(a) - qidNum(b);
+/** Orders QIDs by their numeric part. */
+export const byQid = (a: string, b: string) => qidNum(a) - qidNum(b);
 
 export function parseRelations(rows: Row[]): Map<string, Relations> {
   const acc = new Map<string, { genre: Set<string>; director: Set<string>; cast: Map<string, number>; series: Set<string>; franchise: Set<string> }>();
