@@ -91,6 +91,8 @@ export function ProfileLists({ mode }: { mode: Mode }) {
 
   return (
     <div className="lists">
+      {/* Above the lists, so a long history does not push it out of reach. */}
+      {mode === 'history' && <ResetProfile onReset={reload} />}
       {noProfile ? (
         <div className="state" data-testid="no-profile">
           <p>{t.lists.noProfile}</p>
@@ -172,7 +174,6 @@ export function ProfileLists({ mode }: { mode: Mode }) {
           )}
         </>
       )}
-      {mode === 'history' && <ResetProfile onReset={reload} />}
       <Toast message={toast} onClose={closeToast} />
     </div>
   );
