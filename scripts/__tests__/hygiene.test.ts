@@ -76,6 +76,17 @@ describe('scan-pii.sh --staged', () => {
     expect(r.stdout.trim()).toBe('d.txt:1');
   });
 
+  it('scans a file that was renamed and edited', () => {
+    stage('g.txt', 'A film list for tonight.\n'.repeat(20));
+    git('-c', 'user.name=t', '-c', 'user.email=t@users.noreply.github.com', 'commit', '-qm', 'base', '--no-verify');
+    git('mv', 'g.txt', 'h.txt');
+    stage('h.txt', 'A film list for tonight.\n'.repeat(20) + `write to ${['someone', 'example.org'].join('@')}\n`);
+    const r = run('scripts/scan-pii.sh', '--staged');
+    expect(r.status).toBe(1);
+    expect(r.stdout.trim()).toBe('h.txt:21');
+    expect(run('scripts/hooks/pre-commit').status).toBe(1);
+  });
+
   it('passes a clean tree', () => {
     stage('e.txt', 'Nothing personal here.\n');
     expect(run('scripts/scan-pii.sh', '--staged').status).toBe(0);

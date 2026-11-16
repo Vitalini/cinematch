@@ -38,7 +38,7 @@ hits=""
 if [[ "$mode" == "staged" ]]; then
   while IFS= read -r -d '' f; do
     hits+="$(git show ":$f" 2>/dev/null | scan_stream "$f")"$'\n'
-  done < <(git diff --cached --name-only -z --diff-filter=ACM)
+  done < <(git diff --cached --name-only -z --diff-filter=ACMR)
 else
   while IFS= read -r -d '' f; do
     [[ -f "$f" ]] || continue
