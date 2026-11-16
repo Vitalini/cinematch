@@ -59,7 +59,9 @@ export function ProfileLists({ mode }: { mode: Mode }) {
     }
   };
   const remove = (e: ListEntry, list: ListName) => change(e.film.id, () => removeFromList(e.film.id, list), t.lists.saved);
-  const rate = (e: ListEntry, value?: number) => change(e.film.id, () => sendReaction(e.film.id, 'seen', value != null ? { rating: value } : {}), t.lists.saved);
+  /** A rating of 8 or more keeps a film loved (the server stores it so); clearing the rating of a loved film keeps it loved. */
+  const rate = (e: ListEntry, value?: number) =>
+    change(e.film.id, () => (value == null && e.kind === 'love' ? sendReaction(e.film.id, 'love') : sendReaction(e.film.id, 'seen', value != null ? { rating: value } : {})), t.lists.saved);
 
   if (load.status === 'loading')
     return (

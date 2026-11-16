@@ -6,7 +6,7 @@ import { loadFixtureCatalog } from '../../db/fixture-catalog.ts';
 import { profile, profileTaste, reaction, recommendationLog } from '../../db/schema.ts';
 import { byTitle, fixtureVector } from '../../engine/__tests__/fixture-source.ts';
 import { dot } from '../../engine/vector.ts';
-import { handleLists, handleOnboardingPost, handleProfileDelete, handleReactionDelete, handleReactionPost, handleRecommend } from '../api.ts';
+import { handleLists, handleOnboardingPost, handleProfile, handleProfileDelete, handleReactionDelete, handleReactionPost, handleRecommend } from '../api.ts';
 import { createPgSource, parseVector } from '../candidates.ts';
 import { createRuntime, type Runtime } from '../runtime.ts';
 
@@ -99,7 +99,7 @@ describe('reactions', () => {
     await react(cookie, { filmId: seen, kind: 'seen', rating: 9 });
     let lists = await read(await handleLists(rt, get('/profile/lists', cookie)));
     expect(lists.watchlist.map((e: { film: { id: string } }) => e.film.id)).toEqual([listed]);
-    expect(lists.history).toEqual([expect.objectContaining({ film: expect.objectContaining({ id: seen }), kind: 'seen', rating: 9 })]);
+    expect(lists.history).toEqual([expect.objectContaining({ film: expect.objectContaining({ id: seen }), kind: 'love', rating: 9 })]);
     expect(ids(await recommendAgain(cookie, { moodId: 'tense', k: 10 }))).not.toContain(seen);
 
     await handleReactionDelete(rt, send('DELETE', '/reactions', { filmId: listed, list: 'watchlist' }, cookie));
@@ -107,6 +107,21 @@ describe('reactions', () => {
     lists = await read(await handleLists(rt, get('/profile/lists', cookie)));
     expect(lists.watchlist).toEqual([]);
     expect(lists.history).toEqual([]);
+  });
+
+  it('keeps a film rated 8 or more loved, and a lower rating makes it plain seen', async () => {
+    const { cookie } = await start();
+    const film = byTitle('Arrival');
+    const history = async () => (await read(await handleLists(rt, get('/profile/lists', cookie)))).history;
+    await handleOnboardingPost(rt, send('POST', '/onboarding', { marks: [{ filmId: film, kind: 'love' }] }, cookie));
+    await react(cookie, { filmId: film, kind: 'seen', rating: 9 });
+    expect(await history()).toEqual([expect.objectContaining({ kind: 'love', rating: 9 })]);
+    await react(cookie, { filmId: film, kind: 'seen', rating: 6 });
+    expect(await history()).toEqual([expect.objectContaining({ kind: 'seen', rating: 6 })]);
+    await react(cookie, { filmId: film, kind: 'seen', rating: 8 });
+    expect(await history()).toEqual([expect.objectContaining({ kind: 'love', rating: 8 })]);
+    const summary = await read(await handleProfile(rt, get('/profile', cookie)));
+    expect(summary.liked).toBe(1);
   });
 
   it('puts onboarding loves into the history', async () => {
