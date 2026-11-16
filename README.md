@@ -180,6 +180,10 @@ when that port is taken. Run `npx playwright install chromium` once before the f
 The pre-commit hook runs the secret scan and the personal-data scan on staged files. The
 personal-data scan reads extra fixed strings from an untracked `.pii-denylist` file, one per line.
 
+After a change to `src/db/schema.ts`, `npm run db:generate` writes the next migration into
+`drizzle/`. It prints "No schema changes" when the migrations match the schema. The app applies
+the migrations itself when it opens the database.
+
 ## Evaluation
 
 ```bash
