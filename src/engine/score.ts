@@ -3,12 +3,13 @@ import type { Axes, Candidate, Components, MoodId, RecommendInput, SeedModifier 
 import { dot } from './vector.ts';
 import { effectiveWeights, tasteAlpha, type Weights } from './weights.ts';
 
-/** Axis shift per seed modifier. `shorter` changes the runtime filter instead. */
+/** Axis shift per seed modifier. `shorter` and `newer` change the filters instead. */
 const MODIFIER_SHIFT: Record<SeedModifier, Partial<Axes>> = {
   lighter: { tone: -0.25, intensity: -0.25 },
   darker: { tone: 0.25 },
   faster: { pace: 0.25 },
   shorter: {},
+  newer: {},
 };
 
 const clamp01 = (x: number) => Math.min(1, Math.max(0, x));

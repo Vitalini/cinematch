@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import { buildFilters, compareQids, passesFilters } from './filters.ts';
-import { selectDiverse } from './mmr.ts';
-import { reasonFacts } from './reasons.ts';
+import { keepTastePick, selectDiverse } from './mmr.ts';
+import { reasonFacts, SIMILAR_TO_LIKED_MIN } from './reasons.ts';
 import { requestTarget, scoreCandidate, scoringContext } from './score.ts';
 import type { Candidate, CandidateSource, RankContext, RecommendInput, RecommendResult } from './types.ts';
 import { normalize } from './vector.ts';
@@ -42,7 +42,8 @@ export function rank(candidates: readonly Candidate[], input: RecommendInput, we
   for (const c of [...candidates].sort((a, b) => compareQids(a.id, b.id))) if (!unique.has(c.id)) unique.set(c.id, c);
   const scored = [...unique.values()].filter((c) => passesFilters(c, filters)).map((c) => scoreCandidate(c, ctx));
   const k = Math.max(0, Math.floor(input.request.k ?? DEFAULT_K));
-  const picked = selectDiverse(scored, k, weights);
+  const liked = (refs.liked ?? []).filter((l) => input.profile.likedIds.has(l.id));
+  const picked = keepTastePick(selectDiverse(scored, k, weights), scored, liked, weights, SIMILAR_TO_LIKED_MIN);
   return {
     items: picked.map((s) => ({ filmId: s.candidate.id, score: s.score, components: s.components, reasons: reasonFacts(s, input, ctx, filters, refs) })),
     engineVersion: ENGINE_VERSION,

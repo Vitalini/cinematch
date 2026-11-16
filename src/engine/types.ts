@@ -17,7 +17,7 @@ export type MoodId =
 /** Mood axes normalised to [0, 1]. */
 export type Axes = { tone: number; pace: number; intensity: number; complexity: number };
 export type Company = 'solo' | 'couple' | 'kids';
-export type SeedModifier = 'lighter' | 'darker' | 'shorter' | 'faster';
+export type SeedModifier = 'lighter' | 'darker' | 'shorter' | 'faster' | 'newer';
 
 export interface RecommendRequest {
   moodId?: MoodId;
@@ -65,6 +65,7 @@ export interface Candidate {
   /** Unit vector. */
   embedding: Float32Array;
   runtimeMin: number | null;
+  year: number | null;
   minAge: number | null;
   seriesQid: string | null;
   franchiseQid: string | null;
@@ -116,6 +117,8 @@ export interface RecommendResult {
 /** Hard filters, shared by the engine and the SQL candidate query. */
 export interface Filters {
   maxRuntimeMin: number | null;
+  /** Films must be released after this year (the `newer` modifier), or null. */
+  afterYear: number | null;
   kids: boolean;
   /** Films that must not appear: the profile's exclusions, its liked films and the seed itself. */
   excludeIds: ReadonlySet<string>;

@@ -26,7 +26,7 @@ export const querySchema = z
         moodId: moodId.optional(),
         maxRuntimeMin: z.number().int().positive().optional(),
         company: z.enum(['solo', 'couple', 'kids']),
-        seed: z.object({ filmId: qid, modifiers: z.array(z.enum(['lighter', 'darker', 'shorter', 'faster'])) }).optional(),
+        seed: z.object({ filmId: qid, modifiers: z.array(z.enum(['lighter', 'darker', 'shorter', 'faster', 'newer'])) }).optional(),
       })
       .strict(),
     profile: z.union([z.literal('none'), z.object({ love: z.array(qid).min(1) }).strict()]),

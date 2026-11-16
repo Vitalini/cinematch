@@ -7,7 +7,8 @@ export const SHORTER_BY_MIN = 10;
 
 /**
  * The hard filters of a request. Loved and liked films count as seen: they shape the taste
- * vector but are never picked. A seed adds itself to the exclusions and may tighten the runtime.
+ * vector but are never picked. A seed adds itself to the exclusions and may tighten the runtime
+ * (`shorter`) or ask for films released after it (`newer`).
  */
 export function buildFilters(input: RecommendInput, seed?: Candidate | null): Filters {
   const { request, profile } = input;
@@ -16,10 +17,12 @@ export function buildFilters(input: RecommendInput, seed?: Candidate | null): Fi
     const limit = seed.runtimeMin - SHORTER_BY_MIN;
     maxRuntimeMin = maxRuntimeMin == null ? limit : Math.min(maxRuntimeMin, limit);
   }
+  const afterYear = seed && request.seed?.modifiers.includes('newer') && seed.year != null ? seed.year : null;
   const excludeIds = new Set([...profile.excludeIds, ...profile.likedIds]);
   if (request.seed) excludeIds.add(request.seed.filmId);
   return {
     maxRuntimeMin,
+    afterYear,
     kids: request.company === 'kids',
     excludeIds,
     excludeDocumentaries: !request.includeDocumentaries && seed?.documentary !== true,
@@ -37,6 +40,7 @@ export function kidsOk(c: Pick<Candidate, 'minAge' | 'mood'>): boolean {
 export function passesFilters(c: Candidate, f: Filters): boolean {
   if (f.excludeIds.has(c.id)) return false;
   if (f.maxRuntimeMin != null && (c.runtimeMin == null || c.runtimeMin > f.maxRuntimeMin)) return false;
+  if (f.afterYear != null && (c.year == null || c.year <= f.afterYear)) return false;
   if (f.kids && !kidsOk(c)) return false;
   if (f.excludeDocumentaries && c.documentary) return false;
   if (f.requireMood && c.mood == null) return false;

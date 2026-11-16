@@ -36,7 +36,7 @@ const arbInput: fc.Arbitrary<RecommendInput> = fc
     maxRuntimeMin: fc.option(fc.integer({ min: 70, max: 200 }), { nil: undefined }),
     company: fc.constantFrom('solo' as const, 'couple' as const, 'kids' as const),
     seed: fc.option(
-      fc.record({ filmId: fc.constantFrom(...ids), modifiers: fc.subarray<SeedModifier>(['lighter', 'darker', 'shorter', 'faster']) }),
+      fc.record({ filmId: fc.constantFrom(...ids), modifiers: fc.subarray<SeedModifier>(['lighter', 'darker', 'shorter', 'faster', 'newer']) }),
       { nil: undefined, freq: 4 },
     ),
     k: fc.option(fc.integer({ min: 1, max: 10 }), { nil: undefined }),

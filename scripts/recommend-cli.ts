@@ -21,7 +21,7 @@ import { parseText, titleResolver } from '../src/server/parse-text.ts';
 import { buildProfile, filmVectors, type Reaction } from '../src/server/profile.ts';
 
 const COMPANIES: Company[] = ['solo', 'couple', 'kids'];
-const MODIFIERS: SeedModifier[] = ['lighter', 'darker', 'shorter', 'faster'];
+const MODIFIERS: SeedModifier[] = ['lighter', 'darker', 'shorter', 'faster', 'newer'];
 
 const { values: args } = parseArgs({
   options: {

@@ -11,7 +11,7 @@ import type { Runtime } from './runtime.ts';
 
 const qid = z.string().regex(/^Q\d+$/, 'expected a Wikidata QID');
 const MOOD_IDS = MOODS.map((m) => m.id) as [MoodId, ...MoodId[]];
-const MODIFIERS = ['lighter', 'darker', 'shorter', 'faster'] as const satisfies readonly SeedModifier[];
+export const MODIFIERS = ['lighter', 'darker', 'shorter', 'faster', 'newer'] as const satisfies readonly SeedModifier[];
 export const COMPANIES = ['solo', 'couple', 'kids'] as const satisfies readonly Company[];
 
 /** The body of `POST /api/v1/recommend`. Free text is parsed on the server; its limits win over the form's. */

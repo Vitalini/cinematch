@@ -1,4 +1,4 @@
-import type { Company, MoodId } from '../engine/types.ts';
+import type { Company, MoodId, SeedModifier } from '../engine/types.ts';
 
 /** Every string the UI shows. Templates take their values as arguments. */
 export const en = {
@@ -94,7 +94,7 @@ export const en = {
     lesserKnown: 'Lesser-known films',
     axes: (words: string) => `Feel: ${words}`,
   },
-  modifiers: { lighter: 'lighter', darker: 'darker', shorter: 'shorter', faster: 'faster' } as Record<string, string>,
+  modifiers: { lighter: 'lighter', darker: 'darker', shorter: 'shorter', faster: 'faster', newer: 'newer' } satisfies Record<SeedModifier, string>,
   axes: {
     tone: { low: 'light tone', high: 'dark tone' },
     pace: { low: 'slow pace', high: 'fast pace' },
