@@ -249,9 +249,20 @@ async function upsertFilms(db: Db, rows: FilmRow[]): Promise<void> {
 async function labelsFor(client: WikidataClient, qids: string[]): Promise<Map<string, string>> {
   const out = new Map<string, string>();
   for (const part of chunks(qids)) {
-    for (const [k, v] of parseLabels(await client.query(labelsQuery(part)))) out.set(k, v);
+    for (const [k, v] of await labelChunk(client, part)) out.set(k, v);
   }
   return out;
+}
+
+/** One label lookup; a lookup that hits the server deadline is split in half and retried. */
+async function labelChunk(client: WikidataClient, qids: string[]): Promise<Map<string, string>> {
+  try {
+    return parseLabels(await client.query(labelsQuery(qids)));
+  } catch (err) {
+    if (!(err instanceof QueryTimeoutError) || qids.length <= 1) throw err;
+    const mid = Math.ceil(qids.length / 2);
+    return new Map([...(await labelChunk(client, qids.slice(0, mid))), ...(await labelChunk(client, qids.slice(mid)))]);
+  }
 }
 
 async function writePeople(db: Db, client: WikidataClient, rows: FilmRow[]): Promise<void> {

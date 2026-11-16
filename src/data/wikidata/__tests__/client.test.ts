@@ -2,7 +2,7 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { createWikidataClient, defaultUserAgent, RateLimitError, retryAfterMs } from '../client.ts';
+import { createWikidataClient, defaultUserAgent, QueryTimeoutError, RateLimitError, retryAfterMs } from '../client.ts';
 
 const ok = (bindings: unknown[]) =>
   new Response(JSON.stringify({ results: { bindings } }), { status: 200, headers: { 'content-type': 'application/json' } });
@@ -28,6 +28,12 @@ describe('wikidata client', () => {
     expect(await client.query('SELECT 1')).toEqual([{ film: 'Q42' }]);
     expect(waits).toEqual([2000]);
     expect(client.stats.rateLimited).toBe(1);
+  });
+
+  it('reports a body cut off after a 200 as a timeout, so the caller can split the query', async () => {
+    const f = fakeFetch([new Response('{"results": {"bindings": [', { status: 200 })]);
+    const client = createWikidataClient({ fetch: f.fn, sleep: async () => {}, userAgent: 'test/1' });
+    await expect(client.query('SELECT 1')).rejects.toBeInstanceOf(QueryTimeoutError);
   });
 
   it('stops after 3 consecutive 429 responses', async () => {
