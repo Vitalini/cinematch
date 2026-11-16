@@ -90,3 +90,9 @@ export async function onboardingFilms(db: Db, n = 15): Promise<FilmView[]> {
     limit ${Math.max(0, n - ids.length)}`);
   return filmViews(db, [...ids, ...rest.rows.map((r) => r.id)]);
 }
+
+/** True when any TMDB display data is stored, so the TMDB notice must show. */
+export async function tmdbShown(db: Db): Promise<boolean> {
+  const res = await db.execute<{ shown: boolean }>(sql`select exists (select 1 from tmdb_display) as shown`);
+  return res.rows[0]?.shown === true;
+}

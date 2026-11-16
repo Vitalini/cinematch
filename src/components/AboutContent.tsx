@@ -1,0 +1,75 @@
+import Link from 'next/link';
+import { t } from '../i18n/index.ts';
+
+const WIKIPEDIA = 'https://en.wikipedia.org/';
+const CC_BY_SA = 'https://creativecommons.org/licenses/by-sa/4.0/';
+const WIKIDATA = 'https://www.wikidata.org/';
+const CC0 = 'https://creativecommons.org/publicdomain/zero/1.0/';
+
+/** The About page body. The TMDB notice shows only when TMDB data is shown anywhere. */
+export function AboutContent({ showTmdb }: { showTmdb: boolean }) {
+  const a = t.about;
+  return (
+    <div className="prose">
+      <section aria-labelledby="about-title">
+        <p className="eyebrow">{t.app.name}</p>
+        <h1 className="page-title" id="about-title">
+          {a.title}
+        </h1>
+        <p className="lead">{a.lead}</p>
+      </section>
+      <section aria-labelledby="how-title">
+        <h2 className="section-title" id="how-title">
+          {a.howTitle}
+        </h2>
+        {a.how.map((p) => (
+          <p key={p}>{p}</p>
+        ))}
+      </section>
+      <section aria-labelledby="privacy-title">
+        <h2 className="section-title" id="privacy-title">
+          {a.privacyTitle}
+        </h2>
+        <p>{a.privacy}</p>
+      </section>
+      <section aria-labelledby="sources-title">
+        <h2 className="section-title" id="sources-title">
+          {a.sourcesTitle}
+        </h2>
+        <div className="sources">
+          <div className="source panel" data-testid="credit-wikipedia">
+            <h3>
+              <a href={WIKIPEDIA}>{a.wikipediaTitle}</a>
+            </h3>
+            <a className="licence" href={CC_BY_SA}>
+              {a.wikipediaLicence}
+            </a>
+            <p>{a.wikipedia}</p>
+          </div>
+          <div className="source panel" data-testid="credit-wikidata">
+            <h3>
+              <a href={WIKIDATA}>{a.wikidataTitle}</a>
+            </h3>
+            <a className="licence" href={CC0}>
+              {a.wikidataLicence}
+            </a>
+            <p>{a.wikidata}</p>
+          </div>
+          {showTmdb && (
+            <div className="source panel" data-testid="credit-tmdb">
+              <h3>{a.tmdbTitle}</h3>
+              <p>{a.tmdb}</p>
+            </div>
+          )}
+          <div className="source panel">
+            <h3>{a.codeTitle}</h3>
+            <p>{a.code}</p>
+          </div>
+        </div>
+      </section>
+      <p>
+        <Link href="/">{a.back}</Link>
+      </p>
+    </div>
+  );
+}

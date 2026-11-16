@@ -1,18 +1,5 @@
-import { AXES } from '../engine/moods.ts';
-import type { Axes, ReasonFact, SeedModifier } from '../engine/types.ts';
-import { joinWords, t } from '../i18n/index.ts';
-
-/** An axis is worth naming when it sits at least this far from the middle. */
-const AXIS_WORD_MIN = 0.2;
-const AXIS_WORDS = 2;
-
-/** Words for the most marked axes of a film, strongest first: "light tone and slow pace". */
-export function axisWords(axes: Partial<Axes>, max = AXIS_WORDS): string {
-  const marked = AXES.flatMap((a) => (axes[a] != null && Math.abs(axes[a] - 0.5) >= AXIS_WORD_MIN ? [{ a, d: axes[a] - 0.5 }] : []))
-    .sort((x, y) => Math.abs(y.d) - Math.abs(x.d))
-    .slice(0, max);
-  return joinWords(marked.map(({ a, d }) => (d < 0 ? t.axes[a].low : t.axes[a].high)));
-}
+import type { ReasonFact, SeedModifier } from '../engine/types.ts';
+import { axisWords, joinWords, t } from '../i18n/index.ts';
 
 export interface ReasonContext {
   title(filmId: string): string;

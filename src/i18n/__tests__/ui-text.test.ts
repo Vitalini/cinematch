@@ -1,0 +1,78 @@
+import { ESLint } from 'eslint';
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { AboutContent } from '../../components/AboutContent.tsx';
+import { openDb, type DbHandle } from '../../db/client.ts';
+import { loadFixture } from '../../db/load-fixture.ts';
+import { tmdbDisplay } from '../../db/schema.ts';
+import { tmdbShown } from '../../server/films.ts';
+import { renderReason, renderReasons } from '../../server/reason-templates.ts';
+import { axisWords, joinWords, t } from '../index.ts';
+
+describe('UI strings come from the dictionary', () => {
+  const eslint = new ESLint();
+  const lint = async (code: string, filePath: string) => (await eslint.lintText(code, { filePath }))[0]!.messages.map((m) => m.ruleId);
+
+  it('fails lint on a raw string in a component or page', async () => {
+    expect(await lint(`export const A = () => <p>Hello there</p>;\n`, 'src/components/Raw.tsx')).toContain('no-restricted-syntax');
+    expect(await lint(`export const A = () => <input placeholder="Search" />;\n`, 'src/app/raw/page.tsx')).toContain('no-restricted-syntax');
+    expect(await lint(`export const A = () => <p>{'Hello'}</p>;\n`, 'src/components/Raw.tsx')).toContain('no-restricted-syntax');
+  });
+
+  it('passes lint for dictionary strings and punctuation', async () => {
+    const ok = `import { t } from '../i18n/index.ts';\nexport const A = () => <p className="x">{t.app.name} · 1</p>;\n`;
+    expect(await lint(ok, 'src/components/Ok.tsx')).toEqual([]);
+  });
+});
+
+describe('reason templates', () => {
+  const ctx = { title: (id: string) => ({ Q1: 'Arrival', Q2: 'Interstellar' })[id] ?? id, modifiers: [] as const };
+
+  it('renders each fact kind as one English line', () => {
+    expect(renderReason({ kind: 'similar_to_liked', filmIds: ['Q1', 'Q2'] }, ctx)).toBe('Close to Arrival and Interstellar, which you loved');
+    expect(renderReason({ kind: 'similar_to_seed', filmId: 'Q1' }, ctx)).toBe('In the spirit of Arrival');
+    expect(renderReason({ kind: 'similar_to_seed', filmId: 'Q1' }, { ...ctx, modifiers: ['lighter', 'shorter'] })).toBe('Like Arrival, but lighter and shorter');
+    expect(renderReason({ kind: 'mood_match', moodId: 'cozy', axes: { tone: 0.1, pace: 0.2, intensity: 0.45, complexity: 0.5 } }, ctx)).toBe('Fits ‘Cozy’: light tone and slow pace');
+    expect(renderReason({ kind: 'matches_request', similarity: 0.5 }, ctx)).toBe('Close to what you described');
+    expect(renderReason({ kind: 'matches_request', similarity: 0.5, axes: { tone: 0.95, pace: 0.5, intensity: 0.5, complexity: 0.9 } }, ctx)).toBe('Matches what you asked for: dark tone and layered');
+    expect(renderReason({ kind: 'acclaim', criticScore: 0.93, awardWins: 4 }, ctx)).toBe('93% critic score, 4 award wins');
+    expect(renderReason({ kind: 'acclaim', awardWins: 1 }, ctx)).toBe('1 award win');
+    expect(renderReason({ kind: 'runtime_fit', minutes: 94, limit: 100 }, ctx)).toBe('94 min, inside your 100-minute limit');
+    expect(renderReason({ kind: 'hidden_gem', popPct: 0.1 }, ctx)).toBe('A lesser-known pick');
+  });
+
+  it('never leaves a pick without a reason line', () => {
+    expect(renderReasons([], ctx)).toEqual([t.reasons.fallback]);
+  });
+
+  it('joins words and names only the marked axes', () => {
+    expect(joinWords(['a', 'b', 'c'])).toBe('a, b and c');
+    expect(axisWords({ tone: 0.5, pace: 0.6 })).toBe('');
+  });
+});
+
+describe('About page', () => {
+  let h: DbHandle;
+  beforeAll(async () => {
+    h = await openDb('memory:');
+    await loadFixture(h.db);
+  }, 60_000);
+  afterAll(async () => {
+    await h.close();
+  });
+
+  it('credits Wikipedia and Wikidata, and shows the TMDB notice only when TMDB data is stored', async () => {
+    expect(await tmdbShown(h.db)).toBe(false);
+    const html = renderToStaticMarkup(createElement(AboutContent, { showTmdb: await tmdbShown(h.db) }));
+    expect(html).toContain('Wikipedia');
+    expect(html).toContain('CC BY-SA 4.0');
+    expect(html).toContain('Wikidata');
+    expect(html).toContain('CC0');
+    expect(html).not.toContain('TMDB');
+
+    await h.db.insert(tmdbDisplay).values({ filmId: 'Q27590871', tmdbId: 1 });
+    expect(await tmdbShown(h.db)).toBe(true);
+    expect(renderToStaticMarkup(createElement(AboutContent, { showTmdb: true }))).toContain(t.about.tmdb);
+  });
+});

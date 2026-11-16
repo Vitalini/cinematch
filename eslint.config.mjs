@@ -30,4 +30,20 @@ export default tseslint.config(
       ],
     },
   },
+  {
+    // Every visible UI string comes from the dictionary in src/i18n.
+    files: ['src/app/**/*.tsx', 'src/components/**/*.tsx'],
+    rules: {
+      'no-restricted-syntax': [
+        'error',
+        { selector: 'JSXText[value=/[A-Za-z]/]', message: 'UI text comes from the dictionary in src/i18n.' },
+        { selector: 'JSXElement > JSXExpressionContainer > Literal[value=/[A-Za-z]/]', message: 'UI text comes from the dictionary in src/i18n.' },
+        { selector: 'JSXElement > JSXExpressionContainer > TemplateLiteral', message: 'UI text comes from the dictionary in src/i18n.' },
+        {
+          selector: 'JSXAttribute[name.name=/^(aria-label|aria-description|placeholder|title|alt|label)$/] > Literal',
+          message: 'UI text comes from the dictionary in src/i18n.',
+        },
+      ],
+    },
+  },
 );
