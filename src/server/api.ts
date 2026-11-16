@@ -1,4 +1,4 @@
-import { eq, inArray, sql } from 'drizzle-orm';
+import { and, eq, inArray, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { film, profile, reaction } from '../db/schema.ts';
 import { filmViews, onboardingFilms, searchFilms } from './films.ts';
@@ -89,10 +89,14 @@ export async function handleOnboardingGet(rt: Runtime, req: Request): Promise<Re
 }
 
 const onboardingBody = z
-  .object({ marks: z.array(z.object({ filmId: z.string().regex(/^Q\d+$/), kind: z.enum(MARK_KINDS) }).strict()).min(1).max(100) })
+  .object({
+    marks: z.array(z.object({ filmId: z.string().regex(/^Q\d+$/), kind: z.enum(MARK_KINDS) }).strict()).min(1).max(100),
+    /** Films the user un-marked: their onboarding marks are deleted. */
+    cleared: z.array(z.string().regex(/^Q\d+$/)).max(100).default([]),
+  })
   .strict();
 
-/** `POST /api/v1/onboarding`: stores marks; the latest mark per film wins. */
+/** `POST /api/v1/onboarding`: stores marks and clears un-marked films; the latest mark per film wins. */
 export async function handleOnboardingPost(rt: Runtime, req: Request): Promise<Response> {
   const body = await readBody(req, onboardingBody);
   if (!body.ok) return body.res;
@@ -101,6 +105,11 @@ export async function handleOnboardingPost(rt: Runtime, req: Request): Promise<R
   const known = await rt.db.select({ id: film.id }).from(film).where(inArray(film.id, ids));
   const missing = ids.filter((id) => !known.some((k) => k.id === id));
   if (missing.length) return fail(400, 'unknown_film', `Unknown film: ${missing.join(', ')}`, session);
+  const marked = new Set(ids);
+  const cleared = body.value.cleared.filter((id) => !marked.has(id));
+  if (cleared.length) {
+    await rt.db.delete(reaction).where(and(eq(reaction.profileId, session.profileId), inArray(reaction.filmId, cleared), inArray(reaction.kind, [...MARK_KINDS])));
+  }
   await rt.db.insert(reaction).values(body.value.marks.map((m) => ({ profileId: session.profileId, filmId: m.filmId, kind: m.kind })));
   await rebuildTaste(rt.db, session.profileId);
   return json(await profileSummary(rt, session.profileId), 200, session);

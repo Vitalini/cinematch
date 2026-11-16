@@ -132,7 +132,7 @@ generated into `data/secret`). The UI talks to the API under `/api/v1`:
 |---|---|
 | `POST /api/v1/recommend` | `{ moodId?, text?, maxRuntimeMin?, company?, seed?, k? }` → five picks with reason lines |
 | `GET /api/v1/films/search?q=` | films by title |
-| `GET`/`POST /api/v1/onboarding` | films to mark; stores `{ marks: [{ filmId, kind }] }` |
+| `GET`/`POST /api/v1/onboarding` | films to mark; stores `{ marks: [{ filmId, kind }], cleared?: [filmId] }` (cleared films lose their mark) |
 | `GET`/`DELETE /api/v1/profile` | how many films the device profile marked; `DELETE` deletes the profile and clears the cookie |
 | `GET /api/v1/profile/lists` | watchlist, history (seen, loved, disliked with ratings), hidden and "not this" films |
 | `POST /api/v1/reactions` | `{ filmId, kind, rating?, requestId? }` with kind `watchlist`, `seen`, `not_this`, `hide`, `love` or `dislike`; the latest reaction per film wins |
