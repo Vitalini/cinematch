@@ -24,3 +24,16 @@ data/
 .claude/
 .compound-engineering/
 .DS_Store
+
+# Caches, logs and reports
+.cache/
+.gate-logs/
+eval/reports/
+*.dump
+
+# Personal-data scan denylist (local only)
+.pii-denylist
+
+# Editors
+.vscode/
+.idea/

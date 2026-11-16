@@ -1,0 +1,25 @@
+#!/usr/bin/env bash
+# Blocks a commit when staged files contain secrets or personal data.
+set -uo pipefail
+
+root="$(git rev-parse --show-toplevel)"
+cd "$root" || exit 1
+secretlint="$root/node_modules/.bin/secretlint"
+if [[ ! -x "$secretlint" ]]; then
+  echo "pre-commit: secretlint is not installed, run npm ci" >&2
+  exit 1
+fi
+
+status=0
+staged=()
+while IFS= read -r -d '' f; do staged+=("$f"); done < <(git diff --cached --name-only -z --diff-filter=ACM)
+
+if ((${#staged[@]} > 0)); then
+  "$secretlint" --no-glob "${staged[@]}" || status=1
+fi
+bash scripts/scan-pii.sh --staged || status=1
+
+if ((status != 0)); then
+  echo "pre-commit: blocked (secret or personal data in staged files)" >&2
+fi
+exit "$status"
