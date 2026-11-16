@@ -379,6 +379,12 @@ function recommend(input: RecommendInput, deps: { source: CandidateSource; weigh
 - **Reasons.** `similar_to_liked` names one liked film: the one whose p99.5 the pick passes by the widest margin, and only when it passes. `similar_to_seed` and the plain `matches_request` need the pick at or above the reference's p99. A free-text reason with axes needs an axis match ≥ 0.75, as a mood reason does.
 - **Free-text axes.** Feel words set axes by rule (gritty, dark, bleak → dark tone; sad → tone 0.75 and high intensity; slow / fast → pace; tired, easy, relaxing → low intensity and low complexity; "makes me think", clever, twist → high complexity). The axes named in the text override the mood's target on those axes. Text without such words gets no axis target.
 
+**Mood fit (PR11).** These replace the bullets above where they disagree.
+- **Bare mood.** The retrieval vector is the mood centroid or the text vector alone, never mixed with taste. The engine ranks only the 30 films with the best `fitScore` (the score without the taste term, rescaled: how well a film fits the request alone), ties included; the set widens to 90 and then to all candidates only when the caps leave fewer than k picks. Taste weighs `moodTaste = 0.1·α` inside that set, so it orders films that fit and never brings one in. `taste = 0.35·α` stays for a request with no mood, text or seed.
+- **Taste pick.** The forced pick close to a liked film comes only from that same well-fitting set; with none there, no pick is forced.
+- **Unclear text.** Free text alone (no mood button, no seed) from which the parser reads no word, whose best film stands less than 0.25 above the catalog median cosine, and none of whose words occurs in any film's text, returns no films and `understood.unclear`; the page says it could not understand and gives a hint.
+- **Mood golden set.** `eval/golden/mood-*.jsonl`: two mood-button queries per mood (no profile, then a profile), labelled with 40 or more films per mood written before any engine output; a pick off the list is a miss. Reported by `eval:gate` next to the relevance set.
+
 ### Free text and reasons
 
 **Free text, default (no LLM).** `src/server/parse-text.ts`:

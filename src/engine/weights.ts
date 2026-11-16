@@ -77,8 +77,8 @@ export type Focus = 'content' | 'mood';
  * The component weights for one request. Taste is scaled by the cold-start share; mood is
  * dropped when the request has no mood, text or seed; a "lesser-known" request swaps the
  * popularity and novelty weights. A request with content uses `content` for the mood component
- * and `contentTaste` for taste; a bare mood uses `moodTaste`. The remaining weights are scaled up proportionally so that all
- * five sum to 1.
+ * and `contentTaste` for taste; a bare mood uses `moodTaste`. The remaining weights are scaled
+ * up proportionally so that all five sum to 1.
  */
 export function effectiveWeights(weights: Weights, alpha: number, hasMood: boolean, lesserKnown = false, focus: Focus = 'mood'): Components {
   const content = focus === 'content' && hasMood;

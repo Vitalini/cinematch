@@ -131,9 +131,9 @@ generated into `data/secret`). The UI talks to the API under `/api/v1`:
 
 | Route | Does |
 |---|---|
-| `POST /api/v1/recommend` | `{ moodId?, text?, maxRuntimeMin?, company?, seed?, k? }` → five picks with reason lines |
+| `POST /api/v1/recommend` | `{ moodId?, text?, maxRuntimeMin?, company?, seed?, k? }` → five picks with reason lines; text the app cannot read gives no picks and `understood.unclear` |
 | `GET /api/v1/films/search?q=` | films by title |
-| `GET`/`POST /api/v1/onboarding` | films to mark; stores `{ marks: [{ filmId, kind }], cleared?: [filmId] }` (cleared films lose their mark) |
+| `GET`/`POST /api/v1/onboarding` | films to mark; stores `{ marks: [{ filmId, kind }], cleared?: [filmId] }` (cleared films lose their mark; the page sends an un-mark at once, alone) |
 | `GET`/`DELETE /api/v1/profile` | how many films the device profile marked; `DELETE` deletes the profile and clears the cookie |
 | `GET /api/v1/profile/lists` | watchlist, history (seen, loved, disliked with ratings), hidden and "not this" films |
 | `POST /api/v1/reactions` | `{ filmId, kind, rating?, requestId? }` with kind `watchlist`, `seen`, `not_this`, `hide`, `love` or `dislike`; the latest reaction per film wins |
@@ -161,7 +161,9 @@ whether every run gave the same output. Profile flags (`--love`, `--seen <title>
 
 The engine in `src/engine/` is a pure module: filters, scoring, diversity (MMR with series and
 genre caps) and reason facts, with no database, model, network, clock or randomness. Candidate
-retrieval lives in `src/server/candidates.ts`.
+retrieval lives in `src/server/candidates.ts`. A bare mood (a mood button, or text that only
+describes a feel) ranks the films that fit the request best on their own; the profile orders
+them and never brings in a film that fits poorly.
 
 ## Checks
 
@@ -190,6 +192,7 @@ the migrations itself when it opens the database.
 ```bash
 npm run eval:golden                  # Precision@5 of the engine and both baselines on the golden set
 npm run eval:golden -- --set relevance  # the same on the relevance set
+npm run eval:golden -- --set mood       # the same on the bare-mood set
 npm run golden:label -- --auto-pool  # unlabelled pooled picks, systems hidden -> data/golden/pool.jsonl
 npm run golden:label -- --apply <f>  # merges {query_id, film_id, label} lines into the labels
 npm run eval:tune                    # one grid pass over the weights; report in eval/reports/
@@ -200,7 +203,10 @@ npm run gate:full                    # the quiet gate, the evaluation gate and t
 The golden set (`eval/golden/`) holds 48 queries and provisional fit/miss labels keyed by Wikidata
 QID. The relevance set (`eval/golden/relevance-*.jsonl`) holds 20 more: topic, mood and seed requests
 asked with a profile of six loved and three disliked films, whose fit labels were written before the
-engine's picks were seen; the evaluation gate reports its Precision@5 without blocking on it. Precision@5 counts an unlabelled pick as a miss, and a run fails with "label more" when fewer
+engine's picks were seen; the evaluation gate reports its Precision@5 without blocking on it. The
+mood set (`eval/golden/mood-*.jsonl`) holds 24 mood-button requests, two per mood (no profile, then
+that profile), each labelled with a list of at least 40 films that fit the mood, written before any
+engine output; it is reported the same way. Precision@5 counts an unlabelled pick as a miss, and a run fails with "label more" when fewer
 than 90% of any system's top 5 carry a label. The evaluation gate blocks when the engine does not
 beat both the most-popular and the genre-only baseline; the 0.6 Precision@5 target is reported only.
 The MovieLens check downloads `ml-latest-small` into `data/movielens/` (GroupLens; for research use,
