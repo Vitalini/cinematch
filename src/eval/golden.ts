@@ -11,13 +11,20 @@ export const LABELS_FILE = 'labels.jsonl';
 /** Share of judged films in the top 5 that every system needs before its Precision@5 counts. */
 export const COVERAGE_MIN = 0.9;
 export const EXPECTED_QUERIES = 48;
+/**
+ * Golden sets: `main` is the gated set; `relevance` holds requests where the picks drifted away
+ * from what was asked (a topic overridden by the profile, a seed's neighbourhood lost). It is
+ * reported next to the gate, not gated.
+ */
+export const GOLDEN_SETS = { main: '', relevance: 'relevance-' } as const;
+export type GoldenSet = keyof typeof GOLDEN_SETS;
 
 const qid = z.string().regex(/^Q\d+$/, 'expected a Wikidata QID');
 const moodId = z.enum(MOODS.map((m) => m.id) as [MoodId, ...MoodId[]]);
 
 export const querySchema = z
   .object({
-    id: z.string().regex(/^q\d{2,}$/),
+    id: z.string().regex(/^[a-z]\d{2,}$/),
     /** mood: a mood button; text: free text parsed at run time; seed: "like X"; constrained: kids or a runtime limit. */
     kind: z.enum(['mood', 'text', 'seed', 'constrained']),
     text: z.string().min(1),
@@ -29,7 +36,7 @@ export const querySchema = z
         seed: z.object({ filmId: qid, modifiers: z.array(z.enum(['lighter', 'darker', 'shorter', 'faster', 'newer'])) }).optional(),
       })
       .strict(),
-    profile: z.union([z.literal('none'), z.object({ love: z.array(qid).min(1) }).strict()]),
+    profile: z.union([z.literal('none'), z.object({ love: z.array(qid).min(1), dislike: z.array(qid).optional() }).strict()]),
   })
   .strict();
 export type GoldenQuery = z.infer<typeof querySchema>;
@@ -96,10 +103,11 @@ export function indexLabels(labels: readonly GoldenLabel[], queries: readonly Go
   return index;
 }
 
-export function loadGolden(dir: string = GOLDEN_DIR): { queries: GoldenQuery[]; labels: GoldenLabel[] } {
+export function loadGolden(dir: string = GOLDEN_DIR, set: GoldenSet = 'main'): { queries: GoldenQuery[]; labels: GoldenLabel[] } {
+  const prefix = GOLDEN_SETS[set];
   return {
-    queries: parseQueries(readFileSync(resolve(dir, QUERIES_FILE), 'utf8')),
-    labels: parseLabels(readFileSync(resolve(dir, LABELS_FILE), 'utf8')),
+    queries: parseQueries(readFileSync(resolve(dir, prefix + QUERIES_FILE), 'utf8')),
+    labels: parseLabels(readFileSync(resolve(dir, prefix + LABELS_FILE), 'utf8')),
   };
 }
 

@@ -21,7 +21,7 @@ import { loadCatalog } from '../server/candidates.ts';
 import { parseText, titleResolver } from '../server/parse-text.ts';
 import { buildProfile } from '../server/profile.ts';
 import { genreOnly, mostPopular, requestGenres, type BaselineFilm } from './baselines.ts';
-import { assertCoverage, EXPECTED_QUERIES, goldenPrecision, indexLabels, judgedCoverage, loadGolden, type GoldenQuery, type LabelIndex, type Ranking } from './golden.ts';
+import { assertCoverage, EXPECTED_QUERIES, goldenPrecision, indexLabels, judgedCoverage, loadGolden, GOLDEN_DIR, GOLDEN_SETS, type GoldenQuery, type GoldenSet, type LabelIndex, type Ranking } from './golden.ts';
 import { fromRoot } from '../paths.ts';
 
 export const REPORTS_DIR = fromRoot('eval', 'reports');
@@ -80,8 +80,10 @@ export async function prepareQueries(queries: readonly GoldenQuery[], catalog: E
     let request: RecommendRequest = { ...query.request, k: POOL_K };
     if (query.kind === 'text') request = { ...request, ...(await parseText(query.text, deps)).request, k: POOL_K };
     const love = query.profile === 'none' ? [] : query.profile.love;
-    const vectors = new Map(love.flatMap((id) => (catalog.byId.has(id) ? [[id, catalog.byId.get(id)!.embedding] as const] : [])));
-    const profile = buildProfile(love.map((filmId) => ({ filmId, kind: 'love' as const })), vectors);
+    const dislike = query.profile === 'none' ? [] : (query.profile.dislike ?? []);
+    const reactions = [...love.map((filmId) => ({ filmId, kind: 'love' as const })), ...dislike.map((filmId) => ({ filmId, kind: 'dislike' as const }))];
+    const vectors = new Map(reactions.flatMap(({ filmId: id }) => (catalog.byId.has(id) ? [[id, catalog.byId.get(id)!.embedding] as const] : [])));
+    const profile = buildProfile(reactions, vectors);
     const input: RecommendInput = { request, profile, catalogVersion: catalog.catalogVersion };
     const seed = request.seed ? (catalog.byId.get(request.seed.filmId) ?? null) : null;
     const liked = [...profile.likedIds].flatMap((id) => catalog.byId.get(id) ?? []);
@@ -139,9 +141,13 @@ export function summarize(rankings: Rankings, labels: LabelIndex): SystemRow[] {
 export const formatRows = (rows: readonly SystemRow[]) => ['system   P@5    coverage', ...rows.map((r) => `${r.system.padEnd(8)} ${r.precision5.toFixed(3)}  ${r.coverage.toFixed(3)}`)].join('\n');
 
 /** Everything a golden run needs: the catalog, the parsed queries and the label index. */
-export async function openGoldenRun(db: Db): Promise<{ catalog: EvalCatalog; prepared: PreparedQuery[]; labels: LabelIndex; queries: GoldenQuery[] }> {
-  const golden = loadGolden();
-  const catalog = await loadEvalCatalog(db);
+export async function openGoldenRun(
+  db: Db,
+  set: GoldenSet = 'main',
+  loaded?: EvalCatalog,
+): Promise<{ catalog: EvalCatalog; prepared: PreparedQuery[]; labels: LabelIndex; queries: GoldenQuery[] }> {
+  const golden = loadGolden(GOLDEN_DIR, set);
+  const catalog = loaded ?? (await loadEvalCatalog(db));
   const labels = indexLabels(golden.labels, golden.queries, new Set(catalog.info.keys()));
   const prepared = await prepareQueries(golden.queries, catalog, { embedder: await getEmbedder(), resolveTitle: titleResolver(db) });
   return { catalog, prepared, labels, queries: golden.queries };
@@ -157,20 +163,22 @@ export function writeReport(name: string, body: unknown): string {
 export const rankingsTop = (r: Ranking, k = 5) => new Map([...r].map(([q, ids]) => [q, ids.slice(0, k)]));
 
 async function main(): Promise<void> {
-  const { values } = parseArgs({ options: { check: { type: 'boolean', default: false }, dir: { type: 'string' } } });
+  const { values } = parseArgs({ options: { check: { type: 'boolean', default: false }, dir: { type: 'string' }, set: { type: 'string', default: 'main' } } });
+  const set = values.set as GoldenSet;
+  if (!(set in GOLDEN_SETS)) throw new Error(`--set must be one of: ${Object.keys(GOLDEN_SETS).join(', ')}`);
   const { db, close } = await openDb(values.dir ? `pglite:${values.dir}` : undefined);
   try {
-    const { catalog, prepared, labels, queries } = await openGoldenRun(db);
+    const { catalog, prepared, labels, queries } = await openGoldenRun(db, set);
     const rankings = await runSystems(prepared, catalog);
     const rows = summarize(rankings, labels);
-    if (values.check) {
+    if (values.check && set === 'main') {
       if (queries.length !== EXPECTED_QUERIES) throw new Error(`expected ${EXPECTED_QUERIES} queries, found ${queries.length}`);
       for (const s of SYSTEMS) assertCoverage(s, rankings[s], labels);
       console.log(`queries ${queries.length}, coverage >= 0.9: OK`);
       return;
     }
     console.log(formatRows(rows));
-    const file = writeReport('golden', { catalogVersion: catalog.catalogVersion, rows, rankings });
+    const file = writeReport(set === 'main' ? 'golden' : `golden-${set}`, { catalogVersion: catalog.catalogVersion, rows, rankings });
     console.log(`report: ${file.slice(resolve(REPORTS_DIR, '..', '..').length + 1)}`);
   } finally {
     await close();

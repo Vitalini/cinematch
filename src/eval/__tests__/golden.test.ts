@@ -15,6 +15,12 @@ describe('golden files', () => {
     expect(() => parseQueries(query('q01', { kind: 'seed' }))).toThrow(/without a seed/);
   });
 
+  it('accepts the relevance set: other id letters and a profile with dislikes', () => {
+    const profile = { love: ['Q1'], dislike: ['Q2'] };
+    expect(parseQueries(query('r01', { profile }))[0]!.profile).toEqual(profile);
+    expect(() => parseQueries(query('r01', { profile: { dislike: ['Q2'] } }))).toThrow(/profile/);
+  });
+
   it('rejects a label for an unknown QID or an unknown query', () => {
     const queries = parseQueries(query('q01'));
     const labels = parseLabels(JSON.stringify(label('q01', 'Q1')));
