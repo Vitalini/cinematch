@@ -9,7 +9,10 @@ export const envSchema = z.object({
   COOKIE_SECRET: optional(z.string().min(32)),
   TMDB_API_TOKEN: optional(z.string()),
   ANTHROPIC_API_KEY: optional(z.string()),
-  LLM_ENABLED: optional(z.enum(['true', 'false', '1', '0']).transform((v) => v === 'true' || v === '1')),
+  LLM_ENABLED: z.preprocess(
+    (v) => (typeof v === 'string' ? emptyToUndefined(v.trim().toLowerCase()) : v),
+    z.enum(['true', 'false', '1', '0', 'yes', 'no']).transform((v) => v === 'true' || v === '1' || v === 'yes').optional(),
+  ),
   LLM_DAILY_CALL_CAP: optional(z.coerce.number().int().nonnegative()),
   LLM_MODEL: optional(z.string().min(1)),
   TAG_COST_CAP_USD: optional(z.coerce.number().nonnegative()),
