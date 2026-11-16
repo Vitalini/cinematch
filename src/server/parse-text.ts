@@ -57,6 +57,9 @@ const TEXT_GENRES: Array<[RegExp, string]> = [
   [/\bfantasy\b/i, 'fantasy'],
 ];
 
+/** Every genre bucket a free-text request can name. */
+export const TEXT_GENRE_BUCKETS = [...new Set(TEXT_GENRES.map(([, b]) => b))];
+
 /** Genre buckets named in the text. */
 export const textGenres = (text: string) => TEXT_GENRES.filter(([re]) => re.test(text)).map(([, b]) => b);
 

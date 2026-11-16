@@ -6,6 +6,7 @@ import { loadEnv } from '../config/env.ts';
 import { getEmbedder, modelCached, type Embedder } from '../data/embed/model.ts';
 import { openDb, type Db } from '../db/client.ts';
 import type { CandidateSource } from '../engine/types.ts';
+import { llmFromEnv, type Llm } from '../llm/client.ts';
 import { fromRoot } from '../paths.ts';
 import { createCandidateSource } from './candidates.ts';
 import { parseText } from './parse-text.ts';
@@ -18,13 +19,21 @@ export interface Runtime {
   source: CandidateSource;
   catalogVersion: string;
   cookieSecret: string;
+  /** The optional LLM, or null (the default) for the rules and templates only. */
+  llm: Llm | null;
   /** The embedding model, loaded on first use; rejects when the weights are not cached. */
   embedder(): Promise<Embedder>;
   modelState(): ModelState;
 }
 
 /** Builds a runtime over an open database. The server builds one; tests build one per suite. */
-export async function createRuntime(opts: { db: Db; source: CandidateSource; cookieSecret: string; loadEmbedder: () => Promise<Embedder> }): Promise<Runtime> {
+export async function createRuntime(opts: {
+  db: Db;
+  source: CandidateSource;
+  cookieSecret: string;
+  loadEmbedder: () => Promise<Embedder>;
+  llm?: Llm | null;
+}): Promise<Runtime> {
   const version = await opts.db.execute<{ v: string | null }>(sql`select max(catalog_version) as v from film`);
   let state: ModelState = 'idle';
   let model: Promise<Embedder> | null = null;
@@ -47,6 +56,7 @@ export async function createRuntime(opts: { db: Db; source: CandidateSource; coo
     source: opts.source,
     catalogVersion: version.rows[0]?.v ?? 'unknown',
     cookieSecret: opts.cookieSecret,
+    llm: opts.llm ?? null,
     embedder,
     modelState: () => state,
   };
@@ -85,6 +95,7 @@ async function openRuntime(): Promise<Runtime> {
     db: handle.db,
     source: await createCandidateSource(handle.db, env.VECTOR_BACKEND ?? 'pgvector'),
     cookieSecret: cookieSecret(env.COOKIE_SECRET),
+    llm: llmFromEnv(env),
     loadEmbedder: async () => {
       if (!modelCached()) throw new Error('The embedding model is not cached: run npm run model:fetch');
       return getEmbedder();

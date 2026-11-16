@@ -3,6 +3,9 @@ import { recommendationLog } from '../db/schema.ts';
 import { MOODS } from '../engine/moods.ts';
 import { DEFAULT_K, recommend } from '../engine/recommend.ts';
 import type { Axes, Company, MoodId, RecommendRequest, SeedModifier } from '../engine/types.ts';
+import { genreLabel } from '../i18n/index.ts';
+import { llmExplain } from '../llm/explain.ts';
+import { llmParseText } from '../llm/parse-query.ts';
 import { filmViews, type FilmView } from './films.ts';
 import { parseText, titleResolver } from './parse-text.ts';
 import { loadProfile } from './profile.ts';
@@ -57,19 +60,34 @@ export interface RecommendResponse {
   catalogVersion: string;
 }
 
+/** The selection facts the optional LLM may reword: catalog facts and template lines, no TMDB field. */
+const pickFacts = (p: Pick) => ({
+  filmId: p.film.id,
+  title: p.film.title,
+  year: p.film.year,
+  runtimeMin: p.film.runtimeMin,
+  genres: p.film.genres.map(genreLabel),
+  reasons: p.reasons,
+});
+
 const minDefined = (a?: number, b?: number) => (a == null ? b : b == null ? a : Math.min(a, b));
 
-/** The engine request: the form's fields, then whatever the free text adds. */
-async function engineRequest(rt: Runtime, body: RecommendBody): Promise<RecommendRequest> {
+/**
+ * The engine request: the form's fields, then whatever the free text adds. With the optional
+ * LLM on, it parses the text first; on any failure the rules parse it.
+ */
+async function engineRequest(rt: Runtime, body: RecommendBody): Promise<{ request: RecommendRequest; llmUsed: boolean }> {
   const base: RecommendRequest = { company: body.company, moodId: body.moodId, maxRuntimeMin: body.maxRuntimeMin, seed: body.seed, k: body.k };
-  if (!body.text) return base;
-  const { request: parsed } = await parseText(body.text, { embedder: await rt.embedder(), resolveTitle: titleResolver(rt.db) });
-  return { ...base, ...parsed, maxRuntimeMin: minDefined(body.maxRuntimeMin, parsed.maxRuntimeMin), k: body.k };
+  if (!body.text) return { request: base, llmUsed: false };
+  const deps = { embedder: await rt.embedder(), resolveTitle: titleResolver(rt.db) };
+  const viaLlm = rt.llm ? await llmParseText(body.text, rt.llm, deps) : null;
+  const { request: parsed } = viaLlm ?? (await parseText(body.text, deps));
+  return { request: { ...base, ...parsed, maxRuntimeMin: minDefined(body.maxRuntimeMin, parsed.maxRuntimeMin), k: body.k }, llmUsed: viaLlm != null };
 }
 
 /** Runs the engine for one profile, renders the reasons and logs the call. */
 export async function recommendForProfile(rt: Runtime, profileId: string, body: RecommendBody): Promise<RecommendResponse> {
-  const request = await engineRequest(rt, body);
+  const { request, llmUsed: parsedByLlm } = await engineRequest(rt, body);
   const profile = await loadProfile(rt.db, profileId);
   const result = await recommend({ request, profile, catalogVersion: rt.catalogVersion }, { source: rt.source });
 
@@ -82,11 +100,29 @@ export async function recommendForProfile(rt: Runtime, profileId: string, body: 
   const listed = new Set(latest.filter((r) => r.kind === 'watchlist').map((r) => r.film_id));
   const modifiers = request.seed?.modifiers ?? [];
 
+  const items = result.items.flatMap((i) => {
+    const film = views.get(i.filmId);
+    return film ? [{ film, reasons: renderReasons(i.reasons, { title, modifiers }), score: i.score, onList: listed.has(i.filmId) }] : [];
+  });
+  // With the optional LLM on, the first reason line is reworded when the reworded line passes the fact check.
+  const reworded = rt.llm ? await llmExplain(items.map(pickFacts), rt.llm) : null;
+  for (const item of items) {
+    const why = reworded?.get(item.film.id);
+    if (why) item.reasons = [why, ...item.reasons.slice(1)];
+  }
+
   // The log keeps the text, not its 768-d vector.
   const logged = { ...request, queryVector: undefined, text: body.text };
   const [log] = await rt.db
     .insert(recommendationLog)
-    .values({ profileId, request: logged, engineVersion: result.engineVersion, weights: result.weights, filmIds: result.items.map((i) => i.filmId) })
+    .values({
+      profileId,
+      request: logged,
+      engineVersion: result.engineVersion,
+      weights: result.weights,
+      filmIds: result.items.map((i) => i.filmId),
+      llmUsed: parsedByLlm || (reworded?.size ?? 0) > 0,
+    })
     .returning({ id: recommendationLog.id });
 
   const understood: Understood = { company: request.company };
@@ -100,10 +136,7 @@ export async function recommendForProfile(rt: Runtime, profileId: string, body: 
 
   return {
     requestId: log!.id,
-    items: result.items.flatMap((i) => {
-      const film = views.get(i.filmId);
-      return film ? [{ film, reasons: renderReasons(i.reasons, { title, modifiers }), score: i.score, onList: listed.has(i.filmId) }] : [];
-    }),
+    items,
     understood,
     engineVersion: result.engineVersion,
     catalogVersion: result.catalogVersion,
