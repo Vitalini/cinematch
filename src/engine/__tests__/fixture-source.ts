@@ -32,6 +32,7 @@ export const fixtureCandidates: Candidate[] = fixtureFilms.map((f, i) => {
     seriesQid: f.series_qid,
     franchiseQid: null,
     primaryGenre: f.primary_genre,
+    documentary: f.genre_buckets.includes('documentary'),
     qualityPct: signals[i]!.qualityPct,
     popPct: signals[i]!.popPct,
     awardWins: 0,

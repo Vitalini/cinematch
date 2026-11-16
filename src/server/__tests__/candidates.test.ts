@@ -110,6 +110,11 @@ describe('free-text parser', () => {
     expect(r.rest).toBe('but and');
   });
 
+  it('lets documentaries in only when the text asks for one', async () => {
+    expect((await parse('a music documentary')).request.includeDocumentaries).toBe(true);
+    expect((await parse('a music film')).request.includeDocumentaries).toBeUndefined();
+  });
+
   it('keeps an unknown title in the text and embeds the rest', async () => {
     const r = await parse('I would like a quiet film about the sea');
     expect(r.request.seed).toBeUndefined();

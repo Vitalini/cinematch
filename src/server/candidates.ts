@@ -16,6 +16,7 @@ type FilmRow = {
   series_qid: string | null;
   franchise_qid: string | null;
   primary_genre: string | null;
+  documentary: boolean;
   quality_pct: number | null;
   pop_pct: number | null;
   award_wins: number;
@@ -31,7 +32,7 @@ type FilmRow = {
 
 /** Columns of one candidate. Reads only `film`, `film_embedding` and `film_mood`, never `tmdb_display`. */
 const COLUMNS = sql.raw(`f.id, e.embedding::text as v, f.runtime_min, f.min_age, f.series_qid, f.franchise_qid, f.primary_genre,
-  f.quality_pct, f.pop_pct, f.award_wins, f.critic_scores, m.film_id is not null as has_mood,
+  'documentary' = any(f.genre_buckets) as documentary, f.quality_pct, f.pop_pct, f.award_wins, f.critic_scores, m.film_id is not null as has_mood,
   m.tone, m.pace, m.intensity, m.complexity, m.moods, m.family_ok`);
 const FROM = sql.raw('film f join film_embedding e on e.film_id = f.id left join film_mood m on m.film_id = f.id');
 /** The engine's tie-break: the QID's numeric part, ascending. */
@@ -53,6 +54,7 @@ export function toCandidate(r: FilmRow): Candidate {
     seriesQid: r.series_qid,
     franchiseQid: r.franchise_qid,
     primaryGenre: r.primary_genre,
+    documentary: r.documentary,
     qualityPct: r.quality_pct,
     popPct: r.pop_pct,
     awardWins: r.award_wins,
@@ -73,6 +75,7 @@ export function filterSql(f: Filters): SQL {
   if (f.maxRuntimeMin != null) parts.push(sql`f.runtime_min <= ${f.maxRuntimeMin}`);
   if (f.kids) parts.push(sql`(f.min_age <= ${KIDS_MAX_AGE} or (f.min_age is null and m.family_ok is true))`);
   if (f.excludeIds.size > 0) parts.push(sql`f.id <> all(${textArray(f.excludeIds)})`);
+  if (f.excludeDocumentaries) parts.push(sql`not ('documentary' = any(f.genre_buckets))`);
   if (f.requireMood) parts.push(sql`m.film_id is not null`);
   return sql.join(parts, sql` and `);
 }

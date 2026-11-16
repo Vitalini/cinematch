@@ -33,6 +33,8 @@ const COMPANY_RULES: Array<[Company, RegExp]> = [
   ['couple', /\b(?:for two|for the two of us|date(?: night)?|couple|with my (?:partner|girlfriend|boyfriend|wife|husband))\b/i],
   ['solo', /\b(?:alone|by myself|on my own|solo)\b/i],
 ];
+/** Asking for a documentary lets documentaries in; the word stays in the embedded text. */
+const DOCUMENTARY_RE = /\b(?:documentar(?:y|ies)|docs?)\b/i;
 const MODIFIER_RE = /\b(lighter|darker|shorter|faster)\b/gi;
 const SEED_RE = /\b(?:like|similar to)\s+([^,.;!?]+)/i;
 /** Words that may start a new clause after a title. */
@@ -67,6 +69,8 @@ export async function parseRules(text: string, resolveTitle: ParseDeps['resolveT
       break;
     }
   }
+
+  if (DOCUMENTARY_RE.test(rest)) out.includeDocumentaries = true;
 
   const seed = rest.match(SEED_RE);
   if (seed) {

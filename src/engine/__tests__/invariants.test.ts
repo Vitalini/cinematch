@@ -8,12 +8,14 @@ import { rank, recommend } from '../recommend.ts';
 import type { Candidate, RecommendInput, RecommendResult, SeedModifier } from '../types.ts';
 import { normalize } from '../vector.ts';
 import { DEFAULT_WEIGHTS, effectiveWeights, tasteAlpha } from '../weights.ts';
-import { byTitle, fixtureCandidates, fixtureSource, fixtureVector, input } from './fixture-source.ts';
+import { byTitle, fixtureCandidates as fixtureFilms, fixtureSource, fixtureVector, input } from './fixture-source.ts';
 
 const RUNS = { numRuns: 500 };
+/** The fixture with every ninth film marked as a documentary, so the documentary filter is exercised. */
+const fixtureCandidates = fixtureFilms.map((c, n) => (n % 9 === 0 ? { ...c, documentary: true } : c));
 const ids = fixtureCandidates.map((c) => c.id);
 const byId = new Map(fixtureCandidates.map((c) => [c.id, c]));
-const source = fixtureSource();
+const source = fixtureSource(fixtureCandidates);
 
 const vectorOf = fc.subarray(ids, { minLength: 1, maxLength: 3 }).map((sel) => {
   const sum = new Float32Array(fixtureVector(sel[0]!).length);
@@ -33,6 +35,7 @@ const arbInput: fc.Arbitrary<RecommendInput> = fc
       { nil: undefined, freq: 4 },
     ),
     k: fc.option(fc.integer({ min: 1, max: 10 }), { nil: undefined }),
+    includeDocumentaries: fc.option(fc.boolean(), { nil: undefined }),
     taste: fc.option(vectorOf, { nil: null }),
     ratedCount: fc.integer({ min: 0, max: 60 }),
     excludeIds: idSet,
@@ -78,6 +81,8 @@ function checkResult(r: RecommendResult, i: RecommendInput): void {
     expect(i.profile.likedIds.has(it.filmId)).toBe(false);
     expect(it.filmId).not.toBe(i.request.seed?.filmId);
   }
+  // Documentaries only when the request asks for them or the seed is one.
+  if (!i.request.includeDocumentaries && !seed?.documentary) for (const c of items) expect(c.documentary).toBe(false);
   // 2. Every filter holds.
   for (const c of items) {
     expect(passesFilters(c, filters)).toBe(true);
@@ -202,6 +207,13 @@ describe('engine scenarios', () => {
     const r = await recommend(input({ queryVector: fixtureVector(loved), k: 3 }, { taste: fixtureVector(loved), ratedCount: 1, likedIds: new Set([loved]) }), { source });
     expect(r.items.map((it) => it.filmId)).not.toContain(loved);
     expect(r.items.length).toBe(3);
+  });
+
+  it('leaves documentaries out unless the request asks for them', async () => {
+    const doc = fixtureCandidates.find((c) => c.documentary)!;
+    const ask = (includeDocumentaries?: boolean) => recommend(input({ queryVector: doc.embedding, k: 3, includeDocumentaries }), { source });
+    expect((await ask()).items.map((it) => it.filmId)).not.toContain(doc.id);
+    expect((await ask(true)).items[0]!.filmId).toBe(doc.id);
   });
 
   it('keeps kids requests to G, PG or unrated family films', async () => {

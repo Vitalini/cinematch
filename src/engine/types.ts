@@ -28,6 +28,8 @@ export interface RecommendRequest {
   seed?: { filmId: string; modifiers: SeedModifier[] };
   /** Number of picks, default 5. */
   k?: number;
+  /** Documentaries are left out unless the request asks for them (or the seed is one). */
+  includeDocumentaries?: boolean;
 }
 
 export interface RecommendProfile {
@@ -55,6 +57,7 @@ export interface Candidate {
   seriesQid: string | null;
   franchiseQid: string | null;
   primaryGenre: string | null;
+  documentary: boolean;
   qualityPct: number | null;
   popPct: number | null;
   awardWins: number;
@@ -101,6 +104,8 @@ export interface Filters {
   kids: boolean;
   /** Films that must not appear: the profile's exclusions, its liked films and the seed itself. */
   excludeIds: ReadonlySet<string>;
+  /** True unless the request asks for documentaries or the seed is one. */
+  excludeDocumentaries: boolean;
   /** True when the request has an axis target (a mood or a seed): the film needs a mood row. */
   requireMood: boolean;
 }

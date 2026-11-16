@@ -22,6 +22,7 @@ export function buildFilters(input: RecommendInput, seed?: Candidate | null): Fi
     maxRuntimeMin,
     kids: request.company === 'kids',
     excludeIds,
+    excludeDocumentaries: !request.includeDocumentaries && seed?.documentary !== true,
     requireMood: request.moodId != null || request.seed != null,
   };
 }
@@ -36,6 +37,7 @@ export function passesFilters(c: Candidate, f: Filters): boolean {
   if (f.excludeIds.has(c.id)) return false;
   if (f.maxRuntimeMin != null && (c.runtimeMin == null || c.runtimeMin > f.maxRuntimeMin)) return false;
   if (f.kids && !kidsOk(c)) return false;
+  if (f.excludeDocumentaries && c.documentary) return false;
   if (f.requireMood && c.mood == null) return false;
   return true;
 }
