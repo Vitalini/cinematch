@@ -12,6 +12,12 @@ const MODIFIER_SHIFT: Record<SeedModifier, Partial<Axes>> = {
 };
 
 const clamp01 = (x: number) => Math.min(1, Math.max(0, x));
+/**
+ * Film-to-taste cosines sit between about 0.45 (1st percentile) and 0.8 in this embedding space,
+ * so `(cos + 1) / 2` barely moved. The taste component rescales the cosine from this floor to 1.
+ */
+export const TASTE_COS_FLOOR = 0.45;
+export const tasteSimilarity = (cos: number) => clamp01((cos - TASTE_COS_FLOOR) / (1 - TASTE_COS_FLOOR));
 /** Scores and components are compared at this precision so float noise never reorders films. */
 export const round6 = (x: number) => Math.round(x * 1e6) / 1e6;
 
@@ -73,7 +79,7 @@ export function scoringContext(input: RecommendInput, weights: Weights, seed?: C
 
 /** The four score components of a film, each in [0, 1]. */
 function components(c: Candidate, ctx: ScoringContext): Components {
-  const taste = ctx.taste ? clamp01((dot(c.embedding, ctx.taste) + 1) / 2) : 0.5;
+  const taste = ctx.taste ? tasteSimilarity(dot(c.embedding, ctx.taste)) : 0.5;
   let mood = 0.5;
   if (ctx.target && c.mood) {
     mood = targetMatch(c.mood, ctx.target, ctx.moodId);

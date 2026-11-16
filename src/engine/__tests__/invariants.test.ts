@@ -200,6 +200,15 @@ describe('engine scenarios', () => {
     expect((await recommend({ ...i, request: { ...i.request, k: 4 } }, { source })).inputHash).not.toBe(r.inputHash);
   });
 
+  it('lets three liked films shift the picks of a mood request', async () => {
+    const liked = ['Arrival', 'Memento', 'Primer'].map(byTitle);
+    const taste = normalize(liked.map(fixtureVector).reduce((s, v) => s.map((x, n) => x + v[n]!), new Float32Array(fixtureVector(liked[0]!).length)));
+    const cold = await recommend(input({ moodId: 'tense' }), { source });
+    const warm = await recommend(input({ moodId: 'tense' }, { taste, ratedCount: 3, likedIds: new Set(liked) }), { source });
+    expect(warm.items.map((it) => it.filmId)).not.toEqual(cold.items.map((it) => it.filmId));
+    expect(warm.items.some((it) => it.reasons.some((f) => f.kind === 'similar_to_liked'))).toBe(true);
+  });
+
   it('never picks a loved film, even when it is the best match', async () => {
     const loved = byTitle('Arrival');
     const free = await recommend(input({ queryVector: fixtureVector(loved), k: 3 }), { source });

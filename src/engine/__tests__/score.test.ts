@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { buildFilters, kidsOk, passesFilters } from '../filters.ts';
 import { rank } from '../recommend.ts';
-import { moodTarget, scoreCandidate, scoringContext } from '../score.ts';
+import { moodTarget, scoreCandidate, scoringContext, tasteSimilarity } from '../score.ts';
 import type { Candidate } from '../types.ts';
 import { DEFAULT_WEIGHTS, effectiveWeights, tasteAlpha } from '../weights.ts';
 import { byTitle, fixtureCandidates, fixtureTags, fixtureVector, input } from './fixture-source.ts';
@@ -15,12 +15,20 @@ describe('weights', () => {
     expect(at(0).mood).toBeCloseTo(0.583333, 6);
     expect(at(0).quality).toBeCloseTo(0.25, 9);
     expect(at(0).novelty).toBeCloseTo(0.166667, 6);
-    expect(at(15).taste).toBeCloseTo(0.2, 9);
-    expect(at(15).mood / at(15).quality).toBeCloseTo(0.35 / 0.15, 9);
-    expect(at(30)).toEqual(at(60));
-    expect(at(30).taste).toBeCloseTo(0.4, 9);
-    expect(at(30).mood).toBeCloseTo(0.35, 9);
-    for (const n of [0, 15, 30, 60]) expect(sum(at(n))).toBeCloseTo(1, 9);
+    // Half the taste weight at three ratings: taste matters from the first few likes on.
+    expect(at(3).taste).toBeCloseTo(0.2, 9);
+    expect(at(1).taste).toBeCloseTo(0.1, 9);
+    expect(at(3).mood / at(3).quality).toBeCloseTo(0.35 / 0.15, 9);
+    expect(at(30).taste).toBeCloseTo(0.4 * 30 / 33, 9);
+    expect(at(60).taste).toBeGreaterThan(at(30).taste);
+    for (const n of [0, 1, 3, 30, 60]) expect(sum(at(n))).toBeCloseTo(1, 9);
+  });
+
+  it('rescales the taste cosine so that close films stand out', () => {
+    expect(tasteSimilarity(1)).toBe(1);
+    expect(tasteSimilarity(0.45)).toBe(0);
+    expect(tasteSimilarity(0.2)).toBe(0);
+    expect(tasteSimilarity(0.725)).toBeCloseTo(0.5, 9);
   });
 
   it('drops the mood weight with no mood and no text', () => {

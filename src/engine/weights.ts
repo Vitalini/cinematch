@@ -10,8 +10,8 @@ export interface Weights {
   novelty: number;
   /** Subtracted from the score of a film marked "not this". */
   notThisPenalty: number;
-  /** Ratings needed for the taste vector to reach its full weight. */
-  coldStartRatings: number;
+  /** Ratings at which the taste vector reaches half its weight. */
+  tasteHalfRatings: number;
   /** MMR trade-off between score and diversity. */
   mmrLambda: number;
   /** Films taken by score into the MMR step. */
@@ -29,7 +29,7 @@ export const DEFAULT_WEIGHTS: Weights = Object.freeze({
   quality: 0.15,
   novelty: 0.1,
   notThisPenalty: 0.2,
-  coldStartRatings: 30,
+  tasteHalfRatings: 3,
   mmrLambda: 0.7,
   mmrPool: 50,
   candidatesPerHalf: 200,
@@ -37,9 +37,13 @@ export const DEFAULT_WEIGHTS: Weights = Object.freeze({
   maxPerGenre: 2,
 });
 
-/** Share of the taste vector, from 0 with no profile to 1 at `coldStartRatings` ratings. */
+/**
+ * Share of the taste vector: `n / (n + tasteHalfRatings)`. It is 0 with no profile, 0.5 at
+ * three ratings and approaches 1, so taste shifts the picks from the first few likes on.
+ */
 export function tasteAlpha(weights: Weights, ratedCount: number, hasTaste: boolean): number {
-  return hasTaste ? Math.min(1, Math.max(0, ratedCount) / weights.coldStartRatings) : 0;
+  const n = Math.max(0, ratedCount);
+  return hasTaste && n > 0 ? n / (n + weights.tasteHalfRatings) : 0;
 }
 
 /**
