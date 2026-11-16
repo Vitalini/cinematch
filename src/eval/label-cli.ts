@@ -14,21 +14,10 @@ import { z } from 'zod';
 import { isMain, runCli } from '../cli.ts';
 import { openDb } from '../db/client.ts';
 import { GOLDEN_DIR, LABELS_FILE, labelSchema, loadGolden, parseJsonl, type GoldenLabel } from './golden.ts';
-import { seededRandom } from './metrics.ts';
+import { shuffled } from './metrics.ts';
 import { openGoldenRun, runSystems, SYSTEMS } from './run.ts';
 
 export const POOL_FILE = resolve(import.meta.dirname, '..', '..', 'data', 'golden', 'pool.jsonl');
-
-/** Fisher-Yates with a seeded generator. */
-export function shuffled<T>(items: readonly T[], seed: number): T[] {
-  const out = [...items];
-  const rand = seededRandom(seed);
-  for (let i = out.length - 1; i > 0; i--) {
-    const j = Math.floor(rand() * (i + 1));
-    [out[i], out[j]] = [out[j]!, out[i]!];
-  }
-  return out;
-}
 
 const applySchema = z.object({ query_id: z.string(), film_id: z.string().regex(/^Q\d+$/), label: z.enum(['fit', 'miss']) }).passthrough();
 

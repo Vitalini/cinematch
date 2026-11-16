@@ -9,15 +9,15 @@
  * gains at least MIN_GAIN, and the new values are then copied into DEFAULT_WEIGHTS by hand.
  */
 import { isMain, runCli } from '../cli.ts';
+import { getEmbedder } from '../data/embed/model.ts';
 import { openDb } from '../db/client.ts';
 import { rank } from '../engine/recommend.ts';
 import type { Candidate, RecommendResult } from '../engine/types.ts';
 import { DEFAULT_WEIGHTS, type Weights } from '../engine/weights.ts';
+import { titleResolver } from '../server/parse-text.ts';
 import { genreOnly, mostPopular } from './baselines.ts';
 import { goldenPrecision, type GoldenQuery, type LabelIndex } from './golden.ts';
 import { cacheCandidates, openGoldenRun, POOL_K, prepareQueries, writeReport, type EvalCatalog, type PreparedQuery } from './run.ts';
-import { getEmbedder } from '../data/embed/model.ts';
-import { titleResolver } from '../server/parse-text.ts';
 
 export type ComponentWeights = Pick<Weights, 'taste' | 'mood' | 'quality' | 'popularity' | 'novelty'>;
 const KEYS = ['taste', 'mood', 'quality', 'popularity', 'novelty'] as const;

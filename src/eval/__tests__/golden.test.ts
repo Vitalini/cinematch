@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { assertCoverage, goldenPrecision, indexLabels, judgedCoverage, parseLabels, parseQueries } from '../golden.ts';
-import { mergeLabels, shuffled } from '../label-cli.ts';
+import { mergeLabels } from '../label-cli.ts';
+import { shuffled } from '../metrics.ts';
 
 const query = (id: string, extra: object = {}) => JSON.stringify({ id, kind: 'mood', text: 'cozy', request: { moodId: 'cozy', company: 'solo' }, profile: 'none', ...extra });
 const label = (q: string, f: string, l: 'fit' | 'miss' = 'fit') => ({ query_id: q, film_id: f, label: l, provisional: true });

@@ -17,7 +17,7 @@ import { recommend } from '../engine/recommend.ts';
 import type { RecommendInput } from '../engine/types.ts';
 import { buildProfile, type Reaction } from '../server/profile.ts';
 import { mostPopular } from './baselines.ts';
-import { bootstrap, ndcgAtK, recallAtK, seededRandom } from './metrics.ts';
+import { bootstrap, ndcgAtK, recallAtK, shuffled } from './metrics.ts';
 import { loadEvalCatalog, writeReport } from './run.ts';
 
 export const MOVIELENS_URL = 'https://files.grouplens.org/datasets/movielens/ml-latest-small.zip';
@@ -95,7 +95,11 @@ export interface UserSplit {
 /** Per user, oldest ratings first: the first TRAIN_SHARE trains, later likes are the test. */
 export function temporalSplit(ratings: readonly Rating[]): UserSplit[] {
   const byUser = new Map<number, Rating[]>();
-  for (const r of ratings) (byUser.get(r.userId) ?? byUser.set(r.userId, []).get(r.userId)!).push(r);
+  for (const r of ratings) {
+    const list = byUser.get(r.userId);
+    if (list) list.push(r);
+    else byUser.set(r.userId, [r]);
+  }
   const out: UserSplit[] = [];
   for (const [userId, rs] of [...byUser].sort((a, b) => a[0] - b[0])) {
     rs.sort((a, b) => a.timestamp - b.timestamp || (a.filmId < b.filmId ? -1 : 1));
@@ -131,8 +135,7 @@ export async function runMovieLens(opts: { fetchImpl?: FetchLike; dir?: string; 
     const imdb = await db.execute<{ id: string; imdb_id: string }>(sql`select id, imdb_id from film where imdb_id is not null`);
     const splits = temporalSplit(joinRatings(files.links, files.ratings, new Map(imdb.rows.map((r) => [r.imdb_id, r.id]))));
     if (splits.length === 0) throw new Skip('no MovieLens user has enough ratings of catalog films');
-    const rand = seededRandom(7);
-    const users = [...splits].sort(() => rand() - 0.5).slice(0, MAX_USERS);
+    const users = shuffled(splits, 7).slice(0, MAX_USERS);
     const engine = { recall20: [] as number[], ndcg10: [] as number[] };
     const popular = { recall20: [] as number[], ndcg10: [] as number[] };
     for (const u of users) {
