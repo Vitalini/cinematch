@@ -2,12 +2,13 @@ import { z } from 'zod';
 import { recommendationLog } from '../db/schema.ts';
 import { MOOD_IDS } from '../engine/moods.ts';
 import { DEFAULT_K, recommend } from '../engine/recommend.ts';
+import { DEFAULT_WEIGHTS, ENGINE_VERSION } from '../engine/weights.ts';
 import type { Axes, Company, MoodId, RecommendRequest, SeedModifier } from '../engine/types.ts';
 import { genreLabel } from '../i18n/index.ts';
 import { llmExplain } from '../llm/explain.ts';
 import { llmParseText } from '../llm/parse-query.ts';
 import { filmViews, type FilmView } from './films.ts';
-import { parseText, titleResolver } from './parse-text.ts';
+import { catalogKnowsAWord, contentWords, nothingRead, parseText, titleResolver, UNKNOWN_TEXT_MIN_LEAD, type ParsedText } from './parse-text.ts';
 import { loadProfile } from './profile.ts';
 import { latestReactions } from './reactions.ts';
 import { renderReasons } from './reason-templates.ts';
@@ -40,6 +41,8 @@ export interface Understood {
   axes?: Partial<Axes>;
   includeDocumentaries?: boolean;
   lesserKnown?: boolean;
+  /** The text named nothing the app knows and found no clear match: the picks are empty. */
+  unclear?: true;
 }
 
 export interface Pick {
@@ -75,20 +78,36 @@ const minDefined = (a?: number, b?: number) => (a == null ? b : b == null ? a : 
  * The engine request: the form's fields, then whatever the free text adds. With the optional
  * LLM on, it parses the text first; on any failure the rules parse it.
  */
-async function engineRequest(rt: Runtime, body: RecommendBody): Promise<{ request: RecommendRequest; llmUsed: boolean }> {
+async function engineRequest(rt: Runtime, body: RecommendBody): Promise<{ request: RecommendRequest; parsed: ParsedText['request'] | null; llmUsed: boolean }> {
   const base: RecommendRequest = { company: body.company, moodId: body.moodId, maxRuntimeMin: body.maxRuntimeMin, seed: body.seed, k: body.k };
-  if (!body.text) return { request: base, llmUsed: false };
+  if (!body.text) return { request: base, parsed: null, llmUsed: false };
   const deps = { embedder: await rt.embedder(), resolveTitle: titleResolver(rt.db) };
   const viaLlm = rt.llm ? await llmParseText(body.text, rt.llm, deps) : null;
   const { request: parsed } = viaLlm ?? (await parseText(body.text, deps));
-  return { request: { ...base, ...parsed, maxRuntimeMin: minDefined(body.maxRuntimeMin, parsed.maxRuntimeMin), k: body.k }, llmUsed: viaLlm != null };
+  return { request: { ...base, ...parsed, maxRuntimeMin: minDefined(body.maxRuntimeMin, parsed.maxRuntimeMin), k: body.k }, parsed, llmUsed: viaLlm != null };
+}
+
+/**
+ * True when free text alone makes the request and the app cannot read it: the parser found no
+ * word it knows, the best film stands less than `UNKNOWN_TEXT_MIN_LEAD` above the catalog
+ * median, and no word of the text occurs in any film's text. Random letters land here; a rare
+ * but real topic has a known word or a clear match and still gets films.
+ */
+async function unclearText(rt: Runtime, body: RecommendBody, parsed: ParsedText['request'] | null): Promise<boolean> {
+  if (!body.text || body.moodId || body.seed || !parsed?.queryVector || !nothingRead(parsed)) return false;
+  const [scale] = await rt.source.similarityScales([{ vector: parsed.queryVector, film: false }]);
+  if (scale && scale.max - scale.p50 >= UNKNOWN_TEXT_MIN_LEAD) return false;
+  return !(await catalogKnowsAWord(rt.db, contentWords(body.text)));
 }
 
 /** Runs the engine for one profile, renders the reasons and logs the call. */
 export async function recommendForProfile(rt: Runtime, profileId: string, body: RecommendBody): Promise<RecommendResponse> {
-  const { request, llmUsed: parsedByLlm } = await engineRequest(rt, body);
+  const { request, parsed, llmUsed: parsedByLlm } = await engineRequest(rt, body);
   const profile = await loadProfile(rt.db, profileId);
-  const result = await recommend({ request, profile, catalogVersion: rt.catalogVersion }, { source: rt.source });
+  const unclear = await unclearText(rt, body, parsed);
+  const result = unclear
+    ? { items: [], engineVersion: ENGINE_VERSION, weights: DEFAULT_WEIGHTS, catalogVersion: rt.catalogVersion }
+    : await recommend({ request, profile, catalogVersion: rt.catalogVersion }, { source: rt.source });
 
   const referenced = result.items.flatMap((i) => i.reasons.flatMap((f) => (f.kind === 'similar_to_liked' ? f.filmIds : f.kind === 'similar_to_seed' ? [f.filmId] : [])));
   const seedId = request.seed?.filmId;
@@ -132,6 +151,7 @@ export async function recommendForProfile(rt: Runtime, profileId: string, body: 
   if (request.axisTarget && !request.moodId) understood.axes = request.axisTarget;
   if (request.includeDocumentaries) understood.includeDocumentaries = true;
   if (request.lesserKnown) understood.lesserKnown = true;
+  if (unclear) understood.unclear = true;
 
   return {
     requestId: log!.id,

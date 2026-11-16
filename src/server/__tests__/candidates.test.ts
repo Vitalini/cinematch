@@ -12,7 +12,7 @@ import type { CandidateQuery, CandidateSource, RecommendInput } from '../../engi
 import { moodTarget } from '../../engine/score.ts';
 import { MOOD_GENRES } from '../../engine/moods.ts';
 import { createMemoryBackedSource, createPgSource } from '../candidates.ts';
-import { parseText, titleResolver, wordAxes } from '../parse-text.ts';
+import { catalogKnowsAWord, contentWords, nothingRead, parseText, titleResolver, wordAxes } from '../parse-text.ts';
 import { buildProfile, loadProfile } from '../profile.ts';
 
 let h: DbHandle;
@@ -226,6 +226,16 @@ describe('free-text parser', () => {
     const r = await parse('I would like a quiet film about the sea');
     expect(r.request.seed).toBeUndefined();
     expect(r.request.queryVector?.length).toBe(EMBEDDING_DIM);
+  });
+
+  it('tells text it read nothing from, and finds whether the catalog knows any of its words', async () => {
+    expect(nothingRead((await parse('xqzvbn flurpgrock')).request)).toBe(true);
+    expect(nothingRead((await parse('xqzvbn under 90 minutes')).request)).toBe(false);
+    expect(nothingRead((await parse('something sad')).request)).toBe(false);
+    expect(contentWords('A film about the Bear')).toEqual(['about', 'bear']);
+    expect(await catalogKnowsAWord(h.db, ['xqzvbn', 'flurpgrock'])).toBe(false);
+    expect(await catalogKnowsAWord(h.db, ['xqzvbn', 'bear'])).toBe(true);
+    expect(await catalogKnowsAWord(h.db, ["'); drop table film; --"])).toBe(false);
   });
 });
 

@@ -78,6 +78,7 @@ export const en = {
     loading: 'Picking five films…',
     loadingModel: 'Reading your request. The first one after a restart loads the language model and can take a few seconds.',
     empty: 'No film fits all of that. Try a longer runtime, another company or fewer words.',
+    unclear: 'Could not understand that request. Try a mood, a genre, a topic such as “a heist on a train”, or “like Arrival”.',
     errorTitle: 'Something went wrong',
     retry: 'Try again',
     fewer: (n: number) => `Only ${n} ${n === 1 ? 'film fits' : 'films fit'} every limit you set.`,

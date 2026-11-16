@@ -103,6 +103,17 @@ describe('API v1', () => {
     for (const item of body.items) expect(item.film.runtimeMin).toBeLessThanOrEqual(120);
   });
 
+  it('answers random letters with the could-not-understand state, and a rare real word with films', async () => {
+    const unclear = await read(await handleRecommend(rt, post('/recommend', { text: 'xqzvbn flurpgrock' })));
+    expect(unclear.items).toEqual([]);
+    expect(unclear.understood.unclear).toBe(true);
+    const rare = await read(await handleRecommend(rt, post('/recommend', { text: 'a polite bear' })));
+    expect(rare.items.length).toBeGreaterThan(0);
+    expect(rare.understood.unclear).toBeUndefined();
+    // A mood button with the same letters still picks by the mood.
+    expect((await read(await handleRecommend(rt, post('/recommend', { moodId: 'cozy', text: 'xqzvbn flurpgrock' })))).items.length).toBeGreaterThan(0);
+  });
+
   it('answers 503 for free text when the model is not available, and still serves moods', async () => {
     const noModel = await createRuntime({ db: h.db, source: rt.source, cookieSecret: SECRET, loadEmbedder: () => Promise.reject(new Error('model missing')) });
     const res = await handleRecommend(noModel, post('/recommend', { text: 'a dark thriller' }));
