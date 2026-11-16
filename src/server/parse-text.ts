@@ -167,8 +167,8 @@ export async function parseRules(text: string, resolveTitle: ParseDeps['resolveT
   return { request: out, rest };
 }
 
-/** The words of a text that are not filler, lower-cased. */
-export const contentWords = (text: string) => text.toLowerCase().split(/[^a-z0-9']+/).filter((w) => w !== '' && !FILLER.has(w));
+/** The words of a text that are not filler, lower-cased. Accented letters stay inside their word ("Amélie"). */
+export const contentWords = (text: string) => text.toLowerCase().split(/[^\p{L}\p{N}']+/u).filter((w) => w !== '' && !FILLER.has(w));
 
 /** True when the text has a word that is not filler. */
 export const hasContent = (text: string) => contentWords(text).length > 0;
@@ -188,7 +188,7 @@ export const nothingRead = (request: ParsedText['request']) => Object.keys(reque
 
 /** True when one of `words` occurs in a film's title or model text. */
 export async function catalogKnowsAWord(db: Db, words: readonly string[]): Promise<boolean> {
-  const safe = words.map((w) => w.replace(/[^a-z0-9']/g, '')).filter((w) => w !== '');
+  const safe = words.map((w) => w.replace(/[^\p{L}\p{N}']/gu, '')).filter((w) => w !== '');
   if (safe.length === 0) return false;
   const res = await db.execute<{ known: boolean }>(sql`select exists(select 1 from film_text where text_en ~* ${`\\m(${safe.join('|')})\\M`}) as known`);
   return res.rows[0]?.known === true;
