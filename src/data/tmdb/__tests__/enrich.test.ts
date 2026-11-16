@@ -1,0 +1,260 @@
+import { readdirSync, readFileSync, statSync } from 'node:fs';
+import { join } from 'node:path';
+import { sql } from 'drizzle-orm';
+import { ESLint } from 'eslint';
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { FilmCard } from '../../../components/FilmCard.tsx';
+import { openDb, type DbHandle } from '../../../db/client.ts';
+import { loadFixtureCatalog } from '../../../db/fixture-catalog.ts';
+import { profile, reaction, tmdbDisplay } from '../../../db/schema.ts';
+import { byTitle, fixtureVector, input } from '../../../engine/__tests__/fixture-source.ts';
+import { recommend } from '../../../engine/recommend.ts';
+import type { CandidateSource, RecommendInput } from '../../../engine/types.ts';
+import { fromRoot } from '../../../paths.ts';
+import { createMemoryBackedSource, createPgSource } from '../../../server/candidates.ts';
+import { filmViews, tmdbShown } from '../../../server/films.ts';
+import { loadProfile } from '../../../server/profile.ts';
+import { rebuildTaste } from '../../../server/reactions.ts';
+import { recommendForProfile } from '../../../server/recommend-service.ts';
+import { createRuntime } from '../../../server/runtime.ts';
+import { EMBEDDING_DIM, type Embedder } from '../../embed/model.ts';
+import { RateLimitError } from '../../wikidata/client.ts';
+import { createTmdbClient } from '../client.ts';
+import { enrichTmdb, skipReason } from '../enrich.ts';
+import { purgeTmdb } from '../purge.ts';
+
+/** A TMDB movie body as the client reads it. Values are made up for the tests. */
+const movieBody = (id: number) => ({ id, title: `Movie ${id}`, poster_path: `/poster-${id}.jpg`, vote_average: 5 + (id % 40) / 10, vote_count: 100 + id });
+
+interface Call {
+  url: string;
+  auth: string | null;
+}
+
+/** A fetch that answers from a script of statuses, then with a movie body per id. */
+function mockFetch(script: Array<{ status: number; headers?: Record<string, string> }> = [], known?: ReadonlySet<number>) {
+  const calls: Call[] = [];
+  const fn = (async (url: string | URL | Request, init?: RequestInit) => {
+    const u = String(url);
+    calls.push({ url: u, auth: new Headers(init?.headers).get('authorization') });
+    const step = script.shift();
+    if (step && step.status !== 200) return new Response('{}', { status: step.status, headers: step.headers });
+    const id = Number(u.split('/').pop());
+    if (known && !known.has(id)) return new Response('{"status_code":34}', { status: 404 });
+    return Response.json(movieBody(id));
+  }) as typeof fetch;
+  return { fn, calls };
+}
+
+/** A virtual clock: sleeping moves time forward. */
+function clock() {
+  let t = 1_000_000;
+  const sleeps: number[] = [];
+  return {
+    now: () => t,
+    sleep: async (ms: number) => {
+      sleeps.push(ms);
+      t += ms;
+    },
+    sleeps,
+  };
+}
+
+describe('TMDB client', () => {
+  it('sends the token as a bearer token and maps the display fields', async () => {
+    const f = mockFetch();
+    const c = clock();
+    const client = createTmdbClient({ token: 'test-token', fetch: f.fn, ...c });
+    expect(await client.movie(603)).toEqual({ posterPath: '/poster-603.jpg', voteAverage: 5 + 3 / 10, voteCount: 703 });
+    expect(f.calls[0]).toEqual({ url: 'https://api.themoviedb.org/3/movie/603', auth: 'Bearer test-token' });
+  });
+
+  it('keeps to 20 requests per second', async () => {
+    const f = mockFetch();
+    const c = clock();
+    const client = createTmdbClient({ token: 't', fetch: f.fn, ...c });
+    await Promise.all([1, 2, 3, 4, 5].map((id) => client.movie(id)));
+    expect(f.calls).toHaveLength(5);
+    expect(c.sleeps).toEqual([50, 50, 50, 50]);
+  });
+
+  it('waits for Retry-After on 429 and stops after three in a row', async () => {
+    const f = mockFetch([{ status: 429, headers: { 'retry-after': '2' } }]);
+    const c = clock();
+    const client = createTmdbClient({ token: 't', fetch: f.fn, ...c });
+    expect(await client.movie(7)).not.toBeNull();
+    expect(c.sleeps).toContain(2000);
+    expect(client.stats.rateLimited).toBe(1);
+
+    const always = mockFetch([{ status: 429 }, { status: 429 }, { status: 429 }]);
+    const stopped = createTmdbClient({ token: 't', fetch: always.fn, ...clock() });
+    await expect(stopped.movie(8)).rejects.toBeInstanceOf(RateLimitError);
+    expect(always.calls).toHaveLength(3);
+  });
+
+  it('returns null for an id TMDB does not know', async () => {
+    const client = createTmdbClient({ token: 't', fetch: mockFetch([], new Set()).fn, ...clock() });
+    expect(await client.movie(1)).toBeNull();
+  });
+});
+
+describe('TMDB enrichment', () => {
+  let h: DbHandle;
+  const tmdbIds = new Map<string, number>();
+
+  beforeAll(async () => {
+    h = await openDb('memory:');
+    await loadFixtureCatalog(h.db);
+    // The fixture has no TMDB links; give three films made-up ids.
+    ['Arrival', 'Paddington 2', 'Seven'].forEach((title, i) => tmdbIds.set(byTitle(title), 1000 + i));
+    for (const [id, tmdbId] of tmdbIds) await h.db.execute(sql`update film set tmdb_id = ${tmdbId} where id = ${id}`);
+  }, 60_000);
+  afterAll(async () => {
+    await h.close();
+  });
+  beforeEach(async () => {
+    await purgeTmdb(h.db);
+  });
+
+  const client = (known?: ReadonlySet<number>) => createTmdbClient({ token: 't', fetch: mockFetch([], known).fn, ...clock() });
+
+  it('fills tmdb_display from mocked responses, joined on the stored TMDB id', async () => {
+    const r = await enrichTmdb(h.db, client(new Set([1000, 1001])));
+    expect(r).toEqual({ fetched: 3, stored: 2, unknown: 1, dropped: 0 });
+    const rows = await h.db.select().from(tmdbDisplay);
+    expect(rows.map((x) => [x.filmId, x.tmdbId, x.posterPath]).sort()).toEqual(
+      [
+        [byTitle('Arrival'), 1000, '/poster-1000.jpg'],
+        [byTitle('Paddington 2'), 1001, '/poster-1001.jpg'],
+      ].sort(),
+    );
+    const [view] = await filmViews(h.db, [byTitle('Arrival')]);
+    expect(view!.tmdb).toEqual({ posterUrl: 'https://image.tmdb.org/t/p/w342/poster-1000.jpg', voteAverage: 5, voteCount: 1100 });
+    expect(await tmdbShown(h.db)).toBe(true);
+  });
+
+  it('drops rows past the refresh age or with a changed TMDB id and fetches them again', async () => {
+    const now = new Date('2027-06-01T00:00:00Z');
+    await enrichTmdb(h.db, client(), { now: new Date(now.getTime() - 151 * 86_400_000) });
+    await h.db.execute(sql`update tmdb_display set tmdb_id = 9 where film_id = ${byTitle('Seven')}`);
+    const r = await enrichTmdb(h.db, client(), { now });
+    expect(r).toMatchObject({ dropped: 3, stored: 3 });
+    const rows = await h.db.select().from(tmdbDisplay);
+    expect(rows.every((x) => x.fetchedAt.getTime() === now.getTime())).toBe(true);
+    expect(rows.find((x) => x.filmId === byTitle('Seven'))!.tmdbId).toBe(1002);
+  });
+
+  it('never shows a row older than six months', async () => {
+    await enrichTmdb(h.db, client(), { now: new Date(Date.now() - 181 * 86_400_000) });
+    expect((await h.db.select().from(tmdbDisplay)).length).toBe(3);
+    const [view] = await filmViews(h.db, [byTitle('Arrival')]);
+    expect(view!.tmdb).toBeUndefined();
+    expect(await tmdbShown(h.db)).toBe(false);
+  });
+
+  it('purges every row', async () => {
+    await enrichTmdb(h.db, client());
+    expect(await purgeTmdb(h.db)).toBe(3);
+    expect(await tmdbShown(h.db)).toBe(false);
+  });
+
+  describe('invariant 9: filling or emptying tmdb_display does not change any result', () => {
+    const stubEmbedder: Embedder = {
+      model: 'stub',
+      dim: EMBEDDING_DIM,
+      async embed(texts) {
+        return texts.map(() => fixtureVector(byTitle('Arrival')));
+      },
+    };
+    const requests: RecommendInput[] = [
+      input(),
+      input({ moodId: 'cozy', maxRuntimeMin: 110 }),
+      input({ moodId: 'tense', company: 'couple' }),
+      input({ company: 'kids' }),
+      input({ seed: { filmId: byTitle('Arrival'), modifiers: ['lighter', 'shorter'] } }),
+      input({ queryVector: fixtureVector(byTitle('Seven')), lesserKnown: true }),
+    ];
+
+    /** Every engine result over both candidate sources, plus the served picks for one profile. */
+    async function snapshot() {
+      const sources: CandidateSource[] = [createPgSource(h.db), await createMemoryBackedSource(h.db)];
+      const engine = [];
+      for (const source of sources) for (const req of requests) engine.push(await recommend(req, { source }));
+      const rt = await createRuntime({ db: h.db, source: sources[0]!, cookieSecret: 'x'.repeat(32), loadEmbedder: async () => stubEmbedder });
+      const served = [];
+      for (const body of [{ company: 'solo' as const, moodId: 'cozy' as const, k: 5 }, { company: 'couple' as const, text: 'a slow film like Arrival', k: 5 }]) {
+        const res = await recommendForProfile(rt, profileId, body);
+        served.push(res.items.map((i) => ({ id: i.film.id, reasons: i.reasons, score: i.score })), res.understood);
+      }
+      return { engine, served };
+    }
+
+    let profileId: string;
+    beforeAll(async () => {
+      const [p] = await h.db.insert(profile).values({}).returning({ id: profile.id });
+      profileId = p!.id;
+      await h.db.insert(reaction).values([byTitle('Paddington 2'), byTitle('Seven')].map((filmId) => ({ profileId, filmId, kind: 'love' as const })));
+      await rebuildTaste(h.db, profileId);
+      expect((await loadProfile(h.db, profileId)).likedIds.size).toBe(2);
+    });
+
+    it('gives deep-equal engine output and served picks with and without TMDB rows', async () => {
+      const empty = await snapshot();
+      await enrichTmdb(h.db, client());
+      expect(await tmdbShown(h.db)).toBe(true);
+      const filled = await snapshot();
+      expect(filled).toEqual(empty);
+      await purgeTmdb(h.db);
+      expect(await snapshot()).toEqual(empty);
+    });
+  });
+});
+
+describe('TMDB stays display-only', () => {
+  const RANKING_CODE = ['src/engine', 'src/server/candidates.ts', 'src/data/axes', 'src/data/embed', 'src/llm'];
+  const files = (path: string): string[] => {
+    const full = fromRoot(path);
+    if (statSync(full).isFile()) return [path];
+    return readdirSync(full).flatMap((n) => (n === '__tests__' ? [] : files(join(path, n))));
+  };
+
+  it('ranking, tagging and LLM code never names the TMDB table or module', () => {
+    for (const file of RANKING_CODE.flatMap(files)) {
+      expect(readFileSync(fromRoot(file), 'utf8'), file).not.toMatch(/tmdb_display|tmdbDisplay|data\/tmdb|poster_path|vote_average/);
+    }
+  });
+
+  it('fails lint when ranking or LLM code imports TMDB data', async () => {
+    const eslint = new ESLint();
+    const rules = async (code: string, filePath: string) => (await eslint.lintText(code, { filePath }))[0]!.messages.map((m) => m.ruleId);
+    expect(await rules(`import { tmdbDisplay } from '../db/schema.ts';\nexport const x = tmdbDisplay;\n`, 'src/llm/x.ts')).toContain('no-restricted-imports');
+    expect(await rules(`import { posterUrl } from '../data/tmdb/client.ts';\nexport const x = posterUrl;\n`, 'src/server/candidates.ts')).toContain('no-restricted-imports');
+    expect(await rules(`import { tmdbDisplay } from '../../db/schema.ts';\nexport const x = tmdbDisplay;\n`, 'src/data/axes/x.ts')).toContain('no-restricted-imports');
+  });
+
+  it('skips the enrichment without a token', () => {
+    expect(skipReason({})).toBe('TMDB_API_TOKEN not set');
+    expect(skipReason({ TMDB_API_TOKEN: 't' }, '/nonexistent/logo.svg')).toMatch(/tmdb-logo\.svg missing/);
+  });
+});
+
+describe('film card', () => {
+  const film = { id: 'Q1', title: 'A Film', year: 2001, runtimeMin: 99, genres: ['drama'], primaryGenre: 'drama', excerpt: null, wikipediaUrl: null };
+  const render = (f: typeof film & { tmdb?: unknown }) => renderToStaticMarkup(createElement(FilmCard, { film: f as never, reasons: ['why'], index: 0 }));
+
+  it('shows the poster, the rating badge and the TMDB credit when a row exists', () => {
+    const html = render({ ...film, tmdb: { posterUrl: 'https://image.tmdb.org/t/p/w342/x.jpg', voteAverage: 7.25, voteCount: 10 } });
+    expect(html).toContain('src="https://image.tmdb.org/t/p/w342/x.jpg"');
+    expect(html).toContain('TMDB rating 7.3/10');
+    expect(html).toContain('data-testid="tmdb-credit"');
+    expect(html).toContain('/tmdb-logo.svg');
+  });
+
+  it('keeps the typographic card without a row', () => {
+    const html = render(film);
+    expect(html).not.toMatch(/<img|tmdb/i);
+    expect(html).toContain('class="card-poster"');
+  });
+});

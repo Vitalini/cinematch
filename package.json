@@ -40,7 +40,9 @@
     "eval:golden": "tsx src/eval/run.ts",
     "eval:movielens": "tsx src/eval/movielens.ts",
     "eval:tune": "tsx src/eval/tune.ts",
-    "eval:gate": "tsx src/eval/gate.ts"
+    "eval:gate": "tsx src/eval/gate.ts",
+    "tmdb:enrich": "tsx src/data/tmdb/enrich.ts",
+    "tmdb:purge": "tsx src/data/tmdb/purge.ts"
   },
   "devDependencies": {
     "@playwright/test": "^1.65.1",

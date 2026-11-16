@@ -1,4 +1,5 @@
 import { sql } from 'drizzle-orm';
+import { posterUrl, TMDB_MAX_AGE_DAYS } from '../data/tmdb/client.ts';
 import type { Db } from '../db/client.ts';
 import { textArray } from './candidates.ts';
 
@@ -14,6 +15,8 @@ export interface FilmView {
   /** The first sentences of the English Wikipedia lead, else the catalog description. */
   excerpt: string | null;
   wikipediaUrl: string | null;
+  /** Poster and rating from TMDB. Present only when the optional enrichment stored a row. */
+  tmdb?: { posterUrl: string | null; voteAverage: number | null; voteCount: number | null };
 }
 
 type FilmViewRow = {
@@ -26,13 +29,17 @@ type FilmViewRow = {
   description: string | null;
   enwiki_title: string | null;
   lead_excerpt: string | null;
+  tmdb_id: number | null;
+  poster_path: string | null;
+  vote_average: number | null;
+  vote_count: number | null;
 };
 
 export const wikipediaUrl = (title: string) => `https://en.wikipedia.org/wiki/${encodeURIComponent(title.replace(/ /g, '_'))}`;
 
 function toView(r: FilmViewRow): FilmView {
   const genres = r.primary_genre ? [r.primary_genre, ...r.genre_buckets.filter((g) => g !== r.primary_genre)] : r.genre_buckets;
-  return {
+  const view: FilmView = {
     id: r.id,
     title: r.title,
     year: r.year,
@@ -42,14 +49,21 @@ function toView(r: FilmViewRow): FilmView {
     excerpt: r.lead_excerpt ?? r.description,
     wikipediaUrl: r.enwiki_title ? wikipediaUrl(r.enwiki_title) : null,
   };
+  if (r.tmdb_id != null) view.tmdb = { posterUrl: r.poster_path ? posterUrl(r.poster_path) : null, voteAverage: r.vote_average, voteCount: r.vote_count };
+  return view;
 }
+
+/** TMDB rows younger than the six-month limit of the TMDB terms; older rows are never shown. */
+const freshTmdb = sql.raw(`fetched_at > now() - interval '${TMDB_MAX_AGE_DAYS} days'`);
 
 /** Film views by id, in the order of `ids`; unknown ids are skipped. */
 export async function filmViews(db: Db, ids: readonly string[]): Promise<FilmView[]> {
   if (ids.length === 0) return [];
   const res = await db.execute<FilmViewRow>(sql`
-    select f.id, f.title, f.year, f.runtime_min, f.genre_buckets, f.primary_genre, f.description, f.enwiki_title, t.lead_excerpt
+    select f.id, f.title, f.year, f.runtime_min, f.genre_buckets, f.primary_genre, f.description, f.enwiki_title, t.lead_excerpt,
+      d.tmdb_id, d.poster_path, d.vote_average, d.vote_count
     from film f left join film_text t on t.film_id = f.id
+      left join (select * from tmdb_display where ${freshTmdb}) d on d.film_id = f.id
     where f.id = any(${textArray(ids)})`);
   const byId = new Map(res.rows.map((r) => [r.id, toView(r)]));
   return ids.flatMap((id) => byId.get(id) ?? []);
@@ -93,6 +107,6 @@ export async function onboardingFilms(db: Db, n = 15): Promise<FilmView[]> {
 
 /** True when any TMDB display data is stored, so the TMDB notice must show. */
 export async function tmdbShown(db: Db): Promise<boolean> {
-  const res = await db.execute<{ shown: boolean }>(sql`select exists (select 1 from tmdb_display) as shown`);
+  const res = await db.execute<{ shown: boolean }>(sql`select exists (select 1 from tmdb_display where ${freshTmdb}) as shown`);
   return res.rows[0]?.shown === true;
 }
