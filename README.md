@@ -5,7 +5,20 @@ request. Each pick comes with a reason. The catalog is built locally from Wikida
 Wikipedia. The app needs no API keys, no Docker and no hosted services.
 
 Status: early development. The data build, the recommendation engine with its evaluation, the HTTP
-API and the web app (onboarding, tonight's picks and the About page) are in place.
+API, the web app (onboarding, picks, reactions, lists and the About page) and three optional layers
+(posters, LLM wording, LLM tagging) are in place. The optional layers are off by default.
+
+## Quick start (no keys)
+
+```bash
+git clone <repository URL> cinematch && cd cinematch
+npm ci                 # dependencies and the git hooks
+npm run setup          # downloads the model and builds the catalog into data/ (resumable)
+npm run dev            # http://localhost:3100
+```
+
+`npm run setup -- --limit 300` builds a small sample first. Nothing else is needed: no key, no
+Docker, no hosted service.
 
 ## Prerequisites
 
@@ -15,12 +28,41 @@ API and the web app (onboarding, tonight's picks and the About page) are in plac
 
 ## Keys
 
-None are needed. Two optional keys unlock extra layers later:
+None are needed. Copy `.env.example` to `.env` to set optional variables; each line there has a
+comment. Three optional layers stay off until their variables are set, and without them the app
+behaves exactly as with no keys:
 
-- a TMDB API Read Access Token, from your TMDB account settings (posters only);
-- an Anthropic API key (optional wording of the reasons).
+| Layer | Turn it on | What it adds |
+|---|---|---|
+| Posters | `TMDB_API_TOKEN` (a TMDB API Read Access Token from your TMDB account settings), an approved TMDB logo saved as `public/tmdb-logo.svg`, then `npm run tmdb:enrich` | a poster and a TMDB rating badge on cards, with the TMDB credit; the About page shows the TMDB logo and notice |
+| LLM wording | `ANTHROPIC_API_KEY` and `LLM_ENABLED=true` (optional: `LLM_MODEL`, default `claude-haiku-5-5`; `LLM_DAILY_CALL_CAP`, default 300) | the server lets Claude parse free text and reword the first reason line of each pick |
+| LLM tagging | `ANTHROPIC_API_KEY` and `LLM_ENABLED=true` (optional: `TAG_COST_CAP_USD`, default 10), then `npm run tag:haiku` | mood axes and mood fits written by Claude Haiku through the Message Batches API instead of the zero-shot tagger |
 
-Copy `.env.example` to `.env` to set them. Every variable is optional.
+Each command prints `SKIP: <reason>` and exits 0 when its variables are missing:
+
+```bash
+npm run tmdb:enrich    # SKIP: TMDB_API_TOKEN not set
+npm run llm:try        # SKIP: ANTHROPIC_API_KEY not set (a smoke test of the LLM wording)
+npm run tag:haiku      # SKIP: ANTHROPIC_API_KEY not set
+```
+
+**Posters.** TMDB data is display-only: it never reaches the embeddings, the mood axes, the
+ranking, the reasons or an LLM prompt. A lint rule and a test enforce this. Enrichment joins on the
+TMDB id stored in Wikidata (P4947), sends at most 20 requests per second and honours `Retry-After`.
+Rows carry their fetch date: `npm run tmdb:enrich` refreshes rows older than 150 days, the app never
+shows rows older than six months, and `npm run tmdb:purge` deletes all TMDB data. Posters load from
+the TMDB image CDN; no poster file is stored. TMDB allows non-commercial use only.
+
+**LLM wording.** Each call has a 4-second timeout, no retry and a daily call cap. On any error,
+timeout, malformed answer or the cap, the request uses the rule-based parser and the template
+lines and still succeeds. The LLM never names a film: a reworded line that mentions a film, person
+or figure outside the pick's own facts is dropped and the template line stays. About $0.0007 per
+request with Claude Haiku 5.5.
+
+**LLM tagging.** About $2.6 for 12,000 films with the Batch API. The command stops before a
+submission whose projected cost would pass `TAG_COST_CAP_USD`, retries a film without a valid
+answer once, keeps zero-shot tags for films that fail twice, and resumes an open batch after an
+interruption. Rerunning the `axes` setup step replaces the Haiku tags with zero-shot ones.
 
 ## Rebuild
 
@@ -161,9 +203,10 @@ not redistributed here).
 - **Wikipedia** text is available under [CC BY-SA 4.0](https://en.wikipedia.org/wiki/Wikipedia:Copyrights).
   Cards that show a lead excerpt link to the source article and name the licence. Wikipedia text and
   everything computed from it are built locally and are not part of this repository.
-- **TMDB** (optional, posters only, off by default): when the poster enrichment is enabled, the app
-  shows the TMDB logo and this notice: "This product uses TMDB and the TMDB APIs but is not
-  endorsed, certified, or otherwise approved by TMDB."
+- **TMDB** (optional, posters and ratings only, off by default): when the poster enrichment has
+  stored data, the app shows the TMDB logo and this notice: "This product uses TMDB and the TMDB
+  APIs but is not endorsed, certified, or otherwise approved by TMDB." TMDB data is not part of
+  this repository and is never used for ranking or with an LLM.
 
 ## Data licence
 
