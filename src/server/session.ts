@@ -32,6 +32,8 @@ export function readCookie(header: string | null, name: string): string | undefi
 }
 
 export const cookieHeader = (value: string) => `${COOKIE_NAME}=${encodeURIComponent(value)}; Path=/; Max-Age=${MAX_AGE_S}; HttpOnly; SameSite=Lax`;
+/** Expires the device cookie. */
+export const clearCookieHeader = () => `${COOKIE_NAME}=; Path=/; Max-Age=0; HttpOnly; SameSite=Lax`;
 
 export interface Session {
   profileId: string;

@@ -1,11 +1,12 @@
-import { inArray, sql } from 'drizzle-orm';
+import { eq, inArray, sql } from 'drizzle-orm';
 import { z } from 'zod';
-import { film, reaction } from '../db/schema.ts';
+import { film, profile, reaction } from '../db/schema.ts';
 import { filmViews, onboardingFilms, searchFilms } from './films.ts';
 import { loadProfile } from './profile.ts';
+import { addReaction, profileLists, reactionBody, rebuildTaste, removeBody, removeFromList } from './reactions.ts';
 import { recommendBody, recommendForProfile } from './recommend-service.ts';
 import { getRuntime, type Runtime } from './runtime.ts';
-import { resolveSession, type Session } from './session.ts';
+import { clearCookieHeader, COOKIE_NAME, readCookie, resolveSession, verifyProfileId, type Session } from './session.ts';
 
 /** Marks the onboarding screen offers. */
 export const MARK_KINDS = ['love', 'dislike', 'not_seen'] as const;
@@ -15,7 +16,7 @@ export const ONBOARDING_MIN_MARKS = 10;
 
 export type ErrorCode = 'invalid_json' | 'invalid_request' | 'unknown_film' | 'model_unavailable' | 'server_error';
 
-function json(body: unknown, status = 200, session?: Session): Response {
+function json(body: unknown, status = 200, session?: Session | { setCookie: string }): Response {
   const headers = new Headers({ 'content-type': 'application/json', 'cache-control': 'no-store' });
   if (session?.setCookie) headers.set('set-cookie', session.setCookie);
   return new Response(JSON.stringify(body), { status, headers });
@@ -100,7 +101,47 @@ export async function handleOnboardingPost(rt: Runtime, req: Request): Promise<R
   const missing = ids.filter((id) => !known.some((k) => k.id === id));
   if (missing.length) return fail(400, 'unknown_film', `Unknown film: ${missing.join(', ')}`, session);
   await rt.db.insert(reaction).values(body.value.marks.map((m) => ({ profileId: session.profileId, filmId: m.filmId, kind: m.kind })));
+  await rebuildTaste(rt.db, session.profileId);
   return json(await profileSummary(rt, session.profileId), 200, session);
+}
+
+async function knownFilm(rt: Runtime, filmId: string): Promise<boolean> {
+  return (await rt.db.select({ id: film.id }).from(film).where(eq(film.id, filmId))).length > 0;
+}
+
+/** `POST /api/v1/reactions`: one reaction to a film; the latest reaction per film wins. */
+export async function handleReactionPost(rt: Runtime, req: Request): Promise<Response> {
+  const body = await readBody(req, reactionBody);
+  if (!body.ok) return body.res;
+  const session = await resolveSession(rt.db, req, rt.cookieSecret);
+  if (!(await knownFilm(rt, body.value.filmId))) return fail(400, 'unknown_film', `Unknown film: ${body.value.filmId}`, session);
+  await addReaction(rt.db, session.profileId, body.value);
+  return json(await profileSummary(rt, session.profileId), 200, session);
+}
+
+/** `DELETE /api/v1/reactions`: takes a film off one list (watchlist, history, hidden, not this). */
+export async function handleReactionDelete(rt: Runtime, req: Request): Promise<Response> {
+  const body = await readBody(req, removeBody);
+  if (!body.ok) return body.res;
+  const session = await resolveSession(rt.db, req, rt.cookieSecret);
+  await removeFromList(rt.db, session.profileId, body.value);
+  return json(await profileSummary(rt, session.profileId), 200, session);
+}
+
+/** `GET /api/v1/profile/lists`: watchlist, history, hidden and "not this" films, the newest first. */
+export async function handleLists(rt: Runtime, req: Request): Promise<Response> {
+  const session = await resolveSession(rt.db, req, rt.cookieSecret);
+  return json(await profileLists(rt.db, session.profileId), 200, session);
+}
+
+/**
+ * `DELETE /api/v1/profile`: deletes the device profile with its reactions and taste, and clears
+ * the cookie. The next request starts a new, empty profile.
+ */
+export async function handleProfileDelete(rt: Runtime, req: Request): Promise<Response> {
+  const id = verifyProfileId(readCookie(req.headers.get('cookie'), COOKIE_NAME), rt.cookieSecret);
+  const deleted = id ? await rt.db.delete(profile).where(eq(profile.id, id)).returning({ id: profile.id }) : [];
+  return json({ reset: deleted.length > 0 }, 200, { setCookie: clearCookieHeader() });
 }
 
 /** `GET /api/v1/profile`: how many films the device profile has marked. */
