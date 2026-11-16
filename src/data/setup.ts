@@ -1,12 +1,17 @@
 import { parseArgs } from 'node:util';
 import { isMain, runCli } from '../cli.ts';
 import { openDb, type Db } from '../db/client.ts';
-import { readStep } from './setup-state.ts';
+import { tagCatalog } from './axes/zero-shot.ts';
+import { derive } from './derive.ts';
+import { embedFilms } from './embed/embed.ts';
+import { fetchModel, getEmbedder } from './embed/model.ts';
+import { fmt, readStep, writeStep } from './setup-state.ts';
 import { createWikidataClient } from './wikidata/client.ts';
 import { ingest } from './wikidata/ingest.ts';
+import { createWikipediaClient } from './wikipedia/client.ts';
+import { buildText } from './wikipedia/text.ts';
 
 export const DEFAULT_TARGET = 12_000;
-const CACHE_DIR = 'data/cache/wikidata';
 
 interface StepContext {
   db: Db;
@@ -16,17 +21,62 @@ interface StepContext {
 
 interface Step {
   name: string;
+  /** Data steps run on the output of the data steps before them. */
+  data: boolean;
   run(ctx: StepContext): Promise<string>;
 }
 
 /** Setup steps in run order. */
 export const STEPS: Step[] = [
   {
+    name: 'model:fetch',
+    data: false,
+    async run({ db }) {
+      const r = await fetchModel();
+      await writeStep(db, 'model:fetch', 'done', { counts: { model: r.model, dim: r.dim } });
+      return `${r.model}, ${r.dim} dimensions`;
+    },
+  },
+  {
     name: 'ingest',
+    data: true,
     async run({ db, target, log }) {
-      const client = createWikidataClient({ cacheDir: CACHE_DIR });
+      const client = createWikidataClient({ cacheDir: 'data/cache/wikidata' });
       const r = await ingest(db, client, { target, log });
-      return `${r.films} films (pool ${r.pool}) in ${Math.round(r.poolSeconds + r.detailSeconds)}s, ${client.stats.requests} requests, ${client.stats.cacheHits} cached`;
+      return `${r.films} films (pool ${r.pool}), ${client.stats.requests} requests, ${client.stats.cacheHits} cached`;
+    },
+  },
+  {
+    name: 'text',
+    data: true,
+    async run({ db, log }) {
+      const client = createWikipediaClient({ cacheDir: 'data/cache/wikipedia' });
+      const r = await buildText(db, client, { log });
+      return `${r.films} films, ${r.full} full (${((100 * r.full) / Math.max(r.films, 1)).toFixed(1)}%), ${client.stats.requests} requests, ${client.stats.cacheHits} cached`;
+    },
+  },
+  {
+    name: 'embed',
+    data: true,
+    async run({ db, log }) {
+      const r = await embedFilms(db, await getEmbedder(), { log });
+      return `${r.embedded} embedded, ${r.skipped} unchanged, ${r.rate.toFixed(1)}/s`;
+    },
+  },
+  {
+    name: 'axes',
+    data: true,
+    async run({ db, log }) {
+      const r = await tagCatalog(db, await getEmbedder(), { log });
+      return `${r.films} films tagged`;
+    },
+  },
+  {
+    name: 'derive',
+    data: true,
+    async run({ db, log }) {
+      const r = await derive(db, { log });
+      return `${r.films} films, ${r.centroids} mood centroids`;
     },
   },
 ];
@@ -39,6 +89,19 @@ export function selectSteps(opts: { only?: string; from?: string }): Step[] {
   if (opts.only) return STEPS.filter((s) => s.name === opts.only);
   if (opts.from) return STEPS.slice(names.indexOf(opts.from));
   return STEPS;
+}
+
+type StepRow = Awaited<ReturnType<typeof readStep>>;
+
+/**
+ * A finished step is skipped unless the ingest target changed or an earlier data step
+ * finished after it (its input is newer than its output).
+ */
+export function isFresh(step: Step, row: StepRow, earlier: StepRow[], target: number): boolean {
+  if (row?.status !== 'done') return false;
+  if (step.name === 'ingest' && (row.counts as Record<string, unknown> | null)?.target !== target) return false;
+  if (!step.data) return true;
+  return earlier.every((e) => e == null || e.updatedAt <= row.updatedAt);
 }
 
 async function main() {
@@ -64,17 +127,28 @@ async function main() {
       }
       return;
     }
-    for (const step of selectSteps(values)) {
-      const prev = await readStep(db, step.name);
-      const prevTarget = (prev?.counts as Record<string, unknown> | null)?.target;
-      if (!values.force && prev?.status === 'done' && prevTarget === target) {
-        console.log(`${step.name}: done, skipped (use --force to rerun)`);
-        continue;
+    const selected = new Set(selectSteps(values));
+    const started = Date.now();
+    const earlierData: StepRow[] = [];
+    for (const step of STEPS) {
+      const row = await readStep(db, step.name);
+      if (selected.has(step)) {
+        if (!values.force && isFresh(step, row, earlierData, target)) {
+          console.log(`${step.name}: done, skipped (use --force to rerun)`);
+        } else {
+          const t0 = Date.now();
+          try {
+            const summary = await step.run({ db, target, log: (l) => console.log(l) });
+            console.log(`${step.name}: done in ${fmt((Date.now() - t0) / 1000)}, ${summary}`);
+          } catch (err) {
+            await writeStep(db, step.name, 'failed');
+            throw err;
+          }
+        }
       }
-      const started = Date.now();
-      const summary = await step.run({ db, target, log: (l) => console.log(l) });
-      console.log(`${step.name}: done in ${Math.round((Date.now() - started) / 1000)}s, ${summary}`);
+      if (step.data) earlierData.push(await readStep(db, step.name));
     }
+    console.log(`setup: total ${fmt((Date.now() - started) / 1000)}`);
   } finally {
     await close();
   }
