@@ -62,7 +62,8 @@ request with Claude Haiku 5.5.
 **LLM tagging.** About $2.6 for 12,000 films with the Batch API. The command stops before a
 submission whose projected cost would pass `TAG_COST_CAP_USD`, retries a film without a valid
 answer once, keeps zero-shot tags for films that fail twice, and resumes an open batch after an
-interruption. Rerunning the `axes` setup step replaces the Haiku tags with zero-shot ones.
+interruption. Rerunning the `axes` setup step keeps the Haiku tags;
+`npm run setup -- --only axes --force --overwrite-haiku` replaces them with zero-shot ones.
 
 ## Rebuild
 
@@ -77,7 +78,8 @@ npm run setup -- --status               # one line per step
 
 `npm run setup` runs these steps in order. Each step records its status in the database, and a
 finished step is skipped until an earlier step changes, so the command resumes after an
-interruption. `--only <step>` and `--from <step>` pick steps; `--force` reruns them.
+interruption. `--only <step>` and `--from <step>` pick steps; `--force` reruns them. The `axes` step keeps
+Haiku tags unless `--overwrite-haiku` is passed.
 
 | Step | What it does |
 |---|---|
