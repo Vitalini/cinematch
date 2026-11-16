@@ -12,8 +12,9 @@ import { isMain, runCli } from '../cli.ts';
 import { getEmbedder, type Embedder } from '../data/embed/model.ts';
 import { openDb, type Db } from '../db/client.ts';
 import { createMemorySource } from '../engine/memory-source.ts';
-import { candidateQuery, rank, recommend } from '../engine/recommend.ts';
-import type { Candidate, CandidateSource, RecommendInput, RecommendRequest } from '../engine/types.ts';
+import { candidateQuery, fetchScales, rank, recommend } from '../engine/recommend.ts';
+import type { Scales } from '../engine/scale.ts';
+import type { Candidate, CandidateSource, RecommendInput, RecommendRequest, RecommendResult } from '../engine/types.ts';
 import { DEFAULT_WEIGHTS, type Weights } from '../engine/weights.ts';
 import { loadCatalog } from '../server/candidates.ts';
 import { parseText, titleResolver } from '../server/parse-text.ts';
@@ -92,15 +93,29 @@ export async function prepareQueries(queries: readonly GoldenQuery[], catalog: E
 
 export type Rankings = Record<System, Map<string, string[]>>;
 
-/** The engine's candidates per query, fetched once so that tuning only re-runs `rank`. */
-export async function cacheCandidates(prepared: readonly PreparedQuery[], catalog: EvalCatalog, weights: Weights = DEFAULT_WEIGHTS): Promise<Map<string, Candidate[]>> {
-  const out = new Map<string, Candidate[]>();
-  for (const p of prepared) out.set(p.query.id, await catalog.source.candidates(await candidateQuery(p.input, weights, p.seed, catalog.source)));
+/** What `recommend` fetches for one query: its candidates and the catalog scales of its references. */
+export interface CachedQuery {
+  candidates: Candidate[];
+  scales: Scales;
+}
+
+/**
+ * The engine's candidates and catalog scales per query, fetched once so that tuning only re-runs
+ * `rank`. Without the scales, `rank` would measure them over the candidates instead of the catalog.
+ */
+export async function cacheCandidates(prepared: readonly PreparedQuery[], catalog: EvalCatalog, weights: Weights = DEFAULT_WEIGHTS): Promise<Map<string, CachedQuery>> {
+  const out = new Map<string, CachedQuery>();
+  for (const p of prepared) {
+    const candidates = await catalog.source.candidates(await candidateQuery(p.input, weights, p.seed, catalog.source));
+    out.set(p.query.id, { candidates, scales: await fetchScales(catalog.source, p.input, p.seed, p.liked) });
+  }
   return out;
 }
 
-export function rankEngine(prepared: readonly PreparedQuery[], candidates: ReadonlyMap<string, Candidate[]>, weights: Weights): Map<string, string[]> {
-  return new Map(prepared.map((p) => [p.query.id, rank(candidates.get(p.query.id)!, p.input, weights, { seed: p.seed, liked: p.liked }).items.map((i) => i.filmId)]));
+/** Ranks one query from its cached candidates with the same catalog scales `recommend` uses. */
+export function rankCached(p: PreparedQuery, cached: ReadonlyMap<string, CachedQuery>, weights: Weights): RecommendResult {
+  const { candidates, scales } = cached.get(p.query.id)!;
+  return rank(candidates, p.input, weights, { seed: p.seed, liked: p.liked, scales });
 }
 
 export async function runSystems(prepared: readonly PreparedQuery[], catalog: EvalCatalog, weights: Weights = DEFAULT_WEIGHTS): Promise<Rankings> {

@@ -11,13 +11,12 @@
 import { isMain, runCli } from '../cli.ts';
 import { getEmbedder } from '../data/embed/model.ts';
 import { openDb } from '../db/client.ts';
-import { rank } from '../engine/recommend.ts';
-import type { Candidate, RecommendResult } from '../engine/types.ts';
+import type { RecommendResult } from '../engine/types.ts';
 import { DEFAULT_WEIGHTS, type Weights } from '../engine/weights.ts';
 import { titleResolver } from '../server/parse-text.ts';
 import { genreOnly, mostPopular } from './baselines.ts';
 import { goldenPrecision, type GoldenQuery, type LabelIndex } from './golden.ts';
-import { cacheCandidates, openGoldenRun, POOL_K, prepareQueries, writeReport, type EvalCatalog, type PreparedQuery } from './run.ts';
+import { cacheCandidates, openGoldenRun, POOL_K, prepareQueries, rankCached, writeReport, type CachedQuery, type EvalCatalog, type PreparedQuery } from './run.ts';
 
 export type ComponentWeights = Pick<Weights, 'taste' | 'mood' | 'quality' | 'popularity' | 'novelty'>;
 const KEYS = ['taste', 'mood', 'quality', 'popularity', 'novelty'] as const;
@@ -70,11 +69,11 @@ export function recognisable(result: RecommendResult, popPct: (id: string) => nu
 
 export const tasteShows = (result: RecommendResult) => result.items.slice(0, 5).filter((i) => i.reasons.some((r) => r.kind === 'similar_to_liked')).length >= 2;
 
-function evaluate(prepared: readonly PreparedQuery[], checks: readonly PreparedQuery[], candidates: ReadonlyMap<string, Candidate[]>, catalog: EvalCatalog, labels: LabelIndex, weights: Weights, baselineBest: number): Trial {
-  const results = new Map(prepared.map((p) => [p.query.id, rank(candidates.get(p.query.id)!, p.input, weights, { seed: p.seed, liked: p.liked })]));
+function evaluate(prepared: readonly PreparedQuery[], checks: readonly PreparedQuery[], candidates: ReadonlyMap<string, CachedQuery>, catalog: EvalCatalog, labels: LabelIndex, weights: Weights, baselineBest: number): Trial {
+  const results = new Map(prepared.map((p) => [p.query.id, rankCached(p, candidates, weights)]));
   const precision5 = goldenPrecision(new Map([...results].map(([q, r]) => [q, r.items.map((i) => i.filmId)])), labels);
   const a = checks.find((c) => c.query.id === CHECK_A.id)!;
-  const resultA = rank(candidates.get(a.query.id)!, a.input, weights, { seed: a.seed, liked: a.liked });
+  const resultA = rankCached(a, candidates, weights);
   const eligible = precision5 > baselineBest && recognisable(resultA, (id) => catalog.byId.get(id)?.popPct ?? 0) && tasteShows(results.get(CHECK_B)!);
   const { taste, mood, quality, popularity, novelty, mmrLambda } = weights;
   return { weights: { taste, mood, quality, popularity, novelty, mmrLambda }, precision5, eligible };
