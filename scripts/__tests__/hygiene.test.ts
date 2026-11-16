@@ -76,6 +76,14 @@ describe('scan-pii.sh --staged', () => {
     expect(r.stdout.trim()).toBe('d.txt:1');
   });
 
+  it('flags a denylisted name on a line with an allowed noreply address', () => {
+    writeFileSync(join(repo, '.pii-denylist'), 'Jane Example\n');
+    stage('f.txt', `Co-authored-by: Jane Example <${['123+someone', 'users.noreply.github.com'].join('@')}>\n`);
+    const r = run('scripts/scan-pii.sh', '--staged');
+    expect(r.status).toBe(1);
+    expect(r.stdout.trim()).toBe('f.txt:1');
+  });
+
   it('scans a file that was renamed and edited', () => {
     stage('g.txt', 'A film list for tonight.\n'.repeat(20));
     git('-c', 'user.name=t', '-c', 'user.email=t@users.noreply.github.com', 'commit', '-qm', 'base', '--no-verify');

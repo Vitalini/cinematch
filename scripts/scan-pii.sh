@@ -28,10 +28,11 @@ allow_filter() {
 scan_stream() {
   local name="$1" content
   content="$(cat)"
+  # The allow list only excuses path and address hits; a denylisted name is always a hit.
   {
-    grep -nIE -e "$home_re" -e "$email_re" <<<"$content"
+    grep -nIE -e "$home_re" -e "$email_re" <<<"$content" | allow_filter
     [[ -n "$denylist" ]] && grep -nIiF -f <(grep -v '^$' "$denylist") <<<"$content"
-  } | allow_filter | cut -d: -f1 | sort -un | sed "s|^|$name:|"
+  } | cut -d: -f1 | sort -un | sed "s|^|$name:|"
 }
 
 hits=""
