@@ -1,11 +1,12 @@
 import { and, eq, inArray, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { film, profile, reaction, recommendationLog } from '../db/schema.ts';
-import { filmViews, onboardingFilms, searchFilms } from './films.ts';
+import { filmViews, onboardingFilms, type FilmView } from './films.ts';
 import { loadProfile } from './profile.ts';
-import { addReaction, profileLists, reactionBody, rebuildTaste, removeBody, removeFromList } from './reactions.ts';
+import { addReaction, profileLists, reactionBody, rebuildTaste, removeBody, removeFromList, titleStates, type TitleState } from './reactions.ts';
 import { recommendBody, recommendForProfile } from './recommend-service.ts';
 import { getRuntime, type Runtime } from './runtime.ts';
+import { MAX_QUERY, queryIndex, type Hit } from './search.ts';
 import { clearCookieHeader, COOKIE_NAME, readCookie, resolveSession, verifyProfileId, type Session } from './session.ts';
 
 /** Marks the onboarding screen offers. */
@@ -73,10 +74,34 @@ export async function handleRecommend(rt: Runtime, req: Request): Promise<Respon
   return json(await recommendForProfile(rt, session.profileId, body.value), 200, session);
 }
 
-/** `GET /api/v1/films/search?q=`: up to eight films by title. */
+const queryOf = (url: URL) => (url.searchParams.get('q') ?? '').trim().slice(0, MAX_QUERY);
+
+/** `GET /api/v1/films/search?q=`: up to eight films with an embedding by title, for the onboarding and seed pickers. */
 export async function handleSearch(rt: Runtime, req: Request): Promise<Response> {
-  const q = (new URL(req.url).searchParams.get('q') ?? '').trim().slice(0, 100);
-  return json({ films: q.length < 2 ? [] : await searchFilms(rt.db, q) });
+  const hits = queryIndex(await rt.searchIndex(), queryOf(new URL(req.url)), { limit: 8, embeddedOnly: true });
+  return json({ films: await filmViews(rt.db, hits.map((h) => h.id)) });
+}
+
+export type SearchHit = { kind: 'film'; film: FilmView; state: TitleState } & Omit<Hit, 'id'>;
+
+const searchLimit = z.coerce.number().int().min(1).max(30).default(20);
+
+/** `GET /api/v1/search?q=&limit=`: titles and the films of matching people, with the profile's state of each. */
+export async function handleTitleSearch(rt: Runtime, req: Request): Promise<Response> {
+  const url = new URL(req.url);
+  const limit = searchLimit.safeParse(url.searchParams.get('limit') ?? undefined);
+  if (!limit.success) return fail(400, 'invalid_request', 'limit must be an integer from 1 to 30.');
+  const query = queryOf(url);
+  const session = await resolveSession(rt.db, req, rt.cookieSecret);
+  const hits = queryIndex(await rt.searchIndex(), query, { limit: limit.data, people: true });
+  const ids = hits.map((h) => h.id);
+  const [views, states] = await Promise.all([filmViews(rt.db, ids), titleStates(rt.db, session.profileId, ids)]);
+  const byId = new Map(views.map((v) => [v.id, v]));
+  const results: SearchHit[] = hits.flatMap(({ id, ...hit }) => {
+    const film = byId.get(id);
+    return film ? [{ kind: 'film' as const, film, ...hit, state: states.get(id)! }] : [];
+  });
+  return json({ query, results }, 200, session);
 }
 
 /** `GET /api/v1/onboarding`: films to mark, with the profile's marks so far. */

@@ -91,6 +91,26 @@ export async function latestReactions(db: Db, profileId: string, filmIds?: reado
   return res.rows;
 }
 
+export interface TitleState {
+  seen: boolean;
+  /** The rating of a seen film, or null. */
+  rating: number | null;
+  onList: boolean;
+}
+
+/** Seen, rating and watchlist state of each film in `filmIds`, from the latest reaction per film. */
+export async function titleStates(db: Db, profileId: string, filmIds: readonly string[]): Promise<Map<string, TitleState>> {
+  const rows = filmIds.length ? await latestReactions(db, profileId, filmIds) : [];
+  const latest = new Map(rows.map((r) => [r.film_id, r]));
+  return new Map(
+    filmIds.map((id) => {
+      const r = latest.get(id);
+      const seen = r != null && LIST_KINDS.history.includes(r.kind);
+      return [id, { seen, rating: seen ? r.rating : null, onList: r?.kind === 'watchlist' }];
+    }),
+  );
+}
+
 /** The profile's lists from the latest reaction per film, the newest first. */
 export async function profileLists(db: Db, profileId: string): Promise<Lists> {
   const rows = await latestReactions(db, profileId);

@@ -74,19 +74,6 @@ export async function filmViews(db: Db, ids: readonly string[]): Promise<FilmVie
   return ids.flatMap((id) => byId.get(id) ?? []);
 }
 
-/** Films whose title matches `q`: exact, then prefix, then trigram similarity; better-known films first on ties. */
-export async function searchFilms(db: Db, q: string, limit = 8): Promise<FilmView[]> {
-  const escaped = q.toLowerCase().replace(/[\\%_]/g, (c) => `\\${c}`);
-  const prefix = `${escaped}%`;
-  const res = await db.execute<{ id: string }>(sql`
-    select f.id from film f join film_embedding e on e.film_id = f.id
-    where lower(f.title) like ${`%${prefix}`} or similarity(lower(f.title), lower(${q})) >= 0.3
-    order by lower(f.title) = lower(${q}) desc, lower(f.title) like ${prefix} desc, similarity(lower(f.title), lower(${q})) desc,
-      f.sitelinks desc, substring(f.id from 2)::bigint
-    limit ${limit}`);
-  return filmViews(db, res.rows.map((r) => r.id));
-}
-
 /**
  * Films to mark on the first visit: the best-known film whose strongest mood is each of the
  * twelve moods, then the best-known films overall up to `n`. Documentaries are left out.

@@ -1,0 +1,230 @@
+import { sql } from 'drizzle-orm';
+import type { Db } from '../db/client.ts';
+
+/**
+ * The title index: every title and every stored person, normalised once per server process.
+ * The catalog changes only through the setup scripts, which run with the server stopped, so the
+ * index never goes stale. A linear scan over it answers a query in a few milliseconds.
+ */
+
+/** How a title was found, best first. */
+export const MATCH_TIERS = ['exact', 'prefix', 'word', 'contains', 'fuzzy'] as const;
+export type Match = (typeof MATCH_TIERS)[number] | 'person';
+export type Role = 'director' | 'cast';
+
+/** The longest query that is read; the rest is cut. */
+export const MAX_QUERY = 100;
+const MIN_QUERY = 2;
+const MIN_CONTAINS = 3;
+const MIN_FUZZY = 4;
+const MIN_PERSON = 3;
+/** pg_trgm's default similarity threshold. */
+const FUZZY_MIN_SIMILARITY = 0.3;
+const MAX_PEOPLE = 2;
+const FILMS_PER_PERSON = 6;
+
+const FOLD: Record<string, string> = { ø: 'o', ł: 'l', đ: 'd', æ: 'ae', œ: 'oe', ß: 'ss', '&': ' and ' };
+const ARTICLE = /^(?:the|a|an) (?=\S)/;
+
+/**
+ * The search key of a title, a name or a query: accents, case and punctuation removed, "&" read
+ * as "and", apostrophes dropped without a space ("kiki's" is "kikis").
+ */
+export function normalizeTitle(text: string): string {
+  // Lower case before and after the decomposition: either one can bring back a capital or a mark.
+  return text
+    .toLowerCase()
+    .normalize('NFKD')
+    .replace(/\p{M}/gu, '')
+    .toLowerCase()
+    .replace(/[øłđæœß&]/g, (c) => FOLD[c]!)
+    .replace(/['’]/g, '')
+    .replace(/[^\p{L}\p{N}]+/gu, ' ')
+    .trim();
+}
+
+/** A key without its leading English article, when a word remains after it. */
+const bareOf = (key: string) => key.replace(ARTICLE, '');
+
+/** The trigrams of a key as pg_trgm builds them: each word padded with two spaces before and one after. */
+function trigrams(key: string): Set<string> {
+  const out = new Set<string>();
+  for (const word of key.split(' ')) {
+    if (!word) continue;
+    const padded = `  ${word} `;
+    for (let i = 0; i + 3 <= padded.length; i++) out.add(padded.slice(i, i + 3));
+  }
+  return out;
+}
+
+/** pg_trgm similarity of two keys: shared trigrams over all trigrams. */
+export function trigramSimilarity(a: string, b: string): number {
+  return jaccard(trigrams(a), trigrams(b));
+}
+
+function jaccard(a: ReadonlySet<string>, b: ReadonlySet<string>): number {
+  const [small, large] = a.size <= b.size ? [a, b] : [b, a];
+  if (small.size === 0) return 0;
+  let shared = 0;
+  for (const g of small) if (large.has(g)) shared++;
+  return shared / (a.size + b.size - shared);
+}
+
+export type TitleRow = {
+  id: string;
+  title: string;
+  sitelinks: number;
+  embedded: boolean;
+};
+
+export type CreditRow = {
+  personId: string;
+  name: string;
+  filmId: string;
+  role: Role;
+};
+
+interface TitleEntry extends TitleRow {
+  key: string;
+  bare: string;
+  /** " " + key, so a word start is a substring search. */
+  spaced: string;
+  grams: Set<string>;
+  qid: number;
+}
+
+interface PersonEntry {
+  id: string;
+  name: string;
+  key: string;
+  spaced: string;
+  /** The person's films, the best-known first; directing wins over acting in the same film. */
+  films: Array<{ entry: TitleEntry; role: Role }>;
+}
+
+export interface SearchIndex {
+  titles: TitleEntry[];
+  people: PersonEntry[];
+}
+
+const byFame = (a: TitleEntry, b: TitleEntry) => b.sitelinks - a.sitelinks || a.qid - b.qid;
+
+export function buildIndex(titles: readonly TitleRow[], credits: readonly CreditRow[]): SearchIndex {
+  const entries = titles.map((t): TitleEntry => {
+    const key = normalizeTitle(t.title);
+    const bare = bareOf(key);
+    return { ...t, key, bare, spaced: ` ${key}`, grams: trigrams(bare), qid: Number(t.id.slice(1)) };
+  });
+  const byId = new Map(entries.map((e) => [e.id, e]));
+  const people = new Map<string, { id: string; name: string; roles: Map<string, Role> }>();
+  for (const c of credits) {
+    const entry = byId.get(c.filmId);
+    if (!entry) continue;
+    let p = people.get(c.personId);
+    if (!p) people.set(c.personId, (p = { id: c.personId, name: c.name, roles: new Map() }));
+    if (p.roles.get(c.filmId) !== 'director') p.roles.set(c.filmId, c.role);
+  }
+  const list = [...people.values()].map((p): PersonEntry => {
+    const key = normalizeTitle(p.name);
+    const films = [...p.roles].map(([id, role]) => ({ entry: byId.get(id)!, role })).sort((a, b) => byFame(a.entry, b.entry));
+    return { id: p.id, name: p.name, key, spaced: ` ${key}`, films };
+  });
+  return { titles: entries, people: list.filter((p) => p.key) };
+}
+
+export interface Hit {
+  id: string;
+  match: Match;
+  via?: { personId: string; name: string; role: Role };
+}
+
+export interface QueryOptions {
+  limit: number;
+  /** Only films with an embedding: the films the engine can use as a seed or a taste mark. */
+  embeddedOnly?: boolean;
+  /** Add the films of people whose name matches. */
+  people?: boolean;
+}
+
+/** The query as the index reads it: normalised and cut to `MAX_QUERY` characters. */
+export const queryKey = (q: string) => normalizeTitle(q.slice(0, MAX_QUERY));
+
+/** The tier of a title for a query, or -1. Fuzzy hits also return their similarity. */
+function tierOf(e: TitleEntry, qk: string, qb: string, qGrams: Set<string>): { tier: number; sim: number } {
+  if (e.key === qk || e.key === qb || e.bare === qk || e.bare === qb) return { tier: 0, sim: 1 };
+  if (e.key.startsWith(qk) || e.bare.startsWith(qk) || e.key.startsWith(qb) || e.bare.startsWith(qb)) return { tier: 1, sim: 1 };
+  if (e.spaced.includes(` ${qk}`)) return { tier: 2, sim: 1 };
+  if (qk.length >= MIN_CONTAINS && e.key.includes(qk)) return { tier: 3, sim: 1 };
+  // The similarity can reach the threshold only when the smaller trigram set is big enough.
+  if (qk.length >= MIN_FUZZY && Math.min(e.grams.size, qGrams.size) >= FUZZY_MIN_SIMILARITY * Math.max(e.grams.size, qGrams.size)) {
+    const sim = jaccard(e.grams, qGrams);
+    if (sim >= FUZZY_MIN_SIMILARITY) return { tier: 4, sim };
+  }
+  return { tier: -1, sim: 0 };
+}
+
+/** Up to two people whose name is the query or has a word that starts with it; the most credited first. */
+function matchingPeople(index: SearchIndex, qk: string): PersonEntry[] {
+  return index.people
+    .flatMap((p) => (p.key === qk ? [{ p, tier: 0 }] : p.spaced.includes(` ${qk}`) ? [{ p, tier: 1 }] : []))
+    .sort((a, b) => a.tier - b.tier || b.p.films.length - a.p.films.length || a.p.name.localeCompare(b.p.name))
+    .slice(0, MAX_PEOPLE)
+    .map(({ p }) => p);
+}
+
+/**
+ * Titles that match `q`, ranked by match tier (fuzzy hits by similarity), then by sitelinks, then
+ * by QID. The best-known films of up to two people whose name matches come after the title hits
+ * and before the fuzzy ones: a name typed in full is a stronger match than a title one typo away.
+ */
+export function queryIndex(index: SearchIndex, q: string, opts: QueryOptions): Hit[] {
+  const qk = queryKey(q);
+  if (qk.length < MIN_QUERY) return [];
+  const qb = bareOf(qk);
+  const qGrams = trigrams(qb);
+  const found: Array<{ e: TitleEntry; tier: number; sim: number }> = [];
+  for (const e of index.titles) {
+    if (opts.embeddedOnly && !e.embedded) continue;
+    const { tier, sim } = tierOf(e, qk, qb, qGrams);
+    if (tier >= 0) found.push({ e, tier, sim });
+  }
+  found.sort((a, b) => a.tier - b.tier || b.sim - a.sim || byFame(a.e, b.e));
+  const fuzzyFrom = found.findIndex((f) => MATCH_TIERS[f.tier] === 'fuzzy');
+  const titleHits = found.map(({ e, tier }): Hit => ({ id: e.id, match: MATCH_TIERS[tier]! }));
+  const strong = fuzzyFrom < 0 ? titleHits : titleHits.slice(0, fuzzyFrom);
+  const fuzzy = fuzzyFrom < 0 ? [] : titleHits.slice(fuzzyFrom);
+
+  const personHits: Hit[] = [];
+  if (opts.people && qk.length >= MIN_PERSON && strong.length < opts.limit) {
+    for (const p of matchingPeople(index, qk)) {
+      for (const { entry, role } of p.films.filter((f) => !opts.embeddedOnly || f.entry.embedded).slice(0, FILMS_PER_PERSON)) {
+        personHits.push({ id: entry.id, match: 'person', via: { personId: p.id, name: p.name, role } });
+      }
+    }
+  }
+  const seen = new Set<string>();
+  const hits: Hit[] = [];
+  for (const hit of [...strong, ...personHits, ...fuzzy]) {
+    if (hits.length >= opts.limit) break;
+    if (seen.has(hit.id)) continue;
+    seen.add(hit.id);
+    hits.push(hit);
+  }
+  return hits;
+}
+
+/** Reads every title and every credited person from the catalog and builds the index. */
+export async function loadIndex(db: Db): Promise<SearchIndex> {
+  const [titles, credits] = await Promise.all([
+    db.execute<TitleRow>(sql`
+      select f.id, f.title, f.sitelinks, (e.film_id is not null) as embedded
+      from film f left join film_embedding e on e.film_id = f.id`),
+    db.execute<CreditRow>(sql`
+      select p.id as "personId", p.name, c.film_id as "filmId", c.role from (
+        select id as film_id, unnest(director_qids) as person_id, 'director' as role from film
+        union all
+        select id, unnest(cast_qids), 'cast' from film
+      ) c join person p on p.id = c.person_id`),
+  ]);
+  return buildIndex(titles.rows, credits.rows);
+}

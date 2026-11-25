@@ -1,11 +1,11 @@
-import { eq } from 'drizzle-orm';
+import { eq, sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { EMBEDDING_DIM, type Embedder } from '../../data/embed/model.ts';
 import { openDb, type DbHandle } from '../../db/client.ts';
 import { loadFixtureCatalog } from '../../db/fixture-catalog.ts';
 import { profile, recommendationLog } from '../../db/schema.ts';
 import { byTitle } from '../../engine/__tests__/fixture-source.ts';
-import { handleHealth, handleOnboardingGet, handleOnboardingPost, handleProfile, handleReactionPost, handleRecommend, handleSearch } from '../api.ts';
+import { handleHealth, handleOnboardingGet, handleOnboardingPost, handleProfile, handleReactionPost, handleRecommend, handleSearch, handleTitleSearch } from '../api.ts';
 import { createPgSource } from '../candidates.ts';
 import { createRuntime, type Runtime } from '../runtime.ts';
 import { COOKIE_NAME, signProfileId } from '../session.ts';
@@ -151,8 +151,48 @@ describe('API v1', () => {
     const res = await read(await handleSearch(rt, get('/films/search?q=arriv')));
     expect(res.films[0].title).toBe('Arrival');
     expect((await read(await handleSearch(rt, get('/films/search?q=a')))).films).toEqual([]);
+    expect((await read(await handleSearch(rt, get('/films/search?q=amelie')))).films[0].title).toBe('Amélie');
+    // At most eight films, only films with an embedding, and no films found through a person.
+    const wide = await read(await handleSearch(rt, get('/films/search?q=the')));
+    expect(wide.films).toHaveLength(8);
+    expect(Object.keys(wide)).toEqual(['films']);
+    const embedded = new Set((await h.db.execute<{ id: string }>(sql`select film_id as id from film_embedding`)).rows.map((r) => r.id));
+    for (const f of wide.films) expect(embedded.has(f.id)).toBe(true);
+    expect((await read(await handleSearch(rt, get('/films/search?q=villeneuve')))).films).toEqual([]);
     const health = await read(await handleHealth(rt));
     expect(health).toMatchObject({ ok: true, films: 48, catalogVersion: 'fixture-1' });
+  });
+});
+
+describe('title search', () => {
+  it('returns films with the profile state, and person hits with their role', async () => {
+    const start = await handleTitleSearch(rt, get('/search?q=memento'));
+    expect(start.status).toBe(200);
+    const cookie = cookieOf(start)!;
+    const first = await read(start);
+    expect(first.query).toBe('memento');
+    expect(first.results[0]).toMatchObject({ kind: 'film', match: 'exact', film: { title: 'Memento' }, state: { seen: false, rating: null, onList: false } });
+
+    await handleReactionPost(rt, post('/reactions', { filmId: byTitle('Memento'), kind: 'seen', rating: 6 }, cookie));
+    await handleReactionPost(rt, post('/reactions', { filmId: byTitle('Arrival'), kind: 'watchlist' }, cookie));
+    expect((await read(await handleTitleSearch(rt, get('/search?q=memento', cookie)))).results[0].state).toEqual({ seen: true, rating: 6, onList: false });
+    const byPerson = (await read(await handleTitleSearch(rt, get('/search?q=villeneuve', cookie)))).results;
+    expect(byPerson.map((r: { film: { title: string } }) => r.film.title)).toEqual(['Dune', 'Arrival', 'Sicario', 'Prisoners']);
+    expect(byPerson[1]).toMatchObject({ match: 'person', via: { name: 'Denis Villeneuve', role: 'director' }, state: { seen: false, onList: true } });
+    // A loved film counts as seen and keeps its rating.
+    await handleReactionPost(rt, post('/reactions', { filmId: byTitle('Memento'), kind: 'seen', rating: 9 }, cookie));
+    expect((await read(await handleTitleSearch(rt, get('/search?q=memento', cookie)))).results[0].state).toEqual({ seen: true, rating: 9, onList: false });
+  });
+
+  it('checks the limit and answers a short query with no results', async () => {
+    for (const limit of ['0', '31', '2.5', 'x']) {
+      const res = await handleTitleSearch(rt, get(`/search?q=dune&limit=${limit}`));
+      expect(res.status).toBe(400);
+      expect((await read(res)).error.code).toBe('invalid_request');
+    }
+    expect((await read(await handleTitleSearch(rt, get('/search?q=the&limit=3')))).results).toHaveLength(3);
+    expect(await read(await handleTitleSearch(rt, get('/search?q=a')))).toEqual({ query: 'a', results: [] });
+    expect((await read(await handleTitleSearch(rt, get('/search?q=zzqx')))).results).toEqual([]);
   });
 });
 
