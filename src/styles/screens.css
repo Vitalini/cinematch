@@ -861,11 +861,18 @@
 }
 
 /* Stats: the split of the time between films and series. */
+/* "about" sits on its own line above a headline time, and inline in the time split. */
 .stat-about {
-  font-size: 0.55em;
+  display: block;
+  font-size: var(--text-s);
   font-weight: 500;
   font-style: italic;
   color: var(--ink-muted);
+}
+
+.time-split-value .stat-about {
+  display: inline;
+  font-size: inherit;
 }
 
 .time-split {

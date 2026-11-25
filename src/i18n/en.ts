@@ -104,7 +104,7 @@ export const en = {
     monthLong: (month: string) => new Date(`${month}-01T00:00:00Z`).toLocaleString('en', { month: 'long', year: 'numeric', timeZone: 'UTC' }),
     unknownYear: (n: number) => `${n} without a year`,
     timelineTitle: 'Last 12 months',
-    timelineLead: 'Films by the month you first marked them seen.',
+    timelineLead: 'Films and series by the month you first marked them seen.',
     timelineEarlier: (n: number) => `${n} marked earlier`,
     barLabel: (label: string, n: number) => `${label}: ${n} ${n === 1 ? 'film' : 'films'}`,
     lowData: (n: number) => `Mark ${n} more ${n === 1 ? 'film' : 'films'} as seen to see your favourites.`,

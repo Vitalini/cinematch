@@ -156,7 +156,7 @@ export function Stats() {
 
         {s.lowData ? (
           <p className="stats-low note" data-testid="stats-low-data">
-            {t.stats.lowData(s.minimums.favourites - s.seen.films)}
+            {t.stats.lowData(s.minimums.favourites - s.seen.films - s.seen.series)}
           </p>
         ) : (
           <>
