@@ -87,6 +87,8 @@
 .tap-link {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
+  min-width: var(--tap);
   min-height: var(--tap);
   font-weight: 600;
 }
