@@ -28,6 +28,7 @@
     "setup": "tsx src/data/setup.ts",
     "setup:fixture": "tsx src/db/load-fixture.ts",
     "catalog:reconcile": "tsx src/data/wikidata/reconcile.ts",
+    "series:prune": "tsx src/data/wikidata/series-prune.ts",
     "model:fetch": "tsx scripts/model-fetch.ts",
     "fixture:embed": "tsx scripts/fixture-embed.ts",
     "plot:fetch": "tsx src/data/wikipedia/plot.ts",

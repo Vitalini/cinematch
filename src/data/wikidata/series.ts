@@ -185,10 +185,19 @@ export function parseSeriesRelations(rows: Row[]): Map<string, SeriesRelations> 
   return out;
 }
 
-/** The `count` best-known series by sitelinks (ties by QID), skipping QIDs already stored as films. */
+/**
+ * A season item typed as a series in Wikidata, known by its English article ("Twin Peaks season 3",
+ * "Fargo (season 2)"). It is part of a show, not a show of its own.
+ */
+export const isSeasonArticle = (enwikiTitle: string | null | undefined): boolean => /\bseason \d+\)?$/i.test(enwikiTitle ?? '');
+
+/**
+ * The `count` best-known series by sitelinks (ties by QID), skipping QIDs already stored as films
+ * and season items.
+ */
 export function selectSeries(pool: Iterable<SeriesPoolEntry>, filmIds: ReadonlySet<string>, count: number): SeriesPoolEntry[] {
   return [...pool]
-    .filter((e) => !filmIds.has(e.id))
+    .filter((e) => !filmIds.has(e.id) && !isSeasonArticle(e.enwikiTitle))
     .sort((a, b) => b.sitelinks - a.sitelinks || byQid(a.id, b.id))
     .slice(0, count);
 }
@@ -259,6 +268,7 @@ export async function ingestSeries(db: Db, client: WikidataClient, opts: SeriesO
     log(progress('series details', rows.length, selected.length, detailStart));
   }
 
+  const pruned = await pruneSeasonItems(db);
   const people = await addPeople(db, client, rows);
   const genres = await addGenres(db, client, rows, closure);
   const minSitelinks = selected.at(-1)?.sitelinks ?? 0;
@@ -278,6 +288,7 @@ export async function ingestSeries(db: Db, client: WikidataClient, opts: SeriesO
     with_genre_bucket: has((r) => (r.genreBuckets?.length ?? 0) > 0),
     miniseries: has((r) => r.classes?.includes(MINISERIES_CLASS) ?? false),
     animated: has((r) => r.classes?.some((c) => ANIMATED_CLASSES.includes(c)) ?? false),
+    season_items_removed: pruned.length,
     new_people: people,
     new_genres: genres,
     untyped_above_min_sitelinks: untyped,
@@ -345,6 +356,17 @@ async function checkLabels(client: WikidataClient): Promise<void> {
   for (const [qid, label] of Object.entries(expected)) {
     if (labels.get(qid) !== label) throw new Error(`Series item ${qid} is labelled "${labels.get(qid) ?? ''}", expected "${label}"`);
   }
+}
+
+/**
+ * Deletes stored season items (see `isSeasonArticle`) from a catalog built before the step skipped
+ * them, with any watch marks on them. Returns the deleted ids. No network.
+ */
+export async function pruneSeasonItems(db: Db): Promise<string[]> {
+  const rows = await db.select({ id: tvSeries.id, enwikiTitle: tvSeries.enwikiTitle }).from(tvSeries);
+  const ids = rows.filter((r) => isSeasonArticle(r.enwikiTitle)).map((r) => r.id);
+  if (ids.length > 0) await db.delete(tvSeries).where(inArray(tvSeries.id, ids));
+  return ids;
 }
 
 async function upsertSeries(db: Db, rows: SeriesRow[]): Promise<void> {
