@@ -47,7 +47,7 @@ function HeaderSearch() {
       </label>
       <Search className="icon header-search-icon" aria-hidden="true" />
       <input id={id} name="q" type="search" className="header-search-input" placeholder={t.search.placeholder} autoComplete="off" />
-      <button type="submit" className="visually-hidden">
+      <button type="submit" className="visually-hidden" tabIndex={-1}>
         {t.search.submit}
       </button>
     </Form>
