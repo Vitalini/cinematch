@@ -48,7 +48,8 @@ export function useSeen({ say, onSettled, requestId }: { say(m: ToastMessage): v
   const unmark = async (film: FilmView, before: SeenState) => {
     if (!(await run(film.id, () => removeFromList(film.id, 'history')))) return;
     set(film.id, { seen: false, rating: null });
-    if (offer === film.id) setOffer(null);
+    // The undo of a first mark runs from an older render, so the offer is read from the state.
+    setOffer((o) => (o === film.id ? null : o));
     say(
       toastOf({
         text: t.seen.unmarked(film.title),

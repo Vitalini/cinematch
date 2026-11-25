@@ -67,3 +67,13 @@ test('"Seen it" on the taste screen counts as a mark', async ({ page }) => {
   await expect(rows.nth(0).getByRole('radio', { name: 'Seen it', exact: true })).toHaveAttribute('aria-checked', 'true');
   await expect(page.getByTestId('progress')).toHaveText('1 of 10 marked');
 });
+
+test('the undo of a first seen mark also closes the rating offer', async ({ page }) => {
+  await page.goto('/search?q=memento');
+  const memento = card(page, 'Memento');
+  await memento.getByRole('button', { name: 'Seen it' }).click();
+  await expect(memento.getByTestId('rating-picker')).toBeVisible();
+  await toast(page).getByRole('button', { name: 'Undo' }).click();
+  await expect(memento.getByRole('button', { name: 'Seen it' })).toHaveAttribute('aria-pressed', 'false');
+  await expect(memento.getByTestId('rating-picker')).toHaveCount(0);
+});

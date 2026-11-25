@@ -61,3 +61,13 @@ test('seen in full with a rating, a second tap takes it off', async ({ page }) =
   await page.goto('/stats');
   await expect(page.getByTestId('stats-empty')).toBeVisible();
 });
+
+test('the undo of a first series mark also closes the rating offer', async ({ page }) => {
+  await page.goto('/search?q=friends');
+  const card = page.getByTestId('series-card').filter({ hasText: 'Friends' });
+  await card.getByRole('button', { name: 'Seen in full' }).click();
+  await expect(card.getByRole('button', { name: '9 out of 10' })).toBeVisible();
+  await page.getByTestId('toast').getByRole('button', { name: 'Undo' }).click();
+  await expect(card.getByRole('button', { name: 'Seen in full' })).toHaveAttribute('aria-pressed', 'false');
+  await expect(card.getByRole('button', { name: '9 out of 10' })).toHaveCount(0);
+});
