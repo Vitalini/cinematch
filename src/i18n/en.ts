@@ -1,5 +1,8 @@
 import type { Company, MoodId, SeedModifier } from '../engine/types.ts';
 
+/** A count of films and series together: "1 title", "12 titles". */
+const titles = (n: number) => `${n.toLocaleString('en')} ${n === 1 ? 'title' : 'titles'}`;
+
 /** Every string the UI shows. Templates take their values as arguments. */
 export const en = {
   app: {
@@ -86,18 +89,18 @@ export const en = {
     missingRuntime: (n: number) => `${n} ${n === 1 ? 'film has' : 'films have'} no runtime and ${n === 1 ? 'is' : 'are'} not counted`,
     average: 'Average rating',
     outOf: '/10',
-    fromRated: (n: number) => `from ${n} rated ${n === 1 ? 'film' : 'films'}`,
+    fromRated: (n: number) => `from ${n.toLocaleString('en')} rated ${n === 1 ? 'title' : 'titles'}`,
     noRatings: 'No ratings yet',
     histogramTitle: 'Your ratings',
-    histogramLabel: (rating: number, n: number) => `${rating} out of 10: ${n} ${n === 1 ? 'film' : 'films'}`,
+    histogramLabel: (rating: number, n: number) => `${rating} out of 10: ${titles(n)}`,
     genresTitle: 'Favourite genres',
     directorsTitle: 'Directors',
     actorsTitle: 'Actors',
     mostSeen: 'Most seen',
     bestRated: 'Best rated',
-    favouriteMeta: (films: number, average: number | null) => (average == null ? `${films} ${films === 1 ? 'film' : 'films'}` : `${films} ${films === 1 ? 'film' : 'films'} · ${average.toFixed(1)}`),
-    bestRatedNote: (min: number) => `Needs ${min} rated films.`,
-    personNote: (min: number) => `A name shows up once you have seen ${min} of their films.`,
+    favouriteMeta: (count: number, average: number | null) => (average == null ? titles(count) : `${titles(count)} · ${average.toFixed(1)}`),
+    bestRatedNote: (min: number) => `Needs ${min} rated titles.`,
+    personNote: (min: number) => `A name shows up once you have seen ${titles(min)} with them.`,
     decadesTitle: 'Decades',
     decade: (d: number) => `${d}s`,
     month: (month: string) => new Date(`${month}-01T00:00:00Z`).toLocaleString('en', { month: 'short', timeZone: 'UTC' }),
@@ -106,8 +109,8 @@ export const en = {
     timelineTitle: 'Last 12 months',
     timelineLead: 'Films and series by the month you first marked them seen.',
     timelineEarlier: (n: number) => `${n} marked earlier`,
-    barLabel: (label: string, n: number) => `${label}: ${n} ${n === 1 ? 'film' : 'films'}`,
-    lowData: (n: number) => `Mark ${n} more ${n === 1 ? 'film' : 'films'} as seen to see your favourites.`,
+    barLabel: (label: string, n: number) => `${label}: ${titles(n)}`,
+    lowData: (n: number) => `Mark ${n} more ${n === 1 ? 'title' : 'titles'} as seen to see your favourites.`,
     emptyTitle: 'Nothing counted yet',
     empty: 'Mark films as seen on the picks, in search or on the Taste page, and your numbers show up here.',
     toTonight: 'See tonight’s picks',
