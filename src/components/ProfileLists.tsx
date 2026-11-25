@@ -8,8 +8,10 @@ import { api, isAbort } from './api-client.ts';
 import { fetchLists, RATINGS, removeFromList, sendReaction, type ListEntry, type ListName, type Lists } from './feedback-client.ts';
 import { FilmCover } from './FilmCover.tsx';
 import { RatingPicker } from './RatingPicker.tsx';
+import { SeenToggle } from './SeenToggle.tsx';
 import { ResetProfile } from './ResetProfile.tsx';
 import { Toast, toastOf, type ToastMessage } from './Toast.tsx';
+import { useSeen } from './useSeen.ts';
 
 type Load = { status: 'loading' } | { status: 'error' } | { status: 'ready'; lists: Lists; marked: number };
 type Mode = 'watchlist' | 'history';
@@ -30,10 +32,11 @@ const loadAll = async (signal?: AbortSignal): Promise<Load> => {
 export function ProfileLists({ mode }: { mode: Mode }) {
   const [load, setLoad] = useState<Load>({ status: 'loading' });
   const [attempt, setAttempt] = useState(0);
-  const [rating, setRating] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [toast, setToast] = useState<ToastMessage | null>(null);
   const closeToast = useCallback(() => setToast(null), []);
+  // A film marked seen on the watchlist moves to the history once its rating offer closes.
+  const seen = useSeen({ say: setToast, onSettled: async () => setLoad(await loadAll()) });
 
   useEffect(() => {
     const ctrl = new AbortController();
@@ -51,7 +54,6 @@ export function ProfileLists({ mode }: { mode: Mode }) {
     setBusy(filmId);
     try {
       await action();
-      setRating(null);
       say(done);
       setLoad(await loadAll());
     } catch {
@@ -120,13 +122,11 @@ export function ProfileLists({ mode }: { mode: Mode }) {
       ) : mode === 'watchlist' ? (
         <ListSection title={t.lists.watchlistTitle} count={lists.watchlist.length} empty={t.lists.watchlistEmpty} testId="watchlist" entries={lists.watchlist} hideTitle linkTonight>
           {(e) =>
-            rating === e.film.id ? (
-              <RatingPicker title={e.film.title} busy={busy === e.film.id} onRate={(n) => void rate(e, n)} onSkip={() => void rate(e)} onCancel={() => setRating(null)} />
+            seen.offer === e.film.id ? (
+              <RatingPicker title={e.film.title} busy={seen.busy === e.film.id} onRate={(n) => void seen.rate(e.film, n)} onSkip={() => void seen.skip(e.film)} />
             ) : (
               <div className="row-actions">
-                <button type="button" className="button button-ghost button-small" disabled={busy === e.film.id} onClick={() => setRating(e.film.id)}>
-                  {t.lists.markSeen}
-                </button>
+                <SeenToggle pressed={seen.stateOf(e.film.id).seen} busy={busy === e.film.id || seen.busy === e.film.id} onToggle={() => void seen.toggle(e.film, seen.stateOf(e.film.id))} />
                 <button type="button" className="button button-ghost button-small" disabled={busy === e.film.id} aria-label={t.lists.removeLabel(e.film.title)} onClick={() => void remove(e, 'watchlist')}>
                   {t.lists.remove}
                 </button>

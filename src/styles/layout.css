@@ -74,14 +74,20 @@ main {
   backdrop-filter: blur(14px) saturate(1.2);
 }
 
-.site-nav ul {
+.site-nav > ul {
   display: grid;
   grid-template-columns: repeat(6, 1fr);
   max-width: 640px;
   margin: 0 auto;
 }
 
-.site-nav a {
+/* Taste and About sit under "More" in the tab bar. */
+.site-nav .nav-extra {
+  display: none;
+}
+
+.site-nav a,
+.nav-more-button {
   position: relative;
   display: flex;
   flex-direction: column;
@@ -97,20 +103,31 @@ main {
   transition: color var(--dur-fast) var(--ease);
 }
 
-.site-nav a .icon {
+.site-nav a .icon,
+.nav-more-button .icon {
   width: 22px;
   height: 22px;
 }
 
-.site-nav a:hover {
+.site-nav a:hover,
+.nav-more-button:hover {
   color: var(--ink);
 }
 
-.site-nav a[aria-current='page'] {
+.site-nav a[aria-current='page'],
+.nav-more-button[data-current] {
   color: var(--accent);
 }
 
-.site-nav a[aria-current='page']::before {
+.nav-more-button {
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+}
+
+.site-nav > ul > li > a[aria-current='page']::before,
+.nav-more-button[data-current]::before {
   content: '';
   position: absolute;
   top: -1px;
@@ -119,6 +136,152 @@ main {
   height: 2px;
   border-radius: 0 0 2px 2px;
   background: var(--accent);
+}
+
+/* "More": a panel that opens above the tab bar. */
+.nav-more {
+  position: relative;
+}
+
+.nav-more-panel {
+  position: absolute;
+  right: var(--space-2);
+  bottom: calc(100% + var(--space-2));
+  display: grid;
+  gap: var(--space-3);
+  min-width: 220px;
+  padding: var(--space-2);
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-l);
+  background: var(--surface);
+  box-shadow: var(--shadow-l);
+  animation: rise var(--dur) var(--ease) both;
+}
+
+.nav-more-panel[hidden] {
+  display: none;
+}
+
+.nav-more-panel a {
+  flex-direction: row;
+  justify-content: flex-start;
+  gap: var(--space-3);
+  min-height: var(--tap);
+  padding: 0 var(--space-3);
+  border-radius: var(--radius-m);
+  color: var(--ink);
+  font-size: var(--text-s);
+}
+
+.nav-more-panel a:hover {
+  background: var(--surface-2);
+}
+
+.nav-more-panel a .icon {
+  width: 20px;
+  height: 20px;
+}
+
+.nav-more-theme {
+  padding: var(--space-2) var(--space-3) var(--space-1);
+  border-top: 1px solid var(--rule);
+}
+
+/* Header tools: the search field (a button on the narrowest screens) and the theme control. */
+.masthead-tools {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.header-search {
+  position: relative;
+  display: none;
+  align-items: center;
+  width: min(280px, 36vw);
+}
+
+.header-search-icon {
+  position: absolute;
+  left: 14px;
+  width: 18px;
+  height: 18px;
+  color: var(--ink-muted);
+  pointer-events: none;
+}
+
+.header-search-input {
+  width: 100%;
+  min-height: var(--tap);
+  padding: 0 var(--space-4) 0 40px;
+  border: 1px solid var(--rule-strong);
+  border-radius: var(--radius-pill);
+  background: var(--surface);
+  color: var(--ink);
+  font-size: var(--text-s);
+  transition: border-color var(--dur-fast) var(--ease), box-shadow var(--dur-fast) var(--ease);
+}
+
+.header-search-input::placeholder {
+  color: var(--ink-muted);
+  opacity: 1;
+}
+
+.header-search-input:hover {
+  border-color: var(--ink-muted);
+}
+
+.header-search-input:focus-visible {
+  border-color: var(--accent);
+  outline: none;
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+
+.header-search-button {
+  display: grid;
+  place-items: center;
+  width: var(--tap);
+  height: var(--tap);
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-pill);
+  background: var(--surface);
+  color: var(--ink);
+  transition: border-color var(--dur-fast) var(--ease), background-color var(--dur-fast) var(--ease);
+}
+
+.header-search-button:hover {
+  border-color: var(--rule-strong);
+  background: var(--surface-2);
+}
+
+.header-search-button[aria-current='page'] {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.header-search-button .icon {
+  width: 20px;
+  height: 20px;
+}
+
+.masthead-theme {
+  display: none;
+}
+
+@media (min-width: 480px) {
+  .header-search {
+    display: flex;
+  }
+
+  .header-search-button,
+  .nav-more-theme {
+    display: none;
+  }
+
+  .masthead-theme {
+    display: block;
+  }
 }
 
 /* Theme control: three icon radios in a small segmented frame. */
@@ -192,10 +355,6 @@ main {
     min-height: 76px;
   }
 
-  .wordmark-sub {
-    display: inline;
-  }
-
   .site-nav {
     position: static;
     margin-left: auto;
@@ -205,10 +364,23 @@ main {
     backdrop-filter: none;
   }
 
-  .site-nav ul {
+  .site-nav > ul {
     display: flex;
     gap: var(--space-1);
     max-width: none;
+  }
+
+  .site-nav .nav-extra {
+    display: list-item;
+    list-style: none;
+  }
+
+  .site-nav .nav-more {
+    display: none;
+  }
+
+  .header-search {
+    width: 220px;
   }
 
   .site-nav a {
@@ -228,13 +400,20 @@ main {
     color: var(--ink);
   }
 
-  .site-nav a[aria-current='page']::before {
+  .site-nav > ul > li > a[aria-current='page']::before {
     top: auto;
     bottom: 4px;
     left: var(--space-3);
     right: var(--space-3);
     height: 2px;
     border-radius: 2px;
+  }
+}
+
+/* The tagline joins the name once the top bar has room for it beside the search field. */
+@media (min-width: 1440px) {
+  .wordmark-sub {
+    display: inline;
   }
 }
 

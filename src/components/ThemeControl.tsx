@@ -6,6 +6,8 @@ import { THEME_BG, THEME_KEY, THEMES, type ThemeChoice } from '../app/theme.ts';
 import { t } from '../i18n/index.ts';
 
 const ICONS = { system: Monitor, light: Sun, dark: Moon } as const;
+/** Tells every theme control on the page (the header has one per screen width) about a new choice. */
+const CHANGED = 'cinematch:theme';
 
 const readChoice = (): ThemeChoice => {
   try {
@@ -34,6 +36,9 @@ export function ThemeControl() {
     const stored = readChoice();
     setChoice(stored);
     syncThemeColor(stored);
+    const follow = (e: Event) => setChoice((e as CustomEvent<ThemeChoice>).detail);
+    window.addEventListener(CHANGED, follow);
+    return () => window.removeEventListener(CHANGED, follow);
   }, []);
 
   const choose = (next: ThemeChoice) => {
@@ -48,6 +53,7 @@ export function ThemeControl() {
       // Private mode: the choice holds for this visit only.
     }
     syncThemeColor(next);
+    window.dispatchEvent(new CustomEvent(CHANGED, { detail: next }));
   };
 
   return (

@@ -219,6 +219,15 @@ describe('onboarding marks', () => {
     expect(marks.sort()).toEqual([a, c].sort());
   });
 
+  it('counts a "seen" mark toward the minimum without changing the taste', async () => {
+    const cookie = cookieOf(await handleOnboardingGet(rt, get('/onboarding')))!;
+    const [a, b] = ['Arrival', 'Primer'].map(byTitle);
+    expect(await read(await handleOnboardingPost(rt, post('/onboarding', { marks: [{ filmId: a, kind: 'love' }] }, cookie)))).toMatchObject({ marked: 1, tasteFilms: 1 });
+    expect(await read(await handleOnboardingPost(rt, post('/onboarding', { marks: [{ filmId: b, kind: 'seen' }] }, cookie)))).toMatchObject({ marked: 2, tasteFilms: 1, liked: 1 });
+    const marks = (await read(await handleOnboardingGet(rt, get('/onboarding', cookie)))).marks;
+    expect(marks).toContainEqual({ filmId: b, kind: 'seen' });
+  });
+
   it('clears one un-marked film on its own, with no other mark sent', async () => {
     const cookie = cookieOf(await handleOnboardingGet(rt, get('/onboarding')))!;
     const [a, b] = ['Arrival', 'Primer'].map(byTitle);

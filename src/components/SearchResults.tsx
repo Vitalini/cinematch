@@ -1,0 +1,170 @@
+'use client';
+
+import { Bookmark, BookmarkCheck, EyeOff, Search, SearchX, ThumbsDown } from 'lucide-react';
+import { useCallback, useEffect, useId, useState } from 'react';
+import { t } from '../i18n/index.ts';
+import type { SearchHit } from '../server/api.ts';
+import type { FilmView } from '../server/films.ts';
+import { api, isAbort } from './api-client.ts';
+import { LIST_OF, removeFromList, sendReaction } from './feedback-client.ts';
+import { FilmCard } from './FilmCard.tsx';
+import { RatingPicker } from './RatingPicker.tsx';
+import { SeenToggle } from './SeenToggle.tsx';
+import { Toast, toastOf, type ToastMessage } from './Toast.tsx';
+import { useSeen } from './useSeen.ts';
+
+type Load = { status: 'idle' } | { status: 'loading' } | { status: 'error' } | { status: 'done'; query: string; results: SearchHit[] };
+
+const DEBOUNCE_MS = 200;
+const MIN_QUERY = 2;
+
+const loadOf = (query: string, results: SearchHit[]): Load => (query.length < MIN_QUERY ? { status: 'idle' } : { status: 'done', query, results });
+
+/** Why a result is there when its title did not match: the person it came through. */
+function reasonOf(hit: SearchHit): string[] {
+  if (!hit.via) return [];
+  return [hit.via.role === 'director' ? t.search.directedBy(hit.via.name) : t.search.with(hit.via.name)];
+}
+
+/**
+ * The search screen: a field that searches as you type and keeps the address in step, and the
+ * results as film cards with the pick actions. The first results come from the server.
+ */
+export function SearchResults({ initialQuery, initialResults }: { initialQuery: string; initialResults: SearchHit[] }) {
+  const id = useId();
+  const [q, setQ] = useState(initialQuery);
+  const [load, setLoad] = useState<Load>(loadOf(initialQuery, initialResults));
+  const [listed, setListed] = useState<ReadonlyMap<string, boolean>>(new Map());
+  const [gone, setGone] = useState<ReadonlySet<string>>(new Set());
+  const [busy, setBusy] = useState<string | null>(null);
+  const [toast, setToast] = useState<ToastMessage | null>(null);
+  const closeToast = useCallback(() => setToast(null), []);
+  const seen = useSeen({ say: setToast });
+
+  // A search sent from the header while this page is open arrives as a new query from the server.
+  useEffect(() => {
+    setQ(initialQuery);
+    setLoad(loadOf(initialQuery, initialResults));
+  }, [initialQuery, initialResults]);
+
+  const query = q.trim();
+  useEffect(() => {
+    if (load.status === 'done' && load.query === query) return;
+    window.history.replaceState(null, '', query ? `/search?q=${encodeURIComponent(query)}` : '/search');
+    if (query.length < MIN_QUERY) {
+      setLoad({ status: 'idle' });
+      return;
+    }
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => {
+      setLoad({ status: 'loading' });
+      api<{ query: string; results: SearchHit[] }>(`/api/v1/search?q=${encodeURIComponent(query)}`, { signal: ctrl.signal })
+        .then((r) => setLoad({ status: 'done', query, results: r.results }))
+        .catch((err) => !isAbort(err) && setLoad({ status: 'error' }));
+    }, DEBOUNCE_MS);
+    return () => {
+      clearTimeout(timer);
+      ctrl.abort();
+    };
+    // `load` is read only to skip a query that is already shown, so it is not a dependency.
+  }, [query]);
+
+  const onList = (hit: SearchHit) => listed.get(hit.film.id) ?? hit.state.onList;
+  const react = async (film: FilmView, kind: 'watchlist' | 'not_this' | 'hide', on: boolean) => {
+    setBusy(film.id);
+    try {
+      if (kind === 'watchlist' && !on) {
+        await removeFromList(film.id, 'watchlist');
+        setListed((m) => new Map(m).set(film.id, false));
+        setToast(toastOf({ text: t.actions.removed(film.title) }));
+        return;
+      }
+      await sendReaction(film.id, kind);
+      if (kind === 'watchlist') setListed((m) => new Map(m).set(film.id, true));
+      if (kind === 'hide') setGone((s) => new Set(s).add(film.id));
+      const text = kind === 'watchlist' ? t.actions.added(film.title) : kind === 'hide' ? t.actions.hidden(film.title) : t.actions.notThisDone(film.title);
+      setToast(
+        toastOf({
+          text,
+          onUndo: () =>
+            void removeFromList(film.id, LIST_OF[kind]).then(() => {
+              if (kind === 'watchlist') setListed((m) => new Map(m).set(film.id, false));
+              if (kind === 'hide') setGone((s) => new Set([...s].filter((x) => x !== film.id)));
+              setToast(toastOf({ text: t.actions.undone }));
+            }),
+        }),
+      );
+    } catch {
+      setToast(toastOf({ text: t.actions.failed, tone: 'error' }));
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  return (
+    <div className="search-screen">
+      <form className="search-page-form" role="search" action="/search" onSubmit={(e) => e.preventDefault()}>
+        <label className="field-label" htmlFor={id}>
+          {t.search.fieldLabel}
+        </label>
+        <div className="search-field">
+          <Search className="icon search-field-icon" aria-hidden="true" />
+          <input id={id} name="q" className="search-input" type="search" value={q} placeholder={t.search.placeholder} autoComplete="off" autoFocus={!initialQuery} onChange={(e) => setQ(e.target.value)} />
+        </div>
+      </form>
+
+      <div aria-live="polite" className="search-output">
+        {load.status === 'idle' && <p className="note">{t.search.idle}</p>}
+        {load.status === 'loading' && <p className="note">{t.search.loading}</p>}
+        {load.status === 'error' && (
+          <div className="state state-error" role="alert">
+            <p>{t.search.error}</p>
+          </div>
+        )}
+        {load.status === 'done' && load.results.length === 0 && (
+          <div className="state" data-testid="search-empty">
+            <SearchX className="state-icon" aria-hidden="true" />
+            <p>{t.search.empty(load.query)}</p>
+          </div>
+        )}
+        {load.status === 'done' && load.results.length > 0 && (
+          <>
+            <p className="note search-count">{t.search.count(load.results.length, load.query)}</p>
+            <ul className="card-list search-list" aria-label={t.search.title}>
+              {load.results.map((hit) => {
+                const { film } = hit;
+                if (gone.has(film.id)) return null;
+                const state = seen.stateOf(film.id, hit.state);
+                const isBusy = busy === film.id || seen.busy === film.id;
+                const listedNow = onList(hit);
+                return (
+                  <li key={film.id}>
+                    <FilmCard film={film} reasons={reasonOf(hit)}>
+                      <div className="card-actions" role="group" aria-label={t.actions.group(film.title)}>
+                        <button type="button" className="action action-primary" aria-pressed={listedNow} disabled={isBusy} onClick={() => void react(film, 'watchlist', !listedNow)} data-action="watchlist">
+                          {listedNow ? <BookmarkCheck className="icon" aria-hidden="true" /> : <Bookmark className="icon" aria-hidden="true" />}
+                          <span>{listedNow ? t.actions.onList : t.actions.watchlist}</span>
+                        </button>
+                        <SeenToggle pressed={state.seen} busy={isBusy} onToggle={() => void seen.toggle(film, state)} />
+                        <button type="button" className="action action-quiet" disabled={isBusy} onClick={() => void react(film, 'not_this', true)} data-action="not_this">
+                          <ThumbsDown className="icon" aria-hidden="true" />
+                          <span>{t.actions.notThis}</span>
+                        </button>
+                        <button type="button" className="action action-quiet" disabled={isBusy} onClick={() => void react(film, 'hide', true)} data-action="hide">
+                          <EyeOff className="icon" aria-hidden="true" />
+                          <span>{t.actions.hide}</span>
+                        </button>
+                      </div>
+                      {seen.offer === film.id && <RatingPicker title={film.title} busy={isBusy} onRate={(n) => void seen.rate(film, n)} onSkip={() => void seen.skip(film)} />}
+                    </FilmCard>
+                  </li>
+                );
+              })}
+            </ul>
+          </>
+        )}
+      </div>
+      <Toast message={toast} onClose={closeToast} />
+    </div>
+  );
+}

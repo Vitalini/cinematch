@@ -72,6 +72,14 @@ test('every control is at least 44 px in its smaller side on a 390 px phone', as
   await expect(cards.first()).toBeVisible();
   await expectTapTargets(page, 'similar, picks');
 
+  await page.goto('/search?q=the');
+  await expect(cards.first()).toBeVisible();
+  await expectTapTargets(page, 'search');
+
+  await page.getByRole('button', { name: 'More pages and the theme' }).click();
+  await expect(page.locator('.nav-more-panel')).toBeVisible();
+  await expectTapTargets(page, 'more menu');
+
   await page.goto('/about');
   await expectTapTargets(page, 'about');
 });

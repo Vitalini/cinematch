@@ -25,3 +25,4 @@ export function axisWords(axes: Partial<Axes>, max = 2): string {
     .slice(0, max);
   return joinWords(marked.map(({ a, d }) => (d < 0 ? t.axes[a].low : t.axes[a].high)));
 }
+

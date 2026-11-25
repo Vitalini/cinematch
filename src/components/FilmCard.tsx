@@ -7,9 +7,10 @@ import { FilmCover } from './FilmCover.tsx';
  * A film card: the cover (generated art, or the TMDB poster with the optional enrichment), then
  * the reason as a pull quote, the other reasons and the Wikipedia lead. The generated cover sets
  * the title for the eye; the heading names the card for assistive tech and shows beside a poster.
- * `children` render at the foot of the card: the reaction buttons.
+ * `children` render at the foot of the card: the reaction buttons. A card with no `index` (a search
+ * result) has no pick number.
  */
-export function FilmCard({ film, reasons, index, children }: { film: FilmView; reasons: readonly string[]; index: number; children?: ReactNode }) {
+export function FilmCard({ film, reasons, index, children }: { film: FilmView; reasons: readonly string[]; index?: number; children?: ReactNode }) {
   const [why, ...more] = reasons;
   const titleId = `film-${film.id}`;
   const tmdb = film.tmdb;
@@ -21,10 +22,12 @@ export function FilmCard({ film, reasons, index, children }: { film: FilmView; r
       </div>
       <div className="card-body">
         <div className="card-head">
-          <p className="card-kicker" aria-hidden="true">
-            <span className="card-index">{String(index + 1).padStart(2, '0')}</span>
-            {index === 0 && <span>{t.card.firstPick}</span>}
-          </p>
+          {index != null && (
+            <p className="card-kicker" aria-hidden="true">
+              <span className="card-index">{String(index + 1).padStart(2, '0')}</span>
+              {index === 0 && <span>{t.card.firstPick}</span>}
+            </p>
+          )}
           <h3 className="card-title" id={titleId}>
             {film.title}
           </h3>
@@ -35,10 +38,12 @@ export function FilmCard({ film, reasons, index, children }: { film: FilmView; r
             ))}
           </ul>
         </div>
-        <p className="card-why" data-testid="film-why">
-          <span className="visually-hidden">{t.card.why}</span>
-          {why}
-        </p>
+        {why && (
+          <p className="card-why" data-testid="film-why">
+            <span className="visually-hidden">{t.card.why}</span>
+            {why}
+          </p>
+        )}
         {more.length > 0 && (
           <ul className="card-reasons">
             {more.map((r) => (

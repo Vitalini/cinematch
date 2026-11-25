@@ -1,16 +1,22 @@
 'use client';
 
-import { Bookmark, Clapperboard, History, Info, Layers, SlidersHorizontal } from 'lucide-react';
+import { Bookmark, Clapperboard, Ellipsis, History, Info, Layers, Search, SlidersHorizontal } from 'lucide-react';
+import Form from 'next/form';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
+import { useEffect, useId, useRef, useState } from 'react';
 import { t } from '../i18n/index.ts';
 import { ThemeControl } from './ThemeControl.tsx';
 
-const LINKS = [
+/** Always in the phone tab bar. */
+const MAIN = [
   { href: '/', label: t.nav.tonight, Icon: Clapperboard },
   { href: '/similar', label: t.nav.similar, Icon: Layers },
   { href: '/list', label: t.nav.list, Icon: Bookmark },
   { href: '/history', label: t.nav.history, Icon: History },
+] as const;
+/** Under "More" in the phone tab bar; in line with the rest on a desktop. */
+const MORE = [
   { href: '/onboarding', label: t.nav.taste, Icon: SlidersHorizontal },
   { href: '/about', label: t.nav.about, Icon: Info },
 ] as const;
@@ -30,7 +36,72 @@ function ReelMark() {
   );
 }
 
-/** The masthead: name and theme control; the navigation is a top bar on a desktop and a tab bar on a phone. */
+/** The search field of the top bar; it opens the search screen with the results. */
+function HeaderSearch() {
+  const id = useId();
+  return (
+    <Form action="/search" role="search" className="header-search">
+      <label className="visually-hidden" htmlFor={id}>
+        {t.search.label}
+      </label>
+      <Search className="icon header-search-icon" aria-hidden="true" />
+      <input id={id} name="q" type="search" className="header-search-input" placeholder={t.search.placeholder} autoComplete="off" />
+      <button type="submit" className="visually-hidden">
+        {t.search.submit}
+      </button>
+    </Form>
+  );
+}
+
+/** "More" on the phone tab bar: Taste, About and, on the narrowest screens, the theme. */
+function MoreMenu({ path }: { path: string }) {
+  const [open, setOpen] = useState(false);
+  const panelId = useId();
+  const root = useRef<HTMLLIElement>(null);
+  useEffect(() => setOpen(false), [path]);
+  useEffect(() => {
+    if (!open) return;
+    const close = (e: Event) => {
+      if (e instanceof KeyboardEvent ? e.key === 'Escape' : !root.current?.contains(e.target as Node)) setOpen(false);
+    };
+    document.addEventListener('keydown', close);
+    document.addEventListener('pointerdown', close);
+    return () => {
+      document.removeEventListener('keydown', close);
+      document.removeEventListener('pointerdown', close);
+    };
+  }, [open]);
+  const current = MORE.some((l) => l.href === path);
+  return (
+    <li className="nav-more" ref={root}>
+      <button type="button" className="nav-more-button" aria-expanded={open} aria-controls={panelId} aria-label={t.nav.moreLabel} data-current={current || undefined} onClick={() => setOpen((o) => !o)}>
+        <Ellipsis className="icon" aria-hidden="true" />
+        <span>{t.nav.more}</span>
+      </button>
+      <div className="nav-more-panel" id={panelId} hidden={!open}>
+        <ul>
+          {MORE.map(({ href, label, Icon }) => (
+            <li key={href}>
+              <Link href={href} aria-current={path === href ? 'page' : undefined}>
+                <Icon className="icon" aria-hidden="true" />
+                <span>{label}</span>
+              </Link>
+            </li>
+          ))}
+        </ul>
+        <div className="nav-more-theme">
+          <ThemeControl />
+        </div>
+      </div>
+    </li>
+  );
+}
+
+/**
+ * The masthead: name, search and theme control. The navigation is a top bar on a desktop and a
+ * tab bar on a phone, where Taste and About sit under "More". Under 480 px the search is a
+ * button to the search screen and the theme control moves under "More".
+ */
 export function SiteHeader() {
   const path = usePathname();
   return (
@@ -43,17 +114,26 @@ export function SiteHeader() {
         </Link>
         <nav className="site-nav" aria-label={t.nav.label}>
           <ul>
-            {LINKS.map(({ href, label, Icon }) => (
-              <li key={href}>
+            {[...MAIN, ...MORE].map(({ href, label, Icon }) => (
+              <li key={href} className={MORE.some((l) => l.href === href) ? 'nav-extra' : undefined}>
                 <Link href={href} aria-current={path === href ? 'page' : undefined}>
                   <Icon className="icon" aria-hidden="true" />
                   <span>{label}</span>
                 </Link>
               </li>
             ))}
+            <MoreMenu path={path} />
           </ul>
         </nav>
-        <ThemeControl />
+        <div className="masthead-tools">
+          {path !== '/search' && <HeaderSearch />}
+          <Link href="/search" className="header-search-button" aria-label={t.search.open} aria-current={path === '/search' ? 'page' : undefined}>
+            <Search className="icon" aria-hidden="true" />
+          </Link>
+          <div className="masthead-theme">
+            <ThemeControl />
+          </div>
+        </div>
       </div>
     </header>
   );

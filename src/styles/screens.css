@@ -177,7 +177,7 @@
 
 .verdict {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 4px;
 }
 
@@ -187,7 +187,7 @@
   align-items: center;
   justify-content: center;
   gap: 2px;
-  min-height: 54px;
+  min-height: 50px;
   padding: 4px 2px;
   border: 1px solid var(--rule);
   border-radius: var(--radius-m);
@@ -549,3 +549,45 @@
     padding-top: var(--space-8);
   }
 }
+
+/* Search: the field, then the results as cards, two to a row on a desktop. */
+.search-screen {
+  display: grid;
+  gap: var(--space-5);
+}
+
+.search-field {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.search-field-icon {
+  position: absolute;
+  left: var(--space-4);
+  width: 20px;
+  height: 20px;
+  color: var(--ink-muted);
+  pointer-events: none;
+}
+
+.search-field .search-input {
+  padding-left: 48px;
+}
+
+.search-count {
+  margin-bottom: var(--space-4);
+  padding-bottom: var(--space-3);
+  border-bottom: 1px solid var(--ink);
+}
+
+@media (min-width: 1000px) {
+  .search-list > li:first-child {
+    grid-column: auto;
+  }
+
+  .search-screen {
+    max-width: 1040px;
+  }
+}
+

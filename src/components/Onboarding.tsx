@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { EyeOff, Heart, ThumbsDown, type LucideIcon } from 'lucide-react';
+import { Check, EyeOff, Heart, ThumbsDown, type LucideIcon } from 'lucide-react';
 import { useEffect, useId, useRef, useState } from 'react';
 import { t } from '../i18n/index.ts';
 import type { MarkKind } from '../server/api.ts';
@@ -16,11 +16,12 @@ type Load = { status: 'loading' } | { status: 'error' } | { status: 'ready'; fil
 const VERDICTS: ReadonlyArray<{ kind: MarkKind; label: string; Icon: LucideIcon }> = [
   { kind: 'love', label: t.onboarding.love, Icon: Heart },
   { kind: 'dislike', label: t.onboarding.dislike, Icon: ThumbsDown },
+  { kind: 'seen', label: t.onboarding.seen, Icon: Check },
   { kind: 'not_seen', label: t.onboarding.notSeen, Icon: EyeOff },
 ];
 const ICON_OF = Object.fromEntries(VERDICTS.map((v) => [v.kind, v.Icon])) as Record<MarkKind, LucideIcon>;
 
-/** Onboarding: mark 10 to 15 films as love, not for me or not seen, then see the picks. */
+/** Onboarding: mark 10 to 15 films as love, not for me, seen or not seen, then see the picks. */
 export function Onboarding() {
   const router = useRouter();
   const [load, setLoad] = useState<Load>({ status: 'loading' });
