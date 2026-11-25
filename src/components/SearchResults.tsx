@@ -88,12 +88,12 @@ export function SearchResults({ initialQuery, initialResults }: { initialQuery: 
       if (kind === 'hide') setGone((s) => new Set(s).add(film.id));
       setToast(
         toastOf({
-          text: savedText(kind, film.title),
+          text: savedText(kind, film.title, false),
           onUndo: () =>
             void removeFromList(film.id, LIST_OF[kind]).then(() => {
               if (kind === 'watchlist') setListed((m) => new Map(m).set(film.id, false));
               if (kind === 'hide') setGone((s) => new Set([...s].filter((x) => x !== film.id)));
-              setToast(toastOf({ text: t.actions.undone }));
+              setToast(toastOf({ text: t.actions.undoneOnly }));
             }),
         }),
       );

@@ -31,6 +31,17 @@ test('a director’s name finds the films with the credit, and a query with no m
   await expect(cards(page)).toHaveCount(0);
 });
 
+test('"Not this" on a search result does not talk about the picks', async ({ page }) => {
+  await page.goto('/search?q=memento');
+  const toast = page.getByTestId('toast');
+  await card(page, 'Memento').getByRole('button', { name: 'Not this' }).click();
+  await expect(toast).toContainText('Fewer films like Memento from now on.');
+  await expect(toast).not.toContainText('picks');
+  await toast.getByRole('button', { name: 'Undo' }).click();
+  await expect(toast).toContainText('Undone.');
+  await expect(toast).not.toContainText('picks');
+});
+
 test.describe('on a desktop', () => {
   test.use({ viewport: { width: 1280, height: 800 }, isMobile: false, hasTouch: false });
 
