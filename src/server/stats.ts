@@ -114,7 +114,11 @@ export function computeStats(rows: readonly StatsRow[], names: ReadonlyMap<strin
   const genreEntries = [...tally(seen, (r) => r.genres)].map(([genre, t]) => ({ item: { genre, ...favourite(t) }, exact: t.rated ? t.sum / t.rated : null, label: genre }));
 
   const decadeCounts = new Map<number, number>();
-  for (const r of seen) if (r.year != null) decadeCounts.set(Math.floor(r.year / 10) * 10, (decadeCounts.get(Math.floor(r.year / 10) * 10) ?? 0) + 1);
+  for (const r of seen) {
+    if (r.year == null) continue;
+    const decade = Math.floor(r.year / 10) * 10;
+    decadeCounts.set(decade, (decadeCounts.get(decade) ?? 0) + 1);
+  }
 
   const months = Array.from({ length: TIMELINE_MONTHS }, (_, i) => monthOf(new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - (TIMELINE_MONTHS - 1 - i), 1))));
   const windowStart = Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - (TIMELINE_MONTHS - 1), 1);

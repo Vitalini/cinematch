@@ -126,10 +126,23 @@ model is ready, mood buttons work at once. Stop the server before `npm run setup
 or `npm run gate:full`: PGlite allows one process per data folder. On a phone on the same network,
 open `http://<laptop-ip>:4310`.
 
-The first visit offers onboarding: mark at least ten films as love, not for me or not seen. Each
-pick card then takes a reaction: add to list, seen with a rating, not this (a score penalty) or
-hide (never shown again, undone from History). Similar finds films close to one you name, made
-lighter, darker, shorter or newer. History holds the profile reset. The
+The first visit offers onboarding: mark at least ten films as love, not for me, seen or not
+seen. Each pick card then takes a reaction: add to list, seen, not this (a score penalty) or hide
+(never shown again, undone from History). Similar finds films close to one you name, made
+lighter, darker, shorter or newer. History holds the profile reset.
+
+The seen mark is one tap on every film card (picks, search, the watchlist). It saves at once,
+then offers a 1-10 rating with "Skip"; a second tap takes the film off the history, with an undo.
+A seen film without a rating does not change the taste; 8 or more counts as loved.
+
+Search sits in the header (a button on a phone) and opens `/search`. It covers every title in
+the catalog, ignores case, accents, punctuation and a leading "the", "a" or "an", tolerates a typo
+or two, and also finds the films of a director or an actor by name. The title index is built in
+the server process when it starts.
+
+`/stats` shows what the profile has seen: films, time watched, the average rating with a
+histogram, favourite genres, directors and actors, decades and the last twelve months. Every
+number comes from the profile's own marks. The
 profile is anonymous and bound to a signed device cookie (`COOKIE_SECRET`, or a random secret
 generated into `data/secret`).
 
@@ -144,7 +157,9 @@ The UI talks to the API under `/api/v1`:
 | Route | Does |
 |---|---|
 | `POST /api/v1/recommend` | `{ moodId?, text?, maxRuntimeMin?, company?, seed?, k? }` → five picks with reason lines; text the app cannot read gives no picks and `understood.unclear` |
-| `GET /api/v1/films/search?q=` | films by title |
+| `GET /api/v1/search?q=&limit=` | up to `limit` (1-30, default 20) titles and the films of matching people, each with `match`, `via` (the person) and the profile's `state` (`seen`, `rating`, `onList`) |
+| `GET /api/v1/films/search?q=` | up to eight films with an embedding by title, for the onboarding and seed pickers |
+| `GET /api/v1/stats` | the profile's stats: counts, time, ratings, favourites, decades and a 12-month timeline |
 | `GET`/`POST /api/v1/onboarding` | films to mark; stores `{ marks: [{ filmId, kind }], cleared?: [filmId] }` (cleared films lose their mark; the page sends an un-mark at once, alone) |
 | `GET`/`DELETE /api/v1/profile` | how many films the device profile marked; `DELETE` deletes the profile and clears the cookie |
 | `GET /api/v1/profile/lists` | watchlist, history (seen, loved, disliked with ratings), hidden and "not this" films |
@@ -188,7 +203,8 @@ personal-data scan (`scripts/scan-pii.sh`), the type check, the linter and the u
 no network and no catalog. Logs go to `.gate-logs/`.
 
 `npm run gate:full` adds the evaluation gate on the local catalog and the e2e specs
-(`npm run e2e`): a fresh fixture catalog in `data/pglite-e2e`, a production build and Playwright on
+(`npm run e2e`): a fresh fixture catalog in `data/pglite-e2e`, a production build in `.next-e2e`
+(so a server running from `.next` keeps working) and Playwright on
 a phone viewport against `next start` on `PW_PORT` (default 4317). It stops with a clear message
 when that port is taken. Run `npx playwright install chromium` once before the first e2e run.
 

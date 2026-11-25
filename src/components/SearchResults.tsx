@@ -8,6 +8,7 @@ import type { FilmView } from '../server/films.ts';
 import { api, isAbort } from './api-client.ts';
 import { LIST_OF, removeFromList, sendReaction } from './feedback-client.ts';
 import { FilmCard } from './FilmCard.tsx';
+import { savedText, type PickReaction } from './PickList.tsx';
 import { RatingPicker } from './RatingPicker.tsx';
 import { SeenToggle } from './SeenToggle.tsx';
 import { Toast, toastOf, type ToastMessage } from './Toast.tsx';
@@ -70,7 +71,7 @@ export function SearchResults({ initialQuery, initialResults }: { initialQuery: 
   }, [query]);
 
   const onList = (hit: SearchHit) => listed.get(hit.film.id) ?? hit.state.onList;
-  const react = async (film: FilmView, kind: 'watchlist' | 'not_this' | 'hide', on: boolean) => {
+  const react = async (film: FilmView, kind: PickReaction, on: boolean) => {
     setBusy(film.id);
     try {
       if (kind === 'watchlist' && !on) {
@@ -82,10 +83,9 @@ export function SearchResults({ initialQuery, initialResults }: { initialQuery: 
       await sendReaction(film.id, kind);
       if (kind === 'watchlist') setListed((m) => new Map(m).set(film.id, true));
       if (kind === 'hide') setGone((s) => new Set(s).add(film.id));
-      const text = kind === 'watchlist' ? t.actions.added(film.title) : kind === 'hide' ? t.actions.hidden(film.title) : t.actions.notThisDone(film.title);
       setToast(
         toastOf({
-          text,
+          text: savedText(kind, film.title),
           onUndo: () =>
             void removeFromList(film.id, LIST_OF[kind]).then(() => {
               if (kind === 'watchlist') setListed((m) => new Map(m).set(film.id, false));

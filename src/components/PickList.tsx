@@ -14,10 +14,10 @@ import { useSeen } from './useSeen.ts';
 
 export const PICKS_K = 5;
 
-type PickReaction = Exclude<CardReaction, 'seen' | 'love' | 'dislike'>;
+export type PickReaction = Exclude<CardReaction, 'seen' | 'love' | 'dislike'>;
 
 /** The status line after a reaction was saved. */
-function savedText(kind: PickReaction, title: string): string {
+export function savedText(kind: PickReaction, title: string): string {
   switch (kind) {
     case 'watchlist':
       return t.actions.added(title);

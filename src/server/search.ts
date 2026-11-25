@@ -8,9 +8,9 @@ import type { Db } from '../db/client.ts';
  */
 
 /** How a title was found, best first. */
-export const MATCH_TIERS = ['exact', 'prefix', 'word', 'contains', 'fuzzy'] as const;
-export type Match = (typeof MATCH_TIERS)[number] | 'person';
-export type Role = 'director' | 'cast';
+const MATCH_TIERS = ['exact', 'prefix', 'word', 'contains', 'fuzzy'] as const;
+type Match = (typeof MATCH_TIERS)[number] | 'person';
+type Role = 'director' | 'cast';
 
 /** The longest query that is read; the rest is cut. */
 export const MAX_QUERY = 100;
@@ -138,7 +138,7 @@ export interface Hit {
   via?: { personId: string; name: string; role: Role };
 }
 
-export interface QueryOptions {
+interface QueryOptions {
   limit: number;
   /** Only films with an embedding: the films the engine can use as a seed or a taste mark. */
   embeddedOnly?: boolean;
@@ -147,7 +147,7 @@ export interface QueryOptions {
 }
 
 /** The query as the index reads it: normalised and cut to `MAX_QUERY` characters. */
-export const queryKey = (q: string) => normalizeTitle(q.slice(0, MAX_QUERY));
+const queryKey = (q: string) => normalizeTitle(q.slice(0, MAX_QUERY));
 
 /** The tier of a title for a query, or -1. Fuzzy hits also return their similarity. */
 function tierOf(e: TitleEntry, qk: string, qb: string, qGrams: Set<string>): { tier: number; sim: number } {
