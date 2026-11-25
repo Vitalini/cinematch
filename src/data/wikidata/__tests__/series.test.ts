@@ -23,6 +23,7 @@ const CORE: Row[] = [
 ];
 const RELATIONS: Row[] = [
   { s: 'Q1079', kind: 'genre', value: 'Q1366112' },
+  { s: 'Q1079', kind: 'genre', value: 'Q172980' },
   { s: 'Q1079', kind: 'cast', value: 'Q23547', ord: '1' },
   { s: 'Q1079', kind: 'cast', value: 'Q1124', ord: '2' },
   { s: 'Q886', kind: 'genre', value: 'Q170238' },
@@ -44,7 +45,11 @@ function fakeClient(): WikidataClient & { queries: string[] } {
       queries.push(q);
       if (q.includes('FILTER NOT EXISTS')) return [{ s: 'Q5', sl: '200' }];
       if (q.includes('wikibase:sitelinks ?sl')) return q.includes('"2000-01-01') ? POOL : [];
-      if (q.includes('VALUES ?root')) return [{ root: 'Q1366112', genre: 'Q1366112' }, { root: 'Q170238', genre: 'Q170238' }];
+      if (q.includes('VALUES ?root')) {
+        const tv = [{ root: 'Q1366112', genre: 'Q1366112' }, { root: 'Q170238', genre: 'Q170238' }];
+        // The western root is a film root: only the full closure reaches it.
+        return q.includes('wd:Q172980') ? [...tv, { root: 'Q172980', genre: 'Q172980' }] : tv;
+      }
       if (q.includes('VALUES ?item')) return Object.entries(labels).filter(([id]) => has(q, id)).map(([item, labelEn]) => ({ item, labelEn }));
       if (q.includes('?runtimes')) return CORE.filter((r) => has(q, r.s!));
       if (q.includes('BIND("voice"')) return RELATIONS.filter((r) => has(q, r.s!));
@@ -73,7 +78,7 @@ describe('series parsers', () => {
 
   it('uses voice actors only when no cast is listed', () => {
     const rel = parseSeriesRelations(RELATIONS);
-    expect(rel.get('Q1079')).toEqual({ genreQids: ['Q1366112'], castQids: ['Q23547', 'Q1124'] });
+    expect(rel.get('Q1079')).toEqual({ genreQids: ['Q172980', 'Q1366112'], castQids: ['Q23547', 'Q1124'] });
     expect(rel.get('Q886')!.castQids).toEqual(['Q103939', 'Q3017']);
     expect(rel.get('Q23831')).toEqual({ genreQids: [], castQids: ['Q310394'] });
   });
@@ -119,7 +124,8 @@ describe('ingestSeries', () => {
     const simpsons = rows.find((r) => r.id === 'Q886')!;
     expect(simpsons).toMatchObject({ primaryGenre: 'animation', castQids: ['Q103939', 'Q3017'], sitelinks: 120, catalogVersion: 'wd-2026-11-25' });
     expect(simpsons.genreBuckets).toEqual(expect.arrayContaining(['animation', 'comedy']));
-    expect(rows.find((r) => r.id === 'Q1079')!.genreBuckets).toEqual(['drama']);
+    // A TV genre decides the primary genre before a film genre that ties with it.
+    expect(rows.find((r) => r.id === 'Q1079')).toMatchObject({ genreBuckets: ['drama', 'western'], primaryGenre: 'drama' });
 
     expect(await readStep(h.db, 'series')).toMatchObject({
       status: 'done',

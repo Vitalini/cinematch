@@ -94,7 +94,7 @@ function fit(h: number, s: number, l: number, type: Cover['type']): number {
 }
 
 /** Saturation of a cover with no tone and intensity: below every tagged cover. */
-const UNTAGGED_SATURATION = 12;
+const UNTAGGED_SATURATION = 16;
 
 /** Lightness by tone, 1 (light) to 5 (dark). */
 const TONE_LIGHT = [0, 82, 74, 34, 27, 20];

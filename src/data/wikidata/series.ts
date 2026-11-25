@@ -4,7 +4,7 @@ import { excludedSet } from '../../db/upsert.ts';
 import { film, genre, person, tvSeries } from '../../db/schema.ts';
 import { fmt, progress, writeStep, type StepCounts } from '../setup-state.ts';
 import { QueryTimeoutError, type Row, type WikidataClient } from './client.ts';
-import { bucketsFor, primaryGenreFor, SERIES_GENRE_ROOTS, seriesRootsByBucket, type GenreBucket } from './genres.ts';
+import { bucketsFor, primaryGenreFor, SERIES_GENRE_ROOTS, seriesRootsByBucket, tvRootsByBucket, type GenreBucket } from './genres.ts';
 import { chunks, genreClosure, labelsFor, yearWindows } from './ingest.ts';
 import { byQid, labelsQuery, MAX_CAST, parseLabels, WD } from './queries.ts';
 
@@ -243,6 +243,7 @@ export async function ingestSeries(db: Db, client: WikidataClient, opts: SeriesO
   log(`series pool: ${pool.size} series in ${fmt(poolSeconds)}, keeping ${selected.length}`);
 
   const closure = await genreClosure(client, seriesRootsByBucket());
+  const tvClosure = await genreClosure(client, tvRootsByBucket());
   const detailStart = Date.now();
   const rows: SeriesRow[] = [];
   for (const batch of chunks(selected, DETAIL_BATCH)) {
@@ -251,7 +252,7 @@ export async function ingestSeries(db: Db, client: WikidataClient, opts: SeriesO
     const relations = parseSeriesRelations(await client.query(seriesRelationsQuery(qids)));
     const part = batch.flatMap((e) => {
       const c = core.get(e.id);
-      return c ? [seriesRow(e, c, relations.get(e.id), closure, now(), catalogVersion)] : [];
+      return c ? [seriesRow(e, c, relations.get(e.id), closure, tvClosure, now(), catalogVersion)] : [];
     });
     await upsertSeries(db, part);
     rows.push(...part);
@@ -294,6 +295,7 @@ function seriesRow(
   c: SeriesCore,
   rel: SeriesRelations | undefined,
   closure: ReadonlyMap<string, ReadonlySet<GenreBucket>>,
+  tvClosure: ReadonlyMap<string, ReadonlySet<GenreBucket>>,
   fetchedAt: Date,
   catalogVersion: string,
 ): SeriesRow {
@@ -310,7 +312,8 @@ function seriesRow(
     endYear: c.endYear,
     genreQids,
     genreBuckets: buckets,
-    primaryGenre: animated ? 'animation' : primaryGenreFor(genreQids, closure),
+    // TV genres decide first: a "neo-Western" tag should not outvote "crime television series".
+    primaryGenre: animated ? 'animation' : (primaryGenreFor(genreQids, tvClosure) ?? primaryGenreFor(genreQids, closure)),
     castQids: rel?.castQids ?? [],
     seasons: c.seasons,
     episodes: c.episodes,

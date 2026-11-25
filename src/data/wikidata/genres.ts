@@ -128,3 +128,8 @@ export const SERIES_GENRE_ROOTS: Partial<Record<GenreBucket, Record<string, stri
 export function seriesRootsByBucket(): Array<[GenreBucket, string[]]> {
   return GENRE_BUCKETS.map((b) => [b, [...GENRE_ROOTS[b], ...Object.keys(SERIES_GENRE_ROOTS[b] ?? {})]]);
 }
+
+/** Only the TV genre roots: the series step decides a primary genre from these first. */
+export function tvRootsByBucket(): Array<[GenreBucket, string[]]> {
+  return GENRE_BUCKETS.flatMap((b): Array<[GenreBucket, string[]]> => (SERIES_GENRE_ROOTS[b] ? [[b, Object.keys(SERIES_GENRE_ROOTS[b])]] : []));
+}
