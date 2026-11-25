@@ -29,6 +29,14 @@ test('a series from search: two of five seasons, then the stats split and the hi
   await page.goto('/history');
   const row = page.getByTestId('history-series').getByTestId('list-series').filter({ hasText: 'Breaking Bad' });
   await expect(row).toContainText('2 of 5 seasons seen');
+  // The rating and Remove stay on one line at 390 and 360 px.
+  for (const width of [390, 360]) {
+    await page.setViewportSize({ width, height: 844 });
+    const remove = await row.getByRole('button', { name: 'Remove Breaking Bad' }).boundingBox();
+    const rating = await row.getByTestId('series-rating-select').boundingBox();
+    expect(Math.abs(remove!.y - rating!.y), `at ${width} px`).toBeLessThan(2);
+    expect(remove!.x + remove!.width, `at ${width} px`).toBeLessThanOrEqual(width);
+  }
   await row.getByRole('button', { name: 'Remove Breaking Bad' }).click();
   await expect(page.getByTestId('history-series')).toContainText('No series yet');
 });

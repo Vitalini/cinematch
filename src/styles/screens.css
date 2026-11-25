@@ -396,9 +396,21 @@
 .row-actions {
   grid-column: 1 / -1;
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
   gap: var(--space-2);
+}
+
+/* The controls keep their size on one line; a long badge wraps inside itself instead. */
+.row-actions > .button,
+.row-actions > .select {
+  flex: none;
+  white-space: nowrap;
+}
+
+.row-actions > .badge {
+  min-width: 0;
+  padding-block: 3px;
+  line-height: 1.25;
 }
 
 .film-row .rating {
