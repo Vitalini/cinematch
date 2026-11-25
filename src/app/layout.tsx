@@ -1,9 +1,13 @@
+import '@fontsource-variable/fraunces/opsz.css';
+import '@fontsource-variable/fraunces/opsz-italic.css';
+import '@fontsource-variable/inter/index.css';
 import type { Metadata, Viewport } from 'next';
 import type { ReactNode } from 'react';
 import { PwaRegister } from '../components/PwaRegister.tsx';
 import { SiteHeader } from '../components/SiteHeader.tsx';
 import { t } from '../i18n/index.ts';
 import './globals.css';
+import { THEME_BG, THEME_SCRIPT } from './theme.ts';
 
 export const metadata: Metadata = {
   title: t.meta.title,
@@ -14,7 +18,7 @@ export const metadata: Metadata = {
     icon: [{ url: '/icons/icon.svg', type: 'image/svg+xml' }, { url: '/icons/icon-192.png', sizes: '192x192', type: 'image/png' }],
     apple: '/icons/apple-touch-icon.png',
   },
-  appleWebApp: { capable: true, title: t.app.name, statusBarStyle: 'black-translucent' },
+  appleWebApp: { capable: true, title: t.app.name, statusBarStyle: 'default' },
   formatDetection: { telephone: false },
 };
 
@@ -22,13 +26,20 @@ export const viewport: Viewport = {
   width: 'device-width',
   initialScale: 1,
   viewportFit: 'cover',
-  themeColor: '#12100e',
-  colorScheme: 'dark',
+  themeColor: [
+    { media: '(prefers-color-scheme: light)', color: THEME_BG.light },
+    { media: '(prefers-color-scheme: dark)', color: THEME_BG.dark },
+  ],
+  colorScheme: 'light dark',
 };
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
-    <html lang="en">
+    // The head script sets data-theme before hydration, so React must not flag the difference.
+    <html lang="en" suppressHydrationWarning>
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
+      </head>
       <body>
         <a className="skip-link" href="#main">
           {t.app.skipToContent}
