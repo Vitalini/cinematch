@@ -41,6 +41,7 @@
   /* Type on generated covers: the same in both themes, as on a printed poster. */
   --cover-ink: #1d1915;
   --cover-cream: #f6efe3;
+  --cover-veil: light-dark(transparent, rgb(0 0 0 / 0.08));
 
   /* Type: a display serif for titles and headings, a clean sans for the interface. */
   --font-display: 'Fraunces Variable', 'Iowan Old Style', Georgia, serif;

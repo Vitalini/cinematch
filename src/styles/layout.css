@@ -315,3 +315,10 @@ main {
     align-items: start;
   }
 }
+
+/* In the narrow desktop column the request field and its button stack. */
+@media (min-width: 1000px) {
+  .controls .text-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
