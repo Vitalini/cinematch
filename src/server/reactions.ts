@@ -91,10 +91,15 @@ export async function latestReactions(db: Db, profileId: string, filmIds?: reado
   return res.rows;
 }
 
+/** The reaction kinds that mark a film as seen. */
+export type SeenKind = Extract<CardReaction, 'seen' | 'love' | 'dislike'>;
+
 export interface TitleState {
   seen: boolean;
   /** The rating of a seen film, or null. */
   rating: number | null;
+  /** The kind that marks it seen, so an undo can put a love or a dislike back as it was. */
+  seenKind: SeenKind | null;
   onList: boolean;
 }
 
@@ -106,7 +111,7 @@ export async function titleStates(db: Db, profileId: string, filmIds: readonly s
     filmIds.map((id) => {
       const r = latest.get(id);
       const seen = r != null && LIST_KINDS.history.includes(r.kind);
-      return [id, { seen, rating: seen ? r.rating : null, onList: r?.kind === 'watchlist' }];
+      return [id, { seen, rating: seen ? r.rating : null, seenKind: seen ? (r.kind as SeenKind) : null, onList: r?.kind === 'watchlist' }];
     }),
   );
 }

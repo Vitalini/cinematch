@@ -176,13 +176,16 @@ describe('title search', () => {
 
     await handleReactionPost(rt, post('/reactions', { filmId: byTitle('Memento'), kind: 'seen', rating: 6 }, cookie));
     await handleReactionPost(rt, post('/reactions', { filmId: byTitle('Arrival'), kind: 'watchlist' }, cookie));
-    expect((await read(await handleTitleSearch(rt, get('/search?q=memento', cookie)))).results[0].state).toEqual({ seen: true, rating: 6, onList: false });
+    expect((await read(await handleTitleSearch(rt, get('/search?q=memento', cookie)))).results[0].state).toEqual({ seen: true, rating: 6, seenKind: 'seen', onList: false });
     const byPerson = (await read(await handleTitleSearch(rt, get('/search?q=villeneuve', cookie)))).results;
     expect(byPerson.map((r: { film: { title: string } }) => r.film.title)).toEqual(['Dune', 'Arrival', 'Sicario', 'Prisoners']);
     expect(byPerson[1]).toMatchObject({ match: 'person', via: { name: 'Denis Villeneuve', role: 'director' }, state: { seen: false, onList: true } });
     // A loved film counts as seen and keeps its rating.
     await handleReactionPost(rt, post('/reactions', { filmId: byTitle('Memento'), kind: 'seen', rating: 9 }, cookie));
-    expect((await read(await handleTitleSearch(rt, get('/search?q=memento', cookie)))).results[0].state).toEqual({ seen: true, rating: 9, onList: false });
+    expect((await read(await handleTitleSearch(rt, get('/search?q=memento', cookie)))).results[0].state).toEqual({ seen: true, rating: 9, seenKind: 'love', onList: false });
+    // An unrated dislike (from the Taste page) says so, so an undo can put it back as it was.
+    await handleReactionPost(rt, post('/reactions', { filmId: byTitle('Memento'), kind: 'dislike' }, cookie));
+    expect((await read(await handleTitleSearch(rt, get('/search?q=memento', cookie)))).results[0].state).toEqual({ seen: true, rating: null, seenKind: 'dislike', onList: false });
   });
 
   it('checks the limit and answers a short query with no results', async () => {

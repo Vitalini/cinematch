@@ -77,3 +77,17 @@ test('the undo of a first seen mark also closes the rating offer', async ({ page
   await expect(memento.getByRole('button', { name: 'Seen it' })).toHaveAttribute('aria-pressed', 'false');
   await expect(memento.getByTestId('rating-picker')).toHaveCount(0);
 });
+
+test('the undo of an un-mark puts an unrated love back as a love', async ({ page }) => {
+  await page.goto('/search?q=memento');
+  await page.request.post('/api/v1/reactions', { data: { filmId: 'Q190525', kind: 'love' } });
+  await page.reload();
+  const seen = card(page, 'Memento').getByRole('button', { name: 'Seen it' });
+  await expect(seen).toHaveAttribute('aria-pressed', 'true');
+  await seen.click();
+  await expect(seen).toHaveAttribute('aria-pressed', 'false');
+  const restored = page.waitForResponse((r) => r.url().endsWith('/api/v1/reactions') && r.request().method() === 'POST');
+  await toast(page).getByRole('button', { name: 'Undo' }).click();
+  expect((await restored).request().postDataJSON()).toMatchObject({ filmId: 'Q190525', kind: 'love' });
+  await expect(seen).toHaveAttribute('aria-pressed', 'true');
+});

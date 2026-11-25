@@ -3,18 +3,21 @@
 import { useState } from 'react';
 import { t } from '../i18n/index.ts';
 import type { FilmView } from '../server/films.ts';
+import type { SeenKind } from '../server/reactions.ts';
 import { removeFromList, sendReaction } from './feedback-client.ts';
 import { toastOf, type ToastMessage } from './Toast.tsx';
 
 export interface SeenState {
   seen: boolean;
   rating: number | null;
+  /** The stored kind when known: an undo puts back a love or a dislike, not a plain seen. */
+  seenKind?: SeenKind | null;
 }
 
 /**
  * The seen mark of a set of cards. A tap saves "seen" at once and opens the rating offer on that
  * card; a rating or "Skip" closes it and calls `onSettled`. A tap on a pressed mark takes the film
- * off the history, with an undo that marks it seen again with its old rating.
+ * off the history, with an undo that marks it seen again with its old kind and rating.
  */
 export function useSeen({ say, onSettled, requestId }: { say(m: ToastMessage): void; onSettled?(film: FilmView): unknown; requestId?: string }) {
   const [marks, setMarks] = useState<ReadonlyMap<string, SeenState>>(new Map());
@@ -39,9 +42,11 @@ export function useSeen({ say, onSettled, requestId }: { say(m: ToastMessage): v
     }
   };
 
-  const mark = async (film: FilmView, rating: number | null) => {
-    if (!(await run(film.id, () => sendReaction(film.id, 'seen', extra(rating))))) return false;
-    set(film.id, { seen: true, rating });
+  const mark = async (film: FilmView, rating: number | null, kind: SeenKind = 'seen') => {
+    // Only "seen" takes a rating; a love or dislike without one is sent as it was stored.
+    const sent: SeenKind = rating == null ? kind : 'seen';
+    if (!(await run(film.id, () => sendReaction(film.id, sent, extra(rating))))) return false;
+    set(film.id, { seen: true, rating, seenKind: sent });
     return true;
   };
 
@@ -54,7 +59,7 @@ export function useSeen({ say, onSettled, requestId }: { say(m: ToastMessage): v
       toastOf({
         text: t.seen.unmarked(film.title),
         onUndo: () =>
-          void mark(film, before.rating).then((ok) => ok && say(toastOf({ text: t.actions.undone }))),
+          void mark(film, before.rating, before.seenKind ?? 'seen').then((ok) => ok && say(toastOf({ text: t.actions.undone }))),
       }),
     );
   };
