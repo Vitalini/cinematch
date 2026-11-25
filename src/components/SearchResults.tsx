@@ -11,9 +11,11 @@ import { FilmCard } from './FilmCard.tsx';
 import { savedText, type PickReaction } from './PickList.tsx';
 import { RatingPicker } from './RatingPicker.tsx';
 import { SeenToggle } from './SeenToggle.tsx';
+import { SeriesCard } from './SeriesCard.tsx';
 import { Toast, toastOf, type ToastMessage } from './Toast.tsx';
 import { useSeen } from './useSeen.ts';
 
+type FilmHit = Extract<SearchHit, { kind: 'film' }>;
 type Load = { status: 'idle' } | { status: 'loading' } | { status: 'error' } | { status: 'done'; query: string; results: SearchHit[] };
 
 const DEBOUNCE_MS = 200;
@@ -29,7 +31,8 @@ function reasonOf(hit: SearchHit): string[] {
 
 /**
  * The search screen: a field that searches as you type and keeps the address in step, and the
- * results as film cards with the pick actions. The first results come from the server.
+ * results as film cards with the pick actions and series cards with the watch mark. The first
+ * results come from the server.
  */
 export function SearchResults({ initialQuery, initialResults }: { initialQuery: string; initialResults: SearchHit[] }) {
   const id = useId();
@@ -70,7 +73,7 @@ export function SearchResults({ initialQuery, initialResults }: { initialQuery: 
     // `load` is read only to skip a query that is already shown, so it is not a dependency.
   }, [query]);
 
-  const onList = (hit: SearchHit) => listed.get(hit.film.id) ?? hit.state.onList;
+  const onList = (hit: FilmHit) => listed.get(hit.film.id) ?? hit.state.onList;
   const react = async (film: FilmView, kind: PickReaction, on: boolean) => {
     setBusy(film.id);
     try {
@@ -132,6 +135,12 @@ export function SearchResults({ initialQuery, initialResults }: { initialQuery: 
             <p className="note search-count">{t.search.count(load.results.length, load.query)}</p>
             <ul className="card-list search-list" aria-label={t.search.title}>
               {load.results.map((hit) => {
+                if (hit.kind === 'series')
+                  return (
+                    <li key={hit.series.id}>
+                      <SeriesCard series={hit.series} initial={hit.state} say={setToast} />
+                    </li>
+                  );
                 const { film } = hit;
                 if (gone.has(film.id)) return null;
                 const state = seen.stateOf(film.id, hit.state);

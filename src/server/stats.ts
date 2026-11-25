@@ -1,7 +1,9 @@
-import { sql } from 'drizzle-orm';
+import { eq, sql } from 'drizzle-orm';
 import type { Db } from '../db/client.ts';
 import type { ReactionKind } from '../db/schema.ts';
+import { tvSeries, tvSeriesWatch } from '../db/schema.ts';
 import { textArray } from './candidates.ts';
+import { seriesTime, toSeriesView } from './series.ts';
 
 /** Seen films a profile needs before the favourites show. */
 export const MIN_FOR_FAVOURITES = 5;
@@ -27,6 +29,20 @@ export interface StatsRow {
   cast: readonly string[];
 }
 
+/** One watched series: its watch row and the time it adds. Directors are not stored for series. */
+export interface SeriesStatsRow {
+  seriesId: string;
+  rating: number | null;
+  /** When the series was first marked. */
+  seenAt: Date;
+  startYear: number | null;
+  genres: readonly string[];
+  cast: readonly string[];
+  episodesSeen: number | null;
+  minutes: number | null;
+  estimated: boolean;
+}
+
 export interface Favourite {
   films: number;
   rated: number;
@@ -41,8 +57,17 @@ export interface Ranked<T> {
 }
 
 export interface Stats {
-  seen: { films: number };
-  time: { filmMinutes: number; filmsMissingRuntime: number };
+  seen: { films: number; series: number; episodes: number };
+  time: {
+    filmMinutes: number;
+    filmsMissingRuntime: number;
+    seriesMinutes: number;
+    /** Watched series whose episode count is unknown, so their time is too. */
+    seriesMissingTime: number;
+    totalMinutes: number;
+    /** True when any series time uses a default episode count or runtime. */
+    estimated: boolean;
+  };
   ratings: { average: number | null; rated: number; histogram: number[] };
   genres: Ranked<GenreFavourite>;
   directors: Ranked<PersonFavourite>;
@@ -104,9 +129,27 @@ function people(rows: readonly StatsRow[], keysOf: (r: StatsRow) => readonly str
 
 const monthOf = (d: Date) => `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}`;
 
-/** Every number of the Stats screen, from the latest reaction per film of one profile. All times are UTC. */
-export function computeStats(rows: readonly StatsRow[], names: ReadonlyMap<string, string>, now: Date): Stats {
-  const seen = rows.filter((r) => SEEN_KINDS.includes(r.kind));
+/** A watched series as a seen title for the lists that span films and series. */
+const seriesAsTitle = (s: SeriesStatsRow): StatsRow => ({
+  filmId: s.seriesId,
+  kind: 'seen',
+  rating: s.rating,
+  seenAt: s.seenAt,
+  runtimeMin: null,
+  year: s.startYear,
+  genres: s.genres,
+  directors: [],
+  cast: s.cast,
+});
+
+/**
+ * Every number of the Stats screen, from the latest reaction per film and the watched series of one
+ * profile. Ratings, genres, actors, decades and the timeline span films and series; directors are films only.
+ * All times are UTC.
+ */
+export function computeStats(rows: readonly StatsRow[], names: ReadonlyMap<string, string>, now: Date, series: readonly SeriesStatsRow[] = []): Stats {
+  const films = rows.filter((r) => SEEN_KINDS.includes(r.kind));
+  const seen = [...films, ...series.map(seriesAsTitle)];
   const rated = seen.filter((r) => r.rating != null);
   const histogram = Array.from({ length: 10 }, (_, i) => rated.filter((r) => r.rating === i + 1).length);
   const ratingSum = rated.reduce((s, r) => s + r.rating!, 0);
@@ -133,12 +176,21 @@ export function computeStats(rows: readonly StatsRow[], names: ReadonlyMap<strin
     }
   }
 
+  const filmMinutes = films.reduce((s, r) => s + (r.runtimeMin ?? 0), 0);
+  const seriesMinutes = series.reduce((s, r) => s + (r.minutes ?? 0), 0);
   return {
-    seen: { films: seen.length },
-    time: { filmMinutes: seen.reduce((s, r) => s + (r.runtimeMin ?? 0), 0), filmsMissingRuntime: seen.filter((r) => r.runtimeMin == null).length },
+    seen: { films: films.length, series: series.length, episodes: series.reduce((s, r) => s + (r.episodesSeen ?? 0), 0) },
+    time: {
+      filmMinutes,
+      filmsMissingRuntime: films.filter((r) => r.runtimeMin == null).length,
+      seriesMinutes,
+      seriesMissingTime: series.filter((r) => r.minutes == null).length,
+      totalMinutes: filmMinutes + seriesMinutes,
+      estimated: series.some((r) => r.estimated),
+    },
     ratings: { average: rated.length ? oneDecimal(ratingSum, rated.length) : null, rated: rated.length, histogram },
     genres: rank(genreEntries, 1),
-    directors: people(seen, (r) => r.directors, names),
+    directors: people(films, (r) => r.directors, names),
     actors: people(seen, (r) => r.cast, names),
     decades: [...decadeCounts].sort(([a], [b]) => a - b).map(([decade, films]) => ({ decade, films })),
     unknownYear: seen.filter((r) => r.year == null).length,
@@ -161,7 +213,20 @@ type Row = {
   cast_qids: string[];
 };
 
-/** Reads the profile's films and the names of their people, then computes the stats. */
+async function loadSeriesRows(db: Db, profileId: string): Promise<SeriesStatsRow[]> {
+  const rows = await db.select().from(tvSeriesWatch).innerJoin(tvSeries, eq(tvSeries.id, tvSeriesWatch.seriesId)).where(eq(tvSeriesWatch.profileId, profileId));
+  return rows.map(({ tv_series: s, tv_series_watch: w }) => ({
+    seriesId: s.id,
+    rating: w.rating,
+    seenAt: w.markedAt,
+    startYear: s.startYear,
+    genres: s.genreBuckets,
+    cast: s.castQids,
+    ...seriesTime(toSeriesView(s), w.seasonsSeen),
+  }));
+}
+
+/** Reads the profile's films and series and the names of their people, then computes the stats. */
 export async function loadStats(db: Db, profileId: string, now = new Date()): Promise<Stats> {
   const res = await db.execute<Row>(sql`
     with latest as (
@@ -186,7 +251,8 @@ export async function loadStats(db: Db, profileId: string, now = new Date()): Pr
     directors: r.director_qids,
     cast: r.cast_qids,
   }));
-  const ids = [...new Set(rows.filter((r) => SEEN_KINDS.includes(r.kind)).flatMap((r) => [...r.directors, ...r.cast]))];
+  const series = await loadSeriesRows(db, profileId);
+  const ids = [...new Set([...rows.filter((r) => SEEN_KINDS.includes(r.kind)).flatMap((r) => [...r.directors, ...r.cast]), ...series.flatMap((s) => s.cast)])];
   const names = ids.length ? await db.execute<{ id: string; name: string }>(sql`select id, name from person where id = any(${textArray(ids)})`) : { rows: [] };
-  return computeStats(rows, new Map(names.rows.map((n) => [n.id, n.name])), now);
+  return computeStats(rows, new Map(names.rows.map((n) => [n.id, n.name])), now, series);
 }

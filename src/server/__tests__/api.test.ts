@@ -5,7 +5,8 @@ import { openDb, type DbHandle } from '../../db/client.ts';
 import { loadFixtureCatalog } from '../../db/fixture-catalog.ts';
 import { profile, recommendationLog } from '../../db/schema.ts';
 import { byTitle } from '../../engine/__tests__/fixture-source.ts';
-import { handleHealth, handleOnboardingGet, handleOnboardingPost, handleProfile, handleReactionPost, handleRecommend, handleSearch, handleTitleSearch } from '../api.ts';
+import { readFixtureSeries } from '../../db/load-fixture.ts';
+import { handleHealth, handleLists, handleOnboardingGet, handleOnboardingPost, handleProfile, handleProfileDelete, handleReactionPost, handleRecommend, handleSearch, handleSeriesWatchDelete, handleSeriesWatchPut, handleStats, handleTitleSearch } from '../api.ts';
 import { createPgSource } from '../candidates.ts';
 import { createRuntime, type Runtime } from '../runtime.ts';
 import { COOKIE_NAME, signProfileId } from '../session.ts';
@@ -160,7 +161,7 @@ describe('API v1', () => {
     for (const f of wide.films) expect(embedded.has(f.id)).toBe(true);
     expect((await read(await handleSearch(rt, get('/films/search?q=villeneuve')))).films).toEqual([]);
     const health = await read(await handleHealth(rt));
-    expect(health).toMatchObject({ ok: true, films: 48, catalogVersion: 'fixture-1' });
+    expect(health).toMatchObject({ ok: true, films: 48, series: 8, catalogVersion: 'fixture-1' });
   });
 });
 
@@ -235,5 +236,83 @@ describe('onboarding marks', () => {
     expect(await read(await handleOnboardingPost(rt, post('/onboarding', { marks: [], cleared: [b] }, cookie)))).toMatchObject({ marked: 1, tasteFilms: 1 });
     expect((await read(await handleOnboardingGet(rt, get('/onboarding', cookie)))).marks.map((m: { filmId: string }) => m.filmId)).toEqual([a]);
     expect((await handleOnboardingPost(rt, post('/onboarding', { marks: [], cleared: [] }, cookie))).status).toBe(400);
+  });
+});
+
+const seriesId = (title: string) => readFixtureSeries().find((s) => s.title === title)!.id;
+const put = (body: unknown, cookie?: string) => new Request(`${BASE}/series/watch`, { method: 'PUT', headers: { 'content-type': 'application/json', ...(cookie ? { cookie } : {}) }, body: typeof body === 'string' ? body : JSON.stringify(body) });
+const del = (body: unknown, cookie?: string) => new Request(`${BASE}/series/watch`, { method: 'DELETE', headers: { 'content-type': 'application/json', ...(cookie ? { cookie } : {}) }, body: JSON.stringify(body) });
+
+describe('series', () => {
+  it('marks a series in full or by seasons, keeps the progress on a rating, and un-marks it', async () => {
+    const cookie = cookieOf(await handleProfile(rt, get('/profile')))!;
+    const bb = seriesId('Breaking Bad');
+    // Breaking Bad: 5 seasons, 62 episodes, no runtime in Wikidata (45 min by default).
+    expect(await read(await handleSeriesWatchPut(rt, put({ seriesId: bb, seasonsSeen: 2 }, cookie)))).toEqual({ seriesId: bb, seasonsSeen: 2, full: false, rating: null, episodesSeen: 25, minutes: 25 * 45, estimated: true });
+    expect(await read(await handleSeriesWatchPut(rt, put({ seriesId: bb, rating: 9 }, cookie)))).toMatchObject({ seasonsSeen: 2, rating: 9 });
+    // A number of seasons at or above the count is stored as seen in full.
+    expect(await read(await handleSeriesWatchPut(rt, put({ seriesId: bb, seasonsSeen: 5 }, cookie)))).toMatchObject({ seasonsSeen: null, full: true, rating: 9, episodesSeen: 62, minutes: 62 * 45 });
+    expect(await read(await handleSeriesWatchPut(rt, put({ seriesId: bb, rating: null }, cookie)))).toMatchObject({ full: true, rating: null });
+
+    const search = (await read(await handleTitleSearch(rt, get('/search?q=breaking bad', cookie)))).results;
+    expect(search[0]).toMatchObject({ kind: 'series', match: 'exact', series: { id: bb, seasons: 5, episodes: 62, runtimeEstimated: true }, state: { seen: 'full', seasonsSeen: null, rating: null } });
+
+    expect(await read(await handleSeriesWatchDelete(rt, del({ seriesId: bb }, cookie)))).toEqual({ removed: true });
+    expect(await read(await handleSeriesWatchDelete(rt, del({ seriesId: bb }, cookie)))).toEqual({ removed: false });
+    expect((await read(await handleLists(rt, get('/profile/lists', cookie)))).series).toEqual([]);
+  });
+
+  it('marks a series seen in full when a rating comes first', async () => {
+    const cookie = cookieOf(await handleProfile(rt, get('/profile')))!;
+    const id = seriesId('Friends');
+    expect(await read(await handleSeriesWatchPut(rt, put({ seriesId: id, rating: 7 }, cookie)))).toMatchObject({ seasonsSeen: null, full: true, rating: 7 });
+    const lists = await read(await handleLists(rt, get('/profile/lists', cookie)));
+    expect(lists.series).toEqual([expect.objectContaining({ series: expect.objectContaining({ id, title: 'Friends' }), full: true, seasonsSeen: null, rating: 7 })]);
+  });
+
+  it('refuses a number of seasons when the season count is unknown, an unknown series and a bad body', async () => {
+    const cookie = cookieOf(await handleProfile(rt, get('/profile')))!;
+    const unknownSeasons = readFixtureSeries().find((s) => s.seasons == null && !s.classes.includes('Q1259759'))!;
+    const noSeasons = await handleSeriesWatchPut(rt, put({ seriesId: unknownSeasons.id, seasonsSeen: 2 }, cookie));
+    expect(noSeasons.status).toBe(400);
+    expect((await read(noSeasons)).error.code).toBe('invalid_request');
+    expect((await handleSeriesWatchPut(rt, put({ seriesId: unknownSeasons.id, seasonsSeen: 'full' }, cookie))).status).toBe(200);
+    const unknown = await handleSeriesWatchPut(rt, put({ seriesId: 'Q999999999', seasonsSeen: 'full' }, cookie));
+    expect(unknown.status).toBe(400);
+    expect((await read(unknown)).error.code).toBe('unknown_series');
+    for (const body of ['{', { seriesId: 'x' }, { seriesId: seriesId('Friends'), seasonsSeen: 0 }, { seriesId: seriesId('Friends'), rating: 11 }, { seriesId: seriesId('Friends'), extra: 1 }]) {
+      expect((await handleSeriesWatchPut(rt, put(body, cookie))).status).toBe(400);
+    }
+  });
+
+  it('deletes the watch rows with the profile', async () => {
+    const cookie = cookieOf(await handleProfile(rt, get('/profile')))!;
+    await handleSeriesWatchPut(rt, put({ seriesId: seriesId('Friends'), seasonsSeen: 'full' }, cookie));
+    const count = async () => (await h.db.execute<{ n: number }>(sql`select count(*)::int as n from tv_series_watch`)).rows[0]!.n;
+    const before = await count();
+    await handleProfileDelete(rt, new Request(`${BASE}/profile`, { method: 'DELETE', headers: { cookie } }));
+    expect(await count()).toBe(before - 1);
+  });
+
+  it('splits the stats time into films and series', async () => {
+    const cookie = cookieOf(await handleProfile(rt, get('/profile')))!;
+    await handleReactionPost(rt, post('/reactions', { filmId: byTitle('Memento'), kind: 'seen' }, cookie));
+    await handleSeriesWatchPut(rt, put({ seriesId: seriesId('Breaking Bad'), seasonsSeen: 'full', rating: 9 }, cookie));
+    const stats = await read(await handleStats(rt, get('/stats', cookie)));
+    expect(stats.seen).toEqual({ films: 1, series: 1, episodes: 62 });
+    expect(stats.time).toMatchObject({ filmMinutes: 113, seriesMinutes: 62 * 45, totalMinutes: 113 + 62 * 45, estimated: true });
+    expect(stats.ratings).toMatchObject({ rated: 1, average: 9 });
+  });
+
+  it('keeps series out of the film pickers and out of the picks', async () => {
+    const seriesIds = new Set(readFixtureSeries().map((s) => s.id));
+    for (const q of ['breaking bad', 'friends', 'the', 'office']) {
+      for (const f of (await read(await handleSearch(rt, get(`/films/search?q=${encodeURIComponent(q)}`)))).films) expect(seriesIds.has(f.id)).toBe(false);
+    }
+    for (const body of [{ moodId: 'cozy', company: 'solo' }, { moodId: 'tense', company: 'solo' }, { moodId: 'funny' }]) {
+      const picks = await read(await handleRecommend(rt, post('/recommend', body)));
+      expect(picks.items).toHaveLength(5);
+      for (const item of picks.items) expect(seriesIds.has(item.film.id)).toBe(false);
+    }
   });
 });

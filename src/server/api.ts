@@ -1,12 +1,13 @@
 import { and, eq, inArray, sql } from 'drizzle-orm';
 import { z } from 'zod';
-import { film, profile, reaction, recommendationLog } from '../db/schema.ts';
+import { film, profile, reaction, recommendationLog, tvSeries } from '../db/schema.ts';
 import { filmViews, onboardingFilms, type FilmView } from './films.ts';
 import { loadProfile } from './profile.ts';
 import { addReaction, profileLists, reactionBody, rebuildTaste, removeBody, removeFromList, titleStates, type TitleState } from './reactions.ts';
 import { recommendBody, recommendForProfile } from './recommend-service.ts';
 import { getRuntime, type Runtime } from './runtime.ts';
 import { MAX_QUERY, queryIndex, type Hit } from './search.ts';
+import { removeWatch, seriesStates, seriesViews, setWatch, UNSEEN_SERIES, unwatchBody, watchBody, watchedSeries, type SeriesState, type SeriesView } from './series.ts';
 import { loadStats } from './stats.ts';
 import { clearCookieHeader, COOKIE_NAME, readCookie, resolveSession, verifyProfileId, type Session } from './session.ts';
 
@@ -16,7 +17,7 @@ export type MarkKind = (typeof MARK_KINDS)[number];
 /** Marks a profile needs before onboarding counts as done. */
 export const ONBOARDING_MIN_MARKS = 10;
 
-export type ErrorCode = 'invalid_json' | 'invalid_request' | 'unknown_film' | 'model_unavailable' | 'server_error';
+export type ErrorCode = 'invalid_json' | 'invalid_request' | 'unknown_film' | 'unknown_series' | 'model_unavailable' | 'server_error';
 
 function json(body: unknown, status = 200, session?: Pick<Session, 'setCookie'>): Response {
   const headers = new Headers({ 'content-type': 'application/json', 'cache-control': 'no-store' });
@@ -56,8 +57,9 @@ async function profileSummary(rt: Runtime, profileId: string) {
 /** `GET /api/v1/health`: catalog size and model state. Starts loading the model when it is idle. */
 export async function handleHealth(rt: Runtime): Promise<Response> {
   if (rt.modelState() === 'idle') rt.embedder().catch(() => {});
-  const res = await rt.db.execute<{ n: number }>(sql`select count(*)::int as n from film`);
-  return json({ ok: true, films: res.rows[0]?.n ?? 0, catalogVersion: rt.catalogVersion, model: rt.modelState() });
+  const res = await rt.db.execute<{ films: number; series: number }>(sql`select (select count(*)::int from film) as films, (select count(*)::int from ${tvSeries}) as series`);
+  const counts = res.rows[0];
+  return json({ ok: true, films: counts?.films ?? 0, series: counts?.series ?? 0, catalogVersion: rt.catalogVersion, model: rt.modelState() });
 }
 
 /** `POST /api/v1/recommend`: five picks with reasons for the device profile. */
@@ -85,18 +87,30 @@ export async function handleSearch(rt: Runtime, req: Request): Promise<Response>
   return json({ films: await filmViews(rt.db, hits.map((h) => h.id)) });
 }
 
-export type SearchHit = { kind: 'film'; film: FilmView; state: TitleState } & Omit<Hit, 'id'>;
+type HitFields = Omit<Hit, 'id' | 'kind'>;
+export type SearchHit = ({ kind: 'film'; film: FilmView; state: TitleState } | { kind: 'series'; series: SeriesView; state: SeriesState }) & HitFields;
 export const SEARCH_LIMIT = 20;
 
-/** Titles and the films of matching people, with the state of each for the profile (none without one). */
+/** Films, series and the titles of matching people, with the state of each for the profile (none without one). */
 export async function searchTitles(rt: Runtime, profileId: string | null, query: string, limit = SEARCH_LIMIT): Promise<SearchHit[]> {
   const hits = queryIndex(await rt.searchIndex(), query, { limit, people: true });
-  const ids = hits.map((h) => h.id);
-  const [views, states] = await Promise.all([filmViews(rt.db, ids), profileId ? titleStates(rt.db, profileId, ids) : new Map<string, TitleState>()]);
-  const byId = new Map(views.map((v) => [v.id, v]));
-  return hits.flatMap(({ id, ...hit }) => {
-    const film = byId.get(id);
-    return film ? [{ kind: 'film' as const, film, ...hit, state: states.get(id) ?? { seen: false, rating: null, onList: false } }] : [];
+  const filmIds = hits.filter((h) => h.kind === 'film').map((h) => h.id);
+  const seriesIds = hits.filter((h) => h.kind === 'series').map((h) => h.id);
+  const [films, series, filmStates, watched] = await Promise.all([
+    filmViews(rt.db, filmIds),
+    seriesViews(rt.db, seriesIds),
+    profileId ? titleStates(rt.db, profileId, filmIds) : new Map<string, TitleState>(),
+    profileId ? seriesStates(rt.db, profileId, seriesIds) : new Map<string, SeriesState>(),
+  ]);
+  const filmById = new Map(films.map((v) => [v.id, v]));
+  const seriesById = new Map(series.map((v) => [v.id, v]));
+  return hits.flatMap(({ id, kind, ...hit }): SearchHit[] => {
+    if (kind === 'series') {
+      const s = seriesById.get(id);
+      return s ? [{ kind, series: s, ...hit, state: watched.get(id) ?? UNSEEN_SERIES }] : [];
+    }
+    const f = filmById.get(id);
+    return f ? [{ kind, film: f, ...hit, state: filmStates.get(id) ?? { seen: false, rating: null, onList: false } }] : [];
   });
 }
 
@@ -172,10 +186,31 @@ export async function handleReactionDelete(rt: Runtime, req: Request): Promise<R
   return json(await profileSummary(rt, session.profileId), 200, session);
 }
 
-/** `GET /api/v1/profile/lists`: watchlist, history, hidden and "not this" films, the newest first. */
+/** `GET /api/v1/profile/lists`: watchlist, history, hidden and "not this" films, and the watched series, the newest first. */
 export async function handleLists(rt: Runtime, req: Request): Promise<Response> {
   const session = await resolveSession(rt.db, req, rt.cookieSecret);
-  return json(await profileLists(rt.db, session.profileId), 200, session);
+  const [lists, series] = await Promise.all([profileLists(rt.db, session.profileId), watchedSeries(rt.db, session.profileId)]);
+  return json({ ...lists, series }, 200, session);
+}
+
+/** `PUT /api/v1/series/watch`: marks a series seen in full or by seasons, and rates it. */
+export async function handleSeriesWatchPut(rt: Runtime, req: Request): Promise<Response> {
+  const body = await readBody(req, watchBody);
+  if (!body.ok) return body.res;
+  const session = await resolveSession(rt.db, req, rt.cookieSecret);
+  const result = await setWatch(rt.db, session.profileId, body.value);
+  if (result.ok) return json(result.state, 200, session);
+  return result.error === 'unknown_series'
+    ? fail(400, 'unknown_series', `Unknown series: ${body.value.seriesId}`, session)
+    : fail(400, 'invalid_request', 'The season count of this series is unknown: only "full" can be set.', session);
+}
+
+/** `DELETE /api/v1/series/watch`: un-marks a series. */
+export async function handleSeriesWatchDelete(rt: Runtime, req: Request): Promise<Response> {
+  const body = await readBody(req, unwatchBody);
+  if (!body.ok) return body.res;
+  const session = await resolveSession(rt.db, req, rt.cookieSecret);
+  return json({ removed: await removeWatch(rt.db, session.profileId, body.value.seriesId) }, 200, session);
 }
 
 /** `GET /api/v1/stats`: what the device profile has seen, computed from its own reactions. */

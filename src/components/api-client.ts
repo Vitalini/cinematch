@@ -16,11 +16,12 @@ const MESSAGES: Record<string, string> = {
   invalid_json: t.errors.invalid,
   invalid_request: t.errors.invalid,
   unknown_film: t.errors.invalid,
+  unknown_series: t.errors.invalid,
   network: t.errors.network,
 };
 
 /** Calls the CineMatch API and throws an `ApiError` with a dictionary message on failure. */
-export async function api<T>(path: string, init: { method?: 'GET' | 'POST' | 'DELETE'; body?: unknown; signal?: AbortSignal } = {}): Promise<T> {
+export async function api<T>(path: string, init: { method?: 'GET' | 'POST' | 'PUT' | 'DELETE'; body?: unknown; signal?: AbortSignal } = {}): Promise<T> {
   let res: Response;
   try {
     res = await fetch(path, {

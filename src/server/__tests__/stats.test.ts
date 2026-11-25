@@ -9,7 +9,7 @@ import { formatDuration } from '../../i18n/index.ts';
 import { handleReactionDelete, handleReactionPost, handleStats } from '../api.ts';
 import { createPgSource } from '../candidates.ts';
 import { createRuntime, type Runtime } from '../runtime.ts';
-import { computeStats, MIN_RATED, type StatsRow } from '../stats.ts';
+import { computeStats, MIN_RATED, type SeriesStatsRow, type StatsRow } from '../stats.ts';
 
 const NOW = new Date('2026-11-25T12:00:00Z');
 const NAMES = new Map([
@@ -35,11 +35,57 @@ const row = (over: Partial<StatsRow> = {}): StatsRow => ({
 });
 const stats = (rows: StatsRow[]) => computeStats(rows, NAMES, NOW);
 
+/** A watched series with defaults. */
+const seriesRow = (over: Partial<SeriesStatsRow> = {}): SeriesStatsRow => ({
+  seriesId: `Q${5000 + ++n}`,
+  rating: null,
+  seenAt: new Date('2026-11-02T00:00:00Z'),
+  startYear: 2008,
+  genres: ['drama'],
+  cast: [],
+  episodesSeen: 10,
+  minutes: 450,
+  estimated: false,
+  ...over,
+});
+
+describe('computeStats with series', () => {
+  it('adds the series to the counts and to the total time, and flags estimates and unknown lengths', () => {
+    const s = computeStats([row({ runtimeMin: 120 })], NAMES, NOW, [seriesRow({ minutes: 600, episodesSeen: 12, estimated: true }), seriesRow({ minutes: null, episodesSeen: null })]);
+    expect(s.seen).toEqual({ films: 1, series: 2, episodes: 12 });
+    expect(s.time).toEqual({ filmMinutes: 120, filmsMissingRuntime: 0, seriesMinutes: 600, seriesMissingTime: 1, totalMinutes: 720, estimated: true });
+    expect(computeStats([row()], NAMES, NOW, [seriesRow()]).time.estimated).toBe(false);
+  });
+
+  it('spans films and series in ratings, genres, actors, decades and the timeline; directors stay films only', () => {
+    const s = computeStats(
+      [row({ rating: 8, genres: ['comedy'], cast: ['Q10'], directors: ['Q1'], year: 1999 }), row({ rating: 6, genres: ['comedy'], cast: ['Q10'], directors: ['Q1'] })],
+      NAMES,
+      NOW,
+      [seriesRow({ rating: 10, genres: ['comedy'], cast: ['Q10', 'Q1'], startYear: 2008 })],
+    );
+    expect(s.ratings).toMatchObject({ rated: 3, average: 8 });
+    expect(s.genres.byRating[0]).toMatchObject({ genre: 'comedy', films: 3, rated: 3, average: 8 });
+    expect(s.actors.byCount[0]).toMatchObject({ name: 'Cy Actor', films: 3 });
+    expect(s.directors.byCount).toEqual([expect.objectContaining({ name: 'Ada Director', films: 2 })]);
+    expect(s.decades).toEqual([
+      { decade: 1990, films: 1 },
+      { decade: 2000, films: 2 },
+    ]);
+    expect(s.timeline.at(-1)).toEqual({ month: '2026-11', films: 3 });
+  });
+
+  it('counts series toward the favourites minimum, and series alone are not an empty profile', () => {
+    expect(computeStats([], NAMES, NOW, [seriesRow(), seriesRow(), seriesRow(), seriesRow(), seriesRow()]).lowData).toBe(false);
+    expect(computeStats([], NAMES, NOW, [seriesRow()]).seen).toEqual({ films: 0, series: 1, episodes: 10 });
+  });
+});
+
 describe('computeStats', () => {
   it('counts seen, loved and disliked films and their time; a film with no runtime adds 0', () => {
     const s = stats([row({ runtimeMin: 120 }), row({ kind: 'love', runtimeMin: 95 }), row({ kind: 'dislike', runtimeMin: null }), row({ kind: 'watchlist' }), row({ kind: 'hide' }), row({ kind: 'not_seen' })]);
     expect(s.seen.films).toBe(3);
-    expect(s.time).toEqual({ filmMinutes: 215, filmsMissingRuntime: 1 });
+    expect(s.time).toEqual({ filmMinutes: 215, filmsMissingRuntime: 1, seriesMinutes: 0, seriesMissingTime: 0, totalMinutes: 215, estimated: false });
   });
 
   it('averages the latest ratings, rounds half up, and fills the histogram', () => {

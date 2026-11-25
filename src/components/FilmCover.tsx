@@ -4,6 +4,8 @@ import type { FilmView } from '../server/films.ts';
 import { coverOf, titleSize, type Cover } from './cover-art.ts';
 
 type Variant = 'card' | 'tile' | 'thumb';
+/** What a cover reads: a film, or a series with its start year. */
+export type CoverTitle = Pick<FilmView, 'id' | 'title' | 'primaryGenre' | 'year' | 'look' | 'tmdb'>;
 
 /** The motif drawn over the cover gradient, in a 100×100 box cropped to the frame. */
 function Motif({ c }: { c: Cover }) {
@@ -48,11 +50,12 @@ function Motif({ c }: { c: Cover }) {
 }
 
 /**
- * A film's cover: the TMDB poster when one is stored, else generated art with the title set
- * on it. The art repeats the title for the eye only; the card names the film for assistive tech.
- * `thumb` covers are too small for a title and carry its first letter instead.
+ * A title's cover: the TMDB poster when one is stored, else generated art with the title set
+ * on it. The art repeats the title for the eye only; the card names the title for assistive tech.
+ * `thumb` covers are too small for a title and carry its first letter instead. `kind` labels a
+ * title that is not a film ("Series") on the cover itself.
  */
-export function FilmCover({ film, variant }: { film: FilmView; variant: Variant }) {
+export function FilmCover({ film, variant, kind }: { film: CoverTitle; variant: Variant; kind?: string }) {
   const poster = film.tmdb?.posterUrl;
   if (poster)
     return (
@@ -70,7 +73,7 @@ export function FilmCover({ film, variant }: { film: FilmView; variant: Variant 
       ) : (
         <>
           <span className="cover-top">
-            <span>{film.primaryGenre ? genreLabel(film.primaryGenre) : ''}</span>
+            <span>{[kind, film.primaryGenre ? genreLabel(film.primaryGenre) : null].filter(Boolean).join(' · ')}</span>
             <span className="num">{film.year ?? ''}</span>
           </span>
           <span className={`cover-title cover-title-${titleSize(film.title)}`}>{film.title}</span>

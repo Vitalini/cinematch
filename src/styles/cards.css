@@ -536,3 +536,43 @@
   background: linear-gradient(100deg, var(--surface-2) 30%, var(--surface-3) 50%, var(--surface-2) 70%) 0 0 / 300% 100%;
   box-shadow: none;
 }
+
+/* A series card: the kind badge, and the seasons stepper beside "Seen in full". */
+.kind-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding: 2px 8px;
+  border: 1px solid var(--rule-strong);
+  border-radius: var(--radius-pill);
+  color: var(--ink);
+  letter-spacing: 0.12em;
+}
+
+.kind-badge .icon {
+  width: 14px;
+  height: 14px;
+}
+
+.season-stepper {
+  display: grid;
+  grid-template-columns: var(--tap) minmax(0, 1fr) var(--tap);
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.stepper-button {
+  padding: 0;
+}
+
+.stepper-value {
+  font-size: var(--text-s);
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+  white-space: nowrap;
+}
+
+.series-rating {
+  margin: 0;
+}
