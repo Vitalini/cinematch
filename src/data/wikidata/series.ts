@@ -3,6 +3,7 @@ import type { Db } from '../../db/client.ts';
 import { excludedSet } from '../../db/upsert.ts';
 import { film, genre, person, tvSeries } from '../../db/schema.ts';
 import { fmt, progress, writeStep, type StepCounts } from '../setup-state.ts';
+import { ANIMATED_CLASSES, MINISERIES_CLASS, SERIES_CLASSES } from './series-classes.ts';
 import { QueryTimeoutError, type Row, type WikidataClient } from './client.ts';
 import { bucketsFor, primaryGenreFor, SERIES_GENRE_ROOTS, seriesRootsByBucket, tvRootsByBucket, type GenreBucket } from './genres.ts';
 import { chunks, genreClosure, labelsFor, yearWindows } from './ingest.ts';
@@ -17,17 +18,6 @@ export const MIN_EPISODE_RUNTIME = 5;
 export const MAX_EPISODE_RUNTIME = 180;
 const DETAIL_BATCH = 500;
 
-/** The series classes the step selects, with their English labels, checked before it starts. */
-export const SERIES_CLASSES: Record<string, string> = {
-  Q5398426: 'television series',
-  Q581714: 'animated series',
-  // Most animated shows (The Simpsons, South Park) carry only this newer class.
-  Q117467246: 'animated television series',
-  Q63952888: 'anime television series',
-  Q1259759: 'miniseries',
-};
-export const MINISERIES_CLASS = 'Q1259759';
-export const ANIMATED_CLASSES: readonly string[] = ['Q581714', 'Q117467246', 'Q63952888'];
 
 const values = (qids: readonly string[]) => qids.map((q) => `wd:${q}`).join(' ');
 const dateTime = (year: number) => `"${year}-01-01T00:00:00Z"^^xsd:dateTime`;

@@ -6,7 +6,8 @@ import { tvSeries } from '../../../db/schema.ts';
 import { readStep } from '../../setup-state.ts';
 import type { Row, WikidataClient } from '../client.ts';
 import { SERIES_GENRE_ROOTS } from '../genres.ts';
-import { episodeRuntime, ingestSeries, isSeasonArticle, parseSeriesCore, parseSeriesRelations, pruneSeasonItems, selectSeries, SERIES_CLASSES } from '../series.ts';
+import { episodeRuntime, ingestSeries, isSeasonArticle, parseSeriesCore, parseSeriesRelations, pruneSeasonItems, selectSeries } from '../series.ts';
+import { SERIES_CLASSES } from '../series-classes.ts';
 
 /** Rows in the shape WDQS returns them, for three real series and one made-up one. */
 const POOL: Row[] = [
