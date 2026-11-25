@@ -8,6 +8,7 @@ import { fetchModel, getEmbedder } from './embed/model.ts';
 import { fmt, readStep, writeStep } from './setup-state.ts';
 import { createWikidataClient } from './wikidata/client.ts';
 import { ingest } from './wikidata/ingest.ts';
+import { ingestSeries, SERIES_STEP } from './wikidata/series.ts';
 import { createWikipediaClient } from './wikipedia/client.ts';
 import { fetchPlots, plotClient, plotTitles, PLOT_CACHE_DIR, STEP as PLOT_STEP } from './wikipedia/plot.ts';
 import { buildText } from './wikipedia/text.ts';
@@ -97,6 +98,23 @@ export const STEPS: Step[] = [
       return `${r.films} films, ${r.centroids} mood centroids`;
     },
   },
+  {
+    // Last: it reads only the film ids, and no film step reads what it writes.
+    name: SERIES_STEP,
+    data: true,
+    async run({ db, target, log }) {
+      const client = createWikidataClient({ cacheDir: 'data/cache/wikidata' });
+      const r = await ingestSeries(db, client, { target, log });
+      const c = r.counts;
+      const pct = (k: string) => `${((100 * Number(c[k])) / Math.max(r.series, 1)).toFixed(1)}%`;
+      return (
+        `${r.series} series (pool ${r.pool}); episodes ${pct('with_episodes')}, seasons ${pct('with_seasons')}, ` +
+        `episode runtime ${pct('with_episode_runtime')}, cast ${pct('with_cast')}, genres ${pct('with_genre_bucket')}; ` +
+        `${c.untyped_above_min_sitelinks} untyped items above ${c.min_sitelinks} sitelinks; ` +
+        `${client.stats.requests} requests, ${client.stats.cacheHits} cached`
+      );
+    },
+  },
 ];
 
 export function selectSteps(opts: { only?: string; from?: string }): Step[] {
@@ -117,7 +135,7 @@ type StepRow = Awaited<ReturnType<typeof readStep>>;
  */
 export function isFresh(step: Step, row: StepRow, earlier: StepRow[], target: number): boolean {
   if (row?.status !== 'done') return false;
-  if (step.name === 'ingest' && (row.counts as Record<string, unknown> | null)?.target !== target) return false;
+  if ((step.name === 'ingest' || step.name === SERIES_STEP) && (row.counts as Record<string, unknown> | null)?.target !== target) return false;
   if (!step.data) return true;
   return earlier.every((e) => e == null || e.updatedAt <= row.updatedAt);
 }

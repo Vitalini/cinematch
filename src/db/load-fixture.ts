@@ -4,10 +4,11 @@ import { isMain, runCli } from '../cli.ts';
 import { minAgeFor } from '../data/film-facts.ts';
 import { modelText, textHash, wordCount } from '../data/wikipedia/text.ts';
 import { openDb, urlFromArgs, type Db } from './client.ts';
-import { film, filmEmbedding, filmText, person } from './schema.ts';
+import { film, filmEmbedding, filmText, person, tvSeries } from './schema.ts';
 import { fromRoot } from '../paths.ts';
 
 export const FIXTURE_PATH = fromRoot('fixtures', 'catalog', 'films.jsonl');
+export const FIXTURE_SERIES_PATH = fromRoot('fixtures', 'catalog', 'series.jsonl');
 export const FIXTURE_EMBEDDINGS_PATH = fromRoot('fixtures', 'catalog', 'embeddings.json');
 export const FIXTURE_DIR = 'data/pglite-fixture';
 export const FIXTURE_CATALOG_VERSION = 'fixture-1';
@@ -37,6 +38,58 @@ export function readFixture(path = FIXTURE_PATH): FixtureFilm[] {
     .split('\n')
     .filter((line) => line.trim() !== '')
     .map((line) => fixtureFilmSchema.parse(JSON.parse(line)));
+}
+
+const qidSchema = z.string().regex(/^Q\d+$/);
+const count = z.number().int().min(1).nullable();
+export const fixtureSeriesSchema = z.object({
+  id: qidSchema,
+  title: z.string().min(1),
+  enwiki_title: z.string().min(1),
+  start_year: z.number().int().min(1900),
+  end_year: z.number().int().min(1900).nullable(),
+  seasons: count,
+  episodes: count,
+  episode_runtime_min: count,
+  genre_buckets: z.array(z.string()),
+  primary_genre: z.string().nullable(),
+  classes: z.array(qidSchema).min(1),
+  sitelinks: z.number().int().nonnegative(),
+  cast: z.array(z.object({ id: qidSchema, name: z.string().min(1) })),
+});
+export type FixtureSeries = z.infer<typeof fixtureSeriesSchema>;
+
+export function readFixtureSeries(path = FIXTURE_SERIES_PATH): FixtureSeries[] {
+  return readFileSync(path, 'utf8')
+    .split('\n')
+    .filter((line) => line.trim() !== '')
+    .map((line) => fixtureSeriesSchema.parse(JSON.parse(line)));
+}
+
+/** Loads the fixture series and their cast. Returns the number of series. */
+export async function loadFixtureSeries(db: Db, series: FixtureSeries[] = readFixtureSeries()): Promise<number> {
+  const cast = series.flatMap((s) => s.cast);
+  if (cast.length > 0) await db.insert(person).values(cast).onConflictDoNothing();
+  for (const s of series) {
+    const row = {
+      id: s.id,
+      title: s.title,
+      enwikiTitle: s.enwiki_title,
+      startYear: s.start_year,
+      endYear: s.end_year,
+      seasons: s.seasons,
+      episodes: s.episodes,
+      episodeRuntimeMin: s.episode_runtime_min,
+      genreBuckets: s.genre_buckets,
+      primaryGenre: s.primary_genre,
+      castQids: s.cast.map((c) => c.id),
+      classes: s.classes,
+      sitelinks: s.sitelinks,
+      catalogVersion: FIXTURE_CATALOG_VERSION,
+    };
+    await db.insert(tvSeries).values(row).onConflictDoUpdate({ target: tvSeries.id, set: row });
+  }
+  return series.length;
 }
 
 /** The model text of a fixture film: the production template with our synopsis as the lead. */
@@ -110,7 +163,7 @@ if (isMain(import.meta.url)) {
   runCli(async () => {
     const { db, close } = await openDb(urlFromArgs(process.argv) ?? `pglite:${FIXTURE_DIR}`);
     try {
-      console.log(`fixture loaded: ${await loadFixture(db)} films`);
+      console.log(`fixture loaded: ${await loadFixture(db)} films, ${await loadFixtureSeries(db)} series`);
     } finally {
       await close();
     }
