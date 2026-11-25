@@ -67,7 +67,7 @@ export function ProfileLists({ mode }: { mode: Mode }) {
 
   if (load.status === 'loading')
     return (
-      <div className="lists-loading" role="status">
+      <div role="status">
         <p className="note">{t.lists.loading}</p>
         {[0, 1, 2].map((i) => (
           <div key={i} className="film-row skeleton" aria-hidden="true">

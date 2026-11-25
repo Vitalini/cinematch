@@ -131,7 +131,15 @@ pick card then takes a reaction: add to list, seen with a rating, not this (a sc
 hide (never shown again, undone from History). Similar finds films close to one you name, made
 lighter, darker, shorter or newer. History holds the profile reset. The
 profile is anonymous and bound to a signed device cookie (`COOKIE_SECRET`, or a random secret
-generated into `data/secret`). The UI talks to the API under `/api/v1`:
+generated into `data/secret`).
+
+The UI has a light and a dark theme. It follows the system setting until you pick Light or Dark
+in the header; the choice is kept on the device. Every film without a poster gets a generated
+cover, built from its genre, tone, intensity and id, so the same film always looks the same.
+Colours live in `src/styles/tokens.css`; the fonts (Fraunces and Inter, SIL Open Font License)
+and the icons (lucide, ISC) come from npm, so no page asks another host for anything.
+
+The UI talks to the API under `/api/v1`:
 
 | Route | Does |
 |---|---|

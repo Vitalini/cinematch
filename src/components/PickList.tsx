@@ -133,7 +133,7 @@ function Picks({ view, idle, onRetry, children: actions }: { view: PicksView; id
   switch (view.status) {
     case 'idle':
       return (
-        <div className="state state-idle">
+        <div className="state">
           <Clapperboard className="state-icon" aria-hidden="true" />
           <p>{idle}</p>
         </div>

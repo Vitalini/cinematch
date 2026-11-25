@@ -48,7 +48,7 @@ export function Onboarding() {
 
   if (load.status === 'loading')
     return (
-      <div className="onboarding-loading" role="status">
+      <div role="status">
         <p className="note">{t.onboarding.loading}</p>
         <ul className="film-tiles" aria-hidden="true">
           {Array.from({ length: 10 }, (_, i) => (

@@ -33,8 +33,8 @@ const GENRE_HUE: Record<string, number> = {
 };
 const FALLBACK_HUE = 30;
 
-export const MOTIFS = ['rings', 'rays', 'bands', 'dots', 'orb', 'lines'] as const;
-export type Motif = (typeof MOTIFS)[number];
+const MOTIFS = ['rings', 'rays', 'bands', 'dots', 'orb', 'lines'] as const;
+type Motif = (typeof MOTIFS)[number];
 
 export interface Cover {
   hue: number;
@@ -103,7 +103,7 @@ export function coverOf(film: Pick<FilmView, 'id' | 'primaryGenre' | 'look'>): C
   const type: Cover['type'] = tone <= 2 ? 'ink' : 'cream';
   const hue = (base + ((seed % 21) - 10) + 360) % 360;
   const hue2 = (hue + 14 + ((seed >>> 5) % 24)) % 360;
-  const saturation = Math.round((type === 'ink' ? 20 : 24) + (intensity - 1) * (type === 'ink' ? 8 : 8));
+  const saturation = Math.round((type === 'ink' ? 20 : 24) + (intensity - 1) * 8);
   const target = TONE_LIGHT[Math.min(5, Math.max(1, Math.round(tone)))]!;
   const drift = type === 'ink' ? -6 : 7;
   return {
