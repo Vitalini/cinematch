@@ -7,6 +7,7 @@ import { addReaction, profileLists, reactionBody, rebuildTaste, removeBody, remo
 import { recommendBody, recommendForProfile } from './recommend-service.ts';
 import { getRuntime, type Runtime } from './runtime.ts';
 import { MAX_QUERY, queryIndex, type Hit } from './search.ts';
+import { loadStats } from './stats.ts';
 import { clearCookieHeader, COOKIE_NAME, readCookie, resolveSession, verifyProfileId, type Session } from './session.ts';
 
 /** Marks the onboarding screen offers. "seen" marks a film as watched with no effect on the taste. */
@@ -175,6 +176,12 @@ export async function handleReactionDelete(rt: Runtime, req: Request): Promise<R
 export async function handleLists(rt: Runtime, req: Request): Promise<Response> {
   const session = await resolveSession(rt.db, req, rt.cookieSecret);
   return json(await profileLists(rt.db, session.profileId), 200, session);
+}
+
+/** `GET /api/v1/stats`: what the device profile has seen, computed from its own reactions. */
+export async function handleStats(rt: Runtime, req: Request): Promise<Response> {
+  const session = await resolveSession(rt.db, req, rt.cookieSecret);
+  return json(await loadStats(rt.db, session.profileId), 200, session);
 }
 
 /**

@@ -1,6 +1,6 @@
 'use client';
 
-import { Bookmark, Clapperboard, Ellipsis, History, Info, Layers, Search, SlidersHorizontal } from 'lucide-react';
+import { BarChart3, Bookmark, Clapperboard, Ellipsis, History, Info, Layers, Search, SlidersHorizontal } from 'lucide-react';
 import Form from 'next/form';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
@@ -14,6 +14,7 @@ const MAIN = [
   { href: '/similar', label: t.nav.similar, Icon: Layers },
   { href: '/list', label: t.nav.list, Icon: Bookmark },
   { href: '/history', label: t.nav.history, Icon: History },
+  { href: '/stats', label: t.nav.stats, Icon: BarChart3 },
 ] as const;
 /** Under "More" in the phone tab bar; in line with the rest on a desktop. */
 const MORE = [

@@ -26,3 +26,13 @@ export function axisWords(axes: Partial<Axes>, max = 2): string {
   return joinWords(marked.map(({ a, d }) => (d < 0 ? t.axes[a].low : t.axes[a].high)));
 }
 
+const MINUTES_PER_DAY = 1440;
+
+/** A watch time as "2 d 5 h" from a day upward, else "5 h 20 min". */
+export function formatDuration(minutes: number): string {
+  const days = Math.floor(minutes / MINUTES_PER_DAY);
+  const hours = Math.floor((minutes % MINUTES_PER_DAY) / 60);
+  const mins = minutes % 60;
+  const parts = days > 0 ? [days && t.stats.days(days), hours && t.stats.hours(hours)] : [hours && t.stats.hours(hours), (mins || !hours) && t.stats.minutes(mins)];
+  return parts.filter(Boolean).join(' ');
+}
