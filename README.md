@@ -5,7 +5,7 @@ request. Each pick comes with a reason. The catalog is built locally from Wikida
 Wikipedia. The app needs no API keys, no Docker and no hosted services.
 
 Status: early development. The data build, the recommendation engine with its evaluation, the HTTP
-API, the web app (onboarding, picks, reactions, lists and the About page) and three optional layers
+API, the web app (onboarding, picks, reactions, lists, search, stats, TV series and the About page) and three optional layers
 (posters, LLM wording, LLM tagging) are in place. The optional layers are off by default.
 
 ## Quick start (no keys)
@@ -78,7 +78,7 @@ npm run setup -- --status               # one line per step
 
 `npm run setup` runs these steps in order. Each step records its status in the database, and a
 finished step is skipped until an earlier step changes, so the command resumes after an
-interruption. `--only <step>` and `--from <step>` pick steps; `--force` reruns them. The `axes` step keeps
+interruption. `--only <step>` and `--from <step>` pick steps; `--force` reruns them. The `series` step reruns when the target changes, like `ingest`. The `axes` step keeps
 Haiku tags unless `--overwrite-haiku` is passed. The `ingest` step only adds and updates films: stored
 films outside a new selection (a smaller `--limit`, say) stay, because golden labels and reactions point
 at them; `--prune` removes them. `--untagged-only` makes the `axes` step tag only films that have no
@@ -94,6 +94,7 @@ are catalog quintiles).
 | `embed` | one 768-dimension unit vector per film text, computed locally; a text over 512 tokens is cut to fit before it reaches the model |
 | `axes` | zero-shot mood axes (tone, pace, intensity, complexity), mood fits and the family flag |
 | `derive` | quality and popularity percentiles and one centroid per mood |
+| `series` | about 3,000 notable TV series (one per four films of the target) from the Wikidata Query Service into `tv_series`, with their cast; it never changes a film row, and no film step reads what it writes. About 5 minutes on the first run (`--limit 300` takes about 2 minutes, most of it the year scan), seconds from the cache. Episode counts are missing for about 2% of series and runtimes for about 46%: the app then counts seasons × 10 episodes and 22 (animation), 25 (comedy) or 45 minutes per episode, and labels the time "about" |
 
 Reports on the stored catalog:
 
@@ -157,15 +158,17 @@ The UI talks to the API under `/api/v1`:
 | Route | Does |
 |---|---|
 | `POST /api/v1/recommend` | `{ moodId?, text?, maxRuntimeMin?, company?, seed?, k? }` → five picks with reason lines; text the app cannot read gives no picks and `understood.unclear` |
-| `GET /api/v1/search?q=&limit=` | up to `limit` (1-30, default 20) titles and the films of matching people, each with `match`, `via` (the person) and the profile's `state` (`seen`, `rating`, `onList`) |
+| `GET /api/v1/search?q=&limit=` | up to `limit` (1-30, default 20) films, series and the titles of matching people, each with `kind` (`film` or `series`), `match`, `via` (the person) and the profile's `state` (`seen`, `rating`, `onList` for a film; `seen` as `none`, `partial` or `full`, `seasonsSeen` and `rating` for a series) |
 | `GET /api/v1/films/search?q=` | up to eight films with an embedding by title, for the onboarding and seed pickers |
-| `GET /api/v1/stats` | the profile's stats: counts, time, ratings, favourites, decades and a 12-month timeline |
+| `GET /api/v1/stats` | the profile's stats: counts, time on films, on series and in total, ratings, favourites, decades and a 12-month timeline |
+| `PUT /api/v1/series/watch` | `{ seriesId, seasonsSeen?: number \| "full", rating?: 1-10 \| null }` marks a series seen in full or by seasons and rates it; a rating alone on an unmarked series marks it seen in full; answers the episodes and minutes seen and `estimated` |
+| `DELETE /api/v1/series/watch` | `{ seriesId }` un-marks a series |
 | `GET`/`POST /api/v1/onboarding` | films to mark; stores `{ marks: [{ filmId, kind }], cleared?: [filmId] }` (cleared films lose their mark; the page sends an un-mark at once, alone) |
 | `GET`/`DELETE /api/v1/profile` | how many films the device profile marked; `DELETE` deletes the profile and clears the cookie |
-| `GET /api/v1/profile/lists` | watchlist, history (seen, loved, disliked with ratings), hidden and "not this" films |
+| `GET /api/v1/profile/lists` | watchlist, history (seen, loved, disliked with ratings), hidden and "not this" films, and the watched series |
 | `POST /api/v1/reactions` | `{ filmId, kind, rating?, requestId? }` with kind `watchlist`, `seen`, `not_this`, `hide`, `love` or `dislike`; the latest reaction per film wins |
 | `DELETE /api/v1/reactions` | `{ filmId, list }` takes a film off `watchlist`, `history`, `hidden` or `not_this` |
-| `GET /api/v1/health` | catalog size and language-model state |
+| `GET /api/v1/health` | film and series counts and language-model state |
 
 ```bash
 curl -s -X POST localhost:4310/api/v1/recommend -H 'content-type: application/json' \
