@@ -87,3 +87,23 @@ test('every control is at least 44 px in its smaller side on a 390 px phone', as
   await page.goto('/about');
   await expectTapTargets(page, 'about');
 });
+
+test('the More panel: Escape gives focus back to its button, tabbing out and a link to this page close it', async ({ page }) => {
+  await page.goto('/about');
+  const more = page.getByRole('button', { name: 'More pages and the theme' });
+  const panel = page.locator('.nav-more-panel');
+  await more.click();
+  await panel.getByRole('link', { name: 'About' }).focus();
+  await page.keyboard.press('Escape');
+  await expect(panel).toBeHidden();
+  await expect(more).toBeFocused();
+
+  await more.click();
+  await panel.getByRole('link', { name: 'About' }).click();
+  await expect(panel).toBeHidden();
+
+  await more.click();
+  await panel.getByRole('radio').last().focus();
+  await page.keyboard.press('Tab');
+  await expect(panel).toBeHidden();
+});
