@@ -1,5 +1,6 @@
 'use client';
 
+import { Search } from 'lucide-react';
 import { useId, useState, type FormEvent } from 'react';
 import { t } from '../i18n/index.ts';
 
@@ -30,6 +31,7 @@ export function FreeTextInput({ onSubmit, disabled }: { onSubmit(text: string): 
           onChange={(e) => setText(e.target.value)}
         />
         <button className="button" type="submit" disabled={disabled || !text.trim()}>
+          <Search className="icon" aria-hidden="true" />
           {t.tonight.textSubmit}
         </button>
       </div>
