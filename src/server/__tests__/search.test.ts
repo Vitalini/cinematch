@@ -113,6 +113,9 @@ describe('queryIndex on the fixture catalog', () => {
     expect(search('zzqx')).toEqual([]);
     expect(search('a')).toEqual([]);
     expect(search(' ')).toEqual([]);
+    // An article and one letter is not a one-letter prefix search.
+    expect(titles('a d')).not.toContain('Dune');
+    expect(titles('the d')).not.toContain('Dune');
     expect(titles(`dune${' '.repeat(96)}zzzz`)[0]).toBe('Dune');
   });
 
