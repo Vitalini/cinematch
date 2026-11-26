@@ -196,6 +196,25 @@ describe('engine scenarios', () => {
     expect(r.items[0]!.reasons).toContainEqual({ kind: 'similar_to_seed', filmId: seedId });
   });
 
+  it('keeps only films lighter than the seed with "lighter" and ranks them by similarity to it', async () => {
+    const seedId = byTitle('Arrival');
+    const seed = byId.get(seedId)!;
+    const plain = await recommend(input({ seed: { filmId: seedId, modifiers: [] }, k: 10 }), { source });
+    const r = await recommend(input({ seed: { filmId: seedId, modifiers: ['lighter'] }, k: 10 }), { source });
+    expect(r.items.length).toBeGreaterThan(0);
+    for (const it of r.items) expect(byId.get(it.filmId)!.mood!.axes.tone).toBeLessThan(seed.mood!.axes.tone);
+    expect(plain.items.some((it) => byId.get(it.filmId)!.mood!.axes.tone >= seed.mood!.axes.tone)).toBe(true);
+    expect(r.items[0]!.reasons).toContainEqual({ kind: 'similar_to_seed', filmId: seedId });
+  });
+
+  it('keeps only films darker than the seed with "darker"', async () => {
+    const seedId = byTitle('Paddington 2');
+    const seed = byId.get(seedId)!;
+    const r = await recommend(input({ seed: { filmId: seedId, modifiers: ['darker'] }, k: 10 }), { source });
+    expect(r.items.length).toBeGreaterThan(0);
+    for (const it of r.items) expect(byId.get(it.filmId)!.mood!.axes.tone).toBeGreaterThan(seed.mood!.axes.tone);
+  });
+
   it('names the liked film behind a taste pick and echoes versions and the input hash', async () => {
     const liked = byTitle('Arrival');
     const i = input({ k: 5 }, { taste: fixtureVector(liked), ratedCount: 30, likedIds: new Set([liked]) });

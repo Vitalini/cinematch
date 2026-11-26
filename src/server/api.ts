@@ -1,6 +1,6 @@
-import { eq, inArray, sql } from 'drizzle-orm';
+import { and, eq, inArray, sql } from 'drizzle-orm';
 import { z } from 'zod';
-import { film, profile, reaction } from '../db/schema.ts';
+import { film, profile, reaction, recommendationLog } from '../db/schema.ts';
 import { filmViews, onboardingFilms, searchFilms } from './films.ts';
 import { loadProfile } from './profile.ts';
 import { addReaction, profileLists, reactionBody, rebuildTaste, removeBody, removeFromList } from './reactions.ts';
@@ -47,7 +47,8 @@ async function marksOf(rt: Runtime, profileId: string): Promise<Array<{ filmId: 
 
 async function profileSummary(rt: Runtime, profileId: string) {
   const [marks, profile] = await Promise.all([marksOf(rt, profileId), loadProfile(rt.db, profileId)]);
-  return { marked: marks.length, liked: profile.likedIds.size, minMarks: ONBOARDING_MIN_MARKS };
+  // `tasteFilms` counts every film that shapes the taste vector: onboarding marks and card reactions.
+  return { marked: marks.length, tasteFilms: profile.ratedCount, liked: profile.likedIds.size, minMarks: ONBOARDING_MIN_MARKS };
 }
 
 /** `GET /api/v1/health`: catalog size and model state. Starts loading the model when it is idle. */
@@ -88,10 +89,14 @@ export async function handleOnboardingGet(rt: Runtime, req: Request): Promise<Re
 }
 
 const onboardingBody = z
-  .object({ marks: z.array(z.object({ filmId: z.string().regex(/^Q\d+$/), kind: z.enum(MARK_KINDS) }).strict()).min(1).max(100) })
+  .object({
+    marks: z.array(z.object({ filmId: z.string().regex(/^Q\d+$/), kind: z.enum(MARK_KINDS) }).strict()).min(1).max(100),
+    /** Films the user un-marked: their onboarding marks are deleted. */
+    cleared: z.array(z.string().regex(/^Q\d+$/)).max(100).default([]),
+  })
   .strict();
 
-/** `POST /api/v1/onboarding`: stores marks; the latest mark per film wins. */
+/** `POST /api/v1/onboarding`: stores marks and clears un-marked films; the latest mark per film wins. */
 export async function handleOnboardingPost(rt: Runtime, req: Request): Promise<Response> {
   const body = await readBody(req, onboardingBody);
   if (!body.ok) return body.res;
@@ -100,6 +105,11 @@ export async function handleOnboardingPost(rt: Runtime, req: Request): Promise<R
   const known = await rt.db.select({ id: film.id }).from(film).where(inArray(film.id, ids));
   const missing = ids.filter((id) => !known.some((k) => k.id === id));
   if (missing.length) return fail(400, 'unknown_film', `Unknown film: ${missing.join(', ')}`, session);
+  const marked = new Set(ids);
+  const cleared = body.value.cleared.filter((id) => !marked.has(id));
+  if (cleared.length) {
+    await rt.db.delete(reaction).where(and(eq(reaction.profileId, session.profileId), inArray(reaction.filmId, cleared), inArray(reaction.kind, [...MARK_KINDS])));
+  }
   await rt.db.insert(reaction).values(body.value.marks.map((m) => ({ profileId: session.profileId, filmId: m.filmId, kind: m.kind })));
   await rebuildTaste(rt.db, session.profileId);
   return json(await profileSummary(rt, session.profileId), 200, session);
@@ -135,11 +145,13 @@ export async function handleLists(rt: Runtime, req: Request): Promise<Response> 
 }
 
 /**
- * `DELETE /api/v1/profile`: deletes the device profile with its reactions and taste, and clears
+ * `DELETE /api/v1/profile`: deletes the device profile with its reactions, taste and request log, and clears
  * the cookie. The next request starts a new, empty profile.
  */
 export async function handleProfileDelete(rt: Runtime, req: Request): Promise<Response> {
   const id = verifyProfileId(readCookie(req.headers.get('cookie'), COOKIE_NAME), rt.cookieSecret);
+  // The request log keeps the typed text; it goes with the profile rather than being orphaned.
+  if (id) await rt.db.delete(recommendationLog).where(eq(recommendationLog.profileId, id));
   const deleted = id ? await rt.db.delete(profile).where(eq(profile.id, id)).returning({ id: profile.id }) : [];
   return json({ reset: deleted.length > 0 }, 200, { setCookie: clearCookieHeader() });
 }

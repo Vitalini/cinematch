@@ -17,6 +17,8 @@ interface StepContext {
   db: Db;
   target: number;
   log: (line: string) => void;
+  /** Lets the `axes` step replace Haiku tags with zero-shot ones. */
+  overwriteHaiku: boolean;
 }
 
 interface Step {
@@ -66,8 +68,8 @@ export const STEPS: Step[] = [
   {
     name: 'axes',
     data: true,
-    async run({ db, log }) {
-      const r = await tagCatalog(db, await getEmbedder(), { log });
+    async run({ db, log, overwriteHaiku }) {
+      const r = await tagCatalog(db, await getEmbedder(), { log, overwriteHaiku });
       return `${r.films} films tagged`;
     },
   },
@@ -113,6 +115,7 @@ async function main() {
       from: { type: 'string' },
       status: { type: 'boolean', default: false },
       force: { type: 'boolean', default: false },
+      'overwrite-haiku': { type: 'boolean', default: false },
     },
   });
   const target = Number(values.limit ?? values.target ?? DEFAULT_TARGET);
@@ -138,7 +141,7 @@ async function main() {
         } else {
           const t0 = Date.now();
           try {
-            const summary = await step.run({ db, target, log: (l) => console.log(l) });
+            const summary = await step.run({ db, target, log: (l) => console.log(l), overwriteHaiku: values['overwrite-haiku'] });
             console.log(`${step.name}: done in ${fmt((Date.now() - t0) / 1000)}, ${summary}`);
           } catch (err) {
             await writeStep(db, step.name, 'failed');

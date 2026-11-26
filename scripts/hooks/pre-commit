@@ -12,7 +12,7 @@ fi
 
 status=0
 staged=()
-while IFS= read -r -d '' f; do staged+=("$f"); done < <(git diff --cached --name-only -z --diff-filter=ACM)
+while IFS= read -r -d '' f; do staged+=("$f"); done < <(git diff --cached --name-only -z --diff-filter=ACMR)
 
 if ((${#staged[@]} > 0)); then
   "$secretlint" --no-glob "${staged[@]}" || status=1

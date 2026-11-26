@@ -3,7 +3,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { EMBEDDING_DIM, type Embedder } from '../../data/embed/model.ts';
 import { openDb, type DbHandle } from '../../db/client.ts';
 import { loadFixtureCatalog } from '../../db/fixture-catalog.ts';
-import { profile, profileTaste, reaction } from '../../db/schema.ts';
+import { profile, profileTaste, reaction, recommendationLog } from '../../db/schema.ts';
 import { byTitle, fixtureVector } from '../../engine/__tests__/fixture-source.ts';
 import { dot } from '../../engine/vector.ts';
 import { handleLists, handleOnboardingPost, handleProfileDelete, handleReactionDelete, handleReactionPost, handleRecommend } from '../api.ts';
@@ -128,12 +128,15 @@ describe('reactions', () => {
     const { cookie } = await start();
     const pid = profileIdOf(cookie);
     await react(cookie, { filmId: byTitle('Arrival'), kind: 'love' });
+    await recommendAgain(cookie, { text: 'a tense night in' });
+    expect((await h.db.select().from(recommendationLog).where(eq(recommendationLog.profileId, pid))).length).toBeGreaterThan(0);
     const res = await handleProfileDelete(rt, new Request(`${BASE}/profile`, { method: 'DELETE', headers: { cookie } }));
     expect(await read(res)).toEqual({ reset: true });
     expect(res.headers.get('set-cookie')).toMatch(/Max-Age=0/);
     expect(await h.db.select().from(profile).where(eq(profile.id, pid))).toEqual([]);
     expect(await h.db.select().from(reaction).where(eq(reaction.profileId, pid))).toEqual([]);
     expect(await h.db.select().from(profileTaste).where(eq(profileTaste.profileId, pid))).toEqual([]);
+    expect(await h.db.select().from(recommendationLog).where(sql`${recommendationLog.request}->>'text' = 'a tense night in'`)).toEqual([]);
     // The old cookie no longer names a profile: the next call starts a new one.
     const next = await handleLists(rt, get('/profile/lists', cookie));
     expect(profileIdOf(cookieOf(next))).not.toBe(pid);

@@ -20,6 +20,13 @@ describe('loadEnv', () => {
     });
   });
 
+  it('reads LLM_ENABLED in any case, and yes or no', () => {
+    expect(loadEnv({ LLM_ENABLED: 'TRUE' }).LLM_ENABLED).toBe(true);
+    expect(loadEnv({ LLM_ENABLED: 'Yes' }).LLM_ENABLED).toBe(true);
+    expect(loadEnv({ LLM_ENABLED: 'no' }).LLM_ENABLED).toBe(false);
+    expect(() => loadEnv({ LLM_ENABLED: 'maybe' })).toThrow();
+  });
+
   it('rejects an unknown database scheme', () => {
     expect(() => loadEnv({ DATABASE_URL: 'mysql://x' })).toThrow();
   });

@@ -119,6 +119,10 @@ export interface Filters {
   maxRuntimeMin: number | null;
   /** Films must be released after this year (the `newer` modifier), or null. */
   afterYear: number | null;
+  /** Lowest axis values a film may have (`darker`, `faster`): strictly past the seed. Needs a mood row. */
+  axisMin: Partial<Axes>;
+  /** Highest axis values a film may have (`lighter`): strictly below the seed. Needs a mood row. */
+  axisMax: Partial<Axes>;
   kids: boolean;
   /** Films that must not appear: the profile's exclusions, its liked films and the seed itself. */
   excludeIds: ReadonlySet<string>;

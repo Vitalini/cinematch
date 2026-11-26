@@ -134,8 +134,15 @@ export function tagFilms(films: readonly TagInput[], prompts: PromptSet): FilmTa
 /** Parses a pgvector text value such as `[0.1,0.2]`. */
 const parseVector = (v: string | number[]) => (typeof v === 'string' ? Float32Array.from(JSON.parse(v) as number[]) : Float32Array.from(v));
 
-/** The `axes` setup step: tags every embedded film and stores its axes, moods and family flag. */
-export async function tagCatalog(db: Db, embedder: Embedder, opts: { log?: (l: string) => void } = {}): Promise<{ films: number; seconds: number }> {
+/**
+ * The `axes` setup step: tags every embedded film and stores its axes, moods and family flag.
+ * Films tagged by Claude Haiku (`npm run tag:haiku`) keep those tags unless `overwriteHaiku` is set.
+ */
+export async function tagCatalog(
+  db: Db,
+  embedder: Embedder,
+  opts: { log?: (l: string) => void; overwriteHaiku?: boolean } = {},
+): Promise<{ films: number; keptHaiku: number; seconds: number }> {
   const log = opts.log ?? (() => {});
   const started = Date.now();
   await writeStep(db, STEP, 'running');
@@ -168,8 +175,11 @@ export async function tagCatalog(db: Db, embedder: Embedder, opts: { log?: (l: s
       .onConflictDoUpdate({
         target: filmMood.filmId,
         set: excludedSet(filmMood, ['tone', 'pace', 'intensity', 'complexity', 'moods', 'familyOk', 'method', 'methodVersion', 'textHash', 'taggedAt']),
+        ...(opts.overwriteHaiku ? {} : { setWhere: sql`${filmMood.method} <> 'haiku'` }),
       });
   }
+  const kept = await db.execute<{ n: number }>(sql`select count(*)::int as n from ${filmMood} where ${filmMood.method} = 'haiku'`);
+  const keptHaiku = opts.overwriteHaiku ? 0 : (kept.rows[0]?.n ?? 0);
   const ids = values.map((v) => v.filmId);
   await db.delete(filmMood).where(ids.length ? notInArray(filmMood.filmId, ids) : sql`true`);
 
@@ -179,7 +189,8 @@ export async function tagCatalog(db: Db, embedder: Embedder, opts: { log?: (l: s
     counts: { films: values.length, with_moods: tags.filter((t) => t.moods.length > 0).length, horror_tone: check.horror, family_tone: check.family, seconds: Math.round(seconds) },
   });
   log(`axes: ${values.length} films tagged in ${fmt(seconds)}; mean tone horror ${check.horror} vs family ${check.family}`);
-  return { films: values.length, seconds };
+  if (keptHaiku > 0) log(`axes: kept the Haiku tags of ${keptHaiku} films (--overwrite-haiku replaces them)`);
+  return { films: values.length, keptHaiku, seconds };
 }
 
 /** Mean tone of horror films and of family films; horror must be darker. */

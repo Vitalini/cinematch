@@ -5,7 +5,7 @@ import { openDb, type DbHandle } from '../../db/client.ts';
 import { loadFixtureCatalog } from '../../db/fixture-catalog.ts';
 import { profile, recommendationLog } from '../../db/schema.ts';
 import { byTitle } from '../../engine/__tests__/fixture-source.ts';
-import { handleHealth, handleOnboardingGet, handleOnboardingPost, handleProfile, handleRecommend, handleSearch } from '../api.ts';
+import { handleHealth, handleOnboardingGet, handleOnboardingPost, handleProfile, handleReactionPost, handleRecommend, handleSearch } from '../api.ts';
 import { createPgSource } from '../candidates.ts';
 import { createRuntime, type Runtime } from '../runtime.ts';
 import { COOKIE_NAME, signProfileId } from '../session.ts';
@@ -80,6 +80,12 @@ describe('API v1', () => {
     expect(await read(res)).toMatchObject({ marked: 0, liked: 0 });
   });
 
+  it('starts a new profile when the cookie value is not valid URI encoding', async () => {
+    const res = await handleProfile(rt, get('/profile', `${COOKIE_NAME}=%`));
+    expect(res.status).toBe(200);
+    expect(cookieOf(res)).toBeDefined();
+  });
+
   it('answers 400 to an invalid body', async () => {
     for (const body of [{ moodId: 'sleepy' }, { company: 'crowd' }, { maxRuntimeMin: -5 }, { extra: true }, 'not json']) {
       const res = await handleRecommend(rt, post('/recommend', body));
@@ -117,7 +123,7 @@ describe('API v1', () => {
 
     const loved = [byTitle('Arrival'), byTitle('Predestination')];
     const saved = await handleOnboardingPost(rt, post('/onboarding', { marks: [...loved.map((filmId) => ({ filmId, kind: 'love' })), { filmId: byTitle('Primer'), kind: 'dislike' }] }, cookie));
-    expect(await read(saved)).toMatchObject({ marked: 3, liked: 2 });
+    expect(await read(saved)).toMatchObject({ marked: 3, tasteFilms: 3, liked: 2 });
     const again = await read(await handleOnboardingGet(rt, get('/onboarding', cookie)));
     expect(again.marks).toHaveLength(3);
 
@@ -136,5 +142,29 @@ describe('API v1', () => {
     expect((await read(await handleSearch(rt, get('/films/search?q=a')))).films).toEqual([]);
     const health = await read(await handleHealth(rt));
     expect(health).toMatchObject({ ok: true, films: 48, catalogVersion: 'fixture-1' });
+  });
+});
+
+describe('taste count', () => {
+  it('counts card reactions that shape the taste next to onboarding marks', async () => {
+    const start = await handleOnboardingGet(rt, get('/onboarding'));
+    const cookie = cookieOf(start)!;
+    await handleOnboardingPost(rt, post('/onboarding', { marks: [{ filmId: byTitle('Arrival'), kind: 'love' }, { filmId: byTitle('Primer'), kind: 'not_seen' }] }, cookie));
+    expect(await read(await handleProfile(rt, get('/profile', cookie)))).toMatchObject({ marked: 2, tasteFilms: 1 });
+    await handleReactionPost(rt, post('/reactions', { filmId: byTitle('Memento'), kind: 'seen', rating: 9 }, cookie));
+    await handleReactionPost(rt, post('/reactions', { filmId: byTitle('Speed'), kind: 'hide' }, cookie));
+    expect(await read(await handleProfile(rt, get('/profile', cookie)))).toMatchObject({ marked: 2, tasteFilms: 2 });
+  });
+});
+
+describe('onboarding marks', () => {
+  it('clears a film the user un-marked on a later visit', async () => {
+    const cookie = cookieOf(await handleOnboardingGet(rt, get('/onboarding')))!;
+    const [a, b, c] = ['Arrival', 'Primer', 'Memento'].map(byTitle);
+    await handleOnboardingPost(rt, post('/onboarding', { marks: [{ filmId: a, kind: 'love' }, { filmId: b, kind: 'dislike' }] }, cookie));
+    const saved = await read(await handleOnboardingPost(rt, post('/onboarding', { marks: [{ filmId: a, kind: 'love' }, { filmId: c, kind: 'not_seen' }], cleared: [b] }, cookie)));
+    expect(saved).toMatchObject({ marked: 2, tasteFilms: 1 });
+    const marks = (await read(await handleOnboardingGet(rt, get('/onboarding', cookie)))).marks.map((m: { filmId: string }) => m.filmId);
+    expect(marks.sort()).toEqual([a, c].sort());
   });
 });

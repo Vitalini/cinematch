@@ -14,7 +14,7 @@ API, the web app (onboarding, picks, reactions, lists and the About page) and th
 git clone <repository URL> cinematch && cd cinematch
 npm ci                 # dependencies and the git hooks
 npm run setup          # downloads the model and builds the catalog into data/ (resumable)
-npm run dev            # http://localhost:3100
+npm run dev            # http://localhost:4310
 ```
 
 `npm run setup -- --limit 300` builds a small sample first. Nothing else is needed: no key, no
@@ -62,7 +62,8 @@ request with Claude Haiku 5.5.
 **LLM tagging.** About $2.6 for 12,000 films with the Batch API. The command stops before a
 submission whose projected cost would pass `TAG_COST_CAP_USD`, retries a film without a valid
 answer once, keeps zero-shot tags for films that fail twice, and resumes an open batch after an
-interruption. Rerunning the `axes` setup step replaces the Haiku tags with zero-shot ones.
+interruption. Rerunning the `axes` setup step keeps the Haiku tags;
+`npm run setup -- --only axes --force --overwrite-haiku` replaces them with zero-shot ones.
 
 ## Rebuild
 
@@ -77,7 +78,8 @@ npm run setup -- --status               # one line per step
 
 `npm run setup` runs these steps in order. Each step records its status in the database, and a
 finished step is skipped until an earlier step changes, so the command resumes after an
-interruption. `--only <step>` and `--from <step>` pick steps; `--force` reruns them.
+interruption. `--only <step>` and `--from <step>` pick steps; `--force` reruns them. The `axes` step keeps
+Haiku tags unless `--overwrite-haiku` is passed.
 
 | Step | What it does |
 |---|---|
@@ -110,14 +112,14 @@ copies 8 words in a row from its Wikipedia lead.
 
 ```bash
 npm run model:fetch    # once: the embedding model for free text, into .cache/models
-npm run dev            # http://localhost:3100 (PORT=<n> npm run dev for another port)
+npm run dev            # http://localhost:4310 (PORT=<n> npm run dev for another port)
 ```
 
 Or a production build: `npm run build`, then `npm run start` (same port rules). The server opens
 the catalog in `data/pglite` and loads the language model when it starts; free text works once the
 model is ready, mood buttons work at once. Stop the server before `npm run setup`, the evaluation
 or `npm run gate:full`: PGlite allows one process per data folder. On a phone on the same network,
-open `http://<laptop-ip>:3100`.
+open `http://<laptop-ip>:4310`.
 
 The first visit offers onboarding: mark at least ten films as love, not for me or not seen. Each
 pick card then takes a reaction: add to list, seen with a rating, not this (a score penalty) or
@@ -130,7 +132,7 @@ generated into `data/secret`). The UI talks to the API under `/api/v1`:
 |---|---|
 | `POST /api/v1/recommend` | `{ moodId?, text?, maxRuntimeMin?, company?, seed?, k? }` → five picks with reason lines |
 | `GET /api/v1/films/search?q=` | films by title |
-| `GET`/`POST /api/v1/onboarding` | films to mark; stores `{ marks: [{ filmId, kind }] }` |
+| `GET`/`POST /api/v1/onboarding` | films to mark; stores `{ marks: [{ filmId, kind }], cleared?: [filmId] }` (cleared films lose their mark) |
 | `GET`/`DELETE /api/v1/profile` | how many films the device profile marked; `DELETE` deletes the profile and clears the cookie |
 | `GET /api/v1/profile/lists` | watchlist, history (seen, loved, disliked with ratings), hidden and "not this" films |
 | `POST /api/v1/reactions` | `{ filmId, kind, rating?, requestId? }` with kind `watchlist`, `seen`, `not_this`, `hide`, `love` or `dislike`; the latest reaction per film wins |
@@ -138,7 +140,7 @@ generated into `data/secret`). The UI talks to the API under `/api/v1`:
 | `GET /api/v1/health` | catalog size and language-model state |
 
 ```bash
-curl -s -X POST localhost:3100/api/v1/recommend -H 'content-type: application/json' \
+curl -s -X POST localhost:4310/api/v1/recommend -H 'content-type: application/json' \
   -d '{"moodId":"cozy","maxRuntimeMin":100,"company":"couple"}'
 ```
 
@@ -177,6 +179,10 @@ when that port is taken. Run `npx playwright install chromium` once before the f
 
 The pre-commit hook runs the secret scan and the personal-data scan on staged files. The
 personal-data scan reads extra fixed strings from an untracked `.pii-denylist` file, one per line.
+
+After a change to `src/db/schema.ts`, `npm run db:generate` writes the next migration into
+`drizzle/`. It prints "No schema changes" when the migrations match the schema. The app applies
+the migrations itself when it opens the database.
 
 ## Evaluation
 

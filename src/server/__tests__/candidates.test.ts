@@ -55,6 +55,18 @@ describe('candidate source: SQL and engine filters agree on the fixture DB', () 
     });
   }
 
+  it('applies the seed axis bounds in SQL as the engine does', async () => {
+    const [seed] = await pg.films([arrival()]);
+    for (const modifiers of [['lighter'], ['darker'], ['faster']] as const) {
+      const filters = buildFilters(input({ seed: { filmId: arrival(), modifiers: [...modifiers] } }), seed);
+      const q: CandidateQuery = { vector: fixtureVector(arrival()), target: null, moodId: null, filters, limit: 1000 };
+      const expected = fixtureCandidates.filter((c) => passesFilters(c, filters)).map((c) => c.id).sort();
+      expect(expected.length).toBeGreaterThan(0);
+      expect(expected.length).toBeLessThan(fixtureCandidates.length - 1);
+      expect(ids(await pg.candidates(q)).sort()).toEqual(expected);
+    }
+  });
+
   it('returns the same top films from both halves as the in-memory scan', async () => {
     const filters = buildFilters(input({ moodId: 'scary' }));
     for (const q of [

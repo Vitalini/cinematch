@@ -3,7 +3,7 @@ import type { Axes, Candidate, Components, MoodId, RecommendInput, SeedModifier 
 import { dot } from './vector.ts';
 import { effectiveWeights, tasteAlpha, type Weights } from './weights.ts';
 
-/** Axis shift per seed modifier. `shorter` and `newer` change the filters instead. */
+/** Axis shift per seed modifier, on top of the hard bounds in `seedAxisBounds`. `shorter` and `newer` change only the filters. */
 const MODIFIER_SHIFT: Record<SeedModifier, Partial<Axes>> = {
   lighter: { tone: -0.25, intensity: -0.25 },
   darker: { tone: 0.25 },

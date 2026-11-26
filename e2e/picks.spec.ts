@@ -18,7 +18,8 @@ test('a first visit goes through onboarding, then a mood gives five cards with r
   await page.getByTestId('onboarding-continue').click();
 
   await expect(page).toHaveURL(/\/$/);
-  await expect(page.getByText('Tuned by 10 films you marked.')).toBeVisible();
+  // 3 loved and 2 disliked films shape the taste; "Haven't seen" marks do not.
+  await expect(page.getByText('Tuned by 5 films you marked or rated.')).toBeVisible();
   await expect(page.getByTestId('first-run')).toHaveCount(0);
 
   await page.getByRole('button', { name: /^Cozy/ }).click();

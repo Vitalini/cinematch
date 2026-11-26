@@ -23,6 +23,8 @@ export function Onboarding() {
   const router = useRouter();
   const [load, setLoad] = useState<Load>({ status: 'loading' });
   const [marks, setMarks] = useState<Marks>({});
+  /** The marks stored before this visit: un-marking one of them must clear it on the server. */
+  const [stored, setStored] = useState<Marks>({});
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
   const [attempt, setAttempt] = useState(0);
@@ -32,7 +34,9 @@ export function Onboarding() {
     api<{ films: FilmView[]; marks: Array<{ filmId: string; kind: MarkKind }>; minMarks: number }>('/api/v1/onboarding', { signal: ctrl.signal })
       .then((r) => {
         setLoad({ status: 'ready', films: r.films, minMarks: r.minMarks });
-        setMarks(Object.fromEntries(r.marks.map((m) => [m.filmId, m.kind])));
+        const loaded = Object.fromEntries(r.marks.map((m) => [m.filmId, m.kind]));
+        setMarks(loaded);
+        setStored(loaded);
       })
       .catch((err) => !isAbort(err) && setLoad({ status: 'error' }));
     return () => ctrl.abort();
@@ -74,7 +78,8 @@ export function Onboarding() {
     setSaving(true);
     setSaveError(null);
     try {
-      await api('/api/v1/onboarding', { method: 'POST', body: { marks: Object.entries(marks).map(([filmId, kind]) => ({ filmId, kind })) } });
+      const cleared = Object.keys(stored).filter((id) => !(id in marks));
+      await api('/api/v1/onboarding', { method: 'POST', body: { marks: Object.entries(marks).map(([filmId, kind]) => ({ filmId, kind })), cleared } });
       router.push('/');
     } catch (err) {
       setSaveError(err instanceof ApiError ? t.onboarding.saveError : t.errors.generic);

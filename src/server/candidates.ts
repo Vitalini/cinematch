@@ -3,7 +3,7 @@ import type { Db } from '../db/client.ts';
 import type { CriticScore, MoodFit } from '../db/schema.ts';
 import { KIDS_MAX_AGE } from '../engine/filters.ts';
 import { createMemorySource } from '../engine/memory-source.ts';
-import { normalisePoint } from '../engine/moods.ts';
+import { AXES, normalisePoint } from '../engine/moods.ts';
 import { MOOD_AXIS_SHARE, targetAxes } from '../engine/score.ts';
 import type { Axes, Candidate, CandidateQuery, CandidateSource, Filters, MoodId } from '../engine/types.ts';
 
@@ -86,6 +86,11 @@ export function filterSql(f: Filters): SQL {
   if (f.excludeDocumentaries) parts.push(sql`not ('documentary' = any(f.genre_buckets))`);
   if (f.requireMood) parts.push(sql`m.film_id is not null`);
   if (f.genres) parts.push(sql`f.genre_buckets && ${textArray(f.genres)}`);
+  // Axis names come from the fixed AXES list, never from the request.
+  for (const a of AXES) {
+    if (f.axisMin[a] != null) parts.push(sql`(m.${sql.raw(a)} - 1) / 4.0 >= ${f.axisMin[a]}`);
+    if (f.axisMax[a] != null) parts.push(sql`(m.${sql.raw(a)} - 1) / 4.0 <= ${f.axisMax[a]}`);
+  }
   return sql.join(parts, sql` and `);
 }
 

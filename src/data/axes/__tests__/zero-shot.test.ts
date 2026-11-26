@@ -1,9 +1,13 @@
+import { eq } from 'drizzle-orm';
 import { describe, expect, it } from 'vitest';
-import { decodeVector, readFixture, readFixtureEmbeddings } from '../../../db/load-fixture.ts';
+import { openDb } from '../../../db/client.ts';
+import { decodeVector, loadFixture, readFixture, readFixtureEmbeddings } from '../../../db/load-fixture.ts';
+import { filmMood } from '../../../db/schema.ts';
+import { EMBEDDING_DIM, QUERY_PREFIX, type Embedder } from '../../embed/model.ts';
 import { AXES, MOODS } from '../../../engine/moods.ts';
 import { genrePrior } from '../genre-priors.ts';
 import { filmTagSchema } from '../schema.ts';
-import { familyOk, percentiles, promptSet, promptTexts, quintiles, tagFilms } from '../zero-shot.ts';
+import { familyOk, percentiles, promptSet, promptTexts, quintiles, tagCatalog, tagFilms } from '../zero-shot.ts';
 
 const films = readFixture();
 const embeddings = readFixtureEmbeddings()!;
@@ -66,4 +70,36 @@ describe('tagger parts', () => {
     expect(familyOk({ buckets: ['family', 'war'], mpaRating: 'G' }, light)).toBe(false);
     expect(familyOk({ buckets: ['family'], mpaRating: 'G' }, { ...light, intensity: 4 })).toBe(false);
   });
+});
+
+describe('the axes step', () => {
+  /** Returns the committed prompt vectors, so the step runs without the model. */
+  const promptEmbedder: Embedder = {
+    model: 'fixture',
+    dim: EMBEDDING_DIM,
+    async embed(texts) {
+      const prompts = readFixtureEmbeddings()!.prompts;
+      return texts.map((t) => decodeVector(prompts[t.slice(QUERY_PREFIX.length)]!));
+    },
+  };
+
+  it('keeps Haiku tags on a rerun unless asked to overwrite them', async () => {
+    const h = await openDb('memory:');
+    try {
+      await loadFixture(h.db);
+      await tagCatalog(h.db, promptEmbedder);
+      const id = readFixture()[0]!.id;
+      const haiku = { tone: 5, pace: 5, intensity: 5, complexity: 5, moods: [], familyOk: false, method: 'haiku' as const, methodVersion: 'haiku-test' };
+      await h.db.update(filmMood).set(haiku).where(eq(filmMood.filmId, id));
+      const row = async () => (await h.db.select().from(filmMood).where(eq(filmMood.filmId, id)))[0]!;
+
+      expect((await tagCatalog(h.db, promptEmbedder)).keptHaiku).toBe(1);
+      expect(await row()).toMatchObject(haiku);
+
+      await tagCatalog(h.db, promptEmbedder, { overwriteHaiku: true });
+      expect((await row()).method).toBe('zero_shot');
+    } finally {
+      await h.close();
+    }
+  }, 60_000);
 });
