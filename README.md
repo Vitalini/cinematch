@@ -46,6 +46,7 @@ baselines, and every step runs on your laptop from open data. No account, no API
   directors, actors and decades.
 - **TV series**: mark a series seen in full or by seasons and rate it; watch time counts toward
   Stats.
+- **Admin**: curate titles, add from Wikidata, run maintenance jobs, manage profiles and restore backups.
 - **Light and dark themes**, a phone layout, installable as a PWA.
 - **No account, local data.** The profile is anonymous and bound to a signed cookie on your
   device. The fonts and icons ship with the app, so no page asks another host for anything.
@@ -222,6 +223,59 @@ curl -s -X POST localhost:4310/api/v1/recommend -H 'content-type: application/js
 
 </details>
 
+## Admin
+
+Open **More → Admin** or `/admin` on the machine running CineMatch. The admin changes the
+running database; stop the server before using a terminal command that opens the same PGlite folder.
+
+| Screen | What it does |
+|---|---|
+| Overview | Catalog and profile counts, field coverage, model state and the last job |
+| Titles | Search and filter films and series; edit facts and film mood axes; hide, reset or delete a title |
+| Add title | Preview a Wikidata name, Q-id or English Wikipedia link, then add a film or series |
+| Jobs | Refresh series or film facts, grow the film catalog, recompute axes, embed pending titles and prune season items; show progress and logs, or cancel |
+| Profiles | Rename, export or import marks, reset, delete and use a profile on this device |
+| Backups | Create, download, delete and restore database copies; manage the folders kept before a restore |
+
+Edits are overrides: source refreshes do not erase them. Hidden titles leave picks, onboarding
+and public search but keep old marks. Titles used by evaluation sets cannot be deleted; hide
+them instead. Only one job runs at a time. Adding a film without the local model still makes it
+searchable; run **Embed pending titles** after the model is available to include it in picks.
+
+### Access
+
+Without `ADMIN_TOKEN`, the admin opens only for local requests. It checks the socket peer,
+Host and forwarding headers; non-local requests get 404. The Admin entry appears under More
+only when this browser has access.
+
+Set `ADMIN_TOKEN` to at least 24 characters on any deployment, and always when the app is
+behind a proxy or tunnel. A proxy can make remote traffic look local; do not rely on local mode
+there. Use HTTPS for remote access. With the token set, `/admin/login` is required even on
+localhost. Login creates an httpOnly, SameSite=Strict cookie for 30 days; HTTPS also sets Secure.
+Log out clears the cookie. Changing the token or `COOKIE_SECRET` invalidates existing sessions.
+
+| Variable | Default and purpose |
+|---|---|
+| `ADMIN_TOKEN` | Unset: local access only. Set a value of at least 24 characters to require login on every admin page and API call. |
+| `BACKUP_DIR` | The PGlite folder name plus `-backups`; stores database copies. |
+
+A restore temporarily pauses database access, then resumes automatically. It keeps the replaced
+PGlite folder as a pre-restore copy. Downloads are `.tar.gz` archives. PostgreSQL backup and
+restore are not available here; use `pg_dump` and PostgreSQL restore tools.
+
+### What stays in the terminal
+
+- Full `npm run setup` into a new folder: it needs a separate database and a folder swap.
+- `npm run setup -- --prune`: film deletion can remove profile marks and evaluation titles.
+  The admin prune job removes season items only and reports out-of-selection films.
+- `npm run model:fetch`: downloading model weights is separate from the running model.
+- `npm run tag:haiku`: it uses a paid API with its own cost caps.
+- `npm run tmdb:enrich` and `npm run tmdb:purge`: these have separate credentials and display-licence rules.
+- Evaluation, tuning, golden labels, catalog reports, fixtures and the gate: these are development tools.
+
+Deferred: the Quality tab, backup-file uploads, admin accounts and roles, an audit log,
+scheduled jobs, live log streaming, edits to cast and descriptions, and mood axes for series.
+
 ## Screenshots
 
 <table>
@@ -284,6 +338,10 @@ src/
   eval/        golden sets runner, tuning, MovieLens check
   app/         Next.js pages and API routes
   components/  React UI
+  app/admin/   admin pages (login and console screens)
+  app/api/admin/ guarded admin API
+  components/admin/ admin tables, editors, jobs and confirmations
+  server/admin/ access, overrides, jobs, profiles and backups
   llm/         the optional LLM layer
 eval/golden/   queries and labels of the three golden sets
 fixtures/      the 48-film fixture catalog
@@ -303,6 +361,21 @@ The gate runs the secret scan over the tree and the whole git history, the perso
 the type check, the linter and the unit tests. It needs no network and no catalog, and CI runs it
 on every pull request. `gate:full` adds the evaluation gate on your local catalog and the e2e
 specs on a fresh fixture catalog (`npx playwright install chromium` once first).
+
+Run only the admin browser specs (including phone target checks):
+
+```bash
+bash scripts/e2e.sh 'admin-.*\.spec\.ts|tap-targets\.spec\.ts'
+```
+
+The e2e script builds fresh fixture databases and one production build. Playwright starts local
+mode on `PW_PORT` (default 4317) and token mode on `PW_PORT + 1`, with a public test token and
+its own `data/pglite-e2e-token` folder. Existing specs run only in the local project. Both servers
+use `ADMIN_TEST_JOBS=1` and `CINEMATCH_HTTP_FIXTURES=e2e/fixtures/admin-http.json`: Wikidata and
+Wikipedia requests use recorded responses, and unknown requests fail instead of using the network.
+The fixtures reuse the unit-test recordings with synthetic ids and titles to leave the public
+fixture catalog unchanged. Rebuild them offline with
+`node_modules/.bin/tsx e2e/fixtures/build-admin-http.ts`.
 
 ## Limitations
 

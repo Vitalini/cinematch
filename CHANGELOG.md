@@ -9,6 +9,10 @@ no releases yet.
 
 ### Added
 
+- Admin console: local or token access, catalog overview, title overrides and hides, Wikidata additions,
+  maintenance jobs with progress and cancellation, profile marks import/export and PGlite backups
+  with restore. Browser specs cover local and token modes with recorded HTTP fixtures.
+
 - Data build (`npm run setup`): about 12,000 films and about 3,000 TV series from the Wikidata
   Query Service, the lead and plot section of each film's English Wikipedia article, local
   embeddings (`bge-base-en-v1.5`), zero-shot mood axes and mood fits, quality and popularity

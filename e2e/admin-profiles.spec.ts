@@ -1,0 +1,67 @@
+import { readFile } from 'node:fs/promises';
+import { expect, test } from '@playwright/test';
+import { confirmTyped, createProfile, mutation, profileRow } from './admin-helpers.ts';
+
+test('rename, export, reset, import, switch device and delete a profile with typed confirmation', async ({ page, baseURL }, testInfo) => {
+  const id = await createProfile(page.request, baseURL!, 'Admin marks fixture');
+  const name = 'Renamed marks fixture';
+  try {
+    await page.goto('/admin/profiles');
+    await profileRow(page, 'Admin marks fixture').getByRole('button', { name: 'Rename', exact: true }).click();
+    await page.getByRole('textbox', { name: 'Profile name' }).fill(name);
+    await page.getByRole('button', { name: 'Save', exact: true }).click();
+    const row = profileRow(page, name);
+    await expect(row.locator('[data-label="Film marks"]')).toHaveText('1');
+    await expect(row.locator('[data-label="Ratings"]')).toHaveText('1');
+    const downloading = page.waitForEvent('download');
+    await row.getByRole('link', { name: 'Export marks' }).click();
+    const download = await downloading;
+    expect(download.suggestedFilename()).toBe(`cinematch-profile-${id}.json`);
+    const file = testInfo.outputPath('marks.json');
+    await download.saveAs(file);
+    const exported = JSON.parse(await readFile(file, 'utf8'));
+    expect(exported).toMatchObject({ format: 'cinematch-profile-marks', version: 1, label: name, reactions: [{ filmId: 'Q20382729', kind: 'seen', rating: 8 }] });
+    await row.getByRole('button', { name: 'Reset marks' }).click();
+    await confirmTyped(page, 'Reset marks', name);
+    await expect(row.locator('[data-label="Film marks"]')).toHaveText('0');
+    await expect(row.locator('[data-label="Ratings"]')).toHaveText('0');
+    await page.getByLabel('Import into', { exact: true }).selectOption(id);
+    await page.getByLabel('Marks JSON file', { exact: true }).setInputFiles(file);
+    await expect(page.getByText(/^File preview: 1 film events and 0 series marks/)).toBeVisible();
+    await page.getByRole('button', { name: 'Import marks', exact: true }).click();
+    await expect(page.getByText('Imported 1; skipped 0 older or duplicate marks; skipped 0 unknown titles.', { exact: true })).toBeVisible();
+    await expect(row.locator('[data-label="Film marks"]')).toHaveText('1');
+    await row.getByRole('button', { name: 'Use on this device' }).click();
+    await expect(page.getByTestId('toast')).toContainText('This device now uses the selected profile.');
+    await page.goto('/history');
+    await expect(page.getByTestId('history').getByTestId('list-film').filter({ hasText: 'Arrival' })).toBeVisible();
+    await page.goto('/admin/profiles');
+    await row.getByRole('button', { name: 'Delete profile' }).click();
+    await confirmTyped(page, 'Delete profile', name);
+    await expect(row).toHaveCount(0);
+  } finally {
+    const response = await mutation(page.request, baseURL!, `/profiles/${id}`, {}, 'DELETE');
+    expect([200, 404]).toContain(response.status());
+  }
+});
+
+test('marks saved through onboarding appear in the admin profile counts', async ({ page, baseURL }) => {
+  const name = 'Onboarding profile fixture';
+  const id = await createProfile(page.request, baseURL!, name);
+  try {
+    expect((await mutation(page.request, baseURL!, `/profiles/${id}/marks`, {}, 'DELETE')).ok()).toBe(true);
+    expect((await mutation(page.request, baseURL!, `/profiles/${id}/device`)).ok()).toBe(true);
+    await page.goto('/onboarding');
+    const rows = page.getByTestId('onboarding-film');
+    await expect(rows).toHaveCount(15);
+    for (let i = 0; i < 10; i++) await rows.nth(i).getByRole('radio', { name: 'Seen it', exact: true }).click();
+    await page.getByTestId('onboarding-continue').click();
+    await expect(page).toHaveURL(/\/$/);
+    await page.goto('/admin/profiles');
+    const row = profileRow(page, name);
+    await expect(row.locator('[data-label="Film marks"]')).toHaveText('10');
+    await expect(row.locator('[data-label="Ratings"]')).toHaveText('0');
+  } finally {
+    expect((await mutation(page.request, baseURL!, `/profiles/${id}`, {}, 'DELETE')).ok()).toBe(true);
+  }
+});
