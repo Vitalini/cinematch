@@ -5,7 +5,7 @@ import { excludedSet } from '../../db/upsert.ts';
 import { minAgeFor } from '../film-facts.ts';
 import { fmt, progress, writeStep } from '../setup-state.ts';
 import { QueryTimeoutError, type WikidataClient } from './client.ts';
-import { bucketOfRoot, bucketsFor, GENRE_BUCKETS, GENRE_ROOTS, primaryGenreFor, type GenreBucket } from './genres.ts';
+import { bucketsFor, GENRE_BUCKETS, GENRE_ROOTS, primaryGenreFor, type GenreBucket } from './genres.ts';
 import {
   awardsQuery,
   coreQuery,
@@ -174,9 +174,15 @@ async function checkReviewers(client: WikidataClient): Promise<void> {
   }
 }
 
-async function genreClosure(client: WikidataClient): Promise<Map<string, Set<GenreBucket>>> {
-  const roots = bucketOfRoot();
-  const rows = await client.query(genreClosureQuery(GENRE_BUCKETS.flatMap((b) => [...GENRE_ROOTS[b]])));
+const FILM_ROOTS: Array<[GenreBucket, readonly string[]]> = GENRE_BUCKETS.map((b) => [b, GENRE_ROOTS[b]]);
+
+/** Maps every genre item at or below a root to the buckets it reaches. */
+export async function genreClosure(
+  client: WikidataClient,
+  rootsByBucket: ReadonlyArray<readonly [GenreBucket, readonly string[]]> = FILM_ROOTS,
+): Promise<Map<string, Set<GenreBucket>>> {
+  const roots = new Map(rootsByBucket.flatMap(([b, qids]) => qids.map((q) => [q, b] as const)));
+  const rows = await client.query(genreClosureQuery([...roots.keys()]));
   const out = new Map<string, Set<GenreBucket>>();
   for (const r of rows) {
     const bucket = roots.get(r.root!);
@@ -246,7 +252,7 @@ async function upsertFilms(db: Db, rows: FilmRow[]): Promise<void> {
     .onConflictDoUpdate({ target: film.id, set: excludedSet(film, Object.keys(rows[0]!).filter((k) => k !== 'id') as Array<keyof FilmRow & string>) });
 }
 
-async function labelsFor(client: WikidataClient, qids: string[]): Promise<Map<string, string>> {
+export async function labelsFor(client: WikidataClient, qids: string[]): Promise<Map<string, string>> {
   const out = new Map<string, string>();
   for (const part of chunks(qids)) {
     for (const [k, v] of await labelChunk(client, part)) out.set(k, v);
@@ -314,7 +320,7 @@ export function missingProperties(rows: FilmRow[]): string[] {
   return checks.filter(([, has]) => !rows.some(has)).map(([name]) => name);
 }
 
-function chunks<T>(items: T[], size = DETAIL_BATCH): T[][] {
+export function chunks<T>(items: T[], size = DETAIL_BATCH): T[][] {
   const out: T[][] = [];
   for (let i = 0; i < items.length; i += size) out.push(items.slice(i, i + size));
   return out;

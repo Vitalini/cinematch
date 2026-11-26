@@ -4,7 +4,8 @@ import type { FilmView } from '../server/films.ts';
  * Generated cover art: every film gets a deterministic cover from its own data. The primary
  * genre picks the hue family, tone sets the lightness (light films get pale covers with ink
  * type, dark films deep covers with cream type), intensity sets the saturation, and the film id
- * seeds the gradient angle, the hue drift and the motif. Covers look the same in both themes,
+ * seeds the gradient angle, the hue drift and the motif. A title with no mood data gets a muted
+ * cover in its genre's hue. Covers look the same in both themes,
  * as a printed poster would.
  */
 
@@ -92,6 +93,9 @@ function fit(h: number, s: number, l: number, type: Cover['type']): number {
   return light;
 }
 
+/** Saturation of a cover with no tone and intensity: below every tagged cover. */
+const UNTAGGED_SATURATION = 16;
+
 /** Lightness by tone, 1 (light) to 5 (dark). */
 const TONE_LIGHT = [0, 82, 74, 34, 27, 20];
 
@@ -103,7 +107,8 @@ export function coverOf(film: Pick<FilmView, 'id' | 'primaryGenre' | 'look'>): C
   const type: Cover['type'] = tone <= 2 ? 'ink' : 'cream';
   const hue = (base + ((seed % 21) - 10) + 360) % 360;
   const hue2 = (hue + 14 + ((seed >>> 5) % 24)) % 360;
-  const saturation = Math.round((type === 'ink' ? 20 : 24) + (intensity - 1) * 8);
+  // A title with no mood data (an untagged film, every series) gets a muted cover rather than a guessed mood.
+  const saturation = film.look ? Math.round((type === 'ink' ? 20 : 24) + (intensity - 1) * 8) : UNTAGGED_SATURATION;
   const target = TONE_LIGHT[Math.min(5, Math.max(1, Math.round(tone)))]!;
   const drift = type === 'ink' ? -6 : 7;
   return {

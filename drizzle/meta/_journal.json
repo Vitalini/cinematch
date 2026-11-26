@@ -15,6 +15,13 @@
       "when": 1794880000000,
       "tag": "0001_mood_fits",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1795648649211,
+      "tag": "0002_tv_series",
+      "breakpoints": true
     }
   ]
 }

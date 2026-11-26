@@ -9,6 +9,7 @@ import {
   integer,
   jsonb,
   pgTable,
+  primaryKey,
   real,
   smallint,
   text,
@@ -180,6 +181,50 @@ export const recommendationLog = pgTable('recommendation_log', {
   llmUsed: boolean('llm_used').notNull().default(false),
   createdAt: createdAt(),
 });
+
+/**
+ * TV series: a second kind of title, kept apart from `film` so that no film step, the engine or
+ * the derived signals ever read them. Values are the raw Wikidata facts; fallbacks are applied on read.
+ */
+export const tvSeries = pgTable('tv_series', {
+  id: text('id').primaryKey(),
+  title: text('title').notNull(),
+  description: text('description'),
+  enwikiTitle: text('enwiki_title'),
+  startYear: smallint('start_year'),
+  endYear: smallint('end_year'),
+  genreQids: text('genre_qids').array().notNull().default(sql`'{}'::text[]`),
+  genreBuckets: text('genre_buckets').array().notNull().default(sql`'{}'::text[]`),
+  primaryGenre: text('primary_genre'),
+  castQids: text('cast_qids').array().notNull().default(sql`'{}'::text[]`),
+  seasons: smallint('seasons'),
+  episodes: integer('episodes'),
+  episodeRuntimeMin: smallint('episode_runtime_min'),
+  classes: text('classes').array().notNull().default(sql`'{}'::text[]`),
+  sitelinks: integer('sitelinks').notNull().default(0),
+  imdbId: text('imdb_id'),
+  wdRevid: bigint('wd_revid', { mode: 'number' }),
+  fetchedAt: timestamp('fetched_at', { withTimezone: true }),
+  catalogVersion: text('catalog_version'),
+});
+
+/** What a profile has watched of a series: `seasonsSeen` null means seen in full. */
+export const tvSeriesWatch = pgTable(
+  'tv_series_watch',
+  {
+    profileId: uuid('profile_id').notNull().references(() => profile.id, { onDelete: 'cascade' }),
+    seriesId: text('series_id').notNull().references(() => tvSeries.id, { onDelete: 'cascade' }),
+    seasonsSeen: smallint('seasons_seen'),
+    rating: smallint('rating'),
+    markedAt: timestamp('marked_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.profileId, t.seriesId] }),
+    check('tv_series_watch_rating_range', sql`${t.rating} is null or ${t.rating} between 1 and 10`),
+    check('tv_series_watch_seasons_positive', sql`${t.seasonsSeen} is null or ${t.seasonsSeen} >= 1`),
+  ],
+);
 
 export const setupStep = pgTable('setup_step', {
   name: text('name').primaryKey(),

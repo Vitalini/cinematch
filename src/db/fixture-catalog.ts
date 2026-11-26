@@ -1,6 +1,6 @@
 /**
  * Builds a complete fixture catalog in one folder: films, text and embeddings from the committed
- * fixture, zero-shot tags from the committed prompt vectors (no model) and the derived signals.
+ * fixture, the fixture series, zero-shot tags from the committed prompt vectors (no model) and the derived signals.
  * The e2e server runs on it.
  *
  *   npx tsx src/db/fixture-catalog.ts --dir data/pglite-e2e
@@ -9,7 +9,7 @@ import { isMain, runCli } from '../cli.ts';
 import { promptSet, tagFilms } from '../data/axes/zero-shot.ts';
 import { derive } from '../data/derive.ts';
 import { openDb, urlFromArgs, type Db } from './client.ts';
-import { decodeVector, loadFixture, readFixture, readFixtureEmbeddings } from './load-fixture.ts';
+import { decodeVector, loadFixture, loadFixtureSeries, readFixture, readFixtureEmbeddings } from './load-fixture.ts';
 import { filmMood } from './schema.ts';
 
 export async function loadFixtureCatalog(db: Db): Promise<number> {
@@ -26,6 +26,7 @@ export async function loadFixtureCatalog(db: Db): Promise<number> {
     .values(tags.map((t) => ({ filmId: t.film_id, ...t.axes, moods: t.moods, familyOk: t.family_ok, method: t.method, methodVersion: t.method_version })))
     .onConflictDoNothing();
   await derive(db);
+  await loadFixtureSeries(db);
   return films.length;
 }
 

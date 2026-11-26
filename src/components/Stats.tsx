@@ -57,7 +57,7 @@ export function Stats() {
     );
 
   const s = load.stats;
-  if (s.seen.films === 0)
+  if (s.seen.films + s.seen.series === 0)
     return (
       <div className="state" data-testid="stats-empty">
         <BarChart3 className="state-icon" aria-hidden="true" />
@@ -74,17 +74,24 @@ export function Stats() {
       </div>
     );
 
-  const hours = Math.round(s.time.filmMinutes / 60);
+  const hours = Math.round(s.time.totalMinutes / 60);
+  const hasSeries = s.seen.series > 0;
+  /** "about" before a time that includes an estimated series. */
+  const about = (estimated: boolean) => (estimated ? <span className="stat-about">{t.stats.about} </span> : null);
   return (
     <div className="stats" data-testid="stats">
       <dl className="stat-tiles">
         <div className="stat-tile" data-testid="stat-films">
-          <dt>{t.stats.films}</dt>
-          <dd className="stat-value">{s.seen.films.toLocaleString('en')}</dd>
+          <dt>{hasSeries ? t.stats.titlesSeen : t.stats.films}</dt>
+          <dd className="stat-value">{(s.seen.films + s.seen.series).toLocaleString('en')}</dd>
+          {hasSeries && <dd className="stat-note">{t.stats.titleCounts(s.seen.films, s.seen.series)}</dd>}
         </div>
         <div className="stat-tile" data-testid="stat-time">
           <dt>{t.stats.time}</dt>
-          <dd className="stat-value">{formatDuration(s.time.filmMinutes)}</dd>
+          <dd className="stat-value">
+            {about(s.time.estimated)}
+            {formatDuration(s.time.totalMinutes)}
+          </dd>
           <dd className="stat-note">{t.stats.hoursInAll(hours)}</dd>
           {s.time.filmsMissingRuntime > 0 && <dd className="stat-note">{t.stats.missingRuntime(s.time.filmsMissingRuntime)}</dd>}
         </div>
@@ -104,6 +111,39 @@ export function Stats() {
         </div>
       </dl>
 
+      {hasSeries && (
+        <section className="stats-section time-split" aria-labelledby="time-split-title" data-testid="stats-time-split">
+          <h2 className="stats-section-title" id="time-split-title">
+            {t.stats.timeSplitTitle}
+          </h2>
+          <dl className="time-split-rows">
+            <div className="time-split-row" data-testid="time-films">
+              <dt>{t.stats.timeFilms}</dt>
+              <dd className="time-split-bar" style={share(s.time.filmMinutes, s.time.totalMinutes)} aria-hidden="true" />
+              <dd className="time-split-value">{formatDuration(s.time.filmMinutes)}</dd>
+            </div>
+            <div className="time-split-row" data-testid="time-series">
+              <dt>{t.stats.timeSeries}</dt>
+              <dd className="time-split-bar" style={share(s.time.seriesMinutes, s.time.totalMinutes)} aria-hidden="true" />
+              <dd className="time-split-value">
+                {about(s.time.estimated)}
+                {formatDuration(s.time.seriesMinutes)}
+              </dd>
+            </div>
+            <div className="time-split-row time-split-total" data-testid="time-total">
+              <dt>{t.stats.timeTotal}</dt>
+              <dd className="time-split-value">
+                {about(s.time.estimated)}
+                {formatDuration(s.time.totalMinutes)}
+              </dd>
+            </div>
+          </dl>
+          <p className="note">{t.stats.episodesSeen(s.seen.episodes)}</p>
+          {s.time.estimated && <p className="note">{t.stats.seriesEstimated}</p>}
+          {s.time.seriesMissingTime > 0 && <p className="note">{t.stats.seriesMissingTime(s.time.seriesMissingTime)}</p>}
+        </section>
+      )}
+
       <div className="stats-grid">
         <Section title={t.stats.histogramTitle} testId="stats-histogram">
           <ColumnChart items={s.ratings.histogram.map((n, i) => ({ key: String(i + 1), label: String(i + 1), value: n, aria: t.stats.histogramLabel(i + 1, n) }))} />
@@ -116,7 +156,7 @@ export function Stats() {
 
         {s.lowData ? (
           <p className="stats-low note" data-testid="stats-low-data">
-            {t.stats.lowData(s.minimums.favourites - s.seen.films)}
+            {t.stats.lowData(s.minimums.favourites - s.seen.films - s.seen.series)}
           </p>
         ) : (
           <>

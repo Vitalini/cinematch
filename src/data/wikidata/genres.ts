@@ -80,3 +80,56 @@ export function bucketsFor(genreQids: readonly string[], closure: ReadonlyMap<st
   for (const q of genreQids) for (const b of closure.get(q) ?? []) found.add(b);
   return GENRE_BUCKETS.filter((b) => found.has(b));
 }
+
+/**
+ * TV-only genre roots per bucket, with their English labels, checked against Wikidata before the
+ * series step uses them. TV genres mostly sit outside the film genre tree ("drama television
+ * series" is not a subclass of "drama film"), so without these most series would get no bucket.
+ * Only the series step reads this list, so film buckets never change.
+ */
+export const SERIES_GENRE_ROOTS: Partial<Record<GenreBucket, Record<string, string>>> = {
+  action: { Q343782: 'action television series', Q15637293: 'action anime and manga' },
+  adventure: { Q56064758: 'adventure television series', Q15712918: 'adventure anime and manga' },
+  comedy: {
+    Q9335576: 'comedy television series',
+    Q170238: 'sitcom',
+    Q859369: 'comedy drama',
+    Q743934: 'sketch comedy',
+    Q459435: 'mockumentary',
+  },
+  crime: {
+    Q9335577: 'crime television series',
+    Q2321734: 'police procedural',
+    Q11396323: 'police television drama',
+    Q56878968: 'detective television series',
+  },
+  drama: {
+    Q1366112: 'drama television series',
+    Q23739: 'soap opera',
+    Q643873: 'legal drama',
+    Q1786567: 'medical drama',
+    Q775344: 'teen drama television',
+    Q7168625: 'historical drama',
+    Q23745: 'telenovela',
+  },
+  family: { Q1273568: "children's television series" },
+  fantasy: { Q98526245: 'fantasy television series', Q15637301: 'fantasy anime and manga' },
+  history: { Q20267837: 'historical television series' },
+  horror: { Q20220309: 'horror television series' },
+  music: { Q6942441: 'music television' },
+  mystery: { Q101898470: 'mystery television series' },
+  romance: { Q84270297: 'romance television series' },
+  science_fiction: { Q140472311: 'science fiction television series', Q5366020: 'science fiction anime and manga' },
+  thriller: { Q67175872: 'thriller television series', Q56320653: 'espionage television series' },
+  war: { Q102245189: 'war television series' },
+};
+
+/** Every root of every bucket, for films and series together. */
+export function seriesRootsByBucket(): Array<[GenreBucket, string[]]> {
+  return GENRE_BUCKETS.map((b) => [b, [...GENRE_ROOTS[b], ...Object.keys(SERIES_GENRE_ROOTS[b] ?? {})]]);
+}
+
+/** Only the TV genre roots: the series step decides a primary genre from these first. */
+export function tvRootsByBucket(): Array<[GenreBucket, string[]]> {
+  return GENRE_BUCKETS.flatMap((b): Array<[GenreBucket, string[]]> => (SERIES_GENRE_ROOTS[b] ? [[b, Object.keys(SERIES_GENRE_ROOTS[b])]] : []));
+}

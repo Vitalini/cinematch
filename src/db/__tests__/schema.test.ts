@@ -4,7 +4,7 @@ import { EMBEDDING_DIM } from '../../data/embed/model.ts';
 import { openDb, type DbHandle } from '../client.ts';
 import { countRows } from '../count.ts';
 import { loadFixture, readFixture } from '../load-fixture.ts';
-import { film, filmEmbedding, profile, reaction } from '../schema.ts';
+import { film, filmEmbedding, profile, reaction, tvSeries, tvSeriesWatch } from '../schema.ts';
 
 let h: DbHandle;
 
@@ -30,7 +30,7 @@ describe('schema on in-memory PGlite', () => {
     expect(res.rows.map((r) => r.extname)).toEqual(expect.arrayContaining(['pg_trgm', 'vector']));
     const tables = (await countRows(h.db)).map(([name]) => name);
     expect(tables).toEqual(
-      expect.arrayContaining(['film', 'film_embedding', 'film_mood', 'reaction', 'setup_step', 'tmdb_display']),
+      expect.arrayContaining(['film', 'film_embedding', 'film_mood', 'reaction', 'setup_step', 'tmdb_display', 'tv_series', 'tv_series_watch']),
     );
   });
 
@@ -102,5 +102,19 @@ describe('fixture catalog', () => {
 
   it('lists the primary genre first among its buckets', () => {
     for (const f of films) expect(f.genre_buckets[0]).toBe(f.primary_genre);
+  });
+});
+
+describe('series tables', () => {
+  it('checks the rating and the seasons, and deletes watch rows with the profile or the series', async () => {
+    await h.db.insert(tvSeries).values([{ id: 'Q900000101', title: 'One' }, { id: 'Q900000102', title: 'Two' }]);
+    const [p] = await h.db.insert(profile).values({}).returning();
+    await h.db.insert(tvSeriesWatch).values([{ profileId: p!.id, seriesId: 'Q900000101', rating: 10 }, { profileId: p!.id, seriesId: 'Q900000102', seasonsSeen: 2 }]);
+    await expect(h.db.update(tvSeriesWatch).set({ seasonsSeen: 0 })).rejects.toThrow();
+    await h.db.delete(tvSeries).where(sql`${tvSeries.id} = 'Q900000102'`);
+    expect(await h.db.select().from(tvSeriesWatch)).toHaveLength(1);
+    await h.db.delete(profile).where(sql`${profile.id} = ${p!.id}`);
+    expect(await h.db.select().from(tvSeriesWatch)).toEqual([]);
+    await h.db.delete(tvSeries);
   });
 });

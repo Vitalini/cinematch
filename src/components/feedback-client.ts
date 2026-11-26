@@ -1,4 +1,5 @@
 import type { CardReaction, ListName, Lists } from '../server/reactions.ts';
+import type { SeriesEntry } from '../server/series.ts';
 import { api } from './api-client.ts';
 
 export type { CardReaction, ListEntry, ListName, Lists } from '../server/reactions.ts';
@@ -10,7 +11,9 @@ export const sendReaction = (filmId: string, kind: CardReaction, extra: { rating
 /** Takes a film off one list. */
 export const removeFromList = (filmId: string, list: ListName) => api('/api/v1/reactions', { method: 'DELETE', body: { filmId, list } });
 
-export const fetchLists = (signal?: AbortSignal) => api<Lists>('/api/v1/profile/lists', { signal });
+/** The film lists and the watched series. */
+export type ProfileListsData = Lists & { series: SeriesEntry[] };
+export const fetchLists = (signal?: AbortSignal) => api<ProfileListsData>('/api/v1/profile/lists', { signal });
 
 /** The list a reaction puts a film on, for its undo. */
 export const LIST_OF: Record<CardReaction, ListName> = {

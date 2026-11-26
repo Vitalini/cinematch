@@ -38,6 +38,18 @@ describe('coverOf', () => {
   });
 });
 
+describe('coverOf without mood data', () => {
+  it('is muted below every tagged cover and keeps its contrast', () => {
+    const tagged = GENRES.flatMap((primaryGenre) => [1, 3, 5].map((tone) => coverOf({ id: 'Q5', primaryGenre, look: { tone, intensity: 1 } }).saturation));
+    for (const primaryGenre of GENRES) {
+      const c = coverOf({ id: 'Q1079', primaryGenre });
+      expect(c.saturation).toBeLessThan(Math.min(...tagged));
+      expect(ratio(CREAM, luminance(c.hue, c.saturation, c.light))).toBeGreaterThanOrEqual(4.5);
+      expect(ratio(CREAM, luminance(c.hue2, c.saturation, c.light2))).toBeGreaterThanOrEqual(4.5);
+    }
+  });
+});
+
 describe('titleSize', () => {
   it('sets longer titles smaller', () => {
     expect(titleSize('Heat')).toBe('xl');

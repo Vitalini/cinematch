@@ -859,3 +859,68 @@
     grid-column: 1 / -1;
   }
 }
+
+/* Stats: the split of the time between films and series. */
+/* "about" sits on its own line above a headline time, and inline in the time split. */
+.stat-about {
+  display: block;
+  font-size: var(--text-s);
+  font-weight: 500;
+  font-style: italic;
+  color: var(--ink-muted);
+}
+
+.time-split-value .stat-about {
+  display: inline;
+  font-size: inherit;
+}
+
+.time-split {
+  margin-top: var(--space-5);
+  margin-bottom: var(--space-5);
+}
+
+.time-split-rows {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+}
+
+.time-split-row {
+  display: grid;
+  grid-template-columns: 4.5rem minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.time-split-row dt {
+  font-size: var(--text-s);
+  font-weight: 600;
+}
+
+.time-split-row dd {
+  margin: 0;
+}
+
+.time-split-bar {
+  height: 12px;
+  border-radius: var(--radius-pill);
+  background: linear-gradient(to right, var(--accent) calc(var(--share) * 100%), var(--surface-2) 0);
+}
+
+.time-split-value {
+  font-size: var(--text-s);
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.time-split-total {
+  grid-template-columns: 4.5rem minmax(0, 1fr);
+  padding-top: var(--space-2);
+  border-top: 1px solid var(--rule);
+}
+
+.time-split-total .time-split-value {
+  font-size: var(--text-m);
+}

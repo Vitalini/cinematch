@@ -70,8 +70,11 @@ function jaccard(a: ReadonlySet<string>, b: ReadonlySet<string>): number {
   return shared / (a.size + b.size - shared);
 }
 
+export type TitleKind = 'film' | 'series';
+
 export type TitleRow = {
   id: string;
+  kind: TitleKind;
   title: string;
   sitelinks: number;
   embedded: boolean;
@@ -134,13 +137,14 @@ export function buildIndex(titles: readonly TitleRow[], credits: readonly Credit
 
 export interface Hit {
   id: string;
+  kind: TitleKind;
   match: Match;
   via?: { personId: string; name: string; role: Role };
 }
 
 interface QueryOptions {
   limit: number;
-  /** Only films with an embedding: the films the engine can use as a seed or a taste mark. */
+  /** Only films with an embedding: the films the engine can use as a seed or a taste mark. Never a series. */
   embeddedOnly?: boolean;
   /** Add the films of people whose name matches. */
   people?: boolean;
@@ -190,7 +194,7 @@ export function queryIndex(index: SearchIndex, q: string, opts: QueryOptions): H
   }
   found.sort((a, b) => a.tier - b.tier || b.sim - a.sim || byFame(a.e, b.e));
   const fuzzyFrom = found.findIndex((f) => MATCH_TIERS[f.tier] === 'fuzzy');
-  const titleHits = found.map(({ e, tier }): Hit => ({ id: e.id, match: MATCH_TIERS[tier]! }));
+  const titleHits = found.map(({ e, tier }): Hit => ({ id: e.id, kind: e.kind, match: MATCH_TIERS[tier]! }));
   const strong = fuzzyFrom < 0 ? titleHits : titleHits.slice(0, fuzzyFrom);
   const fuzzy = fuzzyFrom < 0 ? [] : titleHits.slice(fuzzyFrom);
 
@@ -198,7 +202,7 @@ export function queryIndex(index: SearchIndex, q: string, opts: QueryOptions): H
   if (opts.people && qk.length >= MIN_PERSON && strong.length < opts.limit) {
     for (const p of matchingPeople(index, qk)) {
       for (const { entry, role } of p.films.filter((f) => !opts.embeddedOnly || f.entry.embedded).slice(0, FILMS_PER_PERSON)) {
-        personHits.push({ id: entry.id, match: 'person', via: { personId: p.id, name: p.name, role } });
+        personHits.push({ id: entry.id, kind: entry.kind, match: 'person', via: { personId: p.id, name: p.name, role } });
       }
     }
   }
@@ -213,17 +217,21 @@ export function queryIndex(index: SearchIndex, q: string, opts: QueryOptions): H
   return hits;
 }
 
-/** Reads every title and every credited person from the catalog and builds the index. */
+/** Reads every film, every series and every credited person from the catalog and builds the index. */
 export async function loadIndex(db: Db): Promise<SearchIndex> {
   const [titles, credits] = await Promise.all([
     db.execute<TitleRow>(sql`
-      select f.id, f.title, f.sitelinks, (e.film_id is not null) as embedded
-      from film f left join film_embedding e on e.film_id = f.id`),
+      select f.id, 'film' as kind, f.title, f.sitelinks, (e.film_id is not null) as embedded
+      from film f left join film_embedding e on e.film_id = f.id
+      union all
+      select id, 'series', title, sitelinks, false from tv_series`),
     db.execute<CreditRow>(sql`
       select p.id as "personId", p.name, c.film_id as "filmId", c.role from (
         select id as film_id, unnest(director_qids) as person_id, 'director' as role from film
         union all
         select id, unnest(cast_qids), 'cast' from film
+        union all
+        select id, unnest(cast_qids), 'cast' from tv_series
       ) c join person p on p.id = c.person_id`),
   ]);
   return buildIndex(titles.rows, credits.rows);
