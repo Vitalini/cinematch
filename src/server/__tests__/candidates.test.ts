@@ -236,6 +236,9 @@ describe('free-text parser', () => {
     expect(await catalogKnowsAWord(h.db, ['xqzvbn', 'flurpgrock'])).toBe(false);
     expect(await catalogKnowsAWord(h.db, ['xqzvbn', 'bear'])).toBe(true);
     expect(await catalogKnowsAWord(h.db, ["'); drop table film; --"])).toBe(false);
+    // A word with an accented letter is one word, matched whole in the film texts.
+    expect(contentWords('Kátia and Amélie')).toEqual(['kátia', 'and', 'amélie']);
+    expect(await catalogKnowsAWord(h.db, ['kátia'])).toBe(true);
   });
 });
 
