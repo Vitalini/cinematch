@@ -65,7 +65,7 @@ export function ProfilesTable() {
     { key: 'name', label: p.name, render: (row) => editing === row.id ? <form className="admin-inline-form" onSubmit={(e) => { e.preventDefault(); if (label.trim()) void mutate(() => admin.patch(pathOf(row.id), { label: label.trim() }), t.admin.saved); }}>
       <Field label={p.label}>{(id) => <input id={id} className="text-input" value={label} required maxLength={60} disabled={busy} onChange={(e) => setLabel(e.target.value)} />}</Field>
       <div className="admin-actions"><button className="button button-small" disabled={busy || !label.trim()}>{t.admin.save}</button><button type="button" className="button button-ghost button-small" disabled={busy} onClick={() => setEditing(null)}>{t.admin.cancel}</button></div>
-    </form> : <span className="admin-row-title">{row.label ?? row.id}<small>{row.id}</small></span> },
+    </form> : <span className="admin-row-title">{row.label ? <>{row.label}<small>{row.id}</small></> : row.id}</span> },
     { key: 'created', label: p.created, render: (row) => new Date(row.createdAt).toLocaleString('en') },
     { key: 'lastSeen', label: p.lastSeen, render: (row) => new Date(row.lastSeenAt).toLocaleString('en') },
     ...(['filmMarks', 'ratings', 'seriesMarks'] as const).map((key) => ({ key, label: p[key], numeric: true, render: (row: Profile) => t.admin.count(row[key]) })),

@@ -71,7 +71,7 @@ export function JobsPanel() {
     <div className="admin-job-cards">
       {(Object.keys(j.kinds) as Kind[]).map((kind) => {
         const meta = data?.kinds.find((k) => k.kind === kind);
-        return <section className="panel admin-job" key={kind}>
+        return <section className="panel admin-job-card" key={kind}>
           <h2 className="section-title">{j.kinds[kind].label}</h2>
           <p>{j.kinds[kind].text}</p>
           <div className="admin-badges">

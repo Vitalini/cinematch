@@ -53,6 +53,8 @@ export function TitleEditor({ titleKey, onClose, onChanged }: { titleKey: TitleK
   const detail = useAdminData<TitleDetail>(path);
   const [draft, setDraft] = useState<Draft | null>(null);
   const [busy, setBusy] = useState(false);
+  /** The switch follows the tap at once; it settles on the server's answer (or goes back on an error). */
+  const [hiding, setHiding] = useState<boolean | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [toast, setToast] = useState<ToastMessage | null>(null);
   const [confirm, setConfirm] = useState(false);
@@ -125,7 +127,7 @@ export function TitleEditor({ titleKey, onClose, onChanged }: { titleKey: TitleK
           {d && (
             <p className="note">
               {film ? t.admin.titles.film : t.admin.titles.seriesKind} ·{' '}
-              <a href={`https://www.wikidata.org/wiki/${d.id}`} target="_blank" rel="noreferrer">
+              <a className="tap-link" href={`https://www.wikidata.org/wiki/${d.id}`} target="_blank" rel="noreferrer">
                 {d.id}
               </a>
             </p>
@@ -229,7 +231,7 @@ export function TitleEditor({ titleKey, onClose, onChanged }: { titleKey: TitleK
           )}
 
           <section className="admin-section">
-            <Switch checked={d.effective.hidden} onChange={(hidden) => patch({ hidden })} label={te.hide} help={te.hideHelp} disabled={busy} />
+            <Switch checked={hiding ?? d.effective.hidden} onChange={(hidden) => { setHiding(hidden); void patch({ hidden }).finally(() => setHiding(null)); }} label={te.hide} help={te.hideHelp} disabled={busy} />
           </section>
 
           <section className="admin-section">
