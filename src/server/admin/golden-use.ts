@@ -11,7 +11,15 @@ let cached: Map<string, Set<string>> | null = null;
 export function goldenUse(dir = GOLDEN_DIR): Map<string, Set<string>> {
   if (cached && dir === GOLDEN_DIR) return cached;
   const out = new Map<string, Set<string>>();
-  for (const file of readdirSync(dir).filter((f) => f.endsWith('.jsonl'))) {
+  let files: string[];
+  try {
+    files = readdirSync(dir);
+  } catch (err) {
+    // An install without the evaluation folder has no golden set to protect.
+    if ((err as NodeJS.ErrnoException).code !== 'ENOENT') throw err;
+    files = [];
+  }
+  for (const file of files.filter((f) => f.endsWith('.jsonl'))) {
     for (const id of readFileSync(join(dir, file), 'utf8').match(/\bQ\d+\b/g) ?? []) {
       if (!out.has(id)) out.set(id, new Set());
       out.get(id)!.add(file);

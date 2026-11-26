@@ -98,10 +98,11 @@ describe('marks export and import', () => {
 
   it('rejects malformed JSON, invalid ratings, dates and series seasons', async () => {
     await expect(read('{')).rejects.toMatchObject({ status: 400, code: 'invalid_json' });
-    for (const patch of [{ rating: 11 }, { createdAt: 'yesterday' }, { kind: 'other' }]) {
+    for (const patch of [{ rating: 11 }, { createdAt: 'yesterday' }, { createdAt: '9999-01-01T00:00:00Z' }, { createdAt: '0000-01-01T00:00:00Z' }, { kind: 'other' }]) {
       await expect(importMarks(h.db, id, { ...empty(), reactions: [{ ...mark(), ...patch }] })).rejects.toMatchObject({ status: 400 });
     }
     await expect(importMarks(h.db, id, { ...empty(), series: [{ ...series(), seasonsSeen: 0 }] })).rejects.toMatchObject({ status: 400 });
+    await expect(importMarks(h.db, null, { ...empty(), label: 'a\0b' })).rejects.toMatchObject({ status: 400 });
   });
 
   it('preserves microseconds, same-time event order and idempotence of a local export', async () => {

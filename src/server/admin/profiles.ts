@@ -6,7 +6,7 @@ import { cookieHeader, signProfileId } from '../session.ts';
 import { AdminError, parseOr400 } from './http.ts';
 
 export const profileKey = z.object({ id: z.uuid() });
-export const renameBody = z.object({ label: z.string().trim().min(1).max(60) }).strict();
+export const renameBody = z.object({ label: z.string().trim().min(1).max(60).refine((s) => !s.includes('\0'), 'No NUL characters.') }).strict();
 
 export async function requireProfile(db: Pick<Db, 'select'>, id: string) {
   const [row] = await db.select().from(profile).where(eq(profile.id, id));

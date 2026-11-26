@@ -219,7 +219,7 @@ export async function listJobs(db: Db, limit = 20): Promise<JobView[]> {
 
 export async function getJob(db: Db, id: string): Promise<JobView | null> {
   if (state.active?.view.id === id) return state.active.view;
-  if (!/^[0-9a-f-]{36}$/.test(id)) return null;
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id)) return null;
   const [row] = await db.select().from(adminJob).where(eq(adminJob.id, id));
   return row ? viewOf(row) : null;
 }

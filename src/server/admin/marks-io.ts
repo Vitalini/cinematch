@@ -11,6 +11,8 @@ const MAX_MARKS = 100_000;
 const qid = z.string().regex(/^Q\d{1,12}$/);
 // Preserve database microseconds: truncating them can change which event wins or defeat deduplication.
 const timestamp = z.iso.datetime().refine((s) => (s.split('.')[1]?.length ?? 1) <= 7, 'Use at most six fractional digits.')
+  // A future time would win every later merge; the database refuses years before 1 AD.
+  .refine((s) => s >= '1970-01-01' && Date.parse(s) <= Date.now() + 86_400_000, 'Use a time from 1970 to now.')
   .transform((s) => s.replace(/(?:\.(\d+))?Z$/, (_, fraction: string | undefined) => `.${(fraction ?? '').padEnd(6, '0')}Z`));
 const rating = z.number().int().min(1).max(10).nullable();
 const reactionMark = z.object({ filmId: qid, kind: z.enum(REACTION_KINDS), rating, createdAt: timestamp }).strict();
@@ -19,7 +21,7 @@ const seriesMark = z.object({
 }).strict();
 export const marksSchema = z.object({
   format: z.literal('cinematch-profile-marks'), version: z.literal(1), exportedAt: timestamp,
-  label: z.string().trim().min(1).max(60).nullable(),
+  label: z.string().trim().min(1).max(60).refine((s) => !s.includes('\0'), 'No NUL characters.').nullable(),
   reactions: z.array(reactionMark).max(MAX_MARKS), series: z.array(seriesMark).max(MAX_MARKS),
 }).strict().refine((v) => v.reactions.length + v.series.length <= MAX_MARKS, 'At most 100,000 marks are allowed.');
 export type MarksFile = z.infer<typeof marksSchema>;

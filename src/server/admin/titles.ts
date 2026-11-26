@@ -211,7 +211,7 @@ export const patchBody = z.union([
   z.object({ reset: z.literal(true) }).strict(),
   z
     .object({
-      title: z.string().trim().min(1).max(300).nullable(),
+      title: z.string().trim().min(1).max(300).refine((s) => !s.includes('\0'), 'No NUL characters.').nullable(),
       year: z
         .number()
         .int()
