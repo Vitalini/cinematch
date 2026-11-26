@@ -4,7 +4,7 @@ import { BarChart3, Bookmark, Clapperboard, Ellipsis, History, Info, Layers, Sea
 import Form from 'next/form';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { useEffect, useId, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState, useSyncExternalStore } from 'react';
 import { t } from '../i18n/index.ts';
 import { ThemeControl } from './ThemeControl.tsx';
 
@@ -37,16 +37,32 @@ function ReelMark() {
   );
 }
 
+/** Widths where the header search field (sized in layout.css) is too narrow for the full placeholder. */
+const NARROW_SEARCH = '(max-width: 719px), (min-width: 1000px) and (max-width: 1099px)';
+
+function useMedia(query: string) {
+  return useSyncExternalStore(
+    (onChange) => {
+      const list = window.matchMedia(query);
+      list.addEventListener('change', onChange);
+      return () => list.removeEventListener('change', onChange);
+    },
+    () => window.matchMedia(query).matches,
+    () => false,
+  );
+}
+
 /** The search field of the top bar; it opens the search screen with the results. */
 function HeaderSearch() {
   const id = useId();
+  const narrow = useMedia(NARROW_SEARCH);
   return (
     <Form action="/search" role="search" className="header-search">
       <label className="visually-hidden" htmlFor={id}>
         {t.search.label}
       </label>
       <Search className="icon header-search-icon" aria-hidden="true" />
-      <input id={id} name="q" type="search" className="header-search-input" placeholder={t.search.placeholder} autoComplete="off" />
+      <input id={id} name="q" type="search" className="header-search-input" placeholder={narrow ? t.search.placeholderShort : t.search.placeholder} autoComplete="off" />
       <button type="submit" className="visually-hidden" tabIndex={-1}>
         {t.search.submit}
       </button>
@@ -123,7 +139,6 @@ export function SiteHeader() {
         <Link href="/" className="wordmark">
           <ReelMark />
           <span className="wordmark-name">{t.app.name}</span>
-          <span className="wordmark-sub">{t.app.tagline}</span>
         </Link>
         <nav className="site-nav" aria-label={t.nav.label}>
           <ul>
