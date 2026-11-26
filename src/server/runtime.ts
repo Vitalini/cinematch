@@ -4,11 +4,12 @@ import { dirname } from 'node:path';
 import { sql } from 'drizzle-orm';
 import { loadEnv } from '../config/env.ts';
 import { getEmbedder, modelCached, type Embedder } from '../data/embed/model.ts';
-import { openDb, type Db } from '../db/client.ts';
+import { openDb, type Db, type DbHandle } from '../db/client.ts';
 import type { CandidateSource } from '../engine/types.ts';
 import { llmFromEnv, type Llm } from '../llm/client.ts';
 import { fromRoot } from '../paths.ts';
 import { createCandidateSource } from './candidates.ts';
+import { behindGate } from './gate.ts';
 import { parseText } from './parse-text.ts';
 import { loadIndex, type SearchIndex } from './search.ts';
 
@@ -17,17 +18,27 @@ export type ModelState = 'idle' | 'loading' | 'ready' | 'unavailable';
 /** Everything a request handler needs. One per server process. */
 export interface Runtime {
   db: Db;
-  source: CandidateSource;
-  catalogVersion: string;
+  /** The PGlite folder and the dump of the open database; null in tests that pass only a `db`. */
+  handle: Pick<DbHandle, 'dataDir' | 'dump'> | null;
+  /** Rebuilt by `refreshCatalog` when the source holds the catalog in memory. */
+  readonly source: CandidateSource;
+  /** Read at open and again by `refreshCatalog`. */
+  readonly catalogVersion: string;
   cookieSecret: string;
   /** The optional LLM, or null (the default) for the rules and templates only. */
   llm: Llm | null;
   /** The embedding model, loaded on first use; rejects when the weights are not cached. */
   embedder(): Promise<Embedder>;
   modelState(): ModelState;
-  /** The title index, built on first use and kept for the life of the process. */
+  /** The title index, built on first use and again on the first use after `invalidateIndex`. */
   searchIndex(): Promise<SearchIndex>;
+  /** Marks the title index stale after a title was added, edited, hidden or deleted. */
+  invalidateIndex(): void;
+  /** Follows a catalog change: a new catalog version, a fresh index and, for the memory backend, a new source. */
+  refreshCatalog(): Promise<void>;
 }
+
+const readVersion = async (db: Db) => (await db.execute<{ v: string | null }>(sql`select max(catalog_version) as v from film`)).rows[0]?.v ?? 'unknown';
 
 /** Builds a runtime over an open database. The server builds one; tests build one per suite. */
 export async function createRuntime(opts: {
@@ -36,8 +47,12 @@ export async function createRuntime(opts: {
   cookieSecret: string;
   loadEmbedder: () => Promise<Embedder>;
   llm?: Llm | null;
+  handle?: Pick<DbHandle, 'dataDir' | 'dump'> | null;
+  /** Builds the source again after a catalog change; absent when the source reads the database live. */
+  rebuildSource?: () => Promise<CandidateSource>;
 }): Promise<Runtime> {
-  const version = await opts.db.execute<{ v: string | null }>(sql`select max(catalog_version) as v from film`);
+  let version = await readVersion(opts.db);
+  let source = opts.source;
   let state: ModelState = 'idle';
   let model: Promise<Embedder> | null = null;
   const load = async () => {
@@ -54,21 +69,36 @@ export async function createRuntime(opts: {
       model = null;
       throw err;
     }));
+  // Many changes in a row (a job adding titles) mark the index stale once; the next search rebuilds it.
   let index: Promise<SearchIndex> | null = null;
   const searchIndex = () =>
     (index ??= loadIndex(opts.db).catch((err: unknown) => {
       index = null;
       throw err;
     }));
+  const invalidateIndex = () => {
+    index = null;
+  };
   return {
     db: opts.db,
-    source: opts.source,
-    catalogVersion: version.rows[0]?.v ?? 'unknown',
+    handle: opts.handle ?? null,
+    get source() {
+      return source;
+    },
+    get catalogVersion() {
+      return version;
+    },
     cookieSecret: opts.cookieSecret,
     llm: opts.llm ?? null,
     embedder,
     modelState: () => state,
     searchIndex,
+    invalidateIndex,
+    async refreshCatalog() {
+      version = await readVersion(opts.db);
+      if (opts.rebuildSource) source = await opts.rebuildSource();
+      invalidateIndex();
+    },
   };
 }
 
@@ -86,6 +116,7 @@ export function cookieSecret(fromEnv: string | undefined, file = SECRET_FILE): s
 
 interface Shared {
   runtime?: Promise<Runtime>;
+  handle?: DbHandle;
 }
 
 /**
@@ -94,16 +125,34 @@ interface Shared {
  */
 const shared: Shared = ((globalThis as Record<symbol, Shared>)[Symbol.for('cinematch.server')] ??= {});
 
+/** Jobs left `running` by a server that stopped; called when the database opens. */
+export async function interruptRunningJobs(db: Db): Promise<number> {
+  const res = await db.execute(sql`
+    update admin_job set status = 'interrupted', error = 'The server stopped during this job.', finished_at = now()
+    where status = 'running' returning id`);
+  return res.rows.length;
+}
+
+let signalsHooked = false;
+
 async function openRuntime(): Promise<Runtime> {
   const env = loadEnv();
   const handle = await openDb(env.DATABASE_URL);
-  const close = () => void handle.close().finally(() => process.exit(0));
-  process.once('SIGINT', close);
-  process.once('SIGTERM', close);
+  shared.handle = handle;
+  if (!signalsHooked) {
+    signalsHooked = true;
+    const close = () => void (shared.handle?.close() ?? Promise.resolve()).finally(() => process.exit(0));
+    process.once('SIGINT', close);
+    process.once('SIGTERM', close);
+  }
   console.log(`[cinematch] database open (${env.DATABASE_URL ?? 'pglite:data/pglite'}, pid ${process.pid})`);
+  await interruptRunningJobs(handle.db);
+  const backend = env.VECTOR_BACKEND ?? 'pgvector';
   return createRuntime({
     db: handle.db,
-    source: await createCandidateSource(handle.db, env.VECTOR_BACKEND ?? 'pgvector'),
+    handle,
+    source: await createCandidateSource(handle.db, backend),
+    ...(backend === 'memory' ? { rebuildSource: () => createCandidateSource(handle.db, backend) } : {}),
     cookieSecret: cookieSecret(env.COOKIE_SECRET),
     llm: llmFromEnv(env),
     loadEmbedder: async () => {
@@ -120,6 +169,45 @@ export function getRuntime(): Promise<Runtime> {
     throw err;
   });
   return shared.runtime;
+}
+
+/**
+ * Closes the database, runs `fn` on the closed data folder (a restore), and opens it again,
+ * behind the maintenance gate: requests in flight finish first, new API requests answer 503, and
+ * page renders wait for the new runtime. The folder is reopened also when `fn` throws.
+ */
+export async function swapDatabase(fn: (dataDir: string) => Promise<void>, timeoutMs?: number): Promise<Runtime> {
+  const rt = await getRuntime();
+  const dataDir = rt.handle?.dataDir;
+  if (!dataDir || !shared.handle) throw new Error('Only a PGlite data folder can be swapped.');
+  return behindGate(async () => {
+    // Page renders that ask for the runtime now wait for the reopened one.
+    let resolveNext!: (rt: Runtime) => void;
+    let rejectNext!: (err: unknown) => void;
+    const waiting = new Promise<Runtime>((resolve, reject) => ((resolveNext = resolve), (rejectNext = reject)));
+    waiting.catch(() => {});
+    shared.runtime = waiting;
+    await shared.handle!.close();
+    shared.handle = undefined;
+    let failure: unknown = null;
+    try {
+      await fn(dataDir);
+    } catch (err) {
+      failure = err;
+    }
+    let next: Runtime;
+    try {
+      next = await openRuntime();
+    } catch (err) {
+      shared.runtime = undefined;
+      rejectNext(err);
+      throw err;
+    }
+    shared.runtime = Promise.resolve(next);
+    resolveNext(next);
+    if (failure) throw failure;
+    return next;
+  }, timeoutMs);
 }
 
 /** Opens the database, builds the title index and loads the model in the background, so the first request is fast. */
