@@ -67,6 +67,9 @@ function existingBackup(dir: string, name: string): string {
   return path;
 }
 
+/** Answers 400 or 404 before a restore job starts for a name that is not a finished backup. */
+export const requireBackup = (rt: Runtime, name: string): void => void existingBackup(backupDir(liveDir(rt)), name);
+
 /** UTC to the millisecond, e.g. 20261126T201813123Z. */
 const stamp = (d = new Date()) => d.toISOString().replace(/[-:.]/g, '');
 

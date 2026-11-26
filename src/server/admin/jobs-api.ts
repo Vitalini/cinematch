@@ -1,8 +1,7 @@
 import { z } from 'zod';
 import { registerAddTitleJob } from './add-title.ts';
-import { registerBackupJobs } from './backups.ts';
 import { registerCatalogJobs } from './job-kinds.ts';
-import { deleteBackup, deletePreRestore, downloadBackup, listBackups } from './backups.ts';
+import { deleteBackup, deletePreRestore, downloadBackup, listBackups, registerBackupJobs, requireBackup } from './backups.ts';
 import { cancelJob, currentJob, getJob, jobKinds, listJobs, startJob } from './jobs.ts';
 import { AdminError, adminMemoryRoute, adminRoute, json, readJson } from './http.ts';
 
@@ -65,5 +64,6 @@ export const deleteBackupRoute = adminRoute<NameParams>(async ({ rt, params }) =
 /** `POST /api/admin/backups/<name>/restore`: starts the restore job. */
 export const restoreBackupRoute = adminRoute<NameParams>(async ({ rt, params }) => {
   ensureJobKinds();
+  requireBackup(rt, params.name);
   return json({ job: await startJob(rt, 'restore', { name: params.name }) }, 202);
 });

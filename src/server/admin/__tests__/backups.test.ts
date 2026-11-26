@@ -12,7 +12,7 @@ import { openDb } from '../../../db/client.ts';
 import { profile } from '../../../db/schema.ts';
 import { fromRoot } from '../../../paths.ts';
 import { getRuntime, type Runtime } from '../../runtime.ts';
-import { backupDir, createBackup, deleteBackup, listBackups, restoreBackup } from '../backups.ts';
+import { backupDir, createBackup, deleteBackup, listBackups, requireBackup, restoreBackup } from '../backups.ts';
 
 const root = mkdtempSync(join(tmpdir(), 'cm-backup-'));
 const live = join(root, 'pglite');
@@ -94,7 +94,10 @@ describe('backups and restore on a PGlite folder', () => {
     for (const bad of [`${info.name}.partial`, `${info.name}.json`]) {
       expect(() => deleteBackup(r, bad), bad).toThrow(/Not a backup name/);
       await expect(restoreBackup(bad), bad).rejects.toThrow(/Not a backup name/);
+      expect(() => requireBackup(r, bad), bad).toThrow(/Not a backup name/);
     }
+    expect(() => requireBackup(r, 'cinematch-no-record')).toThrow(/No such backup/);
+    expect(() => requireBackup(r, info.name)).not.toThrow();
     expect(() => deleteBackup(r, 'cinematch-no-record')).toThrow(/No such backup/);
     await expect(restoreBackup('cinematch-no-record')).rejects.toThrow(/No such backup/);
     expect(existsSync(join(dir, `${info.name}.json`))).toBe(true);
