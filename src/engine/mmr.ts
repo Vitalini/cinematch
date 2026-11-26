@@ -59,13 +59,19 @@ export const TASTE_PICK_MIN_LIKED = 3;
 /**
  * Keeps one taste-driven pick. MMR can push out every film close to a liked one when the
  * request pulls elsewhere (a hide reshuffles the list, and the next taste film loses on
- * diversity). With at least `TASTE_PICK_MIN_LIKED` liked films and no pick within `closeMin`
- * cosine of any of them, the last pick gives way to the best-scored film of the MMR pool that
+ * diversity). With at least `TASTE_PICK_MIN_LIKED` liked films and no pick close to any of
+ * them (`isClose`), the last pick gives way to the best-scored film of the MMR pool that
  * is that close and keeps the caps. Without such a film the picks stay as they are.
  */
-export function keepTastePick(picked: readonly Scored[], scored: readonly Scored[], liked: readonly Candidate[], weights: Weights, closeMin: number): Scored[] {
+export function keepTastePick(
+  picked: readonly Scored[],
+  scored: readonly Scored[],
+  liked: readonly Candidate[],
+  weights: Weights,
+  isClose: (c: Candidate, liked: Candidate) => boolean,
+): Scored[] {
   if (liked.length < TASTE_PICK_MIN_LIKED || picked.length === 0) return [...picked];
-  const close = (s: Scored) => liked.some((l) => l.id !== s.candidate.id && dot(s.candidate.embedding, l.embedding) >= closeMin);
+  const close = (s: Scored) => liked.some((l) => l.id !== s.candidate.id && isClose(s.candidate, l));
   if (picked.some(close)) return [...picked];
   const kept = picked.slice(0, -1);
   const swap = [...scored]

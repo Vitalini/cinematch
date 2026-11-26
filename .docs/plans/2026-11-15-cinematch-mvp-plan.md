@@ -372,6 +372,14 @@ function recommend(input: RecommendInput, deps: { source: CandidateSource; weigh
 8. `src/engine/**` imports no UI, DB, model or network module (lint).
 9. Filling or emptying `tmdb_display` does not change any result (U19).
 
+**Relevance changes (PR9, `engine-2`).** These replace the bullets above where they disagree.
+- **Text and vectors.** The model text is the fact line plus the first 250 words of the Wikipedia plot section, else the lead. A text over 512 tokens is cut before the model sees it; the pipeline's own truncation dropped the end token and collapsed long texts onto one vector.
+- **Similarity scales.** Every similarity term reads a cosine against its reference's own catalog scale (the p50, p90, p99, p99.5, p99.9 and max cosine of the catalog to that query, seed, taste or liked film): `sim = clamp((cos − p50) / (max − p50), 0, 1)`. No fixed cosine floors remain. The candidate source returns the scales in one SQL query; the engine falls back to the candidates when it has none.
+- **Focus.** A request is `content` when it has a seed, genre or topic words, or free text with no mood and no named axes; otherwise `mood`. For `content` the mood term weighs 0.6 and taste 0.05·α, so taste only breaks ties; the retrieval vector is the request's own vector, never mixed with taste, and no taste pick is forced into the list. A bare mood keeps the base weights and the taste pick.
+- **Seeds.** `mood = 0.2 · axis match + 0.8 · sim(seed)`. Picks come from the seed's closest 1% of the catalog (p99), widened to 10% (p90) and then to all candidates only when the narrower set yields fewer than k picks. Modifiers stay hard filters inside that neighbourhood. The candidate query for a seed has no axis half.
+- **Reasons.** `similar_to_liked` names one liked film: the one whose p99.5 the pick passes by the widest margin, and only when it passes. `similar_to_seed` and the plain `matches_request` need the pick at or above the reference's p99. A free-text reason with axes needs an axis match ≥ 0.75, as a mood reason does.
+- **Free-text axes.** Feel words set axes by rule (gritty, dark, bleak → dark tone; sad → tone 0.75 and high intensity; slow / fast → pace; tired, easy, relaxing → low intensity and low complexity; "makes me think", clever, twist → high complexity). The axes named in the text override the mood's target on those axes. Text without such words gets no axis target.
+
 ### Free text and reasons
 
 **Free text, default (no LLM).** `src/server/parse-text.ts`:

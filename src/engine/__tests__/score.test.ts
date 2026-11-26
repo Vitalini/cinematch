@@ -1,8 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { buildFilters, kidsOk, passesFilters } from '../filters.ts';
 import { keepTastePick, TASTE_PICK_MIN_LIKED } from '../mmr.ts';
-import { rank } from '../recommend.ts';
-import { axisMatch, moodTarget, requestTarget, scoreCandidate, type Scored, scoringContext, tasteSimilarity, textSimilarity, TOPIC_SHARE } from '../score.ts';
+import { rank, seedNeighbourhoods } from '../recommend.ts';
+import { closestLiked } from '../reasons.ts';
+import { axisMatch, moodTarget, requestTarget, scoreCandidate, type Scored, scoringContext, requestFocus, TOPIC_SHARE } from '../score.ts';
+import { catalogScale, relativeSimilarity, scaleFrom } from '../scale.ts';
+import { dot as cosine } from '../vector.ts';
 import type { Candidate } from '../types.ts';
 import { DEFAULT_WEIGHTS, effectiveWeights, tasteAlpha } from '../weights.ts';
 import { byTitle, fixtureCandidates, fixtureTags, fixtureVector, input } from './fixture-source.ts';
@@ -26,11 +29,13 @@ describe('weights', () => {
     for (const n of [0, 2, 3, 30, 60]) expect(sum(at(n))).toBeCloseTo(1, 9);
   });
 
-  it('rescales the taste cosine so that close films stand out', () => {
-    expect(tasteSimilarity(1)).toBe(1);
-    expect(tasteSimilarity(0.45)).toBe(0);
-    expect(tasteSimilarity(0.2)).toBe(0);
-    expect(tasteSimilarity(0.725)).toBeCloseTo(0.5, 9);
+  it('reads a cosine against its reference scale: 0 at the catalog median, 1 at the best match', () => {
+    const s = scaleFrom(Array.from({ length: 1001 }, (_, i) => i / 1000));
+    expect(s).toEqual({ p50: 0.5, p90: expect.closeTo(0.9, 9), p99: expect.closeTo(0.99, 9), p995: expect.closeTo(0.995, 9), p999: expect.closeTo(0.999, 9), max: 1 });
+    expect(relativeSimilarity(0.5, s)).toBe(0);
+    expect(relativeSimilarity(0.2, s)).toBe(0);
+    expect(relativeSimilarity(1, s)).toBe(1);
+    expect(relativeSimilarity(0.75, s)).toBeCloseTo(0.5, 9);
   });
 
   it('drops the mood weight with no mood and no text', () => {
@@ -137,19 +142,20 @@ describe('taste pick', () => {
   const picks = [1, 2, 3, 4, 5].map((id) => scored(id, 10 + id, 0.9 - id / 100));
   const close = scored(6, 0, 0.5);
   const ids = (xs: readonly Scored[]) => xs.map((s) => s.candidate.id);
+  const near = (c: Candidate, l: Candidate) => cosine(c.embedding, l.embedding) >= 0.62;
 
   it('swaps the last pick for the best film close to a liked one when no pick is', () => {
-    expect(ids(keepTastePick(picks, [...picks, close], liked, DEFAULT_WEIGHTS, 0.62))).toEqual(['Q1', 'Q2', 'Q3', 'Q4', 'Q6']);
+    expect(ids(keepTastePick(picks, [...picks, close], liked, DEFAULT_WEIGHTS, near))).toEqual(['Q1', 'Q2', 'Q3', 'Q4', 'Q6']);
   });
 
   it('leaves the picks alone with too few liked films, a taste pick already in, or no film that keeps the caps', () => {
     expect(TASTE_PICK_MIN_LIKED).toBe(3);
-    expect(ids(keepTastePick(picks, [...picks, close], liked.slice(0, 2), DEFAULT_WEIGHTS, 0.62))).toEqual(ids(picks));
+    expect(ids(keepTastePick(picks, [...picks, close], liked.slice(0, 2), DEFAULT_WEIGHTS, near))).toEqual(ids(picks));
     const withTaste = [...picks.slice(0, 4), scored(7, 1, 0.8)];
-    expect(ids(keepTastePick(withTaste, [...withTaste, close], liked, DEFAULT_WEIGHTS, 0.62))).toEqual(ids(withTaste));
+    expect(ids(keepTastePick(withTaste, [...withTaste, close], liked, DEFAULT_WEIGHTS, near))).toEqual(ids(withTaste));
     const sameGenre = picks.map((p, i) => (i < 2 ? scored(i + 1, 11 + i, p.score, 'drama') : p));
     const capped = scored(6, 0, 0.5, 'drama');
-    expect(ids(keepTastePick(sameGenre, [...sameGenre, capped], liked, DEFAULT_WEIGHTS, 0.62))).toEqual(ids(sameGenre));
+    expect(ids(keepTastePick(sameGenre, [...sameGenre, capped], liked, DEFAULT_WEIGHTS, near))).toEqual(ids(sameGenre));
   });
 });
 
@@ -191,15 +197,14 @@ describe('scoring', () => {
     expect(s.components.mood).toBeCloseTo(0.5 * match + 0.5 * c.mood!.fits.cozy!, 6);
   });
 
-  it('scores a "like X" request as half axis match, half similarity to the seed', () => {
+  it('scores a "like X" request mostly by similarity to the seed, a fifth by axis match', () => {
     const seed = fixtureCandidates.find((x) => x.id === byTitle('Arrival'))!;
     const c = fixtureCandidates.find((x) => x.id === byTitle('Memento'))!;
     const req = input({ seed: { filmId: seed.id, modifiers: [] } });
-    const s = scoreCandidate(c, scoringContext(req, DEFAULT_WEIGHTS, seed));
+    const scale = catalogScale(fixtureCandidates, seed.embedding, true);
+    const s = scoreCandidate(c, scoringContext(req, DEFAULT_WEIGHTS, seed, { seed: scale }));
     const match = axisMatch(c.mood!.axes, requestTarget(req, seed)!);
-    let dot = 0;
-    for (let i = 0; i < c.embedding.length; i++) dot += c.embedding[i]! * seed.embedding[i]!;
-    expect(s.components.mood).toBeCloseTo(0.5 * match + 0.5 * tasteSimilarity(dot), 6);
+    expect(s.components.mood).toBeCloseTo(0.2 * match + 0.8 * relativeSimilarity(cosine(c.embedding, seed.embedding), scale), 6);
   });
 
   it('gives every film a mood fit for every mood, so near misses still rank', () => {
@@ -224,13 +229,13 @@ describe('scoring', () => {
     const f = buildFilters(req);
     for (const c of fixtureCandidates) expect(passesFilters(c, f)).toBe(c.genres.includes('science_fiction'));
     const c = fixtureCandidates.find((x) => x.id === byTitle('Memento'))!;
-    let dot = 0;
-    for (let i = 0; i < c.embedding.length; i++) dot += c.embedding[i]! * v[i]!;
+    const scales = { query: catalogScale(fixtureCandidates, v) };
+    const text = relativeSimilarity(cosine(c.embedding, v), scales.query);
     const moodOnly = scoreCandidate(c, scoringContext(input({ moodId: 'mind_bending' }), DEFAULT_WEIGHTS)).components.mood;
-    const topical = scoreCandidate(c, scoringContext(req, DEFAULT_WEIGHTS)).components.mood;
-    expect(topical).toBeCloseTo((1 - TOPIC_SHARE) * moodOnly + TOPIC_SHARE * textSimilarity(dot), 6);
+    const topical = scoreCandidate(c, scoringContext(req, DEFAULT_WEIGHTS, null, scales)).components.mood;
+    expect(topical).toBeCloseTo((1 - TOPIC_SHARE) * moodOnly + TOPIC_SHARE * text, 6);
     // With no mood and no axes, the topical term is the whole mood component.
-    expect(scoreCandidate(c, scoringContext(input({ queryVector: v, genres: ['thriller'] }), DEFAULT_WEIGHTS)).components.mood).toBeCloseTo(textSimilarity(dot), 6);
+    expect(scoreCandidate(c, scoringContext(input({ queryVector: v, genres: ['thriller'] }), DEFAULT_WEIGHTS, null, scales)).components.mood).toBeCloseTo(text, 6);
   });
 
   it('scores free text by cosine and taste by cosine to the profile', () => {
@@ -239,5 +244,74 @@ describe('scoring', () => {
     const s = scoreCandidate(c, scoringContext(input({ queryVector: v }, { taste: v, ratedCount: 10 }), DEFAULT_WEIGHTS));
     expect(s.components.mood).toBeCloseTo(1, 5);
     expect(s.components.taste).toBeCloseTo(1, 5);
+  });
+});
+
+describe('request first', () => {
+  const shining = byTitle('The Shining');
+  const sweet = ['Paddington 2', 'My Neighbor Totoro', 'Amélie'].map(byTitle).filter(Boolean);
+  const taste = (() => {
+    const v = new Float32Array(fixtureVector(shining).length);
+    for (const id of sweet) fixtureVector(id).forEach((x, i) => (v[i]! += x));
+    return v;
+  })();
+  const profile = { taste, ratedCount: 30, likedIds: new Set(sweet) };
+
+  it('lets content lead and taste only break ties when the text names a topic or the request has a seed', () => {
+    expect(requestFocus({ company: 'solo', queryVector: taste, genres: ['horror'] })).toBe('content');
+    expect(requestFocus({ company: 'solo', seed: { filmId: shining, modifiers: [] } })).toBe('content');
+    expect(requestFocus({ company: 'solo', queryVector: taste })).toBe('content');
+    expect(requestFocus({ company: 'solo', queryVector: taste, moodId: 'cozy' })).toBe('mood');
+    expect(requestFocus({ company: 'solo', queryVector: taste, axisTarget: { tone: 1 } })).toBe('mood');
+    expect(requestFocus({ company: 'solo', moodId: 'cozy' })).toBe('mood');
+    const w = scoringContext(input({ queryVector: fixtureVector(shining), genres: ['horror'] }, profile), DEFAULT_WEIGHTS).weights;
+    expect(w.mood).toBeGreaterThan(10 * w.taste);
+    expect(sum(w)).toBeCloseTo(1, 9);
+  });
+
+  it('keeps the picks of a topic request when a profile pulls elsewhere', () => {
+    const ask = (p = {}) => rank(fixtureCandidates, input({ queryVector: fixtureVector(shining), genres: ['horror', 'thriller'], k: 3 }, p)).items.map((i) => i.filmId);
+    expect(ask(profile)).toEqual(ask());
+  });
+
+  it('keeps a seed request inside the seed neighbourhood and widens it only when too few films are left', () => {
+    const seed = fixtureCandidates.find((c) => c.id === shining)!;
+    const others = fixtureCandidates.filter((c) => c.id !== shining);
+    const scale = catalogScale(fixtureCandidates, seed.embedding, true);
+    const [p99, p90, all] = seedNeighbourhoods(others, seed, scale);
+    for (const c of p99!) expect(cosine(c.embedding, seed.embedding)).toBeGreaterThanOrEqual(scale.p99);
+    for (const c of p90!) expect(cosine(c.embedding, seed.embedding)).toBeGreaterThanOrEqual(scale.p90);
+    expect(p99!.length).toBeLessThanOrEqual(p90!.length);
+    expect(all).toHaveLength(others.length);
+    const picks = rank(fixtureCandidates, input({ seed: { filmId: shining, modifiers: [] }, k: 3 }), DEFAULT_WEIGHTS, { seed }).items;
+    expect(picks).toHaveLength(3);
+    for (const it of picks) expect(cosine(fixtureCandidates.find((c) => c.id === it.filmId)!.embedding, seed.embedding)).toBeGreaterThanOrEqual(scale.p90);
+  });
+});
+
+describe('reasons', () => {
+  const liked = ['Arrival', 'Primer', 'Paddington 2'].map(byTitle);
+  const films = liked.map((id) => fixtureCandidates.find((c) => c.id === id)!);
+  const scales = { liked: new Map(films.map((f) => [f.id, catalogScale(fixtureCandidates, f.embedding, true)])) };
+
+  it('names at most one liked film, and only a pick among its closest films', () => {
+    for (const c of fixtureCandidates) {
+      const id = closestLiked(c, films, scales);
+      if (id == null) continue;
+      expect(liked).toContain(id);
+      expect(cosine(c.embedding, films.find((f) => f.id === id)!.embedding)).toBeGreaterThanOrEqual(scales.liked.get(id)!.p995);
+    }
+    const far = fixtureCandidates.filter((c) => !liked.includes(c.id)).sort((a, b) => cosine(a.embedding, films[0]!.embedding) - cosine(b.embedding, films[0]!.embedding))[0]!;
+    expect(closestLiked(far, films.slice(0, 1), scales)).toBeNull();
+  });
+
+  it('claims "close to what you described" only for picks near the text', () => {
+    const v = fixtureVector(byTitle('Arrival'));
+    const r = rank(fixtureCandidates, input({ queryVector: v, k: 10 }));
+    const query = catalogScale(fixtureCandidates, v);
+    for (const it of r.items) {
+      const c = fixtureCandidates.find((x) => x.id === it.filmId)!;
+      expect(it.reasons.some((f) => f.kind === 'matches_request')).toBe(cosine(c.embedding, v) >= query.p99);
+    }
   });
 });

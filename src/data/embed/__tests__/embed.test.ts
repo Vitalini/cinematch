@@ -5,7 +5,7 @@ import { decodeVector, fixtureText, readFixture, readFixtureEmbeddings } from '.
 import { film, filmEmbedding, filmText } from '../../../db/schema.ts';
 import { textHash } from '../../wikipedia/text.ts';
 import { embedFilms, embedReport } from '../embed.ts';
-import { EMBEDDING_DIM, getEmbedder, modelCached, type Embedder } from '../model.ts';
+import { EMBEDDING_DIM, fitTokens, getEmbedder, MAX_TOKENS, modelCached, type Embedder } from '../model.ts';
 
 /** A deterministic stand-in: a unit vector derived from the text length. Counts its calls. */
 function stubEmbedder(): Embedder & { texts: string[] } {
@@ -70,5 +70,22 @@ describe.skipIf(!modelCached())('local model', () => {
       expect(fixture.films[f.id]!.text_hash).toBe(textHash(fixtureText(f)));
       expect(Math.max(...Array.from(stored, (v, j) => Math.abs(v - fresh[i]![j]!)))).toBeLessThan(1e-5);
     });
+  });
+});
+
+describe('fitTokens', () => {
+  // One token per word, wrapped in [CLS] (0) and [SEP] (1), as the BGE tokenizer does.
+  const vocab: string[] = [];
+  const encode = (t: string) => [0, ...t.split(' ').filter(Boolean).map((w) => (vocab.includes(w) ? vocab.indexOf(w) : vocab.push(w) - 1) + 2), 1];
+  const decode = (ids: number[]) => ids.map((i) => vocab[i - 2]).join(' ');
+
+  it('keeps a text that fits and cuts a longer one to the token limit with room for [SEP]', () => {
+    const short = 'a short plot';
+    expect(fitTokens(short, encode, decode)).toBe(short);
+    const long = Array.from({ length: 700 }, (_, i) => `w${i}`).join(' ');
+    const cut = fitTokens(long, encode, decode);
+    expect(encode(cut)).toHaveLength(MAX_TOKENS);
+    expect(encode(cut).at(-1)).toBe(1);
+    expect(long.startsWith(cut)).toBe(true);
   });
 });

@@ -55,21 +55,37 @@ export function leadExcerpt(lead: string, n = 2): string {
 
 const sentence = (s: string) => (/[.!?]$/.test(s) ? s : `${s}.`);
 
+/** Words of the plot section kept in the model text; with the fact line it stays under 512 tokens. */
+export const PLOT_WORDS = 250;
+
+/** The first `n` words of a text, ending at the last full sentence when one ends after half of them. */
+export function cutWords(text: string, n: number): string {
+  const ws = text.replace(/\s+/g, ' ').trim().split(' ');
+  if (ws.length <= n) return ws.join(' ');
+  const cut = ws.slice(0, n).join(' ');
+  const end = Math.max(cut.lastIndexOf('. '), cut.lastIndexOf('! '), cut.lastIndexOf('? '));
+  return end > cut.length / 2 ? cut.slice(0, end + 1) : cut;
+}
+
 /**
  * The model input: `{title} ({year}). {description}. Genres: {genres}. Directed by
- * {directors}. {lead}`. Empty parts are left out. The tokenizer truncates it to 512 tokens.
+ * {directors}.`, then what the film is about: the first `PLOT_WORDS` words of the article's
+ * plot section, or the lead when the article has no plot section. The lead describes
+ * production, cast and awards more than the story, so films with the same kind of acclaim
+ * looked alike. Empty parts are left out.
  */
-export function modelText(facts: TextFacts, lead: string | null): string {
+export function modelText(facts: TextFacts, lead: string | null, plot: string | null = null): string {
   const parts = [sentence(facts.year != null ? `${facts.title} (${facts.year})` : facts.title)];
   if (facts.description) parts.push(sentence(facts.description.charAt(0).toUpperCase() + facts.description.slice(1)));
   if (facts.genres.length > 0) parts.push(`Genres: ${facts.genres.join(', ')}.`);
   if (facts.directors.length > 0) parts.push(`Directed by ${facts.directors.join(', ')}.`);
-  if (lead) parts.push(lead);
+  const about = plot ? cutWords(cleanLead(plot), PLOT_WORDS) : lead;
+  if (about) parts.push(about);
   return parts.join(' ');
 }
 
-export function textQualityOf(facts: TextFacts, lead: string | null): TextQuality {
-  if (lead && wordCount(lead) >= FULL_LEAD_WORDS) return 'full';
+export function textQualityOf(facts: TextFacts, lead: string | null, plot: string | null = null): TextQuality {
+  if ((plot && wordCount(plot) >= FULL_LEAD_WORDS) || (lead && wordCount(lead) >= FULL_LEAD_WORDS)) return 'full';
   return lead || facts.description || facts.genres.length > 0 || facts.directors.length > 0 ? 'thin' : 'none';
 }
 
@@ -78,10 +94,15 @@ export interface TextResult {
   full: number;
   thin: number;
   none: number;
+  /** Films whose model text holds the plot section. */
+  withPlot: number;
   seconds: number;
 }
 
-/** Fetches the English lead of every film and stores its model text and display excerpt. */
+/**
+ * Fetches the English lead of every film and stores its model text and display excerpt. Plot
+ * sections come from the cache the `plot` step fills; a film without one keeps its lead.
+ */
 export async function buildText(
   db: Db,
   client: WikipediaClient,
@@ -109,10 +130,16 @@ export async function buildText(
   const personNames = new Map((await db.select().from(person)).map((p) => [p.id, p.name]));
 
   const counts = { full: 0, thin: 0, none: 0 };
+  let withPlot = 0;
   for (let i = 0; i < films.length; i += TITLES_PER_REQUEST) {
     const batch = films.slice(i, i + TITLES_PER_REQUEST);
     const titled = batch.filter((f) => f.enwikiTitle);
     const leads = new Map((await (titled.length ? client.leads(titled.map((f) => f.enwikiTitle!)) : [])).map((l) => [l.title, l]));
+    const plots = new Map<string, string>();
+    for (const f of titled) {
+      const p = await client.plot(f.enwikiTitle!, { cacheOnly: true });
+      if (p?.plot) plots.set(f.id, p.plot);
+    }
     const rows = batch.map((f) => {
       const facts: TextFacts = {
         title: f.title,
@@ -123,9 +150,11 @@ export async function buildText(
       };
       const l = f.enwikiTitle ? leads.get(f.enwikiTitle) : undefined;
       const lead = l?.extract ? cleanLead(l.extract) || null : null;
-      const text = modelText(facts, lead);
-      const quality = textQualityOf(facts, lead);
+      const plot = plots.get(f.id) ?? null;
+      const text = modelText(facts, lead, plot);
+      const quality = textQualityOf(facts, lead, plot);
       counts[quality]++;
+      if (plot) withPlot++;
       return {
         filmId: f.id,
         textEn: text,
@@ -154,10 +183,10 @@ export async function buildText(
   const seconds = (Date.now() - started) / 1000;
   const fullPct = films.length ? Math.round((1000 * counts.full) / films.length) / 10 : 0;
   await writeStep(db, STEP, 'done', {
-    counts: { films: films.length, ...counts, full_pct: fullPct, requests: client.stats.requests, cached: client.stats.cacheHits, seconds: Math.round(seconds) },
+    counts: { films: films.length, ...counts, with_plot: withPlot, full_pct: fullPct, requests: client.stats.requests, cached: client.stats.cacheHits, seconds: Math.round(seconds) },
   });
-  log(`text: ${films.length} films, ${counts.full} full (${fullPct}%), ${counts.thin} thin, ${counts.none} none in ${fmt(seconds)}`);
-  return { films: films.length, ...counts, seconds };
+  log(`text: ${films.length} films, ${counts.full} full (${fullPct}%), ${counts.thin} thin, ${counts.none} none, ${withPlot} with a plot section in ${fmt(seconds)}`);
+  return { films: films.length, ...counts, withPlot, seconds };
 }
 
 /** `full >= 85%` check over the stored texts. */

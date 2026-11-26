@@ -85,8 +85,9 @@ Haiku tags unless `--overwrite-haiku` is passed.
 |---|---|
 | `model:fetch` | downloads the embedding model (`Xenova/bge-base-en-v1.5`, q8, about 110 MB) into `.cache/models/` once |
 | `ingest` | films, people and genres from the Wikidata Query Service |
-| `text` | English Wikipedia lead of every film (TextExtracts, 20 titles per request) and the model text |
-| `embed` | one 768-dimension unit vector per film text, computed locally |
+| `plot` | the plot section of every film's English Wikipedia article, one page per request; about 45 minutes for the full catalog on the first run, resumable, cached afterwards (`npm run plot:fetch -- --budget-min 60` stops after an hour) |
+| `text` | English Wikipedia lead of every film (TextExtracts, 20 titles per request) and the model text: title, year, description, genres and directors, then the first 250 words of the plot section, or the lead when the article has none |
+| `embed` | one 768-dimension unit vector per film text, computed locally; a text over 512 tokens is cut to fit before it reaches the model |
 | `axes` | zero-shot mood axes (tone, pace, intensity, complexity), mood fits and the family flag |
 | `derive` | quality and popularity percentiles and one centroid per mood |
 
@@ -99,7 +100,7 @@ npm run embed:report                    # every film text has a current vector
 npm run axes:report -- "Die Hard"       # horror is darker than family; axis values of named films
 ```
 
-Responses are cached in `data/cache/wikidata/` and `data/cache/wikipedia/`; delete a folder to
+Responses are cached in `data/cache/wikidata/`, `data/cache/wikipedia/` and `data/cache/wikipedia-plot/`; delete a folder to
 fetch fresh data. Requests are serial and carry a User-Agent that names this repository. Wikipedia
 requests send `maxlag=5` and wait when the servers lag. Both clients honour `Retry-After` and stop
 after three rate-limit responses in a row.
@@ -188,6 +189,7 @@ the migrations itself when it opens the database.
 
 ```bash
 npm run eval:golden                  # Precision@5 of the engine and both baselines on the golden set
+npm run eval:golden -- --set relevance  # the same on the relevance set
 npm run golden:label -- --auto-pool  # unlabelled pooled picks, systems hidden -> data/golden/pool.jsonl
 npm run golden:label -- --apply <f>  # merges {query_id, film_id, label} lines into the labels
 npm run eval:tune                    # one grid pass over the weights; report in eval/reports/
@@ -196,7 +198,9 @@ npm run gate:full                    # the quiet gate, the evaluation gate and t
 ```
 
 The golden set (`eval/golden/`) holds 48 queries and provisional fit/miss labels keyed by Wikidata
-QID. Precision@5 counts an unlabelled pick as a miss, and a run fails with "label more" when fewer
+QID. The relevance set (`eval/golden/relevance-*.jsonl`) holds 20 more: topic, mood and seed requests
+asked with a profile of six loved and three disliked films, whose fit labels were written before the
+engine's picks were seen; the evaluation gate reports its Precision@5 without blocking on it. Precision@5 counts an unlabelled pick as a miss, and a run fails with "label more" when fewer
 than 90% of any system's top 5 carry a label. The evaluation gate blocks when the engine does not
 beat both the most-popular and the genre-only baseline; the 0.6 Precision@5 target is reported only.
 The MovieLens check downloads `ml-latest-small` into `data/movielens/` (GroupLens; for research use,

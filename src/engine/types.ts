@@ -1,3 +1,4 @@
+import type { Scales, SimilarityScale } from './scale.ts';
 import type { Weights } from './weights.ts';
 
 export type MoodId =
@@ -152,10 +153,17 @@ export interface CandidateSource {
   /** Films by id, unfiltered (seed and liked films). Unknown ids are skipped. */
   films(ids: readonly string[]): Promise<Candidate[]>;
   moodCentroid(moodId: MoodId): Promise<Float32Array | null>;
+  /**
+   * The catalog scale of each reference: cosines of every embedded film at the scale quantiles.
+   * A film reference (`film: true`) leaves itself out.
+   */
+  similarityScales(refs: ReadonlyArray<{ vector: Float32Array; film: boolean }>): Promise<SimilarityScale[]>;
 }
 
 /** Films the engine needs next to the candidates: the seed and the liked films. */
 export interface RankContext {
   seed?: Candidate | null;
   liked?: readonly Candidate[];
+  /** Catalog scales of the request's reference vectors; missing ones are taken from the candidates. */
+  scales?: Scales;
 }

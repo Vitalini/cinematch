@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { QUERY_PREFIX } from '../data/embed/model.ts';
 import { MOOD_GENRES, MOOD_IDS, MOODS } from '../engine/moods.ts';
 import type { SeedModifier } from '../engine/types.ts';
-import { hasContent, TEXT_GENRE_BUCKETS, textAxes, type ParseDeps, type ParsedText } from '../server/parse-text.ts';
+import { hasContent, TEXT_GENRE_BUCKETS, wordAxes, type ParseDeps, type ParsedText } from '../server/parse-text.ts';
 import type { Llm } from './client.ts';
 
 const MODIFIERS = ['lighter', 'darker', 'shorter', 'faster', 'newer'] as const satisfies readonly SeedModifier[];
@@ -79,11 +79,8 @@ export async function llmParseText(text: string, llm: Llm, deps: ParseDeps): Pro
   out.queryVector = queryVector!;
   const genres = (q.genres ?? []).filter((g) => g !== 'documentary');
   if (genres.length) out.genres = genres;
-  if (q.moodId && (genres.length === 0 || MOOD_GENRES[q.moodId].some((g) => genres.includes(g)))) {
-    out.moodId = q.moodId;
-  } else {
-    const axisTarget = await textAxes(rest, deps.embedder);
-    if (axisTarget) out.axisTarget = axisTarget;
-  }
+  if (q.moodId && (genres.length === 0 || MOOD_GENRES[q.moodId].some((g) => genres.includes(g)))) out.moodId = q.moodId;
+  const axisTarget = wordAxes(rest);
+  if (axisTarget) out.axisTarget = axisTarget;
   return { request: out, rest };
 }

@@ -1,10 +1,11 @@
 import { createHash } from 'node:crypto';
 import { buildFilters, compareQids, passesFilters } from './filters.ts';
 import { keepTastePick, selectDiverse } from './mmr.ts';
-import { reasonFacts, SIMILAR_TO_LIKED_MIN } from './reasons.ts';
-import { requestTarget, scoreCandidate, scoringContext } from './score.ts';
-import type { Candidate, CandidateSource, RankContext, RecommendInput, RecommendResult } from './types.ts';
-import { normalize } from './vector.ts';
+import { closeToLiked, reasonFacts } from './reasons.ts';
+import { catalogScale, type Scales, type SimilarityScale } from './scale.ts';
+import { requestFocus, requestTarget, scoreCandidate, scoringContext, type Scored } from './score.ts';
+import type { Candidate, CandidateQuery, CandidateSource, RankContext, RecommendInput, RecommendResult } from './types.ts';
+import { dot, normalize } from './vector.ts';
 import { DEFAULT_WEIGHTS, ENGINE_VERSION, tasteAlpha, type Weights } from './weights.ts';
 
 export const DEFAULT_K = 5;
@@ -37,15 +38,24 @@ export function inputHash(input: RecommendInput): string {
  */
 export function rank(candidates: readonly Candidate[], input: RecommendInput, weights: Weights = DEFAULT_WEIGHTS, refs: RankContext = {}): RecommendResult {
   const filters = buildFilters(input, refs.seed);
-  const ctx = scoringContext(input, weights, refs.seed);
   const unique = new Map<string, Candidate>();
   for (const c of [...candidates].sort((a, b) => compareQids(a.id, b.id))) if (!unique.has(c.id)) unique.set(c.id, c);
-  const scored = [...unique.values()].filter((c) => passesFilters(c, filters)).map((c) => scoreCandidate(c, ctx));
-  const k = Math.max(0, Math.floor(input.request.k ?? DEFAULT_K));
   const liked = (refs.liked ?? []).filter((l) => input.profile.likedIds.has(l.id));
-  const picked = keepTastePick(selectDiverse(scored, k, weights), scored, liked, weights, SIMILAR_TO_LIKED_MIN);
+  const scales = completeScales(input, { ...refs, liked }, [...unique.values()]);
+  const ctx = scoringContext(input, weights, refs.seed, scales);
+  const k = Math.max(0, Math.floor(input.request.k ?? DEFAULT_K));
+  const eligible = [...unique.values()].filter((c) => passesFilters(c, filters));
+  let scored: Scored[] = [];
+  let diverse: Scored[] = [];
+  for (const films of refs.seed && scales.seed ? seedNeighbourhoods(eligible, refs.seed, scales.seed) : [eligible]) {
+    scored = films.map((c) => scoreCandidate(c, ctx));
+    diverse = selectDiverse(scored, k, weights);
+    if (diverse.length >= k) break;
+  }
+  // A request with content keeps its picks on the content; only a bare mood keeps a taste pick.
+  const picked = ctx.focus === 'mood' ? keepTastePick(diverse, scored, liked, weights, (c, l) => closeToLiked(c, l, scales)) : diverse;
   return {
-    items: picked.map((s) => ({ filmId: s.candidate.id, score: s.score, components: s.components, reasons: reasonFacts(s, input, ctx, filters, refs) })),
+    items: picked.map((s) => ({ filmId: s.candidate.id, score: s.score, components: s.components, reasons: reasonFacts(s, input, ctx, filters, { ...refs, liked, scales }) })),
     engineVersion: ENGINE_VERSION,
     weights,
     catalogVersion: input.catalogVersion,
@@ -54,7 +64,52 @@ export function rank(candidates: readonly Candidate[], input: RecommendInput, we
 }
 
 /**
- * The retrieval vector: the seed's embedding when there is a seed, else
+ * Catalog quantiles of the seed's scale that bound its neighbourhood, the narrowest first. A
+ * modifier (lighter, darker, shorter, faster, newer) filters inside the seed's closest films
+ * instead of replacing them with any film that passes the bound; the engine widens the bound
+ * only when the narrower one leaves fewer than k picks.
+ */
+export const SEED_NEIGHBOURHOOD = ['p99', 'p90'] as const;
+
+/** The seed's neighbourhoods within `films`, the narrowest first and ending with all of them. */
+export function seedNeighbourhoods(films: readonly Candidate[], seed: Candidate, scale: SimilarityScale): Candidate[][] {
+  return [...SEED_NEIGHBOURHOOD.map((q) => films.filter((c) => dot(c.embedding, seed.embedding) >= scale[q])), [...films]];
+}
+
+/** The scales `refs` carries, with any missing one measured over `films` (the candidates). */
+function completeScales(input: RecommendInput, refs: RankContext & { liked: readonly Candidate[] }, films: readonly Candidate[]): Scales {
+  const s = refs.scales ?? {};
+  const { taste } = input.profile;
+  const { queryVector } = input.request;
+  return {
+    taste: s.taste ?? (taste ? catalogScale(films, taste) : undefined),
+    query: s.query ?? (queryVector ? catalogScale(films, queryVector) : undefined),
+    seed: s.seed ?? (refs.seed ? catalogScale(films, refs.seed.embedding, true) : undefined),
+    liked: new Map(refs.liked.map((l) => [l.id, s.liked?.get(l.id) ?? catalogScale(films, l.embedding, true)])),
+  };
+}
+
+/** Fetches the catalog scale of every reference vector of a request in one call. */
+export async function fetchScales(source: CandidateSource, input: RecommendInput, seed: Candidate | null, liked: readonly Candidate[]): Promise<Scales> {
+  const { taste } = input.profile;
+  const { queryVector } = input.request;
+  const refs: Array<{ key: string; vector: Float32Array; film: boolean }> = [];
+  if (taste) refs.push({ key: 'taste', vector: taste, film: false });
+  if (queryVector) refs.push({ key: 'query', vector: queryVector, film: false });
+  if (seed) refs.push({ key: 'seed', vector: seed.embedding, film: true });
+  for (const l of liked) refs.push({ key: `liked:${l.id}`, vector: l.embedding, film: true });
+  const got = new Map((await source.similarityScales(refs)).map((s, i) => [refs[i]!.key, s]));
+  return {
+    taste: got.get('taste'),
+    query: got.get('query'),
+    seed: got.get('seed'),
+    liked: new Map(liked.map((l) => [l.id, got.get(`liked:${l.id}`)!])),
+  };
+}
+
+/**
+ * The retrieval vector: the seed's embedding when there is a seed, the free-text vector when the
+ * text has content (a profile never pulls a topic's candidates away), else
  * `normalize(alpha * taste + (1 - alpha) * intent)` with the free-text vector or the mood
  * centroid as the intent. With no intent it is the taste vector alone, or null.
  */
@@ -63,9 +118,25 @@ export function retrievalVector(input: RecommendInput, weights: Weights, seed: C
   const { taste, ratedCount } = input.profile;
   const intent = input.request.queryVector ?? centroid;
   if (!intent) return taste ? normalize(taste) : null;
-  if (!taste) return normalize(intent);
+  if (!taste || requestFocus(input.request) === 'content') return normalize(intent);
   const alpha = tasteAlpha(weights, ratedCount, true);
   return normalize(intent.map((v, i) => alpha * taste[i]! + (1 - alpha) * v));
+}
+
+/**
+ * What the engine asks the candidate source for: the nearest films to the retrieval vector and,
+ * except for a seed (whose neighbourhood is the nearest half), the best axis matches.
+ */
+export async function candidateQuery(input: RecommendInput, weights: Weights, seed: Candidate | null, source: CandidateSource): Promise<CandidateQuery> {
+  const { request } = input;
+  const centroid = request.moodId && !request.queryVector && !request.seed ? await source.moodCentroid(request.moodId) : null;
+  return {
+    vector: retrievalVector(input, weights, seed, centroid),
+    target: request.seed ? null : requestTarget(input, seed),
+    moodId: request.moodId ?? null,
+    filters: buildFilters(input, seed),
+    limit: weights.candidatesPerHalf,
+  };
 }
 
 /** Fetches candidates from `source` and ranks them. */
@@ -74,14 +145,8 @@ export async function recommend(input: RecommendInput, deps: { source: Candidate
   const weights = deps.weights ?? DEFAULT_WEIGHTS;
   const { request, profile } = input;
   const [seed] = request.seed ? await source.films([request.seed.filmId]) : [];
-  const centroid = request.moodId && !request.queryVector && !request.seed ? await source.moodCentroid(request.moodId) : null;
   const liked = profile.likedIds.size > 0 ? await source.films([...profile.likedIds].sort(compareQids)) : [];
-  const candidates = await source.candidates({
-    vector: retrievalVector(input, weights, seed ?? null, centroid),
-    target: requestTarget(input, seed),
-    moodId: request.moodId ?? null,
-    filters: buildFilters(input, seed),
-    limit: weights.candidatesPerHalf,
-  });
-  return rank(candidates, input, weights, { seed: seed ?? null, liked });
+  const candidates = await source.candidates(await candidateQuery(input, weights, seed ?? null, source));
+  const likedFilms = liked.filter((l) => profile.likedIds.has(l.id));
+  return rank(candidates, input, weights, { seed: seed ?? null, liked: likedFilms, scales: await fetchScales(source, input, seed ?? null, likedFilms) });
 }

@@ -1,12 +1,37 @@
 import { compareQids } from './filters.ts';
+import type { Scales, SimilarityScale } from './scale.ts';
 import { axisMatch, type Scored, type ScoringContext } from './score.ts';
 import type { Candidate, Filters, RankContext, ReasonFact, RecommendInput } from './types.ts';
 import { dot } from './vector.ts';
 
-/** Cosine a pick needs with a liked film to name it: about the top 0.5% of film pairs in the catalog. */
-export const SIMILAR_TO_LIKED_MIN = 0.62;
-/** Liked films named per pick. */
-const MAX_LIKED = 2;
+/**
+ * True when `c` is among the closest films to the liked film `l`: its cosine reaches the liked
+ * film's own 99.5th catalog percentile (about its 60 nearest films in a 12,000-film catalog).
+ * A film that is merely close to the profile as a whole names no liked film.
+ */
+export function closeToLiked(c: Pick<Candidate, 'embedding'>, l: Candidate, scales: Scales): boolean {
+  const s = scales.liked?.get(l.id);
+  return s != null && dot(c.embedding, l.embedding) >= s.p995;
+}
+/** The liked film a pick is closest to, by how far it reaches into that film's own neighbourhood; null when none is close. */
+export function closestLiked(c: Candidate, liked: readonly Candidate[], scales: Scales): string | null {
+  let best: { id: string; margin: number } | null = null;
+  for (const l of liked) {
+    const s = scales.liked?.get(l.id);
+    const cos = dot(c.embedding, l.embedding);
+    if (l.id === c.id || !s || cos < s.p995) continue;
+    const margin = (cos - s.p995) / Math.max(s.max - s.p995, 1e-9);
+    if (!best || margin > best.margin || (margin === best.margin && compareQids(l.id, best.id) < 0)) best = { id: l.id, margin };
+  }
+  return best?.id ?? null;
+}
+
+/**
+ * A pick claims a request's text or seed only when it is among the reference's closest 1% of
+ * the catalog; the other picks fit through their genre, mood or axes and say so instead.
+ */
+export const CLOSE_QUANTILE = 'p99' as const;
+const isClose = (c: Candidate, v: Float32Array, s: SimilarityScale | undefined) => s != null && dot(c.embedding, v) >= s[CLOSE_QUANTILE];
 /** Axis match a pick needs to claim the requested mood. */
 export const MOOD_MATCH_MIN = 0.75;
 export const ACCLAIM_MIN_QUALITY_PCT = 0.8;
@@ -21,15 +46,11 @@ export function reasonFacts(s: Scored, input: RecommendInput, ctx: ScoringContex
   const { request, profile } = input;
   const out: ReasonFact[] = [];
 
-  const liked = (refs.liked ?? [])
-    .filter((l) => l.id !== c.id && profile.likedIds.has(l.id))
-    .map((l) => ({ id: l.id, sim: dot(c.embedding, l.embedding) }))
-    .filter((l) => l.sim >= SIMILAR_TO_LIKED_MIN)
-    .sort((a, b) => b.sim - a.sim || compareQids(a.id, b.id))
-    .slice(0, MAX_LIKED);
-  if (liked.length > 0) out.push({ kind: 'similar_to_liked', filmIds: liked.map((l) => l.id) });
+  const scales = refs.scales ?? {};
+  const liked = closestLiked(c, (refs.liked ?? []).filter((l) => profile.likedIds.has(l.id)), scales);
+  if (liked) out.push({ kind: 'similar_to_liked', filmIds: [liked] });
 
-  if (request.seed && refs.seed) out.push({ kind: 'similar_to_seed', filmId: request.seed.filmId });
+  if (request.seed && refs.seed && isClose(c, refs.seed.embedding, scales.seed)) out.push({ kind: 'similar_to_seed', filmId: request.seed.filmId });
 
   if (request.moodId && ctx.target && c.mood && axisMatch(c.mood.axes, ctx.target) >= MOOD_MATCH_MIN) {
     out.push({ kind: 'mood_match', moodId: request.moodId, axes: c.mood.axes });
@@ -38,7 +59,8 @@ export function reasonFacts(s: Scored, input: RecommendInput, ctx: ScoringContex
   if (request.queryVector && !request.moodId) {
     const similarity = round2(dot(c.embedding, request.queryVector));
     const fitsAxes = ctx.textVector && ctx.target && c.mood && axisMatch(c.mood.axes, ctx.target) >= MOOD_MATCH_MIN;
-    out.push(fitsAxes ? { kind: 'matches_request', similarity, axes: c.mood!.axes } : { kind: 'matches_request', similarity });
+    if (fitsAxes) out.push({ kind: 'matches_request', similarity, axes: c.mood!.axes });
+    else if (isClose(c, request.queryVector, scales.query)) out.push({ kind: 'matches_request', similarity });
   }
 
   const quality = c.qualityPct ?? 0;

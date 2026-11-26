@@ -1,7 +1,8 @@
 import { AXES, MOODS, normalisePoint } from './moods.ts';
+import { relativeSimilarity, type Scales, type SimilarityScale } from './scale.ts';
 import type { Axes, Candidate, Components, MoodId, RecommendInput, SeedModifier } from './types.ts';
 import { dot } from './vector.ts';
-import { effectiveWeights, tasteAlpha, type Weights } from './weights.ts';
+import { effectiveWeights, tasteAlpha, type Focus, type Weights } from './weights.ts';
 
 /** Axis shift per seed modifier, on top of the hard bounds in `seedAxisBounds`. `shorter` and `newer` change only the filters. */
 const MODIFIER_SHIFT: Record<SeedModifier, Partial<Axes>> = {
@@ -13,12 +14,6 @@ const MODIFIER_SHIFT: Record<SeedModifier, Partial<Axes>> = {
 };
 
 const clamp01 = (x: number) => Math.min(1, Math.max(0, x));
-/**
- * Film-to-taste cosines sit between about 0.45 (1st percentile) and 0.8 in this embedding space,
- * so `(cos + 1) / 2` barely moved. The taste component rescales the cosine from this floor to 1.
- */
-export const TASTE_COS_FLOOR = 0.45;
-export const tasteSimilarity = (cos: number) => clamp01((cos - TASTE_COS_FLOOR) / (1 - TASTE_COS_FLOOR));
 /** Scores and components are compared at this precision so float noise never reorders films. */
 export const round6 = (x: number) => Math.round(x * 1e6) / 1e6;
 
@@ -37,18 +32,11 @@ export function axisMatch(a: Axes, b: Partial<Axes>): number {
   return keys.length ? 1 - keys.reduce((s, k) => s + Math.abs(a[k] - b[k]!), 0) / keys.length : 0;
 }
 
-/**
- * Query-to-film cosines (query prefix against film text) sit between about 0.3 (1st percentile)
- * and 0.6 (best match). The topical term rescales the cosine over that span.
- */
-export const TEXT_COS_FLOOR = 0.35;
-export const TEXT_COS_CEIL = 0.6;
-export const textSimilarity = (cos: number) => clamp01((cos - TEXT_COS_FLOOR) / (TEXT_COS_CEIL - TEXT_COS_FLOOR));
 /** Share of the text similarity in the mood component when the text names a genre or topic. */
 export const TOPIC_SHARE = 0.5;
 
 /** Share of the axis match when free text maps onto the axes; the rest is the text similarity. */
-export const AXIS_TEXT_SHARE = 0.6;
+export const AXIS_TEXT_SHARE = 0.85;
 
 /**
  * Share of the axis match in the mood component of a named mood; the rest is the film's mood
@@ -59,9 +47,20 @@ export const MOOD_AXIS_SHARE = 0.5;
 
 /**
  * Share of the axis match for a "like X" request; the rest is the film's similarity to the seed.
- * Axes alone match a space horror to any dark, intense film, so the seed's content carries half.
+ * Similarity to the seed leads: axes alone match a space horror to any dark, intense film.
+ * Modifiers act through hard bounds and the seed's neighbourhood, not through this share.
  */
-export const SEED_AXIS_SHARE = 0.5;
+export const SEED_AXIS_SHARE = 0.2;
+
+/**
+ * `content` when the request names what it is about: a seed film, genre or topic words, or
+ * free text that maps onto no mood and no axis. Otherwise `mood`.
+ */
+export function requestFocus(request: RecommendInput['request']): Focus {
+  if (request.seed) return 'content';
+  if (!request.queryVector) return 'mood';
+  return request.genres?.length || (!request.moodId && !(request.axisTarget && targetAxes(request.axisTarget).length)) ? 'content' : 'mood';
+}
 
 /** Mood component against an axis target: axis match, mixed with the mood fit when a mood is named. */
 export function targetMatch(mood: NonNullable<Candidate['mood']>, target: Partial<Axes>, moodId: MoodId | null): number {
@@ -69,7 +68,7 @@ export function targetMatch(mood: NonNullable<Candidate['mood']>, target: Partia
   return moodId ? MOOD_AXIS_SHARE * match + (1 - MOOD_AXIS_SHARE) * (mood.fits[moodId] ?? 0) : match;
 }
 
-/** The axis target of a request: the seed's axes shifted by its modifiers, else the mood's target, else the text's axes. */
+/** The axis target of a request: the seed's axes shifted by its modifiers, else the mood's target with any axes the text names, else the text's axes. */
 export function requestTarget(input: RecommendInput, seed?: Candidate | null): Partial<Axes> | null {
   const { request } = input;
   if (request.seed && seed?.mood) {
@@ -77,8 +76,10 @@ export function requestTarget(input: RecommendInput, seed?: Candidate | null): P
     for (const m of request.seed.modifiers) for (const [k, d] of Object.entries(MODIFIER_SHIFT[m])) t[k as keyof Axes] = clamp01(t[k as keyof Axes] + d);
     return t;
   }
-  if (request.moodId) return moodTarget(request.moodId);
-  return request.axisTarget && targetAxes(request.axisTarget).length ? request.axisTarget : null;
+  const named = request.axisTarget && targetAxes(request.axisTarget).length ? request.axisTarget : null;
+  // Axes the text names override the mood's target on those axes ("a sad film that makes me think").
+  if (request.moodId) return { ...moodTarget(request.moodId), ...named };
+  return named;
 }
 
 /** Everything about a request that is the same for every candidate. */
@@ -94,18 +95,28 @@ export interface ScoringContext {
   topicVector: Float32Array | null;
   /** The seed's embedding for a "like X" request with an axis target. */
   seedVector: Float32Array | null;
+  focus: Focus;
   weights: Components;
   notThisIds: ReadonlySet<string>;
   notThisPenalty: number;
+  /** Catalog scales of the taste, query and seed vectors. */
+  scales: Scales;
+  /** The scale of `moodVector`. */
+  moodScale: SimilarityScale | undefined;
 }
 
-export function scoringContext(input: RecommendInput, weights: Weights, seed?: Candidate | null): ScoringContext {
+/** Without a scale a cosine maps linearly from -1 to 1 onto [0, 1]. */
+const UNSCALED: SimilarityScale = { p50: -1, p90: 0.8, p99: 0.98, p995: 0.99, p999: 1, max: 1 };
+const sim = (c: Candidate, v: Float32Array, s: SimilarityScale | undefined) => relativeSimilarity(dot(c.embedding, v), s ?? UNSCALED);
+
+export function scoringContext(input: RecommendInput, weights: Weights, seed?: Candidate | null, scales: Scales = {}): ScoringContext {
   const { request, profile } = input;
   const target = requestTarget(input, seed);
   const moodVector = target ? null : (request.queryVector ?? (request.seed ? (seed?.embedding ?? null) : null));
   const hasMood = target != null || moodVector != null;
   const topicVector = request.genres?.length && !request.seed ? (request.queryVector ?? null) : null;
   const textVector = target && !request.moodId && !request.seed && !topicVector ? (request.queryVector ?? null) : null;
+  const focus = requestFocus(request);
   return {
     taste: profile.taste,
     moodId: request.moodId ?? null,
@@ -114,26 +125,30 @@ export function scoringContext(input: RecommendInput, weights: Weights, seed?: C
     textVector,
     topicVector,
     seedVector: target && request.seed ? (seed?.embedding ?? null) : null,
-    weights: effectiveWeights(weights, tasteAlpha(weights, profile.ratedCount, profile.taste != null), hasMood, request.lesserKnown === true),
+    focus,
+    weights: effectiveWeights(weights, tasteAlpha(weights, profile.ratedCount, profile.taste != null), hasMood, request.lesserKnown === true, focus),
     notThisIds: profile.notThisIds,
     notThisPenalty: weights.notThisPenalty,
+    scales,
+    moodScale: request.queryVector ? scales.query : scales.seed,
   };
 }
 
 /** The four score components of a film, each in [0, 1]. */
 function components(c: Candidate, ctx: ScoringContext): Components {
-  const taste = ctx.taste ? tasteSimilarity(dot(c.embedding, ctx.taste)) : 0.5;
+  const { scales } = ctx;
+  const taste = ctx.taste ? sim(c, ctx.taste, scales.taste) : 0.5;
   let mood = 0.5;
-  const topic = ctx.topicVector ? textSimilarity(dot(c.embedding, ctx.topicVector)) : null;
+  const topic = ctx.topicVector ? sim(c, ctx.topicVector, scales.query) : null;
   if (ctx.target && c.mood) {
     mood = targetMatch(c.mood, ctx.target, ctx.moodId);
     if (topic != null) mood = (1 - TOPIC_SHARE) * mood + TOPIC_SHARE * topic;
-    if (ctx.textVector) mood = AXIS_TEXT_SHARE * mood + (1 - AXIS_TEXT_SHARE) * ((dot(c.embedding, ctx.textVector) + 1) / 2);
-    if (ctx.seedVector) mood = SEED_AXIS_SHARE * mood + (1 - SEED_AXIS_SHARE) * tasteSimilarity(dot(c.embedding, ctx.seedVector));
+    if (ctx.textVector) mood = AXIS_TEXT_SHARE * mood + (1 - AXIS_TEXT_SHARE) * sim(c, ctx.textVector, scales.query);
+    if (ctx.seedVector) mood = SEED_AXIS_SHARE * mood + (1 - SEED_AXIS_SHARE) * sim(c, ctx.seedVector, scales.seed);
   } else if (topic != null) {
     mood = topic;
   } else if (ctx.moodVector) {
-    mood = (dot(c.embedding, ctx.moodVector) + 1) / 2;
+    mood = sim(c, ctx.moodVector, ctx.moodScale);
   }
   return {
     taste: round6(taste),

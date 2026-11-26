@@ -102,7 +102,9 @@ test('similar to a film: title suggestions, five cards with reasons, and a modif
   await search.press('Enter');
   await expect(page.getByTestId('seed-chosen')).toContainText('Arrival');
   await expect(cards(page)).toHaveCount(5);
-  for (const card of await cards(page).all()) await expect(card).toContainText('Arrival');
+  // Only a pick among the seed's closest films names it; every card still says why it is there.
+  await expect(page.getByTestId('film-why').first()).toContainText('In the spirit of Arrival');
+  for (const why of await page.getByTestId('film-why').allTextContents()) expect(why.trim()).not.toBe('');
 
   await page.getByRole('button', { name: /^Shorter/ }).click();
   await expect(page.getByRole('list', { name: 'Understood' })).toContainText('shorter');
@@ -111,7 +113,8 @@ test('similar to a film: title suggestions, five cards with reasons, and a modif
     // Arrival runs 116 minutes; "shorter" keeps films at least 10 minutes shorter.
     expect(Number(meta.match(/(\d+) min/)![1])).toBeLessThanOrEqual(106);
   }
-  await expect(page.getByTestId('film-why').first()).toContainText('Like Arrival, but shorter');
+  // The 48-film fixture has no film close to Arrival under 106 minutes, so the true reason is the runtime.
+  await expect(page.getByTestId('film-why').first()).toContainText('inside your 106-minute limit');
 });
 
 test('reset deletes the profile after a confirmation on the page', async ({ page }) => {

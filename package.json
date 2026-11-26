@@ -30,6 +30,7 @@
     "catalog:reconcile": "tsx src/data/wikidata/reconcile.ts",
     "model:fetch": "tsx scripts/model-fetch.ts",
     "fixture:embed": "tsx scripts/fixture-embed.ts",
+    "plot:fetch": "tsx src/data/wikipedia/plot.ts",
     "text:report": "tsx src/data/wikipedia/text.ts",
     "embed:report": "tsx src/data/embed/embed.ts",
     "axes:report": "tsx src/data/axes/zero-shot.ts",

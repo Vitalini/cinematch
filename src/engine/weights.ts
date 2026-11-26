@@ -1,6 +1,6 @@
 import type { Components } from './types.ts';
 
-export const ENGINE_VERSION = 'engine-1';
+export const ENGINE_VERSION = 'engine-2';
 
 export interface Weights {
   /** Base component weights; they sum to 1. */
@@ -11,6 +11,13 @@ export interface Weights {
   popularity: number;
   /** Rewards lesser-known films (`1 - pop_pct`). A "lesser-known" request swaps it with `popularity`. */
   novelty: number;
+  /**
+   * Base weight of the request's content (topic text or seed similarity) when the request has
+   * one. It replaces `mood` for such requests; taste then gets only `contentTaste`.
+   */
+  content: number;
+  /** Taste weight, before the cold-start share, for a request with content: it breaks ties among films that fit. */
+  contentTaste: number;
   /** Subtracted from the score of a film marked "not this". */
   notThisPenalty: number;
   /** Ratings at which the taste vector reaches half its weight. */
@@ -32,6 +39,8 @@ export const DEFAULT_WEIGHTS: Weights = Object.freeze({
   quality: 0.15,
   popularity: 0.1,
   novelty: 0.05,
+  content: 0.6,
+  contentTaste: 0.05,
   notThisPenalty: 0.2,
   tasteHalfRatings: 2,
   mmrLambda: 0.7,
@@ -51,15 +60,24 @@ export function tasteAlpha(weights: Weights, ratedCount: number, hasTaste: boole
 }
 
 /**
+ * What leads the ranking. `content`: the request names a topic or a seed, and that content is
+ * the main term while taste only breaks ties. `mood`: a bare mood (a mood button, or text that
+ * only describes a feel), where taste may lead.
+ */
+export type Focus = 'content' | 'mood';
+
+/**
  * The component weights for one request. Taste is scaled by the cold-start share; mood is
  * dropped when the request has no mood, text or seed; a "lesser-known" request swaps the
- * popularity and novelty weights. The remaining weights are scaled up proportionally so that
- * all five sum to 1.
+ * popularity and novelty weights. A request with content uses `content` for the mood component
+ * and `contentTaste` for taste. The remaining weights are scaled up proportionally so that all
+ * five sum to 1.
  */
-export function effectiveWeights(weights: Weights, alpha: number, hasMood: boolean, lesserKnown = false): Components {
-  const taste = weights.taste * alpha;
+export function effectiveWeights(weights: Weights, alpha: number, hasMood: boolean, lesserKnown = false, focus: Focus = 'mood'): Components {
+  const content = focus === 'content' && hasMood;
+  const taste = (content ? weights.contentTaste : weights.taste) * alpha;
   const rest = {
-    mood: hasMood ? weights.mood : 0,
+    mood: hasMood ? (content ? weights.content : weights.mood) : 0,
     quality: weights.quality,
     popularity: lesserKnown ? weights.novelty : weights.popularity,
     novelty: lesserKnown ? weights.popularity : weights.novelty,

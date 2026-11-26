@@ -9,6 +9,7 @@ import { fmt, readStep, writeStep } from './setup-state.ts';
 import { createWikidataClient } from './wikidata/client.ts';
 import { ingest } from './wikidata/ingest.ts';
 import { createWikipediaClient } from './wikipedia/client.ts';
+import { fetchPlots, plotClient, plotTitles, STEP as PLOT_STEP } from './wikipedia/plot.ts';
 import { buildText } from './wikipedia/text.ts';
 
 export const DEFAULT_TARGET = 12_000;
@@ -46,6 +47,16 @@ export const STEPS: Step[] = [
       const client = createWikidataClient({ cacheDir: 'data/cache/wikidata' });
       const r = await ingest(db, client, { target, log });
       return `${r.films} films (pool ${r.pool}), ${client.stats.requests} requests, ${client.stats.cacheHits} cached`;
+    },
+  },
+  {
+    name: 'plot',
+    data: true,
+    async run({ db, log }) {
+      const client = plotClient();
+      const r = await fetchPlots(await plotTitles(db), client, { log });
+      await writeStep(db, PLOT_STEP, 'done', { counts: { films: r.films, with_plot: r.withPlot, requests: r.requests, cached: client.stats.cacheHits, seconds: Math.round(r.seconds) } });
+      return `${r.films} films, ${r.withPlot} with a plot section, ${r.requests} requests, ${client.stats.cacheHits} cached`;
     },
   },
   {
