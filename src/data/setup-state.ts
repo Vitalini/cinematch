@@ -20,6 +20,9 @@ export async function writeStep(
   await db.insert(setupStep).values(row).onConflictDoUpdate({ target: setupStep.name, set: row });
 }
 
+/** A `writeStep` that records nothing: a per-title run of a step leaves the step record as it is. */
+export const noStep: typeof writeStep = async () => {};
+
 /** Prints measured rate and ETA for a long step. */
 export function progress(label: string, done: number, total: number, startedAt: number): string {
   const secs = (Date.now() - startedAt) / 1000;

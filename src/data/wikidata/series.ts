@@ -210,7 +210,8 @@ export interface SeriesResult {
   counts: StepCounts;
 }
 
-type SeriesRow = typeof tvSeries.$inferInsert;
+export type SeriesRow = typeof tvSeries.$inferInsert;
+type PeopleAndGenres = { castQids?: string[] | null; directorQids?: string[] | null; genreQids?: string[] | null };
 
 /**
  * Builds the series catalog from WDQS. It writes `tv_series`, adds missing `person` and `genre`
@@ -291,7 +292,7 @@ export async function ingestSeries(db: Db, client: WikidataClient, opts: SeriesO
   return { series: rows.length, pool: pool.size, counts };
 }
 
-function seriesRow(
+export function seriesRow(
   e: SeriesPoolEntry,
   c: SeriesCore,
   rel: SeriesRelations | undefined,
@@ -359,7 +360,7 @@ export async function pruneSeasonItems(db: Db): Promise<string[]> {
   return ids;
 }
 
-async function upsertSeries(db: Db, rows: SeriesRow[]): Promise<void> {
+export async function upsertSeries(db: Db, rows: SeriesRow[]): Promise<void> {
   if (rows.length === 0) return;
   const cols = Object.keys(rows[0]!).filter((k) => k !== 'id') as Array<keyof SeriesRow & string>;
   await db.insert(tvSeries).values(rows).onConflictDoUpdate({ target: tvSeries.id, set: excludedSet(tvSeries, cols) });
@@ -374,9 +375,9 @@ async function missingIds(db: Db, table: typeof person | typeof genre, ids: stri
   return ids.filter((id) => !have.has(id));
 }
 
-/** Names for cast members not stored yet. Existing people keep their stored name. */
-async function addPeople(db: Db, client: WikidataClient, rows: SeriesRow[]): Promise<number> {
-  const ids = await missingIds(db, person, [...new Set(rows.flatMap((r) => r.castQids ?? []))].sort(byQid));
+/** Names for cast members and directors not stored yet. Existing people keep their stored name. */
+export async function addPeople(db: Db, client: WikidataClient, rows: readonly PeopleAndGenres[]): Promise<number> {
+  const ids = await missingIds(db, person, [...new Set(rows.flatMap((r) => [...(r.directorQids ?? []), ...(r.castQids ?? [])]))].sort(byQid));
   const labels = await labelsFor(client, ids);
   const values = [...labels].map(([id, name]) => ({ id, name }));
   for (const part of chunks(values)) await db.insert(person).values(part).onConflictDoNothing();
@@ -384,7 +385,7 @@ async function addPeople(db: Db, client: WikidataClient, rows: SeriesRow[]): Pro
 }
 
 /** Labels and buckets for TV genres not stored yet. Existing genres keep their stored bucket. */
-async function addGenres(db: Db, client: WikidataClient, rows: SeriesRow[], closure: ReadonlyMap<string, ReadonlySet<GenreBucket>>): Promise<number> {
+export async function addGenres(db: Db, client: WikidataClient, rows: readonly PeopleAndGenres[], closure: ReadonlyMap<string, ReadonlySet<GenreBucket>>): Promise<number> {
   const ids = await missingIds(db, genre, [...new Set(rows.flatMap((r) => r.genreQids ?? []))].sort(byQid));
   const labels = await labelsFor(client, ids);
   const values = ids.filter((id) => labels.has(id)).map((id) => ({ id, label: labels.get(id)!, bucket: bucketsFor([id], closure)[0] ?? 'other' }));

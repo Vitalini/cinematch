@@ -140,16 +140,18 @@ const parseVector = (v: string | number[]) => (typeof v === 'string' ? Float32Ar
  * With `untaggedOnly`, films that already have tags keep them and only new films are written:
  * axes are catalog quintiles, so retagging after the catalog grows would move every film a little.
  * With `staleOnly`, the quintiles are still taken over every embedded film, but rows are written
- * only for films with no tags or with tags from another text (`text_hash`).
+ * only for films with no tags or with tags from another text (`text_hash`). With `ids`, the same
+ * quintiles are taken and only those films are written: no other film moves, nothing is pruned and
+ * the setup step record is left as it is.
  */
 export async function tagCatalog(
   db: Db,
   embedder: Embedder,
-  opts: { log?: (l: string) => void; overwriteHaiku?: boolean; untaggedOnly?: boolean; staleOnly?: boolean } = {},
+  opts: { log?: (l: string) => void; overwriteHaiku?: boolean; untaggedOnly?: boolean; staleOnly?: boolean; ids?: readonly string[] } = {},
 ): Promise<{ films: number; keptHaiku: number; seconds: number }> {
   const log = opts.log ?? (() => {});
   const started = Date.now();
-  await writeStep(db, STEP, 'running');
+  if (!opts.ids) await writeStep(db, STEP, 'running');
   const res = await db.execute<{ id: string; v: string; text_hash: string; buckets: string[]; mpa: string | null }>(sql`
     select e.film_id as id, e.embedding::text as v, e.text_hash, f.genre_buckets as buckets, f.mpa_rating as mpa
     from ${filmEmbedding} e join ${film} f on f.id = e.film_id order by e.film_id`);
@@ -173,7 +175,10 @@ export async function tagCatalog(
     };
   });
   let written = values;
-  if (opts.staleOnly) {
+  if (opts.ids) {
+    const only = new Set(opts.ids);
+    written = values.filter((v) => only.has(v.filmId));
+  } else if (opts.staleOnly) {
     const stored = await db.select({ id: filmMood.filmId, hash: filmMood.textHash }).from(filmMood);
     const hashOf = new Map(stored.map((r) => [r.id, r.hash]));
     written = values.filter((v) => hashOf.get(v.filmId) !== v.textHash);
@@ -188,6 +193,7 @@ export async function tagCatalog(
           ...(opts.overwriteHaiku ? {} : { setWhere: sql`${filmMood.method} <> 'haiku'` }),
         }));
   }
+  if (opts.ids) return { films: written.length, keptHaiku: 0, seconds: (Date.now() - started) / 1000 };
   const kept = await db.execute<{ n: number }>(sql`select count(*)::int as n from ${filmMood} where ${filmMood.method} = 'haiku'`);
   const keptHaiku = opts.overwriteHaiku ? 0 : (kept.rows[0]?.n ?? 0);
   const ids = values.map((v) => v.filmId);

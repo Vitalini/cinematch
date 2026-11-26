@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { registerAddTitleJob } from './add-title.ts';
 import { registerBackupJobs } from './backups.ts';
 import { registerCatalogJobs } from './job-kinds.ts';
 import { deleteBackup, deletePreRestore, downloadBackup, listBackups } from './backups.ts';
@@ -12,6 +13,7 @@ export function ensureJobKinds(): void {
   registered = true;
   registerCatalogJobs();
   registerBackupJobs();
+  registerAddTitleJob();
 }
 
 const startBody = z.object({ kind: z.string().min(1).max(40), params: z.record(z.string(), z.unknown()).optional() }).strict();

@@ -8,23 +8,15 @@ import { derive, deriveMoodFits } from '../../data/derive.ts';
 import { embedFilms } from '../../data/embed/embed.ts';
 import type { Embedder } from '../../data/embed/model.ts';
 import { readStep } from '../../data/setup-state.ts';
-import { createWikidataClient, type WikidataClient } from '../../data/wikidata/client.ts';
 import { ingest } from '../../data/wikidata/ingest.ts';
 import { refreshFacts, REFRESH_STEP } from '../../data/wikidata/refresh.ts';
 import { ingestSeries, pruneSeasonItems, SERIES_STEP } from '../../data/wikidata/series.ts';
-import { createWikipediaClient, type WikipediaClient } from '../../data/wikipedia/client.ts';
-import { fetchPlots, plotTitles, PLOT_CACHE_DIR, STEP as PLOT_STEP } from '../../data/wikipedia/plot.ts';
+import { fetchPlots, plotTitles, STEP as PLOT_STEP } from '../../data/wikipedia/plot.ts';
 import { buildText } from '../../data/wikipedia/text.ts';
 import type { Db } from '../../db/client.ts';
 import { film } from '../../db/schema.ts';
 import { registerJobKind, type JobContext } from './jobs.ts';
-
-/** Where the network clients cache and how they fetch; tests point both elsewhere. */
-export const jobDeps: { cacheRoot: string; fetch?: typeof fetch } = { cacheRoot: join('data', 'cache') };
-
-const wikidata = (cacheDir: string): WikidataClient => createWikidataClient({ cacheDir, ...(jobDeps.fetch ? { fetch: jobDeps.fetch } : {}) });
-const wikipedia = (): WikipediaClient =>
-  createWikipediaClient({ cacheDir: join(jobDeps.cacheRoot, 'wikipedia'), plotCacheDir: PLOT_CACHE_DIR, ...(jobDeps.fetch ? { fetch: jobDeps.fetch } : {}) });
+import { cachedWikidata, jobDeps, wikidata, wikipedia } from './net.ts';
 
 /** The server's embedder with a yield before each batch, so requests run between batches. */
 async function yieldingEmbedder(ctx: JobContext): Promise<Embedder> {
@@ -146,9 +138,9 @@ export function registerCatalogJobs(): void {
       const log = (l: string) => ctx.log(l);
       const target = (await storedTarget(db, 'ingest')) + n;
       ctx.step('ingest');
-      const r = await ingest(db, wikidata(join(jobDeps.cacheRoot, 'wikidata')), { target, log });
+      const r = await ingest(db, cachedWikidata(), { target, log });
       ctx.step(PLOT_STEP);
-      await fetchPlots(await plotTitles(db), createWikipediaClient({ plotCacheDir: PLOT_CACHE_DIR, ...(jobDeps.fetch ? { fetch: jobDeps.fetch } : {}) }), { log });
+      await fetchPlots(await plotTitles(db), wikipedia(), { log });
       return { target, films: r.films, ...(await afterFacts(ctx)) };
     },
   });
