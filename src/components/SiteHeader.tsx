@@ -4,7 +4,7 @@ import { BarChart3, Bookmark, Clapperboard, Ellipsis, History, Info, Layers, Sea
 import Form from 'next/form';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { useEffect, useId, useRef, useState, useSyncExternalStore } from 'react';
+import { useEffect, useId, useRef, useState, useSyncExternalStore, type RefObject } from 'react';
 import { t } from '../i18n/index.ts';
 import { ADMIN_STATUS_KEY, rememberAdminAvailable } from './admin/admin-client.ts';
 import { ThemeControl } from './ThemeControl.tsx';
@@ -70,32 +70,44 @@ function ReelMark() {
   );
 }
 
-/** Widths where the header search field (sized in layout.css) is too narrow for the full placeholder. */
-const NARROW_SEARCH = '(max-width: 719px), (min-width: 1000px) and (max-width: 1099px)';
-
-function useMedia(query: string) {
-  return useSyncExternalStore(
-    (onChange) => {
-      const list = window.matchMedia(query);
-      list.addEventListener('change', onChange);
-      return () => list.removeEventListener('change', onChange);
-    },
-    () => window.matchMedia(query).matches,
-    () => false,
-  );
+/**
+ * Whether the full placeholder fits the search field as laid out. Measured, not guessed from the
+ * viewport: the field gives up width to the links beside it, and the Admin entry joins them late.
+ * Null until measured; the short placeholder is shown until then, so it is never clipped.
+ */
+function usePlaceholderFits(input: RefObject<HTMLInputElement | null>, text: string): boolean | null {
+  const [fits, setFits] = useState<boolean | null>(null);
+  useEffect(() => {
+    const el = input.current;
+    const ctx = document.createElement('canvas').getContext('2d');
+    if (!el || !ctx) return;
+    const check = () => {
+      const style = getComputedStyle(el);
+      ctx.font = `${style.fontStyle} ${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
+      const edges = ['borderLeftWidth', 'borderRightWidth', 'paddingLeft', 'paddingRight'] as const;
+      const room = edges.reduce((w, edge) => w - parseFloat(style[edge]), el.getBoundingClientRect().width);
+      setFits(Math.ceil(ctx.measureText(text).width) <= room);
+    };
+    const observer = new ResizeObserver(check);
+    observer.observe(el);
+    void document.fonts.ready.then(check);
+    return () => observer.disconnect();
+  }, [input, text]);
+  return fits;
 }
 
 /** The search field of the top bar; it opens the search screen with the results. */
 function HeaderSearch() {
   const id = useId();
-  const narrow = useMedia(NARROW_SEARCH);
+  const input = useRef<HTMLInputElement>(null);
+  const fits = usePlaceholderFits(input, t.search.placeholder);
   return (
     <Form action="/search" role="search" className="header-search">
       <label className="visually-hidden" htmlFor={id}>
         {t.search.label}
       </label>
       <Search className="icon header-search-icon" aria-hidden="true" />
-      <input id={id} name="q" type="search" className="header-search-input" placeholder={narrow ? t.search.placeholderShort : t.search.placeholder} autoComplete="off" />
+      <input ref={input} id={id} name="q" type="search" className="header-search-input" placeholder={fits ? t.search.placeholder : t.search.placeholderShort} data-placeholder={fits == null ? undefined : fits ? 'full' : 'short'} autoComplete="off" />
       <button type="submit" className="visually-hidden" tabIndex={-1}>
         {t.search.submit}
       </button>
@@ -166,7 +178,8 @@ function MoreMenu({ path, more }: { path: string; more: readonly NavLink[] }) {
  */
 export function SiteHeader() {
   const path = usePathname();
-  const more: readonly NavLink[] = useAdminAvailable() ? [...MORE, ADMIN_LINK] : MORE;
+  const adminAvailable = useAdminAvailable();
+  const more: readonly NavLink[] = adminAvailable ? [...MORE, ADMIN_LINK] : MORE;
   return (
     <header className="site-header">
       <div className="masthead">
@@ -175,7 +188,7 @@ export function SiteHeader() {
           <span className="wordmark-name">{t.app.name}</span>
         </Link>
         <nav className="site-nav" aria-label={t.nav.label}>
-          <ul>
+          <ul data-admin={adminAvailable || undefined}>
             {[...MAIN, ...more].map(({ href, label, Icon }) => (
               <li key={href} className={more.some((l) => l.href === href) ? 'nav-extra' : undefined}>
                 <Link href={href} aria-current={path === href || (href === ADMIN_LINK.href && path.startsWith('/admin/')) ? 'page' : undefined}>

@@ -407,6 +407,14 @@ main {
   }
 }
 
+/* With the eighth link (Admin) under 1180 px, the links sit a little closer so the row still fits. */
+@media (min-width: 1000px) and (max-width: 1179px) {
+  .site-nav > ul[data-admin] {
+    --nav-pad: 6px;
+    gap: 2px;
+  }
+}
+
 /* From 1180 px the shell has its full width, and the links get their full spacing. */
 @media (min-width: 1180px) {
   .masthead {
