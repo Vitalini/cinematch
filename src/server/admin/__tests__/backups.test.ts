@@ -23,7 +23,6 @@ beforeAll(async () => {
   delete process.env.BACKUP_DIR;
 }, 60_000);
 afterAll(async () => {
-  await (await getRuntime()).handle;
   rmSync(root, { recursive: true, force: true });
 });
 
@@ -96,7 +95,7 @@ describe('backups and restore on a PGlite folder', () => {
 
   it('reports that a database without a data folder cannot be backed up', async () => {
     const h = await openDb('memory:');
-    const fake = { ...(await rt()), handle: { dataDir: h.dataDir, dump: null } } as Runtime;
+    const fake = { ...(await rt()), handle: { dataDir: h.dataDir } } as Runtime;
     await expect(createBackup(fake, 'manual')).rejects.toMatchObject({ code: 'not_available' });
     await h.close();
     expect(existsSync(live)).toBe(true);

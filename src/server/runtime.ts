@@ -18,8 +18,8 @@ export type ModelState = 'idle' | 'loading' | 'ready' | 'unavailable';
 /** Everything a request handler needs. One per server process. */
 export interface Runtime {
   db: Db;
-  /** The PGlite folder and the dump of the open database; null in tests that pass only a `db`. */
-  handle: Pick<DbHandle, 'dataDir' | 'dump'> | null;
+  /** The PGlite folder of the open database; null in tests that pass only a `db`. */
+  handle: Pick<DbHandle, 'dataDir'> | null;
   /** Rebuilt by `refreshCatalog` when the source holds the catalog in memory. */
   readonly source: CandidateSource;
   /** Read at open and again by `refreshCatalog`. */
@@ -47,7 +47,7 @@ export async function createRuntime(opts: {
   cookieSecret: string;
   loadEmbedder: () => Promise<Embedder>;
   llm?: Llm | null;
-  handle?: Pick<DbHandle, 'dataDir' | 'dump'> | null;
+  handle?: Pick<DbHandle, 'dataDir'> | null;
   /** Builds the source again after a catalog change; absent when the source reads the database live. */
   rebuildSource?: () => Promise<CandidateSource>;
 }): Promise<Runtime> {

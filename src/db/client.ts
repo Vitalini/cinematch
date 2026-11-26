@@ -16,13 +16,6 @@ export interface DbHandle {
   close(): Promise<void>;
   /** The PGlite folder, or null for `memory:` and Postgres. */
   dataDir: string | null;
-  /** A gzipped tar of the PGlite data folder; null on Postgres, where `pg_dump` is the tool. */
-  dump: (() => Promise<Blob>) | null;
-}
-
-export interface OpenOptions {
-  /** A `dump()` archive to create the database from; the folder must be empty or new. */
-  loadDataDir?: Blob;
 }
 
 /**
@@ -31,7 +24,7 @@ export interface OpenOptions {
  * - `memory:`: in-memory PGlite, for tests.
  * - `postgres://...`: a real Postgres server with pgvector and pg_trgm available.
  */
-export async function openDb(url: string = process.env.DATABASE_URL || DEFAULT_DATABASE_URL, opts: OpenOptions = {}): Promise<DbHandle> {
+export async function openDb(url: string = process.env.DATABASE_URL || DEFAULT_DATABASE_URL): Promise<DbHandle> {
   if (url.startsWith('postgres://') || url.startsWith('postgresql://')) {
     const [{ default: pg }, { drizzle }, { migrate }] = await Promise.all([
       import('pg'),
@@ -41,7 +34,7 @@ export async function openDb(url: string = process.env.DATABASE_URL || DEFAULT_D
     const pool = new pg.Pool({ connectionString: url });
     const db = drizzle(pool, { schema });
     await migrate(db, { migrationsFolder: MIGRATIONS });
-    return { db: db as unknown as Db, close: () => pool.end(), dataDir: null, dump: null };
+    return { db: db as unknown as Db, close: () => pool.end(), dataDir: null };
   }
 
   let dataDir: string | undefined;
@@ -55,7 +48,7 @@ export async function openDb(url: string = process.env.DATABASE_URL || DEFAULT_D
     import('drizzle-orm/pglite'),
     import('drizzle-orm/pglite/migrator'),
   ]);
-  const client = new PGlite({ dataDir, extensions: { vector, pg_trgm }, ...(opts.loadDataDir ? { loadDataDir: opts.loadDataDir } : {}) });
+  const client = new PGlite({ dataDir, extensions: { vector, pg_trgm } });
   const db = drizzle(client, { schema });
   try {
     await migrate(db, { migrationsFolder: MIGRATIONS });
@@ -63,7 +56,7 @@ export async function openDb(url: string = process.env.DATABASE_URL || DEFAULT_D
     await client.close().catch(() => {});
     throw err;
   }
-  return { db, close: () => client.close(), dataDir: dataDir ?? null, dump: () => client.dumpDataDir('gzip') as Promise<Blob> };
+  return { db, close: () => client.close(), dataDir: dataDir ?? null };
 }
 
 /** Parses `--dir <path>` into a pglite URL, else falls back to DATABASE_URL. */

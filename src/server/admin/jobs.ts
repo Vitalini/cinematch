@@ -73,14 +73,15 @@ interface RunnerState {
   kinds: Map<string, JobKind<unknown>>;
   active: Active | null;
   last: JobView | null;
+  beforeCatalogJob: ((ctx: JobContext) => Promise<void>) | null;
 }
 
-const state: RunnerState = ((globalThis as Record<symbol, RunnerState>)[Symbol.for('cinematch.jobs')] ??= { kinds: new Map(), active: null, last: null });
+// On `globalThis`: Next.js may load this module once per route bundle, and every copy must see the same runner.
+const state: RunnerState = ((globalThis as Record<symbol, RunnerState>)[Symbol.for('cinematch.jobs')] ??= { kinds: new Map(), active: null, last: null, beforeCatalogJob: null });
 
-let beforeCatalogJob: ((ctx: JobContext) => Promise<void>) | null = null;
 /** Runs before a catalog-changing job whose params ask for `backupFirst` (the automatic backup). */
 export function setBeforeCatalogJob(fn: (ctx: JobContext) => Promise<void>): void {
-  beforeCatalogJob = fn;
+  state.beforeCatalogJob = fn;
 }
 
 export function registerJobKind<P>(name: string, kind: JobKind<P>): void {
@@ -182,7 +183,7 @@ export async function startJob(rt: Runtime, kindName: string, rawParams: unknown
   state.active = a;
   a.done = (async () => {
     try {
-      if (kind.changesCatalog && (params as { backupFirst?: boolean }).backupFirst && beforeCatalogJob) await beforeCatalogJob(a.ctx);
+      if (kind.changesCatalog && (params as { backupFirst?: boolean }).backupFirst && state.beforeCatalogJob) await state.beforeCatalogJob(a.ctx);
       view.result = (await kind.run(a.ctx, params)) ?? null;
       view.status = 'done';
     } catch (err) {

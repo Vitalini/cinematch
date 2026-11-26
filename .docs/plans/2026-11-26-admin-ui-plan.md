@@ -456,3 +456,54 @@ Screen by screen, on the e2e fixture server and on a full-catalog copy:
 - `.docs/solutions/best-practices/add-a-new-title-kind-without-moving-scores-2026-11-25.md` — the checksum test pattern reused in U2, U5 and U8.
 - `.docs/solutions/integration-issues/response-cache-key-must-not-depend-on-local-state-2026-11-25.md` — refresh jobs use a fresh cache folder instead of a different request.
 - `.docs/solutions/best-practices/golden-set-discipline-2026-11-16.md` — why golden titles cannot be deleted.
+
+---
+
+## Deviations
+
+- Backups (KTD12): `dumpDataDir('gzip')` on the full catalog (442 MB folder) took 9.0 s and grew resident memory by 1.5 GB, above twice the folder size. The fallback is used: `CHECKPOINT`, then a synchronous folder copy behind the maintenance gate (1.0 s, no memory growth). A backup is a folder `<BACKUP_DIR>/<name>` plus `<name>.json`; names match `^[\w.-]+$` (not `.tar.gz`). The download streams a `.tar.gz` made by the system `tar`. `DbHandle.dump` and `openDb({ loadDataDir })` were dropped.
+- Restore: the renamed live folder (`<folder>.pre-restore-<stamp>`) is the safety copy; no separate `pre-restore` backup kind.
+- Index refresh (U3): `invalidateIndex()` marks the index stale and the next search rebuilds it, so many changes in a row cost one rebuild; no 500 ms timer.
+- Event-loop test (U5): asserts that timers run between embedding batches (fails without the yield), not a 50 ms wall-clock bound, which a loaded test machine breaks.
+- Not built in this run: the `series-refresh` unit test with recorded WDQS fixtures (the kind was smoke-tested against Wikidata instead); `catalogChecksum` is computed but no Quality code reads it yet.
+- Vitest `hookTimeout` raised to 60 s: opening an in-memory PGlite took over 10 s at machine load 30.
+
+## API as built
+
+All routes are under `/api/admin`, `runtime = 'nodejs'`, `dynamic = 'force-dynamic'`, and go through `adminRoute` in `src/server/admin/http.ts` unless noted.
+
+Common rules:
+- Admin off (no `ADMIN_TOKEN`, request not local): every route answers `404` with a plain `Not Found` body.
+- Token mode without a valid `cm_admin` cookie: `401 unauthorized`.
+- `POST`, `PATCH`, `DELETE`: `Origin` must equal the server's own origin (`403 cross_origin`) and `content-type` must be `application/json` (`415 unsupported_media_type`), also when there is no body (send `{}`).
+- While a restore swaps the database: `503 maintenance` with `retry-after: 5` (except `jobs/current`).
+- Errors: `{ "error": { "code": string, "message": string, ...extra } }`. Codes: `invalid_json`, `invalid_request` (with `issues: [{ path, message }]`), `unauthorized`, `cross_origin`, `unsupported_media_type`, `too_many_attempts`, `not_found`, `job_running` (with `running: <kind>`), `golden_title` (with `golden: string[]`), `not_available`, `model_unavailable`, `maintenance`, `server_error`.
+
+| Method | Path | Request | Response | Errors |
+|---|---|---|---|---|
+| GET | `/status` (no guard) | — | `{ available: false }` or `{ available: true, mode: 'local' \| 'token' }` | — |
+| POST | `/session` (token mode only, else 404) | `{ token }` | `200 { ok: true }` + `Set-Cookie: cm_admin=…; HttpOnly; SameSite=Strict` | 400, 401 wrong token, 403, 415, 429 after 5 failures a minute per peer |
+| DELETE | `/session` | `{}` | `{ ok: true }`, cookie cleared | 403, 404, 415 |
+| GET | `/overview` | — | `Overview`: `{ counts: { films, series, profiles, marks }, catalogVersion, model, coverage: { films: { plot, vector, axes, runtime, cast }, series: { episodes, seasons, episodeRuntime } }` (percent, one decimal)`, admin: { hidden, edited, added }, dataBytes \| null, lastJob: JobView \| null }` | — |
+| GET | `/titles?q=&kind=film\|series&hidden=&missingPlot=&missingAxes=&edited=&added=&sort=relevance\|title\|year\|popularity\|edited&page=` (flags `true`/`false`) | — | `{ total, page, pageSize: 50, rows: TitleRowView[] }`; row: `{ kind, id, title, year, runtimeMin, genres, popularity, hidden, edited, added, hasPlot, hasAxes, hasVector, editedAt }` (the three `has*` are null for a series) | 400 |
+| GET | `/titles/<kind>/<id>` | — | `TitleDetail`: `{ kind, id, source, override \| null, effective, coverage, added, marks, golden: string[] }`; `source`/`effective`: `{ title, year, runtimeMin, genres, tone?, pace?, intensity?, complexity? }` (axes for films, null without a mood row); `effective.hidden`; `override` fields null when not overridden, plus `hidden`, `updatedAt`; `coverage` film `{ plot, vector, axes, runtime, cast }`, series `{ episodes, seasons, episodeRuntime, cast }` | 400, 404 |
+| PATCH | `/titles/<kind>/<id>` | `{ reset: true }`, or any of `{ title, year, runtimeMin, genres, tone, pace, intensity, complexity }` (value sets, `null` resets that field) and `hidden: boolean` | the new `TitleDetail` | 400 (limits: title 1–300, year 1888 to now + 5, runtime 1–1,000, genres from `GENRE_BUCKETS`, axes 1–5; axes on a series or a film with no mood row), 404 |
+| DELETE | `/titles/<kind>/<id>` | `{}` | `{ deleted: true, marks }` | 404, 409 `golden_title` (offer hide) |
+| GET | `/jobs` | — | `{ kinds: [{ kind, label, needsModel, network, changesCatalog }], jobs: JobView[] }` (last 20, newest first) | — |
+| POST | `/jobs` | `{ kind, params? }`; kinds: `prune`, `series-refresh`, `facts-refresh`, `axes-recompute`, `embed-pending` (params `{ backupFirst?: boolean = true }`), `grow` (`{ n: 1–2000, backupFirst? }`), `backup` (`{}`), `restore` (`{ name }`), `sleep` with `ADMIN_TEST_JOBS=1` (`{ seconds?: 0–600, fail?: boolean }`) | `202 { job: JobView }` | 400, 409 `job_running`, 409 `model_unavailable` |
+| GET | `/jobs/current` (`adminMemoryRoute`: no gate, served during a restore) | — | `{ job: JobView \| null }`: the running job, else the last one finished in this process | — |
+| GET | `/jobs/<id>` | — | `{ job: JobView }` | 404 |
+| POST | `/jobs/<id>/cancel` | `{}` | `202 { cancelling: true }` | 409 not running |
+| GET | `/backups` | — | `{ backups: [{ name, kind: 'manual' \| 'auto', createdAt, catalogVersion, counts: { films, series, profiles }, bytes }], preRestore: [{ name, createdAt, bytes }] }` (newest first) | 409 `not_available` on Postgres |
+| POST | `/backups` | `{}` | `202 { job }` (kind `backup`) | 409 |
+| GET | `/backups/<name>` | — | `application/gzip` download `<name>.tar.gz` | 400, 404 |
+| DELETE | `/backups/<name>` | `{}` | `{ deleted: true }`; a `<folder>.pre-restore-<stamp>` name deletes that kept folder | 400, 404 |
+| POST | `/backups/<name>/restore` | `{}` | `202 { job }` (kind `restore`); the job result is `{ restored, kept }` | 400, 404, 409 |
+
+`JobView`: `{ id, kind, label, params, status: 'running' | 'done' | 'failed' | 'cancelled' | 'interrupted', progress: { phase, done, total \| null } | null, log: string[] (last 200), result, error: string | null, createdAt, startedAt, finishedAt }`.
+
+**Polling contract.** Poll `GET /jobs/current` every 1.5 s while `job.status === 'running'`, every 10 s otherwise. The in-memory record is the source while a job runs; the database row is flushed at most every 2 s and at the end, so `GET /jobs` and `GET /jobs/<id>` can lag the log by up to 2 s. After a server restart `jobs/current` is null until a job runs; `GET /jobs` shows the cut-off job as `interrupted` ("Run again" = `POST /jobs` with the same `kind` and `params`). During a restore every other admin call answers 503 `maintenance`: retry with back-off until `jobs/current` shows the restore `done` or `failed`. A catalog job with `backupFirst` logs `backup: <name>` first.
+
+**Client helper.** None was written; `src/components/admin/admin-client.ts` (planned for the screens) should send `credentials: 'same-origin'`, `content-type: application/json` and a JSON body (`{}` when empty) on every mutation, map `error.code` to messages in `en.ts`, and retry 503 `maintenance`.
+
+**Not built yet (server side):** add a title (`GET /titles/lookup`, `GET /titles/preview`, `POST /titles`, the `add-title` job, `fixture-fetch`), and profiles and marks (`/profiles`, `/profiles/<id>`, `/profiles/<id>/marks`, `/profiles/<id>/device`). The next run starts with the add-a-title unit.
