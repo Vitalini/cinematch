@@ -25,3 +25,6 @@ Allowing the classes in a separate pass grew the catalog from 12,000 to 12,653 f
 
 ## Also
 A kids filter that only filters by age does not prefer family or animated films.
+
+## See also
+TV series have the same trap: see `wikidata-tv-series-classes-and-coverage-2026-11-25.md`.
