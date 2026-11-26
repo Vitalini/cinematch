@@ -5,7 +5,7 @@ import { film, profile, profileTaste, reaction, recommendationLog, tvSeries, tvS
 import { getRuntime, type Runtime } from '../../runtime.ts';
 import { COOKIE_NAME, readCookie, verifyProfileId } from '../../session.ts';
 import { setAccessConfig } from '../http.ts';
-import { PEER_HEADER } from '../peer.ts';
+import { PEER_HEADER, peerStamp } from '../peer.ts';
 import { deleteProfile, listProfiles, renameProfile, resetMarks } from '../profiles.ts';
 import * as routes from '../profiles-api.ts';
 
@@ -38,7 +38,7 @@ async function seed() {
   await h.db.insert(recommendationLog).values({ profileId: id, request: {}, engineVersion: 'test', weights: {}, filmIds: [] });
 }
 const request = (method: string, body?: unknown, headers: Record<string, string> = {}) => new Request('http://localhost:4310/api/admin/profiles', {
-  method, headers: { host: 'localhost:4310', [PEER_HEADER]: '127.0.0.1', origin: 'http://localhost:4310', 'content-type': 'application/json', ...headers },
+  method, headers: { host: 'localhost:4310', [PEER_HEADER]: peerStamp('127.0.0.1'), origin: 'http://localhost:4310', 'content-type': 'application/json', ...headers },
   ...(body === undefined ? {} : { body: JSON.stringify(body) }),
 });
 const ctx = () => ({ params: Promise.resolve({ id }) });
@@ -112,7 +112,7 @@ describe('admin profiles', () => {
 
   it('guards every route when admin is off or token authentication is missing', async () => {
     for (const route of guardedRoutes()) {
-      const off = await route(request('POST', {}, { [PEER_HEADER]: '10.0.0.1' }));
+      const off = await route(request('POST', {}, { [PEER_HEADER]: peerStamp('10.0.0.1') }));
       expect(off.status).toBe(404);
     }
     setAccessConfig({ token: 'admin-token-long-enough-for-tests', secret: SECRET });

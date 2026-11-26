@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { PEER_HEADER } from './peer.ts';
+import { PEER_HEADER, stampedPeer } from './peer.ts';
 import { adminCookieHeader, clearAdminCookieHeader, createLoginLimiter, signAdminCookie, tokenMatches } from './access.ts';
 import { accessConfig, accessOfRequest, fail, isHttps, json, notFound, parseOr400, refuseCrossSite } from './http.ts';
 
@@ -18,7 +18,7 @@ export async function handleLogin(req: Request): Promise<Response> {
   if (!token) return notFound();
   const refused = refuseCrossSite(req);
   if (refused) return refused;
-  const peer = req.headers.get(PEER_HEADER) ?? 'unknown';
+  const peer = stampedPeer(req.headers.get(PEER_HEADER)) ?? 'unknown';
   if (limiter.blocked(peer)) return fail(429, 'too_many_attempts', 'Too many failed attempts. Wait a minute and try again.');
   let raw: unknown;
   try {

@@ -1,6 +1,6 @@
 import { createHash, createHmac, timingSafeEqual } from 'node:crypto';
 import { isIP } from 'node:net';
-import { PEER_HEADER } from './peer.ts';
+import { PEER_HEADER, stampedPeer } from './peer.ts';
 
 /**
  * Who may use the admin:
@@ -41,10 +41,10 @@ function hostnameOf(host: string): string {
 /**
  * True only when the socket peer is loopback, the Host is a loopback name (no DNS rebinding),
  * no `Forwarded` header is present and every `X-Forwarded-For` entry is loopback (a local proxy
- * that reports its client). A request without the peer tag is not local.
+ * that reports its client). A request without a valid peer stamp is not local.
  */
 export function isLocal(headers: Headers): boolean {
-  const peer = headers.get(PEER_HEADER);
+  const peer = stampedPeer(headers.get(PEER_HEADER));
   if (!peer || !isLoopback(peer)) return false;
   const host = headers.get('host');
   if (!host || !LOOPBACK_NAMES.has(hostnameOf(host))) return false;
