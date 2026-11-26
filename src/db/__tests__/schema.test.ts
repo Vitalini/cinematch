@@ -1,0 +1,104 @@
+import { asc, cosineDistance, sql } from 'drizzle-orm';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { EMBEDDING_DIM } from '../../data/embed/model.ts';
+import { openDb, type DbHandle } from '../client.ts';
+import { countRows } from '../count.ts';
+import { loadFixture, readFixture } from '../load-fixture.ts';
+import { film, filmEmbedding, profile, reaction } from '../schema.ts';
+
+let h: DbHandle;
+
+beforeAll(async () => {
+  h = await openDb('memory:');
+});
+
+afterAll(async () => {
+  await h.close();
+});
+
+/** A unit vector along one axis, so cosine distances are easy to predict. */
+function axisVector(i: number, tilt = 0): number[] {
+  const v = new Array<number>(EMBEDDING_DIM).fill(0);
+  v[i] = 1;
+  v[(i + 1) % EMBEDDING_DIM] = tilt;
+  return v;
+}
+
+describe('schema on in-memory PGlite', () => {
+  it('migrates and enables vector and pg_trgm', async () => {
+    const res = await h.db.execute<{ extname: string }>(sql`select extname from pg_extension order by extname`);
+    expect(res.rows.map((r) => r.extname)).toEqual(expect.arrayContaining(['pg_trgm', 'vector']));
+    const tables = (await countRows(h.db)).map(([name]) => name);
+    expect(tables).toEqual(
+      expect.arrayContaining(['film', 'film_embedding', 'film_mood', 'reaction', 'setup_step', 'tmdb_display']),
+    );
+  });
+
+  it('loads the 48-film fixture', async () => {
+    expect(await loadFixture(h.db)).toBe(48);
+    const counts = Object.fromEntries(await countRows(h.db));
+    expect(counts.film).toBe(48);
+    expect(counts.film_text).toBe(48);
+    const [paddington] = await h.db.select().from(film).where(sql`${film.title} = 'Paddington 2'`);
+    expect(paddington).toMatchObject({ runtimeMin: 103, mpaRating: 'PG', minAge: 8, primaryGenre: 'family' });
+  });
+
+  it('loading the fixture twice keeps 48 rows', async () => {
+    await loadFixture(h.db);
+    expect(Object.fromEntries(await countRows(h.db)).film).toBe(48);
+  });
+
+  it(`stores vector(${EMBEDDING_DIM}) and orders by cosine distance`, async () => {
+    const [a, b, c] = readFixture().map((f) => f.id);
+    await h.db.insert(filmEmbedding).values([
+      { filmId: a!, model: 'test', embedding: axisVector(0), textHash: 'a' },
+      { filmId: b!, model: 'test', embedding: axisVector(1), textHash: 'b' },
+      { filmId: c!, model: 'test', embedding: axisVector(0, 0.5), textHash: 'c' },
+    ]);
+    const query = axisVector(0, 0.1);
+    const rows = await h.db
+      .select({ id: filmEmbedding.filmId, d: cosineDistance(filmEmbedding.embedding, query) })
+      .from(filmEmbedding)
+      .orderBy(asc(cosineDistance(filmEmbedding.embedding, query)));
+    expect(rows.map((r) => r.id)).toEqual([a, c, b]);
+  });
+
+  it('rejects a vector of the wrong size', async () => {
+    const [, , , d] = readFixture().map((f) => f.id);
+    await expect(
+      h.db.insert(filmEmbedding).values({ filmId: d!, model: 'test', embedding: [1, 0, 0], textHash: 'd' }),
+    ).rejects.toThrow();
+  });
+
+  it('finds a title by trigram similarity', async () => {
+    const res = await h.db.execute<{ title: string }>(
+      sql`select title from film where similarity(title, ${'paddingtn 2'}) >= 0.4 order by similarity(title, ${'paddingtn 2'}) desc limit 1`,
+    );
+    expect(res.rows[0]?.title).toBe('Paddington 2');
+  });
+
+  it('enforces reaction kinds', async () => {
+    const [p] = await h.db.insert(profile).values({}).returning();
+    const filmId = readFixture()[0]!.id;
+    await h.db.insert(reaction).values({ profileId: p!.id, filmId, kind: 'love' });
+    await expect(
+      h.db.execute(sql`insert into reaction (profile_id, film_id, kind) values (${p!.id}, ${filmId}, 'meh')`),
+    ).rejects.toThrow();
+  });
+});
+
+describe('fixture catalog', () => {
+  const films = readFixture();
+
+  it('has 48 unique films, 4 per mood', () => {
+    expect(new Set(films.map((f) => f.id)).size).toBe(48);
+    const perMood = new Map<string, number>();
+    for (const f of films) perMood.set(f.moods_expected[0]!, (perMood.get(f.moods_expected[0]!) ?? 0) + 1);
+    expect(perMood.size).toBe(12);
+    expect([...perMood.values()].every((n) => n === 4)).toBe(true);
+  });
+
+  it('lists the primary genre first among its buckets', () => {
+    for (const f of films) expect(f.genre_buckets[0]).toBe(f.primary_genre);
+  });
+});

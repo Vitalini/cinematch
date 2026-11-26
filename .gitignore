@@ -12,8 +12,8 @@ playwright-report/
 test-results/
 
 # Local data: third-party or derived from it, never committed
-.data/
-data/
+/.data/
+/data/
 
 # Working notes
 .docs/journal.md
@@ -24,3 +24,16 @@ data/
 .claude/
 .compound-engineering/
 .DS_Store
+
+# Caches, logs and reports
+.cache/
+.gate-logs/
+eval/reports/
+*.dump
+
+# Personal-data scan denylist (local only)
+.pii-denylist
+
+# Editors
+.vscode/
+.idea/

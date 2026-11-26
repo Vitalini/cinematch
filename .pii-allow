@@ -1,0 +1,3 @@
+# Regexes for lines the personal-data scan may skip.
+# GitHub noreply commit addresses carry no personal data.
+[0-9]*\+?[A-Za-z0-9-]+@users\.noreply\.github\.com

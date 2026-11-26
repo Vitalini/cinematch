@@ -1,0 +1,102 @@
+import { readFileSync } from 'node:fs';
+import { describe, expect, it } from 'vitest';
+import { seriesCapKey } from '../../film-facts.ts';
+import type { Row } from '../client.ts';
+import { bucketOfRoot, bucketsFor, primaryGenreFor, type GenreBucket } from '../genres.ts';
+import { normalizeScore, parseAwards, parseCore, parseLabels, parseRelations, parseReviews, strictestMpa } from '../queries.ts';
+
+const recorded = JSON.parse(readFileSync(new URL('./fixtures/wdqs-recorded.json', import.meta.url), 'utf8')) as Record<string, Row[]>;
+
+describe('normalizeScore', () => {
+  it.each([
+    ['93%', 0.93],
+    ['85/100', 0.85],
+    ['7.9/10', 0.79],
+    [' 100 % ', 1],
+    ['A+', null],
+    ['', null],
+  ])('%s -> %s', (raw, expected) => {
+    expect(normalizeScore(raw)).toBe(expected);
+  });
+});
+
+describe('parsers on recorded WDQS responses', () => {
+  const core = parseCore(recorded.core!);
+  const rel = parseRelations(recorded.relations!);
+
+  it('falls back to the mul label when there is no English label', () => {
+    expect(core.get('Q105598')).toMatchObject({ title: 'Die Hard', year: 1988, mpaRating: 'R', imdbId: 'tt0095016', tmdbId: 562 });
+    expect(core.get('Q27590871')?.title).toBe('Paddington 2');
+  });
+
+  it('fills the core facts for every film', () => {
+    for (const c of core.values()) {
+      expect(c.title).toBeTruthy();
+      expect(c.releaseDate).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+      expect(c.wdRevid).toBeGreaterThan(0);
+    }
+  });
+
+  it('collects genres, directors, at most 8 cast members, series and franchise', () => {
+    const lotr = rel.get('Q127367')!;
+    expect(lotr.genreQids.length).toBeGreaterThan(0);
+    expect(lotr.directorQids).toEqual(['Q4465']);
+    expect(lotr.castQids.length).toBeLessThanOrEqual(8);
+    expect(lotr.seriesQid).toBe('Q190214');
+    expect(rel.get('Q17738')!.franchiseQid).toBe('Q462');
+  });
+
+  it('keeps only film series as series', () => {
+    expect(rel.get('Q20382729')!.seriesQid).toBeNull();
+  });
+
+  it('counts awards and picks one headline score per reviewer', () => {
+    expect(parseAwards(recorded.awards!).get('Q127367')).toEqual({ wins: 6, noms: 14 });
+    expect(parseReviews(recorded.reviews!).get('Q105598')).toEqual([
+      { source: 'rotten_tomatoes', value: 0.94 },
+      { source: 'metacritic', value: 0.72 },
+    ]);
+  });
+
+  it('maps genres to buckets through the subclass closure', () => {
+    const roots = bucketOfRoot();
+    const closure = new Map<string, Set<GenreBucket>>();
+    for (const r of recorded.closure!) {
+      const set = closure.get(r.genre!) ?? new Set();
+      set.add(roots.get(r.root!)!);
+      closure.set(r.genre!, set);
+    }
+    expect(bucketsFor(rel.get('Q127367')!.genreQids, closure)).toEqual(expect.arrayContaining(['adventure', 'fantasy']));
+  });
+
+  it('reads English labels with the mul fallback', () => {
+    const labels = parseLabels(recorded.labels!);
+    expect(labels.get('Q105584')).toBe('Rotten Tomatoes');
+    expect(labels.get('Q4465')).toBe('Peter Jackson');
+  });
+});
+
+describe('film facts', () => {
+  it('keeps the strictest of several MPA ratings', () => {
+    expect(strictestMpa('PG|PG-13')).toBe('PG-13');
+    expect(strictestMpa('Approved')).toBeNull();
+  });
+
+  it('picks the primary genre by votes, breaking ties toward the specific bucket', () => {
+    const closure = new Map<string, Set<GenreBucket>>([
+      ['Q1', new Set(['crime'])],
+      ['Q2', new Set(['crime', 'thriller'])],
+      ['Q3', new Set(['history'])],
+      ['Q4', new Set(['drama'])],
+    ]);
+    expect(primaryGenreFor(['Q1', 'Q2', 'Q3', 'Q4'], closure)).toBe('crime');
+    expect(primaryGenreFor(['Q3', 'Q4'], closure)).toBe('history');
+    expect(primaryGenreFor(['Q9'], closure)).toBeNull();
+  });
+
+  it('falls back from series to franchise for the cap key', () => {
+    expect(seriesCapKey({ seriesQid: 'Q1', franchiseQid: 'Q2' })).toBe('Q1');
+    expect(seriesCapKey({ seriesQid: null, franchiseQid: 'Q2' })).toBe('Q2');
+    expect(seriesCapKey({ seriesQid: null, franchiseQid: null })).toBeNull();
+  });
+});

@@ -1,0 +1,282 @@
+import type { CriticScore } from '../../db/schema.ts';
+import type { Row } from './client.ts';
+
+/** Wikidata items the queries rely on. The ingest checks the reviewer labels before it starts. */
+export const WD = {
+  film: 'Q11424',
+  filmSeries: 'Q24856',
+  minute: 'Q7727',
+  rottenTomatoes: 'Q105584',
+  metacritic: 'Q150248',
+} as const;
+export const REVIEWER_LABELS: Record<string, string> = {
+  [WD.rottenTomatoes]: 'Rotten Tomatoes',
+  [WD.metacritic]: 'Metacritic',
+};
+
+const values = (qids: readonly string[]) => qids.map((q) => `wd:${q}`).join(' ');
+const dateTime = (year: number) => `"${year}-01-01T00:00:00Z"^^xsd:dateTime`;
+
+/**
+ * Pool query: films (P31 = film) with a release date in [fromYear, toYear), an English
+ * Wikipedia article and a duration in minutes.
+ */
+export function poolQuery(fromYear: number, toYear: number): string {
+  return `SELECT ?film ?sl ?title (MIN(?d) AS ?dur) WHERE {
+  ?film wdt:P31 wd:${WD.film}; wdt:P577 ?date.
+  FILTER(?date >= ${dateTime(fromYear)} && ?date < ${dateTime(toYear)})
+  ?article schema:about ?film; schema:isPartOf <https://en.wikipedia.org/>; schema:name ?title.
+  ?film wikibase:sitelinks ?sl.
+  ?film p:P2047/psv:P2047 [wikibase:quantityAmount ?d; wikibase:quantityUnit wd:${WD.minute}].
+} GROUP BY ?film ?sl ?title`;
+}
+
+/** Single-valued facts per film. Aggregates keep the answer deterministic. */
+export function coreQuery(qids: readonly string[]): string {
+  return `SELECT ?film (MIN(?le) AS ?labelEn) (MIN(?lm) AS ?labelMul) (MIN(?de) AS ?description)
+  (MIN(?date) AS ?firstDate) (MAX(?rev) AS ?revid) (MIN(?imdb) AS ?imdbId) (MIN(?tmdb) AS ?tmdbId)
+  (GROUP_CONCAT(DISTINCT ?mpaLabel; separator="|") AS ?mpa) WHERE {
+  VALUES ?film { ${values(qids)} }
+  OPTIONAL { ?film rdfs:label ?le FILTER(LANG(?le) = "en") }
+  OPTIONAL { ?film rdfs:label ?lm FILTER(LANG(?lm) = "mul") }
+  OPTIONAL { ?film schema:description ?de FILTER(LANG(?de) = "en") }
+  OPTIONAL { ?film wdt:P577 ?date }
+  OPTIONAL { ?film schema:version ?rev }
+  OPTIONAL { ?film wdt:P345 ?imdb }
+  OPTIONAL { ?film wdt:P4947 ?tmdb }
+  OPTIONAL { ?film wdt:P1657 ?mpaItem. ?mpaItem rdfs:label ?mpaLabel FILTER(LANG(?mpaLabel) = "en") }
+} GROUP BY ?film`;
+}
+
+/**
+ * Multi-valued facts as (film, kind, value, ord) rows: genres, directors, cast with their
+ * ordinal, series (only items that are film series), and franchise.
+ */
+export function relationsQuery(qids: readonly string[]): string {
+  return `SELECT ?film ?kind ?value ?ord WHERE {
+  VALUES ?film { ${values(qids)} }
+  {
+    ?film wdt:P136 ?value. BIND("genre" AS ?kind)
+  } UNION {
+    ?film wdt:P57 ?value. BIND("director" AS ?kind)
+  } UNION {
+    ?film p:P161 ?st. ?st ps:P161 ?value. OPTIONAL { ?st pq:P1545 ?ord } BIND("cast" AS ?kind)
+  } UNION {
+    ?film wdt:P179 ?value. ?value wdt:P31/wdt:P279* wd:${WD.filmSeries}. BIND("series" AS ?kind)
+  } UNION {
+    ?film wdt:P8345 ?value. BIND("franchise" AS ?kind)
+  }
+}`;
+}
+
+/** Award wins (P166) and nominations (P1411) per film. */
+export function awardsQuery(qids: readonly string[]): string {
+  return `SELECT ?film ?kind (COUNT(?st) AS ?n) WHERE {
+  VALUES ?film { ${values(qids)} }
+  { ?film p:P166 ?st. BIND("wins" AS ?kind) } UNION { ?film p:P1411 ?st. BIND("noms" AS ?kind) }
+} GROUP BY ?film ?kind`;
+}
+
+/** Review scores (P444) by Rotten Tomatoes or Metacritic (P447), with the date when present. */
+export function reviewsQuery(qids: readonly string[]): string {
+  return `SELECT ?film ?by ?score ?when WHERE {
+  VALUES ?film { ${values(qids)} }
+  VALUES ?by { wd:${WD.rottenTomatoes} wd:${WD.metacritic} }
+  ?film p:P444 ?st. ?st ps:P444 ?score; pq:P447 ?by.
+  OPTIONAL { ?st pq:P585 ?when }
+}`;
+}
+
+/** English labels, falling back to the language-neutral "mul" label. */
+export function labelsQuery(qids: readonly string[]): string {
+  return `SELECT ?item (MIN(?le) AS ?labelEn) (MIN(?lm) AS ?labelMul) WHERE {
+  VALUES ?item { ${values(qids)} }
+  OPTIONAL { ?item rdfs:label ?le FILTER(LANG(?le) = "en") }
+  OPTIONAL { ?item rdfs:label ?lm FILTER(LANG(?lm) = "mul") }
+} GROUP BY ?item`;
+}
+
+/** Every genre item that is a root or a transitive subclass of one, with the root it reaches. */
+export function genreClosureQuery(roots: readonly string[]): string {
+  return `SELECT ?root ?genre WHERE {
+  VALUES ?root { ${values(roots)} }
+  ?genre wdt:P279* ?root.
+}`;
+}
+
+// ---------- row parsers ----------
+
+export interface PoolEntry {
+  id: string;
+  sitelinks: number;
+  enwikiTitle: string;
+  runtimeMin: number;
+}
+
+export function parsePool(rows: Row[]): PoolEntry[] {
+  return rows.map((r) => ({
+    id: r.film!,
+    sitelinks: Number(r.sl),
+    enwikiTitle: r.title!,
+    runtimeMin: Math.round(Number(r.dur)),
+  }));
+}
+
+export interface CoreFacts {
+  id: string;
+  title: string | null;
+  description: string | null;
+  releaseDate: string | null;
+  year: number | null;
+  mpaRating: string | null;
+  imdbId: string | null;
+  tmdbId: number | null;
+  wdRevid: number | null;
+}
+
+/** MPA ratings from mildest to strictest; a film with several ratings keeps the strictest. */
+const MPA_ORDER = ['G', 'PG', 'PG-13', 'R', 'NC-17'];
+
+export function strictestMpa(labels: string): string | null {
+  const known = labels.split('|').filter((l) => MPA_ORDER.includes(l));
+  if (known.length === 0) return null;
+  return known.reduce((a, b) => (MPA_ORDER.indexOf(b) > MPA_ORDER.indexOf(a) ? b : a));
+}
+
+export function parseCore(rows: Row[]): Map<string, CoreFacts> {
+  const out = new Map<string, CoreFacts>();
+  for (const r of rows) {
+    const releaseDate = r.firstDate ? r.firstDate.slice(0, 10) : null;
+    const tmdb = r.tmdbId ? Number(r.tmdbId) : NaN;
+    out.set(r.film!, {
+      id: r.film!,
+      title: r.labelEn || r.labelMul || null,
+      description: r.description || null,
+      releaseDate,
+      year: releaseDate ? Number(releaseDate.slice(0, 4)) : null,
+      mpaRating: strictestMpa(r.mpa ?? ''),
+      imdbId: r.imdbId || null,
+      tmdbId: Number.isInteger(tmdb) ? tmdb : null,
+      wdRevid: r.revid ? Number(r.revid) : null,
+    });
+  }
+  return out;
+}
+
+export interface Relations {
+  genreQids: string[];
+  directorQids: string[];
+  castQids: string[];
+  seriesQid: string | null;
+  franchiseQid: string | null;
+}
+
+export const MAX_CAST = 8;
+
+const qidNum = (q: string) => Number(q.slice(1));
+/** Orders QIDs by their numeric part. */
+export const byQid = (a: string, b: string) => qidNum(a) - qidNum(b);
+
+export function parseRelations(rows: Row[]): Map<string, Relations> {
+  const acc = new Map<string, { genre: Set<string>; director: Set<string>; cast: Map<string, number>; series: Set<string>; franchise: Set<string> }>();
+  for (const r of rows) {
+    const id = r.film!;
+    const value = r.value!;
+    if (!/^Q\d+$/.test(value)) continue;
+    let a = acc.get(id);
+    if (!a) {
+      a = { genre: new Set(), director: new Set(), cast: new Map(), series: new Set(), franchise: new Set() };
+      acc.set(id, a);
+    }
+    switch (r.kind) {
+      case 'genre':
+      case 'director':
+      case 'series':
+      case 'franchise':
+        a[r.kind].add(value);
+        break;
+      case 'cast': {
+        const ord = Number(r.ord);
+        const rank = Number.isFinite(ord) && r.ord ? ord : Number.MAX_SAFE_INTEGER;
+        a.cast.set(value, Math.min(rank, a.cast.get(value) ?? Number.MAX_SAFE_INTEGER));
+        break;
+      }
+    }
+  }
+  const out = new Map<string, Relations>();
+  for (const [id, a] of acc) {
+    const cast = [...a.cast].sort(([qa, ra], [qb, rb]) => ra - rb || byQid(qa, qb)).map(([q]) => q);
+    out.set(id, {
+      genreQids: [...a.genre].sort(byQid),
+      directorQids: [...a.director].sort(byQid),
+      castQids: cast.slice(0, MAX_CAST),
+      seriesQid: [...a.series].sort(byQid)[0] ?? null,
+      franchiseQid: [...a.franchise].sort(byQid)[0] ?? null,
+    });
+  }
+  return out;
+}
+
+export function parseAwards(rows: Row[]): Map<string, { wins: number; noms: number }> {
+  const out = new Map<string, { wins: number; noms: number }>();
+  for (const r of rows) {
+    const cur = out.get(r.film!) ?? { wins: 0, noms: 0 };
+    if (r.kind === 'wins' || r.kind === 'noms') cur[r.kind] = Number(r.n);
+    out.set(r.film!, cur);
+  }
+  return out;
+}
+
+/**
+ * Normalises a review score to [0,1]: "93%" -> 0.93, "85/100" -> 0.85, "7.9/10" -> 0.79.
+ * Returns null for anything else.
+ */
+export function normalizeScore(raw: string): number | null {
+  const s = raw.trim();
+  const pct = /^(\d+(?:\.\d+)?)\s*%$/.exec(s);
+  if (pct) return clamp01(Number(pct[1]) / 100);
+  const frac = /^(\d+(?:\.\d+)?)\s*\/\s*(\d+(?:\.\d+)?)$/.exec(s);
+  if (frac && Number(frac[2]) > 0) return clamp01(Number(frac[1]) / Number(frac[2]));
+  return null;
+}
+
+const clamp01 = (x: number) => Math.round(Math.min(1, Math.max(0, x)) * 1000) / 1000;
+
+/**
+ * One score per reviewer. The headline formats win (a percentage for Rotten Tomatoes,
+ * "/100" for Metacritic) over averages such as "7.9/10"; then the latest dated value; then the highest.
+ */
+export function parseReviews(rows: Row[]): Map<string, CriticScore[]> {
+  const best = new Map<string, Map<CriticScore['source'], { rank: number; when: string; value: number }>>();
+  for (const r of rows) {
+    const value = normalizeScore(r.score ?? '');
+    if (value === null) continue;
+    const source = r.by === WD.rottenTomatoes ? 'rotten_tomatoes' : r.by === WD.metacritic ? 'metacritic' : null;
+    if (!source) continue;
+    const headline = source === 'rotten_tomatoes' ? /%$/.test(r.score!.trim()) : /\/\s*100$/.test(r.score!.trim());
+    const cand = { rank: headline ? 1 : 0, when: r.when ?? '', value };
+    const perFilm = best.get(r.film!) ?? new Map();
+    const cur = perFilm.get(source);
+    if (!cur || cand.rank > cur.rank || (cand.rank === cur.rank && (cand.when > cur.when || (cand.when === cur.when && cand.value > cur.value)))) {
+      perFilm.set(source, cand);
+    }
+    best.set(r.film!, perFilm);
+  }
+  const out = new Map<string, CriticScore[]>();
+  for (const [film, perFilm] of best) {
+    out.set(
+      film,
+      (['rotten_tomatoes', 'metacritic'] as const).filter((s) => perFilm.has(s)).map((source) => ({ source, value: perFilm.get(source)!.value })),
+    );
+  }
+  return out;
+}
+
+export function parseLabels(rows: Row[]): Map<string, string> {
+  const out = new Map<string, string>();
+  for (const r of rows) {
+    const label = r.labelEn || r.labelMul;
+    if (label) out.set(r.item!, label);
+  }
+  return out;
+}
