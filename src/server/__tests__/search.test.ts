@@ -98,8 +98,8 @@ describe('queryIndex on the fixture catalog', () => {
   it('puts the films of a person named in full before titles one typo away', () => {
     const small = buildIndex(
       [
-        { id: 'Q1', kind: 'film', title: 'Brick', sitelinks: 90, embedded: true },
-        { id: 'Q2', kind: 'film', title: 'A Clockwork Orange', sitelinks: 50, embedded: true },
+        { id: 'Q1', kind: 'film', title: 'Brick', sitelinks: 90, embedded: true, hidden: false },
+        { id: 'Q2', kind: 'film', title: 'A Clockwork Orange', sitelinks: 50, embedded: true, hidden: false },
       ],
       [{ personId: 'Q9', name: 'Stanley Kubrick', filmId: 'Q2', role: 'director' }],
     );
@@ -137,7 +137,7 @@ describe('queryIndex on the fixture catalog', () => {
 describe('queryIndex speed', () => {
   it('answers on 15,000 titles and 70,000 names with a p95 under 20 ms', () => {
     const rand = fc.sample(fc.stringMatching(/^[a-z]{3,9}( [a-z]{2,9}){0,3}$/), { numRuns: 85_000, seed: 7 });
-    const titles: TitleRow[] = rand.slice(0, 15_000).map((title, i) => ({ id: `Q${i + 1}`, kind: 'film', title, sitelinks: i % 90, embedded: i % 5 > 0 }));
+    const titles: TitleRow[] = rand.slice(0, 15_000).map((title, i) => ({ id: `Q${i + 1}`, kind: 'film', title, sitelinks: i % 90, embedded: i % 5 > 0, hidden: false }));
     const credits: CreditRow[] = rand.slice(15_000).map((name, i) => ({ personId: `Q${100_000 + i}`, name, filmId: `Q${(i % 15_000) + 1}`, role: i % 9 ? 'cast' : 'director' }));
     const big = buildIndex(titles, credits);
     const queries = fc.sample(fc.stringMatching(/^[a-z]{2,8}( [a-z]{1,6})?$/), { numRuns: 50, seed: 11 });

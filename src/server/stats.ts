@@ -1,8 +1,9 @@
 import { eq, sql } from 'drizzle-orm';
 import type { Db } from '../db/client.ts';
 import type { ReactionKind } from '../db/schema.ts';
-import { tvSeries, tvSeriesWatch } from '../db/schema.ts';
+import { titleOverride, tvSeries, tvSeriesWatch } from '../db/schema.ts';
 import { textArray } from './candidates.ts';
+import { applySeriesOverride, filmEffective, seriesOverrideJoin } from './overrides.ts';
 import { seriesTime, toSeriesView } from './series.ts';
 
 /** Seen films a profile needs before the favourites show. */
@@ -214,8 +215,15 @@ type Row = {
 };
 
 async function loadSeriesRows(db: Db, profileId: string): Promise<SeriesStatsRow[]> {
-  const rows = await db.select().from(tvSeriesWatch).innerJoin(tvSeries, eq(tvSeries.id, tvSeriesWatch.seriesId)).where(eq(tvSeriesWatch.profileId, profileId));
-  return rows.map(({ tv_series: s, tv_series_watch: w }) => ({
+  const rows = await db
+    .select()
+    .from(tvSeriesWatch)
+    .innerJoin(tvSeries, eq(tvSeries.id, tvSeriesWatch.seriesId))
+    .leftJoin(titleOverride, seriesOverrideJoin)
+    .where(eq(tvSeriesWatch.profileId, profileId));
+  return rows.map(({ tv_series: raw, tv_series_watch: w, title_override: o }) => {
+    const s = applySeriesOverride(raw, o);
+    return {
     seriesId: s.id,
     rating: w.rating,
     seenAt: w.markedAt,
@@ -223,7 +231,8 @@ async function loadSeriesRows(db: Db, profileId: string): Promise<SeriesStatsRow
     genres: s.genreBuckets,
     cast: s.castQids,
     ...seriesTime(toSeriesView(s), w.seasonsSeen),
-  }));
+    };
+  });
 }
 
 /** Reads the profile's films and series and the names of their people, then computes the stats. */
@@ -239,7 +248,7 @@ export async function loadStats(db: Db, profileId: string, now = new Date()): Pr
       group by film_id
     )
     select l.film_id, l.kind, l.rating, s.seen_at, f.runtime_min, f.year, f.genre_buckets, f.director_qids, f.cast_qids
-    from latest l join film f on f.id = l.film_id left join first_seen s on s.film_id = l.film_id`);
+    from latest l join ${filmEffective} f on f.id = l.film_id left join first_seen s on s.film_id = l.film_id`);
   const rows: StatsRow[] = res.rows.map((r) => ({
     filmId: r.film_id,
     kind: r.kind,

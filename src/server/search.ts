@@ -1,10 +1,11 @@
 import { sql } from 'drizzle-orm';
 import type { Db } from '../db/client.ts';
+import { filmEffective, seriesEffective } from './overrides.ts';
 
 /**
  * The title index: every title and every stored person, normalised once per server process.
- * The catalog changes only through the setup scripts, which run with the server stopped, so the
- * index never goes stale. A linear scan over it answers a query in a few milliseconds.
+ * The runtime rebuilds it after an admin change to the catalog; the setup scripts run with the
+ * server stopped. A linear scan over it answers a query in a few milliseconds.
  */
 
 /** How a title was found, best first. */
@@ -78,6 +79,8 @@ export type TitleRow = {
   title: string;
   sitelinks: number;
   embedded: boolean;
+  /** Hidden in the admin: found only by the admin search. */
+  hidden: boolean;
 };
 
 export type CreditRow = {
@@ -148,6 +151,8 @@ interface QueryOptions {
   embeddedOnly?: boolean;
   /** Add the films of people whose name matches. */
   people?: boolean;
+  /** Also titles hidden in the admin (the admin search only). */
+  includeHidden?: boolean;
 }
 
 /** The query as the index reads it: normalised and cut to `MAX_QUERY` characters. */
@@ -190,7 +195,7 @@ export function queryIndex(index: SearchIndex, q: string, opts: QueryOptions): H
   const qGrams = trigrams(qb);
   const found: Array<{ e: TitleEntry; tier: number; sim: number }> = [];
   for (const e of index.titles) {
-    if (opts.embeddedOnly && !e.embedded) continue;
+    if ((opts.embeddedOnly && !e.embedded) || (e.hidden && !opts.includeHidden)) continue;
     const { tier, sim } = tierOf(e, qk, qb, qGrams);
     if (tier >= 0) found.push({ e, tier, sim });
   }
@@ -203,7 +208,7 @@ export function queryIndex(index: SearchIndex, q: string, opts: QueryOptions): H
   const personHits: Hit[] = [];
   if (opts.people && qk.length >= MIN_PERSON && strong.length < opts.limit) {
     for (const p of matchingPeople(index, qk)) {
-      for (const { entry, role } of p.films.filter((f) => !opts.embeddedOnly || f.entry.embedded).slice(0, FILMS_PER_PERSON)) {
+      for (const { entry, role } of p.films.filter((f) => !opts.embeddedOnly || f.entry.embedded).filter((f) => opts.includeHidden || !f.entry.hidden).slice(0, FILMS_PER_PERSON)) {
         personHits.push({ id: entry.id, kind: entry.kind, match: 'person', via: { personId: p.id, name: p.name, role } });
       }
     }
@@ -223,10 +228,10 @@ export function queryIndex(index: SearchIndex, q: string, opts: QueryOptions): H
 export async function loadIndex(db: Db): Promise<SearchIndex> {
   const [titles, credits] = await Promise.all([
     db.execute<TitleRow>(sql`
-      select f.id, 'film' as kind, f.title, f.sitelinks, (e.film_id is not null) as embedded
-      from film f left join film_embedding e on e.film_id = f.id
+      select f.id, 'film' as kind, f.title, f.sitelinks, (e.film_id is not null) as embedded, f.hidden
+      from ${filmEffective} f left join film_embedding e on e.film_id = f.id
       union all
-      select id, 'series', title, sitelinks, false from tv_series`),
+      select id, 'series', title, sitelinks, false, hidden from ${seriesEffective} s`),
     db.execute<CreditRow>(sql`
       select p.id as "personId", p.name, c.film_id as "filmId", c.role from (
         select id as film_id, unnest(director_qids) as person_id, 'director' as role from film
