@@ -56,6 +56,17 @@ function backupPath(dir: string, name: string): string {
   return path;
 }
 
+/**
+ * A finished backup: the folder and its `<name>.json` record. A `.partial` copy, a record file name
+ * or a folder without a record is not one, so it cannot be restored, downloaded or half-deleted.
+ */
+function existingBackup(dir: string, name: string): string {
+  const path = backupPath(dir, name);
+  if (/\.(?:json|partial)$/.test(name)) throw new AdminError(400, 'invalid_request', 'Not a backup name.');
+  if (!existsSync(path) || !existsSync(`${path}.json`)) throw new AdminError(404, 'not_found', 'No such backup.');
+  return path;
+}
+
 /** UTC to the millisecond, e.g. 20261126T201813123Z. */
 const stamp = (d = new Date()) => d.toISOString().replace(/[-:.]/g, '');
 
@@ -72,7 +83,12 @@ export async function createBackup(rt: Runtime, kind: BackupKind): Promise<Backu
   // No request runs during the copy, and the copy is synchronous, so nothing writes to the folder.
   await behindGate(async () => {
     await rt.db.execute(sql`checkpoint`);
-    cpSync(live, tmp, { recursive: true });
+    try {
+      cpSync(live, tmp, { recursive: true });
+    } catch (err) {
+      rmSync(tmp, { recursive: true, force: true });
+      throw err;
+    }
   });
   renameSync(tmp, target);
   const info: BackupInfo = { name, kind, createdAt: new Date().toISOString(), catalogVersion: rt.catalogVersion, counts: res.rows[0]!, bytes: folderBytes(target, 0) };
@@ -120,7 +136,7 @@ export function listBackups(rt: Runtime): { backups: BackupInfo[]; preRestore: P
 
 export function deleteBackup(rt: Runtime, name: string): void {
   const dir = backupDir(liveDir(rt));
-  if (!existsSync(backupPath(dir, name))) throw new AdminError(404, 'not_found', 'No such backup.');
+  existingBackup(dir, name);
   removeBackup(dir, name);
 }
 
@@ -136,9 +152,13 @@ export function deletePreRestore(rt: Runtime, name: string): void {
 /** A gzipped tar of a backup folder, streamed by the system `tar`. */
 export function downloadBackup(rt: Runtime, name: string): Response {
   const dir = backupDir(liveDir(rt));
-  const path = backupPath(dir, name);
-  if (!existsSync(path)) throw new AdminError(404, 'not_found', 'No such backup.');
+  const path = existingBackup(dir, name);
   const tar = spawn('tar', ['-czf', '-', '-C', path, '.'], { stdio: ['ignore', 'pipe', 'ignore'] });
+  // A missing `tar` or a failed archive ends the download with an error instead of the process.
+  tar.on('error', (err) => tar.stdout?.destroy(err));
+  tar.on('close', (code) => {
+    if (code) tar.stdout?.destroy(new Error(`tar exited with ${code}`));
+  });
   return new Response(Readable.toWeb(tar.stdout) as ReadableStream, {
     headers: { 'content-type': 'application/gzip', 'content-disposition': `attachment; filename="${name}.tar.gz"`, 'cache-control': 'no-store' },
   });
@@ -151,8 +171,7 @@ export function downloadBackup(rt: Runtime, name: string): Response {
 export async function restoreBackup(name: string, ctx?: Pick<JobContext, 'log'>): Promise<{ runtime: Runtime; kept: string }> {
   const rt = await getRuntime();
   const live = liveDir(rt);
-  const source = backupPath(backupDir(live), name);
-  if (!existsSync(source)) throw new AdminError(404, 'not_found', 'No such backup.');
+  const source = existingBackup(backupDir(live), name);
   const kept = `${live}.pre-restore-${stamp()}`;
   const runtime = await swapDatabase(async () => {
     renameSync(live, kept);
@@ -166,8 +185,12 @@ export async function restoreBackup(name: string, ctx?: Pick<JobContext, 'log'>)
       renameSync(kept, live);
       throw err;
     }
-    ctx?.log(`restore: ${name} is live; the replaced folder is ${basename(kept)}`);
   });
+  try {
+    ctx?.log(`restore: ${name} is live; the replaced folder is ${basename(kept)}`);
+  } catch {
+    // A cancel that arrives after the swap changes nothing: the restore is live and the job ends done.
+  }
   return { runtime, kept: basename(kept) };
 }
 

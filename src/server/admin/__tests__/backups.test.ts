@@ -85,6 +85,24 @@ describe('backups and restore on a PGlite folder', () => {
     await expect(restoreBackup('../pglite')).rejects.toThrow(/Not a backup name/);
   });
 
+  it('refuses a partial copy, a record file and a folder without its record', async () => {
+    const r = await rt();
+    const dir = backupDir(live);
+    const info = await createBackup(r, 'manual');
+    cpSync(join(dir, info.name), join(dir, `${info.name}.partial`), { recursive: true });
+    cpSync(join(dir, info.name), join(dir, 'cinematch-no-record'), { recursive: true });
+    for (const bad of [`${info.name}.partial`, `${info.name}.json`]) {
+      expect(() => deleteBackup(r, bad), bad).toThrow(/Not a backup name/);
+      await expect(restoreBackup(bad), bad).rejects.toThrow(/Not a backup name/);
+    }
+    expect(() => deleteBackup(r, 'cinematch-no-record')).toThrow(/No such backup/);
+    await expect(restoreBackup('cinematch-no-record')).rejects.toThrow(/No such backup/);
+    expect(existsSync(join(dir, `${info.name}.json`))).toBe(true);
+    deleteBackup(r, info.name);
+    rmSync(join(dir, `${info.name}.partial`), { recursive: true, force: true });
+    rmSync(join(dir, 'cinematch-no-record'), { recursive: true, force: true });
+  });
+
   it('keeps the five newest automatic backups', async () => {
     const r = await rt();
     for (let i = 0; i < 7; i++) await createBackup(r, 'auto');
