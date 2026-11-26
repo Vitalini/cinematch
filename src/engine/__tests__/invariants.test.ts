@@ -5,8 +5,10 @@ import { describe, expect, it } from 'vitest';
 import { buildFilters, kidsOk, passesFilters, seriesCapKey } from '../filters.ts';
 import { MOODS } from '../moods.ts';
 import { rank, recommend } from '../recommend.ts';
-import { axisMatch } from '../score.ts';
+import { MOOD_FIT_POOL } from '../mmr.ts';
+import { axisMatch, scoreCandidate, scoringContext } from '../score.ts';
 import type { Candidate, RecommendInput, RecommendResult, SeedModifier } from '../types.ts';
+import { catalogScale } from '../scale.ts';
 import { normalize } from '../vector.ts';
 import { DEFAULT_WEIGHTS, effectiveWeights, tasteAlpha } from '../weights.ts';
 import { byTitle, fixtureCandidates as fixtureFilms, fixtureSource, fixtureVector, input } from './fixture-source.ts';
@@ -50,6 +52,19 @@ const arbInput: fc.Arbitrary<RecommendInput> = fc
     likedIds: idSet,
   })
   .map(({ taste, ratedCount, excludeIds, notThisIds, likedIds, ...request }) => input(request, { taste, ratedCount, excludeIds, notThisIds, likedIds }));
+
+/** A bare mood-button request: a mood, no text, no seed, no genre. */
+const arbMoodInput: fc.Arbitrary<RecommendInput> = fc
+  .tuple(arbInput, fc.constantFrom(...MOODS.map((m) => m.id)))
+  .map(([i, moodId]) => ({ ...i, request: { ...i.request, moodId, queryVector: undefined, axisTarget: undefined, seed: undefined, genres: undefined } }));
+
+/** The fit score (the score without taste) a bare mood request needs to count as fitting well: the `MOOD_FIT_POOL`-th best among the eligible films. */
+function fitFloor(i: RecommendInput, weights = DEFAULT_WEIGHTS): number {
+  const ctx = scoringContext(i, weights);
+  const filters = buildFilters(i, null);
+  const fits = fixtureCandidates.filter((c) => passesFilters(c, filters)).map((c) => scoreCandidate(c, ctx).fitScore).sort((a, b) => b - a);
+  return fits[Math.min(MOOD_FIT_POOL, fits.length) - 1] ?? -Infinity;
+}
 
 const seedOf = (i: RecommendInput) => (i.request.seed ? (byId.get(i.request.seed.filmId) ?? null) : null);
 const refsOf = (i: RecommendInput) => ({ seed: seedOf(i), liked: [...i.profile.likedIds].map((id) => byId.get(id)!) });
@@ -159,6 +174,27 @@ describe('engine invariants (fixture catalog)', () => {
         expect(Math.abs(w.taste + w.mood + w.quality + w.popularity + w.novelty - 1)).toBeLessThanOrEqual(1e-9);
         for (const v of Object.values(w)) expect(v).toBeGreaterThanOrEqual(0);
         if (!hasMood) expect(w.mood).toBe(0);
+      }),
+      RUNS,
+    );
+  });
+
+  it('9, 10: a bare mood request picks, and forces a taste pick, only from the films that fit it well', () => {
+    // A strong taste weight, so that only the well-fitting set keeps poor fits out.
+    const W = { ...DEFAULT_WEIGHTS, moodTaste: 0.9 };
+    fc.assert(
+      fc.property(arbMoodInput, (i) => {
+        const k = i.request.k ?? 5;
+        const fitScore = (id: string) => scoreCandidate(byId.get(id)!, scoringContext(i, W)).fitScore;
+        const floor = fitFloor(i, W);
+        const picks = rank(fixtureCandidates, i, W, refsOf(i)).items.map((it) => it.filmId);
+        // 9. A pick the taste guarantee adds (absent without liked films) always fits well.
+        const plain = new Set(rank(fixtureCandidates, i, W, { liked: [] }).items.map((it) => it.filmId));
+        for (const id of picks) if (!plain.has(id)) expect(fitScore(id)).toBeGreaterThanOrEqual(floor);
+        // 10. When the well-fitting films alone fill the list, every pick is one of them.
+        const fitting = fixtureCandidates.filter((c) => fitScore(c.id) >= floor);
+        const scales = { taste: i.profile.taste ? catalogScale(fixtureCandidates, i.profile.taste) : undefined };
+        if (rank(fitting, i, W, { ...refsOf(i), scales }).items.length >= k) for (const id of picks) expect(fitScore(id)).toBeGreaterThanOrEqual(floor);
       }),
       RUNS,
     );

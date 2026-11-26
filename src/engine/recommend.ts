@@ -1,12 +1,12 @@
 import { createHash } from 'node:crypto';
 import { buildFilters, compareQids, passesFilters } from './filters.ts';
-import { keepTastePick, selectDiverse } from './mmr.ts';
+import { keepTastePick, moodFitSets, selectDiverse } from './mmr.ts';
 import { closeToLiked, reasonFacts } from './reasons.ts';
 import { catalogScale, type Scales, type SimilarityScale } from './scale.ts';
-import { requestFocus, requestTarget, scoreCandidate, scoringContext, type Scored } from './score.ts';
+import { requestTarget, scoreCandidate, scoringContext, type Scored } from './score.ts';
 import type { Candidate, CandidateQuery, CandidateSource, RankContext, RecommendInput, RecommendResult } from './types.ts';
 import { dot, normalize } from './vector.ts';
-import { DEFAULT_WEIGHTS, ENGINE_VERSION, tasteAlpha, type Weights } from './weights.ts';
+import { DEFAULT_WEIGHTS, ENGINE_VERSION, type Weights } from './weights.ts';
 
 export const DEFAULT_K = 5;
 
@@ -45,15 +45,21 @@ export function rank(candidates: readonly Candidate[], input: RecommendInput, we
   const ctx = scoringContext(input, weights, refs.seed, scales);
   const k = Math.max(0, Math.floor(input.request.k ?? DEFAULT_K));
   const eligible = [...unique.values()].filter((c) => passesFilters(c, filters));
-  let scored: Scored[] = [];
+  let pool: Scored[] = [];
   let diverse: Scored[] = [];
   for (const films of refs.seed && scales.seed ? seedNeighbourhoods(eligible, refs.seed, scales.seed) : [eligible]) {
-    scored = films.map((c) => scoreCandidate(c, ctx));
-    diverse = selectDiverse(scored, k, weights);
+    const scored = films.map((c) => scoreCandidate(c, ctx));
+    // A bare mood ranks only the films that fit it well, so taste orders them but never brings
+    // a poor fit in; the set widens only when it leaves fewer than k picks under the caps.
+    for (pool of ctx.focus === 'mood' ? moodFitSets(scored) : [scored]) {
+      diverse = selectDiverse(pool, k, weights);
+      if (diverse.length >= k) break;
+    }
     if (diverse.length >= k) break;
   }
-  // A request with content keeps its picks on the content; only a bare mood keeps a taste pick.
-  const picked = ctx.focus === 'mood' ? keepTastePick(diverse, scored, liked, weights, (c, l) => closeToLiked(c, l, scales)) : diverse;
+  // A request with content keeps its picks on the content; only a bare mood keeps a taste pick,
+  // and only one from the same well-fitting set.
+  const picked = ctx.focus === 'mood' ? keepTastePick(diverse, pool, liked, weights, (c, l) => closeToLiked(c, l, scales)) : diverse;
   return {
     items: picked.map((s) => ({ filmId: s.candidate.id, score: s.score, components: s.components, reasons: reasonFacts(s, input, ctx, filters, { ...refs, liked, scales }) })),
     engineVersion: ENGINE_VERSION,
@@ -108,19 +114,15 @@ export async function fetchScales(source: CandidateSource, input: RecommendInput
 }
 
 /**
- * The retrieval vector: the seed's embedding when there is a seed, the free-text vector when the
- * text has content (a profile never pulls a topic's candidates away), else
- * `normalize(alpha * taste + (1 - alpha) * intent)` with the free-text vector or the mood
- * centroid as the intent. With no intent it is the taste vector alone, or null.
+ * The retrieval vector: the seed's embedding when there is a seed, else the intent (the free-text
+ * vector or the mood centroid), so a profile never pulls a request's candidates away from what
+ * was asked; taste orders them later. With no intent it is the taste vector alone, or null.
  */
-export function retrievalVector(input: RecommendInput, weights: Weights, seed: Candidate | null, centroid: Float32Array | null): Float32Array | null {
+export function retrievalVector(input: RecommendInput, seed: Candidate | null, centroid: Float32Array | null): Float32Array | null {
   if (seed) return seed.embedding;
-  const { taste, ratedCount } = input.profile;
   const intent = input.request.queryVector ?? centroid;
-  if (!intent) return taste ? normalize(taste) : null;
-  if (!taste || requestFocus(input.request) === 'content') return normalize(intent);
-  const alpha = tasteAlpha(weights, ratedCount, true);
-  return normalize(intent.map((v, i) => alpha * taste[i]! + (1 - alpha) * v));
+  const { taste } = input.profile;
+  return intent ? normalize(intent) : taste ? normalize(taste) : null;
 }
 
 /**
@@ -131,7 +133,7 @@ export async function candidateQuery(input: RecommendInput, weights: Weights, se
   const { request } = input;
   const centroid = request.moodId && !request.queryVector && !request.seed ? await source.moodCentroid(request.moodId) : null;
   return {
-    vector: retrievalVector(input, weights, seed, centroid),
+    vector: retrievalVector(input, seed, centroid),
     target: request.seed ? null : requestTarget(input, seed),
     moodId: request.moodId ?? null,
     filters: buildFilters(input, seed),

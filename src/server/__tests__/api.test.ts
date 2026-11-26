@@ -103,6 +103,17 @@ describe('API v1', () => {
     for (const item of body.items) expect(item.film.runtimeMin).toBeLessThanOrEqual(120);
   });
 
+  it('answers random letters with the could-not-understand state, and a rare real word with films', async () => {
+    const unclear = await read(await handleRecommend(rt, post('/recommend', { text: 'xqzvbn flurpgrock' })));
+    expect(unclear.items).toEqual([]);
+    expect(unclear.understood.unclear).toBe(true);
+    const rare = await read(await handleRecommend(rt, post('/recommend', { text: 'a polite bear' })));
+    expect(rare.items.length).toBeGreaterThan(0);
+    expect(rare.understood.unclear).toBeUndefined();
+    // A mood button with the same letters still picks by the mood.
+    expect((await read(await handleRecommend(rt, post('/recommend', { moodId: 'cozy', text: 'xqzvbn flurpgrock' })))).items.length).toBeGreaterThan(0);
+  });
+
   it('answers 503 for free text when the model is not available, and still serves moods', async () => {
     const noModel = await createRuntime({ db: h.db, source: rt.source, cookieSecret: SECRET, loadEmbedder: () => Promise.reject(new Error('model missing')) });
     const res = await handleRecommend(noModel, post('/recommend', { text: 'a dark thriller' }));
@@ -166,5 +177,14 @@ describe('onboarding marks', () => {
     expect(saved).toMatchObject({ marked: 2, tasteFilms: 1 });
     const marks = (await read(await handleOnboardingGet(rt, get('/onboarding', cookie)))).marks.map((m: { filmId: string }) => m.filmId);
     expect(marks.sort()).toEqual([a, c].sort());
+  });
+
+  it('clears one un-marked film on its own, with no other mark sent', async () => {
+    const cookie = cookieOf(await handleOnboardingGet(rt, get('/onboarding')))!;
+    const [a, b] = ['Arrival', 'Primer'].map(byTitle);
+    await handleOnboardingPost(rt, post('/onboarding', { marks: [{ filmId: a, kind: 'love' }, { filmId: b, kind: 'love' }] }, cookie));
+    expect(await read(await handleOnboardingPost(rt, post('/onboarding', { marks: [], cleared: [b] }, cookie)))).toMatchObject({ marked: 1, tasteFilms: 1 });
+    expect((await read(await handleOnboardingGet(rt, get('/onboarding', cookie)))).marks.map((m: { filmId: string }) => m.filmId)).toEqual([a]);
+    expect((await handleOnboardingPost(rt, post('/onboarding', { marks: [], cleared: [] }, cookie))).status).toBe(400);
   });
 });

@@ -64,13 +64,29 @@ export function Onboarding() {
   const { films, minMarks } = load;
   const count = Object.keys(marks).length;
   const left = Math.max(0, minMarks - count);
-  const toggle = (filmId: string, kind: MarkKind) =>
+  /** Clears a stored mark on the server at once, so an un-mark is kept even when the list stays under the minimum. */
+  const clearStored = async (filmId: string) => {
+    try {
+      await api('/api/v1/onboarding', { method: 'POST', body: { marks: [], cleared: [filmId] } });
+      setStored((s) => {
+        const next = { ...s };
+        delete next[filmId];
+        return next;
+      });
+    } catch (err) {
+      setSaveError(err instanceof ApiError ? t.onboarding.saveError : t.errors.generic);
+    }
+  };
+  const toggle = (filmId: string, kind: MarkKind) => {
+    const unmark = marks[filmId] === kind;
     setMarks((m) => {
       const next = { ...m };
       if (next[filmId] === kind) delete next[filmId];
       else next[filmId] = kind;
       return next;
     });
+    if (unmark && filmId in stored) void clearStored(filmId);
+  };
   const add = (film: FilmView) => {
     if (!films.some((f) => f.id === film.id)) setLoad({ ...load, films: [film, ...films] });
   };

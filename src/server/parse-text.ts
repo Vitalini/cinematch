@@ -167,8 +167,32 @@ export async function parseRules(text: string, resolveTitle: ParseDeps['resolveT
   return { request: out, rest };
 }
 
+/** The words of a text that are not filler, lower-cased. */
+export const contentWords = (text: string) => text.toLowerCase().split(/[^a-z0-9']+/).filter((w) => w !== '' && !FILLER.has(w));
+
 /** True when the text has a word that is not filler. */
-export const hasContent = (text: string) => text.toLowerCase().split(/[^a-z0-9']+/).some((w) => w !== '' && !FILLER.has(w));
+export const hasContent = (text: string) => contentWords(text).length > 0;
+
+/**
+ * How far the best film's cosine must stand above the catalog median before text in which no
+ * word is known still counts as understood. On the full catalog random letter strings reach at
+ * most 0.21 and real topics 0.19 to 0.33, so only text that finds a clear match passes this way.
+ */
+export const UNKNOWN_TEXT_MIN_LEAD = 0.25;
+
+/**
+ * True when the parser read nothing from the text: no runtime, company, seed, genre, feel word,
+ * documentary or lesser-known phrase. A mood from the embedding alone is not a word read.
+ */
+export const nothingRead = (request: ParsedText['request']) => Object.keys(request).every((k) => k === 'queryVector' || k === 'moodId');
+
+/** True when one of `words` occurs in a film's title or model text. */
+export async function catalogKnowsAWord(db: Db, words: readonly string[]): Promise<boolean> {
+  const safe = words.map((w) => w.replace(/[^a-z0-9']/g, '')).filter((w) => w !== '');
+  if (safe.length === 0) return false;
+  const res = await db.execute<{ known: boolean }>(sql`select exists(select 1 from film_text where text_en ~* ${`\\m(${safe.join('|')})\\M`}) as known`);
+  return res.rows[0]?.known === true;
+}
 
 const moodVectorCache = new WeakMap<Embedder, Promise<Array<{ id: MoodId; v: Float32Array }>>>();
 

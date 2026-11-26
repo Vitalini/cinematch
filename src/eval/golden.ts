@@ -13,10 +13,12 @@ export const COVERAGE_MIN = 0.9;
 export const EXPECTED_QUERIES = 48;
 /**
  * Golden sets: `main` is the gated set; `relevance` holds requests where the picks drifted away
- * from what was asked (a topic overridden by the profile, a seed's neighbourhood lost). It is
- * reported next to the gate, not gated.
+ * from what was asked (a topic overridden by the profile, a seed's neighbourhood lost); `mood`
+ * holds bare mood-button requests, two per mood (no profile, then a profile), each labelled with a
+ * list of films that fit the mood, written before any engine output. A pick off the list is a
+ * miss. Both are reported next to the gate, not gated.
  */
-export const GOLDEN_SETS = { main: '', relevance: 'relevance-' } as const;
+export const GOLDEN_SETS = { main: '', relevance: 'relevance-', mood: 'mood-' } as const;
 export type GoldenSet = keyof typeof GOLDEN_SETS;
 
 const qid = z.string().regex(/^Q\d+$/, 'expected a Wikidata QID');

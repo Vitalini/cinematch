@@ -156,11 +156,11 @@ function Picks({ view, idle, onRetry, children: actions }: { view: PicksView; id
         </div>
       );
     case 'done': {
-      const { items } = view.data;
+      const { items, understood } = view.data;
       if (items.length === 0)
         return (
-          <div className="state" data-testid="empty">
-            <p>{t.tonight.empty}</p>
+          <div className="state" data-testid={understood.unclear ? 'unclear' : 'empty'}>
+            <p>{understood.unclear ? t.tonight.unclear : t.tonight.empty}</p>
           </div>
         );
       return (

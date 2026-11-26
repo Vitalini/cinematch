@@ -18,6 +18,12 @@ export interface Weights {
   content: number;
   /** Taste weight, before the cold-start share, for a request with content: it breaks ties among films that fit. */
   contentTaste: number;
+  /**
+   * Taste weight, before the cold-start share, for a bare mood (a mood button, or text that maps
+   * onto a mood or the axes): it orders the films that fit the mood well instead of leading.
+   * `taste` stays for a request with no mood, text or seed, where the profile is all there is.
+   */
+  moodTaste: number;
   /** Subtracted from the score of a film marked "not this". */
   notThisPenalty: number;
   /** Ratings at which the taste vector reaches half its weight. */
@@ -41,6 +47,7 @@ export const DEFAULT_WEIGHTS: Weights = Object.freeze({
   novelty: 0.05,
   content: 0.6,
   contentTaste: 0.05,
+  moodTaste: 0.1,
   notThisPenalty: 0.2,
   tasteHalfRatings: 2,
   mmrLambda: 0.7,
@@ -62,7 +69,7 @@ export function tasteAlpha(weights: Weights, ratedCount: number, hasTaste: boole
 /**
  * What leads the ranking. `content`: the request names a topic or a seed, and that content is
  * the main term while taste only breaks ties. `mood`: a bare mood (a mood button, or text that
- * only describes a feel), where taste may lead.
+ * only describes a feel), where the mood leads and taste orders the films that fit it.
  */
 export type Focus = 'content' | 'mood';
 
@@ -70,12 +77,12 @@ export type Focus = 'content' | 'mood';
  * The component weights for one request. Taste is scaled by the cold-start share; mood is
  * dropped when the request has no mood, text or seed; a "lesser-known" request swaps the
  * popularity and novelty weights. A request with content uses `content` for the mood component
- * and `contentTaste` for taste. The remaining weights are scaled up proportionally so that all
- * five sum to 1.
+ * and `contentTaste` for taste; a bare mood uses `moodTaste`. The remaining weights are scaled
+ * up proportionally so that all five sum to 1.
  */
 export function effectiveWeights(weights: Weights, alpha: number, hasMood: boolean, lesserKnown = false, focus: Focus = 'mood'): Components {
   const content = focus === 'content' && hasMood;
-  const taste = (content ? weights.contentTaste : weights.taste) * alpha;
+  const taste = (content ? weights.contentTaste : hasMood ? weights.moodTaste : weights.taste) * alpha;
   const rest = {
     mood: hasMood ? (content ? weights.content : weights.mood) : 0,
     quality: weights.quality,

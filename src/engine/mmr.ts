@@ -53,6 +53,23 @@ export function selectDiverse(scored: readonly Scored[], k: number, weights: Wei
   return picked;
 }
 
+/**
+ * Films a bare mood request counts as fitting it well: the best this many by the score without
+ * the taste term (`fitScore`, the request alone), ties at the cut included. Taste orders the
+ * films inside this set; it never brings one in from outside.
+ */
+export const MOOD_FIT_POOL = 30;
+
+/** The films of `scored` that fit the request well: the best `size` by `fitScore`, with ties. */
+export function wellFitting(scored: readonly Scored[], size = MOOD_FIT_POOL): Scored[] {
+  const fits = scored.map((s) => s.fitScore).sort((a, b) => b - a);
+  const floor = fits[Math.min(size, fits.length) - 1] ?? -Infinity;
+  return scored.filter((s) => s.fitScore >= floor);
+}
+
+/** The well-fitting sets a bare mood request tries, the narrowest first and ending with all of `scored`. */
+export const moodFitSets = (scored: readonly Scored[]): Scored[][] => [wellFitting(scored), wellFitting(scored, 3 * MOOD_FIT_POOL), [...scored]];
+
 /** Liked films a profile needs before one pick is kept close to its taste. */
 export const TASTE_PICK_MIN_LIKED = 3;
 
@@ -61,7 +78,9 @@ export const TASTE_PICK_MIN_LIKED = 3;
  * request pulls elsewhere (a hide reshuffles the list, and the next taste film loses on
  * diversity). With at least `TASTE_PICK_MIN_LIKED` liked films and no pick close to any of
  * them (`isClose`), the last pick gives way to the best-scored film of the MMR pool that
- * is that close and keeps the caps. Without such a film the picks stay as they are.
+ * is that close and keeps the caps. The caller passes only films that may be picked: for a
+ * bare mood that is the well-fitting set (`wellFitting`), so a taste pick never trades the
+ * mood away. Without such a film the picks stay as they are.
  */
 export function keepTastePick(
   picked: readonly Scored[],
