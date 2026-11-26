@@ -1,0 +1,45 @@
+import { expect, test, type Page } from '@playwright/test';
+
+const cards = (page: Page) => page.getByTestId('film-card');
+const card = (page: Page, title: string) => cards(page).filter({ has: page.getByRole('heading', { name: title, exact: true }) });
+
+test('the phone header opens search; a typed title without its accent finds the film', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('link', { name: 'Search', exact: true }).click();
+  await expect(page).toHaveURL(/\/search$/);
+  const field = page.getByRole('searchbox', { name: 'Title or name' });
+  await expect(field).toBeFocused();
+  await field.fill('amelie');
+  await expect(card(page, 'Amélie')).toBeVisible();
+  await expect(page).toHaveURL(/\/search\?q=amelie$/);
+
+  const seen = card(page, 'Amélie').getByRole('button', { name: 'Seen it' });
+  await expect(seen).toHaveAttribute('aria-pressed', 'false');
+  await seen.click();
+  await expect(seen).toHaveAttribute('aria-pressed', 'true');
+  await expect(seen).toContainText('Seen');
+  await page.reload();
+  await expect(card(page, 'Amélie').getByRole('button', { name: 'Seen it' })).toHaveAttribute('aria-pressed', 'true');
+});
+
+test('a director’s name finds the films with the credit, and a query with no match says so', async ({ page }) => {
+  await page.goto('/search?q=villeneuve');
+  await expect(cards(page)).toHaveCount(4);
+  await expect(cards(page).first()).toContainText('Directed by Denis Villeneuve');
+  await page.getByRole('searchbox', { name: 'Title or name' }).fill('zzqx');
+  await expect(page.getByTestId('search-empty')).toContainText('No titles match “zzqx”');
+  await expect(cards(page)).toHaveCount(0);
+});
+
+test.describe('on a desktop', () => {
+  test.use({ viewport: { width: 1280, height: 800 }, isMobile: false, hasTouch: false });
+
+  test('the header field searches from any screen', async ({ page }) => {
+    await page.goto('/history');
+    const field = page.getByRole('search').getByRole('searchbox', { name: 'Search titles and people' });
+    await field.fill('kikis delivery');
+    await field.press('Enter');
+    await expect(page).toHaveURL(/\/search\?q=kikis\+delivery$/);
+    await expect(cards(page).first()).toContainText("Kiki's Delivery Service");
+  });
+});

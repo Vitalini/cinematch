@@ -1,19 +1,23 @@
 'use client';
 
-import { Bookmark, BookmarkCheck, CircleAlert, Clapperboard, Eye, EyeOff, SearchX, ThumbsDown } from 'lucide-react';
+import { Bookmark, BookmarkCheck, CircleAlert, Clapperboard, EyeOff, SearchX, ThumbsDown } from 'lucide-react';
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { t } from '../i18n/index.ts';
 import type { FilmView } from '../server/films.ts';
 import { LIST_OF, removeFromList, sendReaction, type CardReaction } from './feedback-client.ts';
 import { FilmCard, FilmCardSkeleton } from './FilmCard.tsx';
 import { RatingPicker } from './RatingPicker.tsx';
+import { SeenToggle } from './SeenToggle.tsx';
 import { Toast, toastOf, type ToastMessage } from './Toast.tsx';
 import type { PicksView } from './usePicks.ts';
+import { useSeen } from './useSeen.ts';
 
 export const PICKS_K = 5;
 
+export type PickReaction = Exclude<CardReaction, 'seen' | 'love' | 'dislike'>;
+
 /** The status line after a reaction was saved. */
-function savedText(kind: CardReaction, title: string, rating?: number): string {
+export function savedText(kind: PickReaction, title: string): string {
   switch (kind) {
     case 'watchlist':
       return t.actions.added(title);
@@ -21,29 +25,27 @@ function savedText(kind: CardReaction, title: string, rating?: number): string {
       return t.actions.hidden(title);
     case 'not_this':
       return t.actions.notThisDone(title);
-    default:
-      return rating != null ? t.actions.seenRated(title, rating) : t.actions.seenSaved(title);
   }
 }
 
 /**
- * Pick cards with their reactions. Watchlist marks the card; seen, "not this" and hide change
- * what the engine may pick, so they rebuild the list through `onRefresh`. A hidden card leaves
- * at once, and every reaction can be undone from the status line.
+ * Pick cards with their reactions. Watchlist marks the card; "not this" and hide change what the
+ * engine may pick, so they rebuild the list through `onRefresh`. The seen mark saves at once and
+ * offers a rating; the list is rebuilt when the offer closes. A hidden card leaves at once, and
+ * every reaction can be undone from the status line.
  */
 export function PickList({ view, idle, onRefresh }: { view: PicksView; idle: string; onRefresh(): Promise<boolean> }) {
   const [listed, setListed] = useState<ReadonlySet<string>>(new Set());
   const [gone, setGone] = useState<ReadonlySet<string>>(new Set());
-  const [rating, setRating] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [toast, setToast] = useState<ToastMessage | null>(null);
   const closeToast = useCallback(() => setToast(null), []);
 
   // A new pick list brings its own cards; cards hidden from the old one are not in it.
   const data = view.status === 'done' ? view.data : null;
+  const seen = useSeen({ say: setToast, onSettled: onRefresh, requestId: data?.requestId });
   useEffect(() => {
     setGone(new Set());
-    setRating(null);
     if (data) setListed(new Set(data.items.filter((i) => i.onList).map((i) => i.film.id)));
   }, [data]);
 
@@ -54,7 +56,7 @@ export function PickList({ view, idle, onRefresh }: { view: PicksView; idle: str
     return next;
   };
 
-  const undo = (film: FilmView, kind: CardReaction) => async () => {
+  const undo = (film: FilmView, kind: PickReaction) => async () => {
     try {
       await removeFromList(film.id, LIST_OF[kind]);
       if (kind === 'watchlist') {
@@ -69,7 +71,7 @@ export function PickList({ view, idle, onRefresh }: { view: PicksView; idle: str
     }
   };
 
-  const react = async (film: FilmView, kind: CardReaction, value?: number) => {
+  const react = async (film: FilmView, kind: PickReaction) => {
     if (kind === 'watchlist' && listed.has(film.id)) {
       setBusy(film.id);
       await undo(film, 'watchlist')();
@@ -80,9 +82,8 @@ export function PickList({ view, idle, onRefresh }: { view: PicksView; idle: str
     if (kind === 'hide') setGone((s) => toggle(s, film.id, true));
     if (kind === 'watchlist') setListed((s) => toggle(s, film.id, true));
     try {
-      await sendReaction(film.id, kind, { ...(value != null ? { rating: value } : {}), ...(data ? { requestId: data.requestId } : {}) });
-      setRating(null);
-      setToast(toastOf({ text: savedText(kind, film.title, value), onUndo: () => void undo(film, kind)() }));
+      await sendReaction(film.id, kind, data ? { requestId: data.requestId } : {});
+      setToast(toastOf({ text: savedText(kind, film.title), onUndo: () => void undo(film, kind)() }));
       if (kind !== 'watchlist') await onRefresh();
     } catch {
       if (kind === 'hide') setGone((s) => toggle(s, film.id, false));
@@ -97,30 +98,31 @@ export function PickList({ view, idle, onRefresh }: { view: PicksView; idle: str
     <>
       <div aria-live="polite">
         <Picks view={view} idle={idle} onRetry={() => void onRefresh()}>
-          {(film) =>
-            gone.has(film.id) ? null : rating === film.id ? (
-              <RatingPicker title={film.title} busy={busy === film.id} onRate={(n) => void react(film, 'seen', n)} onSkip={() => void react(film, 'seen')} onCancel={() => setRating(null)} />
-            ) : (
-              <div className="card-actions" role="group" aria-label={t.actions.group(film.title)}>
-                <button type="button" className="action action-primary" aria-pressed={listed.has(film.id)} disabled={busy === film.id} onClick={() => void react(film, 'watchlist')} data-action="watchlist">
-                  {listed.has(film.id) ? <BookmarkCheck className="icon" aria-hidden="true" /> : <Bookmark className="icon" aria-hidden="true" />}
-                  <span>{listed.has(film.id) ? t.actions.onList : t.actions.watchlist}</span>
-                </button>
-                <button type="button" className="action" disabled={busy === film.id} onClick={() => setRating(film.id)} data-action="seen">
-                  <Eye className="icon" aria-hidden="true" />
-                  <span>{t.actions.seen}</span>
-                </button>
-                <button type="button" className="action action-quiet" disabled={busy === film.id} onClick={() => void react(film, 'not_this')} data-action="not_this">
-                  <ThumbsDown className="icon" aria-hidden="true" />
-                  <span>{t.actions.notThis}</span>
-                </button>
-                <button type="button" className="action action-quiet" disabled={busy === film.id} onClick={() => void react(film, 'hide')} data-action="hide">
-                  <EyeOff className="icon" aria-hidden="true" />
-                  <span>{t.actions.hide}</span>
-                </button>
-              </div>
-            )
-          }
+          {(film) => {
+            if (gone.has(film.id)) return null;
+            const state = seen.stateOf(film.id);
+            const isBusy = busy === film.id || seen.busy === film.id;
+            return (
+              <>
+                <div className="card-actions" role="group" aria-label={t.actions.group(film.title)}>
+                  <button type="button" className="action action-primary" aria-pressed={listed.has(film.id)} disabled={isBusy} onClick={() => void react(film, 'watchlist')} data-action="watchlist">
+                    {listed.has(film.id) ? <BookmarkCheck className="icon" aria-hidden="true" /> : <Bookmark className="icon" aria-hidden="true" />}
+                    <span>{listed.has(film.id) ? t.actions.onList : t.actions.watchlist}</span>
+                  </button>
+                  <SeenToggle pressed={state.seen} busy={isBusy} onToggle={() => void seen.toggle(film, state)} />
+                  <button type="button" className="action action-quiet" disabled={isBusy} onClick={() => void react(film, 'not_this')} data-action="not_this">
+                    <ThumbsDown className="icon" aria-hidden="true" />
+                    <span>{t.actions.notThis}</span>
+                  </button>
+                  <button type="button" className="action action-quiet" disabled={isBusy} onClick={() => void react(film, 'hide')} data-action="hide">
+                    <EyeOff className="icon" aria-hidden="true" />
+                    <span>{t.actions.hide}</span>
+                  </button>
+                </div>
+                {seen.offer === film.id && <RatingPicker title={film.title} busy={isBusy} onRate={(n) => void seen.rate(film, n)} onSkip={() => void seen.skip(film)} />}
+              </>
+            );
+          }}
         </Picks>
       </div>
       <Toast message={toast} onClose={closeToast} />

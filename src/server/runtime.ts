@@ -10,6 +10,7 @@ import { llmFromEnv, type Llm } from '../llm/client.ts';
 import { fromRoot } from '../paths.ts';
 import { createCandidateSource } from './candidates.ts';
 import { parseText } from './parse-text.ts';
+import { loadIndex, type SearchIndex } from './search.ts';
 
 export type ModelState = 'idle' | 'loading' | 'ready' | 'unavailable';
 
@@ -24,6 +25,8 @@ export interface Runtime {
   /** The embedding model, loaded on first use; rejects when the weights are not cached. */
   embedder(): Promise<Embedder>;
   modelState(): ModelState;
+  /** The title index, built on first use and kept for the life of the process. */
+  searchIndex(): Promise<SearchIndex>;
 }
 
 /** Builds a runtime over an open database. The server builds one; tests build one per suite. */
@@ -51,6 +54,12 @@ export async function createRuntime(opts: {
       model = null;
       throw err;
     }));
+  let index: Promise<SearchIndex> | null = null;
+  const searchIndex = () =>
+    (index ??= loadIndex(opts.db).catch((err: unknown) => {
+      index = null;
+      throw err;
+    }));
   return {
     db: opts.db,
     source: opts.source,
@@ -59,6 +68,7 @@ export async function createRuntime(opts: {
     llm: opts.llm ?? null,
     embedder,
     modelState: () => state,
+    searchIndex,
   };
 }
 
@@ -112,10 +122,13 @@ export function getRuntime(): Promise<Runtime> {
   return shared.runtime;
 }
 
-/** Opens the database and loads the model in the background, so the first request is fast. */
+/** Opens the database, builds the title index and loads the model in the background, so the first request is fast. */
 export function warmUp(): void {
   getRuntime()
-    .then((rt) => rt.embedder())
+    .then(async (rt) => {
+      await rt.searchIndex();
+      return rt.embedder();
+    })
     .then(
       () => console.log('[cinematch] language model ready'),
       (err: unknown) => console.warn(`[cinematch] warm-up: ${err instanceof Error ? err.message : String(err)}`),

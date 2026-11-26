@@ -1,15 +1,17 @@
 import { and, eq, inArray, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { film, profile, reaction, recommendationLog } from '../db/schema.ts';
-import { filmViews, onboardingFilms, searchFilms } from './films.ts';
+import { filmViews, onboardingFilms, type FilmView } from './films.ts';
 import { loadProfile } from './profile.ts';
-import { addReaction, profileLists, reactionBody, rebuildTaste, removeBody, removeFromList } from './reactions.ts';
+import { addReaction, profileLists, reactionBody, rebuildTaste, removeBody, removeFromList, titleStates, type TitleState } from './reactions.ts';
 import { recommendBody, recommendForProfile } from './recommend-service.ts';
 import { getRuntime, type Runtime } from './runtime.ts';
+import { MAX_QUERY, queryIndex, type Hit } from './search.ts';
+import { loadStats } from './stats.ts';
 import { clearCookieHeader, COOKIE_NAME, readCookie, resolveSession, verifyProfileId, type Session } from './session.ts';
 
-/** Marks the onboarding screen offers. */
-export const MARK_KINDS = ['love', 'dislike', 'not_seen'] as const;
+/** Marks the onboarding screen offers. "seen" marks a film as watched with no effect on the taste. */
+export const MARK_KINDS = ['love', 'dislike', 'not_seen', 'seen'] as const;
 export type MarkKind = (typeof MARK_KINDS)[number];
 /** Marks a profile needs before onboarding counts as done. */
 export const ONBOARDING_MIN_MARKS = 10;
@@ -73,10 +75,41 @@ export async function handleRecommend(rt: Runtime, req: Request): Promise<Respon
   return json(await recommendForProfile(rt, session.profileId, body.value), 200, session);
 }
 
-/** `GET /api/v1/films/search?q=`: up to eight films by title. */
+/** The search text of a request, trimmed and cut to the longest query the index reads. */
+export const cleanQuery = (q: string | null | undefined) => (q ?? '').trim().slice(0, MAX_QUERY);
+const queryOf = (url: URL) => cleanQuery(url.searchParams.get('q'));
+
+/** `GET /api/v1/films/search?q=`: up to eight films with an embedding by title, for the onboarding and seed pickers. */
 export async function handleSearch(rt: Runtime, req: Request): Promise<Response> {
-  const q = (new URL(req.url).searchParams.get('q') ?? '').trim().slice(0, 100);
-  return json({ films: q.length < 2 ? [] : await searchFilms(rt.db, q) });
+  const hits = queryIndex(await rt.searchIndex(), queryOf(new URL(req.url)), { limit: 8, embeddedOnly: true });
+  return json({ films: await filmViews(rt.db, hits.map((h) => h.id)) });
+}
+
+export type SearchHit = { kind: 'film'; film: FilmView; state: TitleState } & Omit<Hit, 'id'>;
+export const SEARCH_LIMIT = 20;
+
+/** Titles and the films of matching people, with the state of each for the profile (none without one). */
+export async function searchTitles(rt: Runtime, profileId: string | null, query: string, limit = SEARCH_LIMIT): Promise<SearchHit[]> {
+  const hits = queryIndex(await rt.searchIndex(), query, { limit, people: true });
+  const ids = hits.map((h) => h.id);
+  const [views, states] = await Promise.all([filmViews(rt.db, ids), profileId ? titleStates(rt.db, profileId, ids) : new Map<string, TitleState>()]);
+  const byId = new Map(views.map((v) => [v.id, v]));
+  return hits.flatMap(({ id, ...hit }) => {
+    const film = byId.get(id);
+    return film ? [{ kind: 'film' as const, film, ...hit, state: states.get(id) ?? { seen: false, rating: null, onList: false } }] : [];
+  });
+}
+
+const searchLimit = z.coerce.number().int().min(1).max(30).default(SEARCH_LIMIT);
+
+/** `GET /api/v1/search?q=&limit=`: titles and the films of matching people, with the profile's state of each. */
+export async function handleTitleSearch(rt: Runtime, req: Request): Promise<Response> {
+  const url = new URL(req.url);
+  const limit = searchLimit.safeParse(url.searchParams.get('limit') ?? undefined);
+  if (!limit.success) return fail(400, 'invalid_request', 'limit must be an integer from 1 to 30.');
+  const query = queryOf(url);
+  const session = await resolveSession(rt.db, req, rt.cookieSecret);
+  return json({ query, results: await searchTitles(rt, session.profileId, query, limit.data) }, 200, session);
 }
 
 /** `GET /api/v1/onboarding`: films to mark, with the profile's marks so far. */
@@ -143,6 +176,12 @@ export async function handleReactionDelete(rt: Runtime, req: Request): Promise<R
 export async function handleLists(rt: Runtime, req: Request): Promise<Response> {
   const session = await resolveSession(rt.db, req, rt.cookieSecret);
   return json(await profileLists(rt.db, session.profileId), 200, session);
+}
+
+/** `GET /api/v1/stats`: what the device profile has seen, computed from its own reactions. */
+export async function handleStats(rt: Runtime, req: Request): Promise<Response> {
+  const session = await resolveSession(rt.db, req, rt.cookieSecret);
+  return json(await loadStats(rt.db, session.profileId), 200, session);
 }
 
 /**

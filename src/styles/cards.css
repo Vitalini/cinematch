@@ -363,6 +363,14 @@
   color: var(--accent-ink);
 }
 
+/* The seen mark: outlined until pressed, then filled in ink with a check. */
+.action-seen[aria-pressed='true'],
+.action-seen[aria-pressed='true']:hover:not(:disabled) {
+  border-color: var(--ink);
+  background: var(--ink);
+  color: var(--bg);
+}
+
 .action-quiet {
   padding: 0 var(--space-2);
   border-color: transparent;

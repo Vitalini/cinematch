@@ -1,0 +1,157 @@
+import fc from 'fast-check';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { openDb, type DbHandle } from '../../db/client.ts';
+import { loadFixtureCatalog } from '../../db/fixture-catalog.ts';
+import { buildIndex, loadIndex, normalizeTitle, queryIndex, trigramSimilarity, type CreditRow, type SearchIndex, type TitleRow } from '../search.ts';
+
+let h: DbHandle;
+let index: SearchIndex;
+const titleOf = new Map<string, string>();
+
+beforeAll(async () => {
+  h = await openDb('memory:');
+  await loadFixtureCatalog(h.db);
+  index = await loadIndex(h.db);
+  for (const t of index.titles) titleOf.set(t.id, t.title);
+}, 60_000);
+afterAll(async () => {
+  await h.close();
+});
+
+const search = (q: string, limit = 20) => queryIndex(index, q, { limit, people: true });
+const titles = (q: string) => search(q).map((hit) => titleOf.get(hit.id));
+
+describe('normalizeTitle', () => {
+  it('drops accents, case, punctuation and apostrophes, and reads "&" as "and"', () => {
+    expect(normalizeTitle('Amélie')).toBe('amelie');
+    expect(normalizeTitle("Kiki's Delivery Service")).toBe('kikis delivery service');
+    expect(normalizeTitle('Kiki’s')).toBe('kikis');
+    expect(normalizeTitle('Pride & Prejudice')).toBe('pride and prejudice');
+    expect(normalizeTitle('Mad Max: Fury Road')).toBe('mad max fury road');
+    expect(normalizeTitle('WALL·E')).toBe('wall e');
+    expect(normalizeTitle('Ørnen  Łódź Æon Straße')).toBe('ornen lodz aeon strasse');
+  });
+
+  it('is idempotent and ignores case, accents and punctuation', () => {
+    fc.assert(
+      fc.property(fc.string({ unit: 'grapheme', maxLength: 40 }), (s) => {
+        const key = normalizeTitle(s);
+        expect(normalizeTitle(key)).toBe(key);
+      }),
+    );
+    const accented: Record<string, string> = { a: 'á', e: 'é', i: 'ï', o: 'ô', u: 'ü', c: 'ç', n: 'ñ' };
+    fc.assert(
+      fc.property(fc.stringMatching(/^[a-z][a-z ]{0,30}$/), fc.constantFrom('', '!', ':', ' - ', '.', ','), (s, punct) => {
+        const key = normalizeTitle(s);
+        expect(normalizeTitle(s.toUpperCase())).toBe(key);
+        expect(normalizeTitle(s.replace(/[aeiocn]/g, (c) => accented[c]!))).toBe(key);
+        expect(normalizeTitle(`${punct}${s.replace(/ /g, ` ${punct} `)}${punct}`)).toBe(key);
+      }),
+    );
+  });
+});
+
+describe('trigramSimilarity', () => {
+  it('matches pg_trgm on simple words', () => {
+    expect(trigramSimilarity('arrival', 'arrival')).toBe(1);
+    // "  arrival " has 8 trigrams and "  arival " 7; they share 6.
+    expect(trigramSimilarity('arrival', 'arival')).toBeCloseTo(6 / 9);
+    expect(trigramSimilarity('dune', 'zzqx')).toBe(0);
+  });
+});
+
+describe('queryIndex on the fixture catalog', () => {
+  it('ranks an exact title first', () => {
+    expect(titles('dune')[0]).toBe('Dune');
+    expect(search('dune')[0]!.match).toBe('exact');
+  });
+
+  it('ignores a leading article, accents and punctuation', () => {
+    for (const q of ['intouchables', 'the intouchables', 'The Intouchables!']) {
+      expect(titles(q)[0]).toBe('The Intouchables');
+      expect(search(q)[0]!.match).toBe('exact');
+    }
+    expect(search('amelie')[0]).toMatchObject({ id: 'Q484048', match: 'exact' });
+    expect(titles('kikis delivery')[0]).toBe("Kiki's Delivery Service");
+    expect(titles("kiki's")[0]).toBe("Kiki's Delivery Service");
+    expect(titles('pride and prejudice')[0]).toBe('Pride & Prejudice');
+  });
+
+  it('finds prefixes, words and typos', () => {
+    expect(search('groundhog')[0]).toMatchObject({ match: 'prefix' });
+    expect(titles('groundhog')[0]).toBe('Groundhog Day');
+    expect(search('fury')[0]).toMatchObject({ match: 'word' });
+    expect(titles('fury')[0]).toBe('Mad Max: Fury Road');
+    expect(search('arival')[0]).toMatchObject({ match: 'fuzzy' });
+    expect(titles('arival')[0]).toBe('Arrival');
+    expect(titles('memnto')[0]).toBe('Memento');
+  });
+
+  it('adds the films of a matching person, best-known first, with the role', () => {
+    const hits = search('villeneuve');
+    expect(hits.map((x) => titleOf.get(x.id))).toEqual(['Dune', 'Arrival', 'Sicario', 'Prisoners']);
+    for (const hit of hits) expect(hit).toMatchObject({ match: 'person', via: { name: 'Denis Villeneuve', role: 'director' } });
+    expect(titles('katia lund')).toEqual(['City of God']);
+    expect(queryIndex(index, 'villeneuve', { limit: 8 })).toEqual([]);
+  });
+
+  it('puts the films of a person named in full before titles one typo away', () => {
+    const small = buildIndex(
+      [
+        { id: 'Q1', title: 'Brick', sitelinks: 90, embedded: true },
+        { id: 'Q2', title: 'A Clockwork Orange', sitelinks: 50, embedded: true },
+      ],
+      [{ personId: 'Q9', name: 'Stanley Kubrick', filmId: 'Q2', role: 'director' }],
+    );
+    expect(queryIndex(small, 'kubrick', { limit: 5, people: true }).map((x) => [x.id, x.match])).toEqual([
+      ['Q2', 'person'],
+      ['Q1', 'fuzzy'],
+    ]);
+  });
+
+  it('returns nothing for no match, a short query and only the first 100 characters', () => {
+    expect(search('zzqx')).toEqual([]);
+    expect(search('a')).toEqual([]);
+    expect(search(' ')).toEqual([]);
+    expect(titles(`dune${' '.repeat(96)}zzzz`)[0]).toBe('Dune');
+  });
+
+  it('keeps to the limit and to embedded films when asked', () => {
+    expect(search('the', 3)).toHaveLength(3);
+    const embedded = new Set(index.titles.filter((t) => t.embedded).map((t) => t.id));
+    for (const hit of queryIndex(index, 'the', { limit: 30, embeddedOnly: true })) expect(embedded.has(hit.id)).toBe(true);
+  });
+
+  it('finds every title by its own title first', () => {
+    for (const t of index.titles) {
+      const first = search(t.title)[0]!;
+      expect(first.match).toBe('exact');
+      expect(titleOf.get(first.id), t.title).toBe(t.title);
+    }
+  });
+});
+
+describe('queryIndex speed', () => {
+  it('answers on 15,000 titles and 70,000 names with a p95 under 20 ms', () => {
+    const rand = fc.sample(fc.stringMatching(/^[a-z]{3,9}( [a-z]{2,9}){0,3}$/), { numRuns: 85_000, seed: 7 });
+    const titles: TitleRow[] = rand.slice(0, 15_000).map((title, i) => ({ id: `Q${i + 1}`, title, sitelinks: i % 90, embedded: i % 5 > 0 }));
+    const credits: CreditRow[] = rand.slice(15_000).map((name, i) => ({ personId: `Q${100_000 + i}`, name, filmId: `Q${(i % 15_000) + 1}`, role: i % 9 ? 'cast' : 'director' }));
+    const big = buildIndex(titles, credits);
+    const queries = fc.sample(fc.stringMatching(/^[a-z]{2,8}( [a-z]{1,6})?$/), { numRuns: 50, seed: 11 });
+    queryIndex(big, 'warm up', { limit: 20, people: true });
+    // The best of three runs per query, so other test files running beside this one do not decide it.
+    const times = queries.map((q) =>
+      Math.min(
+        ...[0, 1, 2].map(() => {
+          const start = performance.now();
+          queryIndex(big, q, { limit: 20, people: true });
+          return performance.now() - start;
+        }),
+      ),
+    );
+    times.sort((a, b) => a - b);
+    const p95 = times[Math.ceil(times.length * 0.95) - 1]!;
+    console.log(`search speed: p95 ${p95.toFixed(2)} ms over ${queries.length} queries`);
+    expect(p95).toBeLessThan(20);
+  });
+});
