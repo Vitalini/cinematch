@@ -500,10 +500,22 @@ Common rules:
 | DELETE | `/backups/<name>` | `{}` | `{ deleted: true }`; a `<folder>.pre-restore-<stamp>` name deletes that kept folder | 400, 404 |
 | POST | `/backups/<name>/restore` | `{}` | `202 { job }` (kind `restore`); the job result is `{ restored, kept }` | 400, 404, 409 |
 
+
+| GET | `/profiles` | — | `{ profiles: [{ id, label: string \| null, createdAt, lastSeenAt, filmMarks, ratings, seriesMarks }] }`; film counts and ratings use the latest reaction per film | — |
+| POST | `/profiles` | Marks export JSON (format below); at most 5 MB and 100,000 total film and series marks | `201 { profileId, imported, skipped, unknown }`; creates a profile with the file's label | 400 `invalid_json`, `invalid_request` |
+| PATCH | `/profiles/<id>` | `{ label }` (trimmed, 1–60 characters) | `{ profile: { id, label, createdAt, lastSeenAt } }` | 400 `invalid_json`, `invalid_request`, 404 `not_found` |
+| DELETE | `/profiles/<id>` | `{}` | `{ deleted: true }`; deletes marks, taste and the request log | 400 `invalid_request`, 404 `not_found` |
+| GET | `/profiles/<id>/marks` | — | JSON attachment `cinematch-profile-<id>.json`: `{ format: 'cinematch-profile-marks', version: 1, exportedAt, label, reactions: [{ filmId, kind, rating, createdAt }], series: [{ seriesId, seasonsSeen, rating, markedAt, updatedAt }] }` | 400 `invalid_request`, 404 `not_found` |
+| POST | `/profiles/<id>/marks` | Marks export JSON; same limits as `POST /profiles` | `{ profileId, imported, skipped, unknown }`; merges the whole log, keeps newer series marks and rebuilds taste; does not rename the target | 400 `invalid_json`, `invalid_request`, 404 `not_found` |
+| DELETE | `/profiles/<id>/marks` | `{}` | `{ reset: true }`; deletes film reactions, series marks and taste, keeps the profile and request log | 400 `invalid_request`, 404 `not_found` |
+| POST | `/profiles/<id>/device` | `{}` | `{ profileId }` + signed `Set-Cookie: cm_device=…; Path=/; Max-Age=34560000; HttpOnly; SameSite=Lax` | 400 `invalid_request`, 404 `not_found` |
+
+Marks import counts are row counts: `imported` counts inserted film events and inserted/updated series marks; `skipped` counts duplicate film events and series marks no newer than the stored mark; `unknown` counts rows whose title is absent. UTC timestamps retain up to six fractional digits. Equal-time film events retain their input order; an imported event follows existing events at the same time. Equal-time series marks keep the stored value. All imports are transactional.
+
 `JobView`: `{ id, kind, label, params, status: 'running' | 'done' | 'failed' | 'cancelled' | 'interrupted', progress: { phase, done, total \| null } | null, log: string[] (last 200), result, error: string | null, createdAt, startedAt, finishedAt }`.
 
 **Polling contract.** Poll `GET /jobs/current` every 1.5 s while `job.status === 'running'`, every 10 s otherwise. The in-memory record is the source while a job runs; the database row is flushed at most every 2 s and at the end, so `GET /jobs` and `GET /jobs/<id>` can lag the log by up to 2 s. After a server restart `jobs/current` is null until a job runs; `GET /jobs` shows the cut-off job as `interrupted` ("Run again" = `POST /jobs` with the same `kind` and `params`). During a restore every other admin call answers 503 `maintenance`: retry with back-off until `jobs/current` shows the restore `done` or `failed`. A catalog job with `backupFirst` logs `backup: <name>` first.
 
 **Client helper.** None was written; `src/components/admin/admin-client.ts` (planned for the screens) should send `credentials: 'same-origin'`, `content-type: application/json` and a JSON body (`{}` when empty) on every mutation, map `error.code` to messages in `en.ts`, and retry 503 `maintenance`.
 
-**Not built yet (server side):** add a title (`GET /titles/lookup`, `GET /titles/preview`, `POST /titles`, the `add-title` job, `fixture-fetch`), and profiles and marks (`/profiles`, `/profiles/<id>`, `/profiles/<id>/marks`, `/profiles/<id>/device`). Remaining server work, in order: add a title, then profiles and marks.
+**Not built yet (server side):** add a title (`GET /titles/lookup`, `GET /titles/preview`, `POST /titles`, the `add-title` job, `fixture-fetch`). Remaining server work: add a title.
