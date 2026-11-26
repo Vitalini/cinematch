@@ -9,7 +9,7 @@ import { fmt, readStep, writeStep } from './setup-state.ts';
 import { createWikidataClient } from './wikidata/client.ts';
 import { ingest } from './wikidata/ingest.ts';
 import { createWikipediaClient } from './wikipedia/client.ts';
-import { fetchPlots, plotClient, plotTitles, STEP as PLOT_STEP } from './wikipedia/plot.ts';
+import { fetchPlots, plotClient, plotTitles, PLOT_CACHE_DIR, STEP as PLOT_STEP } from './wikipedia/plot.ts';
 import { buildText } from './wikipedia/text.ts';
 
 export const DEFAULT_TARGET = 12_000;
@@ -63,7 +63,8 @@ export const STEPS: Step[] = [
     name: 'text',
     data: true,
     async run({ db, log }) {
-      const client = createWikipediaClient({ cacheDir: 'data/cache/wikipedia' });
+      // The plot step's folder by name, so the text step cannot silently miss the plots it fetched.
+      const client = createWikipediaClient({ cacheDir: 'data/cache/wikipedia', plotCacheDir: PLOT_CACHE_DIR });
       const r = await buildText(db, client, { log });
       return `${r.films} films, ${r.full} full (${((100 * r.full) / Math.max(r.films, 1)).toFixed(1)}%), ${client.stats.requests} requests, ${client.stats.cacheHits} cached`;
     },

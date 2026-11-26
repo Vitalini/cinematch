@@ -36,13 +36,13 @@ async function readBody<T>(req: Request, schema: z.ZodType<T>): Promise<{ ok: tr
   return { ok: true, value: parsed.data };
 }
 
-/** The latest onboarding mark per film of a profile. */
+/** The latest onboarding mark per film of a profile. A loved film with a rating came from a card, not from onboarding. */
 async function marksOf(rt: Runtime, profileId: string): Promise<Array<{ filmId: string; kind: MarkKind }>> {
-  const res = await rt.db.execute<{ film_id: string; kind: string }>(sql`
-    select distinct on (film_id) film_id, kind from reaction
+  const res = await rt.db.execute<{ film_id: string; kind: string; rating: number | null }>(sql`
+    select distinct on (film_id) film_id, kind, rating from reaction
     where profile_id = ${profileId}
     order by film_id, created_at desc, id desc`);
-  return res.rows.flatMap((r) => ((MARK_KINDS as readonly string[]).includes(r.kind) ? [{ filmId: r.film_id, kind: r.kind as MarkKind }] : []));
+  return res.rows.flatMap((r) => ((MARK_KINDS as readonly string[]).includes(r.kind) && r.rating == null ? [{ filmId: r.film_id, kind: r.kind as MarkKind }] : []));
 }
 
 async function profileSummary(rt: Runtime, profileId: string) {

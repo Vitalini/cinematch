@@ -123,7 +123,7 @@ export function Onboarding() {
           {saving ? t.onboarding.saving : t.onboarding.continue}
         </button>
         {left > 0 && <span className="note">{t.onboarding.continueHint(left)}</span>}
-        <Link href="/" className="note">
+        <Link href="/" className="note tap-link">
           {t.onboarding.skip}
         </Link>
         {saveError && (

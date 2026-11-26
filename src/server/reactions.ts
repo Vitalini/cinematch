@@ -4,7 +4,7 @@ import type { Db } from '../db/client.ts';
 import { profileTaste, reaction, type ReactionKind } from '../db/schema.ts';
 import { textArray, vectorLiteral } from './candidates.ts';
 import { filmViews, type FilmView } from './films.ts';
-import { loadProfile } from './profile.ts';
+import { LIKED_RATING, loadProfile } from './profile.ts';
 
 const qid = z.string().regex(/^Q\d+$/, 'expected a Wikidata QID');
 
@@ -51,9 +51,12 @@ export async function rebuildTaste(db: Db, profileId: string): Promise<void> {
     .onConflictDoUpdate({ target: profileTaste.profileId, set: { taste, nRated: p.ratedCount, updatedAt: sql`now()` } });
 }
 
+/** A "seen" film rated LIKED_RATING or more is stored as loved, with its rating. */
+export const storedKind = (body: Pick<ReactionBody, 'kind' | 'rating'>): CardReaction => (body.kind === 'seen' && (body.rating ?? 0) >= LIKED_RATING ? 'love' : body.kind);
+
 /** Stores one reaction and rebuilds the taste vector. */
 export async function addReaction(db: Db, profileId: string, body: ReactionBody): Promise<void> {
-  await db.insert(reaction).values({ profileId, filmId: body.filmId, kind: body.kind, rating: body.rating ?? null, requestId: body.requestId ?? null });
+  await db.insert(reaction).values({ profileId, filmId: body.filmId, kind: storedKind(body), rating: body.rating ?? null, requestId: body.requestId ?? null });
   await rebuildTaste(db, profileId);
 }
 

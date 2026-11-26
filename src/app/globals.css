@@ -16,6 +16,8 @@
   --serif: 'Iowan Old Style', 'Palatino Linotype', Palatino, 'Book Antiqua', Georgia, 'Times New Roman', serif;
   --sans: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
   --gutter: 16px;
+  /* The smallest hit area of any control (WCAG 2.5.5 target size). */
+  --tap: 44px;
   --shadow: 0 1px 0 rgb(255 255 255 / 0.04) inset, 0 18px 40px -24px rgb(0 0 0 / 0.8);
 }
 
@@ -127,6 +129,7 @@ select {
 .wordmark {
   display: inline-flex;
   align-items: center;
+  min-height: var(--tap);
   gap: 8px;
   color: var(--paper);
   text-decoration: none;
@@ -157,7 +160,9 @@ select {
   list-style: none;
 }
 .site-nav a {
-  display: block;
+  display: flex;
+  align-items: center;
+  min-height: var(--tap);
   padding: 7px 8px;
   border-radius: 999px;
   color: var(--paper-2);
@@ -391,7 +396,7 @@ legend,
   background: var(--ink-3);
 }
 .button-small {
-  min-height: 36px;
+  min-height: var(--tap);
   padding: 6px 12px;
   font-size: 0.88rem;
 }
@@ -415,7 +420,7 @@ legend,
 .segment span {
   display: inline-flex;
   align-items: center;
-  min-height: 40px;
+  min-height: var(--tap);
   padding: 8px 14px;
   border: 1px solid var(--line);
   border-radius: 999px;
@@ -469,11 +474,20 @@ legend,
 
 .taste-note {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 10px;
+  gap: 0 10px;
   margin: 14px 0 0;
   color: var(--muted);
   font-size: 0.88rem;
+}
+/* A text link that stands alone: its box, not only its words, takes the tap. */
+.tap-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: var(--tap);
+  min-height: var(--tap);
 }
 
 /* Results */
@@ -681,6 +695,11 @@ legend,
   margin: 0;
   font-size: 0.8rem;
 }
+.card-source a {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--tap);
+}
 
 /* Skeleton */
 .skeleton .card-poster {
@@ -776,7 +795,7 @@ legend,
   gap: 6px;
 }
 .verdict button {
-  min-height: 40px;
+  min-height: var(--tap);
   padding: 6px 10px;
   border: 1px solid var(--line);
   border-radius: 999px;
@@ -963,8 +982,8 @@ legend,
 }
 .toast-close {
   flex: none;
-  width: 36px;
-  height: 36px;
+  width: var(--tap);
+  height: var(--tap);
   border: 0;
   border-radius: 999px;
   background: transparent;
@@ -1039,6 +1058,7 @@ legend,
   line-height: 1.2;
 }
 .link-button {
+  min-height: var(--tap);
   padding: 0;
   border: 0;
   background: none;
@@ -1098,7 +1118,7 @@ legend,
   color: #ffe2dc;
 }
 .select {
-  min-height: 36px;
+  min-height: var(--tap);
   padding: 6px 30px 6px 12px;
   border: 1px solid var(--line);
   border-radius: var(--radius-sm);
@@ -1174,9 +1194,17 @@ legend,
   font-size: 1.2rem;
   font-weight: 500;
 }
+.source h3 a {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--tap);
+}
 .licence {
+  display: inline-flex;
+  align-items: center;
   justify-self: start;
-  padding: 2px 9px;
+  min-height: var(--tap);
+  padding: 2px 14px;
   border-radius: 999px;
   background: var(--ink-3);
   color: var(--paper);

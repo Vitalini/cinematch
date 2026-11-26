@@ -85,7 +85,8 @@ export const en = {
     firstRunBody: 'Mark ten films you know and the picks start to learn your taste. It takes a minute.',
     firstRunAction: 'Teach it your taste',
     firstRunLater: 'Not now',
-    tasteNote: (n: number) => `Tuned by ${n} ${n === 1 ? 'film' : 'films'} you marked or rated.`,
+    tasteNote: (n: number) => `Tuned by ${n} ${n === 1 ? 'film' : 'films'} you loved, disliked or added to your list.`,
+    tasteNeutral: 'Films you saw and rated under 8 stay out of your picks but do not tune them.',
     tasteEdit: 'Edit',
   },
   actions: {
@@ -272,6 +273,7 @@ export const en = {
     codeTitle: 'Code',
     code: 'The source code is under the MIT License. The licence does not cover the data.',
     back: 'Back to tonight',
+    newTab: ' (opens in a new tab)',
   },
   errors: {
     generic: 'The server could not answer. Check that it is running and try again.',

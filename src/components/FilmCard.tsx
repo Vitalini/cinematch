@@ -46,7 +46,7 @@ export function FilmCard({ film, reasons, index, children }: { film: FilmView; r
         {film.excerpt && <p className="card-excerpt">{film.excerpt}</p>}
         {film.wikipediaUrl && (
           <p className="card-source">
-            <a href={film.wikipediaUrl} target="_blank" rel="noreferrer" aria-label={t.card.wikipediaLink(film.title)}>
+            <a href={film.wikipediaUrl} target="_blank" rel="noopener noreferrer" aria-label={t.card.wikipediaLink(film.title)}>
               {t.card.fromWikipedia}
             </a>
           </p>

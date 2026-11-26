@@ -52,18 +52,31 @@ export async function fetchPlots(titles: readonly string[], client: WikipediaCli
 
 export const plotClient = () => createWikipediaClient({ plotCacheDir: PLOT_CACHE_DIR });
 
+/** `--limit` (films) and `--budget-min` (minutes) as positive numbers; anything else is an error, never "no limit". */
+export function plotOptions(values: { limit?: string; 'budget-min'?: string }): { limit?: number; budgetMs?: number } {
+  const positive = (raw: string | undefined, name: string, integer: boolean) => {
+    if (raw == null) return undefined;
+    const n = Number(raw);
+    if (!Number.isFinite(n) || n <= 0 || (integer && !Number.isInteger(n))) throw new Error(`${name} takes a positive ${integer ? 'integer' : 'number'}`);
+    return n;
+  };
+  const limit = positive(values.limit, '--limit', true);
+  const minutes = positive(values['budget-min'], '--budget-min', false);
+  return { limit, budgetMs: minutes != null ? minutes * 60_000 : undefined };
+}
+
 async function main(): Promise<void> {
   const { values } = parseArgs({ options: { limit: { type: 'string' }, 'budget-min': { type: 'string' } } });
+  const { limit, budgetMs } = plotOptions(values);
   const { db, close } = await openDb();
   let titles: string[];
   try {
-    titles = await plotTitles(db, values.limit ? Number(values.limit) : undefined);
+    titles = await plotTitles(db, limit);
   } finally {
     // The fetch runs without the database, so other scripts can use it meanwhile.
     await close();
   }
   const client = plotClient();
-  const budgetMs = values['budget-min'] ? Number(values['budget-min']) * 60_000 : undefined;
   const r = await fetchPlots(titles, client, { budgetMs, log: (l) => console.log(l) });
   const fresh = r.requests;
   console.log(

@@ -4,7 +4,7 @@ import type { CriticScore, MoodFit } from '../db/schema.ts';
 import { KIDS_MAX_AGE } from '../engine/filters.ts';
 import { createMemorySource } from '../engine/memory-source.ts';
 import { AXES, normalisePoint } from '../engine/moods.ts';
-import { SCALE_QUANTILES, SELF_COS } from '../engine/scale.ts';
+import { SCALE_QUANTILES, scaleFrom, SELF_COS } from '../engine/scale.ts';
 import { MOOD_AXIS_SHARE, targetAxes } from '../engine/score.ts';
 import type { Axes, Candidate, CandidateQuery, CandidateSource, Filters, MoodId } from '../engine/types.ts';
 
@@ -145,10 +145,14 @@ export function createPgSource(db: Db): CandidateSource {
         select r.i, percentile_cont(${`{${[...SCALE_QUANTILES, 1].join(',')}}`}::float8[]) within group (order by 1 - (e.embedding <=> r.v)) as q
         from film_embedding e cross join (values ${values}) as r(i, v, film)
         where not r.film or 1 - (e.embedding <=> r.v) < ${SELF_COS} group by r.i order by r.i`);
-      return res.rows.map((r) => {
-        const [p50, p90, p99, p995, p999, max] = r.q.map(Number) as [number, number, number, number, number, number];
-        return { p50, p90, p99, p995, p999, max };
-      });
+      const byRef = new Map(
+        res.rows.map((r) => {
+          const [p50, p90, p99, p995, p999, max] = r.q.map(Number) as [number, number, number, number, number, number];
+          return [Number(r.i), { p50, p90, p99, p995, p999, max }];
+        }),
+      );
+      // A reference with no other film has no row; it gets the empty scale, as in memory, and the rest keep their places.
+      return refs.map((_, i) => byRef.get(i) ?? scaleFrom([]));
     },
   };
 }

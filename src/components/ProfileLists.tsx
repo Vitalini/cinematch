@@ -59,7 +59,9 @@ export function ProfileLists({ mode }: { mode: Mode }) {
     }
   };
   const remove = (e: ListEntry, list: ListName) => change(e.film.id, () => removeFromList(e.film.id, list), t.lists.saved);
-  const rate = (e: ListEntry, value?: number) => change(e.film.id, () => sendReaction(e.film.id, 'seen', value != null ? { rating: value } : {}), t.lists.saved);
+  /** A rating of 8 or more keeps a film loved (the server stores it so); clearing the rating of a loved film keeps it loved. */
+  const rate = (e: ListEntry, value?: number) =>
+    change(e.film.id, () => (value == null && e.kind === 'love' ? sendReaction(e.film.id, 'love') : sendReaction(e.film.id, 'seen', value != null ? { rating: value } : {})), t.lists.saved);
 
   if (load.status === 'loading')
     return (
@@ -89,6 +91,8 @@ export function ProfileLists({ mode }: { mode: Mode }) {
 
   return (
     <div className="lists">
+      {/* Above the lists, so a long history does not push it out of reach. */}
+      {mode === 'history' && <ResetProfile onReset={reload} />}
       {noProfile ? (
         <div className="state" data-testid="no-profile">
           <p>{t.lists.noProfile}</p>
@@ -170,7 +174,6 @@ export function ProfileLists({ mode }: { mode: Mode }) {
           )}
         </>
       )}
-      {mode === 'history' && <ResetProfile onReset={reload} />}
       <Toast message={toast} onClose={closeToast} />
     </div>
   );

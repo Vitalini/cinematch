@@ -43,5 +43,13 @@ export function usePicks() {
   /** Asks for the last request again, keeping the cards on screen meanwhile. */
   const refresh = useCallback(() => (last.current ? run(last.current, { refresh: true }) : Promise.resolve(false)), [run]);
 
-  return { view, run, refresh };
+  /** Drops the cards and any request in flight, for when the request they answered is gone. */
+  const clear = useCallback(() => {
+    inFlight.current?.abort();
+    inFlight.current = null;
+    last.current = null;
+    setView({ status: 'idle' });
+  }, []);
+
+  return { view, run, refresh, clear };
 }

@@ -6,6 +6,8 @@ const CC_BY_SA = 'https://creativecommons.org/licenses/by-sa/4.0/';
 const WIKIDATA = 'https://www.wikidata.org/';
 const CC0 = 'https://creativecommons.org/publicdomain/zero/1.0/';
 const TMDB = 'https://www.themoviedb.org/';
+/** Links to other sites open in a new tab, which gets no handle on this page and no referrer. */
+const EXTERNAL = { target: '_blank', rel: 'noopener noreferrer' } as const;
 
 /** The About page body. The TMDB notice shows only when TMDB data is shown anywhere. */
 export function AboutContent({ showTmdb }: { showTmdb: boolean }) {
@@ -40,26 +42,37 @@ export function AboutContent({ showTmdb }: { showTmdb: boolean }) {
         <div className="sources">
           <div className="source panel" data-testid="credit-wikipedia">
             <h3>
-              <a href={WIKIPEDIA}>{a.wikipediaTitle}</a>
+              <a href={WIKIPEDIA} {...EXTERNAL}>
+                {a.wikipediaTitle}
+                <span className="visually-hidden">{a.newTab}</span>
+              </a>
             </h3>
-            <a className="licence" href={CC_BY_SA}>
+            <a className="licence" href={CC_BY_SA} {...EXTERNAL}>
               {a.wikipediaLicence}
+              <span className="visually-hidden">{a.newTab}</span>
             </a>
             <p>{a.wikipedia}</p>
           </div>
           <div className="source panel" data-testid="credit-wikidata">
             <h3>
-              <a href={WIKIDATA}>{a.wikidataTitle}</a>
+              <a href={WIKIDATA} {...EXTERNAL}>
+                {a.wikidataTitle}
+                <span className="visually-hidden">{a.newTab}</span>
+              </a>
             </h3>
-            <a className="licence" href={CC0}>
+            <a className="licence" href={CC0} {...EXTERNAL}>
               {a.wikidataLicence}
+              <span className="visually-hidden">{a.newTab}</span>
             </a>
             <p>{a.wikidata}</p>
           </div>
           {showTmdb && (
             <div className="source panel" data-testid="credit-tmdb">
               <h3>
-                <a href={TMDB}>{a.tmdbTitle}</a>
+                <a href={TMDB} {...EXTERNAL}>
+                  {a.tmdbTitle}
+                  <span className="visually-hidden">{a.newTab}</span>
+                </a>
               </h3>
               <img src="/tmdb-logo.svg" alt={a.tmdbLogoAlt} className="tmdb-logo" />
               <p>{a.tmdbUse}</p>
@@ -73,7 +86,9 @@ export function AboutContent({ showTmdb }: { showTmdb: boolean }) {
         </div>
       </section>
       <p>
-        <Link href="/">{a.back}</Link>
+        <Link className="tap-link" href="/">
+          {a.back}
+        </Link>
       </p>
     </div>
   );

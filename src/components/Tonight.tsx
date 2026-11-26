@@ -119,9 +119,17 @@ export function Tonight() {
           </div>
         )}
         {summary != null && summary.tasteFilms > 0 && (
-          <p className="taste-note">
-            {t.tonight.tasteNote(summary.tasteFilms)} <Link href="/onboarding">{t.tonight.tasteEdit}</Link>
-          </p>
+          <>
+            <p className="taste-note">
+              {t.tonight.tasteNote(summary.tasteFilms)}{' '}
+              <Link className="tap-link" href="/onboarding">
+                {t.tonight.tasteEdit}
+              </Link>
+            </p>
+            <p className="help" data-testid="taste-neutral">
+              {t.tonight.tasteNeutral}
+            </p>
+          </>
         )}
       </section>
 
