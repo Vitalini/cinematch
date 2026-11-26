@@ -107,7 +107,13 @@ export function createWikidataClient(opts: WikidataClientOptions = {}): Wikidata
       }
       consecutive429 = 0;
 
-      if (res.ok) return parseBindings(await res.json());
+      if (res.ok) {
+        // WDQS sends 200 first and cuts the body off when the query runs past its deadline.
+        const json: unknown = await res.json().catch(() => {
+          throw new QueryTimeoutError('WDQS response was cut off');
+        });
+        return parseBindings(json);
+      }
 
       const body = await res.text();
       if (/TimeoutException/.test(body)) throw new QueryTimeoutError('WDQS query hit the server deadline');

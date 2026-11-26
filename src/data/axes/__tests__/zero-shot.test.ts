@@ -102,4 +102,23 @@ describe('the axes step', () => {
       await h.close();
     }
   }, 60_000);
+
+  it('tags only films without tags when asked, and leaves tagged films as they are', async () => {
+    const h = await openDb('memory:');
+    try {
+      await loadFixture(h.db);
+      await tagCatalog(h.db, promptEmbedder);
+      const [kept, fresh] = readFixture().map((f) => f.id);
+      const marked = { tone: 5, pace: 5, intensity: 5, complexity: 5 };
+      await h.db.update(filmMood).set(marked).where(eq(filmMood.filmId, kept!));
+      await h.db.delete(filmMood).where(eq(filmMood.filmId, fresh!));
+      const row = async (id: string) => (await h.db.select().from(filmMood).where(eq(filmMood.filmId, id)))[0];
+
+      await tagCatalog(h.db, promptEmbedder, { untaggedOnly: true });
+      expect(await row(kept!)).toMatchObject(marked);
+      expect((await row(fresh!))?.method).toBe('zero_shot');
+    } finally {
+      await h.close();
+    }
+  }, 60_000);
 });

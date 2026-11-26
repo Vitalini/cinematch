@@ -25,7 +25,7 @@ const POOL: Row[] = [
 ];
 
 /** Answers each query kind from the recorded responses, filtered to the requested QIDs. */
-function fakeClient(opts: { timeoutOnWideWindows?: boolean } = {}): WikidataClient & { queries: string[] } {
+function fakeClient(opts: { timeoutOnWideWindows?: boolean; timeoutOnLabelsOver?: number } = {}): WikidataClient & { queries: string[] } {
   const queries: string[] = [];
   const pick = (rows: Row[], q: string, key: string) => rows.filter((r) => q.includes(`wd:${r[key]} `) || q.includes(`wd:${r[key]} }`));
   return {
@@ -39,7 +39,10 @@ function fakeClient(opts: { timeoutOnWideWindows?: boolean } = {}): WikidataClie
         return from! <= 2000 && 2000 < to! ? POOL : [];
       }
       if (q.includes('VALUES ?root')) return recorded.closure!;
-      if (q.includes('?labelEn') && q.includes('VALUES ?item')) return pick(recorded.labels!, q, 'item');
+      if (q.includes('?labelEn') && q.includes('VALUES ?item')) {
+        if (opts.timeoutOnLabelsOver && q.split('wd:').length - 1 > opts.timeoutOnLabelsOver) throw new QueryTimeoutError('deadline');
+        return pick(recorded.labels!, q, 'item');
+      }
       if (q.includes('BIND("genre"')) return pick(recorded.relations!, q, 'film');
       if (q.includes('p:P166')) return pick(recorded.awards!, q, 'film');
       if (q.includes('p:P444')) return pick(recorded.reviews!, q, 'film');
@@ -117,10 +120,17 @@ describe('ingest', () => {
     ]);
   });
 
-  it('drops films left over from a larger earlier run', async () => {
+  it('keeps films from a larger earlier run, and drops them only when asked to prune', async () => {
+    const ids = async () => (await h.db.select({ id: film.id }).from(film)).map((r) => r.id).sort();
     await ingest(h.db, fakeClient(), { target: 5, now });
+    const five = await ids();
+    expect(five).toHaveLength(5);
+
     await ingest(h.db, fakeClient(), { target: 2, now });
-    expect((await h.db.select({ id: film.id }).from(film)).map((r) => r.id).sort()).toEqual(['Q127367', 'Q17738']);
+    expect(await ids()).toEqual(five);
+
+    await ingest(h.db, fakeClient(), { target: 2, now, prune: true });
+    expect(await ids()).toEqual(['Q127367', 'Q17738']);
   });
 
   it('splits a pool window that hits the server deadline', async () => {
@@ -129,6 +139,14 @@ describe('ingest', () => {
     expect(result.films).toBe(4);
     const poolQueries = client.queries.filter((q) => q.includes('wikibase:sitelinks ?sl'));
     expect(poolQueries.length).toBeGreaterThan(2);
+  });
+
+  it('splits a label lookup that hits the server deadline', async () => {
+    await ingest(h.db, fakeClient(), { target: 4, now });
+    const names = await h.db.select().from(person).orderBy(asc(person.id));
+    await h.db.delete(person);
+    await ingest(h.db, fakeClient({ timeoutOnLabelsOver: 3 }), { target: 4, now });
+    expect(await h.db.select().from(person).orderBy(asc(person.id))).toEqual(names);
   });
 
   it('fails loudly when a property returns nothing', async () => {
