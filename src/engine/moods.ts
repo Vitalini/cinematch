@@ -1,3 +1,5 @@
+import type { MoodId } from './types.ts';
+
 /** Mood axes on an integer scale of 1-5. */
 export const AXES = ['tone', 'pace', 'intensity', 'complexity'] as const;
 export type Axis = (typeof AXES)[number];
@@ -6,8 +8,11 @@ export type AxisPoint = Record<Axis, number>;
 /** Maps an axis value of 1-5 to [0, 1]. */
 export const normaliseAxis = (v: number) => (v - 1) / 4;
 
+/** Maps a point on the 1-5 axes to [0, 1] per axis. */
+export const normalisePoint = (p: AxisPoint): AxisPoint => ({ tone: normaliseAxis(p.tone), pace: normaliseAxis(p.pace), intensity: normaliseAxis(p.intensity), complexity: normaliseAxis(p.complexity) });
+
 export interface Mood {
-  id: string;
+  id: MoodId;
   label: string;
   /** Target point on the 1-5 axes. */
   target: AxisPoint;

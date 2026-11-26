@@ -1,0 +1,159 @@
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { derive } from '../../data/derive.ts';
+import { EMBEDDING_DIM, type Embedder } from '../../data/embed/model.ts';
+import { openDb, type DbHandle } from '../../db/client.ts';
+import { loadFixture } from '../../db/load-fixture.ts';
+import { filmMood, profile, reaction } from '../../db/schema.ts';
+import { byTitle, fixtureCandidates, fixtureTags, fixtureVector, input } from '../../engine/__tests__/fixture-source.ts';
+import { buildFilters, passesFilters } from '../../engine/filters.ts';
+import { recommend } from '../../engine/recommend.ts';
+import type { CandidateQuery, CandidateSource, RecommendInput } from '../../engine/types.ts';
+import { moodTarget } from '../../engine/score.ts';
+import { createMemoryBackedSource, createPgSource } from '../candidates.ts';
+import { parseText, titleResolver } from '../parse-text.ts';
+import { buildProfile, loadProfile } from '../profile.ts';
+
+let h: DbHandle;
+let pg: CandidateSource;
+let memory: CandidateSource;
+
+beforeAll(async () => {
+  h = await openDb('memory:');
+  await loadFixture(h.db);
+  await h.db.insert(filmMood).values(
+    fixtureTags.map((t) => ({ filmId: t.film_id, ...t.axes, moods: t.moods, familyOk: t.family_ok, method: t.method, methodVersion: t.method_version })),
+  );
+  await derive(h.db);
+  pg = createPgSource(h.db);
+  memory = await createMemoryBackedSource(h.db);
+}, 60_000);
+afterAll(async () => {
+  await h.close();
+});
+
+const ids = (cs: Array<{ id: string }>) => cs.map((c) => c.id);
+const arrival = () => byTitle('Arrival');
+
+const requests: Array<[string, RecommendInput]> = [
+  ['no filters', input()],
+  ['runtime 100', input({ maxRuntimeMin: 100 })],
+  ['kids', input({ company: 'kids' })],
+  ['kids, cozy, runtime 95', input({ company: 'kids', moodId: 'cozy', maxRuntimeMin: 95 })],
+  ['excluded films', input({ moodId: 'tense' }, { excludeIds: new Set([byTitle('Prisoners'), byTitle('Sicario'), byTitle('Speed')]) })],
+];
+
+describe('candidate source: SQL and engine filters agree on the fixture DB', () => {
+  for (const [name, req] of requests) {
+    it(name, async () => {
+      const filters = buildFilters(req);
+      const q: CandidateQuery = { vector: fixtureVector(arrival()), target: req.request.moodId ? moodTarget(req.request.moodId) : null, moodId: req.request.moodId ?? null, filters, limit: 1000 };
+      const expected = fixtureCandidates.filter((c) => passesFilters(c, filters)).map((c) => c.id).sort();
+      expect(ids(await pg.candidates(q)).sort()).toEqual(expected);
+      expect(ids(await memory.candidates(q)).sort()).toEqual(expected);
+    });
+  }
+
+  it('returns the same top films from both halves as the in-memory scan', async () => {
+    const filters = buildFilters(input({ moodId: 'scary' }));
+    for (const q of [
+      { vector: fixtureVector(arrival()), target: null, moodId: null, filters, limit: 8 },
+      { vector: null, target: moodTarget('scary'), moodId: 'scary' as const, filters, limit: 8 },
+      { vector: null, target: null, moodId: null, filters, limit: 8 },
+    ]) {
+      expect(ids(await pg.candidates(q))).toEqual(ids(await memory.candidates(q)));
+    }
+  });
+
+  it('gives the same picks through pgvector and the memory backend', async () => {
+    for (const [, req] of requests) {
+      const a = await recommend(req, { source: pg });
+      const b = await recommend(req, { source: memory });
+      expect(a.items.map((i) => i.filmId)).toEqual(b.items.map((i) => i.filmId));
+      expect(a.items.length).toBeGreaterThan(0);
+    }
+  });
+
+  it('reads the mood centroid and films by id', async () => {
+    expect((await pg.moodCentroid('cozy'))?.length).toBe(EMBEDDING_DIM);
+    expect(await pg.moodCentroid('unknown' as 'cozy')).toBeNull();
+    expect(ids(await pg.films([arrival(), 'Q1']))).toEqual([arrival()]);
+  });
+});
+
+/** Embeds every text to the same unit vector: enough for the rules, which never read it. */
+const stubEmbedder: Embedder = {
+  model: 'stub',
+  dim: EMBEDDING_DIM,
+  async embed(texts) {
+    return texts.map(() => {
+      const v = new Float32Array(EMBEDDING_DIM);
+      v[0] = 1;
+      return v;
+    });
+  },
+};
+
+describe('free-text parser', () => {
+  const parse = (t: string) => parseText(t, { embedder: stubEmbedder, resolveTitle: titleResolver(h.db) });
+
+  it('extracts runtime, company and seed from "under 90 minutes with kids like Paddington"', async () => {
+    const r = await parse('under 90 minutes with kids like Paddington');
+    expect(r).toEqual({ request: { maxRuntimeMin: 90, company: 'kids', seed: { filmId: byTitle('Paddington 2'), modifiers: [] } }, rest: '' });
+  });
+
+  it('reads hours, "short", couples and seed modifiers', async () => {
+    expect(await parse('a dark thriller less than 2 hours')).toMatchObject({ request: { maxRuntimeMin: 120 }, rest: 'a dark thriller' });
+    expect((await parse('something short for two')).request).toMatchObject({ maxRuntimeMin: 100, company: 'couple' });
+    expect((await parse('watching alone tonight')).request).toMatchObject({ company: 'solo' });
+    const r = await parse('like Arrival but darker and faster');
+    expect(r.request.seed).toEqual({ filmId: arrival(), modifiers: ['darker', 'faster'] });
+    expect(r.rest).toBe('but and');
+  });
+
+  it('keeps an unknown title in the text and embeds the rest', async () => {
+    const r = await parse('I would like a quiet film about the sea');
+    expect(r.request.seed).toBeUndefined();
+    expect(r.request.queryVector?.length).toBe(EMBEDDING_DIM);
+  });
+});
+
+describe('taste profile', () => {
+  it('weights love 1, seen 8+ 0.8, watchlist 0.3, dislike -0.5, latest reaction wins', () => {
+    const [a, b, c, d, e] = fixtureCandidates.map((x) => x.id);
+    const vectors = new Map(fixtureCandidates.map((x) => [x.id, x.embedding]));
+    const p = buildProfile(
+      [
+        { filmId: a!, kind: 'love' },
+        { filmId: b!, kind: 'seen', rating: 9 },
+        { filmId: c!, kind: 'watchlist' },
+        { filmId: d!, kind: 'love' },
+        { filmId: d!, kind: 'dislike' },
+        { filmId: e!, kind: 'seen', rating: 5 },
+        { filmId: e!, kind: 'not_this' },
+      ],
+      vectors,
+    );
+    const expected = new Float32Array(EMBEDDING_DIM);
+    for (const [id, w] of [[a!, 1], [b!, 0.8], [c!, 0.3], [d!, -0.5]] as const) vectors.get(id)!.forEach((v, i) => (expected[i]! += w * v));
+    const norm = Math.hypot(...expected);
+    p.taste!.forEach((v, i) => expect(v).toBeCloseTo(expected[i]! / norm, 5));
+    expect(p.ratedCount).toBe(4);
+    expect([...p.likedIds].sort()).toEqual([a!, b!].sort());
+    expect([...p.excludeIds].sort()).toEqual([b!, d!].sort());
+    expect([...p.notThisIds]).toEqual([e!]);
+    expect(buildProfile([{ filmId: a!, kind: 'hide' }], vectors).taste).toBeNull();
+  });
+
+  it('loads a stored profile without writing to it', async () => {
+    const [{ id }] = await h.db.insert(profile).values({}).returning({ id: profile.id }) as [{ id: string }];
+    await h.db.insert(reaction).values([
+      { profileId: id, filmId: arrival(), kind: 'love' },
+      { profileId: id, filmId: byTitle('Primer'), kind: 'seen', rating: 6 },
+    ]);
+    const p = await loadProfile(h.db, id);
+    expect(p.ratedCount).toBe(1);
+    expect([...p.likedIds]).toEqual([arrival()]);
+    expect([...p.excludeIds]).toEqual([byTitle('Primer')]);
+    p.taste!.forEach((v, i) => expect(v).toBeCloseTo(fixtureVector(arrival())[i]!, 5));
+  });
+});

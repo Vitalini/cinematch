@@ -1,0 +1,105 @@
+import { AXES, MOODS, normalisePoint } from './moods.ts';
+import type { Axes, Candidate, Components, MoodId, RecommendInput, SeedModifier } from './types.ts';
+import { dot } from './vector.ts';
+import { effectiveWeights, tasteAlpha, type Weights } from './weights.ts';
+
+/** Axis shift per seed modifier. `shorter` changes the runtime filter instead. */
+const MODIFIER_SHIFT: Record<SeedModifier, Partial<Axes>> = {
+  lighter: { tone: -0.25, intensity: -0.25 },
+  darker: { tone: 0.25 },
+  faster: { pace: 0.25 },
+  shorter: {},
+};
+
+const clamp01 = (x: number) => Math.min(1, Math.max(0, x));
+/** Scores and components are compared at this precision so float noise never reorders films. */
+export const round6 = (x: number) => Math.round(x * 1e6) / 1e6;
+
+export function moodTarget(moodId: MoodId): Axes {
+  const mood = MOODS.find((m) => m.id === moodId);
+  if (!mood) throw new Error(`Unknown mood: ${moodId}`);
+  return normalisePoint(mood.target);
+}
+
+/** `1 - (sum of absolute axis differences) / 4`, in [0, 1]. */
+export function axisMatch(a: Axes, b: Axes): number {
+  return 1 - AXES.reduce((s, k) => s + Math.abs(a[k] - b[k]), 0) / 4;
+}
+
+/** Mood component against an axis target: axis match, mixed 0.6/0.4 with the mood fit when a mood is named. */
+export function targetMatch(mood: NonNullable<Candidate['mood']>, target: Axes, moodId: MoodId | null): number {
+  const match = axisMatch(mood.axes, target);
+  return moodId ? 0.6 * match + 0.4 * (mood.fits[moodId] ?? 0) : match;
+}
+
+/** The axis target of a request: the seed's axes shifted by its modifiers, else the mood's target. */
+export function requestTarget(input: RecommendInput, seed?: Candidate | null): Axes | null {
+  const { request } = input;
+  if (request.seed && seed?.mood) {
+    const t = { ...seed.mood.axes };
+    for (const m of request.seed.modifiers) for (const [k, d] of Object.entries(MODIFIER_SHIFT[m])) t[k as keyof Axes] = clamp01(t[k as keyof Axes] + d);
+    return t;
+  }
+  return request.moodId ? moodTarget(request.moodId) : null;
+}
+
+/** Everything about a request that is the same for every candidate. */
+export interface ScoringContext {
+  taste: Float32Array | null;
+  moodId: MoodId | null;
+  target: Axes | null;
+  /** Compared by cosine when there is no axis target: the free-text vector, else a seed without axes. */
+  moodVector: Float32Array | null;
+  weights: Components;
+  notThisIds: ReadonlySet<string>;
+  notThisPenalty: number;
+}
+
+export function scoringContext(input: RecommendInput, weights: Weights, seed?: Candidate | null): ScoringContext {
+  const { request, profile } = input;
+  const target = requestTarget(input, seed);
+  const moodVector = target ? null : (request.queryVector ?? (request.seed ? (seed?.embedding ?? null) : null));
+  const hasMood = target != null || moodVector != null;
+  return {
+    taste: profile.taste,
+    moodId: request.moodId ?? null,
+    target,
+    moodVector,
+    weights: effectiveWeights(weights, tasteAlpha(weights, profile.ratedCount, profile.taste != null), hasMood),
+    notThisIds: profile.notThisIds,
+    notThisPenalty: weights.notThisPenalty,
+  };
+}
+
+/** The four score components of a film, each in [0, 1]. */
+function components(c: Candidate, ctx: ScoringContext): Components {
+  const taste = ctx.taste ? clamp01((dot(c.embedding, ctx.taste) + 1) / 2) : 0.5;
+  let mood = 0.5;
+  if (ctx.target && c.mood) {
+    mood = targetMatch(c.mood, ctx.target, ctx.moodId);
+  } else if (ctx.moodVector) {
+    mood = (dot(c.embedding, ctx.moodVector) + 1) / 2;
+  }
+  return {
+    taste: round6(taste),
+    mood: round6(clamp01(mood)),
+    quality: round6(c.qualityPct ?? 0),
+    novelty: round6(1 - (c.popPct ?? 1)),
+  };
+}
+
+export interface Scored {
+  candidate: Candidate;
+  components: Components;
+  /** The weighted sum before the "not this" penalty, in [0, 1]. */
+  baseScore: number;
+  score: number;
+}
+
+export function scoreCandidate(c: Candidate, ctx: ScoringContext): Scored {
+  const comp = components(c, ctx);
+  const w = ctx.weights;
+  const baseScore = round6(w.taste * comp.taste + w.mood * comp.mood + w.quality * comp.quality + w.novelty * comp.novelty);
+  const score = round6(baseScore - (ctx.notThisIds.has(c.id) ? ctx.notThisPenalty : 0));
+  return { candidate: c, components: comp, baseScore, score };
+}

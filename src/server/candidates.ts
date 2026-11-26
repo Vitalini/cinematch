@@ -1,0 +1,130 @@
+import { sql, type SQL } from 'drizzle-orm';
+import type { Db } from '../db/client.ts';
+import type { CriticScore, MoodFit } from '../db/schema.ts';
+import { KIDS_MAX_AGE } from '../engine/filters.ts';
+import { createMemorySource } from '../engine/memory-source.ts';
+import { AXES, normalisePoint } from '../engine/moods.ts';
+import type { Axes, Candidate, CandidateQuery, CandidateSource, Filters, MoodId } from '../engine/types.ts';
+
+export type VectorBackend = 'pgvector' | 'memory';
+
+type FilmRow = {
+  id: string;
+  v: string;
+  runtime_min: number | null;
+  min_age: number | null;
+  series_qid: string | null;
+  franchise_qid: string | null;
+  primary_genre: string | null;
+  quality_pct: number | null;
+  pop_pct: number | null;
+  award_wins: number;
+  critic_scores: CriticScore[];
+  has_mood: boolean;
+  tone: number | null;
+  pace: number | null;
+  intensity: number | null;
+  complexity: number | null;
+  moods: MoodFit[] | null;
+  family_ok: boolean | null;
+};
+
+/** Columns of one candidate. Reads only `film`, `film_embedding` and `film_mood`, never `tmdb_display`. */
+const COLUMNS = sql.raw(`f.id, e.embedding::text as v, f.runtime_min, f.min_age, f.series_qid, f.franchise_qid, f.primary_genre,
+  f.quality_pct, f.pop_pct, f.award_wins, f.critic_scores, m.film_id is not null as has_mood,
+  m.tone, m.pace, m.intensity, m.complexity, m.moods, m.family_ok`);
+const FROM = sql.raw('film f join film_embedding e on e.film_id = f.id left join film_mood m on m.film_id = f.id');
+/** The engine's tie-break: the QID's numeric part, ascending. */
+const BY_QID = sql.raw('substring(f.id from 2)::bigint');
+
+/** Parses a pgvector text value such as `[0.1,0.2]`. */
+export const parseVector = (v: string) => Float32Array.from(JSON.parse(v) as number[]);
+const vectorLiteral = (v: Float32Array) => `[${Array.from(v).join(',')}]`;
+/** A text[] parameter; Drizzle would expand a JS array into a row of parameters. QIDs never hold commas or braces. */
+export const textArray = (ids: Iterable<string>) => sql`${`{${[...ids].join(',')}}`}::text[]`;
+
+export function toCandidate(r: FilmRow): Candidate {
+  const scores = r.critic_scores ?? [];
+  return {
+    id: r.id,
+    embedding: parseVector(r.v),
+    runtimeMin: r.runtime_min,
+    minAge: r.min_age,
+    seriesQid: r.series_qid,
+    franchiseQid: r.franchise_qid,
+    primaryGenre: r.primary_genre,
+    qualityPct: r.quality_pct,
+    popPct: r.pop_pct,
+    awardWins: r.award_wins,
+    criticScore: scores.length ? scores.reduce((s, c) => s + c.value, 0) / scores.length : null,
+    mood: r.has_mood
+      ? {
+          axes: normalisePoint({ tone: r.tone!, pace: r.pace!, intensity: r.intensity!, complexity: r.complexity! }),
+          fits: Object.fromEntries((r.moods ?? []).map((m) => [m.id, m.fit])),
+          familyOk: r.family_ok === true,
+        }
+      : null,
+  };
+}
+
+/** The engine's hard filters as SQL (they mirror `passesFilters`). */
+export function filterSql(f: Filters): SQL {
+  const parts: SQL[] = [sql`true`];
+  if (f.maxRuntimeMin != null) parts.push(sql`f.runtime_min <= ${f.maxRuntimeMin}`);
+  if (f.kids) parts.push(sql`(f.min_age <= ${KIDS_MAX_AGE} or (f.min_age is null and m.family_ok is true))`);
+  if (f.excludeIds.size > 0) parts.push(sql`f.id <> all(${textArray(f.excludeIds)})`);
+  if (f.requireMood) parts.push(sql`m.film_id is not null`);
+  return sql.join(parts, sql` and `);
+}
+
+/** The mood component against an axis target, as SQL (it mirrors `targetMatch`). */
+function targetMatchSql(target: Axes, moodId: MoodId | null): SQL {
+  const dist = sql.join(
+    AXES.map((a) => sql`abs((m.${sql.raw(a)} - 1) / 4.0 - ${target[a]})`),
+    sql` + `,
+  );
+  const match = sql`(1 - (${dist}) / 4)`;
+  if (!moodId) return match;
+  return sql`(0.6 * ${match} + 0.4 * coalesce((select (x->>'fit')::float8 from jsonb_array_elements(m.moods) x where x->>'id' = ${moodId}), 0))`;
+}
+
+async function selectRows(db: Db, where: SQL): Promise<Candidate[]> {
+  const res = await db.execute<FilmRow>(sql`select ${COLUMNS} from ${FROM} where ${where} order by ${BY_QID}`);
+  return res.rows.map(toCandidate);
+}
+
+/** Exact cosine scan in pgvector for the nearest half and SQL axis distance for the mood half. */
+export function createPgSource(db: Db): CandidateSource {
+  return {
+    async candidates(q: CandidateQuery) {
+      const where = filterSql(q.filters);
+      const nearestOrder = q.vector
+        ? sql`round((1 - (e.embedding <=> ${vectorLiteral(q.vector)}::vector))::numeric, 6) desc`
+        : sql`round(coalesce(f.quality_pct, -1)::numeric, 6) desc`;
+      const halves = [sql`(select f.id from ${FROM} where ${where} order by ${nearestOrder}, ${BY_QID} limit ${q.limit})`];
+      if (q.target) {
+        const order = sql`round(${targetMatchSql(q.target, q.moodId)}::numeric, 6) desc`;
+        halves.push(sql`(select f.id from ${FROM} where ${where} and m.film_id is not null order by ${order}, ${BY_QID} limit ${q.limit})`);
+      }
+      return selectRows(db, sql`f.id in (${sql.join(halves, sql` union `)})`);
+    },
+    async films(ids) {
+      return ids.length ? selectRows(db, sql`f.id = any(${textArray(ids)})`) : [];
+    },
+    async moodCentroid(moodId) {
+      const res = await db.execute<{ v: string }>(sql`select embedding::text as v from mood_centroid where mood_id = ${moodId}`);
+      return res.rows[0] ? parseVector(res.rows[0].v) : null;
+    },
+  };
+}
+
+/** Loads every embedded film and the centroids once, then scans them in TypeScript (KTD3 fallback). */
+export async function createMemoryBackedSource(db: Db): Promise<CandidateSource> {
+  const films = await selectRows(db, sql`true`);
+  const res = await db.execute<{ mood_id: MoodId; v: string }>(sql`select mood_id, embedding::text as v from mood_centroid`);
+  return createMemorySource(films, Object.fromEntries(res.rows.map((r) => [r.mood_id, parseVector(r.v)])));
+}
+
+export async function createCandidateSource(db: Db, backend: VectorBackend = 'pgvector'): Promise<CandidateSource> {
+  return backend === 'memory' ? createMemoryBackedSource(db) : createPgSource(db);
+}

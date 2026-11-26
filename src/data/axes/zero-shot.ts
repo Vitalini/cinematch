@@ -4,6 +4,7 @@ import { openDb, urlFromArgs, type Db } from '../../db/client.ts';
 import { film, filmEmbedding, filmMood } from '../../db/schema.ts';
 import { excludedSet } from '../../db/upsert.ts';
 import { AXES, MOODS, normaliseAxis, type Axis, type AxisPoint } from '../../engine/moods.ts';
+import { dot, meanUnit } from '../../engine/vector.ts';
 import { QUERY_PREFIX, type Embedder } from '../embed/model.ts';
 import { fmt, writeStep } from '../setup-state.ts';
 import { genrePrior } from './genre-priors.ts';
@@ -27,21 +28,6 @@ export interface TagInput {
 export interface PromptSet {
   poles: Record<Axis, { low: Float32Array; high: Float32Array }>;
   moods: Record<string, Float32Array>;
-}
-
-export function dot(a: ArrayLike<number>, b: ArrayLike<number>): number {
-  let s = 0;
-  for (let i = 0; i < a.length; i++) s += a[i]! * b[i]!;
-  return s;
-}
-
-/** The normalised mean of a set of vectors. */
-export function meanUnit(vectors: ReadonlyArray<ArrayLike<number>>): Float32Array {
-  const out = new Float32Array(vectors[0]!.length);
-  for (const v of vectors) for (let i = 0; i < out.length; i++) out[i]! += v[i]!;
-  const norm = Math.sqrt(dot(out, out)) || 1;
-  for (let i = 0; i < out.length; i++) out[i]! /= norm;
-  return out;
 }
 
 /** Every prompt the tagger embeds, without the query prefix. */

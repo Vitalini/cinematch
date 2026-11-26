@@ -65,6 +65,24 @@ The fixture vectors in `fixtures/catalog/embeddings.json` come from our own syno
 `npm run fixture:embed` regenerates them, and `npm run fixture:check-copy` checks that no synopsis
 copies 8 words in a row from its Wikipedia lead.
 
+## Picks from the command line
+
+```bash
+npm run recommend -- --mood cozy --max-runtime 100 --company couple
+npm run recommend -- --text "dark thriller under 2 hours"
+npm run recommend -- --mood mind_bending --love "Arrival" --seen "Inception:9" --hide "Memento"
+npm run recommend -- --like "Paddington 2" --modifier shorter --company kids
+```
+
+The command prints five picks with their reason facts, the p95 retrieval time over 20 runs and
+whether every run gave the same output. Profile flags (`--love`, `--seen <title>[:rating]`,
+`--hide`, `--dislike`) build a profile in memory; nothing is written to the database.
+`VECTOR_BACKEND=memory` (or `--backend memory`) scans the vectors in TypeScript instead of pgvector.
+
+The engine in `src/engine/` is a pure module: filters, scoring, diversity (MMR with series and
+genre caps) and reason facts, with no database, model, network, clock or randomness. Candidate
+retrieval lives in `src/server/candidates.ts`.
+
 ## Checks
 
 ```bash

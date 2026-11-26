@@ -1,0 +1,117 @@
+import { describe, expect, it } from 'vitest';
+import { buildFilters, kidsOk, passesFilters } from '../filters.ts';
+import { rank } from '../recommend.ts';
+import { moodTarget, scoreCandidate, scoringContext } from '../score.ts';
+import type { Candidate } from '../types.ts';
+import { DEFAULT_WEIGHTS, effectiveWeights, tasteAlpha } from '../weights.ts';
+import { byTitle, fixtureCandidates, fixtureVector, input } from './fixture-source.ts';
+
+const sum = (w: object) => (Object.values(w) as number[]).reduce((s, v) => s + v, 0);
+
+describe('weights', () => {
+  it('scales taste with the cold start and rescales the rest to sum 1', () => {
+    const at = (n: number) => effectiveWeights(DEFAULT_WEIGHTS, tasteAlpha(DEFAULT_WEIGHTS, n, true), true);
+    expect(at(0).taste).toBe(0);
+    expect(at(0).mood).toBeCloseTo(0.583333, 6);
+    expect(at(0).quality).toBeCloseTo(0.25, 9);
+    expect(at(0).novelty).toBeCloseTo(0.166667, 6);
+    expect(at(15).taste).toBeCloseTo(0.2, 9);
+    expect(at(15).mood / at(15).quality).toBeCloseTo(0.35 / 0.15, 9);
+    expect(at(30)).toEqual(at(60));
+    expect(at(30).taste).toBeCloseTo(0.4, 9);
+    expect(at(30).mood).toBeCloseTo(0.35, 9);
+    for (const n of [0, 15, 30, 60]) expect(sum(at(n))).toBeCloseTo(1, 9);
+  });
+
+  it('drops the mood weight with no mood and no text', () => {
+    const w = effectiveWeights(DEFAULT_WEIGHTS, 0, false);
+    expect(w).toEqual({ taste: 0, mood: 0, quality: 0.6, novelty: expect.closeTo(0.4, 9) });
+    const full = effectiveWeights(DEFAULT_WEIGHTS, 1, false);
+    expect(full.taste).toBeCloseTo(0.4, 9);
+    expect(full.quality).toBeCloseTo(0.36, 9);
+    expect(sum(full)).toBeCloseTo(1, 9);
+  });
+
+  it('gives taste no weight without a taste vector, whatever the rating count', () => {
+    expect(tasteAlpha(DEFAULT_WEIGHTS, 50, false)).toBe(0);
+    expect(scoringContext(input({ moodId: 'cozy' }, { ratedCount: 50 }), DEFAULT_WEIGHTS).weights.taste).toBe(0);
+  });
+});
+
+const film = (over: Partial<Candidate>): Candidate => ({ ...fixtureCandidates[0]!, ...over });
+
+describe('filters', () => {
+  it('lets an unrated film through for kids only when it is tagged family-friendly', () => {
+    const mood = fixtureCandidates[0]!.mood!;
+    expect(kidsOk(film({ minAge: null, mood: { ...mood, familyOk: true } }))).toBe(true);
+    expect(kidsOk(film({ minAge: null, mood: { ...mood, familyOk: false } }))).toBe(false);
+    expect(kidsOk(film({ minAge: null, mood: null }))).toBe(false);
+    expect(kidsOk(film({ minAge: 8 }))).toBe(true);
+    expect(kidsOk(film({ minAge: 13, mood: { ...mood, familyOk: true } }))).toBe(false);
+  });
+
+  it('applies runtime, exclusions and the mood-row requirement', () => {
+    const f = buildFilters(input({ maxRuntimeMin: 100, moodId: 'cozy' }, { excludeIds: new Set(['Q1']) }));
+    expect(passesFilters(film({ id: 'Q2', runtimeMin: 100 }), f)).toBe(true);
+    expect(passesFilters(film({ id: 'Q2', runtimeMin: 101 }), f)).toBe(false);
+    expect(passesFilters(film({ id: 'Q2', runtimeMin: null }), f)).toBe(false);
+    expect(passesFilters(film({ id: 'Q1', runtimeMin: 90 }), f)).toBe(false);
+    expect(passesFilters(film({ id: 'Q2', runtimeMin: 90, mood: null }), f)).toBe(false);
+    expect(passesFilters(film({ id: 'Q2', runtimeMin: 90, mood: null }), buildFilters(input({ maxRuntimeMin: 100 })))).toBe(true);
+  });
+
+  it('caps the runtime at the seed minus 10 minutes with "shorter" and excludes the seed', () => {
+    const seed = film({ id: 'Q9', runtimeMin: 120 });
+    const f = buildFilters(input({ maxRuntimeMin: 150, seed: { filmId: 'Q9', modifiers: ['shorter'] } }), seed);
+    expect(f.maxRuntimeMin).toBe(110);
+    expect(f.excludeIds.has('Q9')).toBe(true);
+    expect(buildFilters(input({ maxRuntimeMin: 90, seed: { filmId: 'Q9', modifiers: ['shorter'] } }), seed).maxRuntimeMin).toBe(90);
+  });
+});
+
+describe('scoring', () => {
+  it('keeps every component in [0, 1] and uses 0.5 taste without a profile', () => {
+    const ctx = scoringContext(input({ moodId: 'scary' }), DEFAULT_WEIGHTS);
+    for (const c of fixtureCandidates) {
+      const s = scoreCandidate(c, ctx);
+      expect(s.components.taste).toBe(0.5);
+      for (const v of [...Object.values(s.components), s.baseScore]) {
+        expect(v).toBeGreaterThanOrEqual(0);
+        expect(v).toBeLessThanOrEqual(1);
+      }
+    }
+  });
+
+  it('ranks scary films first for the scary mood', () => {
+    const r = rank(fixtureCandidates, input({ moodId: 'scary', k: 3 }));
+    const genres = r.items.map((i) => fixtureCandidates.find((c) => c.id === i.filmId)!.primaryGenre);
+    expect(genres.filter((g) => g === 'horror' || g === 'thriller').length).toBeGreaterThanOrEqual(2);
+  });
+
+  it('subtracts 0.2 for a film marked "not this"', () => {
+    const id = byTitle('The Shining');
+    const plain = scoreCandidate(fixtureCandidates.find((c) => c.id === id)!, scoringContext(input({ moodId: 'scary' }), DEFAULT_WEIGHTS));
+    const marked = scoreCandidate(
+      fixtureCandidates.find((c) => c.id === id)!,
+      scoringContext(input({ moodId: 'scary' }, { notThisIds: new Set([id]) }), DEFAULT_WEIGHTS),
+    );
+    expect(marked.baseScore).toBe(plain.baseScore);
+    expect(marked.score).toBeCloseTo(plain.score - 0.2, 6);
+  });
+
+  it('scores the mood as 0.6 axis match plus 0.4 fit', () => {
+    const c = fixtureCandidates.find((x) => x.id === byTitle('My Neighbor Totoro'))!;
+    const s = scoreCandidate(c, scoringContext(input({ moodId: 'cozy' }), DEFAULT_WEIGHTS));
+    const t = moodTarget('cozy');
+    const match = 1 - (Math.abs(c.mood!.axes.tone - t.tone) + Math.abs(c.mood!.axes.pace - t.pace) + Math.abs(c.mood!.axes.intensity - t.intensity) + Math.abs(c.mood!.axes.complexity - t.complexity)) / 4;
+    expect(s.components.mood).toBeCloseTo(0.6 * match + 0.4 * (c.mood!.fits.cozy ?? 0), 6);
+  });
+
+  it('scores free text by cosine and taste by cosine to the profile', () => {
+    const v = fixtureVector(byTitle('Arrival'));
+    const c = fixtureCandidates.find((x) => x.id === byTitle('Arrival'))!;
+    const s = scoreCandidate(c, scoringContext(input({ queryVector: v }, { taste: v, ratedCount: 10 }), DEFAULT_WEIGHTS));
+    expect(s.components.mood).toBeCloseTo(1, 5);
+    expect(s.components.taste).toBeCloseTo(1, 5);
+  });
+});
