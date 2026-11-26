@@ -114,6 +114,27 @@ describe('add a title', () => {
     expect((await rt.source.films([FILM]))[0]?.mood).toBeTruthy();
   });
 
+  it('marks the title as added before the long steps and removes both after a failure', async () => {
+    await h.db.delete(film).where(eq(film.id, FILM));
+    await h.db.delete(adminTitle).where(eq(adminTitle.titleId, FILM));
+    const markedDuringEmbed: number[] = [];
+    const failing: Embedder = {
+      model: (await h.db.execute<{ model: string }>(sql`select model from film_embedding limit 1`)).rows[0]!.model, dim: EMBEDDING_DIM,
+      embed: async (texts) => {
+        // The runtime's warm-up call passes; the film's own text fails.
+        if (!texts.some((x) => /die hard/i.test(x))) return texts.map(vectorOf);
+        markedDuringEmbed.push(await h.db.$count(adminTitle, eq(adminTitle.titleId, FILM)));
+        throw new Error('embedder broke');
+      },
+    };
+    const broken = await createRuntime({ db: h.db, source: createPgSource(h.db), cookieSecret: 'test-secret-test-secret-test-secret', loadEmbedder: async () => failing });
+    expect(await add(broken, FILM)).toMatchObject({ status: 'failed', error: expect.stringContaining('embedder broke') });
+    expect(markedDuringEmbed.length).toBeGreaterThan(0);
+    expect(markedDuringEmbed.every((n) => n === 1)).toBe(true);
+    expect(await h.db.$count(film, eq(film.id, FILM))).toBe(0);
+    expect(await h.db.$count(adminTitle, eq(adminTitle.titleId, FILM))).toBe(0);
+  });
+
   it('adds a series and refuses a season item', async () => {
     expect(await add(rt, SERIES)).toMatchObject({ status: 'done', result: { kind: 'series', id: SERIES, title: 'Breaking Bad' } });
     expect(await h.db.select({ episodes: tvSeries.episodes }).from(tvSeries).where(eq(tvSeries.id, SERIES))).toEqual([{ episodes: 62 }]);

@@ -144,7 +144,7 @@ async function embedderOrNull(ctx: JobContext): Promise<Embedder | null> {
 /**
  * Ingests one film or series in the running server, the way the batch steps do: facts, people
  * and genre labels, then for a film its plot text, vector and mood axes, placed against the
- * stored catalog so no other title moves. A failure removes the half-added film.
+ * stored catalog so no other title moves. A failure removes the half-added title and its marker.
  */
 export async function ingestTitle(ctx: JobContext, { qid, input }: AddParams): Promise<Record<string, unknown>> {
   const { db } = ctx.rt;
@@ -156,17 +156,20 @@ export async function ingestTitle(ctx: JobContext, { qid, input }: AddParams): P
   if (refusal) throw new Error(REFUSALS[refusal]!(t));
   const names = cachedWikidata();
   let embedded: boolean | null = null;
-
-  if (t.series) {
-    await upsertSeries(db, [t.series]);
-    await addPeople(db, names, [t.series]);
-    await addGenres(db, names, [t.series], t.closure);
-    log(`facts: ${t.series.title} (series, ${t.series.startYear ?? 'no year'})`);
-  } else {
-    const row = t.film!;
-    embedded = false;
-    await upsertFilms(db, [row]);
-    try {
+  const kind: TitleKind = t.series ? 'series' : 'film';
+  // The "added" marker goes in first: if the server stops mid-ingest, the half-added title is still
+  // known as added (the evaluation leaves it out, the admin lists it) and can be deleted.
+  await db.insert(adminTitle).values({ kind, titleId: qid, input }).onConflictDoUpdate({ target: [adminTitle.kind, adminTitle.titleId], set: { input } });
+  try {
+    if (t.series) {
+      await upsertSeries(db, [t.series]);
+      await addPeople(db, names, [t.series]);
+      await addGenres(db, names, [t.series], t.closure);
+      log(`facts: ${t.series.title} (series, ${t.series.startYear ?? 'no year'})`);
+    } else {
+      const row = t.film!;
+      embedded = false;
+      await upsertFilms(db, [row]);
       await addPeople(db, names, [row]);
       await addGenres(db, names, [row], t.closure);
       log(`facts: ${row.title} (${row.year ?? 'no year'}, ${row.runtimeMin ?? '?'} min)`);
@@ -188,16 +191,17 @@ export async function ingestTitle(ctx: JobContext, { qid, input }: AddParams): P
       }
       ctx.progress('signals', 3, 4);
       await placeSignals(db, [qid]);
-    } catch (err) {
-      await db.delete(film).where(eq(film.id, qid));
-      throw err;
     }
+    // The last step that can see a cancel: after it the title is in the catalog and the job is done.
+    ctx.progress('done', 4, 4);
+  } catch (err) {
+    if (t.series) await db.delete(tvSeries).where(eq(tvSeries.id, qid));
+    else await db.delete(film).where(eq(film.id, qid));
+    await db.delete(adminTitle).where(eq(adminTitle.titleId, qid));
+    throw err;
+  } finally {
+    ctx.rt.invalidateIndex();
   }
-
-  const kind: TitleKind = t.series ? 'series' : 'film';
-  await db.insert(adminTitle).values({ kind, titleId: qid, input });
-  ctx.rt.invalidateIndex();
-  ctx.progress('done', 4, 4);
   return { kind, id: qid, title: (t.series ?? t.film)!.title, embedded };
 }
 
