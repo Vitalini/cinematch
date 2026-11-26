@@ -36,7 +36,9 @@ export function reasonFacts(s: Scored, input: RecommendInput, ctx: ScoringContex
   }
 
   if (request.queryVector && !request.moodId) {
-    out.push({ kind: 'matches_request', similarity: round2(dot(c.embedding, request.queryVector)) });
+    const similarity = round2(dot(c.embedding, request.queryVector));
+    const fitsAxes = ctx.textVector && ctx.target && c.mood && axisMatch(c.mood.axes, ctx.target) >= MOOD_MATCH_MIN;
+    out.push(fitsAxes ? { kind: 'matches_request', similarity, axes: c.mood!.axes } : { kind: 'matches_request', similarity });
   }
 
   const quality = c.qualityPct ?? 0;

@@ -1,8 +1,9 @@
 import { sql } from 'drizzle-orm';
+import { embedPrompts, promptSet, type PromptSet } from '../data/axes/zero-shot.ts';
 import { QUERY_PREFIX, type Embedder } from '../data/embed/model.ts';
 import type { Db } from '../db/client.ts';
-import { MOODS } from '../engine/moods.ts';
-import type { Company, MoodId, RecommendRequest, SeedModifier } from '../engine/types.ts';
+import { AXES, MOODS, type Axis } from '../engine/moods.ts';
+import type { Axes, Company, MoodId, RecommendRequest, SeedModifier } from '../engine/types.ts';
 import { dot, meanUnit } from '../engine/vector.ts';
 
 /** "short" with no number means at most this many minutes. */
@@ -33,6 +34,10 @@ const COMPANY_RULES: Array<[Company, RegExp]> = [
   ['couple', /\b(?:for two|for the two of us|date(?: night)?|couple|with my (?:partner|girlfriend|boyfriend|wife|husband))\b/i],
   ['solo', /\b(?:alone|by myself|on my own|solo)\b/i],
 ];
+/** Asking for a documentary lets documentaries in; the word stays in the embedded text. */
+const DOCUMENTARY_RE = /\b(?:documentar(?:y|ies)|docs?)\b/i;
+/** Asking for lesser-known films swaps the popularity and novelty weights. */
+const LESSER_KNOWN_RE = /\b(?:lesser[- ]known|little[- ]known|hidden gems?|obscure|underrated|under the radar)\b/i;
 const MODIFIER_RE = /\b(lighter|darker|shorter|faster)\b/gi;
 const SEED_RE = /\b(?:like|similar to)\s+([^,.;!?]+)/i;
 /** Words that may start a new clause after a title. */
@@ -67,6 +72,9 @@ export async function parseRules(text: string, resolveTitle: ParseDeps['resolveT
       break;
     }
   }
+
+  if (DOCUMENTARY_RE.test(rest)) out.includeDocumentaries = true;
+  if (LESSER_KNOWN_RE.test(rest)) out.lesserKnown = true;
 
   const seed = rest.match(SEED_RE);
   if (seed) {
@@ -110,6 +118,66 @@ export function nearestMood(queryVector: Float32Array, moods: ReadonlyArray<{ id
   return first && (!second || first.cos - second.cos >= MOOD_MARGIN) ? first.id : null;
 }
 
+/** A text term must move one axis by at least this much (pole-cosine difference against "a film") to set it. */
+export const AXIS_TERM_MIN = 0.1;
+/** The difference at which an axis reaches its pole. */
+export const AXIS_TERM_FULL = 0.15;
+const NEUTRAL_TERM = 'a film';
+const TERM_SPLIT = /,|;|\band\b|\bbut\b|\bor\b|\bwith\b/i;
+const TERM_FILLER = new Set([...FILLER, 'films', 'movies']);
+
+/** Descriptive terms of the text: "a dark, slow, complex film" gives dark, slow and complex. */
+export function textTerms(text: string): string[] {
+  const terms = text
+    .toLowerCase()
+    .split(TERM_SPLIT)
+    .map((t) => t.split(/[^a-z0-9'-]+/).filter((w) => w !== '' && !TERM_FILLER.has(w)).join(' '))
+    .filter((t) => t !== '');
+  return [...new Set(terms)];
+}
+
+/**
+ * Each term speaks to the one axis it moves most. A term that moves its axis by at least
+ * `AXIS_TERM_MIN` sets that axis on [0, 1], reaching a pole at `AXIS_TERM_FULL`; when two
+ * terms speak to one axis, the stronger one wins. Axes no term speaks to stay unset.
+ */
+export function axisTargetFromTerms(deltas: ReadonlyArray<Record<Axis, number>>): Partial<Axes> | null {
+  const best = new Map<Axis, number>();
+  for (const d of deltas) {
+    const axis = AXES.reduce((a, b) => (Math.abs(d[b]) > Math.abs(d[a]) ? b : a));
+    if (Math.abs(d[axis]) < AXIS_TERM_MIN) continue;
+    if (!best.has(axis) || Math.abs(d[axis]) > Math.abs(best.get(axis)!)) best.set(axis, d[axis]);
+  }
+  if (best.size === 0) return null;
+  return Object.fromEntries([...best].map(([a, d]) => [a, 0.5 + 0.5 * Math.max(-1, Math.min(1, d / AXIS_TERM_FULL))]));
+}
+
+const poleCache = new WeakMap<Embedder, Promise<PromptSet>>();
+const poles = (embedder: Embedder) => {
+  let cached = poleCache.get(embedder);
+  if (!cached) poleCache.set(embedder, (cached = embedPrompts(embedder).then(promptSet)));
+  return cached;
+};
+
+/**
+ * Maps free text onto the four axes with the pole prompts the tagger uses. Each term is
+ * embedded as "a <term> film" and compared with the neutral "a film".
+ */
+export async function textAxes(text: string, embedder: Embedder): Promise<Partial<Axes> | null> {
+  const terms = textTerms(text);
+  if (terms.length === 0) return null;
+  const { poles: p } = await poles(embedder);
+  const raw = (v: Float32Array) => Object.fromEntries(AXES.map((a) => [a, dot(v, p[a].high) - dot(v, p[a].low)])) as Record<Axis, number>;
+  const [neutral, ...vectors] = await embedder.embed([NEUTRAL_TERM, ...terms.map((t) => `a ${t} film`)].map((t) => QUERY_PREFIX + t));
+  const base = raw(neutral!);
+  return axisTargetFromTerms(
+    vectors.map((v) => {
+      const r = raw(v);
+      return Object.fromEntries(AXES.map((a) => [a, r[a] - base[a]])) as Record<Axis, number>;
+    }),
+  );
+}
+
 /** Free text to request fields: rules first, then the rest embedded with the query prefix. */
 export async function parseText(text: string, deps: ParseDeps): Promise<ParsedText> {
   const out = await parseRules(text, deps.resolveTitle);
@@ -117,7 +185,12 @@ export async function parseText(text: string, deps: ParseDeps): Promise<ParsedTe
   const [queryVector] = await deps.embedder.embed([QUERY_PREFIX + out.rest]);
   out.request.queryVector = queryVector!;
   const moodId = nearestMood(queryVector!, await moodVectors(deps.embedder));
-  if (moodId) out.request.moodId = moodId;
+  if (moodId) {
+    out.request.moodId = moodId;
+  } else {
+    const axisTarget = await textAxes(out.rest, deps.embedder);
+    if (axisTarget) out.request.axisTarget = axisTarget;
+  }
   return out;
 }
 

@@ -7,11 +7,14 @@ export interface Weights {
   taste: number;
   mood: number;
   quality: number;
+  /** Rewards well-known films (`pop_pct`). */
+  popularity: number;
+  /** Rewards lesser-known films (`1 - pop_pct`). A "lesser-known" request swaps it with `popularity`. */
   novelty: number;
   /** Subtracted from the score of a film marked "not this". */
   notThisPenalty: number;
-  /** Ratings needed for the taste vector to reach its full weight. */
-  coldStartRatings: number;
+  /** Ratings at which the taste vector reaches half its weight. */
+  tasteHalfRatings: number;
   /** MMR trade-off between score and diversity. */
   mmrLambda: number;
   /** Films taken by score into the MMR step. */
@@ -24,12 +27,13 @@ export interface Weights {
 }
 
 export const DEFAULT_WEIGHTS: Weights = Object.freeze({
-  taste: 0.4,
+  taste: 0.35,
   mood: 0.35,
   quality: 0.15,
-  novelty: 0.1,
+  popularity: 0.1,
+  novelty: 0.05,
   notThisPenalty: 0.2,
-  coldStartRatings: 30,
+  tasteHalfRatings: 2,
   mmrLambda: 0.7,
   mmrPool: 50,
   candidatesPerHalf: 200,
@@ -37,19 +41,32 @@ export const DEFAULT_WEIGHTS: Weights = Object.freeze({
   maxPerGenre: 2,
 });
 
-/** Share of the taste vector, from 0 with no profile to 1 at `coldStartRatings` ratings. */
+/**
+ * Share of the taste vector: `n / (n + tasteHalfRatings)`. It is 0 with no profile, 0.6 at
+ * three ratings and approaches 1, so taste shifts the picks from the first few likes on.
+ */
 export function tasteAlpha(weights: Weights, ratedCount: number, hasTaste: boolean): number {
-  return hasTaste ? Math.min(1, Math.max(0, ratedCount) / weights.coldStartRatings) : 0;
+  const n = Math.max(0, ratedCount);
+  return hasTaste && n > 0 ? n / (n + weights.tasteHalfRatings) : 0;
 }
 
 /**
  * The component weights for one request. Taste is scaled by the cold-start share; mood is
- * dropped when the request has no mood, text or seed. The remaining weights are scaled up
- * proportionally so that all four sum to 1.
+ * dropped when the request has no mood, text or seed; a "lesser-known" request swaps the
+ * popularity and novelty weights. The remaining weights are scaled up proportionally so that
+ * all five sum to 1.
  */
-export function effectiveWeights(weights: Weights, alpha: number, hasMood: boolean): Components {
+export function effectiveWeights(weights: Weights, alpha: number, hasMood: boolean, lesserKnown = false): Components {
   const taste = weights.taste * alpha;
-  const rest = { mood: hasMood ? weights.mood : 0, quality: weights.quality, novelty: weights.novelty };
-  const scale = (1 - taste) / (rest.mood + rest.quality + rest.novelty);
-  return { taste, mood: rest.mood * scale, quality: rest.quality * scale, novelty: rest.novelty * scale };
+  const rest = {
+    mood: hasMood ? weights.mood : 0,
+    quality: weights.quality,
+    popularity: lesserKnown ? weights.novelty : weights.popularity,
+    novelty: lesserKnown ? weights.popularity : weights.novelty,
+  };
+  const total = rest.mood + rest.quality + rest.popularity + rest.novelty;
+  // A weight set with nothing but taste gives the rest nothing to scale; taste then takes it all.
+  if (total === 0) return { taste: 1, mood: 0, quality: 0, popularity: 0, novelty: 0 };
+  const scale = (1 - taste) / total;
+  return { taste, mood: rest.mood * scale, quality: rest.quality * scale, popularity: rest.popularity * scale, novelty: rest.novelty * scale };
 }

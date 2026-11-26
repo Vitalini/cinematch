@@ -1,7 +1,11 @@
 #!/usr/bin/env bash
 # Quiet gate: runs each step with its output in .gate-logs/<step>.log.
 # Prints PASS, or one "FAIL: <step> (<log>)" line per failed step. Needs no network and no catalog.
+# --full adds the evaluation gate on the local catalog (golden set; MovieLens when reachable).
 set -uo pipefail
+
+full=0
+[[ "${1:-}" == "--full" ]] && full=1
 
 cd "$(git rev-parse --show-toplevel)" || exit 2
 logs=".gate-logs"
@@ -27,6 +31,7 @@ run_step pii bash scripts/scan-pii.sh
 run_step typecheck "$bin/tsc" --noEmit
 run_step lint "$bin/eslint" .
 run_step unit "$bin/vitest" run
+((full)) && run_step eval "$bin/tsx" src/eval/gate.ts
 
 if ((failed == 0)); then
   echo "PASS"

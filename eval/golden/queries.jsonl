@@ -1,0 +1,48 @@
+{"id":"q01","kind":"mood","text":"something cozy for the two of us","request":{"moodId":"cozy","company":"couple"},"profile":"none"}
+{"id":"q02","kind":"mood","text":"something cozy, under 100 minutes","request":{"moodId":"cozy","maxRuntimeMin":100,"company":"solo"},"profile":"none"}
+{"id":"q03","kind":"mood","text":"make us laugh tonight","request":{"moodId":"funny","company":"couple"},"profile":"none"}
+{"id":"q04","kind":"mood","text":"make me laugh, under 100 minutes","request":{"moodId":"funny","maxRuntimeMin":100,"company":"solo"},"profile":"none"}
+{"id":"q05","kind":"mood","text":"a feel-good film","request":{"moodId":"feel_good","company":"solo"},"profile":"none"}
+{"id":"q06","kind":"mood","text":"a feel-good film for two, under 110 minutes, from someone who loves Amelie and The Grand Budapest Hotel","request":{"moodId":"feel_good","maxRuntimeMin":110,"company":"couple"},"profile":{"love":["Q484048","Q3521099"]}}
+{"id":"q07","kind":"mood","text":"a romantic film for a date","request":{"moodId":"romantic","company":"couple"},"profile":"none"}
+{"id":"q08","kind":"mood","text":"a romance, at most two hours","request":{"moodId":"romantic","maxRuntimeMin":120,"company":"solo"},"profile":"none"}
+{"id":"q09","kind":"mood","text":"pure adrenaline","request":{"moodId":"adrenaline","company":"solo"},"profile":"none"}
+{"id":"q10","kind":"mood","text":"adrenaline for two, under 110 minutes, from someone who loves John Wick and Mad Max: Fury Road","request":{"moodId":"adrenaline","maxRuntimeMin":110,"company":"couple"},"profile":{"love":["Q15732802","Q1757288"]}}
+{"id":"q11","kind":"mood","text":"edge of the seat","request":{"moodId":"tense","company":"solo"},"profile":"none"}
+{"id":"q12","kind":"mood","text":"something tense for two, under 110 minutes","request":{"moodId":"tense","maxRuntimeMin":110,"company":"couple"},"profile":"none"}
+{"id":"q13","kind":"mood","text":"scare me","request":{"moodId":"scary","company":"solo"},"profile":"none"}
+{"id":"q14","kind":"mood","text":"a scary film for two, under 100 minutes","request":{"moodId":"scary","maxRuntimeMin":100,"company":"couple"},"profile":"none"}
+{"id":"q15","kind":"mood","text":"make me think","request":{"moodId":"mind_bending","company":"solo"},"profile":"none"}
+{"id":"q16","kind":"mood","text":"make me think, at most two hours, from someone who loves Inception and The Matrix","request":{"moodId":"mind_bending","maxRuntimeMin":120,"company":"solo"},"profile":{"love":["Q25188","Q83495"]}}
+{"id":"q17","kind":"mood","text":"I want a good cry","request":{"moodId":"moving","company":"solo"},"profile":"none"}
+{"id":"q18","kind":"mood","text":"a moving film for two","request":{"moodId":"moving","company":"couple"},"profile":"none"}
+{"id":"q19","kind":"mood","text":"dark and gritty","request":{"moodId":"dark_gritty","company":"solo"},"profile":"none"}
+{"id":"q20","kind":"mood","text":"dark and gritty, at most two hours","request":{"moodId":"dark_gritty","maxRuntimeMin":120,"company":"solo"},"profile":"none"}
+{"id":"q21","kind":"mood","text":"an epic adventure","request":{"moodId":"epic","company":"solo"},"profile":"none"}
+{"id":"q22","kind":"mood","text":"an epic adventure for two","request":{"moodId":"epic","company":"couple"},"profile":"none"}
+{"id":"q23","kind":"mood","text":"something calm and beautiful","request":{"moodId":"calm_beautiful","company":"solo"},"profile":"none"}
+{"id":"q24","kind":"mood","text":"calm and beautiful for two, at most two hours","request":{"moodId":"calm_beautiful","maxRuntimeMin":120,"company":"couple"},"profile":"none"}
+{"id":"q25","kind":"text","text":"a dark, slow, complex film","request":{"company":"solo"},"profile":{"love":["Q20382729","Q13417189","Q184843"]}}
+{"id":"q26","kind":"text","text":"a dark, slow, complex film","request":{"company":"solo"},"profile":"none"}
+{"id":"q27","kind":"text","text":"a heist film with a clever twist","request":{"company":"solo"},"profile":"none"}
+{"id":"q28","kind":"text","text":"something light for two, under 100 minutes","request":{"company":"solo"},"profile":"none"}
+{"id":"q29","kind":"text","text":"a gripping courtroom drama","request":{"company":"solo"},"profile":"none"}
+{"id":"q30","kind":"text","text":"a space adventure","request":{"company":"solo"},"profile":"none"}
+{"id":"q31","kind":"text","text":"a funny film about a road trip","request":{"company":"solo"},"profile":"none"}
+{"id":"q32","kind":"text","text":"a war film about friendship between soldiers","request":{"company":"solo"},"profile":"none"}
+{"id":"q33","kind":"text","text":"a slow-burn psychological horror","request":{"company":"solo"},"profile":"none"}
+{"id":"q34","kind":"text","text":"a feel-good sports film","request":{"company":"solo"},"profile":"none"}
+{"id":"q35","kind":"text","text":"a lesser-known thriller, a hidden gem","request":{"company":"solo"},"profile":"none"}
+{"id":"q36","kind":"text","text":"a music documentary","request":{"company":"solo"},"profile":"none"}
+{"id":"q37","kind":"seed","text":"like The Godfather but lighter","request":{"seed":{"filmId":"Q47703","modifiers":["lighter"]},"company":"solo"},"profile":"none"}
+{"id":"q38","kind":"seed","text":"like Alien","request":{"seed":{"filmId":"Q103569","modifiers":[]},"company":"solo"},"profile":"none"}
+{"id":"q39","kind":"seed","text":"like Notting Hill, for two","request":{"seed":{"filmId":"Q200672","modifiers":[]},"company":"couple"},"profile":"none"}
+{"id":"q40","kind":"seed","text":"like Inception","request":{"seed":{"filmId":"Q25188","modifiers":[]},"company":"solo"},"profile":"none"}
+{"id":"q41","kind":"seed","text":"like The Shawshank Redemption but lighter","request":{"seed":{"filmId":"Q172241","modifiers":["lighter"]},"company":"solo"},"profile":"none"}
+{"id":"q42","kind":"seed","text":"like Mad Max: Fury Road but shorter","request":{"seed":{"filmId":"Q1757288","modifiers":["shorter"]},"company":"solo"},"profile":"none"}
+{"id":"q43","kind":"constrained","text":"an epic adventure with the kids","request":{"moodId":"epic","company":"kids"},"profile":"none"}
+{"id":"q44","kind":"constrained","text":"something funny with the kids, under 100 minutes","request":{"moodId":"funny","maxRuntimeMin":100,"company":"kids"},"profile":"none"}
+{"id":"q45","kind":"constrained","text":"a feel-good family film","request":{"moodId":"feel_good","company":"kids"},"profile":"none"}
+{"id":"q46","kind":"constrained","text":"a cozy film with the kids","request":{"moodId":"cozy","company":"kids"},"profile":"none"}
+{"id":"q47","kind":"constrained","text":"edge of the seat, at most 90 minutes","request":{"moodId":"tense","maxRuntimeMin":90,"company":"solo"},"profile":"none"}
+{"id":"q48","kind":"constrained","text":"make me think, under 100 minutes","request":{"moodId":"mind_bending","maxRuntimeMin":100,"company":"solo"},"profile":"none"}

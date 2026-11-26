@@ -5,15 +5,18 @@ import { describe, expect, it } from 'vitest';
 import { buildFilters, kidsOk, passesFilters, seriesCapKey } from '../filters.ts';
 import { MOODS } from '../moods.ts';
 import { rank, recommend } from '../recommend.ts';
+import { axisMatch } from '../score.ts';
 import type { Candidate, RecommendInput, RecommendResult, SeedModifier } from '../types.ts';
 import { normalize } from '../vector.ts';
 import { DEFAULT_WEIGHTS, effectiveWeights, tasteAlpha } from '../weights.ts';
-import { byTitle, fixtureCandidates, fixtureSource, fixtureVector, input } from './fixture-source.ts';
+import { byTitle, fixtureCandidates as fixtureFilms, fixtureSource, fixtureVector, input } from './fixture-source.ts';
 
 const RUNS = { numRuns: 500 };
+/** The fixture with every ninth film marked as a documentary, so the documentary filter is exercised. */
+const fixtureCandidates = fixtureFilms.map((c, n) => (n % 9 === 0 ? { ...c, documentary: true } : c));
 const ids = fixtureCandidates.map((c) => c.id);
 const byId = new Map(fixtureCandidates.map((c) => [c.id, c]));
-const source = fixtureSource();
+const source = fixtureSource(fixtureCandidates);
 
 const vectorOf = fc.subarray(ids, { minLength: 1, maxLength: 3 }).map((sel) => {
   const sum = new Float32Array(fixtureVector(sel[0]!).length);
@@ -26,6 +29,10 @@ const arbInput: fc.Arbitrary<RecommendInput> = fc
   .record({
     moodId: fc.option(fc.constantFrom(...MOODS.map((m) => m.id)), { nil: undefined }),
     queryVector: fc.option(vectorOf, { nil: undefined }),
+    axisTarget: fc.option(
+      fc.record({ tone: fc.double({ min: 0, max: 1, noNaN: true }), pace: fc.double({ min: 0, max: 1, noNaN: true }), complexity: fc.double({ min: 0, max: 1, noNaN: true }) }, { requiredKeys: [] }),
+      { nil: undefined },
+    ),
     maxRuntimeMin: fc.option(fc.integer({ min: 70, max: 200 }), { nil: undefined }),
     company: fc.constantFrom('solo' as const, 'couple' as const, 'kids' as const),
     seed: fc.option(
@@ -33,6 +40,8 @@ const arbInput: fc.Arbitrary<RecommendInput> = fc
       { nil: undefined, freq: 4 },
     ),
     k: fc.option(fc.integer({ min: 1, max: 10 }), { nil: undefined }),
+    includeDocumentaries: fc.option(fc.boolean(), { nil: undefined }),
+    lesserKnown: fc.option(fc.boolean(), { nil: undefined }),
     taste: fc.option(vectorOf, { nil: null }),
     ratedCount: fc.integer({ min: 0, max: 60 }),
     excludeIds: idSet,
@@ -72,11 +81,14 @@ function checkResult(r: RecommendResult, i: RecommendInput): void {
   const items = r.items.map((it) => byId.get(it.filmId)!);
   const k = i.request.k ?? 5;
 
-  // 1. Nothing excluded (seen, hidden, disliked), and never the seed itself.
+  // 1. Nothing excluded (seen, hidden, disliked), nothing loved or liked, and never the seed itself.
   for (const it of r.items) {
     expect(i.profile.excludeIds.has(it.filmId)).toBe(false);
+    expect(i.profile.likedIds.has(it.filmId)).toBe(false);
     expect(it.filmId).not.toBe(i.request.seed?.filmId);
   }
+  // Documentaries only when the request asks for them or the seed is one.
+  if (!i.request.includeDocumentaries && !seed?.documentary) for (const c of items) expect(c.documentary).toBe(false);
   // 2. Every filter holds.
   for (const c of items) {
     expect(passesFilters(c, filters)).toBe(true);
@@ -140,9 +152,9 @@ describe('engine invariants (fixture catalog)', () => {
 
   it('7: the weights sum to 1 for every rating count and every mood or text combination', () => {
     fc.assert(
-      fc.property(fc.integer({ min: 0, max: 10_000 }), fc.boolean(), fc.boolean(), (n, hasTaste, hasMood) => {
-        const w = effectiveWeights(DEFAULT_WEIGHTS, tasteAlpha(DEFAULT_WEIGHTS, n, hasTaste), hasMood);
-        expect(Math.abs(w.taste + w.mood + w.quality + w.novelty - 1)).toBeLessThanOrEqual(1e-9);
+      fc.property(fc.integer({ min: 0, max: 10_000 }), fc.boolean(), fc.boolean(), fc.boolean(), (n, hasTaste, hasMood, lesserKnown) => {
+        const w = effectiveWeights(DEFAULT_WEIGHTS, tasteAlpha(DEFAULT_WEIGHTS, n, hasTaste), hasMood, lesserKnown);
+        expect(Math.abs(w.taste + w.mood + w.quality + w.popularity + w.novelty - 1)).toBeLessThanOrEqual(1e-9);
         for (const v of Object.values(w)) expect(v).toBeGreaterThanOrEqual(0);
         if (!hasMood) expect(w.mood).toBe(0);
       }),
@@ -184,7 +196,7 @@ describe('engine scenarios', () => {
 
   it('names the liked film behind a taste pick and echoes versions and the input hash', async () => {
     const liked = byTitle('Arrival');
-    const i = input({ k: 5 }, { taste: fixtureVector(liked), ratedCount: 30, likedIds: new Set([liked]), excludeIds: new Set([liked]) });
+    const i = input({ k: 5 }, { taste: fixtureVector(liked), ratedCount: 30, likedIds: new Set([liked]) });
     const r = await recommend(i, { source });
     expect(r.items.length).toBe(5);
     expect(r.items.some((it) => it.reasons.some((f) => f.kind === 'similar_to_liked' && f.filmIds.includes(liked)))).toBe(true);
@@ -192,6 +204,43 @@ describe('engine scenarios', () => {
     expect(r.inputHash).toMatch(/^[0-9a-f]{64}$/);
     expect((await recommend(i, { source })).inputHash).toBe(r.inputHash);
     expect((await recommend({ ...i, request: { ...i.request, k: 4 } }, { source })).inputHash).not.toBe(r.inputHash);
+  });
+
+  it('lets three liked films shift the picks of a mood request', async () => {
+    const liked = ['Arrival', 'Memento', 'Primer'].map(byTitle);
+    const taste = normalize(liked.map(fixtureVector).reduce((s, v) => s.map((x, n) => x + v[n]!), new Float32Array(fixtureVector(liked[0]!).length)));
+    const cold = await recommend(input({ moodId: 'mind_bending' }), { source });
+    const warm = await recommend(input({ moodId: 'mind_bending' }, { taste, ratedCount: 3, likedIds: new Set(liked) }), { source });
+    expect(warm.items.map((it) => it.filmId)).not.toEqual(cold.items.map((it) => it.filmId));
+    expect(warm.items.some((it) => it.reasons.some((f) => f.kind === 'similar_to_liked'))).toBe(true);
+  });
+
+  it('ranks free text that maps onto the axes by the axis match, not by title words', async () => {
+    const target = { tone: 1, pace: 0, complexity: 1 };
+    const speed = byTitle('Speed');
+    const ask = (axisTarget?: typeof target) => recommend(input({ queryVector: fixtureVector(speed), axisTarget, k: 3 }), { source });
+    const meanMatch = (r: RecommendResult) => r.items.reduce((s, it) => s + axisMatch(byId.get(it.filmId)!.mood!.axes, target), 0) / r.items.length;
+    const textOnly = await ask();
+    const r = await ask(target);
+    expect(r.items.map((it) => it.filmId)).not.toContain(speed);
+    expect(meanMatch(r)).toBeGreaterThan(meanMatch(textOnly));
+    expect(r.items.some((it) => it.reasons.some((f) => f.kind === 'matches_request' && f.axes))).toBe(true);
+  });
+
+  it('never picks a loved film, even when it is the best match', async () => {
+    const loved = byTitle('Arrival');
+    const free = await recommend(input({ queryVector: fixtureVector(loved), k: 3 }), { source });
+    expect(free.items[0]!.filmId).toBe(loved);
+    const r = await recommend(input({ queryVector: fixtureVector(loved), k: 3 }, { taste: fixtureVector(loved), ratedCount: 1, likedIds: new Set([loved]) }), { source });
+    expect(r.items.map((it) => it.filmId)).not.toContain(loved);
+    expect(r.items.length).toBe(3);
+  });
+
+  it('leaves documentaries out unless the request asks for them', async () => {
+    const doc = fixtureCandidates.find((c) => c.documentary)!;
+    const ask = async (includeDocumentaries?: boolean) => (await recommend(input({ queryVector: doc.embedding, includeDocumentaries, k: 20 }), { source })).items.map((it) => it.filmId);
+    expect(await ask()).not.toContain(doc.id);
+    expect(await ask(true)).toContain(doc.id);
   });
 
   it('keeps kids requests to G, PG or unrated family films', async () => {

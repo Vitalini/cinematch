@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { buildFilters, kidsOk, passesFilters } from '../filters.ts';
 import { rank } from '../recommend.ts';
-import { moodTarget, scoreCandidate, scoringContext } from '../score.ts';
+import { axisMatch, moodTarget, requestTarget, scoreCandidate, scoringContext, tasteSimilarity } from '../score.ts';
 import type { Candidate } from '../types.ts';
 import { DEFAULT_WEIGHTS, effectiveWeights, tasteAlpha } from '../weights.ts';
-import { byTitle, fixtureCandidates, fixtureVector, input } from './fixture-source.ts';
+import { byTitle, fixtureCandidates, fixtureTags, fixtureVector, input } from './fixture-source.ts';
 
 const sum = (w: object) => (Object.values(w) as number[]).reduce((s, v) => s + v, 0);
 
@@ -12,24 +12,46 @@ describe('weights', () => {
   it('scales taste with the cold start and rescales the rest to sum 1', () => {
     const at = (n: number) => effectiveWeights(DEFAULT_WEIGHTS, tasteAlpha(DEFAULT_WEIGHTS, n, true), true);
     expect(at(0).taste).toBe(0);
-    expect(at(0).mood).toBeCloseTo(0.583333, 6);
-    expect(at(0).quality).toBeCloseTo(0.25, 9);
-    expect(at(0).novelty).toBeCloseTo(0.166667, 6);
-    expect(at(15).taste).toBeCloseTo(0.2, 9);
-    expect(at(15).mood / at(15).quality).toBeCloseTo(0.35 / 0.15, 9);
-    expect(at(30)).toEqual(at(60));
-    expect(at(30).taste).toBeCloseTo(0.4, 9);
-    expect(at(30).mood).toBeCloseTo(0.35, 9);
-    for (const n of [0, 15, 30, 60]) expect(sum(at(n))).toBeCloseTo(1, 9);
+    expect(at(0).mood).toBeCloseTo(0.35 / 0.65, 9);
+    expect(at(0).quality).toBeCloseTo(0.15 / 0.65, 9);
+    expect(at(0).popularity).toBeCloseTo(0.1 / 0.65, 9);
+    expect(at(0).novelty).toBeCloseTo(0.05 / 0.65, 9);
+    // 60% of the taste weight at three ratings: taste matters from the first few likes on.
+    expect(at(3).taste).toBeCloseTo(0.35 * 0.6, 9);
+    expect(at(2).taste).toBeCloseTo(0.35 * 0.5, 9);
+    expect(at(3).mood / at(3).quality).toBeCloseTo(0.35 / 0.15, 9);
+    expect(at(30).taste).toBeCloseTo(0.35 * 30 / 32, 9);
+    expect(at(60).taste).toBeGreaterThan(at(30).taste);
+    for (const n of [0, 2, 3, 30, 60]) expect(sum(at(n))).toBeCloseTo(1, 9);
+  });
+
+  it('rescales the taste cosine so that close films stand out', () => {
+    expect(tasteSimilarity(1)).toBe(1);
+    expect(tasteSimilarity(0.45)).toBe(0);
+    expect(tasteSimilarity(0.2)).toBe(0);
+    expect(tasteSimilarity(0.725)).toBeCloseTo(0.5, 9);
   });
 
   it('drops the mood weight with no mood and no text', () => {
     const w = effectiveWeights(DEFAULT_WEIGHTS, 0, false);
-    expect(w).toEqual({ taste: 0, mood: 0, quality: 0.6, novelty: expect.closeTo(0.4, 9) });
+    expect(w).toEqual({ taste: 0, mood: 0, quality: expect.closeTo(0.5, 9), popularity: expect.closeTo(1 / 3, 9), novelty: expect.closeTo(1 / 6, 9) });
     const full = effectiveWeights(DEFAULT_WEIGHTS, 1, false);
-    expect(full.taste).toBeCloseTo(0.4, 9);
-    expect(full.quality).toBeCloseTo(0.36, 9);
+    expect(full.taste).toBeCloseTo(0.35, 9);
+    expect(full.quality).toBeCloseTo(0.325, 9);
     expect(sum(full)).toBeCloseTo(1, 9);
+  });
+
+  it('favours well-known films by default and swaps that for a lesser-known request', () => {
+    const plain = effectiveWeights(DEFAULT_WEIGHTS, 0, true);
+    const lesser = effectiveWeights(DEFAULT_WEIGHTS, 0, true, true);
+    expect(plain.popularity).toBeGreaterThan(plain.novelty);
+    expect(lesser.popularity).toBeCloseTo(plain.novelty, 9);
+    expect(lesser.novelty).toBeCloseTo(plain.popularity, 9);
+    const known = film({ popPct: 0.9, qualityPct: 0.7 });
+    const obscure = film({ popPct: 0.1, qualityPct: 0.7 });
+    const score = (c: Candidate, lesserKnown?: boolean) => scoreCandidate(c, scoringContext(input({ moodId: 'cozy', lesserKnown }), DEFAULT_WEIGHTS)).score;
+    expect(score(known)).toBeGreaterThan(score(obscure));
+    expect(score(obscure, true)).toBeGreaterThan(score(known, true));
   });
 
   it('gives taste no weight without a taste vector, whatever the rating count', () => {
@@ -99,12 +121,39 @@ describe('scoring', () => {
     expect(marked.score).toBeCloseTo(plain.score - 0.2, 6);
   });
 
-  it('scores the mood as 0.6 axis match plus 0.4 fit', () => {
+  it('scores the mood as half axis match, half mood fit', () => {
     const c = fixtureCandidates.find((x) => x.id === byTitle('My Neighbor Totoro'))!;
     const s = scoreCandidate(c, scoringContext(input({ moodId: 'cozy' }), DEFAULT_WEIGHTS));
     const t = moodTarget('cozy');
     const match = 1 - (Math.abs(c.mood!.axes.tone - t.tone) + Math.abs(c.mood!.axes.pace - t.pace) + Math.abs(c.mood!.axes.intensity - t.intensity) + Math.abs(c.mood!.axes.complexity - t.complexity)) / 4;
-    expect(s.components.mood).toBeCloseTo(0.6 * match + 0.4 * (c.mood!.fits.cozy ?? 0), 6);
+    expect(s.components.mood).toBeCloseTo(0.5 * match + 0.5 * c.mood!.fits.cozy!, 6);
+  });
+
+  it('scores a "like X" request as half axis match, half similarity to the seed', () => {
+    const seed = fixtureCandidates.find((x) => x.id === byTitle('Arrival'))!;
+    const c = fixtureCandidates.find((x) => x.id === byTitle('Memento'))!;
+    const req = input({ seed: { filmId: seed.id, modifiers: [] } });
+    const s = scoreCandidate(c, scoringContext(req, DEFAULT_WEIGHTS, seed));
+    const match = axisMatch(c.mood!.axes, requestTarget(req, seed)!);
+    let dot = 0;
+    for (let i = 0; i < c.embedding.length; i++) dot += c.embedding[i]! * seed.embedding[i]!;
+    expect(s.components.mood).toBeCloseTo(0.5 * match + 0.5 * tasteSimilarity(dot), 6);
+  });
+
+  it('gives every film a mood fit for every mood, so near misses still rank', () => {
+    const outside = fixtureCandidates.find((c) => !fixtureTags.find((t) => t.film_id === c.id)!.moods.some((m) => m.id === 'cozy'))!;
+    expect(outside.mood!.fits.cozy).toBeGreaterThan(0);
+    const s = scoreCandidate(outside, scoringContext(input({ moodId: 'cozy' }), DEFAULT_WEIGHTS));
+    expect(s.components.mood).toBeGreaterThan(0.6 * (1 - 1) + 0.4 * 0);
+    for (const c of fixtureCandidates) expect(Object.keys(c.mood!.fits)).toHaveLength(12);
+  });
+
+  it('compares only the axes a target names', () => {
+    const c = fixtureCandidates[0]!;
+    const full = axisMatch(c.mood!.axes, { tone: 0, pace: 0, intensity: 0, complexity: 0 });
+    expect(full).toBeCloseTo(1 - (c.mood!.axes.tone + c.mood!.axes.pace + c.mood!.axes.intensity + c.mood!.axes.complexity) / 4, 9);
+    expect(axisMatch(c.mood!.axes, { tone: c.mood!.axes.tone })).toBe(1);
+    expect(axisMatch(c.mood!.axes, {})).toBe(0);
   });
 
   it('scores free text by cosine and taste by cosine to the profile', () => {

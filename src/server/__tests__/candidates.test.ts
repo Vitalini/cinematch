@@ -10,7 +10,7 @@ import { recommend } from '../../engine/recommend.ts';
 import type { CandidateQuery, CandidateSource, RecommendInput } from '../../engine/types.ts';
 import { moodTarget } from '../../engine/score.ts';
 import { createMemoryBackedSource, createPgSource } from '../candidates.ts';
-import { parseText, titleResolver } from '../parse-text.ts';
+import { axisTargetFromTerms, parseText, textTerms, titleResolver } from '../parse-text.ts';
 import { buildProfile, loadProfile } from '../profile.ts';
 
 let h: DbHandle;
@@ -108,6 +108,30 @@ describe('free-text parser', () => {
     const r = await parse('like Arrival but darker and faster');
     expect(r.request.seed).toEqual({ filmId: arrival(), modifiers: ['darker', 'faster'] });
     expect(r.rest).toBe('but and');
+  });
+
+  it('splits free text into descriptive terms', () => {
+    expect(textTerms('a dark, slow, complex film')).toEqual(['dark', 'slow', 'complex']);
+    expect(textTerms('something bleak but funny with a twist')).toEqual(['bleak', 'funny', 'twist']);
+    expect(textTerms('a film')).toEqual([]);
+  });
+
+  it('maps each term to the one axis it moves most, and ignores weak terms', () => {
+    const d = (tone: number, pace: number, intensity: number, complexity: number) => ({ tone, pace, intensity, complexity });
+    // "dark" moves tone, "slow" moves pace (a little intensity too), "complex" moves complexity.
+    const t = axisTargetFromTerms([d(0.19, -0.02, 0.02, 0.05), d(0.06, -0.15, -0.14, 0), d(0.08, 0.07, 0.07, 0.16), d(0.02, 0.03, 0.01, 0.05)])!;
+    expect(t).toEqual({ tone: expect.closeTo(1, 9), pace: expect.closeTo(0, 9), complexity: expect.closeTo(1, 9) });
+    expect(axisTargetFromTerms([d(-0.12, 0, 0, 0)])).toEqual({ tone: expect.closeTo(0.1, 9) });
+    expect(axisTargetFromTerms([d(0.05, 0.05, 0, 0)])).toBeNull();
+    // Two terms on one axis: the stronger one wins.
+    expect(axisTargetFromTerms([d(0.11, 0, 0, 0), d(-0.2, 0, 0, 0)])).toEqual({ tone: 0 });
+  });
+
+  it('lets documentaries in only when the text asks for one', async () => {
+    expect((await parse('a music documentary')).request.includeDocumentaries).toBe(true);
+    expect((await parse('a music film')).request.includeDocumentaries).toBeUndefined();
+    expect((await parse('a lesser-known thriller')).request.lesserKnown).toBe(true);
+    expect((await parse('an underrated hidden gem')).request.lesserKnown).toBe(true);
   });
 
   it('keeps an unknown title in the text and embeds the rest', async () => {

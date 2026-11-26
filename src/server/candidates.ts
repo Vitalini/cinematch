@@ -3,7 +3,8 @@ import type { Db } from '../db/client.ts';
 import type { CriticScore, MoodFit } from '../db/schema.ts';
 import { KIDS_MAX_AGE } from '../engine/filters.ts';
 import { createMemorySource } from '../engine/memory-source.ts';
-import { AXES, normalisePoint } from '../engine/moods.ts';
+import { normalisePoint } from '../engine/moods.ts';
+import { MOOD_AXIS_SHARE, targetAxes } from '../engine/score.ts';
 import type { Axes, Candidate, CandidateQuery, CandidateSource, Filters, MoodId } from '../engine/types.ts';
 
 export type VectorBackend = 'pgvector' | 'memory';
@@ -16,6 +17,7 @@ type FilmRow = {
   series_qid: string | null;
   franchise_qid: string | null;
   primary_genre: string | null;
+  documentary: boolean;
   quality_pct: number | null;
   pop_pct: number | null;
   award_wins: number;
@@ -26,13 +28,14 @@ type FilmRow = {
   intensity: number | null;
   complexity: number | null;
   moods: MoodFit[] | null;
+  mood_fits: Record<string, number> | null;
   family_ok: boolean | null;
 };
 
 /** Columns of one candidate. Reads only `film`, `film_embedding` and `film_mood`, never `tmdb_display`. */
 const COLUMNS = sql.raw(`f.id, e.embedding::text as v, f.runtime_min, f.min_age, f.series_qid, f.franchise_qid, f.primary_genre,
-  f.quality_pct, f.pop_pct, f.award_wins, f.critic_scores, m.film_id is not null as has_mood,
-  m.tone, m.pace, m.intensity, m.complexity, m.moods, m.family_ok`);
+  'documentary' = any(f.genre_buckets) as documentary, f.quality_pct, f.pop_pct, f.award_wins, f.critic_scores, m.film_id is not null as has_mood,
+  m.tone, m.pace, m.intensity, m.complexity, m.moods, m.mood_fits, m.family_ok`);
 const FROM = sql.raw('film f join film_embedding e on e.film_id = f.id left join film_mood m on m.film_id = f.id');
 /** The engine's tie-break: the QID's numeric part, ascending. */
 const BY_QID = sql.raw('substring(f.id from 2)::bigint');
@@ -53,6 +56,7 @@ export function toCandidate(r: FilmRow): Candidate {
     seriesQid: r.series_qid,
     franchiseQid: r.franchise_qid,
     primaryGenre: r.primary_genre,
+    documentary: r.documentary,
     qualityPct: r.quality_pct,
     popPct: r.pop_pct,
     awardWins: r.award_wins,
@@ -60,7 +64,8 @@ export function toCandidate(r: FilmRow): Candidate {
     mood: r.has_mood
       ? {
           axes: normalisePoint({ tone: r.tone!, pace: r.pace!, intensity: r.intensity!, complexity: r.complexity! }),
-          fits: Object.fromEntries((r.moods ?? []).map((m) => [m.id, m.fit])),
+          // Continuous fits to every mood once `derive` has run; the stored top 3 before that.
+          fits: r.mood_fits ?? Object.fromEntries((r.moods ?? []).map((m) => [m.id, m.fit])),
           familyOk: r.family_ok === true,
         }
       : null,
@@ -73,19 +78,22 @@ export function filterSql(f: Filters): SQL {
   if (f.maxRuntimeMin != null) parts.push(sql`f.runtime_min <= ${f.maxRuntimeMin}`);
   if (f.kids) parts.push(sql`(f.min_age <= ${KIDS_MAX_AGE} or (f.min_age is null and m.family_ok is true))`);
   if (f.excludeIds.size > 0) parts.push(sql`f.id <> all(${textArray(f.excludeIds)})`);
+  if (f.excludeDocumentaries) parts.push(sql`not ('documentary' = any(f.genre_buckets))`);
   if (f.requireMood) parts.push(sql`m.film_id is not null`);
   return sql.join(parts, sql` and `);
 }
 
 /** The mood component against an axis target, as SQL (it mirrors `targetMatch`). */
-function targetMatchSql(target: Axes, moodId: MoodId | null): SQL {
+function targetMatchSql(target: Partial<Axes>, moodId: MoodId | null): SQL {
+  const axes = targetAxes(target);
   const dist = sql.join(
-    AXES.map((a) => sql`abs((m.${sql.raw(a)} - 1) / 4.0 - ${target[a]})`),
+    axes.map((a) => sql`abs((m.${sql.raw(a)} - 1) / 4.0 - ${target[a]})`),
     sql` + `,
   );
-  const match = sql`(1 - (${dist}) / 4)`;
+  const match = sql`(1 - (${dist}) / ${sql.raw(`${axes.length}.0`)})`;
   if (!moodId) return match;
-  return sql`(0.6 * ${match} + 0.4 * coalesce((select (x->>'fit')::float8 from jsonb_array_elements(m.moods) x where x->>'id' = ${moodId}), 0))`;
+  const fit = sql`coalesce((m.mood_fits->>${moodId})::float8, (select (x->>'fit')::float8 from jsonb_array_elements(m.moods) x where x->>'id' = ${moodId}), 0)`;
+  return sql`(${MOOD_AXIS_SHARE} * ${match} + ${1 - MOOD_AXIS_SHARE} * ${fit})`;
 }
 
 async function selectRows(db: Db, where: SQL): Promise<Candidate[]> {
@@ -118,11 +126,17 @@ export function createPgSource(db: Db): CandidateSource {
   };
 }
 
-/** Loads every embedded film and the centroids once, then scans them in TypeScript (KTD3 fallback). */
-export async function createMemoryBackedSource(db: Db): Promise<CandidateSource> {
+/** Every embedded film as a candidate, and the mood centroids. */
+export async function loadCatalog(db: Db): Promise<{ films: Candidate[]; centroids: Partial<Record<MoodId, Float32Array>> }> {
   const films = await selectRows(db, sql`true`);
   const res = await db.execute<{ mood_id: MoodId; v: string }>(sql`select mood_id, embedding::text as v from mood_centroid`);
-  return createMemorySource(films, Object.fromEntries(res.rows.map((r) => [r.mood_id, parseVector(r.v)])));
+  return { films, centroids: Object.fromEntries(res.rows.map((r) => [r.mood_id, parseVector(r.v)])) };
+}
+
+/** Loads every embedded film and the centroids once, then scans them in TypeScript (KTD3 fallback). */
+export async function createMemoryBackedSource(db: Db): Promise<CandidateSource> {
+  const { films, centroids } = await loadCatalog(db);
+  return createMemorySource(films, centroids);
 }
 
 export async function createCandidateSource(db: Db, backend: VectorBackend = 'pgvector'): Promise<CandidateSource> {

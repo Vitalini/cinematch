@@ -96,3 +96,19 @@ export const MOODS: readonly Mood[] = [
     prompts: ['a calm, quiet, contemplative film about everyday life', 'a slow, beautiful and meditative film', 'a gentle, poetic film with long quiet scenes'],
   },
 ];
+
+/** Genre buckets that stand for each mood: part of a film's mood fit, and the genre-only baseline's whole signal. */
+export const MOOD_GENRES: Record<MoodId, readonly string[]> = {
+  cozy: ['comedy', 'romance', 'family', 'animation'],
+  funny: ['comedy'],
+  feel_good: ['comedy', 'family', 'music', 'sport'],
+  romantic: ['romance'],
+  adrenaline: ['action', 'thriller'],
+  tense: ['thriller', 'crime', 'mystery'],
+  scary: ['horror'],
+  mind_bending: ['science_fiction', 'mystery'],
+  moving: ['drama', 'romance', 'war'],
+  dark_gritty: ['crime', 'thriller'],
+  epic: ['adventure', 'fantasy', 'action'],
+  calm_beautiful: ['drama', 'romance'],
+};

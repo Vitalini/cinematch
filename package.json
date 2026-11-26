@@ -15,6 +15,7 @@
   "scripts": {
     "prepare": "git config core.hooksPath scripts/hooks || true",
     "gate": "bash scripts/gate.sh",
+    "gate:full": "bash scripts/gate.sh --full",
     "typecheck": "tsc --noEmit",
     "lint": "eslint .",
     "test": "vitest run",
@@ -29,7 +30,13 @@
     "embed:report": "tsx src/data/embed/embed.ts",
     "axes:report": "tsx src/data/axes/zero-shot.ts",
     "fixture:check-copy": "tsx scripts/fixture-copy-check.ts",
-    "recommend": "tsx scripts/recommend-cli.ts"
+    "recommend": "tsx scripts/recommend-cli.ts",
+    "golden:check": "tsx src/eval/run.ts --check",
+    "golden:label": "tsx src/eval/label-cli.ts",
+    "eval:golden": "tsx src/eval/run.ts",
+    "eval:movielens": "tsx src/eval/movielens.ts",
+    "eval:tune": "tsx src/eval/tune.ts",
+    "eval:gate": "tsx src/eval/gate.ts"
   },
   "devDependencies": {
     "@secretlint/secretlint-rule-preset-recommend": "^13.1.0",

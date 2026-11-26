@@ -1,0 +1,46 @@
+/**
+ * The evaluation gate, run by `bash scripts/gate.sh --full` on the local catalog.
+ *
+ *   npm run eval:gate
+ *
+ * Blocking: every system's judged top-5 coverage is at least 0.9, and the engine's golden
+ * Precision@5 beats both baselines. Reported only: P@5 against the 0.6 target (the labels are
+ * provisional) and the optional MovieLens check.
+ */
+import { isMain, runCli } from '../cli.ts';
+import { openDb } from '../db/client.ts';
+import { assertCoverage } from './golden.ts';
+import { runMovieLens } from './movielens.ts';
+import { openGoldenRun, runSystems, summarize, SYSTEMS } from './run.ts';
+
+export const P5_TARGET = 0.6;
+
+/** The gate verdict from one row per system; throws with the reason when the engine does not beat both baselines. */
+export function checkEngineBeatsBaselines(rows: ReadonlyArray<{ system: string; precision5: number }>): string {
+  const p = (s: string) => rows.find((r) => r.system === s)!.precision5;
+  const engine = p('engine');
+  const losers = rows.filter((r) => r.system !== 'engine' && r.precision5 >= engine);
+  if (losers.length) throw new Error(`golden P@5 engine ${engine.toFixed(3)} does not beat ${losers.map((r) => `${r.system} ${r.precision5.toFixed(3)}`).join(', ')}`);
+  return `golden P@5 engine > baselines: OK (engine ${engine.toFixed(3)}, ${rows
+    .filter((r) => r.system !== 'engine')
+    .map((r) => `${r.system} ${r.precision5.toFixed(3)}`)
+    .join(', ')})`;
+}
+
+async function main(): Promise<void> {
+  const { db, close } = await openDb();
+  try {
+    const { catalog, prepared, labels } = await openGoldenRun(db);
+    const rankings = await runSystems(prepared, catalog);
+    for (const s of SYSTEMS) assertCoverage(s, rankings[s], labels);
+    console.log('coverage: OK');
+    const rows = summarize(rankings, labels);
+    console.log(checkEngineBeatsBaselines(rows));
+    console.log(`P@5 = ${rows.find((r) => r.system === 'engine')!.precision5.toFixed(3)} (target ${P5_TARGET}, provisional)`);
+  } finally {
+    await close();
+  }
+  await runMovieLens();
+}
+
+if (isMain(import.meta.url)) runCli(main);
