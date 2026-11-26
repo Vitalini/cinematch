@@ -109,7 +109,33 @@ describe('free-text parser', () => {
     expect((await parse('watching alone tonight')).request).toMatchObject({ company: 'solo' });
     const r = await parse('like Arrival but darker and faster');
     expect(r.request.seed).toEqual({ filmId: arrival(), modifiers: ['darker', 'faster'] });
-    expect(r.rest).toBe('but and');
+    expect(r.rest).toBe('');
+  });
+
+  it('leaves no free text and no text vector when a seed request has nothing else to say', async () => {
+    for (const text of ['like Arrival but lighter', 'like Arrival, but a bit lighter and shorter', 'something similar to Arrival only newer', 'lighter, like Arrival']) {
+      const r = await parse(text);
+      expect(r.request.seed?.filmId, text).toBe(arrival());
+      expect(r.rest, text).toBe('');
+      expect(r.request.queryVector, text).toBeUndefined();
+      expect(r.request.axisTarget, text).toBeUndefined();
+    }
+    expect((await parse('like Arrival but a bit lighter and shorter')).request.seed!.modifiers).toEqual(['lighter', 'shorter']);
+    expect((await parse('similar to Arrival but newer')).request.seed!.modifiers).toEqual(['newer']);
+  });
+
+  it('keeps the words of a seed request that do ask for something', async () => {
+    const r = await parse('like Arrival but lighter and set in space');
+    expect(r.request.seed).toEqual({ filmId: arrival(), modifiers: ['lighter'] });
+    expect(r.rest).toBe('set in space');
+    expect(r.request.queryVector).toBeDefined();
+    expect(r.request.genres).toEqual(['science_fiction']);
+  });
+
+  it('keeps modifier words in the text when no seed is found', async () => {
+    const r = await parse('something lighter tonight');
+    expect(r.request.seed).toBeUndefined();
+    expect(r.rest).toBe('something lighter tonight');
   });
 
   it('splits free text into descriptive terms', () => {

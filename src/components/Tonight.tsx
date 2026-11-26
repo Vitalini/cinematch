@@ -1,41 +1,23 @@
 'use client';
 
 import Link from 'next/link';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { Company, MoodId } from '../engine/types.ts';
-import { axisWords, genreLabel, joinWords, t } from '../i18n/index.ts';
-import type { RecommendResponse, Understood } from '../server/recommend-service.ts';
-import { api, ApiError, isAbort } from './api-client.ts';
-import { FilmCard, FilmCardSkeleton } from './FilmCard.tsx';
+import { t } from '../i18n/index.ts';
+import { api } from './api-client.ts';
 import { FreeTextInput } from './FreeTextInput.tsx';
 import { MoodPicker } from './MoodPicker.tsx';
+import { PickList, PICKS_K } from './PickList.tsx';
 import { RadioGroup } from './RadioGroup.tsx';
+import { UnderstoodChips } from './UnderstoodChips.tsx';
+import { usePicks } from './usePicks.ts';
 
 type Query = { kind: 'mood'; moodId: MoodId } | { kind: 'text'; text: string };
-type View = { status: 'idle' } | { status: 'loading'; slowModel: boolean } | { status: 'done'; data: RecommendResponse } | { status: 'error'; message: string };
 
 const RUNTIMES = ['any', '90', '100', '120', '150'] as const;
 type Runtime = (typeof RUNTIMES)[number];
 const COMPANIES: Company[] = ['solo', 'couple', 'kids'];
 const DISMISS_KEY = 'cinematch.first-run-dismissed';
-const K = 5;
-
-function understoodChips(u: Understood): string[] {
-  const chips: string[] = [];
-  if (u.seed) chips.push(t.understood.like(u.seed.title));
-  if (u.seed?.modifiers.length) chips.push(joinWords(u.seed.modifiers.map((m) => t.modifiers[m]!)));
-  if (u.moodId) chips.push(t.understood.mood(t.moods[u.moodId].label));
-  if (u.axes) {
-    const words = axisWords(u.axes, 4);
-    if (words) chips.push(t.understood.axes(words));
-  }
-  if (u.genres?.length) chips.push(t.understood.genres(joinWords(u.genres.map(genreLabel))));
-  if (u.maxRuntimeMin != null) chips.push(t.understood.runtime(u.maxRuntimeMin));
-  chips.push(t.company[u.company]);
-  if (u.includeDocumentaries) chips.push(t.understood.documentaries);
-  if (u.lesserKnown) chips.push(t.understood.lesserKnown);
-  return chips;
-}
 
 const readDismissed = () => {
   try {
@@ -50,11 +32,10 @@ export function Tonight() {
   const [runtime, setRuntime] = useState<Runtime>('any');
   const [company, setCompany] = useState<Company>('solo');
   const [query, setQuery] = useState<Query | null>(null);
-  const [view, setView] = useState<View>({ status: 'idle' });
+  const { view, run: request, refresh } = usePicks();
   const [marked, setMarked] = useState<number | null>(null);
   const [dismissed, setDismissed] = useState(true);
   const modelReady = useRef(false);
-  const inFlight = useRef<AbortController | null>(null);
   const resultsRef = useRef<HTMLHeadingElement>(null);
 
   useEffect(() => {
@@ -70,24 +51,11 @@ export function Tonight() {
       .catch(() => {});
   }, []);
 
-  const run = useCallback(
-    async (q: Query, rt: Runtime, co: Company) => {
-      inFlight.current?.abort();
-      const ctrl = new AbortController();
-      inFlight.current = ctrl;
-      setView({ status: 'loading', slowModel: q.kind === 'text' && !modelReady.current });
-      const body = { ...(q.kind === 'mood' ? { moodId: q.moodId } : { text: q.text }), company: co, k: K, ...(rt !== 'any' ? { maxRuntimeMin: Number(rt) } : {}) };
-      try {
-        const data = await api<RecommendResponse>('/api/v1/recommend', { method: 'POST', body, signal: ctrl.signal });
-        if (q.kind === 'text') modelReady.current = true;
-        setView({ status: 'done', data });
-      } catch (err) {
-        if (isAbort(err)) return;
-        setView({ status: 'error', message: err instanceof ApiError ? err.message : t.errors.generic });
-      }
-    },
-    [],
-  );
+  const run = async (q: Query, rt: Runtime, co: Company) => {
+    const body = { ...(q.kind === 'mood' ? { moodId: q.moodId } : { text: q.text }), company: co, k: PICKS_K, ...(rt !== 'any' ? { maxRuntimeMin: Number(rt) } : {}) };
+    const ok = await request(body, { slowModel: q.kind === 'text' && !modelReady.current });
+    if (ok && q.kind === 'text') modelReady.current = true;
+  };
 
   const ask = (q: Query) => {
     setQuery(q);
@@ -158,79 +126,11 @@ export function Tonight() {
             <h2 className="section-title" id="results-title" ref={resultsRef} tabIndex={-1}>
               {t.tonight.resultsTitle}
             </h2>
-            {view.status === 'done' && (
-              <ul className="chips" aria-label={t.tonight.understood}>
-                <li className="chips-label" aria-hidden="true">
-                  {t.tonight.understood}
-                </li>
-                {understoodChips(view.data.understood).map((c) => (
-                  <li className="chip" key={c}>
-                    {c}
-                  </li>
-                ))}
-              </ul>
-            )}
+            {view.status === 'done' && <UnderstoodChips understood={view.data.understood} />}
           </div>
-          <div aria-live="polite">
-            <Results view={view} onRetry={() => query && void run(query, runtime, company)} />
-          </div>
+          <PickList view={view} idle={t.tonight.idle} onRefresh={refresh} />
         </section>
       </div>
     </>
   );
-}
-
-function Results({ view, onRetry }: { view: View; onRetry(): void }) {
-  switch (view.status) {
-    case 'idle':
-      return (
-        <div className="state">
-          <p>{t.tonight.idle}</p>
-        </div>
-      );
-    case 'loading':
-      return (
-        <div className="results" data-testid="loading">
-          <p className="note">{view.slowModel ? t.tonight.loadingModel : t.tonight.loading}</p>
-          <ul className="card-list">
-            {Array.from({ length: K }, (_, i) => (
-              <li key={i}>
-                <FilmCardSkeleton />
-              </li>
-            ))}
-          </ul>
-        </div>
-      );
-    case 'error':
-      return (
-        <div className="state state-error" role="alert">
-          <h3 className="state-title">{t.tonight.errorTitle}</h3>
-          <p>{view.message}</p>
-          <button type="button" className="button button-ghost" onClick={onRetry}>
-            {t.tonight.retry}
-          </button>
-        </div>
-      );
-    case 'done': {
-      const { items } = view.data;
-      if (items.length === 0)
-        return (
-          <div className="state" data-testid="empty">
-            <p>{t.tonight.empty}</p>
-          </div>
-        );
-      return (
-        <div className="results">
-          {items.length < K && <p className="note">{t.tonight.fewer(items.length)}</p>}
-          <ol className="card-list" aria-label={t.tonight.resultsTitle}>
-            {items.map((item, i) => (
-              <li key={item.film.id}>
-                <FilmCard film={item.film} reasons={item.reasons} index={i} />
-              </li>
-            ))}
-          </ol>
-        </div>
-      );
-    }
-  }
 }

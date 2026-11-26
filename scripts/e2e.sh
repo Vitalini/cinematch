@@ -6,6 +6,8 @@ set -euo pipefail
 cd "$(git rev-parse --show-toplevel)"
 bin="node_modules/.bin"
 export PW_PORT="${PW_PORT:-4317}"
+# The specs prove the zero-key mode: no optional key reaches the server.
+unset TMDB_API_TOKEN ANTHROPIC_API_KEY LLM_ENABLED
 
 if ! node -e 'require("net").createServer().once("error", () => process.exit(1)).listen(+process.argv[1], () => process.exit(0))' "$PW_PORT"; then
   echo "e2e: port $PW_PORT is already in use. Stop that server or set PW_PORT to a free port." >&2

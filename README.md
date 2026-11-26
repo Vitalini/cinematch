@@ -77,7 +77,10 @@ model is ready, mood buttons work at once. Stop the server before `npm run setup
 or `npm run gate:full`: PGlite allows one process per data folder. On a phone on the same network,
 open `http://<laptop-ip>:3100`.
 
-The first visit offers onboarding: mark at least ten films as love, not for me or not seen. The
+The first visit offers onboarding: mark at least ten films as love, not for me or not seen. Each
+pick card then takes a reaction: add to list, seen with a rating, not this (a score penalty) or
+hide (never shown again, undone from History). Similar finds films close to one you name, made
+lighter, darker, shorter or newer. History holds the profile reset. The
 profile is anonymous and bound to a signed device cookie (`COOKIE_SECRET`, or a random secret
 generated into `data/secret`). The UI talks to the API under `/api/v1`:
 
@@ -86,7 +89,10 @@ generated into `data/secret`). The UI talks to the API under `/api/v1`:
 | `POST /api/v1/recommend` | `{ moodId?, text?, maxRuntimeMin?, company?, seed?, k? }` → five picks with reason lines |
 | `GET /api/v1/films/search?q=` | films by title |
 | `GET`/`POST /api/v1/onboarding` | films to mark; stores `{ marks: [{ filmId, kind }] }` |
-| `GET /api/v1/profile` | how many films the device profile marked |
+| `GET`/`DELETE /api/v1/profile` | how many films the device profile marked; `DELETE` deletes the profile and clears the cookie |
+| `GET /api/v1/profile/lists` | watchlist, history (seen, loved, disliked with ratings), hidden and "not this" films |
+| `POST /api/v1/reactions` | `{ filmId, kind, rating?, requestId? }` with kind `watchlist`, `seen`, `not_this`, `hide`, `love` or `dislike`; the latest reaction per film wins |
+| `DELETE /api/v1/reactions` | `{ filmId, list }` takes a film off `watchlist`, `history`, `hidden` or `not_this` |
 | `GET /api/v1/health` | catalog size and language-model state |
 
 ```bash

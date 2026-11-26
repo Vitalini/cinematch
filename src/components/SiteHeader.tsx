@@ -6,6 +6,9 @@ import { t } from '../i18n/index.ts';
 
 const LINKS = [
   { href: '/', label: t.nav.tonight },
+  { href: '/similar', label: t.nav.similar },
+  { href: '/list', label: t.nav.list },
+  { href: '/history', label: t.nav.history },
   { href: '/onboarding', label: t.nav.taste },
   { href: '/about', label: t.nav.about },
 ] as const;

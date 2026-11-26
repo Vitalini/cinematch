@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { buildFilters, kidsOk, passesFilters } from '../filters.ts';
+import { keepTastePick, TASTE_PICK_MIN_LIKED } from '../mmr.ts';
 import { rank } from '../recommend.ts';
-import { axisMatch, moodTarget, requestTarget, scoreCandidate, scoringContext, tasteSimilarity, textSimilarity, TOPIC_SHARE } from '../score.ts';
+import { axisMatch, moodTarget, requestTarget, scoreCandidate, type Scored, scoringContext, tasteSimilarity, textSimilarity, TOPIC_SHARE } from '../score.ts';
 import type { Candidate } from '../types.ts';
 import { DEFAULT_WEIGHTS, effectiveWeights, tasteAlpha } from '../weights.ts';
 import { byTitle, fixtureCandidates, fixtureTags, fixtureVector, input } from './fixture-source.ts';
@@ -88,6 +89,48 @@ describe('filters', () => {
     expect(f.maxRuntimeMin).toBe(110);
     expect(f.excludeIds.has('Q9')).toBe(true);
     expect(buildFilters(input({ maxRuntimeMin: 90, seed: { filmId: 'Q9', modifiers: ['shorter'] } }), seed).maxRuntimeMin).toBe(90);
+  });
+
+  it('keeps only films released after the seed with "newer"', () => {
+    const seed = film({ id: 'Q9', year: 2010 });
+    const f = buildFilters(input({ seed: { filmId: 'Q9', modifiers: ['newer'] } }), seed);
+    expect(f.afterYear).toBe(2010);
+    expect(passesFilters(film({ id: 'Q2', year: 2011 }), f)).toBe(true);
+    expect(passesFilters(film({ id: 'Q2', year: 2010 }), f)).toBe(false);
+    expect(passesFilters(film({ id: 'Q2', year: null }), f)).toBe(false);
+    expect(buildFilters(input({ seed: { filmId: 'Q9', modifiers: [] } }), seed).afterYear).toBeNull();
+  });
+});
+
+describe('taste pick', () => {
+  const unit = (i: number) => {
+    const v = new Float32Array(fixtureCandidates[0]!.embedding.length);
+    v[i] = 1;
+    return v;
+  };
+  const scored = (id: number, axis: number, score: number, genre = `g${id}`): Scored => ({
+    candidate: film({ id: `Q${id}`, embedding: unit(axis), primaryGenre: genre, seriesQid: null, franchiseQid: null }),
+    components: { taste: 0.5, mood: 0.5, quality: 0.5, popularity: 0.5, novelty: 0.5 },
+    baseScore: score,
+    score,
+  });
+  const liked = [0, 1, 2].map((i) => film({ id: `Q10${i}`, embedding: unit(i) }));
+  const picks = [1, 2, 3, 4, 5].map((id) => scored(id, 10 + id, 0.9 - id / 100));
+  const close = scored(6, 0, 0.5);
+  const ids = (xs: readonly Scored[]) => xs.map((s) => s.candidate.id);
+
+  it('swaps the last pick for the best film close to a liked one when no pick is', () => {
+    expect(ids(keepTastePick(picks, [...picks, close], liked, DEFAULT_WEIGHTS, 0.62))).toEqual(['Q1', 'Q2', 'Q3', 'Q4', 'Q6']);
+  });
+
+  it('leaves the picks alone with too few liked films, a taste pick already in, or no film that keeps the caps', () => {
+    expect(TASTE_PICK_MIN_LIKED).toBe(3);
+    expect(ids(keepTastePick(picks, [...picks, close], liked.slice(0, 2), DEFAULT_WEIGHTS, 0.62))).toEqual(ids(picks));
+    const withTaste = [...picks.slice(0, 4), scored(7, 1, 0.8)];
+    expect(ids(keepTastePick(withTaste, [...withTaste, close], liked, DEFAULT_WEIGHTS, 0.62))).toEqual(ids(withTaste));
+    const sameGenre = picks.map((p, i) => (i < 2 ? scored(i + 1, 11 + i, p.score, 'drama') : p));
+    const capped = scored(6, 0, 0.5, 'drama');
+    expect(ids(keepTastePick(sameGenre, [...sameGenre, capped], liked, DEFAULT_WEIGHTS, 0.62))).toEqual(ids(sameGenre));
   });
 });
 

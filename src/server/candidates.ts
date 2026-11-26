@@ -13,6 +13,7 @@ type FilmRow = {
   id: string;
   v: string;
   runtime_min: number | null;
+  year: number | null;
   min_age: number | null;
   series_qid: string | null;
   franchise_qid: string | null;
@@ -34,7 +35,7 @@ type FilmRow = {
 };
 
 /** Columns of one candidate. Reads only `film`, `film_embedding` and `film_mood`, never `tmdb_display`. */
-const COLUMNS = sql.raw(`f.id, e.embedding::text as v, f.runtime_min, f.min_age, f.series_qid, f.franchise_qid, f.primary_genre, f.genre_buckets,
+const COLUMNS = sql.raw(`f.id, e.embedding::text as v, f.runtime_min, f.year, f.min_age, f.series_qid, f.franchise_qid, f.primary_genre, f.genre_buckets,
   'documentary' = any(f.genre_buckets) as documentary, f.quality_pct, f.pop_pct, f.award_wins, f.critic_scores, m.film_id is not null as has_mood,
   m.tone, m.pace, m.intensity, m.complexity, m.moods, m.mood_fits, m.family_ok`);
 const FROM = sql.raw('film f join film_embedding e on e.film_id = f.id left join film_mood m on m.film_id = f.id');
@@ -43,7 +44,7 @@ const BY_QID = sql.raw('substring(f.id from 2)::bigint');
 
 /** Parses a pgvector text value such as `[0.1,0.2]`. */
 export const parseVector = (v: string) => Float32Array.from(JSON.parse(v) as number[]);
-const vectorLiteral = (v: Float32Array) => `[${Array.from(v).join(',')}]`;
+export const vectorLiteral = (v: Float32Array) => `[${Array.from(v).join(',')}]`;
 /** A text[] parameter; Drizzle would expand a JS array into a row of parameters. QIDs never hold commas or braces. */
 export const textArray = (ids: Iterable<string>) => sql`${`{${[...ids].join(',')}}`}::text[]`;
 
@@ -53,6 +54,7 @@ export function toCandidate(r: FilmRow): Candidate {
     id: r.id,
     embedding: parseVector(r.v),
     runtimeMin: r.runtime_min,
+    year: r.year,
     minAge: r.min_age,
     seriesQid: r.series_qid,
     franchiseQid: r.franchise_qid,
@@ -78,6 +80,7 @@ export function toCandidate(r: FilmRow): Candidate {
 export function filterSql(f: Filters): SQL {
   const parts: SQL[] = [sql`true`];
   if (f.maxRuntimeMin != null) parts.push(sql`f.runtime_min <= ${f.maxRuntimeMin}`);
+  if (f.afterYear != null) parts.push(sql`f.year > ${f.afterYear}`);
   if (f.kids) parts.push(sql`(f.min_age <= ${KIDS_MAX_AGE} or (f.min_age is null and m.family_ok is true))`);
   if (f.excludeIds.size > 0) parts.push(sql`f.id <> all(${textArray(f.excludeIds)})`);
   if (f.excludeDocumentaries) parts.push(sql`not ('documentary' = any(f.genre_buckets))`);

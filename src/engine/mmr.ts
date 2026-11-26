@@ -1,4 +1,5 @@
 import { compareQids, seriesCapKey } from './filters.ts';
+import type { Candidate } from './types.ts';
 import { round6, type Scored } from './score.ts';
 import { dot } from './vector.ts';
 import type { Weights } from './weights.ts';
@@ -50,4 +51,26 @@ export function selectDiverse(scored: readonly Scored[], k: number, weights: Wei
     }
   }
   return picked;
+}
+
+/** Liked films a profile needs before one pick is kept close to its taste. */
+export const TASTE_PICK_MIN_LIKED = 3;
+
+/**
+ * Keeps one taste-driven pick. MMR can push out every film close to a liked one when the
+ * request pulls elsewhere (a hide reshuffles the list, and the next taste film loses on
+ * diversity). With at least `TASTE_PICK_MIN_LIKED` liked films and no pick within `closeMin`
+ * cosine of any of them, the last pick gives way to the best-scored film of the MMR pool that
+ * is that close and keeps the caps. Without such a film the picks stay as they are.
+ */
+export function keepTastePick(picked: readonly Scored[], scored: readonly Scored[], liked: readonly Candidate[], weights: Weights, closeMin: number): Scored[] {
+  if (liked.length < TASTE_PICK_MIN_LIKED || picked.length === 0) return [...picked];
+  const close = (s: Scored) => liked.some((l) => l.id !== s.candidate.id && dot(s.candidate.embedding, l.embedding) >= closeMin);
+  if (picked.some(close)) return [...picked];
+  const kept = picked.slice(0, -1);
+  const swap = [...scored]
+    .sort(byScore)
+    .slice(0, weights.mmrPool)
+    .find((s) => close(s) && !picked.includes(s) && !breaksCap(s, kept, weights));
+  return swap ? [...kept, swap] : [...picked];
 }

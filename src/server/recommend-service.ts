@@ -6,12 +6,13 @@ import type { Axes, Company, MoodId, RecommendRequest, SeedModifier } from '../e
 import { filmViews, type FilmView } from './films.ts';
 import { parseText, titleResolver } from './parse-text.ts';
 import { loadProfile } from './profile.ts';
+import { latestReactions } from './reactions.ts';
 import { renderReasons } from './reason-templates.ts';
 import type { Runtime } from './runtime.ts';
 
 const qid = z.string().regex(/^Q\d+$/, 'expected a Wikidata QID');
 const MOOD_IDS = MOODS.map((m) => m.id) as [MoodId, ...MoodId[]];
-const MODIFIERS = ['lighter', 'darker', 'shorter', 'faster'] as const satisfies readonly SeedModifier[];
+export const MODIFIERS = ['lighter', 'darker', 'shorter', 'faster', 'newer'] as const satisfies readonly SeedModifier[];
 export const COMPANIES = ['solo', 'couple', 'kids'] as const satisfies readonly Company[];
 
 /** The body of `POST /api/v1/recommend`. Free text is parsed on the server; its limits win over the form's. */
@@ -44,6 +45,8 @@ export interface Pick {
   /** English reason lines, the strongest first. */
   reasons: string[];
   score: number;
+  /** True when the film is on the profile's watchlist. */
+  onList: boolean;
 }
 
 export interface RecommendResponse {
@@ -74,6 +77,9 @@ export async function recommendForProfile(rt: Runtime, profileId: string, body: 
   const seedId = request.seed?.filmId;
   const views = new Map((await filmViews(rt.db, [...new Set([...result.items.map((i) => i.filmId), ...referenced, ...(seedId ? [seedId] : [])])])).map((v) => [v.id, v]));
   const title = (id: string) => views.get(id)?.title ?? id;
+  // Films on the watchlist keep that mark on their cards.
+  const latest = result.items.length ? await latestReactions(rt.db, profileId, result.items.map((i) => i.filmId)) : [];
+  const listed = new Set(latest.filter((r) => r.kind === 'watchlist').map((r) => r.film_id));
   const modifiers = request.seed?.modifiers ?? [];
 
   // The log keeps the text, not its 768-d vector.
@@ -96,7 +102,7 @@ export async function recommendForProfile(rt: Runtime, profileId: string, body: 
     requestId: log!.id,
     items: result.items.flatMap((i) => {
       const film = views.get(i.filmId);
-      return film ? [{ film, reasons: renderReasons(i.reasons, { title, modifiers }), score: i.score }] : [];
+      return film ? [{ film, reasons: renderReasons(i.reasons, { title, modifiers }), score: i.score, onList: listed.has(i.filmId) }] : [];
     }),
     understood,
     engineVersion: result.engineVersion,

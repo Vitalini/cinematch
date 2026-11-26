@@ -1,10 +1,11 @@
-import type { CSSProperties } from 'react';
+import type { CSSProperties, ReactNode } from 'react';
 import { genreLabel, t } from '../i18n/index.ts';
 import type { FilmView } from '../server/films.ts';
 import { genreColor } from './genre-colors.ts';
 
 /** A typographic film card: title, year and runtime on a genre-coloured block, then the reasons. */
-export function FilmCard({ film, reasons, index }: { film: FilmView; reasons: readonly string[]; index: number }) {
+/** `children` render at the foot of the card: the reaction buttons. */
+export function FilmCard({ film, reasons, index, children }: { film: FilmView; reasons: readonly string[]; index: number; children?: ReactNode }) {
   const [why, ...more] = reasons;
   const titleId = `film-${film.id}`;
   const meta = [film.year, film.runtimeMin != null ? t.card.minutes(film.runtimeMin) : t.card.unknownRuntime].filter((x) => x != null).join(' · ');
@@ -45,6 +46,7 @@ export function FilmCard({ film, reasons, index }: { film: FilmView; reasons: re
             </a>
           </p>
         )}
+        {children}
       </div>
     </article>
   );

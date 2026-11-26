@@ -29,6 +29,7 @@ const taggedCandidates: Candidate[] = fixtureFilms.map((f, i) => {
     id: f.id,
     embedding: fixtureVector(f.id),
     runtimeMin: f.runtime_min,
+    year: f.year,
     minAge: minAgeFor(f.mpa_rating),
     seriesQid: f.series_qid,
     franchiseQid: null,

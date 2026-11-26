@@ -1,0 +1,102 @@
+import { and, eq, inArray, sql } from 'drizzle-orm';
+import { z } from 'zod';
+import type { Db } from '../db/client.ts';
+import { profileTaste, reaction, type ReactionKind } from '../db/schema.ts';
+import { textArray, vectorLiteral } from './candidates.ts';
+import { filmViews, type FilmView } from './films.ts';
+import { loadProfile } from './profile.ts';
+
+const qid = z.string().regex(/^Q\d+$/, 'expected a Wikidata QID');
+
+/** Reactions a card or a list can send. Onboarding marks go through `/api/v1/onboarding`. */
+export const CARD_REACTIONS = ['watchlist', 'seen', 'not_this', 'hide', 'love', 'dislike'] as const satisfies readonly ReactionKind[];
+export type CardReaction = (typeof CARD_REACTIONS)[number];
+
+/** The lists a profile keeps. `history` holds every film the profile has seen, loved or disliked. */
+export const LISTS = ['watchlist', 'history', 'hidden', 'not_this'] as const;
+export type ListName = (typeof LISTS)[number];
+
+/** The latest reaction kinds that put a film on each list. */
+const LIST_KINDS: Record<ListName, readonly ReactionKind[]> = {
+  watchlist: ['watchlist'],
+  history: ['seen', 'love', 'dislike'],
+  hidden: ['hide'],
+  not_this: ['not_this'],
+};
+
+export const reactionBody = z
+  .object({
+    filmId: qid,
+    kind: z.enum(CARD_REACTIONS),
+    /** A 1-10 rating; only "seen" takes one. */
+    rating: z.number().int().min(1).max(10).optional(),
+    /** The recommendation the card came from, when it came from one. */
+    requestId: z.uuid().optional(),
+  })
+  .strict()
+  .refine((b) => b.rating == null || b.kind === 'seen', { message: 'only "seen" takes a rating', path: ['rating'] });
+export type ReactionBody = z.infer<typeof reactionBody>;
+
+/** Removing a film from a list deletes the reactions that put it there; the latest one left wins. */
+export const removeBody = z.object({ filmId: qid, list: z.enum(LISTS) }).strict();
+export type RemoveBody = z.infer<typeof removeBody>;
+
+/** Rewrites `profile_taste` from the reactions, so the stored vector never lags behind them. */
+export async function rebuildTaste(db: Db, profileId: string): Promise<void> {
+  const p = await loadProfile(db, profileId);
+  const taste = p.taste ? sql`${vectorLiteral(p.taste)}::vector` : null;
+  await db
+    .insert(profileTaste)
+    .values({ profileId, taste, nRated: p.ratedCount })
+    .onConflictDoUpdate({ target: profileTaste.profileId, set: { taste, nRated: p.ratedCount, updatedAt: sql`now()` } });
+}
+
+/** Stores one reaction and rebuilds the taste vector. */
+export async function addReaction(db: Db, profileId: string, body: ReactionBody): Promise<void> {
+  await db.insert(reaction).values({ profileId, filmId: body.filmId, kind: body.kind, rating: body.rating ?? null, requestId: body.requestId ?? null });
+  await rebuildTaste(db, profileId);
+}
+
+/** Takes a film off one list and rebuilds the taste vector. */
+export async function removeFromList(db: Db, profileId: string, body: RemoveBody): Promise<void> {
+  await db.delete(reaction).where(and(eq(reaction.profileId, profileId), eq(reaction.filmId, body.filmId), inArray(reaction.kind, [...LIST_KINDS[body.list]])));
+  await rebuildTaste(db, profileId);
+}
+
+export interface ListEntry {
+  film: FilmView;
+  kind: ReactionKind;
+  rating: number | null;
+  /** ISO time of the reaction. */
+  at: string;
+}
+
+export type Lists = Record<ListName, ListEntry[]>;
+
+type LatestRow = { film_id: string; kind: ReactionKind; rating: number | null; at: string };
+
+/** The latest reaction per film of a profile (of `filmIds` when given), the newest first. */
+export async function latestReactions(db: Db, profileId: string, filmIds?: readonly string[]): Promise<LatestRow[]> {
+  const only = filmIds ? sql`and film_id = any(${textArray(filmIds)})` : sql``;
+  const res = await db.execute<LatestRow>(sql`
+    select film_id, kind, rating, at from (
+      select distinct on (film_id) film_id, kind, rating, created_at as at, id from reaction
+      where profile_id = ${profileId} ${only}
+      order by film_id, created_at desc, id desc
+    ) latest
+    order by at desc, id desc`);
+  return res.rows;
+}
+
+/** The profile's lists from the latest reaction per film, the newest first. */
+export async function profileLists(db: Db, profileId: string): Promise<Lists> {
+  const rows = await latestReactions(db, profileId);
+  const views = new Map((await filmViews(db, rows.map((r) => r.film_id))).map((v) => [v.id, v]));
+  const lists: Lists = { watchlist: [], history: [], hidden: [], not_this: [] };
+  for (const r of rows) {
+    const film = views.get(r.film_id);
+    const list = LISTS.find((l) => LIST_KINDS[l].includes(r.kind));
+    if (film && list) lists[list].push({ film, kind: r.kind, rating: r.rating, at: new Date(r.at).toISOString() });
+  }
+  return lists;
+}
