@@ -1,11 +1,12 @@
 'use client';
 
+import { Bookmark, EyeOff, History, SlidersHorizontal, ThumbsDown } from 'lucide-react';
 import Link from 'next/link';
-import { useCallback, useEffect, useState, type CSSProperties, type ReactNode } from 'react';
+import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { genreLabel, t } from '../i18n/index.ts';
 import { api, isAbort } from './api-client.ts';
 import { fetchLists, RATINGS, removeFromList, sendReaction, type ListEntry, type ListName, type Lists } from './feedback-client.ts';
-import { genreColor } from './genre-colors.ts';
+import { FilmCover } from './FilmCover.tsx';
 import { RatingPicker } from './RatingPicker.tsx';
 import { ResetProfile } from './ResetProfile.tsx';
 import { Toast, toastOf, type ToastMessage } from './Toast.tsx';
@@ -14,6 +15,7 @@ type Load = { status: 'loading' } | { status: 'error' } | { status: 'ready'; lis
 type Mode = 'watchlist' | 'history';
 
 const KIND_LABEL: Partial<Record<ListEntry['kind'], string>> = { love: t.lists.loved, dislike: t.lists.disliked, seen: t.lists.seen };
+const EMPTY_ICON = { watchlist: Bookmark, history: History, hidden: EyeOff, 'not-this': ThumbsDown } as const;
 const isEmpty = (l: Lists) => Object.values(l).every((x) => x.length === 0);
 /** The lists and the number of onboarding marks, which no list shows. */
 const loadAll = async (signal?: AbortSignal): Promise<Load> => {
@@ -65,9 +67,18 @@ export function ProfileLists({ mode }: { mode: Mode }) {
 
   if (load.status === 'loading')
     return (
-      <p className="note" role="status">
-        {t.lists.loading}
-      </p>
+      <div role="status">
+        <p className="note">{t.lists.loading}</p>
+        {[0, 1, 2].map((i) => (
+          <div key={i} className="film-row skeleton" aria-hidden="true">
+            <div className="cover cover-thumb skeleton-block" />
+            <div className="film-row-text">
+              <div className="skeleton-line" />
+              <div className="skeleton-line short" />
+            </div>
+          </div>
+        ))}
+      </div>
     );
   if (load.status === 'error')
     return (
@@ -95,6 +106,7 @@ export function ProfileLists({ mode }: { mode: Mode }) {
       {mode === 'history' && <ResetProfile onReset={reload} />}
       {noProfile ? (
         <div className="state" data-testid="no-profile">
+          <SlidersHorizontal className="state-icon" aria-hidden="true" />
           <p>{t.lists.noProfile}</p>
           <div className="banner-actions">
             <Link className="button" href="/onboarding">
@@ -195,7 +207,7 @@ function ListSection({
   count: number;
   empty?: string;
   entries: readonly ListEntry[];
-  testId: string;
+  testId: keyof typeof EMPTY_ICON;
   /** The page heading already names the list; the section title is for screen readers only. */
   hideTitle?: boolean;
   /** Offers a way back to the picks when the list is empty. */
@@ -203,6 +215,7 @@ function ListSection({
   children(e: ListEntry): ReactNode;
 }) {
   const headingId = `${testId}-title`;
+  const EmptyIcon = EMPTY_ICON[testId];
   return (
     <section className="list-section" aria-labelledby={headingId} data-testid={testId}>
       <div className="list-head">
@@ -214,6 +227,7 @@ function ListSection({
       {lead && <p className="help">{lead}</p>}
       {entries.length === 0 ? (
         <div className="state">
+          <EmptyIcon className="state-icon" aria-hidden="true" />
           <p>{empty}</p>
           {linkTonight && (
             <Link className="button button-ghost" href="/">
@@ -224,8 +238,9 @@ function ListSection({
       ) : (
         <ul className="film-rows">
           {entries.map((e) => (
-            <li key={e.film.id} className="film-row" style={{ '--genre': genreColor(e.film.primaryGenre) } as CSSProperties} data-testid="list-film">
-              <div>
+            <li key={e.film.id} className="film-row" data-testid="list-film">
+              <FilmCover film={e.film} variant="thumb" />
+              <div className="film-row-text">
                 <h3 className="film-row-title">{e.film.title}</h3>
                 <p className="film-row-meta">
                   {[e.film.year, e.film.runtimeMin != null ? t.card.minutes(e.film.runtimeMin) : null, ...e.film.genres.slice(0, 2).map(genreLabel)].filter((x) => x != null).join(' · ')}

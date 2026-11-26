@@ -1,0 +1,87 @@
+/*
+ * Design tokens: the only place colours are defined. Each colour token carries its light and
+ * dark value through light-dark(), so System follows the OS setting with no script, and a stored
+ * Light or Dark choice sets data-theme on <html> before the first paint (src/app/theme.ts).
+ */
+:root {
+  color-scheme: light dark;
+
+  /* Surfaces: warm paper by day, a deep warm near-black by night. */
+  --bg: light-dark(#f4eee4, #15120f);
+  --surface: light-dark(#fbf7f0, #1e1a16);
+  --surface-2: light-dark(#eee6d9, #27221d);
+  --surface-3: light-dark(#e4d9c8, #332c25);
+
+  /* Text: ink on paper, cream on black. Both pass 4.5:1 on every surface above. */
+  --ink: light-dark(#1d1915, #f1e8d9);
+  --ink-muted: light-dark(#5e554b, #b5a996);
+
+  /* Lines: hairlines for layout, strong lines for control borders (3:1 against the page). */
+  --rule: light-dark(#ddd3c4, #352f28);
+  --rule-strong: light-dark(#8f8373, #7a6e60);
+
+  /* The one accent: a projection-lamp vermilion for the primary action, selection and links. */
+  --accent: light-dark(#a8321b, #f2795a);
+  --accent-ink: light-dark(#fff8f0, #1a0f0a);
+  --accent-soft: light-dark(#f4dfd5, #3b2219);
+  --accent-strong: light-dark(#7d2312, #ffb39b);
+
+  --danger: light-dark(#9c1f2b, #ff8f8f);
+  --danger-ink: light-dark(#fff8f0, #1a0f0a);
+
+  /* The status line sits in reverse. */
+  --inverse: light-dark(#1d1915, #f1e8d9);
+  --inverse-ink: light-dark(#f4eee4, #15120f);
+
+  --shadow-tint: light-dark(#4a3a28, #000000);
+  --shadow-s: 0 1px 2px color-mix(in srgb, var(--shadow-tint) 10%, transparent);
+  --shadow-m: 0 1px 2px color-mix(in srgb, var(--shadow-tint) 8%, transparent), 0 8px 24px -8px color-mix(in srgb, var(--shadow-tint) 22%, transparent);
+  --shadow-l: 0 2px 4px color-mix(in srgb, var(--shadow-tint) 10%, transparent), 0 18px 40px -12px color-mix(in srgb, var(--shadow-tint) 35%, transparent);
+
+  /* Type on generated covers: the same in both themes, as on a printed poster. */
+  --cover-ink: #1d1915;
+  --cover-cream: #f6efe3;
+  --cover-veil: light-dark(transparent, rgb(0 0 0 / 0.08));
+
+  /* Type: a display serif for titles and headings, a clean sans for the interface. */
+  --font-display: 'Fraunces Variable', 'Iowan Old Style', Georgia, serif;
+  --font-sans: 'Inter Variable', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --text-xs: 0.75rem;
+  --text-s: 0.875rem;
+  --text-m: 1rem;
+  --text-l: 1.1875rem;
+  --text-xl: 1.5rem;
+  --text-2xl: clamp(1.75rem, 1.4rem + 1.2vw, 2.25rem);
+  --text-3xl: clamp(2.5rem, 1.6rem + 3.6vw, 4.25rem);
+
+  /* Space on a 4 px grid. */
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-5: 1.5rem;
+  --space-6: 2rem;
+  --space-7: 3rem;
+  --space-8: 4rem;
+
+  --radius-s: 6px;
+  --radius-m: 10px;
+  --radius-l: 16px;
+  --radius-pill: 999px;
+
+  --tap: 44px;
+  --content: 1180px;
+  --tabbar: 64px;
+
+  --dur-fast: 150ms;
+  --dur: 220ms;
+  --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+
+:root[data-theme='light'] {
+  color-scheme: light;
+}
+
+:root[data-theme='dark'] {
+  color-scheme: dark;
+}

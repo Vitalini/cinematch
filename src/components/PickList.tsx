@@ -1,5 +1,6 @@
 'use client';
 
+import { Bookmark, BookmarkCheck, CircleAlert, Clapperboard, Eye, EyeOff, SearchX, ThumbsDown } from 'lucide-react';
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { t } from '../i18n/index.ts';
 import type { FilmView } from '../server/films.ts';
@@ -101,17 +102,21 @@ export function PickList({ view, idle, onRefresh }: { view: PicksView; idle: str
               <RatingPicker title={film.title} busy={busy === film.id} onRate={(n) => void react(film, 'seen', n)} onSkip={() => void react(film, 'seen')} onCancel={() => setRating(null)} />
             ) : (
               <div className="card-actions" role="group" aria-label={t.actions.group(film.title)}>
-                <button type="button" className="action" aria-pressed={listed.has(film.id)} disabled={busy === film.id} onClick={() => void react(film, 'watchlist')} data-action="watchlist">
-                  {listed.has(film.id) ? t.actions.onList : t.actions.watchlist}
+                <button type="button" className="action action-primary" aria-pressed={listed.has(film.id)} disabled={busy === film.id} onClick={() => void react(film, 'watchlist')} data-action="watchlist">
+                  {listed.has(film.id) ? <BookmarkCheck className="icon" aria-hidden="true" /> : <Bookmark className="icon" aria-hidden="true" />}
+                  <span>{listed.has(film.id) ? t.actions.onList : t.actions.watchlist}</span>
                 </button>
                 <button type="button" className="action" disabled={busy === film.id} onClick={() => setRating(film.id)} data-action="seen">
-                  {t.actions.seen}
+                  <Eye className="icon" aria-hidden="true" />
+                  <span>{t.actions.seen}</span>
                 </button>
-                <button type="button" className="action" disabled={busy === film.id} onClick={() => void react(film, 'not_this')} data-action="not_this">
-                  {t.actions.notThis}
+                <button type="button" className="action action-quiet" disabled={busy === film.id} onClick={() => void react(film, 'not_this')} data-action="not_this">
+                  <ThumbsDown className="icon" aria-hidden="true" />
+                  <span>{t.actions.notThis}</span>
                 </button>
                 <button type="button" className="action action-quiet" disabled={busy === film.id} onClick={() => void react(film, 'hide')} data-action="hide">
-                  {t.actions.hide}
+                  <EyeOff className="icon" aria-hidden="true" />
+                  <span>{t.actions.hide}</span>
                 </button>
               </div>
             )
@@ -129,6 +134,7 @@ function Picks({ view, idle, onRetry, children: actions }: { view: PicksView; id
     case 'idle':
       return (
         <div className="state">
+          <Clapperboard className="state-icon" aria-hidden="true" />
           <p>{idle}</p>
         </div>
       );
@@ -136,7 +142,7 @@ function Picks({ view, idle, onRetry, children: actions }: { view: PicksView; id
       return (
         <div className="results" data-testid="loading">
           <p className="note">{view.slowModel ? t.tonight.loadingModel : t.tonight.loading}</p>
-          <ul className="card-list">
+          <ul className="card-list" aria-hidden="true">
             {Array.from({ length: PICKS_K }, (_, i) => (
               <li key={i}>
                 <FilmCardSkeleton />
@@ -148,6 +154,7 @@ function Picks({ view, idle, onRetry, children: actions }: { view: PicksView; id
     case 'error':
       return (
         <div className="state state-error" role="alert">
+          <CircleAlert className="state-icon" aria-hidden="true" />
           <h3 className="state-title">{t.tonight.errorTitle}</h3>
           <p>{view.message}</p>
           <button type="button" className="button button-ghost" onClick={onRetry}>
@@ -160,6 +167,7 @@ function Picks({ view, idle, onRetry, children: actions }: { view: PicksView; id
       if (items.length === 0)
         return (
           <div className="state" data-testid={understood.unclear ? 'unclear' : 'empty'}>
+            <SearchX className="state-icon" aria-hidden="true" />
             <p>{understood.unclear ? t.tonight.unclear : t.tonight.empty}</p>
           </div>
         );

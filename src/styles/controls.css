@@ -1,0 +1,497 @@
+/* Controls: buttons, fields, chips, segmented choices, states, the status line and skeletons. */
+
+/* Buttons. The primary one is the only filled accent on a screen. */
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  min-height: 48px;
+  padding: 0 var(--space-5);
+  border: 1px solid var(--accent);
+  border-radius: var(--radius-m);
+  background: var(--accent);
+  color: var(--accent-ink);
+  font-size: var(--text-m);
+  font-weight: 620;
+  line-height: 1.2;
+  text-align: center;
+  text-decoration: none;
+  transition:
+    background-color var(--dur-fast) var(--ease),
+    border-color var(--dur-fast) var(--ease),
+    color var(--dur-fast) var(--ease),
+    transform var(--dur-fast) var(--ease),
+    opacity var(--dur-fast) var(--ease);
+}
+
+.button:hover {
+  background: var(--accent-strong);
+  border-color: var(--accent-strong);
+  color: var(--accent-ink);
+  text-decoration: none;
+}
+
+.button:active:not(:disabled) {
+  transform: translateY(1px) scale(0.99);
+}
+
+.button:disabled {
+  opacity: 0.45;
+}
+
+.button:disabled:hover {
+  background: var(--accent);
+  border-color: var(--accent);
+}
+
+.button-ghost,
+.button-ghost:disabled:hover {
+  border-color: var(--rule-strong);
+  background: transparent;
+  color: var(--ink);
+}
+
+.button-ghost:hover {
+  border-color: var(--ink);
+  background: var(--surface-2);
+  color: var(--ink);
+}
+
+.button-small {
+  min-height: var(--tap);
+  padding: 0 var(--space-4);
+  font-size: var(--text-s);
+}
+
+.button-danger,
+.button-danger:hover {
+  border-color: var(--danger);
+  background: var(--danger);
+  color: var(--danger-ink);
+}
+
+.link-button {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--tap);
+  padding: 0 var(--space-1);
+  border: 0;
+  background: none;
+  color: var(--accent);
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+.tap-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: var(--tap);
+  min-height: var(--tap);
+  font-weight: 600;
+}
+
+/* Field labels and legends: small capitals above the control. */
+.field-label,
+legend {
+  display: block;
+  margin-bottom: var(--space-3);
+  color: var(--ink-muted);
+  font-size: var(--text-xs);
+  font-weight: 650;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+.help {
+  margin-top: var(--space-2);
+  color: var(--ink-muted);
+  font-size: 0.84375rem;
+  line-height: 1.5;
+}
+
+.note {
+  color: var(--ink-muted);
+  font-size: var(--text-s);
+}
+
+.note-error {
+  color: var(--danger);
+}
+
+/* Text fields. */
+.text-input,
+.search-input {
+  width: 100%;
+  min-height: 52px;
+  padding: 0 var(--space-4);
+  border: 1px solid var(--rule-strong);
+  border-radius: var(--radius-m);
+  background: var(--surface);
+  color: var(--ink);
+  font-size: 1.0625rem;
+  transition: border-color var(--dur-fast) var(--ease), box-shadow var(--dur-fast) var(--ease);
+}
+
+.text-input::placeholder,
+.search-input::placeholder {
+  color: var(--ink-muted);
+  opacity: 1;
+}
+
+.text-input:hover,
+.search-input:hover {
+  border-color: var(--ink-muted);
+}
+
+.text-input:focus-visible,
+.search-input:focus-visible {
+  border-color: var(--accent);
+  outline: none;
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+
+.text-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-2);
+}
+
+.text-row .button {
+  min-height: 52px;
+}
+
+@media (min-width: 420px) {
+  .text-row {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+}
+
+.select {
+  min-height: var(--tap);
+  padding: 0 var(--space-3);
+  border: 1px solid var(--rule-strong);
+  border-radius: var(--radius-m);
+  background: var(--surface);
+  color: var(--ink);
+  font-size: var(--text-s);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Mood and modifier chips: large, with an icon, a label and a hint. */
+.mood-grid,
+.modifier-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-auto-rows: 1fr;
+  gap: var(--space-2);
+}
+
+.mood {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  grid-template-rows: auto auto;
+  column-gap: var(--space-3);
+  align-content: center;
+  align-items: start;
+  min-height: 64px;
+  padding: var(--space-3) var(--space-3) var(--space-3) 10px;
+  border: 1px solid var(--rule);
+  border-radius: 14px;
+  background: var(--surface);
+  color: var(--ink);
+  text-align: left;
+  box-shadow: var(--shadow-s);
+  transition:
+    border-color var(--dur-fast) var(--ease),
+    background-color var(--dur-fast) var(--ease),
+    transform var(--dur-fast) var(--ease);
+}
+
+.mood-icon {
+  grid-row: 1 / span 2;
+  align-self: center;
+  width: 34px;
+  height: 34px;
+  padding: 8px;
+  border-radius: 50%;
+  background: var(--surface-2);
+  color: var(--ink-muted);
+  stroke-width: 1.75;
+  transition: background-color var(--dur-fast) var(--ease), color var(--dur-fast) var(--ease);
+}
+
+.mood-label {
+  font-size: 0.9375rem;
+  font-weight: 650;
+  line-height: 1.25;
+}
+
+.mood-hint {
+  grid-column: 2;
+  color: var(--ink-muted);
+  font-size: 0.78125rem;
+  line-height: 1.3;
+}
+
+.mood:hover {
+  border-color: var(--rule-strong);
+}
+
+.mood:hover .mood-icon {
+  color: var(--ink);
+}
+
+.mood:active {
+  transform: scale(0.985);
+}
+
+.mood[aria-pressed='true'] {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+
+.mood[aria-pressed='true'] .mood-icon {
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+
+.mood[aria-pressed='true'] .mood-hint {
+  color: var(--ink);
+}
+
+.mood:disabled {
+  opacity: 0.5;
+}
+
+/* Segmented choices: radios drawn as segments; each invisible input covers its segment. */
+.segmented {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding: 4px;
+  border-radius: 14px;
+  background: var(--surface-2);
+}
+
+.segment {
+  position: relative;
+  flex: 1 0 auto;
+}
+
+.segment input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.segment span {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: var(--tap);
+  padding: 0 var(--space-3);
+  border-radius: var(--radius-m);
+  color: var(--ink-muted);
+  font-size: var(--text-s);
+  font-weight: 600;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+  transition: background-color var(--dur-fast) var(--ease), color var(--dur-fast) var(--ease);
+}
+
+.segment:hover span {
+  color: var(--ink);
+}
+
+.segment input:checked + span {
+  background: var(--surface);
+  color: var(--ink);
+  box-shadow: var(--shadow-s), inset 0 0 0 1px var(--rule-strong);
+}
+
+.segment input:focus-visible + span {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+/* What the server understood, as chips. */
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.chips-label {
+  margin-right: var(--space-1);
+  color: var(--ink-muted);
+  font-size: var(--text-xs);
+  font-weight: 650;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+.chip {
+  padding: 3px 10px;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-pill);
+  background: var(--surface);
+  font-size: 0.8125rem;
+}
+
+/* Empty, idle, error and "could not understand" states. */
+.state {
+  display: grid;
+  justify-items: center;
+  gap: var(--space-3);
+  padding: var(--space-7) var(--space-5);
+  border: 1px dashed var(--rule-strong);
+  border-radius: var(--radius-l);
+  color: var(--ink-muted);
+  text-align: center;
+}
+
+.state p {
+  max-width: 46ch;
+}
+
+.state-icon {
+  width: 52px;
+  height: 52px;
+  padding: 13px;
+  border-radius: 50%;
+  background: var(--surface-2);
+  color: var(--ink-muted);
+  stroke-width: 1.6;
+}
+
+.state-title {
+  color: var(--ink);
+  font-size: var(--text-xl);
+}
+
+.state-error {
+  border-style: solid;
+  border-color: var(--danger);
+}
+
+.state-error .state-icon {
+  color: var(--danger);
+}
+
+.state .banner-actions {
+  justify-content: center;
+}
+
+.banner-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-top: var(--space-2);
+}
+
+/* The status line: pinned above the tab bar on a phone, bottom centre on a desktop. */
+.toast-region {
+  position: fixed;
+  left: var(--space-3);
+  right: var(--space-3);
+  bottom: calc(var(--tabbar) + var(--space-3) + env(safe-area-inset-bottom));
+  z-index: 40;
+  display: flex;
+  justify-content: center;
+  pointer-events: none;
+}
+
+.toast {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  width: min(100%, 560px);
+  padding: var(--space-2) var(--space-2) var(--space-2) var(--space-4);
+  border-radius: 14px;
+  background: var(--inverse);
+  color: var(--inverse-ink);
+  box-shadow: var(--shadow-l);
+  pointer-events: auto;
+  animation: toast-in var(--dur) var(--ease) both;
+}
+
+.toast p {
+  flex: 1;
+  font-size: var(--text-s);
+  line-height: 1.4;
+}
+
+.toast .button {
+  border-color: var(--inverse-ink);
+  background: var(--inverse-ink);
+  color: var(--inverse);
+}
+
+.toast-close {
+  display: grid;
+  place-items: center;
+  width: var(--tap);
+  height: var(--tap);
+  border: 0;
+  border-radius: var(--radius-m);
+  background: transparent;
+  color: var(--inverse-ink);
+}
+
+.toast-close:hover {
+  background: color-mix(in srgb, var(--inverse-ink) 14%, transparent);
+}
+
+.toast-error {
+  background: var(--danger);
+  color: var(--danger-ink);
+}
+
+.toast-error .toast-close {
+  color: var(--danger-ink);
+}
+
+@keyframes toast-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+}
+
+@media (min-width: 1000px) {
+  .toast-region {
+    bottom: var(--space-5);
+  }
+}
+
+/* Skeletons while picks and lists load. */
+.skeleton-block,
+.skeleton-line {
+  background: linear-gradient(100deg, var(--surface-2) 30%, var(--surface-3) 50%, var(--surface-2) 70%) 0 0 / 300% 100%;
+  animation: shimmer 1.4s linear infinite;
+}
+
+.skeleton-line {
+  height: 12px;
+  margin: 12px 0;
+  border-radius: var(--radius-s);
+}
+
+.skeleton-line.short {
+  width: 45%;
+}
+
+@keyframes shimmer {
+  to {
+    background-position: -150% 0;
+  }
+}

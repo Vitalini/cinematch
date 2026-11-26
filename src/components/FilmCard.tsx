@@ -1,12 +1,13 @@
-import type { CSSProperties, ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import { genreLabel, t } from '../i18n/index.ts';
 import type { FilmView } from '../server/films.ts';
-import { genreColor } from './genre-colors.ts';
+import { FilmCover } from './FilmCover.tsx';
 
 /**
- * A film card: title, year and runtime on a genre-coloured block, then the reasons. With the
- * optional TMDB enrichment the block carries the poster, and a rating badge with the TMDB
- * credit shows below. `children` render at the foot of the card: the reaction buttons.
+ * A film card: the cover (generated art, or the TMDB poster with the optional enrichment), then
+ * the reason as a pull quote, the other reasons and the Wikipedia lead. The generated cover sets
+ * the title for the eye; the heading names the card for assistive tech and shows beside a poster.
+ * `children` render at the foot of the card: the reaction buttons.
  */
 export function FilmCard({ film, reasons, index, children }: { film: FilmView; reasons: readonly string[]; index: number; children?: ReactNode }) {
   const [why, ...more] = reasons;
@@ -14,24 +15,26 @@ export function FilmCard({ film, reasons, index, children }: { film: FilmView; r
   const tmdb = film.tmdb;
   const meta = [film.year, film.runtimeMin != null ? t.card.minutes(film.runtimeMin) : t.card.unknownRuntime].filter((x) => x != null).join(' · ');
   return (
-    <article className="card" style={{ '--genre': genreColor(film.primaryGenre) } as CSSProperties} aria-labelledby={titleId} data-testid="film-card">
-      <div className={tmdb?.posterUrl ? 'card-poster has-image' : 'card-poster'} data-testid="film-poster">
-        {tmdb?.posterUrl && <img className="card-poster-image" src={tmdb.posterUrl} alt={t.card.posterAlt(film.title)} loading="lazy" data-testid="tmdb-poster" />}
-        <span className="card-index" aria-hidden="true">
-          {String(index + 1).padStart(2, '0')}
-        </span>
-        {film.primaryGenre && <p className="card-genre-tag">{genreLabel(film.primaryGenre)}</p>}
-        <h3 className="card-title" id={titleId}>
-          {film.title}
-        </h3>
-        <p className="card-meta">{meta}</p>
+    <article className={tmdb?.posterUrl ? 'card has-poster' : 'card'} aria-labelledby={titleId} data-testid="film-card">
+      <div className="card-poster" data-testid="film-poster">
+        <FilmCover film={film} variant="card" />
       </div>
       <div className="card-body">
-        <ul className="card-genres" aria-label={t.card.genres}>
-          {film.genres.slice(0, 4).map((g) => (
-            <li key={g}>{genreLabel(g)}</li>
-          ))}
-        </ul>
+        <div className="card-head">
+          <p className="card-kicker" aria-hidden="true">
+            <span className="card-index">{String(index + 1).padStart(2, '0')}</span>
+            {index === 0 && <span>{t.card.firstPick}</span>}
+          </p>
+          <h3 className="card-title" id={titleId}>
+            {film.title}
+          </h3>
+          <p className="card-meta">{meta}</p>
+          <ul className="card-genres" aria-label={t.card.genres}>
+            {film.genres.slice(0, 3).map((g) => (
+              <li key={g}>{genreLabel(g)}</li>
+            ))}
+          </ul>
+        </div>
         <p className="card-why" data-testid="film-why">
           <span className="visually-hidden">{t.card.why}</span>
           {why}
@@ -69,11 +72,14 @@ export function FilmCard({ film, reasons, index, children }: { film: FilmView; r
 export function FilmCardSkeleton() {
   return (
     <div className="card skeleton" aria-hidden="true">
-      <div className="card-poster" />
+      <div className="card-poster">
+        <div className="cover cover-card skeleton-block" />
+      </div>
       <div className="card-body">
-        <div className="skeleton-line" />
         <div className="skeleton-line short" />
         <div className="skeleton-line" />
+        <div className="skeleton-line" />
+        <div className="skeleton-line short" />
       </div>
     </div>
   );

@@ -1,5 +1,6 @@
 'use client';
 
+import { CircleAlert, Info, X } from 'lucide-react';
 import { useEffect } from 'react';
 import { t } from '../i18n/index.ts';
 
@@ -30,6 +31,7 @@ export function Toast({ message, onClose }: { message: ToastMessage | null; onCl
     <div className="toast-region" role="status" aria-live="polite" data-testid="toast">
       {message && (
         <div className={message.tone === 'error' ? 'toast toast-error' : 'toast'} key={message.id}>
+          {message.tone === 'error' ? <CircleAlert className="icon" aria-hidden="true" /> : <Info className="icon" aria-hidden="true" />}
           <p>{message.text}</p>
           {message.onUndo && (
             <button
@@ -44,7 +46,7 @@ export function Toast({ message, onClose }: { message: ToastMessage | null; onCl
             </button>
           )}
           <button type="button" className="toast-close" aria-label={t.actions.dismiss} onClick={onClose}>
-            ×
+            <X className="icon" aria-hidden="true" />
           </button>
         </div>
       )}

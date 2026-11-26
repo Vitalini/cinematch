@@ -5,6 +5,7 @@ import type { Company } from '../engine/types.ts';
 import { t } from '../i18n/index.ts';
 import type { FilmView } from '../server/films.ts';
 import { api, isAbort } from './api-client.ts';
+import { FilmCover } from './FilmCover.tsx';
 import { PickList, PICKS_K } from './PickList.tsx';
 import { RadioGroup } from './RadioGroup.tsx';
 import { SeedModifiers, type OfferedModifier } from './SeedModifiers.tsx';
@@ -50,8 +51,11 @@ export function SimilarFilms() {
       <div className="controls panel">
         {seed ? (
           <div className="seed-chosen" data-testid="seed-chosen">
-            <p className="field-label">{t.similar.chosen}</p>
-            <p className="seed-title">{describe(seed)}</p>
+            <FilmCover film={seed} variant="thumb" />
+            <div className="seed-text">
+              <p className="field-label">{t.similar.chosen}</p>
+              <p className="seed-title">{describe(seed)}</p>
+            </div>
             <button type="button" className="button button-ghost button-small" onClick={changeFilm}>
               {t.similar.change}
             </button>
@@ -176,8 +180,11 @@ function SeedSearch({ onChoose }: { onChoose(film: FilmView): void }) {
             onMouseDown={(e) => e.preventDefault()}
             onClick={() => onChoose(f)}
           >
-            <span className="suggestion-title">{f.title}</span>
-            <span className="suggestion-meta">{[f.year, f.runtimeMin != null ? t.card.minutes(f.runtimeMin) : null].filter((x) => x != null).join(' · ')}</span>
+            <FilmCover film={f} variant="thumb" />
+            <span className="suggestion-text">
+              <span className="suggestion-title">{f.title}</span>
+              <span className="suggestion-meta">{[f.year, f.runtimeMin != null ? t.card.minutes(f.runtimeMin) : null].filter((x) => x != null).join(' · ')}</span>
+            </span>
           </li>
         ))}
       </ul>

@@ -8,6 +8,12 @@ export const en = {
     description: 'Film picks for tonight from a local catalog built from Wikidata and Wikipedia.',
     skipToContent: 'Skip to content',
   },
+  theme: {
+    legend: 'Theme',
+    system: 'System',
+    light: 'Light',
+    dark: 'Dark',
+  },
   nav: {
     label: 'Main',
     tonight: 'Tonight',
@@ -225,6 +231,7 @@ export const en = {
     tmdbRating: (average: number) => `TMDB rating ${average.toFixed(1)}/10`,
     tmdbCredit: 'Poster and rating from TMDB',
     tmdbLogoAlt: 'TMDB',
+    firstPick: 'First pick',
   },
   onboarding: {
     title: 'Teach CineMatch your taste',

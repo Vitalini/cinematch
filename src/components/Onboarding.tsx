@@ -2,21 +2,23 @@
 
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useEffect, useId, useRef, useState, type CSSProperties } from 'react';
-import { genreLabel, t } from '../i18n/index.ts';
+import { EyeOff, Heart, ThumbsDown, type LucideIcon } from 'lucide-react';
+import { useEffect, useId, useRef, useState } from 'react';
+import { t } from '../i18n/index.ts';
 import type { MarkKind } from '../server/api.ts';
 import type { FilmView } from '../server/films.ts';
 import { api, ApiError, isAbort } from './api-client.ts';
-import { genreColor } from './genre-colors.ts';
+import { FilmCover } from './FilmCover.tsx';
 
 type Marks = Record<string, MarkKind>;
 type Load = { status: 'loading' } | { status: 'error' } | { status: 'ready'; films: FilmView[]; minMarks: number };
 
-const VERDICTS: ReadonlyArray<{ kind: MarkKind; label: string }> = [
-  { kind: 'love', label: t.onboarding.love },
-  { kind: 'dislike', label: t.onboarding.dislike },
-  { kind: 'not_seen', label: t.onboarding.notSeen },
+const VERDICTS: ReadonlyArray<{ kind: MarkKind; label: string; Icon: LucideIcon }> = [
+  { kind: 'love', label: t.onboarding.love, Icon: Heart },
+  { kind: 'dislike', label: t.onboarding.dislike, Icon: ThumbsDown },
+  { kind: 'not_seen', label: t.onboarding.notSeen, Icon: EyeOff },
 ];
+const ICON_OF = Object.fromEntries(VERDICTS.map((v) => [v.kind, v.Icon])) as Record<MarkKind, LucideIcon>;
 
 /** Onboarding: mark 10 to 15 films as love, not for me or not seen, then see the picks. */
 export function Onboarding() {
@@ -46,9 +48,16 @@ export function Onboarding() {
 
   if (load.status === 'loading')
     return (
-      <p className="note" role="status">
-        {t.onboarding.loading}
-      </p>
+      <div role="status">
+        <p className="note">{t.onboarding.loading}</p>
+        <ul className="film-tiles" aria-hidden="true">
+          {Array.from({ length: 10 }, (_, i) => (
+            <li key={i} className="film-tile">
+              <div className="cover cover-tile skeleton-block" />
+            </li>
+          ))}
+        </ul>
+      </div>
     );
   if (load.status === 'error')
     return (
@@ -119,22 +128,32 @@ export function Onboarding() {
 
       <FilmSearch onAdd={add} shown={new Set(films.map((f) => f.id))} />
 
-      <ul className="film-rows">
-        {films.map((f) => (
-          <li key={f.id} className="film-row" style={{ '--genre': genreColor(f.primaryGenre) } as CSSProperties} data-testid="onboarding-film">
-            <div>
-              <h2 className="film-row-title">{f.title}</h2>
-              <p className="film-row-meta">{[f.year, ...f.genres.slice(0, 3).map(genreLabel)].filter(Boolean).join(' · ')}</p>
-            </div>
-            <div className="verdict" role="radiogroup" aria-label={t.onboarding.choiceLabel(f.title)}>
-              {VERDICTS.map((v) => (
-                <button key={v.kind} type="button" role="radio" aria-checked={marks[f.id] === v.kind} data-kind={v.kind} onClick={() => toggle(f.id, v.kind)}>
-                  {v.label}
-                </button>
-              ))}
-            </div>
-          </li>
-        ))}
+      <ul className="film-tiles">
+        {films.map((f) => {
+          const mark = marks[f.id];
+          const MarkIcon = mark ? ICON_OF[mark] : null;
+          return (
+            <li key={f.id} className="film-tile" data-mark={mark} data-testid="onboarding-film">
+              <div className="film-tile-cover">
+                <FilmCover film={f} variant="tile" />
+                {MarkIcon && (
+                  <span className="tile-mark" aria-hidden="true">
+                    <MarkIcon className="icon" />
+                  </span>
+                )}
+              </div>
+              <h2 className="visually-hidden">{f.title}</h2>
+              <div className="verdict" role="radiogroup" aria-label={t.onboarding.choiceLabel(f.title)}>
+                {VERDICTS.map(({ kind, label, Icon }) => (
+                  <button key={kind} type="button" role="radio" aria-checked={mark === kind} data-kind={kind} onClick={() => toggle(f.id, kind)}>
+                    <Icon className="icon" aria-hidden="true" />
+                    <span>{label}</span>
+                  </button>
+                ))}
+              </div>
+            </li>
+          );
+        })}
       </ul>
 
       <div className="sticky-actions">
@@ -188,7 +207,8 @@ function FilmSearch({ onAdd, shown }: { onAdd(f: FilmView): void; shown: Readonl
           {found.length === 0 && <li>{t.onboarding.searchEmpty}</li>}
           {found.map((f) => (
             <li key={f.id}>
-              <span>{[f.title, f.year].filter(Boolean).join(' · ')}</span>
+              <FilmCover film={f} variant="thumb" />
+              <span className="search-result-title">{[f.title, f.year].filter(Boolean).join(' · ')}</span>
               <button type="button" className="button button-ghost button-small" disabled={shown.has(f.id)} aria-label={t.onboarding.searchAddLabel(f.title)} onClick={() => onAdd(f)}>
                 {shown.has(f.id) ? t.onboarding.searchAdded : t.onboarding.searchAdd}
               </button>

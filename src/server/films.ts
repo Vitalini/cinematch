@@ -15,6 +15,8 @@ export interface FilmView {
   /** The first sentences of the English Wikipedia lead, else the catalog description. */
   excerpt: string | null;
   wikipediaUrl: string | null;
+  /** Tone and intensity on the 1-5 mood axes, for the generated cover art. Absent when the film is not tagged. */
+  look?: { tone: number; intensity: number };
   /** Poster and rating from TMDB. Present only when the optional enrichment stored a row. */
   tmdb?: { posterUrl: string | null; voteAverage: number | null; voteCount: number | null };
 }
@@ -33,6 +35,8 @@ type FilmViewRow = {
   poster_path: string | null;
   vote_average: number | null;
   vote_count: number | null;
+  tone: number | null;
+  intensity: number | null;
 };
 
 export const wikipediaUrl = (title: string) => `https://en.wikipedia.org/wiki/${encodeURIComponent(title.replace(/ /g, '_'))}`;
@@ -49,6 +53,7 @@ function toView(r: FilmViewRow): FilmView {
     excerpt: r.lead_excerpt ?? r.description,
     wikipediaUrl: r.enwiki_title ? wikipediaUrl(r.enwiki_title) : null,
   };
+  if (r.tone != null && r.intensity != null) view.look = { tone: r.tone, intensity: r.intensity };
   if (r.tmdb_id != null) view.tmdb = { posterUrl: r.poster_path ? posterUrl(r.poster_path) : null, voteAverage: r.vote_average, voteCount: r.vote_count };
   return view;
 }
@@ -61,8 +66,8 @@ export async function filmViews(db: Db, ids: readonly string[]): Promise<FilmVie
   if (ids.length === 0) return [];
   const res = await db.execute<FilmViewRow>(sql`
     select f.id, f.title, f.year, f.runtime_min, f.genre_buckets, f.primary_genre, f.description, f.enwiki_title, t.lead_excerpt,
-      d.tmdb_id, d.poster_path, d.vote_average, d.vote_count
-    from film f left join film_text t on t.film_id = f.id
+      d.tmdb_id, d.poster_path, d.vote_average, d.vote_count, m.tone, m.intensity
+    from film f left join film_text t on t.film_id = f.id left join film_mood m on m.film_id = f.id
       left join (select * from tmdb_display where ${freshTmdb}) d on d.film_id = f.id
     where f.id = any(${textArray(ids)})`);
   const byId = new Map(res.rows.map((r) => [r.id, toView(r)]));
