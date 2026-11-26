@@ -1,5 +1,7 @@
 import { z } from 'zod';
+import { registerBackupJobs } from './backups.ts';
 import { registerCatalogJobs } from './job-kinds.ts';
+import { deleteBackup, deletePreRestore, downloadBackup, listBackups } from './backups.ts';
 import { cancelJob, currentJob, getJob, jobKinds, listJobs, startJob } from './jobs.ts';
 import { AdminError, adminMemoryRoute, adminRoute, json, readJson } from './http.ts';
 
@@ -9,6 +11,7 @@ export function ensureJobKinds(): void {
   if (registered) return;
   registered = true;
   registerCatalogJobs();
+  registerBackupJobs();
 }
 
 const startBody = z.object({ kind: z.string().min(1).max(40), params: z.record(z.string(), z.unknown()).optional() }).strict();
@@ -40,4 +43,25 @@ export const getJobRoute = adminRoute<{ id: string }>(async ({ rt, params }) => 
 export const cancelJobRoute = adminRoute<{ id: string }>(async ({ params }) => {
   if (!cancelJob(params.id)) throw new AdminError(409, 'invalid_request', 'This job is not running.');
   return json({ cancelling: true }, 202);
+});
+
+/** `GET /api/admin/backups`: backups and kept pre-restore folders. `POST`: starts a backup job. */
+export const listBackupsRoute = adminRoute(async ({ rt }) => json(listBackups(rt)));
+export const createBackupRoute = adminRoute(async ({ rt }) => {
+  ensureJobKinds();
+  return json({ job: await startJob(rt, 'backup', {}) }, 202);
+});
+
+type NameParams = { name: string };
+/** `GET /api/admin/backups/<name>`: the backup as a .tar.gz download. `DELETE`: removes it, or a pre-restore folder. */
+export const downloadBackupRoute = adminRoute<NameParams>(async ({ rt, params }) => downloadBackup(rt, params.name));
+export const deleteBackupRoute = adminRoute<NameParams>(async ({ rt, params }) => {
+  if (params.name.includes('.pre-restore-')) deletePreRestore(rt, params.name);
+  else deleteBackup(rt, params.name);
+  return json({ deleted: true });
+});
+/** `POST /api/admin/backups/<name>/restore`: starts the restore job. */
+export const restoreBackupRoute = adminRoute<NameParams>(async ({ rt, params }) => {
+  ensureJobKinds();
+  return json({ job: await startJob(rt, 'restore', { name: params.name }) }, 202);
 });

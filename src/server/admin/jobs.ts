@@ -77,6 +77,12 @@ interface RunnerState {
 
 const state: RunnerState = ((globalThis as Record<symbol, RunnerState>)[Symbol.for('cinematch.jobs')] ??= { kinds: new Map(), active: null, last: null });
 
+let beforeCatalogJob: ((ctx: JobContext) => Promise<void>) | null = null;
+/** Runs before a catalog-changing job whose params ask for `backupFirst` (the automatic backup). */
+export function setBeforeCatalogJob(fn: (ctx: JobContext) => Promise<void>): void {
+  beforeCatalogJob = fn;
+}
+
 export function registerJobKind<P>(name: string, kind: JobKind<P>): void {
   state.kinds.set(name, kind as JobKind<unknown>);
 }
@@ -176,6 +182,7 @@ export async function startJob(rt: Runtime, kindName: string, rawParams: unknown
   state.active = a;
   a.done = (async () => {
     try {
+      if (kind.changesCatalog && (params as { backupFirst?: boolean }).backupFirst && beforeCatalogJob) await beforeCatalogJob(a.ctx);
       view.result = (await kind.run(a.ctx, params)) ?? null;
       view.status = 'done';
     } catch (err) {
