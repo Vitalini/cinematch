@@ -1,6 +1,6 @@
 import { rmSync } from 'node:fs';
 import { join } from 'node:path';
-import { count } from 'drizzle-orm';
+import { count, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { loadEnv } from '../../config/env.ts';
 import { tagCatalog } from '../../data/axes/zero-shot.ts';
@@ -174,9 +174,14 @@ export function registerCatalogJobs(): void {
       ctx.step('embed');
       const e = await embedFilms(db, await yieldingEmbedder(ctx), { log });
       ctx.step('axes');
-      // New vectors get axes against the catalog quintiles and fits from the stored centroids; nothing else moves.
-      const axes = await tagCatalog(db, await ctx.rt.embedder(), { log, staleOnly: true });
-      await deriveMoodFits(db);
+      // New vectors get axes against the catalog quintiles and fits from the stored centroids, written
+      // for those films only: the quintiles and fit percentiles shift with them, so nothing else is rewritten.
+      const stale = await db.execute<{ id: string }>(sql`
+        select e.film_id as id from film_embedding e left join film_mood m on m.film_id = e.film_id
+        where m.film_id is null or m.text_hash is distinct from e.text_hash`);
+      const ids = stale.rows.map((r) => r.id);
+      const axes = await tagCatalog(db, await ctx.rt.embedder(), { log, ids });
+      await deriveMoodFits(db, ids);
       return { embedded: e.embedded, tagged: axes.films };
     },
   });

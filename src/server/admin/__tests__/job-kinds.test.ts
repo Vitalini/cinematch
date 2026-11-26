@@ -98,6 +98,8 @@ describe('catalog job kinds', () => {
     await h.db.execute(sql`insert into film (id, title, ${list}) select 'Q99900' || g, 'Copy ' || g, ${list} from film, generate_series(1000, 1499) g where id = 'Q190525'`);
     const textCols = Object.values(getTableColumns(filmText)).map((c) => c.name).filter((c) => !['film_id', 'text_en', 'text_hash'].includes(c));
     await h.db.execute(sql`insert into film_text (film_id, text_en, text_hash, ${sql.raw(textCols.join(', '))}) select f.id, 'text ' || f.id, 'h' || f.id, ${sql.raw(textCols.map((c) => `t.${c}`).join(', '))} from film f, film_text t where f.id like 'Q99900%' and t.film_id = 'Q190525'`);
+    const others = () => h.db.select().from(filmMood).where(sql`film_id not like 'Q99900%' and film_id <> ${PRISONERS}`).orderBy(filmMood.filmId);
+    const before = await others();
     const job = await startJob(rt, 'embed-pending', {});
     let ticks = 0;
     const done = settled();
@@ -114,5 +116,10 @@ describe('catalog job kinds', () => {
     expect((await (await import('../jobs.ts')).getJob(h.db, job.id))?.result).toMatchObject({ embedded: 501 });
     // A timer fires between batches (16 batches of 32 texts); a wall-clock bound is not used, since a loaded test machine stalls any thread.
     expect(ticks).toBeGreaterThanOrEqual(10);
+    // The new films get axes and mood fits; no other film's axes or fits move.
+    expect(await others()).toEqual(before);
+    const added = await h.db.select({ fits: filmMood.moodFits }).from(filmMood).where(sql`film_id like 'Q99900%'`);
+    expect(added).toHaveLength(500);
+    expect(added.every((r) => r.fits != null)).toBe(true);
   });
 });
