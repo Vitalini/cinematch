@@ -31,6 +31,19 @@ export function poolQuery(fromYear: number, toYear: number): string {
 } GROUP BY ?film ?sl ?title`;
 }
 
+/**
+ * The pool fields (sitelinks, English article, duration) of given items, in the shape of the pool
+ * query, for refreshing or adding films by id. The duration is optional here.
+ */
+export function entryQuery(qids: readonly string[]): string {
+  return `SELECT ?film ?sl ?title (MIN(?d) AS ?dur) WHERE {
+  VALUES ?film { ${values(qids)} }
+  ?article schema:about ?film; schema:isPartOf <https://en.wikipedia.org/>; schema:name ?title.
+  ?film wikibase:sitelinks ?sl.
+  OPTIONAL { ?film p:P2047/psv:P2047 [wikibase:quantityAmount ?d; wikibase:quantityUnit wd:${WD.minute}]. }
+} GROUP BY ?film ?sl ?title`;
+}
+
 /** Single-valued facts per film. Aggregates keep the answer deterministic. */
 export function coreQuery(qids: readonly string[]): string {
   return `SELECT ?film (MIN(?le) AS ?labelEn) (MIN(?lm) AS ?labelMul) (MIN(?de) AS ?description)

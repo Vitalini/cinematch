@@ -51,7 +51,7 @@ export function deriveSignals(films: readonly SignalInput[]): Signals[] {
 const parseVector = (v: string) => JSON.parse(v) as number[];
 
 /** Writes `film_mood.mood_fits` from the stored vectors and the mood centroids. */
-async function deriveMoodFits(db: Db): Promise<void> {
+export async function deriveMoodFits(db: Db): Promise<void> {
   const centroids = Object.fromEntries(
     (await db.execute<{ mood_id: MoodId; v: string }>(sql`select mood_id, embedding::text as v from ${moodCentroid}`)).rows.map((r) => [r.mood_id, parseVector(r.v)]),
   );
@@ -93,8 +93,10 @@ export async function derive(db: Db, opts: { log?: (l: string) => void } = {}): 
       where f.id = v."id"`);
   }
 
-  await db.delete(moodCentroid);
-  await db.execute(sql`
+  // One transaction: a reader never sees the centroids missing between the delete and the insert.
+  await db.transaction(async (tx) => {
+    await tx.delete(moodCentroid);
+    await tx.execute(sql`
     insert into ${moodCentroid} (mood_id, embedding, n_films)
     select mood_id, l2_normalize(avg(embedding)), count(*)::int from (
       select m->>'id' as mood_id, (m->>'fit')::real as fit, e.embedding,
@@ -104,6 +106,7 @@ export async function derive(db: Db, opts: { log?: (l: string) => void } = {}): 
     ) ranked
     where fit >= ${CENTROID_FIT} or rank <= ${CENTROID_MIN_FILMS}
     group by mood_id`);
+  });
   const centroids = await db.$count(moodCentroid);
   await deriveMoodFits(db);
 

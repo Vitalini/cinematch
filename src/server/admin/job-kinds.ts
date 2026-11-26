@@ -1,0 +1,192 @@
+import { rmSync } from 'node:fs';
+import { join } from 'node:path';
+import { count } from 'drizzle-orm';
+import { z } from 'zod';
+import { loadEnv } from '../../config/env.ts';
+import { tagCatalog } from '../../data/axes/zero-shot.ts';
+import { derive, deriveMoodFits } from '../../data/derive.ts';
+import { embedFilms } from '../../data/embed/embed.ts';
+import type { Embedder } from '../../data/embed/model.ts';
+import { readStep } from '../../data/setup-state.ts';
+import { createWikidataClient, type WikidataClient } from '../../data/wikidata/client.ts';
+import { ingest } from '../../data/wikidata/ingest.ts';
+import { refreshFacts, REFRESH_STEP } from '../../data/wikidata/refresh.ts';
+import { ingestSeries, pruneSeasonItems, SERIES_STEP } from '../../data/wikidata/series.ts';
+import { createWikipediaClient, type WikipediaClient } from '../../data/wikipedia/client.ts';
+import { fetchPlots, plotTitles, PLOT_CACHE_DIR, STEP as PLOT_STEP } from '../../data/wikipedia/plot.ts';
+import { buildText } from '../../data/wikipedia/text.ts';
+import type { Db } from '../../db/client.ts';
+import { film } from '../../db/schema.ts';
+import { registerJobKind, type JobContext } from './jobs.ts';
+
+/** Where the network clients cache and how they fetch; tests point both elsewhere. */
+export const jobDeps: { cacheRoot: string; fetch?: typeof fetch } = { cacheRoot: join('data', 'cache') };
+
+const wikidata = (cacheDir: string): WikidataClient => createWikidataClient({ cacheDir, ...(jobDeps.fetch ? { fetch: jobDeps.fetch } : {}) });
+const wikipedia = (): WikipediaClient =>
+  createWikipediaClient({ cacheDir: join(jobDeps.cacheRoot, 'wikipedia'), plotCacheDir: PLOT_CACHE_DIR, ...(jobDeps.fetch ? { fetch: jobDeps.fetch } : {}) });
+
+/** The server's embedder with a yield before each batch, so requests run between batches. */
+async function yieldingEmbedder(ctx: JobContext): Promise<Embedder> {
+  const e = await ctx.rt.embedder();
+  return { ...e, embed: async (texts) => (await ctx.yieldToLoop(), e.embed(texts)) };
+}
+
+/** The film target the last `ingest` ran with, else the number of stored films. */
+async function storedTarget(db: Db, step: string): Promise<number> {
+  const counts = (await readStep(db, step))?.counts as { target?: number } | null | undefined;
+  if (counts?.target) return counts.target;
+  const [{ n }] = (await db.select({ n: count() }).from(film)) as [{ n: number }];
+  return n;
+}
+
+const backupFirst = z.boolean().default(true);
+const noParams = z.object({ backupFirst }).strict();
+
+/** Text, vectors, axes for new or changed texts, then signals and centroids: what follows new facts. */
+async function afterFacts(ctx: JobContext): Promise<Record<string, unknown>> {
+  const { db } = ctx.rt;
+  const log = (l: string) => ctx.log(l);
+  ctx.step('text');
+  const text = await buildText(db, wikipedia(), { log });
+  ctx.step('embed');
+  const embedded = await embedFilms(db, await yieldingEmbedder(ctx), { log });
+  ctx.step('axes');
+  const axes = await tagCatalog(db, await ctx.rt.embedder(), { log, staleOnly: true });
+  await ctx.yieldToLoop();
+  ctx.step('derive');
+  const derived = await derive(db, { log });
+  return { text: text.films, embedded: embedded.embedded, tagged: axes.films, centroids: derived.centroids };
+}
+
+/** A fresh cache folder per job, so a refresh fetches new answers; kept on failure for "Run again". */
+async function withFreshCache<T>(ctx: JobContext, run: (cacheDir: string) => Promise<T>): Promise<T> {
+  const dir = join(jobDeps.cacheRoot, 'wikidata-refresh', ctx.id);
+  const out = await run(dir);
+  rmSync(dir, { recursive: true, force: true });
+  return out;
+}
+
+export function registerCatalogJobs(): void {
+  if (loadEnv().ADMIN_TEST_JOBS) {
+    registerJobKind('sleep', {
+      label: 'Sleep (test)',
+      params: z.object({ seconds: z.number().int().min(0).max(600).default(5), fail: z.boolean().default(false) }).strict(),
+      needsModel: false,
+      network: false,
+      changesCatalog: false,
+      async run(ctx, { seconds, fail }) {
+        for (let i = 1; i <= seconds; i++) {
+          await new Promise((r) => setTimeout(r, 1000));
+          ctx.progress('sleeping', i, seconds);
+          ctx.log(`slept ${i} of ${seconds} s`);
+        }
+        if (fail) {
+          ctx.step('sleep');
+          throw new Error('Failed on request.\nsecond line');
+        }
+        return { slept: seconds };
+      },
+    });
+  }
+
+  registerJobKind('prune', {
+    label: 'Prune season items',
+    params: noParams,
+    needsModel: false,
+    network: false,
+    changesCatalog: true,
+    async run(ctx) {
+      const removed = await pruneSeasonItems(ctx.rt.db);
+      ctx.log(`prune: removed ${removed.length} season items`);
+      const target = await storedTarget(ctx.rt.db, 'ingest');
+      const [{ n }] = (await ctx.rt.db.select({ n: count() }).from(film)) as [{ n: number }];
+      const outside = Math.max(0, n - target);
+      if (outside > 0) ctx.log(`prune: ${outside} stored films are beyond the ingest target of ${target}; npm run setup -- --prune removes them`);
+      return { removedSeasonItems: removed.length, filmsOutsideTarget: outside };
+    },
+  });
+
+  registerJobKind('series-refresh', {
+    label: 'Refresh series',
+    params: noParams,
+    needsModel: false,
+    network: true,
+    changesCatalog: true,
+    run: (ctx) =>
+      withFreshCache(ctx, async (dir) => {
+        ctx.step(SERIES_STEP);
+        const r = await ingestSeries(ctx.rt.db, wikidata(dir), { target: await storedTarget(ctx.rt.db, SERIES_STEP), log: (l) => ctx.log(l) });
+        return { series: r.series, pool: r.pool };
+      }),
+  });
+
+  registerJobKind('facts-refresh', {
+    label: 'Refresh film facts',
+    params: noParams,
+    needsModel: true,
+    network: true,
+    changesCatalog: true,
+    run: (ctx) =>
+      withFreshCache(ctx, async (dir) => {
+        ctx.step(REFRESH_STEP);
+        const r = await refreshFacts(ctx.rt.db, wikidata(dir), { log: (l) => ctx.log(l), between: () => ctx.yieldToLoop() });
+        return { refreshed: r.updated, ...(await afterFacts(ctx)) };
+      }),
+  });
+
+  registerJobKind('grow', {
+    label: 'Grow the film catalog',
+    params: z.object({ n: z.number().int().min(1).max(2000), backupFirst }).strict(),
+    needsModel: true,
+    network: true,
+    changesCatalog: true,
+    async run(ctx, { n }) {
+      const { db } = ctx.rt;
+      const log = (l: string) => ctx.log(l);
+      const target = (await storedTarget(db, 'ingest')) + n;
+      ctx.step('ingest');
+      const r = await ingest(db, wikidata(join(jobDeps.cacheRoot, 'wikidata')), { target, log });
+      ctx.step(PLOT_STEP);
+      await fetchPlots(await plotTitles(db), createWikipediaClient({ plotCacheDir: PLOT_CACHE_DIR, ...(jobDeps.fetch ? { fetch: jobDeps.fetch } : {}) }), { log });
+      return { target, films: r.films, ...(await afterFacts(ctx)) };
+    },
+  });
+
+  registerJobKind('axes-recompute', {
+    label: 'Recompute mood axes',
+    params: noParams,
+    needsModel: true,
+    network: false,
+    changesCatalog: true,
+    async run(ctx) {
+      const log = (l: string) => ctx.log(l);
+      ctx.step('axes');
+      const axes = await tagCatalog(ctx.rt.db, await ctx.rt.embedder(), { log });
+      await ctx.yieldToLoop();
+      ctx.step('derive');
+      const d = await derive(ctx.rt.db, { log });
+      return { tagged: axes.films, keptHaiku: axes.keptHaiku, centroids: d.centroids };
+    },
+  });
+
+  registerJobKind('embed-pending', {
+    label: 'Embed pending titles',
+    params: noParams,
+    needsModel: true,
+    network: false,
+    changesCatalog: true,
+    async run(ctx) {
+      const { db } = ctx.rt;
+      const log = (l: string) => ctx.log(l);
+      ctx.step('embed');
+      const e = await embedFilms(db, await yieldingEmbedder(ctx), { log });
+      ctx.step('axes');
+      // New vectors get axes against the catalog quintiles and fits from the stored centroids; nothing else moves.
+      const axes = await tagCatalog(db, await ctx.rt.embedder(), { log, staleOnly: true });
+      await deriveMoodFits(db);
+      return { embedded: e.embedded, tagged: axes.films };
+    },
+  });
+}
+

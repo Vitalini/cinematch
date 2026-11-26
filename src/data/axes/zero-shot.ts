@@ -139,11 +139,13 @@ const parseVector = (v: string | number[]) => (typeof v === 'string' ? Float32Ar
  * Films tagged by Claude Haiku (`npm run tag:haiku`) keep those tags unless `overwriteHaiku` is set.
  * With `untaggedOnly`, films that already have tags keep them and only new films are written:
  * axes are catalog quintiles, so retagging after the catalog grows would move every film a little.
+ * With `staleOnly`, the quintiles are still taken over every embedded film, but rows are written
+ * only for films with no tags or with tags from another text (`text_hash`).
  */
 export async function tagCatalog(
   db: Db,
   embedder: Embedder,
-  opts: { log?: (l: string) => void; overwriteHaiku?: boolean; untaggedOnly?: boolean } = {},
+  opts: { log?: (l: string) => void; overwriteHaiku?: boolean; untaggedOnly?: boolean; staleOnly?: boolean } = {},
 ): Promise<{ films: number; keptHaiku: number; seconds: number }> {
   const log = opts.log ?? (() => {});
   const started = Date.now();
@@ -170,8 +172,14 @@ export async function tagCatalog(
       taggedAt: new Date(),
     };
   });
-  for (let i = 0; i < values.length; i += 1000) {
-    const insert = db.insert(filmMood).values(values.slice(i, i + 1000));
+  let written = values;
+  if (opts.staleOnly) {
+    const stored = await db.select({ id: filmMood.filmId, hash: filmMood.textHash }).from(filmMood);
+    const hashOf = new Map(stored.map((r) => [r.id, r.hash]));
+    written = values.filter((v) => hashOf.get(v.filmId) !== v.textHash);
+  }
+  for (let i = 0; i < written.length; i += 1000) {
+    const insert = db.insert(filmMood).values(written.slice(i, i + 1000));
     await (opts.untaggedOnly
       ? insert.onConflictDoNothing({ target: filmMood.filmId })
       : insert.onConflictDoUpdate({

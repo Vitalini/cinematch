@@ -194,7 +194,7 @@ export async function genreClosure(
   return out;
 }
 
-async function detailRows(
+export async function detailRows(
   client: WikidataClient,
   batch: PoolEntry[],
   closure: ReadonlyMap<string, ReadonlySet<GenreBucket>>,
@@ -244,7 +244,7 @@ async function detailRows(
   return rows;
 }
 
-async function upsertFilms(db: Db, rows: FilmRow[]): Promise<void> {
+export async function upsertFilms(db: Db, rows: FilmRow[]): Promise<void> {
   if (rows.length === 0) return;
   await db
     .insert(film)
@@ -271,7 +271,7 @@ async function labelChunk(client: WikidataClient, qids: string[]): Promise<Map<s
   }
 }
 
-async function writePeople(db: Db, client: WikidataClient, rows: FilmRow[]): Promise<void> {
+export async function writePeople(db: Db, client: WikidataClient, rows: FilmRow[]): Promise<void> {
   const ids = [...new Set(rows.flatMap((r) => [...(r.directorQids ?? []), ...(r.castQids ?? [])]))].sort(byQid);
   const labels = await labelsFor(client, ids);
   const values = [...labels].map(([id, name]) => ({ id, name }));
@@ -283,7 +283,7 @@ async function writePeople(db: Db, client: WikidataClient, rows: FilmRow[]): Pro
   }
 }
 
-async function writeGenres(
+export async function writeGenres(
   db: Db,
   client: WikidataClient,
   rows: FilmRow[],
