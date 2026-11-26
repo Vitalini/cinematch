@@ -1,5 +1,16 @@
 import tseslint from 'typescript-eslint';
 
+/**
+ * TMDB data is display-only: it never reaches embeddings, mood axes, ranking or an LLM prompt
+ * (the TMDB terms bar its use with ML and AI systems).
+ */
+const TMDB_BAN = {
+  patterns: [
+    { group: ['**/data/tmdb', '**/data/tmdb/*', '**/tmdb/*'], message: 'TMDB data is display-only and must not reach ranking, tagging or LLM code.' },
+    { group: ['**/db/schema*'], importNames: ['tmdbDisplay'], message: 'TMDB data is display-only and must not reach ranking, tagging or LLM code.' },
+  ],
+};
+
 export default tseslint.config(
   { ignores: ['node_modules/', 'data/', '.data/', '.cache/', '.next/', '.gate-logs/', 'coverage/', 'drizzle/', 'next-env.d.ts', 'playwright-report/', 'test-results/'] },
   ...tseslint.configs.recommended,
@@ -25,10 +36,16 @@ export default tseslint.config(
               message: 'The engine must not do I/O.',
             },
             { group: ['../*', '!./*'], message: 'The engine imports only its own modules.' },
+            ...TMDB_BAN.patterns,
           ],
         },
       ],
     },
+  },
+  {
+    files: ['src/server/candidates.ts', 'src/data/axes/**/*.ts', 'src/data/embed/**/*.ts', 'src/llm/**/*.ts'],
+    ignores: ['**/__tests__/**'],
+    rules: { 'no-restricted-imports': ['error', TMDB_BAN] },
   },
   {
     // Every visible UI string comes from the dictionary in src/i18n.

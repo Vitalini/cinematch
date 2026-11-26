@@ -5,6 +5,7 @@ const WIKIPEDIA = 'https://en.wikipedia.org/';
 const CC_BY_SA = 'https://creativecommons.org/licenses/by-sa/4.0/';
 const WIKIDATA = 'https://www.wikidata.org/';
 const CC0 = 'https://creativecommons.org/publicdomain/zero/1.0/';
+const TMDB = 'https://www.themoviedb.org/';
 
 /** The About page body. The TMDB notice shows only when TMDB data is shown anywhere. */
 export function AboutContent({ showTmdb }: { showTmdb: boolean }) {
@@ -57,7 +58,11 @@ export function AboutContent({ showTmdb }: { showTmdb: boolean }) {
           </div>
           {showTmdb && (
             <div className="source panel" data-testid="credit-tmdb">
-              <h3>{a.tmdbTitle}</h3>
+              <h3>
+                <a href={TMDB}>{a.tmdbTitle}</a>
+              </h3>
+              <img src="/tmdb-logo.svg" alt={a.tmdbLogoAlt} className="tmdb-logo" />
+              <p>{a.tmdbUse}</p>
               <p>{a.tmdb}</p>
             </div>
           )}

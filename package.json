@@ -40,7 +40,11 @@
     "eval:golden": "tsx src/eval/run.ts",
     "eval:movielens": "tsx src/eval/movielens.ts",
     "eval:tune": "tsx src/eval/tune.ts",
-    "eval:gate": "tsx src/eval/gate.ts"
+    "eval:gate": "tsx src/eval/gate.ts",
+    "tmdb:enrich": "tsx src/data/tmdb/enrich.ts",
+    "tmdb:purge": "tsx src/data/tmdb/purge.ts",
+    "llm:try": "tsx src/llm/try.ts",
+    "tag:haiku": "tsx src/data/axes/haiku/batch.ts"
   },
   "devDependencies": {
     "@playwright/test": "^1.65.1",
@@ -59,6 +63,7 @@
     "vitest": "^5.1.0"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "^1.8.0",
     "@electric-sql/pglite": "^0.5.16",
     "@electric-sql/pglite-pgvector": "^0.0.17",
     "@huggingface/transformers": "^4.3.2",

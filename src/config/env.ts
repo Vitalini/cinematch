@@ -11,6 +11,8 @@ export const envSchema = z.object({
   ANTHROPIC_API_KEY: optional(z.string()),
   LLM_ENABLED: optional(z.enum(['true', 'false', '1', '0']).transform((v) => v === 'true' || v === '1')),
   LLM_DAILY_CALL_CAP: optional(z.coerce.number().int().nonnegative()),
+  LLM_MODEL: optional(z.string().min(1)),
+  TAG_COST_CAP_USD: optional(z.coerce.number().nonnegative()),
 });
 
 export type Env = z.infer<typeof envSchema>;

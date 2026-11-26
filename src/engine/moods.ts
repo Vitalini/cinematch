@@ -97,6 +97,9 @@ export const MOODS: readonly Mood[] = [
   },
 ];
 
+/** The mood ids in display order, typed for enum schemas. */
+export const MOOD_IDS = MOODS.map((m) => m.id) as [MoodId, ...MoodId[]];
+
 /** Genre buckets that stand for each mood: part of a film's mood fit, and the genre-only baseline's whole signal. */
 export const MOOD_GENRES: Record<MoodId, readonly string[]> = {
   cozy: ['comedy', 'romance', 'family', 'animation'],
