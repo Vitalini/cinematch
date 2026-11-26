@@ -1,0 +1,32 @@
+# Changelog
+
+All notable changes to this project are documented in this file.
+
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The project has
+no releases yet.
+
+## [Unreleased]
+
+### Added
+
+- Data build (`npm run setup`): about 12,000 films and about 3,000 TV series from the Wikidata
+  Query Service, the lead and plot section of each film's English Wikipedia article, local
+  embeddings (`bge-base-en-v1.5`), zero-shot mood axes and mood fits, quality and popularity
+  percentiles. Resumable, cached, serial requests with a descriptive User-Agent.
+- Recommendation engine: hard filters (runtime, company, age rating), a score from taste, mood,
+  quality, popularity and content similarity, diversity by maximal marginal relevance with series
+  and genre caps, and structured reasons for every pick.
+- Free-text requests parsed by rules and the local embedding model, including "like <film>" with
+  lighter, darker, shorter or newer modifiers.
+- Evaluation: three golden sets (main, relevance, mood) with Precision@5 and coverage against a
+  most-popular and a genre-only baseline, a weight-tuning pass and an optional MovieLens check.
+- Web app: Tonight (five picks for a mood or a request), Similar, onboarding, My list, History,
+  Taste, About; one-tap Seen with a 1-10 rating; search by title, director or actor; a Stats page;
+  TV series with seasons seen and watch time; light and dark themes; installable as a PWA.
+- HTTP API under `/api/v1` and a command-line `npm run recommend`.
+- Optional layers, off by default: TMDB posters and rating badge (display only), LLM parsing and
+  reason wording, and an LLM batch tagger.
+- Quiet gate (`npm run gate`): secret scan over the tree and history, personal-data scan, type
+  check, lint and unit tests; `npm run gate:full` adds the evaluation gate and e2e specs.
+- Open-source files: README, contributing guide, code of conduct, security policy, issue and pull
+  request templates, Dependabot and a CI workflow.

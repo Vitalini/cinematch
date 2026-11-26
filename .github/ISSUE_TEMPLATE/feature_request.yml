@@ -1,0 +1,23 @@
+name: Feature request
+description: An idea for CineMatch.
+labels: [enhancement]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem
+      description: What do you want to do that CineMatch does not support now?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposal
+      description: How it could work. For a ranking change, say how you would measure it on the golden sets.
+    validations:
+      required: true
+  - type: textarea
+    id: data
+    attributes:
+      label: Data and licences
+      description: Does it need a new data source? Name the source and its licence.
