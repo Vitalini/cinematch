@@ -42,7 +42,7 @@ export function JobBanner({ job }: { job: JobView | null }) {
 }
 
 /** One job in full: status, progress, the log tail (kept scrolled to the end) and, while it runs, cancel. */
-export function JobProgress({ job, showLog = true }: { job: JobView; showLog?: boolean }) {
+export function JobProgress({ job, showLog = true, showResult = true }: { job: JobView; showLog?: boolean; showResult?: boolean }) {
   const [cancelling, setCancelling] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const log = useRef<HTMLPreElement>(null);
@@ -72,7 +72,7 @@ export function JobProgress({ job, showLog = true }: { job: JobView; showLog?: b
           <Bar job={job} />
         </div>
       )}
-      {job.status !== 'running' && (
+      {job.status !== 'running' && showResult && (
         <dl className="admin-job-result">
           {job.finishedAt && (
             <div>

@@ -34,6 +34,16 @@ export function useAdminData<T>(path: string | null): AdminData<T> {
   return { ...state, reload, setData };
 }
 
+/** Waits until `value` has not changed for `ms`. */
+export function useDebounced<T>(value: T, ms: number): T {
+  const [v, setV] = useState(value);
+  useEffect(() => {
+    const id = setTimeout(() => setV(value), ms);
+    return () => clearTimeout(id);
+  }, [value, ms]);
+  return v;
+}
+
 /**
  * The running job, or the last one finished, shared by every screen: one poller per tab, every
  * 1.5 s while a job runs and every 10 s otherwise, only while a component listens.

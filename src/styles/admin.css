@@ -714,7 +714,22 @@
 .admin-fields-2 {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: end;
   gap: var(--space-3);
+}
+
+.admin-editor-form {
+  display: grid;
+  gap: var(--space-4);
+}
+
+.admin-coverage .admin-pill {
+  gap: 4px;
+}
+
+.admin-coverage .icon {
+  width: 12px;
+  height: 12px;
 }
 
 /* "Edited" marker with the source value and a reset. */
@@ -985,4 +1000,14 @@
 .admin-login-form {
   display: grid;
   gap: var(--space-4);
+}
+
+@media (max-width: 639px) {
+  .admin-table td:has(> .admin-badges:empty) {
+    display: none;
+  }
+}
+
+.admin-preview .admin-dl {
+  grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr));
 }

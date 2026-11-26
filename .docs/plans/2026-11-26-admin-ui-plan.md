@@ -522,3 +522,39 @@ Marks import counts are row counts: `imported` counts inserted film events and i
 **Client helper.** None was written; `src/components/admin/admin-client.ts` (planned for the screens) should send `credentials: 'same-origin'`, `content-type: application/json` and a JSON body (`{}` when empty) on every mutation, map `error.code` to messages in `en.ts`, and retry 503 `maintenance`.
 
 **Add a title.** The `add-title` job fetches facts with the Wikidata cache off (genre closures and labels from the regular cache), stores the film or series, adds missing people and genres, then for a film: lead and plot from Wikipedia, a vector, mood axes from the catalog quintiles and signals and mood fits against the stored catalog, all written for that film only. A refused item (season, not a title, no article) fails the job with a message; a failure after the film row was written removes it. `CINEMATCH_HTTP_FIXTURES=<file>` (`src/data/fixture-fetch.ts`) answers every admin network request from recorded `{ method, url, bodyHash, status, body }` entries and throws `fixture_missing` for any other.
+
+## UI as built
+
+Pages (all under `src/app/admin/`, dynamic, `robots: noindex`):
+
+| Path | File | Notes |
+|---|---|---|
+| `/admin/login` | `login/page.tsx` → `AdminLogin` | 404 when the admin is off; redirects to `/admin` when already allowed (local mode, or a valid cookie) |
+| `/admin` | `(console)/page.tsx` → `Overview` | |
+| `/admin/titles` | `(console)/titles/page.tsx` → `TitlesScreen` | `?q=<text>&open=<film\|series>:<Q-id>` opens a title in the editor |
+| `/admin/add` | `(console)/add/page.tsx` → `AddTitle` | |
+
+`(console)/layout.tsx` is the guard (`pageAccess()` in `src/server/admin/page-access.ts`, the same rules as `adminRoute`): off → `notFound()`, token mode without a valid cookie → `redirect('/admin/login')`, else `AdminShell`. A new screen is a `(console)/<name>/page.tsx` that renders one client component, plus an entry in `ADMIN_TABS`.
+
+Reusable pieces in `src/components/admin/`:
+
+- `admin-client.ts`: `admin.get/post/patch/del(path, body?)` against `/api/admin<path>`; mutations always send JSON (`{}` when empty) with `credentials: 'same-origin'`; 503 `maintenance` retried after 1, 2, 4, 8 s; failures throw `AdminApiError { status, code, extra }`. `errorMessage(err)` gives the `t.admin.errors[code]` text. `query({...})` builds a query string from set values only. `rememberAdminAvailable(bool)` updates the nav entry after login or logout.
+- `hooks.ts`: `useAdminData<T>(path | null)` → `{ data, error, loading, reload, setData }` (refetches when `path` changes; `setData` takes a mutation's answer); `useCurrentJob()` → the running or last job from one shared poller (1.5 s while running, 10 s otherwise); `refreshJob()` polls at once after a start or cancel; `useDebounced(value, ms)`.
+- `AdminShell.tsx`: `ADMIN_TABS` (add `{ href, label, Icon }` per new screen), the running-job strip on every screen, log out in token mode.
+- `ui.tsx`: `AdminHeader({ title, lead, actions })` for every screen title; `LoadingState`, `ErrorState({ error, onRetry })`, `EmptyState({ Icon, title, text, action })`; `Pill({ tone: quiet|accent|danger|ok })`, `JobStatusPill({ status })`; `Field({ label, help, error, aside, children: (id) => control })`; `Switch({ checked, onChange, label, help })`; `MeterRow({ label, value })` for a labelled percent bar inside `ul.bar-list.admin-meters`.
+- `DataTable.tsx`: `DataTable({ caption, columns: Column<T>[], rows, rowKey, onOpen?, openLabel?, selectedKey?, busy? })` — own scroll box, sticky header, the first column is the row name (a button with `onOpen`), cards below 640 px (`numeric` right-aligns, `wideOnly` hides a column on phones); `Pager({ page, pageSize, total, onPage })`.
+- `ConfirmDialog.tsx`: native `<dialog>`; `requireText` keeps the confirm button off until that text is typed (use it for delete and restore); `busy`, `error` props.
+- `JobProgress.tsx`: `JobProgress({ job, showLog?, showResult? })` — status pill, progress bar (indeterminate without a total), finished time and plain result values, log tail kept scrolled to the end, cancel while running; `JobBanner({ job })` is the strip the shell shows.
+- Notices: the app's `Toast` with `toastOf({ text, tone? })` (see `TitleEditor.tsx`).
+- `add-title-input.ts`: `classifyAddInput(text)` (name, Q-id, URL) and `inputSource()`.
+
+Styles: `src/styles/admin.css` (imported last in `globals.css`), tokens only, both themes; class prefix `admin-`. Reused app classes: `panel`, `stat-tiles`/`stat-tile`, `bar-list`, `progress-bar`, `state`, `button` (`-ghost`, `-small`, `-danger`), `text-input`, `search-input`, `select`, `field-label`, `help`, `note`, `note-error`, `eyebrow`, `section-title`.
+
+Strings: `t.admin.*` in `src/i18n/en.ts` (`t.admin.errors`, `t.admin.job`, `t.admin.overview`, `t.admin.titles`, `t.admin.editor`, `t.admin.add`, `t.admin.login`), `t.nav.admin`, `t.meta.adminTitle`. `t.admin.tabs` already names Jobs, Profiles and Backups.
+
+Nav entry: `SiteHeader` adds Admin under "More" (and in line on a desktop) when `GET /api/admin/status` answers `available: true`; asked once per tab session from the client and kept in `sessionStorage` (`cm-admin-available`), so public pages stay static.
+
+For U12 (Jobs, Profiles, Backups):
+- Each screen: `AdminHeader`, then `useAdminData` for the list, `DataTable` for the rows (profiles, backups, job history), `ErrorState`/`EmptyState`/`LoadingState` for the three states; add the three `ADMIN_TABS` entries (the labels exist in `t.admin.tabs`).
+- Jobs: start with `admin.post('/jobs', { kind, params })` then `refreshJob()`; show the running job with `JobProgress` from `useCurrentJob()`; history from `GET /jobs`; "Run again" posts the same `kind` and `params`; a 409 `job_running` / `model_unavailable` message comes from `errorMessage`.
+- Backups and profiles: delete, restore and reset through `ConfirmDialog` with `requireText`; downloads are plain links to the GET routes; rename through `Field` + `admin.patch`; feedback through `Toast`.
