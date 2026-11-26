@@ -29,6 +29,14 @@ test('a series from search: two of five seasons, then the stats split and the hi
   await page.goto('/history');
   const row = page.getByTestId('history-series').getByTestId('list-series').filter({ hasText: 'Breaking Bad' });
   await expect(row).toContainText('2 of 5 seasons seen');
+  // The rating and Remove stay on one line at 390 and 360 px.
+  for (const width of [390, 360]) {
+    await page.setViewportSize({ width, height: 844 });
+    const remove = await row.getByRole('button', { name: 'Remove Breaking Bad' }).boundingBox();
+    const rating = await row.getByTestId('series-rating-select').boundingBox();
+    expect(Math.abs(remove!.y - rating!.y), `at ${width} px`).toBeLessThan(2);
+    expect(remove!.x + remove!.width, `at ${width} px`).toBeLessThanOrEqual(width);
+  }
   await row.getByRole('button', { name: 'Remove Breaking Bad' }).click();
   await expect(page.getByTestId('history-series')).toContainText('No series yet');
 });
@@ -52,4 +60,14 @@ test('seen in full with a rating, a second tap takes it off', async ({ page }) =
   await expect(again.getByRole('button', { name: 'Seen in full' })).toHaveAttribute('aria-pressed', 'false');
   await page.goto('/stats');
   await expect(page.getByTestId('stats-empty')).toBeVisible();
+});
+
+test('the undo of a first series mark also closes the rating offer', async ({ page }) => {
+  await page.goto('/search?q=friends');
+  const card = page.getByTestId('series-card').filter({ hasText: 'Friends' });
+  await card.getByRole('button', { name: 'Seen in full' }).click();
+  await expect(card.getByRole('button', { name: '9 out of 10' })).toBeVisible();
+  await page.getByTestId('toast').getByRole('button', { name: 'Undo' }).click();
+  await expect(card.getByRole('button', { name: 'Seen in full' })).toHaveAttribute('aria-pressed', 'false');
+  await expect(card.getByRole('button', { name: '9 out of 10' })).toHaveCount(0);
 });

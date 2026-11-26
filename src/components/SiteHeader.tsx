@@ -47,7 +47,7 @@ function HeaderSearch() {
       </label>
       <Search className="icon header-search-icon" aria-hidden="true" />
       <input id={id} name="q" type="search" className="header-search-input" placeholder={t.search.placeholder} autoComplete="off" />
-      <button type="submit" className="visually-hidden">
+      <button type="submit" className="visually-hidden" tabIndex={-1}>
         {t.search.submit}
       </button>
     </Form>
@@ -59,11 +59,18 @@ function MoreMenu({ path }: { path: string }) {
   const [open, setOpen] = useState(false);
   const panelId = useId();
   const root = useRef<HTMLLIElement>(null);
+  const button = useRef<HTMLButtonElement>(null);
   useEffect(() => setOpen(false), [path]);
   useEffect(() => {
     if (!open) return;
     const close = (e: Event) => {
-      if (e instanceof KeyboardEvent ? e.key === 'Escape' : !root.current?.contains(e.target as Node)) setOpen(false);
+      if (!(e instanceof KeyboardEvent)) {
+        if (!root.current?.contains(e.target as Node)) setOpen(false);
+      } else if (e.key === 'Escape') {
+        // Focus inside the panel would be lost when it hides, so it goes back to the button.
+        if (root.current?.contains(document.activeElement)) button.current?.focus();
+        setOpen(false);
+      }
     };
     document.addEventListener('keydown', close);
     document.addEventListener('pointerdown', close);
@@ -74,8 +81,13 @@ function MoreMenu({ path }: { path: string }) {
   }, [open]);
   const current = MORE.some((l) => l.href === path);
   return (
-    <li className="nav-more" ref={root}>
-      <button type="button" className="nav-more-button" aria-expanded={open} aria-controls={panelId} aria-label={t.nav.moreLabel} data-current={current || undefined} onClick={() => setOpen((o) => !o)}>
+    <li
+      className="nav-more"
+      ref={root}
+      // Tabbing out closes the panel; a blur to nothing (a tap on Safari) is left to pointerdown.
+      onBlur={(e) => e.relatedTarget && !e.currentTarget.contains(e.relatedTarget) && setOpen(false)}
+    >
+      <button type="button" ref={button} className="nav-more-button" aria-expanded={open} aria-controls={panelId} aria-label={t.nav.moreLabel} data-current={current || undefined} onClick={() => setOpen((o) => !o)}>
         <Ellipsis className="icon" aria-hidden="true" />
         <span>{t.nav.more}</span>
       </button>
@@ -83,7 +95,7 @@ function MoreMenu({ path }: { path: string }) {
         <ul>
           {MORE.map(({ href, label, Icon }) => (
             <li key={href}>
-              <Link href={href} aria-current={path === href ? 'page' : undefined}>
+              <Link href={href} aria-current={path === href ? 'page' : undefined} onClick={() => setOpen(false)}>
                 <Icon className="icon" aria-hidden="true" />
                 <span>{label}</span>
               </Link>

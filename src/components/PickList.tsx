@@ -16,15 +16,15 @@ export const PICKS_K = 5;
 
 export type PickReaction = Exclude<CardReaction, 'seen' | 'love' | 'dislike'>;
 
-/** The status line after a reaction was saved. */
-export function savedText(kind: PickReaction, title: string): string {
+/** The status line after a reaction was saved; outside the pick list it does not mention the picks. */
+export function savedText(kind: PickReaction, title: string, onPicks = true): string {
   switch (kind) {
     case 'watchlist':
       return t.actions.added(title);
     case 'hide':
       return t.actions.hidden(title);
     case 'not_this':
-      return t.actions.notThisDone(title);
+      return onPicks ? t.actions.notThisDone(title) : t.actions.notThisNoted(title);
   }
 }
 

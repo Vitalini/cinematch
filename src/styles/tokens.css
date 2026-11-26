@@ -85,3 +85,74 @@
 :root[data-theme='dark'] {
   color-scheme: dark;
 }
+
+/*
+ * Browsers without light-dark() (before Chrome 123, Safari 17.5, Firefox 120) drop every colour
+ * above. They get the same pairs here as plain values; a test keeps the two copies equal.
+ */
+@supports not (color: light-dark(#000, #fff)) {
+  :root {
+    --bg: #f4eee4;
+    --surface: #fbf7f0;
+    --surface-2: #eee6d9;
+    --surface-3: #e4d9c8;
+    --ink: #1d1915;
+    --ink-muted: #5e554b;
+    --rule: #ddd3c4;
+    --rule-strong: #8f8373;
+    --accent: #a8321b;
+    --accent-ink: #fff8f0;
+    --accent-soft: #f4dfd5;
+    --accent-strong: #7d2312;
+    --danger: #9c1f2b;
+    --danger-ink: #fff8f0;
+    --inverse: #1d1915;
+    --inverse-ink: #f4eee4;
+    --shadow-tint: #4a3a28;
+    --cover-veil: transparent;
+  }
+
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme='light']) {
+      --bg: #15120f;
+      --surface: #1e1a16;
+      --surface-2: #27221d;
+      --surface-3: #332c25;
+      --ink: #f1e8d9;
+      --ink-muted: #b5a996;
+      --rule: #352f28;
+      --rule-strong: #7a6e60;
+      --accent: #f2795a;
+      --accent-ink: #1a0f0a;
+      --accent-soft: #3b2219;
+      --accent-strong: #ffb39b;
+      --danger: #ff8f8f;
+      --danger-ink: #1a0f0a;
+      --inverse: #f1e8d9;
+      --inverse-ink: #15120f;
+      --shadow-tint: #000000;
+      --cover-veil: rgb(0 0 0 / 0.08);
+    }
+  }
+
+  :root[data-theme='dark'] {
+    --bg: #15120f;
+    --surface: #1e1a16;
+    --surface-2: #27221d;
+    --surface-3: #332c25;
+    --ink: #f1e8d9;
+    --ink-muted: #b5a996;
+    --rule: #352f28;
+    --rule-strong: #7a6e60;
+    --accent: #f2795a;
+    --accent-ink: #1a0f0a;
+    --accent-soft: #3b2219;
+    --accent-strong: #ffb39b;
+    --danger: #ff8f8f;
+    --danger-ink: #1a0f0a;
+    --inverse: #f1e8d9;
+    --inverse-ink: #15120f;
+    --shadow-tint: #000000;
+    --cover-veil: rgb(0 0 0 / 0.08);
+  }
+}

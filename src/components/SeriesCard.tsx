@@ -61,6 +61,7 @@ export function SeriesCard({ series, initial, say }: { series: SeriesView; initi
     run(async () => {
       if (before.seen === 'none') {
         await deleteWatch(series.id);
+        setOffer(false);
         return UNSEEN;
       }
       return save(before.seen === 'full' ? 'full' : before.seasonsSeen!, before.rating);

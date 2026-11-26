@@ -88,12 +88,12 @@ export function SearchResults({ initialQuery, initialResults }: { initialQuery: 
       if (kind === 'hide') setGone((s) => new Set(s).add(film.id));
       setToast(
         toastOf({
-          text: savedText(kind, film.title),
+          text: savedText(kind, film.title, false),
           onUndo: () =>
             void removeFromList(film.id, LIST_OF[kind]).then(() => {
               if (kind === 'watchlist') setListed((m) => new Map(m).set(film.id, false));
               if (kind === 'hide') setGone((s) => new Set([...s].filter((x) => x !== film.id)));
-              setToast(toastOf({ text: t.actions.undone }));
+              setToast(toastOf({ text: t.actions.undoneOnly }));
             }),
         }),
       );
@@ -116,23 +116,26 @@ export function SearchResults({ initialQuery, initialResults }: { initialQuery: 
         </div>
       </form>
 
-      <div aria-live="polite" className="search-output">
-        {load.status === 'idle' && <p className="note">{t.search.idle}</p>}
-        {load.status === 'loading' && <p className="note">{t.search.loading}</p>}
+      <div className="search-output">
+        {/* Only the status lines are announced, not every card of a new result list. */}
+        <div aria-live="polite">
+          {load.status === 'idle' && <p className="note">{t.search.idle}</p>}
+          {load.status === 'loading' && <p className="note">{t.search.loading}</p>}
+          {load.status === 'done' && load.results.length === 0 && (
+            <div className="state" data-testid="search-empty">
+              <SearchX className="state-icon" aria-hidden="true" />
+              <p>{t.search.empty(load.query)}</p>
+            </div>
+          )}
+          {load.status === 'done' && load.results.length > 0 && <p className="note search-count">{t.search.count(load.results.length, load.query)}</p>}
+        </div>
         {load.status === 'error' && (
           <div className="state state-error" role="alert">
             <p>{t.search.error}</p>
           </div>
         )}
-        {load.status === 'done' && load.results.length === 0 && (
-          <div className="state" data-testid="search-empty">
-            <SearchX className="state-icon" aria-hidden="true" />
-            <p>{t.search.empty(load.query)}</p>
-          </div>
-        )}
         {load.status === 'done' && load.results.length > 0 && (
           <>
-            <p className="note search-count">{t.search.count(load.results.length, load.query)}</p>
             <ul className="card-list search-list" aria-label={t.search.title}>
               {load.results.map((hit) => {
                 if (hit.kind === 'series')

@@ -2,7 +2,7 @@ import { and, desc, eq, inArray, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import type { Db } from '../db/client.ts';
 import { tvSeries, tvSeriesWatch } from '../db/schema.ts';
-import { ANIMATED_CLASSES, MINISERIES_CLASS } from '../data/wikidata/series.ts';
+import { ANIMATED_CLASSES, MINISERIES_CLASS } from '../data/wikidata/series-classes.ts';
 import { wikipediaUrl } from './films.ts';
 
 /** Episodes assumed per season when Wikidata has a season count but no episode count. */

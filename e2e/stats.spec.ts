@@ -25,14 +25,14 @@ test('a new profile sees the empty state, and six seen films fill the numbers', 
   await expect(page.getByTestId('stat-time')).toContainText('11 h 29 min');
   await expect(page.getByTestId('stat-time')).toContainText('11 hours in all');
   await expect(page.getByTestId('stat-average')).toContainText('8.0');
-  await expect(page.getByTestId('stat-average')).toContainText('from 3 rated films');
+  await expect(page.getByTestId('stat-average')).toContainText('from 3 rated titles');
   const histogram = page.getByTestId('stats-histogram');
-  for (const r of [7, 8, 9]) await expect(histogram.getByLabel(`${r} out of 10: 1 film`, { exact: true })).toHaveCount(1);
-  await expect(histogram.getByLabel('10 out of 10: 0 films', { exact: true })).toHaveCount(1);
+  for (const r of [7, 8, 9]) await expect(histogram.getByLabel(`${r} out of 10: 1 title`, { exact: true })).toHaveCount(1);
+  await expect(histogram.getByLabel('10 out of 10: 0 titles', { exact: true })).toHaveCount(1);
 
   await expect(page.getByTestId('stats-directors').getByTestId('by-count')).toContainText('Hayao Miyazaki');
   // The fixture stores no cast, so the actors section explains its minimum.
-  await expect(page.getByTestId('stats-actors')).toContainText('A name shows up once you have seen 2 of their films.');
+  await expect(page.getByTestId('stats-actors')).toContainText('A name shows up once you have seen 2 titles with them.');
   await expect(page.getByTestId('stats-decades')).toContainText('1980s');
 });
 
@@ -41,6 +41,6 @@ test('under five seen films the favourites wait for more marks', async ({ page }
   await expect(page.getByTestId('stats-empty')).toBeVisible();
   await page.request.post('/api/v1/reactions', { data: { filmId: MARKS[0]!.id, kind: 'seen' } });
   await page.reload();
-  await expect(page.getByTestId('stats-low-data')).toHaveText('Mark 4 more films as seen to see your favourites.');
+  await expect(page.getByTestId('stats-low-data')).toHaveText('Mark 4 more titles as seen to see your favourites.');
   await expect(page.getByTestId('stats-genres')).toHaveCount(0);
 });

@@ -110,7 +110,7 @@ export async function searchTitles(rt: Runtime, profileId: string | null, query:
       return s ? [{ kind, series: s, ...hit, state: watched.get(id) ?? UNSEEN_SERIES }] : [];
     }
     const f = filmById.get(id);
-    return f ? [{ kind, film: f, ...hit, state: filmStates.get(id) ?? { seen: false, rating: null, onList: false } }] : [];
+    return f ? [{ kind, film: f, ...hit, state: filmStates.get(id) ?? { seen: false, rating: null, seenKind: null, onList: false } }] : [];
   });
 }
 

@@ -184,7 +184,9 @@ function matchingPeople(index: SearchIndex, qk: string): PersonEntry[] {
 export function queryIndex(index: SearchIndex, q: string, opts: QueryOptions): Hit[] {
   const qk = queryKey(q);
   if (qk.length < MIN_QUERY) return [];
-  const qb = bareOf(qk);
+  // "a b" or "the x" without its article is one letter, which would prefix-match half the catalog.
+  const stripped = bareOf(qk);
+  const qb = stripped.length < MIN_QUERY ? qk : stripped;
   const qGrams = trigrams(qb);
   const found: Array<{ e: TitleEntry; tier: number; sim: number }> = [];
   for (const e of index.titles) {

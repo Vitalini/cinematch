@@ -6,7 +6,8 @@ import { tvSeries } from '../../../db/schema.ts';
 import { readStep } from '../../setup-state.ts';
 import type { Row, WikidataClient } from '../client.ts';
 import { SERIES_GENRE_ROOTS } from '../genres.ts';
-import { episodeRuntime, ingestSeries, parseSeriesCore, parseSeriesRelations, selectSeries, SERIES_CLASSES } from '../series.ts';
+import { episodeRuntime, ingestSeries, isSeasonArticle, parseSeriesCore, parseSeriesRelations, pruneSeasonItems, selectSeries } from '../series.ts';
+import { SERIES_CLASSES } from '../series-classes.ts';
 
 /** Rows in the shape WDQS returns them, for three real series and one made-up one. */
 const POOL: Row[] = [
@@ -87,6 +88,13 @@ describe('series parsers', () => {
     const pool = POOL.map((r) => ({ id: r.s!, sitelinks: Number(r.sl), enwikiTitle: r.title! }));
     expect(selectSeries(pool, new Set(), 3).map((e) => e.id)).toEqual(['Q886', 'Q1079', 'Q23831']);
     expect(selectSeries(pool, new Set(['Q886']), 2).map((e) => e.id)).toEqual(['Q1079', 'Q23831']);
+    const season = { id: 'Q23971551', sitelinks: 999, enwikiTitle: 'Twin Peaks season 3' };
+    expect(selectSeries([...pool, season], new Set(), 1).map((e) => e.id)).toEqual(['Q886']);
+  });
+
+  it('knows a season article by its English title', () => {
+    for (const title of ['Twin Peaks season 3', 'The X-Files season 10', 'Fargo (season 2)']) expect(isSeasonArticle(title), title).toBe(true);
+    for (const title of ['Twin Peaks', 'Seasons', 'The Four Seasons (TV series)', 'Season 25: Behind the Scenes', null]) expect(isSeasonArticle(title), String(title)).toBe(false);
   });
 });
 
@@ -131,6 +139,19 @@ describe('ingestSeries', () => {
       status: 'done',
       counts: { target: 12, series: 3, with_episodes: 2, with_seasons: 3, with_episode_runtime: 2, with_cast: 3, with_genre_bucket: 2, untyped_above_min_sitelinks: 1 },
     });
+  });
+
+  it('prunes stored season items with their watch marks and keeps every other series', async () => {
+    await loadFixture(h.db);
+    await h.db.insert(tvSeries).values({ id: 'Q23971551', title: 'Twin Peaks', enwikiTitle: 'Twin Peaks season 3' });
+    const profile = (await h.db.execute<{ id: string }>(sql`insert into profile default values returning id`)).rows[0]!.id;
+    await h.db.execute(sql`insert into tv_series_watch (profile_id, series_id) values (${profile}, 'Q23971551')`);
+    const before = await checksum('tv_series', sql`where id <> 'Q23971551'`);
+
+    expect(await pruneSeasonItems(h.db)).toEqual(['Q23971551']);
+    expect(await checksum('tv_series')).toEqual(before);
+    expect((await h.db.execute(sql`select 1 from tv_series_watch`)).rows).toEqual([]);
+    expect(await pruneSeasonItems(h.db)).toEqual([]);
   });
 
   it('fails before it writes anything when a class label changed', async () => {
