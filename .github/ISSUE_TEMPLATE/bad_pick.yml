@@ -1,0 +1,46 @@
+name: Bad pick
+description: A pick that does not fit the request. These reports improve the engine and the golden sets.
+labels: [bad pick]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Describe the request and the picks only. Do not paste your profile, your history or anything personal.
+  - type: textarea
+    id: request
+    attributes:
+      label: Request
+      description: The mood button or the free text, the runtime limit and the company.
+      placeholder: 'Mood "Cozy", up to 100 min, as a couple'
+    validations:
+      required: true
+  - type: textarea
+    id: picks
+    attributes:
+      label: The five picks
+      description: Title and year of each pick, in order. Mark the ones that do not fit.
+    validations:
+      required: true
+  - type: textarea
+    id: why
+    attributes:
+      label: Why it does not fit
+      description: What about the film misses the request (tone, pace, topic, runtime, age rating).
+    validations:
+      required: true
+  - type: dropdown
+    id: profile
+    attributes:
+      label: Profile
+      description: Did the device profile have marks? (Do not list them.)
+      options:
+        - No marks (fresh profile)
+        - Fewer than 10 marks
+        - 10 marks or more
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Commit and catalog
+      description: Output of `git rev-parse --short HEAD` and the `catalogVersion` from `/api/v1/health`.
