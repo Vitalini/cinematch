@@ -506,4 +506,4 @@ Common rules:
 
 **Client helper.** None was written; `src/components/admin/admin-client.ts` (planned for the screens) should send `credentials: 'same-origin'`, `content-type: application/json` and a JSON body (`{}` when empty) on every mutation, map `error.code` to messages in `en.ts`, and retry 503 `maintenance`.
 
-**Not built yet (server side):** add a title (`GET /titles/lookup`, `GET /titles/preview`, `POST /titles`, the `add-title` job, `fixture-fetch`), and profiles and marks (`/profiles`, `/profiles/<id>`, `/profiles/<id>/marks`, `/profiles/<id>/device`). The next run starts with the add-a-title unit.
+**Not built yet (server side):** add a title (`GET /titles/lookup`, `GET /titles/preview`, `POST /titles`, the `add-title` job, `fixture-fetch`), and profiles and marks (`/profiles`, `/profiles/<id>`, `/profiles/<id>/marks`, `/profiles/<id>/device`). Remaining server work, in order: add a title, then profiles and marks.
