@@ -1,0 +1,6 @@
+import { overviewRoute } from '../../../../server/admin/titles-api.ts';
+
+export const runtime = 'nodejs';
+export const dynamic = 'force-dynamic';
+
+export const GET = overviewRoute;

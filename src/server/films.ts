@@ -2,6 +2,7 @@ import { sql } from 'drizzle-orm';
 import { posterUrl, TMDB_MAX_AGE_DAYS } from '../data/tmdb/client.ts';
 import type { Db } from '../db/client.ts';
 import { textArray } from './candidates.ts';
+import { filmEffective, moodEffective } from './overrides.ts';
 
 /** What a card shows about a film. Display data only: none of it feeds the ranking. */
 export interface FilmView {
@@ -67,7 +68,7 @@ export async function filmViews(db: Db, ids: readonly string[]): Promise<FilmVie
   const res = await db.execute<FilmViewRow>(sql`
     select f.id, f.title, f.year, f.runtime_min, f.genre_buckets, f.primary_genre, f.description, f.enwiki_title, t.lead_excerpt,
       d.tmdb_id, d.poster_path, d.vote_average, d.vote_count, m.tone, m.intensity
-    from film f left join film_text t on t.film_id = f.id left join film_mood m on m.film_id = f.id
+    from ${filmEffective} f left join film_text t on t.film_id = f.id left join ${moodEffective} m on m.film_id = f.id
       left join (select * from tmdb_display where ${freshTmdb}) d on d.film_id = f.id
     where f.id = any(${textArray(ids)})`);
   const byId = new Map(res.rows.map((r) => [r.id, toView(r)]));
@@ -76,22 +77,22 @@ export async function filmViews(db: Db, ids: readonly string[]): Promise<FilmVie
 
 /**
  * Films to mark on the first visit: the best-known film whose strongest mood is each of the
- * twelve moods, then the best-known films overall up to `n`. Documentaries are left out.
+ * twelve moods, then the best-known films overall up to `n`. Documentaries and hidden films are left out.
  */
 export async function onboardingFilms(db: Db, n = 15): Promise<FilmView[]> {
   const perMood = await db.execute<{ id: string }>(sql`
     select id from (
       select f.id, f.pop_pct, f.sitelinks,
         row_number() over (partition by m.moods->0->>'id' order by f.pop_pct desc nulls last, f.sitelinks desc, substring(f.id from 2)::bigint) as rn
-      from film f join film_mood m on m.film_id = f.id join film_embedding e on e.film_id = f.id
-      where jsonb_array_length(m.moods) > 0 and not ('documentary' = any(f.genre_buckets))
+      from ${filmEffective} f join film_mood m on m.film_id = f.id join film_embedding e on e.film_id = f.id
+      where jsonb_array_length(m.moods) > 0 and not ('documentary' = any(f.genre_buckets)) and not f.hidden
     ) ranked
     where rn = 1
     order by pop_pct desc nulls last, sitelinks desc, substring(id from 2)::bigint`);
   const ids = perMood.rows.map((r) => r.id).slice(0, n);
   const rest = await db.execute<{ id: string }>(sql`
-    select f.id from film f join film_embedding e on e.film_id = f.id
-    where not ('documentary' = any(f.genre_buckets)) and f.id <> all(${textArray(ids)})
+    select f.id from ${filmEffective} f join film_embedding e on e.film_id = f.id
+    where not ('documentary' = any(f.genre_buckets)) and not f.hidden and f.id <> all(${textArray(ids)})
     order by f.pop_pct desc nulls last, f.sitelinks desc, substring(f.id from 2)::bigint
     limit ${Math.max(0, n - ids.length)}`);
   return filmViews(db, [...ids, ...rest.rows.map((r) => r.id)]);

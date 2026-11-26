@@ -1,10 +1,10 @@
 import { createHash } from 'node:crypto';
-import { sql } from 'drizzle-orm';
+import { inArray, sql } from 'drizzle-orm';
 import { isMain, runCli } from '../../cli.ts';
 import { openDb, urlFromArgs, type Db } from '../../db/client.ts';
 import { film, filmText, genre, person, type TextQuality } from '../../db/schema.ts';
 import { excludedSet } from '../../db/upsert.ts';
-import { fmt, progress, writeStep } from '../setup-state.ts';
+import { fmt, noStep, progress, writeStep } from '../setup-state.ts';
 import { byQid } from '../wikidata/queries.ts';
 import { TITLES_PER_REQUEST, type WikipediaClient } from './client.ts';
 
@@ -102,16 +102,18 @@ export interface TextResult {
 /**
  * Fetches the English lead of every film and stores its model text and display excerpt. Plot
  * sections come from the cache the `plot` step fills; a film without one keeps its lead.
+ * With `ids`, only those films are written and the setup step record is left as it is.
  */
 export async function buildText(
   db: Db,
   client: WikipediaClient,
-  opts: { log?: (l: string) => void; now?: () => Date } = {},
+  opts: { log?: (l: string) => void; now?: () => Date; ids?: readonly string[] } = {},
 ): Promise<TextResult> {
   const log = opts.log ?? (() => {});
   const now = opts.now ?? (() => new Date());
   const started = Date.now();
-  await writeStep(db, STEP, 'running');
+  const step = opts.ids ? noStep : writeStep;
+  await step(db, STEP, 'running');
 
   const films = (
     await db
@@ -125,6 +127,7 @@ export async function buildText(
         directorQids: film.directorQids,
       })
       .from(film)
+      .where(opts.ids ? inArray(film.id, [...opts.ids]) : undefined)
   ).sort((a, b) => byQid(a.id, b.id));
   const genreLabels = new Map((await db.select({ id: genre.id, label: genre.label }).from(genre)).map((g) => [g.id, g.label]));
   const personNames = new Map((await db.select().from(person)).map((p) => [p.id, p.name]));
@@ -177,12 +180,12 @@ export async function buildText(
     }
     const done = Math.min(i + TITLES_PER_REQUEST, films.length);
     if (done >= 200 && (done % 1000 < TITLES_PER_REQUEST || done === films.length)) log(progress('text', done, films.length, started));
-    if (done % 1000 < TITLES_PER_REQUEST) await writeStep(db, STEP, 'running', { cursor: { done } });
+    if (done % 1000 < TITLES_PER_REQUEST) await step(db, STEP, 'running', { cursor: { done } });
   }
 
   const seconds = (Date.now() - started) / 1000;
   const fullPct = films.length ? Math.round((1000 * counts.full) / films.length) / 10 : 0;
-  await writeStep(db, STEP, 'done', {
+  await step(db, STEP, 'done', {
     counts: { films: films.length, ...counts, with_plot: withPlot, full_pct: fullPct, requests: client.stats.requests, cached: client.stats.cacheHits, seconds: Math.round(seconds) },
   });
   log(`text: ${films.length} films, ${counts.full} full (${fullPct}%), ${counts.thin} thin, ${counts.none} none, ${withPlot} with a plot section in ${fmt(seconds)}`);

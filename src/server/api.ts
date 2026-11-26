@@ -5,6 +5,7 @@ import { filmViews, onboardingFilms, type FilmView } from './films.ts';
 import { loadProfile } from './profile.ts';
 import { addReaction, profileLists, reactionBody, rebuildTaste, removeBody, removeFromList, titleStates, type TitleState } from './reactions.ts';
 import { recommendBody, recommendForProfile } from './recommend-service.ts';
+import { gated } from './gate.ts';
 import { getRuntime, type Runtime } from './runtime.ts';
 import { MAX_QUERY, queryIndex, type Hit } from './search.ts';
 import { removeWatch, seriesStates, seriesViews, setWatch, UNSEEN_SERIES, unwatchBody, watchBody, watchedSeries, type SeriesState, type SeriesView } from './series.ts';
@@ -17,7 +18,7 @@ export type MarkKind = (typeof MARK_KINDS)[number];
 /** Marks a profile needs before onboarding counts as done. */
 export const ONBOARDING_MIN_MARKS = 10;
 
-export type ErrorCode = 'invalid_json' | 'invalid_request' | 'unknown_film' | 'unknown_series' | 'model_unavailable' | 'server_error';
+export type ErrorCode = 'invalid_json' | 'invalid_request' | 'unknown_film' | 'unknown_series' | 'model_unavailable' | 'maintenance' | 'server_error';
 
 function json(body: unknown, status = 200, session?: Pick<Session, 'setCookie'>): Response {
   const headers = new Headers({ 'content-type': 'application/json', 'cache-control': 'no-store' });
@@ -237,15 +238,19 @@ export async function handleProfile(rt: Runtime, req: Request): Promise<Response
   return json(await profileSummary(rt, session.profileId), 200, session);
 }
 
-/** Wraps a handler for a Next.js route: the process runtime, and a JSON 500 on any failure. */
+/**
+ * Wraps a handler for a Next.js route: the process runtime, a JSON 500 on any failure, and the
+ * maintenance gate (503 `maintenance` while a restore swaps the database).
+ */
 export function route(handler: (rt: Runtime, req: Request) => Promise<Response>): (req: Request) => Promise<Response> {
-  return async (req) => {
-    try {
-      return await handler(await getRuntime(), req);
-    } catch (err) {
-      console.error('[cinematch]', err);
-      return fail(500, 'server_error', 'The server could not answer this request.');
-    }
-  };
+  return (req) =>
+    gated(async () => {
+      try {
+        return await handler(await getRuntime(), req);
+      } catch (err) {
+        console.error('[cinematch]', err);
+        return fail(500, 'server_error', 'The server could not answer this request.');
+      }
+    });
 }
 

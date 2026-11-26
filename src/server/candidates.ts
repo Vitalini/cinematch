@@ -7,6 +7,7 @@ import { AXES, normalisePoint } from '../engine/moods.ts';
 import { SCALE_QUANTILES, scaleFrom, SELF_COS } from '../engine/scale.ts';
 import { MOOD_AXIS_SHARE, targetAxes } from '../engine/score.ts';
 import type { Axes, Candidate, CandidateQuery, CandidateSource, Filters, MoodId } from '../engine/types.ts';
+import { filmEffective, moodEffective } from './overrides.ts';
 
 export type VectorBackend = 'pgvector' | 'memory';
 
@@ -33,13 +34,16 @@ type FilmRow = {
   moods: MoodFit[] | null;
   mood_fits: Record<string, number> | null;
   family_ok: boolean | null;
+  hidden?: boolean;
 };
 
-/** Columns of one candidate. Reads only `film`, `film_embedding` and `film_mood`, never the TMDB display table. */
+/** Columns of one candidate. Reads only `film`, `film_embedding`, `film_mood` and the overrides, never the TMDB display table. */
 const COLUMNS = sql.raw(`f.id, e.embedding::text as v, f.runtime_min, f.year, f.min_age, f.series_qid, f.franchise_qid, f.primary_genre, f.genre_buckets,
   'documentary' = any(f.genre_buckets) as documentary, f.quality_pct, f.pop_pct, f.award_wins, f.critic_scores, m.film_id is not null as has_mood,
   m.tone, m.pace, m.intensity, m.complexity, m.moods, m.mood_fits, m.family_ok`);
-const FROM = sql.raw('film f join film_embedding e on e.film_id = f.id left join film_mood m on m.film_id = f.id');
+const RAW_FROM = sql.raw('film f join film_embedding e on e.film_id = f.id left join film_mood m on m.film_id = f.id');
+/** The same join with the admin edits applied; `f.hidden` marks a hidden film. */
+const FROM = sql`${filmEffective} f join film_embedding e on e.film_id = f.id left join ${moodEffective} m on m.film_id = f.id`;
 /** The engine's tie-break: the QID's numeric part, ascending. */
 const BY_QID = sql.raw('substring(f.id from 2)::bigint');
 
@@ -117,7 +121,8 @@ async function selectRows(db: Db, where: SQL): Promise<Candidate[]> {
 export function createPgSource(db: Db): CandidateSource {
   return {
     async candidates(q: CandidateQuery) {
-      const where = filterSql(q.filters);
+      // Hidden films are never picked; `films(ids)` still resolves them for seeds and marks.
+      const where = sql`${filterSql(q.filters)} and not f.hidden`;
       const nearestOrder = q.vector
         ? sql`round((1 - (e.embedding <=> ${vectorLiteral(q.vector)}::vector))::numeric, 6) desc`
         : sql`round(coalesce(f.quality_pct, -1)::numeric, 6) desc`;
@@ -157,17 +162,41 @@ export function createPgSource(db: Db): CandidateSource {
   };
 }
 
+export interface CatalogOptions {
+  /** Apply the admin edits and report hidden films (the server). Off: the raw tables (the evaluation). */
+  effective?: boolean;
+  /** Leave out titles added by hand in the admin. */
+  excludeAdded?: boolean;
+}
+
 /** Every embedded film as a candidate, and the mood centroids. */
-export async function loadCatalog(db: Db): Promise<{ films: Candidate[]; centroids: Partial<Record<MoodId, Float32Array>> }> {
-  const films = await selectRows(db, sql`true`);
-  const res = await db.execute<{ mood_id: MoodId; v: string }>(sql`select mood_id, embedding::text as v from mood_centroid`);
-  return { films, centroids: Object.fromEntries(res.rows.map((r) => [r.mood_id, parseVector(r.v)])) };
+export async function loadCatalog(
+  db: Db,
+  opts: CatalogOptions = {},
+): Promise<{ films: Candidate[]; centroids: Partial<Record<MoodId, Float32Array>>; hidden: Set<string> }> {
+  const where = opts.excludeAdded ? sql`f.id not in (select title_id from admin_title where kind = 'film')` : sql`true`;
+  const hidden = new Set<string>();
+  const res = opts.effective
+    ? await db.execute<FilmRow>(sql`select ${COLUMNS}, f.hidden from ${FROM} where ${where} order by ${BY_QID}`)
+    : await db.execute<FilmRow>(sql`select ${COLUMNS} from ${RAW_FROM} where ${where} order by ${BY_QID}`);
+  const films = res.rows.map((r) => {
+    if (r.hidden) hidden.add(r.id);
+    return toCandidate(r);
+  });
+  const cs = await db.execute<{ mood_id: MoodId; v: string }>(sql`select mood_id, embedding::text as v from mood_centroid`);
+  return { films, centroids: Object.fromEntries(cs.rows.map((r) => [r.mood_id, parseVector(r.v)])), hidden };
 }
 
 /** Loads every embedded film and the centroids once, then scans them in TypeScript (KTD3 fallback). */
 export async function createMemoryBackedSource(db: Db): Promise<CandidateSource> {
-  const { films, centroids } = await loadCatalog(db);
-  return createMemorySource(films, centroids);
+  const { films, centroids, hidden } = await loadCatalog(db, { effective: true });
+  const source = createMemorySource(films, centroids);
+  if (hidden.size === 0) return source;
+  // Hidden films stay in the scales and in `films(ids)`, as in the pg source; they are never picked.
+  return {
+    ...source,
+    candidates: (q) => source.candidates({ ...q, filters: { ...q.filters, excludeIds: new Set([...q.filters.excludeIds, ...hidden]) } }),
+  };
 }
 
 export async function createCandidateSource(db: Db, backend: VectorBackend = 'pgvector'): Promise<CandidateSource> {

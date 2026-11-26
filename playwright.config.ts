@@ -1,4 +1,5 @@
 import { defineConfig } from '@playwright/test';
+import { ADMIN_TEST_TOKEN } from './e2e/admin-helpers.ts';
 
 /** The e2e server's port; scripts/e2e.sh checks that it is free. Port 3000 is left alone. */
 const port = Number(process.env.PW_PORT ?? 4317);
@@ -18,21 +19,28 @@ export default defineConfig({
     isMobile: true,
     hasTouch: true,
   },
-  webServer: {
-    // A production server on the fixture catalog (data/pglite-e2e) and the build in .next-e2e, both made by scripts/e2e.sh.
-    command: `node_modules/.bin/next start -H 127.0.0.1 -p ${port}`,
-    url: `${baseURL}/api/v1/health`,
+  projects: [
+    { name: 'local', testIgnore: '**/admin-token.spec.ts' },
+    { name: 'token', testMatch: '**/admin-token.spec.ts', use: { baseURL: `http://127.0.0.1:${port + 1}` } },
+  ],
+  webServer: [false, true].map((token) => ({
+    // Both servers share the build, never the database or backup folders.
+    command: `node_modules/.bin/next start -H 127.0.0.1 -p ${port + Number(token)}`,
+    url: `http://127.0.0.1:${port + Number(token)}/api/v1/health`,
     reuseExistingServer: false,
     timeout: 120_000,
-    // Optional keys from the shell are blanked, so the specs always run the no-key app.
     env: {
-      DATABASE_URL: 'pglite:data/pglite-e2e',
+      DATABASE_URL: `pglite:data/pglite-e2e${token ? '-token' : ''}`,
+      BACKUP_DIR: `data/pglite-e2e${token ? '-token' : ''}-backups`,
       NEXT_DIST_DIR: '.next-e2e',
       COOKIE_SECRET: 'e2e-cookie-secret-not-used-anywhere-else',
       NODE_ENV: 'production',
       ANTHROPIC_API_KEY: '',
       LLM_ENABLED: '',
       TMDB_API_TOKEN: '',
+      ADMIN_TOKEN: token ? ADMIN_TEST_TOKEN : '',
+      ADMIN_TEST_JOBS: '1',
+      CINEMATCH_HTTP_FIXTURES: 'e2e/fixtures/admin-http.json',
     },
-  },
+  })),
 });

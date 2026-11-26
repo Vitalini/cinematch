@@ -1,0 +1,1664 @@
+[
+  {
+    "method": "POST",
+    "url": "https://query.wikidata.org/sparql",
+    "bodyHash": "a5502e973cd7723226b39826ab6cb3b02606a883f04380b041fecc8b895d1904",
+    "status": 200,
+    "body": {
+      "results": {
+        "bindings": [
+          {
+            "item": {
+              "type": "literal",
+              "value": "Q900000601"
+            },
+            "class": {
+              "type": "literal",
+              "value": "Q11424"
+            },
+            "classLabel": {
+              "type": "literal",
+              "value": "film"
+            }
+          }
+        ]
+      }
+    }
+  },
+  {
+    "method": "POST",
+    "url": "https://query.wikidata.org/sparql",
+    "bodyHash": "639ad75c7d6b1af1093fa008a11721e185fc013eb6e39581bb68fbaf345ce1f0",
+    "status": 200,
+    "body": {
+      "results": {
+        "bindings": [
+          {
+            "film": {
+              "type": "literal",
+              "value": "Q900000601"
+            },
+            "sl": {
+              "type": "literal",
+              "value": "78"
+            },
+            "title": {
+              "type": "literal",
+              "value": "Die Hard Fixture"
+            },
+            "dur": {
+              "type": "literal",
+              "value": "131"
+            }
+          }
+        ]
+      }
+    }
+  },
+  {
+    "method": "POST",
+    "url": "https://query.wikidata.org/sparql",
+    "bodyHash": "2aee0eddcd32dd3341b41dc6c18681bbac03eebac0bdd45c27d45bc37df7f7cf",
+    "status": 200,
+    "body": {
+      "results": {
+        "bindings": [
+          {
+            "genre": {
+              "type": "literal",
+              "value": "Q130232"
+            },
+            "root": {
+              "type": "literal",
+              "value": "Q130232"
+            }
+          },
+          {
+            "genre": {
+              "type": "literal",
+              "value": "Q102429885"
+            },
+            "root": {
+              "type": "literal",
+              "value": "Q130232"
+            }
+          },
+          {
+            "genre": {
+              "type": "literal",
+              "value": "Q157394"
+            },
+            "root": {
+              "type": "literal",
+              "value": "Q157394"
+            }
+          },
+          {
+            "genre": {
+              "type": "literal",
+              "value": "Q157443"
+            },
+            "root": {
+              "type": "literal",
+              "value": "Q157443"
+            }
+          },
+          {
+            "genre": {
+              "type": "literal",
+              "value": "Q188473"
+            },
+            "root": {
+              "type": "literal",
+              "value": "Q188473"
+            }
+          },
+          {
+            "genre": {
+              "type": "literal",
+              "value": "Q319221"
+            },
+            "root": {
+              "type": "literal",
+              "value": "Q319221"
+            }
+          },
+          {
+            "genre": {
+              "type": "literal",
+              "value": "Q471839"
+            },
+            "root": {
+              "type": "literal",
+              "value": "Q471839"
+            }
+          },
+          {
+            "genre": {
+              "type": "literal",
+              "value": "Q1200678"
+            },
+            "root": {
+              "type": "literal",
+              "value": "Q1200678"
+            }
+          },
+          {
+            "genre": {
+              "type": "literal",
+              "value": "Q1361932"
+            },
+            "root": {
+              "type": "literal",
+              "value": "Q1361932"
+            }
+          },
+          {
+            "genre": {
+              "type": "literal",
+              "value": "Q2484376"
+            },
+            "root": {
+              "type": "literal",
+              "value": "Q2484376"
+            }
+          },
+          {
+            "genre": {
+              "type": "literal",
+              "value": "Q496523"
+            },
+            "root": {
+              "type": "literal",
+              "value": "Q959790"
+            }
+          },
+          {
+            "genre": {
+              "type": "literal",
+              "value": "Q496523"
+            },
+            "root": {
+              "type": "literal",
+              "value": "Q2484376"
+            }
+          }
+        ]
+      }
+    }
+  },
+  {
+    "method": "POST",
+    "url": "https://query.wikidata.org/sparql",
+    "bodyHash": "0c4829ddbb6fedffd337e4ab38dfd90bdbfdc8e545551e5e03e8150cad448e62",
+    "status": 200,
+    "body": {
+      "results": {
+        "bindings": [
+          {
+            "film": {
+              "type": "literal",
+              "value": "Q900000601"
+            },
+            "labelMul": {
+              "type": "literal",
+              "value": "Die Hard Fixture"
+            },
+            "description": {
+              "type": "literal",
+              "value": "1988 film directed by John McTiernan"
+            },
+            "firstDate": {
+              "type": "literal",
+              "value": "1988-01-01T00:00:00Z"
+            },
+            "revid": {
+              "type": "literal",
+              "value": "2566799683"
+            },
+            "imdbId": {
+              "type": "literal",
+              "value": "tt0095016"
+            },
+            "tmdbId": {
+              "type": "literal",
+              "value": "562"
+            },
+            "mpa": {
+              "type": "literal",
+              "value": "R"
+            }
+          }
+        ]
+      }
+    }
+  },
+  {
+    "method": "POST",
+    "url": "https://query.wikidata.org/sparql",
+    "bodyHash": "42bc6ebba7ddadc95af63d567dd1b2a43cf12a278d1958e2e750dd0740984800",
+    "status": 200,
+    "body": {
+      "results": {
+        "bindings": [
+          {
+            "film": {
+              "type": "literal",
+              "value": "Q900000601"
+            },
+            "value": {
+              "type": "literal",
+              "value": "Q188473"
+            },
+            "kind": {
+              "type": "literal",
+              "value": "genre"
+            }
+          },
+          {
+            "film": {
+              "type": "literal",
+              "value": "Q900000601"
+            },
+            "value": {
+              "type": "literal",
+              "value": "Q496523"
+            },
+            "kind": {
+              "type": "literal",
+              "value": "genre"
+            }
+          },
+          {
+            "film": {
+              "type": "literal",
+              "value": "Q900000601"
+            },
+            "value": {
+              "type": "literal",
+              "value": "Q3990883"
+            },
+            "kind": {
+              "type": "literal",
+              "value": "genre"
+            }
+          },
+          {
+            "film": {
+              "type": "literal",
+              "value": "Q900000601"
+            },
+            "value": {
+              "type": "literal",
+              "value": "Q28026639"
+            },
+            "kind": {
+              "type": "literal",
+              "value": "genre"
+            }
+          },
+          {
+            "film": {
+              "type": "literal",
+              "value": "Q900000601"
+            },
+            "value": {
+              "type": "literal",
+              "value": "Q270639"
+            },
+            "kind": {
+              "type": "literal",
+              "value": "director"
+            }
+          },
+          {
+            "film": {
+              "type": "literal",
+              "value": "Q900000601"
+            },
+            "value": {
+              "type": "literal",
+              "value": "Q442310"
+            },
+            "kind": {
+              "type": "literal",
+              "value": "cast"
+            }
+          },
+          {
+            "film": {
+              "type": "literal",
+              "value": "Q900000601"
+            },
+            "value": {
+              "type": "literal",
+              "value": "Q2680"
+            },
+            "kind": {
+              "type": "literal",
+              "value": "cast"
+            }
+          },
+          {
+            "film": {
+              "type": "literal",
+              "value": "Q900000601"
+            },
+            "value": {
+              "type": "literal",
+              "value": "Q1207488"
+            },
+            "kind": {
+              "type": "literal",
+              "value": "cast"
+            }
+          },
+          {
+            "film": {
+              "type": "literal",
+              "value": "Q900000601"
+            },
+            "value": {
+              "type": "literal",
+              "value": "Q537252"
+            },
+            "kind": {
+              "type": "literal",
+              "value": "cast"
+            }
+          },
+          {
+            "film": {
+              "type": "literal",
+              "value": "Q900000601"
+            },
+            "value": {
+              "type": "literal",
+              "value": "Q443317"
+            },
+            "kind": {
+              "type": "literal",
+              "value": "cast"
+            }
+          },
+          {
+            "film": {
+              "type": "literal",
+              "value": "Q900000601"
+            },
+            "value": {
+              "type": "literal",
+              "value": "Q71412"
+            },
+            "kind": {
+              "type": "literal",
+              "value": "cast"
+            }
+          },
+          {
+            "film": {
+              "type": "literal",
+              "value": "Q900000601"
+            },
+            "value": {
+              "type": "literal",
+              "value": "Q2691738"
+            },
+            "kind": {
+              "type": "literal",
+              "value": "cast"
+            }
+          },
+          {
+            "film": {
+              "type": "literal",
+              "value": "Q900000601"
+            },
+            "value": {
+              "type": "literal",
+              "value": "Q1095435"
+            },
+            "kind": {
+              "type": "literal",
+              "value": "cast"
+            }
+          },
+          {
+            "film": {
+              "type": "literal",
+              "value": "Q900000601"
+            },
+            "value": {
+              "type": "literal",
+              "value": "Q1517888"
+            },
+            "kind": {
+              "type": "literal",
+              "value": "cast"
+            }
+          },
+          {
+            "film": {
+              "type": "literal",
+              "value": "Q900000601"
+            },
+            "value": {
+              "type": "literal",
+              "value": "Q16442094"
+            },
+            "kind": {
+              "type": "literal",
+              "value": "cast"
+            }
+          },
+          {
+            "film": {
+              "type": "literal",
+              "value": "Q900000601"
+            },
+            "value": {
+              "type": "literal",
+              "value": "Q1400297"
+            },
+            "kind": {
+              "type": "literal",
+              "value": "cast"
+            }
+          },
+          {
+            "film": {
+              "type": "literal",
+              "value": "Q900000601"
+            },
+            "value": {
+              "type": "literal",
+              "value": "Q106481"
+            },
+            "kind": {
+              "type": "literal",
+              "value": "cast"
+            }
+          },
+          {
+            "film": {
+              "type": "literal",
+              "value": "Q900000601"
+            },
+            "value": {
+              "type": "literal",
+              "value": "Q573755"
+            },
+            "kind": {
+              "type": "literal",
+              "value": "cast"
+            }
+          },
+          {
+            "film": {
+              "type": "literal",
+              "value": "Q900000601"
+            },
+            "value": {
+              "type": "literal",
+              "value": "Q528752"
+            },
+            "kind": {
+              "type": "literal",
+              "value": "cast"
+            }
+          },
+          {
+            "film": {
+              "type": "literal",
+              "value": "Q900000601"
+            },
+            "value": {
+              "type": "literal",
+              "value": "Q6680656"
+            },
+            "kind": {
+              "type": "literal",
+              "value": "cast"
+            }
+          },
+          {
+            "film": {
+              "type": "literal",
+              "value": "Q900000601"
+            },
+            "value": {
+              "type": "literal",
+              "value": "Q470153"
+            },
+            "kind": {
+              "type": "literal",
+              "value": "cast"
+            }
+          },
+          {
+            "film": {
+              "type": "literal",
+              "value": "Q900000601"
+            },
+            "value": {
+              "type": "literal",
+              "value": "Q234997"
+            },
+            "kind": {
+              "type": "literal",
+              "value": "cast"
+            }
+          },
+          {
+            "film": {
+              "type": "literal",
+              "value": "Q900000601"
+            },
+            "value": {
+              "type": "literal",
+              "value": "Q435124"
+            },
+            "kind": {
+              "type": "literal",
+              "value": "cast"
+            }
+          },
+          {
+            "film": {
+              "type": "literal",
+              "value": "Q900000601"
+            },
+            "value": {
+              "type": "literal",
+              "value": "Q7346860"
+            },
+            "kind": {
+              "type": "literal",
+              "value": "cast"
+            }
+          },
+          {
+            "film": {
+              "type": "literal",
+              "value": "Q900000601"
+            },
+            "value": {
+              "type": "literal",
+              "value": "Q3033995"
+            },
+            "kind": {
+              "type": "literal",
+              "value": "cast"
+            }
+          },
+          {
+            "film": {
+              "type": "literal",
+              "value": "Q900000601"
+            },
+            "value": {
+              "type": "literal",
+              "value": "Q86210"
+            },
+            "kind": {
+              "type": "literal",
+              "value": "cast"
+            }
+          },
+          {
+            "film": {
+              "type": "literal",
+              "value": "Q900000601"
+            },
+            "value": {
+              "type": "literal",
+              "value": "Q511436"
+            },
+            "kind": {
+              "type": "literal",
+              "value": "cast"
+            }
+          },
+          {
+            "film": {
+              "type": "literal",
+              "value": "Q900000601"
+            },
+            "value": {
+              "type": "literal",
+              "value": "Q452552"
+            },
+            "kind": {
+              "type": "literal",
+              "value": "cast"
+            }
+          },
+          {
+            "film": {
+              "type": "literal",
+              "value": "Q900000601"
+            },
+            "value": {
+              "type": "literal",
+              "value": "Q495487"
+            },
+            "kind": {
+              "type": "literal",
+              "value": "cast"
+            }
+          },
+          {
+            "film": {
+              "type": "literal",
+              "value": "Q900000601"
+            },
+            "value": {
+              "type": "literal",
+              "value": "Q1189182"
+            },
+            "kind": {
+              "type": "literal",
+              "value": "cast"
+            }
+          },
+          {
+            "film": {
+              "type": "literal",
+              "value": "Q900000601"
+            },
+            "value": {
+              "type": "literal",
+              "value": "Q7301680"
+            },
+            "kind": {
+              "type": "literal",
+              "value": "cast"
+            }
+          },
+          {
+            "film": {
+              "type": "literal",
+              "value": "Q900000601"
+            },
+            "value": {
+              "type": "literal",
+              "value": "Q976729"
+            },
+            "kind": {
+              "type": "literal",
+              "value": "cast"
+            }
+          },
+          {
+            "film": {
+              "type": "literal",
+              "value": "Q900000601"
+            },
+            "value": {
+              "type": "literal",
+              "value": "Q2716420"
+            },
+            "kind": {
+              "type": "literal",
+              "value": "series"
+            }
+          }
+        ]
+      }
+    }
+  },
+  {
+    "method": "POST",
+    "url": "https://query.wikidata.org/sparql",
+    "bodyHash": "70a3495d56da8a931aa38a534a6fbc00e679d5f62c495030f5a06efc25aafcd3",
+    "status": 200,
+    "body": {
+      "results": {
+        "bindings": [
+          {
+            "film": {
+              "type": "literal",
+              "value": "Q900000601"
+            },
+            "kind": {
+              "type": "literal",
+              "value": "noms"
+            },
+            "n": {
+              "type": "literal",
+              "value": "4"
+            }
+          },
+          {
+            "film": {
+              "type": "literal",
+              "value": "Q900000601"
+            },
+            "kind": {
+              "type": "literal",
+              "value": "wins"
+            },
+            "n": {
+              "type": "literal",
+              "value": "1"
+            }
+          }
+        ]
+      }
+    }
+  },
+  {
+    "method": "POST",
+    "url": "https://query.wikidata.org/sparql",
+    "bodyHash": "0a6c548e6718a1f99241a85403ffc2d2c57d89c374b1b0f4352f4045316ab5f1",
+    "status": 200,
+    "body": {
+      "results": {
+        "bindings": [
+          {
+            "film": {
+              "type": "literal",
+              "value": "Q900000601"
+            },
+            "by": {
+              "type": "literal",
+              "value": "Q150248"
+            },
+            "score": {
+              "type": "literal",
+              "value": "72/100"
+            },
+            "when": {
+              "type": "literal",
+              "value": "2025-06-16T00:00:00Z"
+            }
+          },
+          {
+            "film": {
+              "type": "literal",
+              "value": "Q900000601"
+            },
+            "by": {
+              "type": "literal",
+              "value": "Q105584"
+            },
+            "score": {
+              "type": "literal",
+              "value": "94%"
+            },
+            "when": {
+              "type": "literal",
+              "value": "2022-11-29T00:00:00Z"
+            }
+          },
+          {
+            "film": {
+              "type": "literal",
+              "value": "Q900000601"
+            },
+            "by": {
+              "type": "literal",
+              "value": "Q105584"
+            },
+            "score": {
+              "type": "literal",
+              "value": "8.6/10"
+            },
+            "when": {
+              "type": "literal",
+              "value": "2021-10-05T00:00:00Z"
+            }
+          }
+        ]
+      }
+    }
+  },
+  {
+    "method": "POST",
+    "url": "https://query.wikidata.org/sparql",
+    "bodyHash": "f3018a82fba8343875be0345985e1187a78396ba97ecc3c386aa5a06cd794f60",
+    "status": 200,
+    "body": {
+      "results": {
+        "bindings": [
+          {
+            "item": {
+              "type": "literal",
+              "value": "Q71412"
+            },
+            "labelEn": {
+              "type": "literal",
+              "value": "Norbert Grupe"
+            },
+            "labelMul": {
+              "type": "literal",
+              "value": "Norbert Grupe"
+            }
+          },
+          {
+            "item": {
+              "type": "literal",
+              "value": "Q2680"
+            },
+            "labelMul": {
+              "type": "literal",
+              "value": "Bruce Willis"
+            }
+          },
+          {
+            "item": {
+              "type": "literal",
+              "value": "Q86210"
+            },
+            "labelEn": {
+              "type": "literal",
+              "value": "Andreas Wisniewski"
+            },
+            "labelMul": {
+              "type": "literal",
+              "value": "Andreas Wisniewski"
+            }
+          },
+          {
+            "item": {
+              "type": "literal",
+              "value": "Q106481"
+            },
+            "labelEn": {
+              "type": "literal",
+              "value": "Alan Rickman"
+            },
+            "labelMul": {
+              "type": "literal",
+              "value": "Alan Rickman"
+            }
+          },
+          {
+            "item": {
+              "type": "literal",
+              "value": "Q234997"
+            },
+            "labelEn": {
+              "type": "literal",
+              "value": "Bonnie Bedelia"
+            },
+            "labelMul": {
+              "type": "literal",
+              "value": "Bonnie Bedelia"
+            }
+          },
+          {
+            "item": {
+              "type": "literal",
+              "value": "Q270639"
+            },
+            "labelMul": {
+              "type": "literal",
+              "value": "John McTiernan"
+            }
+          },
+          {
+            "item": {
+              "type": "literal",
+              "value": "Q442310"
+            },
+            "labelEn": {
+              "type": "literal",
+              "value": "Mary Ellen Trainor"
+            },
+            "labelMul": {
+              "type": "literal",
+              "value": "Mary Ellen Trainor"
+            }
+          },
+          {
+            "item": {
+              "type": "literal",
+              "value": "Q443317"
+            },
+            "labelEn": {
+              "type": "literal",
+              "value": "Robert Davi"
+            },
+            "labelMul": {
+              "type": "literal",
+              "value": "Robert Davi"
+            }
+          },
+          {
+            "item": {
+              "type": "literal",
+              "value": "Q435124"
+            },
+            "labelEn": {
+              "type": "literal",
+              "value": "Alexander Godunov"
+            }
+          }
+        ]
+      }
+    }
+  },
+  {
+    "method": "POST",
+    "url": "https://query.wikidata.org/sparql",
+    "bodyHash": "37aec4ebb6213e6946a1ad430d43cc0fa834b113932b548669047e0df8ec2938",
+    "status": 200,
+    "body": {
+      "results": {
+        "bindings": [
+          {
+            "item": {
+              "type": "literal",
+              "value": "Q71412"
+            },
+            "labelEn": {
+              "type": "literal",
+              "value": "Norbert Grupe"
+            },
+            "labelMul": {
+              "type": "literal",
+              "value": "Norbert Grupe"
+            }
+          },
+          {
+            "item": {
+              "type": "literal",
+              "value": "Q2680"
+            },
+            "labelMul": {
+              "type": "literal",
+              "value": "Bruce Willis"
+            }
+          },
+          {
+            "item": {
+              "type": "literal",
+              "value": "Q86210"
+            },
+            "labelEn": {
+              "type": "literal",
+              "value": "Andreas Wisniewski"
+            },
+            "labelMul": {
+              "type": "literal",
+              "value": "Andreas Wisniewski"
+            }
+          },
+          {
+            "item": {
+              "type": "literal",
+              "value": "Q106481"
+            },
+            "labelEn": {
+              "type": "literal",
+              "value": "Alan Rickman"
+            },
+            "labelMul": {
+              "type": "literal",
+              "value": "Alan Rickman"
+            }
+          },
+          {
+            "item": {
+              "type": "literal",
+              "value": "Q234997"
+            },
+            "labelEn": {
+              "type": "literal",
+              "value": "Bonnie Bedelia"
+            },
+            "labelMul": {
+              "type": "literal",
+              "value": "Bonnie Bedelia"
+            }
+          },
+          {
+            "item": {
+              "type": "literal",
+              "value": "Q442310"
+            },
+            "labelEn": {
+              "type": "literal",
+              "value": "Mary Ellen Trainor"
+            },
+            "labelMul": {
+              "type": "literal",
+              "value": "Mary Ellen Trainor"
+            }
+          },
+          {
+            "item": {
+              "type": "literal",
+              "value": "Q443317"
+            },
+            "labelEn": {
+              "type": "literal",
+              "value": "Robert Davi"
+            },
+            "labelMul": {
+              "type": "literal",
+              "value": "Robert Davi"
+            }
+          },
+          {
+            "item": {
+              "type": "literal",
+              "value": "Q435124"
+            },
+            "labelEn": {
+              "type": "literal",
+              "value": "Alexander Godunov"
+            }
+          }
+        ]
+      }
+    }
+  },
+  {
+    "method": "POST",
+    "url": "https://query.wikidata.org/sparql",
+    "bodyHash": "dc4a500144f5263645e02d423d41b8c7bdc3f7504c625c72cc6ad40a9d8ad8b3",
+    "status": 200,
+    "body": {
+      "results": {
+        "bindings": [
+          {
+            "item": {
+              "type": "literal",
+              "value": "Q188473"
+            },
+            "labelEn": {
+              "type": "literal",
+              "value": "action film"
+            }
+          },
+          {
+            "item": {
+              "type": "literal",
+              "value": "Q496523"
+            },
+            "labelEn": {
+              "type": "literal",
+              "value": "heist film"
+            }
+          },
+          {
+            "item": {
+              "type": "literal",
+              "value": "Q3990883"
+            },
+            "labelEn": {
+              "type": "literal",
+              "value": "action thriller"
+            }
+          },
+          {
+            "item": {
+              "type": "literal",
+              "value": "Q28026639"
+            },
+            "labelEn": {
+              "type": "literal",
+              "value": "Christmas film"
+            }
+          }
+        ]
+      }
+    }
+  },
+  {
+    "method": "POST",
+    "url": "https://query.wikidata.org/sparql",
+    "bodyHash": "ac235bd929c67a2b95f738dcedc5ebd425740034f53a9ea70c4fc842b629d56d",
+    "status": 200,
+    "body": {
+      "results": {
+        "bindings": [
+          {
+            "item": {
+              "type": "literal",
+              "value": "Q900000602"
+            },
+            "class": {
+              "type": "literal",
+              "value": "Q5398426"
+            },
+            "classLabel": {
+              "type": "literal",
+              "value": "television series"
+            }
+          }
+        ]
+      }
+    }
+  },
+  {
+    "method": "POST",
+    "url": "https://query.wikidata.org/sparql",
+    "bodyHash": "79961a7b8aa12aef697088a2e3c3f9ac91b270d868b1f1537f68d6d27cd63b82",
+    "status": 200,
+    "body": {
+      "results": {
+        "bindings": [
+          {
+            "film": {
+              "type": "literal",
+              "value": "Q900000602"
+            },
+            "sl": {
+              "type": "literal",
+              "value": "95"
+            },
+            "title": {
+              "type": "literal",
+              "value": "Breaking Bad Fixture"
+            }
+          }
+        ]
+      }
+    }
+  },
+  {
+    "method": "POST",
+    "url": "https://query.wikidata.org/sparql",
+    "bodyHash": "e7cff745d540540791d05d38f1c8cc2d480231af4c17ecf92cf71b8930dda745",
+    "status": 200,
+    "body": {
+      "results": {
+        "bindings": [
+          {
+            "s": {
+              "type": "literal",
+              "value": "Q900000602"
+            },
+            "labelEn": {
+              "type": "literal",
+              "value": "Breaking Bad Fixture"
+            },
+            "start": {
+              "type": "literal",
+              "value": "2008-01-20T00:00:00Z"
+            },
+            "end": {
+              "type": "literal",
+              "value": "2013-09-29T00:00:00Z"
+            },
+            "seasons": {
+              "type": "literal",
+              "value": "5"
+            },
+            "episodes": {
+              "type": "literal",
+              "value": "62"
+            },
+            "runtimes": {
+              "type": "literal",
+              "value": "47"
+            },
+            "classes": {
+              "type": "literal",
+              "value": "Q5398426"
+            },
+            "imdbId": {
+              "type": "literal",
+              "value": "tt0903747"
+            },
+            "revid": {
+              "type": "literal",
+              "value": "100"
+            }
+          }
+        ]
+      }
+    }
+  },
+  {
+    "method": "POST",
+    "url": "https://query.wikidata.org/sparql",
+    "bodyHash": "6bde5ac287efe1b1dff4897ed6ee82c752d40d4a1f9d14d5bcad34ece3bc1563",
+    "status": 200,
+    "body": {
+      "results": {
+        "bindings": [
+          {
+            "s": {
+              "type": "literal",
+              "value": "Q900000602"
+            },
+            "kind": {
+              "type": "literal",
+              "value": "genre"
+            },
+            "value": {
+              "type": "literal",
+              "value": "Q1366112"
+            }
+          },
+          {
+            "s": {
+              "type": "literal",
+              "value": "Q900000602"
+            },
+            "kind": {
+              "type": "literal",
+              "value": "cast"
+            },
+            "value": {
+              "type": "literal",
+              "value": "Q23547"
+            },
+            "ord": {
+              "type": "literal",
+              "value": "1"
+            }
+          }
+        ]
+      }
+    }
+  },
+  {
+    "method": "POST",
+    "url": "https://query.wikidata.org/sparql",
+    "bodyHash": "53d6e9d60f963043dbfb78c7b611ff0a8b6e3e540c42bcc7271d73ee70097149",
+    "status": 200,
+    "body": {
+      "results": {
+        "bindings": [
+          {
+            "genre": {
+              "type": "literal",
+              "value": "Q130232"
+            },
+            "root": {
+              "type": "literal",
+              "value": "Q130232"
+            }
+          },
+          {
+            "genre": {
+              "type": "literal",
+              "value": "Q102429885"
+            },
+            "root": {
+              "type": "literal",
+              "value": "Q130232"
+            }
+          },
+          {
+            "genre": {
+              "type": "literal",
+              "value": "Q157394"
+            },
+            "root": {
+              "type": "literal",
+              "value": "Q157394"
+            }
+          },
+          {
+            "genre": {
+              "type": "literal",
+              "value": "Q157443"
+            },
+            "root": {
+              "type": "literal",
+              "value": "Q157443"
+            }
+          },
+          {
+            "genre": {
+              "type": "literal",
+              "value": "Q188473"
+            },
+            "root": {
+              "type": "literal",
+              "value": "Q188473"
+            }
+          },
+          {
+            "genre": {
+              "type": "literal",
+              "value": "Q319221"
+            },
+            "root": {
+              "type": "literal",
+              "value": "Q319221"
+            }
+          },
+          {
+            "genre": {
+              "type": "literal",
+              "value": "Q471839"
+            },
+            "root": {
+              "type": "literal",
+              "value": "Q471839"
+            }
+          },
+          {
+            "genre": {
+              "type": "literal",
+              "value": "Q1200678"
+            },
+            "root": {
+              "type": "literal",
+              "value": "Q1200678"
+            }
+          },
+          {
+            "genre": {
+              "type": "literal",
+              "value": "Q1361932"
+            },
+            "root": {
+              "type": "literal",
+              "value": "Q1361932"
+            }
+          },
+          {
+            "genre": {
+              "type": "literal",
+              "value": "Q2484376"
+            },
+            "root": {
+              "type": "literal",
+              "value": "Q2484376"
+            }
+          },
+          {
+            "genre": {
+              "type": "literal",
+              "value": "Q496523"
+            },
+            "root": {
+              "type": "literal",
+              "value": "Q959790"
+            }
+          },
+          {
+            "genre": {
+              "type": "literal",
+              "value": "Q496523"
+            },
+            "root": {
+              "type": "literal",
+              "value": "Q2484376"
+            }
+          }
+        ]
+      }
+    }
+  },
+  {
+    "method": "POST",
+    "url": "https://query.wikidata.org/sparql",
+    "bodyHash": "9ef3fb6d96c5a1cc5453d7d31156d00fa278e0021b942f3f6c669914c55d10e8",
+    "status": 200,
+    "body": {
+      "results": {
+        "bindings": [
+          {
+            "genre": {
+              "type": "literal",
+              "value": "Q130232"
+            },
+            "root": {
+              "type": "literal",
+              "value": "Q130232"
+            }
+          },
+          {
+            "genre": {
+              "type": "literal",
+              "value": "Q102429885"
+            },
+            "root": {
+              "type": "literal",
+              "value": "Q130232"
+            }
+          },
+          {
+            "genre": {
+              "type": "literal",
+              "value": "Q157394"
+            },
+            "root": {
+              "type": "literal",
+              "value": "Q157394"
+            }
+          },
+          {
+            "genre": {
+              "type": "literal",
+              "value": "Q157443"
+            },
+            "root": {
+              "type": "literal",
+              "value": "Q157443"
+            }
+          },
+          {
+            "genre": {
+              "type": "literal",
+              "value": "Q188473"
+            },
+            "root": {
+              "type": "literal",
+              "value": "Q188473"
+            }
+          },
+          {
+            "genre": {
+              "type": "literal",
+              "value": "Q319221"
+            },
+            "root": {
+              "type": "literal",
+              "value": "Q319221"
+            }
+          },
+          {
+            "genre": {
+              "type": "literal",
+              "value": "Q471839"
+            },
+            "root": {
+              "type": "literal",
+              "value": "Q471839"
+            }
+          },
+          {
+            "genre": {
+              "type": "literal",
+              "value": "Q1200678"
+            },
+            "root": {
+              "type": "literal",
+              "value": "Q1200678"
+            }
+          },
+          {
+            "genre": {
+              "type": "literal",
+              "value": "Q1361932"
+            },
+            "root": {
+              "type": "literal",
+              "value": "Q1361932"
+            }
+          },
+          {
+            "genre": {
+              "type": "literal",
+              "value": "Q2484376"
+            },
+            "root": {
+              "type": "literal",
+              "value": "Q2484376"
+            }
+          },
+          {
+            "genre": {
+              "type": "literal",
+              "value": "Q496523"
+            },
+            "root": {
+              "type": "literal",
+              "value": "Q959790"
+            }
+          },
+          {
+            "genre": {
+              "type": "literal",
+              "value": "Q496523"
+            },
+            "root": {
+              "type": "literal",
+              "value": "Q2484376"
+            }
+          }
+        ]
+      }
+    }
+  },
+  {
+    "method": "POST",
+    "url": "https://query.wikidata.org/sparql",
+    "bodyHash": "5de58c0b6d5b817abe9f9ca5e9315910977d94484fd302928a305ace323b58e4",
+    "status": 200,
+    "body": {
+      "results": {
+        "bindings": [
+          {
+            "item": {
+              "type": "literal",
+              "value": "Q23547"
+            },
+            "labelEn": {
+              "type": "literal",
+              "value": "Bryan Cranston"
+            }
+          }
+        ]
+      }
+    }
+  },
+  {
+    "method": "POST",
+    "url": "https://query.wikidata.org/sparql",
+    "bodyHash": "38f30880df529b6917eff5ef454dc6b0355c527639ecf12fc6b4cf1e1c4fb266",
+    "status": 200,
+    "body": {
+      "results": {
+        "bindings": [
+          {
+            "item": {
+              "type": "literal",
+              "value": "Q1366112"
+            },
+            "labelEn": {
+              "type": "literal",
+              "value": "drama television series"
+            }
+          }
+        ]
+      }
+    }
+  },
+  {
+    "method": "GET",
+    "url": "https://www.wikidata.org/w/api.php?action=wbsearchentities&format=json&language=en&uselang=en&type=item&limit=10&search=Die+Hard+Fixture",
+    "status": 200,
+    "body": {
+      "search": [
+        {
+          "id": "Q900000601",
+          "label": "Die Hard Fixture",
+          "description": "1988 film directed by John McTiernan"
+        },
+        {
+          "id": "Q1191442",
+          "label": "Die Hard Fixture 2",
+          "description": "1990 film"
+        }
+      ]
+    }
+  },
+  {
+    "method": "GET",
+    "url": "https://www.wikidata.org/w/api.php?action=wbsearchentities&format=json&language=en&uselang=en&type=item&limit=5&search=Q900000601",
+    "status": 200,
+    "body": {
+      "search": [
+        {
+          "id": "Q900000601",
+          "label": "Die Hard Fixture",
+          "description": "1988 film directed by John McTiernan"
+        }
+      ]
+    }
+  },
+  {
+    "method": "GET",
+    "url": "https://www.wikidata.org/w/api.php?action=wbsearchentities&format=json&language=en&uselang=en&type=item&limit=5&search=Q900000602",
+    "status": 200,
+    "body": {
+      "search": [
+        {
+          "id": "Q900000602",
+          "label": "Breaking Bad Fixture",
+          "description": "American television series"
+        }
+      ]
+    }
+  },
+  {
+    "method": "GET",
+    "url": "https://en.wikipedia.org/w/api.php?action=query&prop=extracts%7Cinfo&exintro=1&explaintext=1&exlimit=20&redirects=1&maxlag=5&format=json&formatversion=2&titles=Die+Hard+Fixture",
+    "status": 200,
+    "body": {
+      "query": {
+        "pages": [
+          {
+            "title": "Die Hard Fixture",
+            "extract": "Die Hard Fixture is a 1988 American action film directed by John McTiernan. It follows a New York detective who takes on armed men in a Los Angeles tower on Christmas Eve. It follows a New York detective who takes on armed men in a Los Angeles tower on Christmas Eve. It follows a New York detective who takes on armed men in a Los Angeles tower on Christmas Eve. It follows a New York detective who takes on armed men in a Los Angeles tower on Christmas Eve. ",
+            "lastrevid": 1
+          }
+        ]
+      }
+    }
+  },
+  {
+    "method": "GET",
+    "url": "https://en.wikipedia.org/w/api.php?action=query&prop=extracts%7Cinfo&explaintext=1&exsectionformat=wiki&redirects=1&maxlag=5&format=json&formatversion=2&titles=Die+Hard+Fixture",
+    "status": 200,
+    "body": {
+      "query": {
+        "pages": [
+          {
+            "title": "Die Hard Fixture",
+            "extract": "Die Hard Fixture is a 1988 American action film directed by John McTiernan. It follows a New York detective who takes on armed men in a Los Angeles tower on Christmas Eve. It follows a New York detective who takes on armed men in a Los Angeles tower on Christmas Eve. It follows a New York detective who takes on armed men in a Los Angeles tower on Christmas Eve. It follows a New York detective who takes on armed men in a Los Angeles tower on Christmas Eve. \n\n== Plot ==\nJohn McClane arrives at the Nakatomi Plaza to meet his estranged wife and is caught in a heist. John McClane arrives at the Nakatomi Plaza to meet his estranged wife and is caught in a heist. John McClane arrives at the Nakatomi Plaza to meet his estranged wife and is caught in a heist. John McClane arrives at the Nakatomi Plaza to meet his estranged wife and is caught in a heist. John McClane arrives at the Nakatomi Plaza to meet his estranged wife and is caught in a heist. John McClane arrives at the Nakatomi Plaza to meet his estranged wife and is caught in a heist. ",
+            "lastrevid": 1
+          }
+        ]
+      }
+    }
+  },
+  {
+    "method": "GET",
+    "url": "https://en.wikipedia.org/w/api.php?action=query&format=json&formatversion=2&prop=pageprops&ppprop=wikibase_item&redirects=1&titles=Breaking+Bad+Fixture",
+    "status": 200,
+    "body": {
+      "query": {
+        "pages": [
+          {
+            "title": "Breaking Bad Fixture",
+            "pageprops": {
+              "wikibase_item": "Q900000602"
+            }
+          }
+        ]
+      }
+    }
+  }
+]

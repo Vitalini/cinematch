@@ -14,6 +14,8 @@ export type Db = PgliteDatabase<typeof schema>;
 export interface DbHandle {
   db: Db;
   close(): Promise<void>;
+  /** The PGlite folder, or null for `memory:` and Postgres. */
+  dataDir: string | null;
 }
 
 /**
@@ -32,7 +34,7 @@ export async function openDb(url: string = process.env.DATABASE_URL || DEFAULT_D
     const pool = new pg.Pool({ connectionString: url });
     const db = drizzle(pool, { schema });
     await migrate(db, { migrationsFolder: MIGRATIONS });
-    return { db: db as unknown as Db, close: () => pool.end() };
+    return { db: db as unknown as Db, close: () => pool.end(), dataDir: null };
   }
 
   let dataDir: string | undefined;
@@ -48,8 +50,13 @@ export async function openDb(url: string = process.env.DATABASE_URL || DEFAULT_D
   ]);
   const client = new PGlite({ dataDir, extensions: { vector, pg_trgm } });
   const db = drizzle(client, { schema });
-  await migrate(db, { migrationsFolder: MIGRATIONS });
-  return { db, close: () => client.close() };
+  try {
+    await migrate(db, { migrationsFolder: MIGRATIONS });
+  } catch (err) {
+    await client.close().catch(() => {});
+    throw err;
+  }
+  return { db, close: () => client.close(), dataDir: dataDir ?? null };
 }
 
 /** Parses `--dir <path>` into a pglite URL, else falls back to DATABASE_URL. */

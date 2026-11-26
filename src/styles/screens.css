@@ -1,6 +1,12 @@
 /* Screens: Tonight extras, onboarding, Similar, the lists and About. */
 
-/* Tonight: the taste line and the first-visit banner. */
+/* Tonight: the taste line and the first-visit banner. The head script picks one before the first
+   paint through data-visitor on <html>; with no script both stay hidden. */
+:root:not([data-visitor='new']) .first-run,
+:root:not([data-visitor='tuned']) .taste {
+  display: none;
+}
+
 .taste-note {
   display: flex;
   flex-wrap: wrap;

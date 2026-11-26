@@ -50,8 +50,11 @@ export function deriveSignals(films: readonly SignalInput[]): Signals[] {
 
 const parseVector = (v: string) => JSON.parse(v) as number[];
 
-/** Writes `film_mood.mood_fits` from the stored vectors and the mood centroids. */
-async function deriveMoodFits(db: Db): Promise<void> {
+/**
+ * Writes `film_mood.mood_fits` from the stored vectors and the mood centroids. With `ids`, the
+ * percentiles are still taken over the catalog and only those films are written.
+ */
+export async function deriveMoodFits(db: Db, ids?: readonly string[]): Promise<void> {
   const centroids = Object.fromEntries(
     (await db.execute<{ mood_id: MoodId; v: string }>(sql`select mood_id, embedding::text as v from ${moodCentroid}`)).rows.map((r) => [r.mood_id, parseVector(r.v)]),
   );
@@ -65,13 +68,37 @@ async function deriveMoodFits(db: Db): Promise<void> {
     rows.map((r) => ({ vector: parseVector(r.v), buckets: r.buckets })),
     centroids,
   );
-  for (let i = 0; i < rows.length; i += 2000) {
-    const part = JSON.stringify(rows.slice(i, i + 2000).map((r, j) => ({ id: r.id, fits: fits[i + j] })));
+  const only = ids && new Set(ids);
+  const out = rows.map((r, i) => ({ id: r.id, fits: fits[i] })).filter((r) => !only || only.has(r.id));
+  for (let i = 0; i < out.length; i += 2000) {
+    const part = JSON.stringify(out.slice(i, i + 2000));
     await db.execute(sql`
       update ${filmMood} m set mood_fits = v."fits"
       from jsonb_to_recordset(${part}::jsonb) as v("id" text, "fits" jsonb)
       where m.film_id = v."id"`);
   }
+}
+
+const signalColumns = { id: film.id, sitelinks: film.sitelinks, awardWins: film.awardWins, awardNoms: film.awardNoms, criticScores: film.criticScores };
+
+async function writeSignals(db: Db, signals: readonly Signals[]): Promise<void> {
+  for (let i = 0; i < signals.length; i += 2000) {
+    const part = JSON.stringify(signals.slice(i, i + 2000));
+    await db.execute(sql`
+      update ${film} f set quality = v."quality", quality_pct = v."qualityPct", pop_pct = v."popPct"
+      from jsonb_to_recordset(${part}::jsonb) as v("id" text, "quality" real, "qualityPct" real, "popPct" real)
+      where f.id = v."id"`);
+  }
+}
+
+/**
+ * Places new films against the stored catalog: signals over the catalog and mood fits from the
+ * stored centroids, written for `ids` only, so no other film's percentiles or fits move.
+ */
+export async function placeSignals(db: Db, ids: readonly string[]): Promise<void> {
+  const only = new Set(ids);
+  await writeSignals(db, deriveSignals(await db.select(signalColumns).from(film)).filter((s) => only.has(s.id)));
+  await deriveMoodFits(db, ids);
 }
 
 /** The `derive` setup step: quality and popularity signals, one centroid per mood, then continuous mood fits. */
@@ -80,21 +107,13 @@ export async function derive(db: Db, opts: { log?: (l: string) => void } = {}): 
   const started = Date.now();
   await writeStep(db, STEP, 'running');
 
-  const signals = deriveSignals(
-    await db
-      .select({ id: film.id, sitelinks: film.sitelinks, awardWins: film.awardWins, awardNoms: film.awardNoms, criticScores: film.criticScores })
-      .from(film),
-  );
-  for (let i = 0; i < signals.length; i += 2000) {
-    const part = JSON.stringify(signals.slice(i, i + 2000));
-    await db.execute(sql`
-      update ${film} f set quality = v."quality", quality_pct = v."qualityPct", pop_pct = v."popPct"
-      from jsonb_to_recordset(${part}::jsonb) as v("id" text, "quality" real, "qualityPct" real, "popPct" real)
-      where f.id = v."id"`);
-  }
+  const signals = deriveSignals(await db.select(signalColumns).from(film));
+  await writeSignals(db, signals);
 
-  await db.delete(moodCentroid);
-  await db.execute(sql`
+  // One transaction: a reader never sees the centroids missing between the delete and the insert.
+  await db.transaction(async (tx) => {
+    await tx.delete(moodCentroid);
+    await tx.execute(sql`
     insert into ${moodCentroid} (mood_id, embedding, n_films)
     select mood_id, l2_normalize(avg(embedding)), count(*)::int from (
       select m->>'id' as mood_id, (m->>'fit')::real as fit, e.embedding,
@@ -104,6 +123,7 @@ export async function derive(db: Db, opts: { log?: (l: string) => void } = {}): 
     ) ranked
     where fit >= ${CENTROID_FIT} or rank <= ${CENTROID_MIN_FILMS}
     group by mood_id`);
+  });
   const centroids = await db.$count(moodCentroid);
   await deriveMoodFits(db);
 

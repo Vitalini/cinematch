@@ -45,15 +45,32 @@ export interface EvalCatalog {
   info: Map<string, FilmInfo>;
   source: CandidateSource;
   catalogVersion: string;
+  /** md5 over the raw film, text, embedding and mood rows of the evaluated films. */
+  catalogChecksum: string;
 }
 
+/** Films added by hand in the admin; the evaluation never reads them. */
+const NOT_ADDED = sql.raw(`f.id not in (select title_id from admin_title where kind = 'film')`);
+
+/** A checksum of what the evaluation reads, so a score change can be traced to a catalog change. */
+export async function catalogChecksum(db: Db): Promise<string> {
+  const res = await db.execute<{ h: string | null }>(sql`
+    select md5(string_agg(row_text, '|' order by id)) as h from (
+      select f.id, concat_ws('/', f::text, t::text, e::text, m::text) as row_text
+      from film f left join film_text t on t.film_id = f.id left join film_embedding e on e.film_id = f.id left join film_mood m on m.film_id = f.id
+      where ${NOT_ADDED}
+    ) x`);
+  return res.rows[0]?.h ?? 'empty';
+}
+
+/** The raw catalog, without admin edits, hides or hand-added titles, so the scores stay reproducible. */
 export async function loadEvalCatalog(db: Db): Promise<EvalCatalog> {
-  const { films, centroids } = await loadCatalog(db);
+  const { films, centroids } = await loadCatalog(db, { excludeAdded: true });
   const rows = await db.execute<{ id: string; title: string; year: number | null; runtime_min: number | null; genre_buckets: string[]; description: string | null; lead: string | null }>(sql`
     select f.id, f.title, f.year, f.runtime_min, f.genre_buckets, f.description, left(t.lead_excerpt, 300) as lead
-    from film f left join film_text t on t.film_id = f.id`);
+    from film f left join film_text t on t.film_id = f.id where ${NOT_ADDED}`);
   const info = new Map(rows.rows.map((r) => [r.id, { title: r.title, year: r.year, runtimeMin: r.runtime_min, buckets: r.genre_buckets, description: r.description, lead: r.lead }]));
-  const version = await db.execute<{ v: string | null }>(sql`select max(catalog_version) as v from film`);
+  const version = await db.execute<{ v: string | null }>(sql`select max(catalog_version) as v from film f where ${NOT_ADDED}`);
   return {
     films,
     byId: new Map(films.map((f) => [f.id, f])),
@@ -61,6 +78,7 @@ export async function loadEvalCatalog(db: Db): Promise<EvalCatalog> {
     info,
     source: createMemorySource(films, centroids),
     catalogVersion: version.rows[0]?.v ?? 'unknown',
+    catalogChecksum: await catalogChecksum(db),
   };
 }
 
@@ -178,7 +196,7 @@ async function main(): Promise<void> {
       return;
     }
     console.log(formatRows(rows));
-    const file = writeReport(set === 'main' ? 'golden' : `golden-${set}`, { catalogVersion: catalog.catalogVersion, rows, rankings });
+    const file = writeReport(set === 'main' ? 'golden' : `golden-${set}`, { catalogVersion: catalog.catalogVersion, catalogChecksum: catalog.catalogChecksum, rows, rankings });
     console.log(`report: ${file.slice(resolve(REPORTS_DIR, '..', '..').length + 1)}`);
   } finally {
     await close();

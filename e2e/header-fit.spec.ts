@@ -41,6 +41,11 @@ for (const width of WIDTHS) {
       await page.goto('/');
       const banner = page.getByTestId('first-run');
       await expect(banner).toBeVisible();
+      // The settled header: the admin status has answered (it may add a link) and the search
+      // field has chosen its placeholder for the width it was left with.
+      await page.waitForLoadState('networkidle');
+      await expect(page.locator('.header-search-input[data-placeholder]')).toHaveCount(1);
+      await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
 
       const header = await measureHeader(page);
       expect(header.links, 'visible nav links').toBeGreaterThanOrEqual(5);

@@ -20,6 +20,12 @@ const measure = (page: Page): Promise<Size[]> =>
     });
   });
 
+/**
+ * The document width. A phone browser widens its layout viewport to fit content that overflows,
+ * so `innerWidth` grows with the page; the check is against the 390 px screen instead.
+ */
+const pageWidth = (page: Page): Promise<number> => page.evaluate(() => document.documentElement.scrollWidth);
+
 /** Measures the page and fails with every control under the minimum. */
 async function expectTapTargets(page: Page, screen: string) {
   const sizes = await measure(page);
@@ -106,4 +112,35 @@ test('the More panel: Escape gives focus back to its button, tabbing out and a l
   await panel.getByRole('radio').last().focus();
   await page.keyboard.press('Tab');
   await expect(panel).toBeHidden();
+});
+
+
+test('admin screens and the title editor have 44 px controls and no sideways page scroll', async ({ page }) => {
+  expect(page.viewportSize()?.width).toBe(390);
+  for (const [route, heading, endpoint] of [
+    ['/admin', 'Overview', '/overview'],
+    ['/admin/titles', 'Titles', '/titles'],
+    ['/admin/add', 'Add a title', null],
+    ['/admin/jobs', 'Jobs', '/jobs'],
+    ['/admin/profiles', 'Profiles', '/profiles'],
+    ['/admin/backups', 'Backups', '/backups'],
+  ] as const) {
+    const loaded = endpoint ? page.waitForResponse((r) => new URL(r.url()).pathname === `/api/admin${endpoint}` && r.request().method() === 'GET') : null;
+    await page.goto(route);
+    if (loaded) expect((await loaded).ok()).toBe(true);
+    await expect(page.getByRole('heading', { name: heading, exact: true, level: 1 })).toBeVisible();
+    await expect(page.locator('.admin').getByText('Loading…', { exact: true })).toHaveCount(0);
+    await expectTapTargets(page, route);
+    expect.soft(await pageWidth(page), `${route}: sideways page scroll`).toBeLessThanOrEqual(390);
+  }
+  await page.goto('/admin/titles?q=Arrival&open=film:Q20382729');
+  await expect(page.getByRole('slider', { name: 'Tone', exact: true })).toBeVisible();
+  await expectTapTargets(page, 'admin title editor');
+  expect.soft(await pageWidth(page), 'sideways page scroll').toBeLessThanOrEqual(390);
+  await page.goto('/admin/titles?q=Breaking+Bad&open=series:Q1079');
+  await page.getByRole('button', { name: 'Delete title', exact: true }).click();
+  await expect(page.getByRole('dialog')).toBeVisible();
+  await expectTapTargets(page, 'admin confirmation');
+  expect.soft(await pageWidth(page), 'sideways page scroll').toBeLessThanOrEqual(390);
+  await page.getByRole('dialog').getByRole('button', { name: 'Cancel', exact: true }).click();
 });

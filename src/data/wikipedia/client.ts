@@ -40,6 +40,8 @@ export interface WikipediaClient {
    * a title that is not cached gives undefined and no request is made.
    */
   plot(title: string, opts?: { cacheOnly?: boolean }): Promise<Plot | undefined>;
+  /** The Wikidata item of an article, following redirects; null when the page or its item is missing. Not cached. */
+  wikibaseItem(title: string): Promise<string | null>;
   readonly stats: { requests: number; cacheHits: number; rateLimited: number };
 }
 
@@ -221,6 +223,12 @@ export function createWikipediaClient(opts: WikipediaClientOptions = {}): Wikipe
       const plot: Plot = { title, plot: lead?.extract ? plotSection(lead.extract) : null, revid: lead?.revid ?? null };
       plotCache.set(key, plot);
       return plot;
+    },
+    async wikibaseItem(title) {
+      const r = (await get({ action: 'query', format: 'json', formatversion: '2', prop: 'pageprops', ppprop: 'wikibase_item', redirects: '1', titles: title })) as ApiResponse & {
+        query?: { pages?: Array<ApiPage & { pageprops?: { wikibase_item?: string } }> };
+      };
+      return r.query?.pages?.[0]?.pageprops?.wikibase_item ?? null;
     },
   };
 }

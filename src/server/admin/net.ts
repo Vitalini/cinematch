@@ -1,0 +1,21 @@
+import { join } from 'node:path';
+import { fixtureFetchFromEnv } from '../../data/fixture-fetch.ts';
+import { createWikidataClient, type WikidataClient } from '../../data/wikidata/client.ts';
+import { createWikidataSearch, type WikidataSearch } from '../../data/wikidata/search.ts';
+import { createWikipediaClient, type WikipediaClient } from '../../data/wikipedia/client.ts';
+
+/**
+ * Where the admin's network clients cache and how they fetch. `CINEMATCH_HTTP_FIXTURES` swaps the
+ * network for recorded answers; tests point both elsewhere.
+ */
+export const jobDeps: { cacheRoot: string; fetch?: typeof fetch } = { cacheRoot: join('data', 'cache'), fetch: fixtureFetchFromEnv() };
+
+const withFetch = () => (jobDeps.fetch ? { fetch: jobDeps.fetch } : {});
+
+/** A WDQS client caching under `cacheDir`; null turns the cache off. */
+export const wikidata = (cacheDir: string | null): WikidataClient => createWikidataClient({ cacheDir, ...withFetch() });
+/** The regular Wikidata cache, for answers that rarely change (genre closures). */
+export const cachedWikidata = (): WikidataClient => wikidata(join(jobDeps.cacheRoot, 'wikidata'));
+export const wikipedia = (): WikipediaClient =>
+  createWikipediaClient({ cacheDir: join(jobDeps.cacheRoot, 'wikipedia'), plotCacheDir: join(jobDeps.cacheRoot, 'wikipedia-plot'), ...withFetch() });
+export const wikidataSearch = (): WikidataSearch => createWikidataSearch(withFetch());

@@ -1,9 +1,10 @@
 import { and, desc, eq, inArray, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import type { Db } from '../db/client.ts';
-import { tvSeries, tvSeriesWatch } from '../db/schema.ts';
+import { titleOverride, tvSeries, tvSeriesWatch } from '../db/schema.ts';
 import { ANIMATED_CLASSES, MINISERIES_CLASS } from '../data/wikidata/series-classes.ts';
 import { wikipediaUrl } from './films.ts';
+import { applySeriesOverride, seriesOverrideJoin } from './overrides.ts';
 
 /** Episodes assumed per season when Wikidata has a season count but no episode count. */
 export const EPISODES_PER_SEASON = 10;
@@ -59,8 +60,8 @@ export function toSeriesView(r: SeriesRow): SeriesView {
 /** Series views in the order of `ids`; unknown ids are left out. */
 export async function seriesViews(db: Db, ids: readonly string[]): Promise<SeriesView[]> {
   if (ids.length === 0) return [];
-  const rows = await db.select().from(tvSeries).where(inArray(tvSeries.id, [...ids]));
-  const byId = new Map(rows.map((r) => [r.id, toSeriesView(r)]));
+  const rows = await db.select().from(tvSeries).leftJoin(titleOverride, seriesOverrideJoin).where(inArray(tvSeries.id, [...ids]));
+  const byId = new Map(rows.map((r) => [r.tv_series.id, toSeriesView(applySeriesOverride(r.tv_series, r.title_override))]));
   return ids.flatMap((id) => byId.get(id) ?? []);
 }
 
