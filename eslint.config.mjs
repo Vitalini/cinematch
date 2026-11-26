@@ -12,7 +12,7 @@ const TMDB_BAN = {
 };
 
 export default tseslint.config(
-  { ignores: ['node_modules/', 'data/', '.data/', '.cache/', '.next/', '.next-e2e/', '.gate-logs/', 'coverage/', 'drizzle/', 'next-env.d.ts', 'playwright-report/', 'test-results/'] },
+  { ignores: ['node_modules/', 'data/', '.data/', '.cache/', '.next/', '.next-*/', '.playwright-mcp/', '.worktrees/', '.gate-logs/', 'coverage/', 'drizzle/', 'next-env.d.ts', 'playwright-report/', 'test-results/'] },
   ...tseslint.configs.recommended,
   {
     rules: {

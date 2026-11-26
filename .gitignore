@@ -6,7 +6,7 @@
 # Dependencies and build output
 node_modules/
 .next/
-.next-e2e/
+.next-*/
 dist/
 coverage/
 playwright-report/
@@ -23,8 +23,10 @@ test-results/
 # Local tooling
 .worktrees/
 .claude/
+.playwright-mcp/
 .compound-engineering/
 .DS_Store
+npm-debug.log*
 
 # Caches, logs and reports
 .cache/
