@@ -1,7 +1,8 @@
-/* The stylesheet, in order: tokens, base, layout, controls, cards, screens. */
+/* The stylesheet, in order: tokens, base, layout, controls, cards, screens, admin. */
 @import '../styles/tokens.css';
 @import '../styles/base.css';
 @import '../styles/layout.css';
 @import '../styles/controls.css';
 @import '../styles/cards.css';
 @import '../styles/screens.css';
+@import '../styles/admin.css';
