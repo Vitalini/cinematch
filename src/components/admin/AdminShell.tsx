@@ -1,6 +1,6 @@
 'use client';
 
-import { FilePlus2, Gauge, LogOut, ShieldCheck, Table2 } from 'lucide-react';
+import { Archive, FilePlus2, Gauge, ListTodo, Users, LogOut, ShieldCheck, Table2 } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import type { ReactNode } from 'react';
@@ -14,6 +14,9 @@ export const ADMIN_TABS = [
   { href: '/admin', label: t.admin.tabs.overview, Icon: Gauge },
   { href: '/admin/titles', label: t.admin.tabs.titles, Icon: Table2 },
   { href: '/admin/add', label: t.admin.tabs.add, Icon: FilePlus2 },
+  { href: '/admin/jobs', label: t.admin.tabs.jobs, Icon: ListTodo },
+  { href: '/admin/profiles', label: t.admin.tabs.profiles, Icon: Users },
+  { href: '/admin/backups', label: t.admin.tabs.backups, Icon: Archive },
 ] as const;
 
 const isCurrent = (path: string, href: string) => (href === '/admin' ? path === href : path === href || path.startsWith(`${href}/`));

@@ -1011,3 +1011,87 @@
 .admin-preview .admin-dl {
   grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr));
 }
+
+/* Jobs, profiles and backups share the existing responsive table and form controls. */
+.admin-management,
+.admin-import,
+.admin-inline-form {
+  display: grid;
+  gap: var(--space-4);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.admin-management > *,
+.admin-management .admin-table-box,
+.admin-management .admin-table td > *,
+.admin-management .admin-table th > *,
+.admin-job,
+.admin-log-wrap {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.admin-job-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr));
+  gap: var(--space-4);
+}
+
+.admin-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  align-items: center;
+}
+
+.admin-management .button,
+.admin-management input,
+.admin-management select,
+.admin-dialog .button,
+.admin-job .button {
+  min-height: 44px;
+}
+
+.admin-management input,
+.admin-management select {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.admin-management .button {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.admin-management input[type='file']::file-selector-button {
+  min-height: 44px;
+  margin-right: var(--space-2);
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-m);
+  background: var(--surface-2);
+  color: var(--ink);
+  font: inherit;
+}
+
+.admin-management .admin-switch,
+.admin-job .admin-switch {
+  height: 44px;
+  margin-block: 0;
+}
+
+.admin-management .admin-switch::before,
+.admin-job .admin-switch::before {
+  top: 11px;
+}
+
+@media (max-width: 639px) {
+  .admin-management .admin-table td:has(> .admin-actions) {
+    display: block;
+  }
+
+  .admin-management .admin-table td:has(> .admin-actions)::before {
+    display: block;
+    margin-bottom: var(--space-2);
+  }
+}

@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState, useSyncExternalStore } from 'react';
 import type { JobView } from '../../server/admin/jobs.ts';
-import { admin } from './admin-client.ts';
+import { admin, AdminApiError } from './admin-client.ts';
 
 export type { JobView };
 
@@ -29,6 +29,11 @@ export function useAdminData<T>(path: string | null): AdminData<T> {
       .catch((error: unknown) => !ctrl.signal.aborted && setState((s) => ({ ...s, error, loading: false })));
     return () => ctrl.abort();
   }, [path, tick]);
+  useEffect(() => {
+    if (!(state.error instanceof AdminApiError) || state.error.code !== 'maintenance') return;
+    const timer = setTimeout(() => setTick((n) => n + 1), 5000);
+    return () => clearTimeout(timer);
+  }, [state.error]);
   const reload = useCallback(() => setTick((n) => n + 1), []);
   const setData = useCallback((data: T) => setState({ data, error: null, loading: false }), []);
   return { ...state, reload, setData };

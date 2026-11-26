@@ -558,3 +558,19 @@ For U12 (Jobs, Profiles, Backups):
 - Each screen: `AdminHeader`, then `useAdminData` for the list, `DataTable` for the rows (profiles, backups, job history), `ErrorState`/`EmptyState`/`LoadingState` for the three states; add the three `ADMIN_TABS` entries (the labels exist in `t.admin.tabs`).
 - Jobs: start with `admin.post('/jobs', { kind, params })` then `refreshJob()`; show the running job with `JobProgress` from `useCurrentJob()`; history from `GET /jobs`; "Run again" posts the same `kind` and `params`; a 409 `job_running` / `model_unavailable` message comes from `errorMessage`.
 - Backups and profiles: delete, restore and reset through `ConfirmDialog` with `requireText`; downloads are plain links to the GET routes; rename through `Field` + `admin.patch`; feedback through `Toast`.
+
+
+### U12 — Jobs, Profiles and Backups
+
+| Path | File | Notes |
+|---|---|---|
+| `/admin/jobs` | `(console)/jobs/page.tsx` → `JobsPanel` | Six catalog job cards; default-on backup option; grow count 1–2,000; network/model/catalog-change badges; current job, history details and failed/interrupted reruns with original params |
+| `/admin/profiles` | `(console)/profiles/page.tsx` → `ProfilesTable` | Counts and dates; inline rename; typed reset/delete; marks download; local file preview, destination picker (existing/new), import result counts; device cookie switch |
+| `/admin/backups` | `(console)/backups/page.tsx` → `BackupsPanel` | Create/download/delete/typed restore; size, date, kind and catalog version; kept pre-restore folders and typed deletion; maintenance waiting state and automatic retries |
+
+- All three tabs added to `ADMIN_TABS`. Screens reuse `AdminHeader`, `DataTable`, states, `Field`, `Switch`, `ConfirmDialog`, `Toast`, `admin` and the shared job poller. Mutations stay disabled during submission; job starts also stay disabled while a job runs.
+- `JobProgress`: elapsed time, estimated remaining time, optional log following (including when the capped 200-line tail changes), clamped percentages and indeterminate zero totals; cancel still posts `/jobs/<id>/cancel`. `job-format.ts` contains duration/progress/ETA and grow validation helpers.
+- `ProfilesTable`: imports use `POST /profiles` for a new profile or `POST /profiles/<id>/marks` for an existing profile. The dry-run preview reads only the file locally: envelope, byte/row limits and counts. It does not claim merge results; individual mark validation, duplicate detection, unknown-title counts and transactional merging remain on the server. Exports use the plain GET download link. Rename/reset/delete/device use their documented PATCH/DELETE/POST routes.
+- `BackupsPanel`: creates through `POST /backups`; restore through `POST /backups/<name>/restore`; deletes backups and kept folders through `DELETE /backups/<name>`; downloads use the plain GET link. Uses `jobs/current` through maintenance and reloads lists on job transitions. `useAdminData` now retries reads again after 5 seconds if the client's 1/2/4/8-second maintenance retries are exhausted; unmount clears the retry timer.
+- Strings: `t.admin.jobs`, `t.admin.profiles`, `t.admin.backups`, plus timing/follow labels under `t.admin.job`. Styles: `admin-management`, `admin-job-cards`, `admin-actions`, `admin-import`, `admin-inline-form`; token colours, 44 px controls and existing narrow-screen table cards.
+- Tests: 6 job formatter/option tests and 5 local import preview tests. Browser verification was not run for U12; the task forbids browser/server/build commands.
