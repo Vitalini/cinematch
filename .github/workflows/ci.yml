@@ -1,0 +1,45 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  gate:
+    name: gate (node ${{ matrix.node }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        # The lowest version package.json "engines" allows, and the current release.
+        node: ["22.13", "26"]
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          # The secret scan reads the whole git history.
+          fetch-depth: 0
+      - uses: actions/setup-node@v7
+        with:
+          node-version: ${{ matrix.node }}
+          cache: npm
+      - run: npm ci
+      # Secret scan (tree and history), personal-data scan, type check, lint and unit tests.
+      # It needs no film catalog, no model download and no browser.
+      - run: npm run gate
+      - name: Show the logs of failed steps
+        if: failure()
+        run: |
+          for f in .gate-logs/*.log; do
+            echo "::group::$f"
+            tail -n 80 "$f"
+            echo "::endgroup::"
+          done
