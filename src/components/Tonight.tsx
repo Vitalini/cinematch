@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import type { Company, MoodId } from '../engine/types.ts';
 import { t } from '../i18n/index.ts';
 import { api } from './api-client.ts';
@@ -11,21 +11,14 @@ import { PickList, PICKS_K } from './PickList.tsx';
 import { RadioGroup } from './RadioGroup.tsx';
 import { UnderstoodChips } from './UnderstoodChips.tsx';
 import { usePicks } from './usePicks.ts';
+import { dismissFirstRun, parseSummary, rememberSummary, storedSummary, TASTE_NOTE_SCRIPT, type Summary } from './visitor.ts';
 
 type Query = { kind: 'mood'; moodId: MoodId } | { kind: 'text'; text: string };
 
 const RUNTIMES = ['any', '90', '100', '120', '150'] as const;
 type Runtime = (typeof RUNTIMES)[number];
 const COMPANIES: Company[] = ['solo', 'couple', 'kids'];
-const DISMISS_KEY = 'cinematch.first-run-dismissed';
-
-const readDismissed = () => {
-  try {
-    return localStorage.getItem(DISMISS_KEY) === '1';
-  } catch {
-    return false;
-  }
-};
+const noSubscribe = () => () => {};
 
 /** Tonight's picks: mood buttons, free text, runtime limit and company, then five cards. */
 export function Tonight() {
@@ -33,20 +26,24 @@ export function Tonight() {
   const [company, setCompany] = useState<Company>('solo');
   const [query, setQuery] = useState<Query | null>(null);
   const { view, run: request, refresh } = usePicks();
-  const [summary, setSummary] = useState<{ marked: number; tasteFilms: number } | null>(null);
-  const marked = summary?.marked ?? null;
-  const [dismissed, setDismissed] = useState(true);
+  const [live, setLive] = useState<Summary | null>(null);
+  // Until the profile answers, the text follows the summary the head script decided from.
+  const stored = useSyncExternalStore(noSubscribe, storedSummary, () => null);
+  const tasteFilms = (live ?? parseSummary(stored))?.tasteFilms ?? 0;
   const modelReady = useRef(false);
   const resultsRef = useRef<HTMLHeadingElement>(null);
 
   const loadSummary = () => {
     api<{ marked: number; tasteFilms: number }>('/api/v1/profile')
-      .then((p) => setSummary({ marked: p.marked, tasteFilms: p.tasteFilms }))
-      .catch(() => setSummary(null));
+      .then((p) => {
+        const next = { marked: p.marked, tasteFilms: p.tasteFilms };
+        setLive(next);
+        rememberSummary(next);
+      })
+      .catch(() => {});
   };
 
   useEffect(() => {
-    setDismissed(readDismissed());
     loadSummary();
     // Asking for health also starts loading the language model on the server.
     api<{ model: string }>('/api/v1/health')
@@ -83,14 +80,6 @@ export function Tonight() {
     setCompany(v);
     if (query) void run(query, runtime, v);
   };
-  const dismiss = () => {
-    setDismissed(true);
-    try {
-      localStorage.setItem(DISMISS_KEY, '1');
-    } catch {
-      // Private mode: the banner comes back next visit.
-    }
-  };
 
   return (
     <>
@@ -100,37 +89,35 @@ export function Tonight() {
           {t.tonight.title}
         </h1>
         <p className="lead">{t.tonight.lead}</p>
-        {marked === 0 && !dismissed && (
-          <div className="banner" role="region" aria-labelledby="first-run-title" data-testid="first-run">
-            <div>
-              <h2 className="banner-title" id="first-run-title">
-                {t.tonight.firstRunTitle}
-              </h2>
-              <p>{t.tonight.firstRunBody}</p>
-            </div>
-            <div className="banner-actions">
-              <Link className="button" href="/onboarding">
-                {t.tonight.firstRunAction}
-              </Link>
-              <button type="button" className="button button-ghost" onClick={dismiss}>
-                {t.tonight.firstRunLater}
-              </button>
-            </div>
+        {/* Both blocks are always rendered; `data-visitor` on <html> shows at most one (screens.css). */}
+        <div className="banner first-run" role="region" aria-labelledby="first-run-title" data-testid="first-run">
+          <div>
+            <h2 className="banner-title" id="first-run-title">
+              {t.tonight.firstRunTitle}
+            </h2>
+            <p>{t.tonight.firstRunBody}</p>
           </div>
-        )}
-        {summary != null && summary.tasteFilms > 0 && (
-          <>
-            <p className="taste-note">
-              {t.tonight.tasteNote(summary.tasteFilms)}{' '}
-              <Link className="tap-link" href="/onboarding">
-                {t.tonight.tasteEdit}
-              </Link>
-            </p>
-            <p className="help" data-testid="taste-neutral">
-              {t.tonight.tasteNeutral}
-            </p>
-          </>
-        )}
+          <div className="banner-actions">
+            <Link className="button" href="/onboarding">
+              {t.tonight.firstRunAction}
+            </Link>
+            <button type="button" className="button button-ghost" onClick={dismissFirstRun}>
+              {t.tonight.firstRunLater}
+            </button>
+          </div>
+        </div>
+        <div className="taste" data-testid="taste">
+          <p className="taste-note">
+            <span suppressHydrationWarning>{tasteFilms > 0 ? t.tonight.tasteNote(tasteFilms) : ''}</span>
+            <script dangerouslySetInnerHTML={{ __html: TASTE_NOTE_SCRIPT }} />{' '}
+            <Link className="tap-link" href="/onboarding">
+              {t.tonight.tasteEdit}
+            </Link>
+          </p>
+          <p className="help" data-testid="taste-neutral">
+            {t.tonight.tasteNeutral}
+          </p>
+        </div>
       </section>
 
       <div className="tonight">

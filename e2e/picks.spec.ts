@@ -22,7 +22,7 @@ test('a first visit goes through onboarding, then a mood gives five cards with r
   await expect(page.getByText('Tuned by 5 films you loved, disliked or added to your list.')).toBeVisible();
   // Where the count is shown, the page says why a seen film rated under 8 is not in it.
   await expect(page.getByTestId('taste-neutral')).toHaveText('Films you saw and rated under 8 stay out of your picks but do not tune them.');
-  await expect(page.getByTestId('first-run')).toHaveCount(0);
+  await expect(page.getByTestId('first-run')).toBeHidden();
 
   await page.getByRole('button', { name: /^Cozy/ }).click();
   const cards = page.getByTestId('film-card');

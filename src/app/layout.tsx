@@ -5,6 +5,7 @@ import type { Metadata, Viewport } from 'next';
 import type { ReactNode } from 'react';
 import { PwaRegister } from '../components/PwaRegister.tsx';
 import { SiteHeader } from '../components/SiteHeader.tsx';
+import { VISITOR_SCRIPT } from '../components/visitor.ts';
 import { t } from '../i18n/index.ts';
 import './globals.css';
 import { THEME_BG, THEME_SCRIPT } from './theme.ts';
@@ -39,6 +40,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
     <html lang="en" suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
+        <script dangerouslySetInnerHTML={{ __html: VISITOR_SCRIPT }} />
       </head>
       <body>
         <a className="skip-link" href="#main">
