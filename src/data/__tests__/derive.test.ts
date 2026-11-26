@@ -1,0 +1,81 @@
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { openDb, type DbHandle } from '../../db/client.ts';
+import { film, filmEmbedding, filmMood, moodCentroid } from '../../db/schema.ts';
+import { EMBEDDING_DIM } from '../embed/model.ts';
+import { isFresh, STEPS } from '../setup.ts';
+import { bayesianQuality, derive, deriveSignals } from '../derive.ts';
+
+const unit = (i: number) => {
+  const v = new Array<number>(EMBEDDING_DIM).fill(0);
+  v[i] = 1;
+  return v;
+};
+
+describe('quality signals', () => {
+  it('equals the prior with no critic scores and moves halfway with one', () => {
+    expect(bayesianQuality(0.4, [])).toBe(0.4);
+    expect(bayesianQuality(0.4, [0.9])).toBeCloseTo(0.65);
+  });
+
+  it('ranks notability and acclaim into percentiles', () => {
+    const s = deriveSignals([
+      { id: 'Q1', sitelinks: 10, awardWins: 0, awardNoms: 0, criticScores: [] },
+      { id: 'Q2', sitelinks: 100, awardWins: 5, awardNoms: 10, criticScores: [] },
+      { id: 'Q3', sitelinks: 50, awardWins: 0, awardNoms: 1, criticScores: [{ source: 'metacritic', value: 0.2 }] },
+    ]);
+    expect(s.map((x) => x.popPct)).toEqual([0, 1, 0.5]);
+    expect(s[0]!.quality).toBe(0);
+    expect(s[1]!.quality).toBe(1);
+    expect(s[2]!.quality).toBeCloseTo((0.2 + 0.6 * 0.5 + 0.4 * 0.5) / 2);
+    expect(s[1]!.qualityPct).toBe(1);
+  });
+});
+
+describe('derive step', () => {
+  let h: DbHandle;
+  beforeEach(async () => {
+    h = await openDb('memory:');
+  });
+  afterEach(async () => {
+    await h.close();
+  });
+
+  it('stores signals and a unit centroid per mood from its best-fitting films', async () => {
+    await h.db.insert(film).values([1, 2, 3].map((i) => ({ id: `Q${i}`, title: `F${i}`, sitelinks: i * 10 })));
+    await h.db.insert(filmEmbedding).values([1, 2, 3].map((i) => ({ filmId: `Q${i}`, model: 'stub', embedding: unit(i), textHash: 'h' })));
+    await h.db.insert(filmMood).values(
+      [1, 2, 3].map((i) => ({
+        filmId: `Q${i}`,
+        tone: 1,
+        pace: 1,
+        intensity: 1,
+        complexity: 1,
+        moods: i === 3 ? [{ id: 'scary', fit: 0.9 }] : [{ id: 'cozy', fit: 0.9 }],
+        method: 'zero_shot' as const,
+        methodVersion: 'zs-1',
+      })),
+    );
+    expect(await derive(h.db)).toMatchObject({ films: 3, centroids: 2 });
+    const rows = await h.db.select().from(moodCentroid);
+    const cozy = rows.find((r) => r.moodId === 'cozy')!;
+    expect(cozy.nFilms).toBe(2);
+    expect(cozy.embedding[1]).toBeCloseTo(Math.SQRT1_2, 5);
+    expect(cozy.embedding[2]).toBeCloseTo(Math.SQRT1_2, 5);
+    const films = await h.db.select({ id: film.id, popPct: film.popPct, quality: film.quality }).from(film);
+    expect(films.find((f) => f.id === 'Q3')!.popPct).toBe(1);
+    expect(films.every((f) => f.quality != null)).toBe(true);
+  });
+});
+
+describe('setup step freshness', () => {
+  const step = (name: string) => STEPS.find((s) => s.name === name)!;
+  const row = (name: string, at: number, counts: Record<string, unknown> = {}) => ({ name, status: 'done' as const, cursor: null, counts, updatedAt: new Date(at) });
+
+  it('reruns a data step whose input finished after it, and ingest on a new target', () => {
+    expect(isFresh(step('embed'), row('embed', 20), [row('ingest', 5), row('text', 10)], 100)).toBe(true);
+    expect(isFresh(step('embed'), row('embed', 20), [row('ingest', 5), row('text', 30)], 100)).toBe(false);
+    expect(isFresh(step('ingest'), row('ingest', 5, { target: 300 }), [], 12000)).toBe(false);
+    expect(isFresh(step('ingest'), row('ingest', 5, { target: 12000 }), [], 12000)).toBe(true);
+    expect(isFresh(step('model:fetch'), row('model:fetch', 1), [row('ingest', 5)], 1)).toBe(true);
+  });
+});

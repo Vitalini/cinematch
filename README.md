@@ -5,7 +5,8 @@ request. Each pick comes with a reason. The catalog is built locally from Wikida
 Wikipedia. The app needs no API keys, no Docker and no hosted services.
 
 Status: early development. This stage holds the repository skeleton, the database schema, a small
-fixture catalog and the Wikidata catalog ingest.
+fixture catalog and the full data build: Wikidata ingest, Wikipedia lead text, local embeddings and
+zero-shot mood axes.
 
 ## Prerequisites
 
@@ -28,15 +29,41 @@ Copy `.env.example` to `.env` to set them. Every variable is optional.
 npm ci                                  # also installs the git hooks
 npm run setup:fixture                   # loads the 48-film fixture into data/pglite-fixture
 npm run db:count -- --dir data/pglite-fixture
-npm run setup -- --limit 300            # fast sample of the Wikidata catalog
+npm run setup -- --limit 300            # fast sample of the catalog
 npm run setup                           # full catalog (about 12,000 films)
-npm run catalog:reconcile               # checks the stored catalog
+npm run setup -- --status               # one line per step
 ```
 
-`npm run setup -- --status` prints one line per setup step. The step is resumable: run it again after
-an interruption and it continues. Wikidata responses are cached in `data/cache/wikidata/`; delete
-that folder to fetch fresh data. The ingest sends serial requests with a User-Agent that names this
-repository, and it stops after three rate-limit responses in a row.
+`npm run setup` runs these steps in order. Each step records its status in the database, and a
+finished step is skipped until an earlier step changes, so the command resumes after an
+interruption. `--only <step>` and `--from <step>` pick steps; `--force` reruns them.
+
+| Step | What it does |
+|---|---|
+| `model:fetch` | downloads the embedding model (`Xenova/bge-base-en-v1.5`, q8, about 110 MB) into `.cache/models/` once |
+| `ingest` | films, people and genres from the Wikidata Query Service |
+| `text` | English Wikipedia lead of every film (TextExtracts, 20 titles per request) and the model text |
+| `embed` | one 768-dimension unit vector per film text, computed locally |
+| `axes` | zero-shot mood axes (tone, pace, intensity, complexity), mood fits and the family flag |
+| `derive` | quality and popularity percentiles and one centroid per mood |
+
+Reports on the stored catalog:
+
+```bash
+npm run catalog:reconcile               # film count, runtime and genre coverage
+npm run text:report                     # share of films with a full lead (gate: 85%)
+npm run embed:report                    # every film text has a current vector
+npm run axes:report -- "Die Hard"       # horror is darker than family; axis values of named films
+```
+
+Responses are cached in `data/cache/wikidata/` and `data/cache/wikipedia/`; delete a folder to
+fetch fresh data. Requests are serial and carry a User-Agent that names this repository. Wikipedia
+requests send `maxlag=5` and wait when the servers lag. Both clients honour `Retry-After` and stop
+after three rate-limit responses in a row.
+
+The fixture vectors in `fixtures/catalog/embeddings.json` come from our own synopses and prompts.
+`npm run fixture:embed` regenerates them, and `npm run fixture:check-copy` checks that no synopsis
+copies 8 words in a row from its Wikipedia lead.
 
 ## Checks
 
@@ -66,8 +93,9 @@ personal-data scan reads extra fixed strings from an untracked `.pii-denylist` f
 
 The MIT licence in `LICENSE` covers the source code only. It does not cover data. Downloaded and
 derived data stay under their own licences and live in git-ignored folders (`data/`, `.cache/`).
-The fixture catalog in `fixtures/catalog/` holds public facts from Wikidata (CC0) and short
-synopses written for this project.
+The fixture catalog in `fixtures/catalog/` holds public facts from Wikidata (CC0), short
+synopses written for this project, and vectors computed only from those synopses and from our own
+mood prompts.
 
 ## Licence
 

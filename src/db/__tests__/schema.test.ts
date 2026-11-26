@@ -39,6 +39,7 @@ describe('schema on in-memory PGlite', () => {
     const counts = Object.fromEntries(await countRows(h.db));
     expect(counts.film).toBe(48);
     expect(counts.film_text).toBe(48);
+    expect(counts.film_embedding).toBe(48);
     const [paddington] = await h.db.select().from(film).where(sql`${film.title} = 'Paddington 2'`);
     expect(paddington).toMatchObject({ runtimeMin: 103, mpaRating: 'PG', minAge: 8, primaryGenre: 'family' });
   });
@@ -50,6 +51,7 @@ describe('schema on in-memory PGlite', () => {
 
   it(`stores vector(${EMBEDDING_DIM}) and orders by cosine distance`, async () => {
     const [a, b, c] = readFixture().map((f) => f.id);
+    await h.db.delete(filmEmbedding);
     await h.db.insert(filmEmbedding).values([
       { filmId: a!, model: 'test', embedding: axisVector(0), textHash: 'a' },
       { filmId: b!, model: 'test', embedding: axisVector(1), textHash: 'b' },

@@ -1,6 +1,7 @@
-import { notInArray, sql } from 'drizzle-orm';
+import { notInArray } from 'drizzle-orm';
 import type { Db } from '../../db/client.ts';
 import { film, genre, person } from '../../db/schema.ts';
+import { excludedSet } from '../../db/upsert.ts';
 import { minAgeFor } from '../film-facts.ts';
 import { fmt, progress, writeStep } from '../setup-state.ts';
 import { QueryTimeoutError, type WikidataClient } from './client.ts';
@@ -232,17 +233,7 @@ async function upsertFilms(db: Db, rows: FilmRow[]): Promise<void> {
   await db
     .insert(film)
     .values(rows)
-    .onConflictDoUpdate({ target: film.id, set: excludedColumns(rows[0]!) });
-}
-
-/** `set` clause that takes every inserted column from the conflicting row. */
-function excludedColumns(sample: FilmRow) {
-  const cols = film as unknown as Record<string, { name: string }>;
-  return Object.fromEntries(
-    Object.keys(sample)
-      .filter((k) => k !== 'id')
-      .map((k) => [k, sql.raw(`excluded.${cols[k]!.name}`)]),
-  );
+    .onConflictDoUpdate({ target: film.id, set: excludedSet(film, Object.keys(rows[0]!).filter((k) => k !== 'id') as Array<keyof FilmRow & string>) });
 }
 
 async function labelsFor(client: WikidataClient, qids: string[]): Promise<Map<string, string>> {
@@ -261,7 +252,7 @@ async function writePeople(db: Db, client: WikidataClient, rows: FilmRow[]): Pro
     await db
       .insert(person)
       .values(part)
-      .onConflictDoUpdate({ target: person.id, set: { name: sql.raw('excluded.name') } });
+      .onConflictDoUpdate({ target: person.id, set: excludedSet(person, ['name']) });
   }
 }
 
@@ -280,7 +271,7 @@ async function writeGenres(
     await db
       .insert(genre)
       .values(part)
-      .onConflictDoUpdate({ target: genre.id, set: { label: sql.raw('excluded.label'), bucket: sql.raw('excluded.bucket') } });
+      .onConflictDoUpdate({ target: genre.id, set: excludedSet(genre, ['label', 'bucket']) });
   }
 }
 

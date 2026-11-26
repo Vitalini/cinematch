@@ -22,7 +22,13 @@
     "db:count": "tsx src/db/count.ts",
     "setup": "tsx src/data/setup.ts",
     "setup:fixture": "tsx src/db/load-fixture.ts",
-    "catalog:reconcile": "tsx src/data/wikidata/reconcile.ts"
+    "catalog:reconcile": "tsx src/data/wikidata/reconcile.ts",
+    "model:fetch": "tsx scripts/model-fetch.ts",
+    "fixture:embed": "tsx scripts/fixture-embed.ts",
+    "text:report": "tsx src/data/wikipedia/text.ts",
+    "embed:report": "tsx src/data/embed/embed.ts",
+    "axes:report": "tsx src/data/axes/zero-shot.ts",
+    "fixture:check-copy": "tsx scripts/fixture-copy-check.ts"
   },
   "devDependencies": {
     "@secretlint/secretlint-rule-preset-recommend": "^13.1.0",
@@ -39,6 +45,7 @@
   "dependencies": {
     "@electric-sql/pglite": "^0.5.16",
     "@electric-sql/pglite-pgvector": "^0.0.17",
+    "@huggingface/transformers": "^4.3.2",
     "drizzle-orm": "^0.45.4",
     "pg": "^8.23.1",
     "zod": "^4.6.7"
