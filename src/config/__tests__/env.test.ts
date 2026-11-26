@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { fromRoot } from '../../paths.ts';
-import { envSchema, loadEnv } from '../env.ts';
+import { adminToken, envSchema, loadEnv } from '../env.ts';
 
 describe('loadEnv', () => {
   it('accepts an empty environment', () => {
@@ -41,5 +41,11 @@ describe('loadEnv', () => {
       return [m[1]];
     });
     expect(listed.sort()).toEqual(Object.keys(envSchema.shape).sort());
+  });
+
+  it('reports a short ADMIN_TOKEN and keeps it off', () => {
+    expect(adminToken(loadEnv({ ADMIN_TOKEN: '0123456789' }))).toEqual({ token: null, tooShort: true });
+    expect(adminToken(loadEnv({ ADMIN_TOKEN: 'x'.repeat(24) }))).toEqual({ token: 'x'.repeat(24), tooShort: false });
+    expect(adminToken(loadEnv({}))).toEqual({ token: null, tooShort: false });
   });
 });

@@ -10,6 +10,7 @@ import {
   jsonb,
   pgTable,
   primaryKey,
+  uniqueIndex,
   real,
   smallint,
   text,
@@ -140,11 +141,17 @@ export const tmdbDisplay = pgTable('tmdb_display', {
   fetchedAt: timestamp('fetched_at', { withTimezone: true }).notNull().defaultNow(),
 });
 
-export const profile = pgTable('profile', {
-  id: uuid('id').primaryKey().defaultRandom(),
-  createdAt: createdAt(),
-  lastSeenAt: timestamp('last_seen_at', { withTimezone: true }).notNull().defaultNow(),
-});
+export const profile = pgTable(
+  'profile',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    createdAt: createdAt(),
+    lastSeenAt: timestamp('last_seen_at', { withTimezone: true }).notNull().defaultNow(),
+    /** A name given in the admin; shown as "Profile <first 8 of id>" when null. */
+    label: text('label'),
+  },
+  (t) => [check('profile_label_length', sql`${t.label} is null or char_length(${t.label}) between 1 and 60`)],
+);
 
 export const reaction = pgTable(
   'reaction',
@@ -233,3 +240,79 @@ export const setupStep = pgTable('setup_step', {
   counts: jsonb('counts'),
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
 });
+
+export const TITLE_KINDS = ['film', 'series'] as const;
+export type TitleKind = (typeof TITLE_KINDS)[number];
+
+/**
+ * Admin edits and hides, kept apart from the ingested rows so a catalog refresh never rewrites
+ * them. A null column means "not overridden". No foreign key: an override outlives a prune and
+ * applies again when the title comes back.
+ */
+export const titleOverride = pgTable(
+  'title_override',
+  {
+    kind: text('kind').$type<TitleKind>().notNull(),
+    titleId: text('title_id').notNull(),
+    title: text('title'),
+    year: smallint('year'),
+    runtimeMin: smallint('runtime_min'),
+    genreBuckets: text('genre_buckets').array(),
+    tone: smallint('tone'),
+    pace: smallint('pace'),
+    intensity: smallint('intensity'),
+    complexity: smallint('complexity'),
+    hidden: boolean('hidden').notNull().default(false),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.kind, t.titleId] }),
+    check('title_override_kind_valid', sql`${t.kind} in ('film', 'series')`),
+    check(
+      'title_override_axes_range',
+      sql`coalesce(${t.tone}, 1) between 1 and 5 and coalesce(${t.pace}, 1) between 1 and 5 and coalesce(${t.intensity}, 1) between 1 and 5 and coalesce(${t.complexity}, 1) between 1 and 5`,
+    ),
+    check('title_override_genres_nonempty', sql`${t.genreBuckets} is null or cardinality(${t.genreBuckets}) > 0`),
+  ],
+);
+
+/** Titles added by hand in the admin: a filter there, and left out of the evaluation. */
+export const adminTitle = pgTable(
+  'admin_title',
+  {
+    kind: text('kind').$type<TitleKind>().notNull(),
+    titleId: text('title_id').notNull(),
+    addedAt: timestamp('added_at', { withTimezone: true }).notNull().defaultNow(),
+    input: text('input').$type<'search' | 'qid' | 'wikipedia_url'>().notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.kind, t.titleId] })],
+);
+
+export const JOB_STATUSES = ['running', 'done', 'failed', 'cancelled', 'interrupted'] as const;
+export type JobStatus = (typeof JOB_STATUSES)[number];
+export type JobProgress = { phase: string; done: number; total: number | null };
+
+/** Catalog jobs started from the admin. At most one row is `running` (a partial unique index). */
+export const adminJob = pgTable(
+  'admin_job',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    kind: text('kind').notNull(),
+    params: jsonb('params').notNull().default({}),
+    status: text('status').$type<JobStatus>().notNull(),
+    progress: jsonb('progress').$type<JobProgress>(),
+    /** The last 200 log lines. */
+    log: text('log').array().notNull().default(sql`'{}'::text[]`),
+    result: jsonb('result'),
+    error: text('error'),
+    createdAt: createdAt(),
+    startedAt: timestamp('started_at', { withTimezone: true }),
+    finishedAt: timestamp('finished_at', { withTimezone: true }),
+    heartbeatAt: timestamp('heartbeat_at', { withTimezone: true }),
+  },
+  (t) => [
+    check('admin_job_status_valid', sql.raw(`status in (${JOB_STATUSES.map((k) => `'${k}'`).join(', ')})`)),
+    uniqueIndex('admin_job_one_running').using('btree', sql`(1)`).where(sql`${t.status} = 'running'`),
+    index('admin_job_created_idx').on(t.createdAt.desc()),
+  ],
+);
