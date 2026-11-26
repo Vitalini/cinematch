@@ -33,6 +33,7 @@ const taggedCandidates: Candidate[] = fixtureFilms.map((f, i) => {
     seriesQid: f.series_qid,
     franchiseQid: null,
     primaryGenre: f.primary_genre,
+    genres: f.genre_buckets,
     documentary: f.genre_buckets.includes('documentary'),
     qualityPct: signals[i]!.qualityPct,
     popPct: signals[i]!.popPct,

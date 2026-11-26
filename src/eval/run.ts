@@ -22,8 +22,9 @@ import { parseText, titleResolver } from '../server/parse-text.ts';
 import { buildProfile } from '../server/profile.ts';
 import { genreOnly, mostPopular, requestGenres, type BaselineFilm } from './baselines.ts';
 import { assertCoverage, EXPECTED_QUERIES, goldenPrecision, indexLabels, judgedCoverage, loadGolden, type GoldenQuery, type LabelIndex, type Ranking } from './golden.ts';
+import { fromRoot } from '../paths.ts';
 
-export const REPORTS_DIR = resolve(import.meta.dirname, '..', '..', 'eval', 'reports');
+export const REPORTS_DIR = fromRoot('eval', 'reports');
 export const SYSTEMS = ['engine', 'popular', 'genre'] as const;
 export type System = (typeof SYSTEMS)[number];
 /** Picks kept per query and system: the top 10 feed the label pool, the top 5 the metric. */

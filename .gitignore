@@ -37,3 +37,7 @@ eval/reports/
 # Editors
 .vscode/
 .idea/
+
+# Next.js generated files
+next-env.d.ts
+*.tsbuildinfo

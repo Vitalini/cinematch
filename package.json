@@ -14,8 +14,12 @@
   },
   "scripts": {
     "prepare": "git config core.hooksPath scripts/hooks || true",
+    "dev": "next dev -p ${PORT:-3100}",
+    "build": "next build",
+    "start": "next start -p ${PORT:-3100}",
     "gate": "bash scripts/gate.sh",
     "gate:full": "bash scripts/gate.sh --full",
+    "e2e": "bash scripts/e2e.sh",
     "typecheck": "tsc --noEmit",
     "lint": "eslint .",
     "test": "vitest run",
@@ -39,9 +43,12 @@
     "eval:gate": "tsx src/eval/gate.ts"
   },
   "devDependencies": {
+    "@playwright/test": "^1.65.1",
     "@secretlint/secretlint-rule-preset-recommend": "^13.1.0",
     "@types/node": "^26.6.6",
     "@types/pg": "^8.23.1",
+    "@types/react": "^19.3.0",
+    "@types/react-dom": "^19.3.0",
     "drizzle-kit": "^0.31.11",
     "eslint": "^10.15.0",
     "fast-check": "^4.10.2",
@@ -56,7 +63,10 @@
     "@electric-sql/pglite-pgvector": "^0.0.17",
     "@huggingface/transformers": "^4.3.2",
     "drizzle-orm": "^0.45.4",
+    "next": "^16.4.6",
     "pg": "^8.23.1",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
     "zod": "^4.6.7"
   }
 }

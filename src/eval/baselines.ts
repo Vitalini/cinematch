@@ -1,27 +1,7 @@
 import { buildFilters, compareQids, passesFilters } from '../engine/filters.ts';
 import { MOOD_GENRES } from '../engine/moods.ts';
 import type { Candidate, RecommendInput } from '../engine/types.ts';
-
-/** Words in free text that name a genre bucket. */
-const TEXT_GENRES: Array<[RegExp, string]> = [
-  [/\bhorror\b/i, 'horror'],
-  [/\bwar\b|\bsoldiers?\b/i, 'war'],
-  [/\bsports?\b/i, 'sport'],
-  [/\bmusic(al)?\b/i, 'music'],
-  [/\bdocumentar(y|ies)\b/i, 'documentary'],
-  [/\bheist\b|\bcrime\b|\bgangsters?\b/i, 'crime'],
-  [/\bcourtroom\b|\btrial\b|\bdrama\b/i, 'drama'],
-  [/\bspace\b|\bsci-?fi\b|\bscience fiction\b/i, 'science_fiction'],
-  [/\bfunny\b|\bcomed(y|ies)\b/i, 'comedy'],
-  [/\broman(ce|tic)\b/i, 'romance'],
-  [/\bthrillers?\b/i, 'thriller'],
-  [/\badventure\b|\broad trip\b/i, 'adventure'],
-  [/\bmyster(y|ies)\b/i, 'mystery'],
-  [/\bwesterns?\b/i, 'western'],
-  [/\bfantasy\b/i, 'fantasy'],
-];
-
-export const textGenres = (text: string) => TEXT_GENRES.filter(([re]) => re.test(text)).map(([, b]) => b);
+import { textGenres } from '../server/parse-text.ts';
 
 /** A film as the baselines see it: the engine candidate plus its genre buckets. */
 export interface BaselineFilm {

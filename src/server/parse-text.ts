@@ -2,7 +2,7 @@ import { sql } from 'drizzle-orm';
 import { embedPrompts, promptSet, type PromptSet } from '../data/axes/zero-shot.ts';
 import { QUERY_PREFIX, type Embedder } from '../data/embed/model.ts';
 import type { Db } from '../db/client.ts';
-import { AXES, MOODS, type Axis } from '../engine/moods.ts';
+import { AXES, MOOD_GENRES, MOODS, type Axis } from '../engine/moods.ts';
 import type { Axes, Company, MoodId, RecommendRequest, SeedModifier } from '../engine/types.ts';
 import { dot, meanUnit } from '../engine/vector.ts';
 
@@ -38,6 +38,28 @@ const COMPANY_RULES: Array<[Company, RegExp]> = [
 const DOCUMENTARY_RE = /\b(?:documentar(?:y|ies)|docs?)\b/i;
 /** Asking for lesser-known films swaps the popularity and novelty weights. */
 const LESSER_KNOWN_RE = /\b(?:lesser[- ]known|little[- ]known|hidden gems?|obscure|underrated|under the radar)\b/i;
+/** Words in free text that name a genre bucket: a topic, not a mood. */
+const TEXT_GENRES: Array<[RegExp, string]> = [
+  [/\bhorror\b/i, 'horror'],
+  [/\bwar\b|\bsoldiers?\b/i, 'war'],
+  [/\bsports?\b/i, 'sport'],
+  [/\bmusic(al)?\b/i, 'music'],
+  [/\bdocumentar(y|ies)\b/i, 'documentary'],
+  [/\bheist\b|\bcrime\b|\bgangsters?\b/i, 'crime'],
+  [/\bcourtroom\b|\btrial\b|\bdrama\b/i, 'drama'],
+  [/\bspace\b|\bsci-?fi\b|\bscience fiction\b/i, 'science_fiction'],
+  [/\bfunny\b|\bcomed(y|ies)\b/i, 'comedy'],
+  [/\broman(ce|tic)\b/i, 'romance'],
+  [/\bthrillers?\b/i, 'thriller'],
+  [/\badventure\b|\broad trip\b/i, 'adventure'],
+  [/\bmyster(y|ies)\b/i, 'mystery'],
+  [/\bwesterns?\b/i, 'western'],
+  [/\bfantasy\b/i, 'fantasy'],
+];
+
+/** Genre buckets named in the text. */
+export const textGenres = (text: string) => TEXT_GENRES.filter(([re]) => re.test(text)).map(([, b]) => b);
+
 const MODIFIER_RE = /\b(lighter|darker|shorter|faster)\b/gi;
 const SEED_RE = /\b(?:like|similar to)\s+([^,.;!?]+)/i;
 /** Words that may start a new clause after a title. */
@@ -178,14 +200,22 @@ export async function textAxes(text: string, embedder: Embedder): Promise<Partia
   );
 }
 
-/** Free text to request fields: rules first, then the rest embedded with the query prefix. */
+/**
+ * Free text to request fields: rules first, then the rest embedded with the query prefix.
+ * Genre words ("courtroom", "sports", "space") become a genre filter and a topical term. A
+ * mood is kept next to them only when it stands for one of those genres, so a topic never
+ * borrows an unrelated mood; otherwise the text maps onto the axes.
+ */
 export async function parseText(text: string, deps: ParseDeps): Promise<ParsedText> {
   const out = await parseRules(text, deps.resolveTitle);
   if (!hasContent(out.rest)) return out;
   const [queryVector] = await deps.embedder.embed([QUERY_PREFIX + out.rest]);
   out.request.queryVector = queryVector!;
+  const genres = textGenres(out.rest).filter((g) => g !== 'documentary');
+  if (genres.length) out.request.genres = genres;
   const moodId = nearestMood(queryVector!, await moodVectors(deps.embedder));
-  if (moodId) {
+  const topical = genres.length > 0 || out.request.includeDocumentaries === true;
+  if (moodId && (!topical || MOOD_GENRES[moodId].some((g) => genres.includes(g)))) {
     out.request.moodId = moodId;
   } else {
     const axisTarget = await textAxes(out.rest, deps.embedder);

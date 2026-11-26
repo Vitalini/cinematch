@@ -1,7 +1,7 @@
 import tseslint from 'typescript-eslint';
 
 export default tseslint.config(
-  { ignores: ['node_modules/', 'data/', '.data/', '.cache/', '.next/', '.gate-logs/', 'coverage/', 'drizzle/'] },
+  { ignores: ['node_modules/', 'data/', '.data/', '.cache/', '.next/', '.gate-logs/', 'coverage/', 'drizzle/', 'next-env.d.ts', 'playwright-report/', 'test-results/'] },
   ...tseslint.configs.recommended,
   {
     rules: {
@@ -26,6 +26,22 @@ export default tseslint.config(
             },
             { group: ['../*', '!./*'], message: 'The engine imports only its own modules.' },
           ],
+        },
+      ],
+    },
+  },
+  {
+    // Every visible UI string comes from the dictionary in src/i18n.
+    files: ['src/app/**/*.tsx', 'src/components/**/*.tsx'],
+    rules: {
+      'no-restricted-syntax': [
+        'error',
+        { selector: 'JSXText[value=/[A-Za-z]/]', message: 'UI text comes from the dictionary in src/i18n.' },
+        { selector: 'JSXElement > JSXExpressionContainer > Literal[value=/[A-Za-z]/]', message: 'UI text comes from the dictionary in src/i18n.' },
+        { selector: 'JSXElement > JSXExpressionContainer > TemplateLiteral', message: 'UI text comes from the dictionary in src/i18n.' },
+        {
+          selector: 'JSXAttribute[name.name=/^(aria-label|aria-description|placeholder|title|alt|label)$/] > Literal',
+          message: 'UI text comes from the dictionary in src/i18n.',
         },
       ],
     },

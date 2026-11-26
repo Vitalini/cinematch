@@ -1,5 +1,6 @@
 import { existsSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { join } from 'node:path';
+import { fromRoot } from '../../paths.ts';
 
 /** The local embedding model. The vector columns take their size from this constant. */
 export const EMBEDDING_MODEL_ID = 'Xenova/bge-base-en-v1.5';
@@ -8,7 +9,7 @@ export const EMBEDDING_DTYPE = 'q8';
 export const MAX_TOKENS = 512;
 /** Prefix for short search queries, from the model card. Documents take no prefix. */
 export const QUERY_PREFIX = 'Represent this sentence for searching relevant passages: ';
-export const MODEL_CACHE_DIR = resolve(import.meta.dirname, '..', '..', '..', '.cache', 'models');
+export const MODEL_CACHE_DIR = fromRoot('.cache', 'models');
 
 /** Turns texts into unit vectors. */
 export interface Embedder {

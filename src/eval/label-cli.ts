@@ -16,8 +16,9 @@ import { openDb } from '../db/client.ts';
 import { GOLDEN_DIR, LABELS_FILE, labelSchema, loadGolden, parseJsonl, type GoldenLabel } from './golden.ts';
 import { shuffled } from './metrics.ts';
 import { openGoldenRun, runSystems, SYSTEMS } from './run.ts';
+import { fromRoot } from '../paths.ts';
 
-export const POOL_FILE = resolve(import.meta.dirname, '..', '..', 'data', 'golden', 'pool.jsonl');
+export const POOL_FILE = fromRoot('data', 'golden', 'pool.jsonl');
 
 const applySchema = z.object({ query_id: z.string(), film_id: z.string().regex(/^Q\d+$/), label: z.enum(['fit', 'miss']) }).passthrough();
 

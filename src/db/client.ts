@@ -1,13 +1,13 @@
 import { mkdirSync } from 'node:fs';
-import { resolve } from 'node:path';
 import { PGlite } from '@electric-sql/pglite';
 import { pg_trgm } from '@electric-sql/pglite/contrib/pg_trgm';
 import { vector } from '@electric-sql/pglite-pgvector';
 import type { PgliteDatabase } from 'drizzle-orm/pglite';
 import * as schema from './schema.ts';
+import { fromRoot } from '../paths.ts';
 
 export const DEFAULT_DATABASE_URL = 'pglite:data/pglite';
-const MIGRATIONS = resolve(import.meta.dirname, '..', '..', 'drizzle');
+const MIGRATIONS = fromRoot('drizzle');
 
 /** Typed as the PGlite flavour; the Postgres driver exposes the same query API and `rows` shape. */
 export type Db = PgliteDatabase<typeof schema>;
