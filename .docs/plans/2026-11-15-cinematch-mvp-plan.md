@@ -33,7 +33,7 @@ CineMatch builds a local catalog of about 12,000 films from Wikidata (CC0) and E
 
 ### Problem Frame
 
-Genre filters and popularity lists do not answer "what fits tonight". The owner wants picks that combine taste, mood and hard constraints, with quality measured. `.docs/plan.md` settles the scenarios. This plan builds them with zero keys and no hosted services (D2, D3).
+Genre filters and popularity lists do not answer "what fits tonight". The goal is picks that combine taste, mood and hard constraints, with quality measured. `.docs/plan.md` settles the scenarios. This plan builds them with zero keys and no hosted services (D2, D3).
 
 ### Requirements
 
@@ -75,7 +75,7 @@ All are final and are not revisited here.
 - **D1 Data.** The backbone is Wikidata plus English Wikipedia: ids, title, year, runtime, genres, people and model text. TMDB is an optional, display-only enrichment (poster, rating badge, attribution) that runs only when `TMDB_API_TOKEN` is set. The quality signal never uses TMDB. Governs R1, R2, R3, R16.
 - **D2 Zero keys, zero infrastructure.** PGlite with pgvector through Drizzle, and no Docker. A zero-shot embedding tagger instead of an LLM. Runtime query embedding plus rules for free text. Template "why" lines. The LLM, and a Haiku batch tagger, sit behind flags with mocked tests and are not run in the MVP. Node 26 and npm only. Governs R1, R5, R10.
 - **D3 MVP delivery.** At most 7 stacked PRs, each with ≤ 3 units. Scripted acceptance checks. One `npm run setup`. A committed fixture catalog for network-free tests. Provisional golden labels and one automated tuning pass. MovieLens is optional. Governs R1, R17, R18.
-- **Non-commercial, owner and friends only.** Governs R19.
+- **Non-commercial use only.** Governs R19.
 - **Mobile-first web PWA. The recommendation API is separate from the UI.** Governs R4, R11.
 - **Everything is in English: UI, data, moods, golden set, reasons.** Governs R3, R15.
 - **Engine and evaluation land before the UI.** Governs R17.

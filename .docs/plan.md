@@ -116,7 +116,7 @@ Taken on 2026-11-15.
 
 | # | Question | Decision | Reason |
 |---|---|---|---|
-| 1 | Project goal | Non-commercial, for the owner and friends | The free TMDB and MovieLens terms fit. No legal review or paid agreements are needed. The architecture does not block a public product later: only the data licence changes. |
+| 1 | Project goal | Non-commercial, a personal project | The free TMDB and MovieLens terms fit. No legal review or paid agreements are needed. The architecture does not block a public product later: only the data licence changes. |
 | 2 | Platform | Web PWA. The recommendation API is separate from the UI | Poster cards and rating-based onboarding fit a chat poorly. A separate API allows a Telegram bot later without touching the engine. |
 | 3 | Language | Everything is in English: code, comments, documents, commit messages, the UI and the film data. UI strings live in a dictionary from day one | One language keeps the MVP small and matches a repository that will be public. English TMDB data is the most complete. The dictionary keeps other languages cheap to add. |
 | 4 | Paid LLM | Optional, off by default. Claude Haiku behind a flag | The default path needs no key: mood axes and free text use the local embedding model, the "why" line uses templates. The LLM is an upgrade, not a dependency. |
