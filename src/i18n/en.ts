@@ -35,7 +35,6 @@ export const en = {
     label: 'Search titles and people',
     placeholder: 'Search films, series or people',
     placeholderShort: 'Search films',
-    submit: 'Search',
     open: 'Search',
     title: 'Find a film or a series',
     lead: 'Search the whole catalog by title, or by the name of a director or an actor.',
