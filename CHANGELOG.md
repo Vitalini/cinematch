@@ -13,8 +13,10 @@ no releases yet.
   level to clear it; clearing a film rating restores an earlier watchlist mark.
 - Theme packs and badges for 10 rated and 10 loved titles per visible theme.
 - Optional, skippable year of birth, editable and removable on Taste and History. Minor profiles
-  use suitability rules; generic mood requests get a mild era prior and children a mood prior.
-- Rule-based age evaluation for suitability, release-year shifts and explicit-request equality.
+  use suitability rules; generic mood requests get a mild era prior, and children a mood prior
+  and a lean to family genres.
+- Rule-based age evaluation for suitability, the family lean, release-year shifts and
+  explicit-request equality.
 
 - Admin console: local or token access, catalog overview, title overrides and hides, Wikidata additions,
   maintenance jobs with progress and cancellation, profile marks import/export and PGlite backups
@@ -45,6 +47,10 @@ no releases yet.
 ### Changed
 
 - Taste shows about 30 films, saves every rating immediately and allows Show my picks at any count.
+  On a phone the theme chips sit in one row that scrolls sideways, so the first films show on the
+  first screen.
+- On a phone the status line with Undo shows at the top of the screen, clear of the next card's
+  controls.
 - Stats shows the three-way rating split, most-loved genres and badges instead of numeric averages
   and a histogram. Counts, watch time, favourites, decades and the timeline remain.
 

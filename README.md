@@ -91,7 +91,10 @@ year minus one, so it does not assume a birthday has passed. Generic mood reques
 boost for films from ages 8–30 and a penalty for much older films. Children also get a small
 preference for lower complexity and a livelier pace. The weights are 0.1 for era and 0.05 for
 the child mood prior; both halve after 10 taste-shaping films (loved, disliked or watchlisted).
-They reorder only the well-fitting set, not the mood fit. A seed, genre, topic, or text naming
+Children also lean to family genres: a film with no family, animation, comedy, adventure,
+fantasy or music genre loses 0.25, which does not shrink with ratings. It ranks such films after
+the family-leaning ones and removes none. The priors reorder only the well-fitting set, not the
+mood fit. A seed, genre, topic, or text naming
 anything beyond moods, feel and constraints gets no prior. The era reason appears only when
 the era term brought the film into the top picks; it names neither an age nor a birth year.
 
@@ -129,22 +132,23 @@ How to read it:
 
 ### Age prior
 
-Measured on the 12,000-film copy with `ageEra = 0.1` and `kidsMood = 0.05`, as recorded in the
-[taste plan](.docs/plans/2026-11-29-taste-ratings-badges-age-plan.md#deviations).
+Measured on the 12,000-film copy with `ageEra = 0.1`, `kidsMood = 0.05` and `kidsFamily = 0.25`,
+as recorded in the [taste plan](.docs/plans/2026-11-29-taste-ratings-badges-age-plan.md#deviations).
 The rules and queries were fixed before the picks were inspected.
 
-| Birth year | Suitability | Median release year: prior | Era weight 0, same viewer | No birth year | Explicit-request equality |
-|---|---:|---:|---:|---:|---:|
-| 2016 | 100% (75/75) | 1999 | 1976 | 1987 | 3/3 |
-| 2011 | 100% (75/75) | 2004.5 | 1987.5 | 1987 | 3/3 |
-| 2008 | 100% (75/75) | 2007 | 1992 | 1987 | 3/3 |
-| 1990 | — | 2005 | 1987 | 1987 | 3/3 |
-| 1960 | — | 1982 | 1987 | 1987 | 3/3 |
+| Birth year | Suitability | Family-leaning top 5 | Median release year: prior | Era weight 0, same viewer | No birth year | Explicit-request equality |
+|---|---:|---:|---:|---:|---:|---:|
+| 2016 | 100% (75/75) | 100% (60/60) | 1995 | 1978.5 | 1987 | 3/3 |
+| 2011 | 100% (75/75) | — | 2004.5 | 1987.5 | 1987 | 3/3 |
+| 2008 | 100% (75/75) | — | 2007 | 1992 | 1987 | 3/3 |
+| 1990 | — | — | 2005 | 1987 | 1987 | 3/3 |
+| 1960 | — | — | 1982 | 1987 | 1987 | 3/3 |
 
-Suitability means passing the app's rule, not a human assessment of each film. The same-viewer
+Suitability means passing the app's rule, not a human assessment of each film. The family-leaning
+column counts a child's top-5 picks on the generic queries whose top 30 holds at least five
+family-leaning films; each of those picks must have a family-leaning genre. The same-viewer
 comparison holds the suitability filter constant and turns off only the era term. Explicit
-requests keep the same ranking with and without the priors. Suitability and the expected median
-directions also hold at era weights 0.05 and 0.2. Reproduce with
+requests keep the same ranking with and without the priors. Reproduce with
 `npm run eval:age -- --dir <catalog-copy>`; the report is `eval/reports/age.json`.
 
 ## Quick start

@@ -666,6 +666,18 @@ Part A (U1–U5, U9).
 - **Hidden films in badges (U5).** Badges count a rated film after an admin hides it.
 - **Onboarding film count (U5).** `onboardingFilms` still returns 15. The change to 30 is U7's (U7 Files).
 - **Two names for the loved threshold.** The threshold is 8 in both. `LOVED_MIN_RATING` (rating.ts, client-safe) and the existing `LIKED_RATING` (profile.ts, server) are separate constants.
+- **Review pass (after U11).** Changes decided after the final run, with the review fixes.
+  - **Family lean for children.** For a viewer under 13 on a bare mood that names no topic, a film with no family-leaning genre (`family`, `animation`, `comedy`, `adventure`, `fantasy`, `music`; `FAMILY_GENRES` in `src/engine/age.ts`) gets `kidsFamily = -0.25` in its score and components. The mood axes are not used: they read "In the Mood for Love" as light and calm. The term does not shrink, removes no film and is absent with no year and from 13. The age evaluation adds P4 (blocking): when a child's top 30 for a generic query holds five family-leaning films, every top-5 pick has a family-leaning genre. Cozy, born 2016: before "In the Mood for Love", Freaky Friday, Happy Feet, The Parent Trap, Elf; after Freaky Friday, Happy Feet, The Parent Trap, Elf, City Lights. At 0.15 and 0.2 a 2016 viewer still had a non-family pick ("Conclave") with twelve family-leaning films in the top 30.
+
+    | Birth year | P1 | P4 | Median year: prior / ageEra 0 / no year | P2 | P3 |
+    |---|---|---|---|---|---|
+    | 2016 | 75/75 | 60/60 | 1995 / 1978.5 / 1987 | ok | 3/3 |
+    | 2011, 2008, 1990, 1960 | as above | — | as above | ok | 3/3 |
+
+  - **Phone Taste first screen.** This replaces "Theme chips wrap and never scroll sideways" (U7) below 640 px: the chips sit in one row that scrolls sideways, a focused chip scrolls into view whole, and the "N more" chip and `data-extra` are gone. The head is compact (`hero-compact`), the lead is shorter, and the chip and search labels are hidden on a phone only (`visually-hidden-narrow`). 390x844 shows four whole films after the year step; 1440x900 still shows five.
+  - **Status line.** On a phone the toast sits at the top of the screen, so it does not cover the controls of the card below the one just rated. A desktop keeps it at the bottom centre.
+  - **Header search.** The visually hidden submit button is gone; Enter submits the one-field form.
+  - **Review fixes.** A marks import skips every event of a film whose latest event in the file is `not_seen`, as migration 0004 does. The CLI rejects a `--born` or `--ref-year` that is not a year. A year change aborts a pack load, and a failed pack returns the active chip to the films the grid shows. A failed year save rethrows a plain error, so `route()` never logs the year in a query's parameters.
 
 ---
 
@@ -808,7 +820,7 @@ Taste tiles are compact: a thumb cover (`FilmCover variant="thumb"`) beside the 
 ### i18n keys (`src/i18n/en.ts`)
 
 - `rating.{loved, ok, not_for_me, group(title), prompt, saved(title, level), cleared(title), seriesCleared(title)}`
-- `onboarding.{title, lead, gridTitle, progress(n, goal), progressDone(n), themesTitle, wellKnown, moreThemes(n), fewerThemes, packError, search*, continue, saving, loading, error}`
+- `onboarding.{title, lead, gridTitle, progress(n, goal), progressDone(n), themesTitle, wellKnown, packError, search*, continue, saving, loading, error}`
 - `age.{title, optional, why, label, placeholder, save, skip, remove, saved(year), removed, failed, errors.{empty, digits, early, future}}`
 - `badges.{title, lead, count(earned, all), rated(what, goal), loved(what, goal), progress(count, goal), earned, won(names), showAll(n), showFewer}`; names in `themes.<id>.{label, what, rated, loved}`
 
@@ -825,7 +837,7 @@ Taste tiles are compact: a thumb cover (`FilmCover variant="thumb"`) beside the 
 | Rated tile | `getByTestId('onboarding-film')` with `data-film-id` and `data-level` once rated; the title is a visible `h3` (heading name = full title). Tile levels have no visible words: use the role names or `data-level`. |
 | Year step (first Taste visit) | `getByTestId('age-step')`; input `birth-year-input` (label `Year of birth`); buttons `age-save` (Save), `age-skip` (Skip) |
 | Year field on Taste / History | `taste-age` / `history-age`; `age-remove` (Remove) once a year is set; status line `role=status` |
-| Theme packs | `pack-default` (Well-known), `[data-testid="theme-chip"][data-theme="<id>"]`, `aria-pressed`; on a phone chips after the 7th carry `data-extra` and hide behind the `N more` chip (`aria-expanded`) |
+| Theme packs | `pack-default` (Well-known), `[data-testid="theme-chip"][data-theme="<id>"]`, `aria-pressed`; on a phone all chips sit in one row that scrolls sideways (Review pass) |
 | Badges | section `badges`; items `badge` with `data-badge="<theme>:<rated\|loved>"`, `data-earned`, `data-celebrate` (just earned); `badge-name`, `badge-progress` ("7/10") |
 | Progress and finish | `progress` ("N of 10 rated", then "N rated"); `onboarding-continue` ("Show my picks", never disabled, "Saving…" while saves finish) |
 | Toast | `toast`; on Taste a new badge says `Badge earned: <names>!` |
