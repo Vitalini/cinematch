@@ -1,3 +1,4 @@
+import { t } from '../src/i18n/index.ts';
 import { expect, test, type Page } from '@playwright/test';
 
 /** The sum of layout shifts inside the Tonight hero from navigation start until the profile answered. */
@@ -53,4 +54,32 @@ test.describe('on a 1440 px desktop', () => {
     expect(last).toHaveLength(2);
     expect(last).toEqual(first);
   });
+});
+
+test('a rating from a pick prevents a first-run banner flash on the next home load', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: /^Cozy/ }).click();
+  const card = page.getByTestId('film-card').first();
+  await expect(card).toBeVisible();
+  await card.getByRole('radio', { name: t.rating.ok, exact: true }).click();
+  await expect(page.getByTestId('toast')).toContainText(t.rating.ok);
+  await page.addInitScript(() => {
+    addEventListener('DOMContentLoaded', () => {
+      document.documentElement.dataset.firstVisitor = document.documentElement.dataset.visitor;
+    });
+  });
+  // Keep the profile response pending until after the first-paint state is inspected.
+  let release!: () => void;
+  const held = new Promise<void>((resolve) => { release = resolve; });
+  await page.route('**/api/v1/profile', async (route) => { await held; await route.continue(); });
+  try {
+    await page.goto('/', { waitUntil: 'domcontentloaded' });
+    await expect(page.locator('html')).toHaveAttribute('data-first-visitor', 'none');
+    await expect(page.getByTestId('first-run')).toBeHidden();
+  } finally {
+    release();
+    await page.unrouteAll({ behavior: 'wait' });
+  }
+  expect(await heroShift(page)).toBe(0);
+  await expect(page.getByTestId('first-run')).toBeHidden();
 });
