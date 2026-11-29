@@ -262,7 +262,7 @@ also a GET.
 | Variable | Default and purpose |
 |---|---|
 | `ADMIN_TOKEN` | Unset: local mode. Set a value of at least 24 characters to require login on every admin page and API call. |
-| `ADMIN_LOCAL` | Unset: local mode in `npm run dev` only. `1` or `true`: also on a production server. Never set it behind a proxy or tunnel. |
+| `ADMIN_LOCAL` | Unset, `0` or `false`: local mode in `npm run dev` only. `1` or `true`: also on a production server. Other values are a settings error. No effect when `ADMIN_TOKEN` is set. Never set it behind a proxy or tunnel. |
 | `BACKUP_DIR` | The PGlite folder name plus `-backups`; stores database copies. |
 
 A restore temporarily pauses database access, then resumes automatically. It keeps the replaced
