@@ -128,8 +128,13 @@ function checkResult(r: RecommendResult, i: RecommendInput): void {
   }
   expect(new Set(r.items.map((it) => it.filmId)).size).toBe(r.items.length);
   for (const it of r.items) {
-    for (const v of Object.values(it.components)) expect(v >= 0 && v <= 1).toBe(true);
-    const pre = it.score + (i.profile.notThisIds.has(it.filmId) ? DEFAULT_WEIGHTS.notThisPenalty : 0);
+    const { era = 0, kidsMood = 0, ...base } = it.components;
+    for (const v of Object.values(base)) expect(v >= 0 && v <= 1).toBe(true);
+    // The age terms are small and only for a viewer's bare mood.
+    if (!i.profile.viewer) expect(it.components).not.toHaveProperty('era');
+    expect(Math.abs(era)).toBeLessThanOrEqual(DEFAULT_WEIGHTS.ageEra);
+    expect(Math.abs(kidsMood)).toBeLessThanOrEqual(DEFAULT_WEIGHTS.kidsMood / 2);
+    const pre = it.score - era - kidsMood + (i.profile.notThisIds.has(it.filmId) ? DEFAULT_WEIGHTS.notThisPenalty : 0);
     expect(pre).toBeGreaterThanOrEqual(-1e-6);
     expect(pre).toBeLessThanOrEqual(1 + 1e-6);
   }
@@ -206,6 +211,21 @@ describe('engine invariants (fixture catalog)', () => {
     );
   });
 
+  it('11: a pick says the era decided it only when the ranking without the era term leaves it out and its era term is positive', () => {
+    fc.assert(
+      fc.property(arbInput, (i) => {
+        const r = rank(fixtureCandidates, i, DEFAULT_WEIGHTS, refsOf(i));
+        const without = new Set(rank(fixtureCandidates, i, { ...DEFAULT_WEIGHTS, ageEra: 0 }, refsOf(i)).items.map((it) => it.filmId));
+        for (const it of r.items) {
+          const era = it.reasons.findIndex((f) => f.kind === 'era_fit');
+          expect(era >= 0).toBe(!without.has(it.filmId) && (it.components.era ?? 0) > 0);
+          if (era >= 0) expect(era).toBe(it.reasons.length - 1);
+        }
+      }),
+      RUNS,
+    );
+  });
+
   it('8: engine modules import only each other and node:crypto', () => {
     const dir = join(import.meta.dirname, '..');
     for (const file of readdirSync(dir).filter((f) => f.endsWith('.ts'))) {
@@ -263,7 +283,7 @@ describe('engine scenarios', () => {
     const r = await recommend(i, { source });
     expect(r.items.length).toBe(5);
     expect(r.items.some((it) => it.reasons.some((f) => f.kind === 'similar_to_liked' && f.filmIds.includes(liked)))).toBe(true);
-    expect(r).toMatchObject({ engineVersion: 'engine-2', catalogVersion: 'fixture-1', weights: DEFAULT_WEIGHTS });
+    expect(r).toMatchObject({ engineVersion: 'engine-3', catalogVersion: 'fixture-1', weights: DEFAULT_WEIGHTS });
     expect(r.inputHash).toMatch(/^[0-9a-f]{64}$/);
     expect((await recommend(i, { source })).inputHash).toBe(r.inputHash);
     expect((await recommend({ ...i, request: { ...i.request, k: 4 } }, { source })).inputHash).not.toBe(r.inputHash);
@@ -329,6 +349,24 @@ describe('engine scenarios', () => {
       for (const it of r.items) expect(kidsOk(byId.get(it.filmId)!)).toBe(true);
     }
     expect((await recommend(input({ moodId: 'cozy' }, { viewer }), { source: fixtureSource() })).items.length).toBeGreaterThan(0);
+  });
+
+  it('keeps the picks of an older viewer inside the set of films that fit a bare mood well', () => {
+    for (const moodId of MOODS.map((m) => m.id)) {
+      const plain = input({ moodId });
+      const floor = fitFloor(plain);
+      const fit = (id: string) => scoreCandidate(byId.get(id)!, scoringContext(plain, DEFAULT_WEIGHTS)).fitScore;
+      const ids = (i: RecommendInput) => rank(fixtureCandidates, i).items.map((it) => it.filmId);
+      if (!ids(plain).every((id) => fit(id) >= floor)) continue;
+      for (const id of ids(input({ moodId }, { viewer: { birthYear: 1960, refYear: 2026 } }))) expect(fit(id)).toBeGreaterThanOrEqual(floor);
+    }
+  });
+
+  it('brings in an era pick for some viewer and mood', () => {
+    const eraPicks = [1960, 1990, 2008, 2016].flatMap((birthYear) =>
+      MOODS.flatMap((m) => rank(fixtureCandidates, input({ moodId: m.id }, { viewer: { birthYear, refYear: 2026 } })).items.filter((it) => it.reasons.some((f) => f.kind === 'era_fit'))),
+    );
+    expect(eraPicks.length).toBeGreaterThan(0);
   });
 
   it('keeps kids requests to G, PG or unrated family films', async () => {

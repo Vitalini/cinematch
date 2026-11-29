@@ -30,6 +30,11 @@ export function UnderstoodChips({ understood }: { understood: Understood }) {
           {c}
         </li>
       ))}
+      {understood.suitability && (
+        <li className="chip" data-testid="understood-suitability">
+          {t.understood.suitability[understood.suitability]}
+        </li>
+      )}
     </ul>
   );
 }

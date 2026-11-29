@@ -98,7 +98,9 @@ export type ReasonFact =
   | { kind: 'matches_request'; similarity: number; axes?: Axes }
   | { kind: 'acclaim'; criticScore?: number; awardWins: number }
   | { kind: 'runtime_fit'; minutes: number; limit: number }
-  | { kind: 'hidden_gem'; popPct: number };
+  | { kind: 'hidden_gem'; popPct: number }
+  /** The era prior brought this pick in: it is not in the ranking without that term. */
+  | { kind: 'era_fit' };
 
 export interface Components {
   taste: number;
@@ -106,6 +108,10 @@ export interface Components {
   quality: number;
   popularity: number;
   novelty: number;
+  /** The era term added to the score; present only for a viewer's bare mood. */
+  era?: number;
+  /** The kids-mood term added to the score; present only for a viewer under 13 on a bare mood. */
+  kidsMood?: number;
 }
 
 export interface RecommendItem {

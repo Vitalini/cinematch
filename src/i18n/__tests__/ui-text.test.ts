@@ -40,6 +40,11 @@ describe('reason templates', () => {
     expect(renderReason({ kind: 'acclaim', awardWins: 1 }, ctx)).toBe('1 award win');
     expect(renderReason({ kind: 'runtime_fit', minutes: 94, limit: 100 }, ctx)).toBe('94 min, inside your 100-minute limit');
     expect(renderReason({ kind: 'hidden_gem', popPct: 0.1 }, ctx)).toBe('A lesser-known pick');
+    expect(renderReason({ kind: 'era_fit' }, ctx)).toBe('From the years your taste in films took shape');
+  });
+
+  it('names no age and no year in the era line', () => {
+    expect(renderReason({ kind: 'era_fit' }, ctx)).not.toMatch(/\d/);
   });
 
   it('never leaves a pick without a reason line', () => {

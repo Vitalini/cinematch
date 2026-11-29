@@ -40,8 +40,11 @@ export const HIDDEN_GEM_MIN_QUALITY_PCT = 0.6;
 
 const round2 = (x: number) => Math.round(x * 100) / 100;
 
-/** Typed facts behind a pick, in a fixed order. Templates turn them into words later. */
-export function reasonFacts(s: Scored, input: RecommendInput, ctx: ScoringContext, filters: Filters, refs: RankContext): ReasonFact[] {
+/**
+ * Typed facts behind a pick, in a fixed order. Templates turn them into words later. `eraOnly`:
+ * the ranking without the era term leaves this pick out; with a positive era term the era fact goes last.
+ */
+export function reasonFacts(s: Scored, input: RecommendInput, ctx: ScoringContext, filters: Filters, refs: RankContext, eraOnly = false): ReasonFact[] {
   const c: Candidate = s.candidate;
   const { request, profile } = input;
   const out: ReasonFact[] = [];
@@ -75,5 +78,7 @@ export function reasonFacts(s: Scored, input: RecommendInput, ctx: ScoringContex
   if (c.popPct != null && c.popPct <= HIDDEN_GEM_MAX_POP_PCT && quality >= HIDDEN_GEM_MIN_QUALITY_PCT) {
     out.push({ kind: 'hidden_gem', popPct: round2(c.popPct) });
   }
+
+  if (eraOnly && (s.components.era ?? 0) > 0) out.push({ kind: 'era_fit' });
   return out;
 }

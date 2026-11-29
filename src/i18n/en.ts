@@ -302,6 +302,7 @@ export const en = {
     documentaries: 'Documentaries included',
     lesserKnown: 'Lesser-known films',
     axes: (words: string) => `Feel: ${words}`,
+    suitability: { family: 'Family-safe', teen: 'Teen-safe' },
   },
   modifiers: { lighter: 'lighter', darker: 'darker', shorter: 'shorter', faster: 'faster', newer: 'newer' } satisfies Record<SeedModifier, string>,
   axes: {
@@ -322,6 +323,7 @@ export const en = {
     acclaimAwards: (wins: number) => `${wins} award ${wins === 1 ? 'win' : 'wins'}`,
     runtimeFit: (minutes: number, limit: number) => `${minutes} min, inside your ${limit}-minute limit`,
     hiddenGem: 'A lesser-known pick',
+    eraFit: 'From the years your taste in films took shape',
     fallback: 'A strong all-round match for tonight',
     and: ' and ',
     list: ', ',

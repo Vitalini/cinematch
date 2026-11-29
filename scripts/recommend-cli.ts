@@ -4,6 +4,7 @@
  *   npm run recommend -- --mood cozy --max-runtime 100 --company couple
  *   npm run recommend -- --text "dark thriller under 2 hours"
  *   npm run recommend -- --mood tense --love "Arrival" --love "Interstellar" --seen "Inception:9" --hide "Memento"
+ *   npm run recommend -- --mood cozy --born 2016 --ref-year 2026
  *
  * Profile flags build an in-memory profile; nothing is written to the database.
  */
@@ -35,6 +36,8 @@ const { values: args } = parseArgs({
     seen: { type: 'string', multiple: true, default: [] },
     hide: { type: 'string', multiple: true, default: [] },
     dislike: { type: 'string', multiple: true, default: [] },
+    born: { type: 'string' },
+    'ref-year': { type: 'string' },
     k: { type: 'string' },
     runs: { type: 'string', default: '20' },
     backend: { type: 'string' },
@@ -68,6 +71,8 @@ function describeFact(f: ReasonFact, title: (id: string) => string): string {
       return `${f.minutes} min within ${f.limit}`;
     case 'hidden_gem':
       return `lesser-known (pop pct ${f.popPct})`;
+    case 'era_fit':
+      return 'brought in by the era prior';
   }
 }
 
@@ -117,6 +122,7 @@ async function main(): Promise<void> {
     for (const t of args.hide) reactions.push({ filmId: await resolve(t), kind: 'hide' });
     for (const t of args.dislike) reactions.push({ filmId: await resolve(t), kind: 'dislike' });
     const profile = buildProfile(reactions, await filmVectors(db, reactions.map((r) => r.filmId)));
+    if (args.born) profile.viewer = { birthYear: Number(args.born), refYear: args['ref-year'] ? Number(args['ref-year']) : new Date().getUTCFullYear() };
 
     const version = await db.execute<{ v: string | null }>(sql`select max(catalog_version) as v from film`);
     const input: RecommendInput = { request, profile, catalogVersion: version.rows[0]?.v ?? 'unknown' };
@@ -141,7 +147,7 @@ async function main(): Promise<void> {
 
     const shown = { ...request, queryVector: request.queryVector ? `<${request.queryVector.length}-d>` : undefined };
     console.log(`request ${JSON.stringify(shown)}`);
-    console.log(`profile: ${profile.ratedCount} rated, ${profile.likedIds.size} liked, ${profile.excludeIds.size} excluded`);
+    console.log(`profile: ${profile.ratedCount} rated, ${profile.likedIds.size} liked, ${profile.excludeIds.size} excluded${profile.viewer ? `, born ${profile.viewer.birthYear} (read in ${profile.viewer.refYear})` : ''}`);
     result.items.forEach((item, n) => {
       const f = info.get(item.filmId);
       const pop = f?.pop_pct != null ? f.pop_pct.toFixed(2) : '?';

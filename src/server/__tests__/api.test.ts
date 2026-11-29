@@ -10,6 +10,8 @@ import { readFixtureSeries } from '../../db/load-fixture.ts';
 import { handleHealth, handleLists, handleOnboardingGet, handleOnboardingPost, handleProfile, handleProfileDelete, handleProfilePatch, handleReactionPost, handleRecommend, handleSearch, handleSeriesWatchDelete, handleSeriesWatchPut, handleStats, handleTitleSearch } from '../api.ts';
 import { createPgSource } from '../candidates.ts';
 import { createRuntime, type Runtime } from '../runtime.ts';
+import type { Llm } from '../../llm/client.ts';
+import { t } from '../../i18n/index.ts';
 import { COOKIE_NAME, signProfileId } from '../session.ts';
 
 /** Every text embeds to the first film's direction: enough for the parser and the engine. */
@@ -296,6 +298,37 @@ describe('year of birth', () => {
     const { films } = await read(await handleOnboardingGet(rt, get('/onboarding', cookie)));
     expect(films.length).toBeGreaterThan(0);
     for (const f of films) expect(kidsOk(fixtureCandidates.find((c) => c.id === f.id)!)).toBe(true);
+  });
+
+  it('says when an age rule filters the picks: family-safe under 13, teen-safe from 13 to 17, nothing for an adult', async () => {
+    const thisYear = new Date().getUTCFullYear();
+    for (const [birthYear, suitability] of [[thisYear - 10, 'family'], [thisYear - 16, 'teen'], [thisYear - 40, undefined]] as const) {
+      const cookie = cookieOf(await handleProfile(rt, get('/profile')))!;
+      await handleProfilePatch(rt, patch({ birthYear }, cookie));
+      const { understood } = await read(await handleRecommend(rt, post('/recommend', { moodId: 'cozy', company: 'solo' }, cookie)));
+      expect(understood.suitability).toBe(suitability);
+    }
+    const anyone = await read(await handleRecommend(rt, post('/recommend', { moodId: 'cozy', company: 'kids' })));
+    expect(anyone.understood).not.toHaveProperty('suitability');
+  });
+
+  it('leaves the era line out of what the optional LLM sees and rewords', async () => {
+    const calls: string[] = [];
+    const llm: Llm = { model: 'stub', stats: { calls: 0, fallbacks: 0 }, callTool: async (call) => (calls.push(call.user), null) };
+    const withLlm = await createRuntime({ db: h.db, source: rt.source, cookieSecret: SECRET, loadEmbedder: async () => stubEmbedder, llm });
+    const eraLine = t.reasons.eraFit;
+    let seen = 0;
+    for (const birthYear of [1950, 1960, 1975, 1990, 2010]) {
+      const cookie = cookieOf(await handleProfile(withLlm, get('/profile')))!;
+      await handleProfilePatch(withLlm, patch({ birthYear }, cookie));
+      for (const moodId of ['cozy', 'moving', 'epic', 'funny', 'tense', 'calm_beautiful']) {
+        const { items } = await read(await handleRecommend(withLlm, post('/recommend', { moodId }, cookie)));
+        seen += items.filter((i: { reasons: string[] }) => i.reasons.includes(eraLine)).length;
+      }
+    }
+    expect(seen).toBeGreaterThan(0);
+    expect(calls.length).toBeGreaterThan(0);
+    for (const user of calls) expect(user).not.toContain(eraLine);
   });
 
   it('deletes the year with the profile', async () => {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ageFloor, minorRule } from '../age.ts';
+import { ageFloor, eraAffinity, eraStrength, kidsMoodPrior, minorRule, priorShrink } from '../age.ts';
 
 const REF = 2026;
 const rule = (birthYear: number) => minorRule({ birthYear, refYear: REF });
@@ -18,5 +18,38 @@ describe('age floor and the rules for minors', () => {
     expect(rule(2007)).toEqual({ kids: false, teenAge: null });
     expect(rule(1990)).toEqual({ kids: false, teenAge: null });
     expect(minorRule(undefined)).toEqual({ kids: false, teenAge: null });
+  });
+
+  it('scores the era +1 in the formative years, 0 just outside them, and down to -s for much older films', () => {
+    const b = 1990;
+    const age = ageFloor(b, REF);
+    expect(eraAffinity(b + 8, b, age)).toBe(1);
+    expect(eraAffinity(b + 30, b, age)).toBe(1);
+    expect(eraAffinity(b + 7, b, age)).toBe(0);
+    expect(eraAffinity(b + 31, b, age)).toBe(0);
+    expect(eraAffinity(b - 10, b, age)).toBe(0);
+    expect(eraAffinity(b - 25, b, age)).toBeCloseTo(-eraStrength(age) / 2, 12);
+    expect(eraAffinity(b - 40, b, age)).toBe(-eraStrength(age));
+    expect(eraAffinity(b - 70, b, age)).toBe(-eraStrength(age));
+    expect(eraAffinity(null, b, age)).toBe(0);
+  });
+
+  it('keeps the penalty strength at 1 for minors and at 18, and lets it fall to 0.25 at 60 and after', () => {
+    expect([9, 17, 18].map(eraStrength)).toEqual([1, 1, 1]);
+    expect(eraStrength(39)).toBeCloseTo(0.625, 12);
+    expect(eraStrength(60)).toBe(0.25);
+    expect(eraStrength(80)).toBe(0.25);
+  });
+
+  it('shrinks the priors as rated films grow: 1 with none, 0.5 at ten', () => {
+    expect(priorShrink(0, 10)).toBe(1);
+    expect(priorShrink(10, 10)).toBe(0.5);
+    expect(priorShrink(30, 10)).toBe(0.25);
+  });
+
+  it('leans a child toward simpler, livelier films: from -0.5 to +0.5 around a neutral 0', () => {
+    expect(kidsMoodPrior({ tone: 0.5, pace: 1, intensity: 0.5, complexity: 0 })).toBe(0.5);
+    expect(kidsMoodPrior({ tone: 0.5, pace: 0, intensity: 0.5, complexity: 1 })).toBe(-0.5);
+    expect(kidsMoodPrior({ tone: 0.5, pace: 0.5, intensity: 0.5, complexity: 0.5 })).toBe(0);
   });
 });

@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { ageFloor, eraAffinity, kidsMoodPrior } from '../age.ts';
 import { buildFilters, kidsOk, passesFilters } from '../filters.ts';
 import { keepTastePick, MOOD_FIT_POOL, TASTE_PICK_MIN_LIKED, wellFitting } from '../mmr.ts';
 import { rank, seedNeighbourhoods } from '../recommend.ts';
@@ -327,5 +328,72 @@ describe('reasons', () => {
       const c = fixtureCandidates.find((x) => x.id === it.filmId)!;
       expect(it.reasons.some((f) => f.kind === 'matches_request')).toBe(cosine(c.embedding, v) >= query.p99);
     }
+  });
+});
+
+describe('age priors', () => {
+  const W = DEFAULT_WEIGHTS;
+  const viewer = (birthYear: number) => ({ birthYear, refYear: 2026 });
+  const era = (c: Candidate, birthYear: number) => W.ageEra * eraAffinity(c.year, birthYear, ageFloor(birthYear, 2026));
+  const kids = (c: Candidate) => W.kidsMood * kidsMoodPrior(c.mood!.axes);
+  /** Scores every fixture film for a request with and without a viewer born in `birthYear`. */
+  const both = (request: Parameters<typeof input>[0], birthYear: number, seed: Candidate | null = null) =>
+    fixtureCandidates.map((c) => ({
+      c,
+      plain: scoreCandidate(c, scoringContext(input(request), W, seed)),
+      aged: scoreCandidate(c, scoringContext(input(request, { viewer: viewer(birthYear) }), W, seed)),
+    }));
+
+  it('adds only the era term to the score of a bare mood; the fit score stays, so the well-fitting set does too', () => {
+    for (const { c, plain, aged } of both({ moodId: 'cozy' }, 1960)) {
+      expect(aged.fitScore).toBe(plain.fitScore);
+      expect(aged.baseScore).toBe(plain.baseScore);
+      expect(aged.score).toBeCloseTo(plain.score + era(c, 1960), 5);
+      expect(aged.components.era).toBeCloseTo(era(c, 1960), 5);
+      expect(aged.components).not.toHaveProperty('kidsMood');
+    }
+    expect(both({ moodId: 'cozy' }, 1960).some(({ plain, aged }) => aged.score !== plain.score)).toBe(true);
+  });
+
+  it('leaves seed, genre and plain-text requests as they were, also for a child', () => {
+    const seed = fixtureCandidates.find((c) => c.id === byTitle('Arrival'))!;
+    const requests: Array<[Parameters<typeof input>[0], Candidate | null]> = [
+      [{ seed: { filmId: seed.id, modifiers: [] } }, seed],
+      [{ genres: ['comedy'], queryVector: fixtureVector(byTitle('Chef')) }, null],
+      [{ queryVector: fixtureVector(byTitle('Coco')) }, null],
+    ];
+    for (const [request, s] of requests) {
+      for (const birthYear of [1960, 2016]) for (const { plain, aged } of both(request, birthYear, s)) expect(aged).toEqual(plain);
+    }
+  });
+
+  it('gives text that names only axes ("slow and dark") the era term: it runs in mood focus', () => {
+    const request = { queryVector: fixtureVector(byTitle('Seven')), axisTarget: { pace: 0, tone: 1 } };
+    expect(requestFocus(input(request).request)).toBe('mood');
+    for (const { c, plain, aged } of both(request, 1960)) expect(aged.score).toBeCloseTo(plain.score + era(c, 1960), 5);
+  });
+
+  it('adds the kids-mood term on top of the era term for a child with no taste', () => {
+    for (const { c, plain, aged } of both({ moodId: 'funny' }, 2016)) {
+      expect(aged.score).toBeCloseTo(plain.score + era(c, 2016) + kids(c), 5);
+      expect(aged.components.kidsMood).toBeCloseTo(kids(c), 5);
+    }
+  });
+
+  it('gives a teen and an adult no kids-mood term', () => {
+    for (const birthYear of [2012, 1990]) {
+      for (const { c, plain, aged } of both({ moodId: 'funny' }, birthYear)) {
+        expect(aged.components).not.toHaveProperty('kidsMood');
+        expect(aged.score).toBeCloseTo(plain.score + era(c, birthYear), 5);
+      }
+    }
+  });
+
+  it('halves both terms at ten films that shape the taste', () => {
+    const c = fixtureCandidates.find((x) => x.id === byTitle('My Neighbor Totoro'))!;
+    const at = (ratedCount: number) => scoreCandidate(c, scoringContext(input({ moodId: 'funny' }, { viewer: viewer(2016), ratedCount }), W)).components;
+    expect(at(0).era).toBeLessThan(0);
+    expect(at(10).era).toBeCloseTo(at(0).era! / 2, 5);
+    expect(at(10).kidsMood).toBeCloseTo(at(0).kidsMood! / 2, 5);
   });
 });
