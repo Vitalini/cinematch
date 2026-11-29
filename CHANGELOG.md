@@ -42,3 +42,14 @@ no releases yet.
   needs `ADMIN_LOCAL=1` for local mode, because a proxy on the same machine can make requests look
   local; every admin API request a page of another site starts (`Sec-Fetch-Site: cross-site`) is
   refused, GET included.
+
+### Fixed
+
+- The first-visit buttons on Tonight no longer move when the web fonts arrive after the first
+  paint: the Latin fonts start loading before it.
+- A client-side navigation to Tonight (the end of the taste flow) no longer renders the first-paint
+  script, which development builds reported as a console error.
+- `npm run build` no longer warns that the backup folder path traces the whole project.
+- The gate's personal-data scan accepts the sign-off line of Dependabot commits.
+- The README seed example uses a film that the 300-film sample also has, and shows how to change
+  the port.
