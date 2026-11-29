@@ -2,26 +2,26 @@
 
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { Check, EyeOff, Heart, ThumbsDown, type LucideIcon } from 'lucide-react';
+import { Check, Heart, ThumbsDown, type LucideIcon } from 'lucide-react';
 import { useEffect, useId, useRef, useState } from 'react';
 import { t } from '../i18n/index.ts';
-import type { MarkKind } from '../server/api.ts';
+import type { FilmRating } from '../server/api.ts';
 import type { FilmView } from '../server/films.ts';
+import { levelKind, type RatedKind } from '../server/rating.ts';
 import { api, ApiError, isAbort } from './api-client.ts';
 import { FilmCover } from './FilmCover.tsx';
 
-type Marks = Record<string, MarkKind>;
+type Marks = Record<string, RatedKind>;
 type Load = { status: 'loading' } | { status: 'error' } | { status: 'ready'; films: FilmView[]; minMarks: number };
 
-const VERDICTS: ReadonlyArray<{ kind: MarkKind; label: string; Icon: LucideIcon }> = [
+const VERDICTS: ReadonlyArray<{ kind: RatedKind; label: string; Icon: LucideIcon }> = [
   { kind: 'love', label: t.onboarding.love, Icon: Heart },
   { kind: 'dislike', label: t.onboarding.dislike, Icon: ThumbsDown },
   { kind: 'seen', label: t.onboarding.seen, Icon: Check },
-  { kind: 'not_seen', label: t.onboarding.notSeen, Icon: EyeOff },
 ];
-const ICON_OF = Object.fromEntries(VERDICTS.map((v) => [v.kind, v.Icon])) as Record<MarkKind, LucideIcon>;
+const ICON_OF = Object.fromEntries(VERDICTS.map((v) => [v.kind, v.Icon])) as Record<RatedKind, LucideIcon>;
 
-/** Onboarding: mark 10 to 15 films as love, not for me, seen or not seen, then see the picks. */
+/** Onboarding: mark 10 to 15 films as love, not for me or seen, then see the picks. */
 export function Onboarding() {
   const router = useRouter();
   const [load, setLoad] = useState<Load>({ status: 'loading' });
@@ -36,10 +36,10 @@ export function Onboarding() {
 
   useEffect(() => {
     const ctrl = new AbortController();
-    api<{ films: FilmView[]; marks: Array<{ filmId: string; kind: MarkKind }>; minMarks: number }>('/api/v1/onboarding', { signal: ctrl.signal })
+    api<{ films: FilmView[]; ratings: FilmRating[]; minMarks: number }>('/api/v1/onboarding', { signal: ctrl.signal })
       .then((r) => {
         setLoad({ status: 'ready', films: r.films, minMarks: r.minMarks });
-        const loaded = Object.fromEntries(r.marks.map((m) => [m.filmId, m.kind]));
+        const loaded = Object.fromEntries(r.ratings.map((m) => [m.filmId, levelKind(m.level)]));
         setMarks(loaded);
         setStored(loaded);
       })
@@ -89,7 +89,7 @@ export function Onboarding() {
       setSaveError(err instanceof ApiError ? t.onboarding.saveError : t.errors.generic);
     }
   };
-  const toggle = (filmId: string, kind: MarkKind) => {
+  const toggle = (filmId: string, kind: RatedKind) => {
     const unmark = marks[filmId] === kind;
     setMarks((m) => {
       const next = { ...m };

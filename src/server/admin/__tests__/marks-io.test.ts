@@ -74,6 +74,12 @@ describe('marks export and import', () => {
     expect((await exportMarks(h.db, id)).series[0]!.rating).toBe(10);
   });
 
+  it('skips and counts "not seen" marks from an older file, storing nothing for them', async () => {
+    const notSeen = (filmId: string) => ({ ...mark(), filmId, kind: 'not_seen' as const, rating: null });
+    expect(await importMarks(h.db, id, { ...empty(), reactions: [notSeen('Q1'), notSeen('Q2'), mark('2021-01-01T00:00:00.000Z')] })).toMatchObject({ imported: 1, skipped: 2 });
+    expect((await exportMarks(h.db, id)).reactions.map((r) => r.kind)).toEqual(['love']);
+  });
+
   it('skips and counts unknown film and series ids', async () => {
     expect(await importMarks(h.db, id, { ...empty(), reactions: [mark(), { ...mark(), filmId: 'Q999' }], series: [{ ...series(), seriesId: 'Q999' }] })).toMatchObject({ imported: 1, unknown: 2 });
   });

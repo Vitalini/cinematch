@@ -92,7 +92,8 @@ export async function importMarks(db: Db, id: string | null, raw: unknown) {
       for (const r of batch) {
         if (!known.has(r.filmId)) { summary.unknown++; continue; }
         const key = eventKey(r);
-        if (keys.has(key)) { summary.skipped++; continue; }
+        // "Not seen" is no longer a mark: an older file may still carry it.
+        if (r.kind === 'not_seen' || keys.has(key)) { summary.skipped++; continue; }
         keys.add(key);
         values.push({ ...r, profileId, createdAt: sql`${r.createdAt}::timestamptz` });
         summary.imported++;

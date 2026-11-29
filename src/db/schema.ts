@@ -149,8 +149,13 @@ export const profile = pgTable(
     lastSeenAt: timestamp('last_seen_at', { withTimezone: true }).notNull().defaultNow(),
     /** A name given in the admin; shown as "Profile <first 8 of id>" when null. */
     label: text('label'),
+    /** An optional year of birth (never a date): suitability rules for minors and an era prior. It never leaves this table. */
+    birthYear: smallint('birth_year'),
   },
-  (t) => [check('profile_label_length', sql`${t.label} is null or char_length(${t.label}) between 1 and 60`)],
+  (t) => [
+    check('profile_label_length', sql`${t.label} is null or char_length(${t.label}) between 1 and 60`),
+    check('profile_birth_year_range', sql`${t.birthYear} is null or ${t.birthYear} between 1900 and 2100`),
+  ],
 );
 
 export const reaction = pgTable(

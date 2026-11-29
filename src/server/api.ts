@@ -3,7 +3,8 @@ import { z } from 'zod';
 import { film, profile, reaction, recommendationLog, tvSeries } from '../db/schema.ts';
 import { filmViews, onboardingFilms, type FilmView } from './films.ts';
 import { loadProfile } from './profile.ts';
-import { addReaction, profileLists, reactionBody, rebuildTaste, removeBody, removeFromList, titleStates, type TitleState } from './reactions.ts';
+import { RATED_KINDS, ratingLevel, type RatingLevel } from './rating.ts';
+import { addReaction, latestReactions, profileLists, reactionBody, rebuildTaste, removeBody, removeFromList, titleStates, type TitleState } from './reactions.ts';
 import { recommendBody, recommendForProfile } from './recommend-service.ts';
 import { gated } from './gate.ts';
 import { getRuntime, type Runtime } from './runtime.ts';
@@ -12,10 +13,7 @@ import { removeWatch, seriesStates, seriesViews, setWatch, UNSEEN_SERIES, unwatc
 import { loadStats } from './stats.ts';
 import { clearCookieHeader, COOKIE_NAME, readCookie, resolveSession, verifyProfileId, type Session } from './session.ts';
 
-/** Marks the onboarding screen offers. "seen" marks a film as watched with no effect on the taste. */
-export const MARK_KINDS = ['love', 'dislike', 'not_seen', 'seen'] as const;
-export type MarkKind = (typeof MARK_KINDS)[number];
-/** Marks a profile needs before onboarding counts as done. */
+/** Rated films a profile needs before onboarding counts as done. */
 export const ONBOARDING_MIN_MARKS = 10;
 
 export type ErrorCode = 'invalid_json' | 'invalid_request' | 'unknown_film' | 'unknown_series' | 'model_unavailable' | 'maintenance' | 'server_error';
@@ -40,19 +38,20 @@ async function readBody<T>(req: Request, schema: z.ZodType<T>): Promise<{ ok: tr
   return { ok: true, value: parsed.data };
 }
 
-/** The latest onboarding mark per film of a profile. A loved film with a rating came from a card, not from onboarding. */
-async function marksOf(rt: Runtime, profileId: string): Promise<Array<{ filmId: string; kind: MarkKind }>> {
-  const res = await rt.db.execute<{ film_id: string; kind: string; rating: number | null }>(sql`
-    select distinct on (film_id) film_id, kind, rating from reaction
-    where profile_id = ${profileId}
-    order by film_id, created_at desc, id desc`);
-  return res.rows.flatMap((r) => ((MARK_KINDS as readonly string[]).includes(r.kind) && r.rating == null ? [{ filmId: r.film_id, kind: r.kind as MarkKind }] : []));
+export type FilmRating = { filmId: string; level: RatingLevel };
+
+/** The rating of every film a profile has rated, on any screen, from the latest reaction per film. */
+async function ratingsOf(rt: Runtime, profileId: string): Promise<FilmRating[]> {
+  return (await latestReactions(rt.db, profileId)).flatMap((r) => {
+    const level = ratingLevel(r.kind, r.rating);
+    return level ? [{ filmId: r.film_id, level }] : [];
+  });
 }
 
 async function profileSummary(rt: Runtime, profileId: string) {
-  const [marks, profile] = await Promise.all([marksOf(rt, profileId), loadProfile(rt.db, profileId)]);
-  // `tasteFilms` counts every film that shapes the taste vector: onboarding marks and card reactions.
-  return { marked: marks.length, tasteFilms: profile.ratedCount, liked: profile.likedIds.size, minMarks: ONBOARDING_MIN_MARKS };
+  const [ratings, profile] = await Promise.all([ratingsOf(rt, profileId), loadProfile(rt.db, profileId)]);
+  // `marked` counts rated films; `tasteFilms` counts the films that shape the taste vector.
+  return { marked: ratings.length, tasteFilms: profile.ratedCount, liked: profile.likedIds.size, minMarks: ONBOARDING_MIN_MARKS };
 }
 
 /** `GET /api/v1/health`: catalog size and model state. Starts loading the model when it is idle. */
@@ -127,19 +126,19 @@ export async function handleTitleSearch(rt: Runtime, req: Request): Promise<Resp
   return json({ query, results: await searchTitles(rt, session.profileId, query, limit.data) }, 200, session);
 }
 
-/** `GET /api/v1/onboarding`: films to mark, with the profile's marks so far. */
+/** `GET /api/v1/onboarding`: films to rate, with the profile's ratings so far from any screen. */
 export async function handleOnboardingGet(rt: Runtime, req: Request): Promise<Response> {
   const session = await resolveSession(rt.db, req, rt.cookieSecret);
-  const [films, marks] = await Promise.all([onboardingFilms(rt.db), marksOf(rt, session.profileId)]);
+  const [films, ratings] = await Promise.all([onboardingFilms(rt.db), ratingsOf(rt, session.profileId)]);
   const shown = new Set(films.map((f) => f.id));
-  const extra = await filmViews(rt.db, marks.map((m) => m.filmId).filter((id) => !shown.has(id)));
-  return json({ films: [...films, ...extra], marks, minMarks: ONBOARDING_MIN_MARKS }, 200, session);
+  const extra = await filmViews(rt.db, ratings.map((m) => m.filmId).filter((id) => !shown.has(id)));
+  return json({ films: [...films, ...extra], ratings, minMarks: ONBOARDING_MIN_MARKS }, 200, session);
 }
 
 const onboardingBody = z
   .object({
-    marks: z.array(z.object({ filmId: z.string().regex(/^Q\d+$/), kind: z.enum(MARK_KINDS) }).strict()).max(100),
-    /** Films the user un-marked: their onboarding marks are deleted. An un-mark is sent alone, at once. */
+    marks: z.array(z.object({ filmId: z.string().regex(/^Q\d+$/), kind: z.enum(RATED_KINDS) }).strict()).max(100),
+    /** Films whose rating the user cleared: their love, seen and dislike rows are deleted. */
     cleared: z.array(z.string().regex(/^Q\d+$/)).max(100).default([]),
   })
   .strict()
@@ -157,7 +156,7 @@ export async function handleOnboardingPost(rt: Runtime, req: Request): Promise<R
   const marked = new Set(ids);
   const cleared = body.value.cleared.filter((id) => !marked.has(id));
   if (cleared.length) {
-    await rt.db.delete(reaction).where(and(eq(reaction.profileId, session.profileId), inArray(reaction.filmId, cleared), inArray(reaction.kind, [...MARK_KINDS])));
+    await rt.db.delete(reaction).where(and(eq(reaction.profileId, session.profileId), inArray(reaction.filmId, cleared), inArray(reaction.kind, [...RATED_KINDS])));
   }
   if (body.value.marks.length) await rt.db.insert(reaction).values(body.value.marks.map((m) => ({ profileId: session.profileId, filmId: m.filmId, kind: m.kind })));
   await rebuildTaste(rt.db, session.profileId);

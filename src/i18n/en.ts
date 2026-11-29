@@ -341,10 +341,9 @@ export const en = {
   },
   onboarding: {
     title: 'Teach CineMatch your taste',
-    lead: 'Mark at least ten films: love the ones you would watch again, flag the ones that are not for you, and say which ones you have seen or not seen. Search to add films you know well.',
+    lead: 'Mark at least ten films: love the ones you would watch again, flag the ones that are not for you, and mark the others you have seen. Search to add films you know well.',
     love: 'Love',
     dislike: 'Not for me',
-    notSeen: "Haven't seen",
     seen: 'Seen it',
     choiceLabel: (title: string) => `Your verdict on ${title}`,
     progress: (n: number, min: number) => `${n} of ${min} marked`,

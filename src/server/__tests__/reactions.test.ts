@@ -8,6 +8,7 @@ import { byTitle, fixtureVector } from '../../engine/__tests__/fixture-source.ts
 import { dot } from '../../engine/vector.ts';
 import { handleLists, handleOnboardingPost, handleProfile, handleProfileDelete, handleReactionDelete, handleReactionPost, handleRecommend } from '../api.ts';
 import { createPgSource, parseVector } from '../candidates.ts';
+import { titleStates } from '../reactions.ts';
 import { createRuntime, type Runtime } from '../runtime.ts';
 
 const stubEmbedder: Embedder = {
@@ -129,6 +130,21 @@ describe('reactions', () => {
     await handleOnboardingPost(rt, send('POST', '/onboarding', { marks: [{ filmId: byTitle('Arrival'), kind: 'love' }] }, cookie));
     const lists = await read(await handleLists(rt, get('/profile/lists', cookie)));
     expect(lists.history).toEqual([expect.objectContaining({ kind: 'love', rating: null })]);
+  });
+
+  it('clears a rating and shows the mark the film had before it was rated', async () => {
+    const { cookie } = await start();
+    const pid = profileIdOf(cookie);
+    const [listed, hidden] = [byTitle('Arrival'), byTitle('Primer')];
+    await react(cookie, { filmId: listed, kind: 'watchlist' });
+    await react(cookie, { filmId: listed, kind: 'love' });
+    await react(cookie, { filmId: hidden, kind: 'hide' });
+    await react(cookie, { filmId: hidden, kind: 'seen' });
+    for (const filmId of [listed, hidden]) await handleReactionDelete(rt, send('DELETE', '/reactions', { filmId, list: 'history' }, cookie));
+    const states = await titleStates(h.db, pid, [listed, hidden]);
+    expect(states.get(listed)).toMatchObject({ onList: true, seen: false });
+    expect(states.get(hidden)).toMatchObject({ onList: false, seen: false });
+    expect((await read(await handleLists(rt, get('/profile/lists', cookie)))).hidden).toEqual([expect.objectContaining({ film: expect.objectContaining({ id: hidden }) })]);
   });
 
   it('rejects unknown films, bad kinds and a rating on anything but "seen"', async () => {
