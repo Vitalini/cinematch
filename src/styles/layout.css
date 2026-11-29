@@ -461,6 +461,26 @@ main {
   }
 }
 
+/* A compact head on a phone, for a screen whose work starts right below it (Taste). */
+@media (max-width: 639px) {
+  .hero-compact {
+    padding: var(--space-4) 0 var(--space-4);
+  }
+
+  .hero-compact .eyebrow {
+    margin-bottom: var(--space-2);
+  }
+
+  .hero-compact .page-title {
+    font-size: var(--text-2xl);
+  }
+
+  .hero-compact .lead {
+    margin-top: var(--space-2);
+    font-size: var(--text-m);
+  }
+}
+
 /* Tonight and Similar: controls, then picks; side by side on a desktop. */
 .tonight {
   display: grid;

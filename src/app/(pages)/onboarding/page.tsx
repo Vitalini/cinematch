@@ -7,7 +7,7 @@ export const metadata: Metadata = { title: t.meta.onboardingTitle };
 export default function OnboardingPage() {
   return (
     <>
-      <section className="hero" aria-labelledby="onboarding-title">
+      <section className="hero hero-compact" aria-labelledby="onboarding-title">
         <p className="eyebrow">{t.nav.taste}</p>
         <h1 className="page-title" id="onboarding-title">
           {t.onboarding.title}

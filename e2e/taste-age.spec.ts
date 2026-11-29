@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 import { t } from '../src/i18n/index.ts';
 
 test('skip the optional year once and continue with zero ratings', async ({ page }) => {
@@ -104,28 +104,42 @@ test('Drama loads its pack and ten ratings earn Drama Explorer on Taste and Stat
   await expect(page.getByTestId('stats-film-ratings').locator('[data-level="ok"]')).toContainText(t.stats.levelCount(10, 100));
 });
 
+/** Whole Taste tiles between the header (when on screen) and the Taste bar, and the document width. */
+const tasteLayout = (page: Page) =>
+  page.evaluate(() => {
+    const footer = document.querySelector('.taste-bar')!.getBoundingClientRect();
+    const header = document.querySelector('header')?.getBoundingClientRect();
+    const top = header && header.top <= 0 && header.bottom > 0 ? header.bottom : 0;
+    const bottom = footer.top >= 0 && footer.top < innerHeight ? footer.top : innerHeight;
+    const whole = [...document.querySelectorAll('[data-testid="onboarding-film"]')].filter((el) => {
+      const box = el.getBoundingClientRect();
+      return box.top >= top && box.bottom <= bottom && box.left >= 0 && box.right <= 390;
+    }).length;
+    return { whole, width: document.documentElement.scrollWidth };
+  });
+
 for (const colorScheme of ['light', 'dark'] as const) {
-  test(`Taste fits six whole films on a 390 px screen without sideways scroll, ${colorScheme}`, async ({ page }) => {
+  test(`Taste shows four whole films on its first 390 px screen, six once scrolled, and no sideways scroll, ${colorScheme}`, async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await page.emulateMedia({ colorScheme });
     await page.goto('/onboarding');
     await page.getByTestId('age-step').getByTestId('age-skip').click();
     await expect(page.getByTestId('onboarding-film')).toHaveCount(30);
     await page.evaluate(() => document.fonts.ready);
-    // Measure one screen of the grid, below the page introduction and theme chips.
+    // The first screen after the year step: the introduction, one row of theme chips and the search above the films.
+    const first = await tasteLayout(page);
+    expect(first.whole).toBeGreaterThanOrEqual(4);
+    expect(first.width).toBeLessThanOrEqual(390);
+    // The chips scroll inside their row; a chip reached by the keyboard shows whole.
+    const last = page.getByTestId('theme-chip').last();
+    await last.focus();
+    const box = (await last.boundingBox())!;
+    expect(box.x).toBeGreaterThanOrEqual(0);
+    expect(box.x + box.width).toBeLessThanOrEqual(390);
+    // One screen of the grid.
     await page.getByTestId('onboarding-film').first().evaluate((el) => el.scrollIntoView({ block: 'start' }));
-    const layout = await page.evaluate(() => {
-      const footer = document.querySelector('.taste-bar')!.getBoundingClientRect();
-      const header = document.querySelector('header')?.getBoundingClientRect();
-      const top = header && header.top <= 0 && header.bottom > 0 ? header.bottom : 0;
-      const bottom = footer.top >= 0 && footer.top < innerHeight ? footer.top : innerHeight;
-      const whole = [...document.querySelectorAll('[data-testid="onboarding-film"]')].filter((el) => {
-        const box = el.getBoundingClientRect();
-        return box.top >= top && box.bottom <= bottom && box.left >= 0 && box.right <= 390;
-      }).length;
-      return { whole, width: document.documentElement.scrollWidth };
-    });
-    expect(layout.whole).toBeGreaterThanOrEqual(6);
-    expect(layout.width).toBeLessThanOrEqual(390);
+    const screen = await tasteLayout(page);
+    expect(screen.whole).toBeGreaterThanOrEqual(6);
+    expect(screen.width).toBeLessThanOrEqual(390);
   });
 }

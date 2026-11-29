@@ -19,8 +19,6 @@ import { ageAsked, showAgeStep } from './visitor.ts';
 type Taste = { films: FilmView[]; ratings: FilmRating[]; minMarks: number; birthYear: number | null; themes: ThemeOffer[] };
 type Load = { status: 'loading' } | { status: 'error' } | { status: 'ready'; taste: Taste; step: boolean };
 
-/** Theme chips a phone shows before "more"; a wider screen shows them all. */
-const CHIPS_FOLDED = 7;
 /** Badges reload this long after the last saved rating. */
 const BADGES_DELAY_MS = 400;
 
@@ -232,30 +230,31 @@ export function Onboarding() {
 
 /**
  * Theme packs as chips: "Well-known" brings back the first set, a theme loads its pack. A chip
- * shows how many of the theme's films are rated, and an award once its first badge is earned. A
- * phone shows the first chips and a "more" chip; the chips wrap and never scroll sideways.
+ * shows how many of the theme's films are rated, and an award once its first badge is earned. On a
+ * phone the chips sit in one row that scrolls sideways, so the films start high on the screen; a
+ * wider screen wraps them.
  */
 function ThemeChips({ themes, badges, active, onChoose }: { themes: readonly ThemeOffer[]; badges: readonly Badge[]; active: ThemeId | null; onChoose(id: ThemeId | null): void }) {
   const id = useId();
-  const [open, setOpen] = useState(false);
   const packs = themes.filter((th) => th.pack);
   if (packs.length === 0) return null;
   const rated = new Map(badges.filter((b) => b.kind === 'rated').map((b) => [b.themeId, b]));
   return (
     <section className="theme-packs" aria-labelledby={`${id}-title`}>
-      <h2 className="field-label" id={`${id}-title`}>
+      <h2 className="field-label visually-hidden-narrow" id={`${id}-title`}>
         {t.onboarding.themesTitle}
       </h2>
-      <ul className={open ? 'theme-chips is-open' : 'theme-chips'}>
+      {/* The browser scrolls a focused chip only until part of it shows; a keyboard user sees it whole. */}
+      <ul className="theme-chips" onFocus={(e) => e.target.scrollIntoView({ block: 'nearest', inline: 'nearest' })}>
         <li>
           <button type="button" className="theme-chip" aria-pressed={active == null} onClick={() => onChoose(null)} data-testid="pack-default">
             {t.onboarding.wellKnown}
           </button>
         </li>
-        {packs.map((th, i) => {
+        {packs.map((th) => {
           const badge = rated.get(th.id);
           return (
-            <li key={th.id} data-extra={i >= CHIPS_FOLDED || undefined}>
+            <li key={th.id}>
               <button type="button" className="theme-chip" aria-pressed={active === th.id} onClick={() => onChoose(th.id)} data-testid="theme-chip" data-theme={th.id}>
                 {badge?.earned && <Award className="icon" aria-hidden="true" />}
                 <span>{t.themes[th.id].label}</span>
@@ -264,13 +263,6 @@ function ThemeChips({ themes, badges, active, onChoose }: { themes: readonly The
             </li>
           );
         })}
-        {packs.length > CHIPS_FOLDED && (
-          <li className="theme-chips-toggle">
-            <button type="button" className="theme-chip theme-chip-more" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
-              {open ? t.onboarding.fewerThemes : t.onboarding.moreThemes(packs.length - CHIPS_FOLDED)}
-            </button>
-          </li>
-        )}
       </ul>
     </section>
   );
@@ -301,7 +293,7 @@ function FilmSearch({ onAdd, shown }: { onAdd(f: FilmView): void; shown: Readonl
 
   return (
     <div className="search">
-      <label className="field-label" htmlFor={id}>
+      <label className="field-label visually-hidden-narrow" htmlFor={id}>
         {t.onboarding.searchLabel}
       </label>
       <input id={id} className="search-input" type="search" value={q} placeholder={t.onboarding.searchPlaceholder} autoComplete="off" onChange={(e) => setQ(e.target.value)} />

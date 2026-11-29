@@ -56,10 +56,21 @@
 }
 
 /* The Taste screen: theme packs, a search, a grid of covers to rate, the badges and the year of
-   birth, with the progress and "Show my picks" pinned at the bottom. */
+   birth, with the progress and "Show my picks" pinned at the bottom. A phone keeps the parts above
+   the grid tight, so four whole films show on the first screen. */
 .onboarding {
   display: grid;
   gap: var(--space-5);
+}
+
+@media (max-width: 639px) {
+  .onboarding {
+    gap: var(--space-4);
+  }
+
+  .onboarding .search-input {
+    min-height: var(--tap);
+  }
 }
 
 .progress {
@@ -282,7 +293,8 @@ html:has(.taste-bar) {
   }
 }
 
-/* Theme packs: chips that wrap. A phone shows the first ones and a "more" chip. */
+/* Theme packs: chips that wrap. A phone keeps them in one row that scrolls sideways, edge to edge,
+   so the first films show without scrolling; the padding keeps the focus ring inside the row. */
 .theme-packs {
   display: grid;
   gap: var(--space-2);
@@ -292,6 +304,26 @@ html:has(.taste-bar) {
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-2);
+}
+
+@media (max-width: 639px) {
+  .theme-chips {
+    flex-wrap: nowrap;
+    margin: calc(-1 * var(--space-1)) calc(-1 * var(--space-5));
+    padding: var(--space-1) var(--space-5);
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scroll-padding-inline: var(--space-5);
+    scrollbar-width: none;
+  }
+
+  .theme-chips::-webkit-scrollbar {
+    display: none;
+  }
+
+  .theme-chips > li {
+    flex: none;
+  }
 }
 
 .theme-chip {
@@ -342,22 +374,6 @@ html:has(.taste-bar) {
   opacity: 0.8;
 }
 
-.theme-chip-more {
-  border-style: dashed;
-  color: var(--ink-muted);
-}
-
-@media (max-width: 639px) {
-  .theme-chips:not(.is-open) > [data-extra] {
-    display: none;
-  }
-}
-
-@media (min-width: 640px) {
-  .theme-chips-toggle {
-    display: none;
-  }
-}
 
 /* Badges: an icon, the name, what it asks and a meter. An earned badge turns to the accent; a badge
    earned just now pops and glows once. */
