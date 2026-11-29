@@ -12,7 +12,7 @@ import type { CandidateQuery, CandidateSource, RecommendInput } from '../../engi
 import { moodTarget } from '../../engine/score.ts';
 import { MOOD_GENRES } from '../../engine/moods.ts';
 import { createMemoryBackedSource, createPgSource } from '../candidates.ts';
-import { catalogKnowsAWord, contentWords, nothingRead, parseText, titleResolver, wordAxes } from '../parse-text.ts';
+import { catalogKnowsAWord, contentWords, namesTopic, nothingRead, parseText, titleResolver, wordAxes } from '../parse-text.ts';
 import { buildProfile, loadProfile } from '../profile.ts';
 
 let h: DbHandle;
@@ -146,7 +146,18 @@ describe('free-text parser', () => {
 
   it('extracts runtime, company and seed from "under 90 minutes with kids like Paddington"', async () => {
     const r = await parse('under 90 minutes with kids like Paddington');
-    expect(r).toEqual({ request: { maxRuntimeMin: 90, company: 'kids', seed: { filmId: byTitle('Paddington 2'), modifiers: [] } }, rest: '' });
+    expect(r).toEqual({ request: { maxRuntimeMin: 90, company: 'kids', seed: { filmId: byTitle('Paddington 2'), modifiers: [] }, namesTopic: true }, rest: '' });
+  });
+
+  it('marks text that names a topic; mood, feel and constraint words name none', async () => {
+    for (const text of ['something cozy under 100 minutes', 'slow and dark', 'make me think', "I'm in the mood for something tense", 'a feel-good movie for the family', 'hidden gems, short']) {
+      expect(namesTopic(text), text).toBe(false);
+      expect((await parse(text)).request.namesTopic, text).toBeUndefined();
+    }
+    for (const text of ['a black-and-white film noir', 'a classic courtroom drama', 'like Arrival', 'something from the 80s', 'a Kubrick film', 'an action film', 'a documentary', 'a film about a lighthouse keeper']) {
+      expect(namesTopic(text), text).toBe(true);
+      expect((await parse(text)).request.namesTopic, text).toBe(true);
+    }
   });
 
   it('reads hours, "short", couples and seed modifiers', async () => {

@@ -43,6 +43,11 @@ export interface RecommendRequest {
    * at least one of them, and the text similarity joins the mood component as a topical term.
    */
   genres?: string[];
+  /**
+   * The free text names a topic (a genre, style, era, subject, title or person): the request is
+   * explicit, so it gets no age prior and no era reason, also in mood focus. Set by the parser.
+   */
+  namesTopic?: boolean;
 }
 
 /** Who is watching: a year of birth and the year it is read in. The engine reads no clock. */

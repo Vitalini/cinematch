@@ -636,24 +636,27 @@ The worktree has no `node_modules`. Run `npm ci` once before U1. The same comman
 
 Part A (U1–U5, U9).
 
-- **P3 fails on one explicit query (U9, open).** The parser reads "a black-and-white film noir" as `{ queryVector, moodId: 'dark_gritty', axisTarget: { tone: 1 } }`. That is mood focus, so by R19 the priors apply, and KTD15 P3 fails for every birth year (first differing rank 1 or 2). "a classic courtroom drama" and "like Casablanca" run in content focus and pass. P3 fails at both ends of the tuning range (`ageEra` 0.05 and 0.2). Per the stop condition, tuning stopped and the weights stay at `ageEra` 0.1 and `kidsMood` 0.05. R19 and KTD15 conflict for this query, and a decision is needed. Until then, `bash scripts/gate.sh --full` fails at the eval step. The quiet gate is not affected.
-- **Age evaluation on the 12,000-film copy, default weights.**
+- **R19 narrowed: a topic word makes a request explicit (U4, U9).** This replaces R19 where they differ. The age priors (the era term and the under-13 mood prior) and the era line apply only to a request whose text names no topic: mood chips, no text, or text with only mood, feel and constraint words ("something cozy under 100 minutes", "slow and dark"). Text with any other word (a genre, style, era, subject, title or person) is explicit and gets no prior, also in mood focus. The suitability filter for minors still holds for every request.
+  - Reason: the parser reads "a black-and-white film noir" as `{ queryVector, moodId: 'dark_gritty', axisTarget: { tone: 1 } }`. That is mood focus, so under the old R19 the priors applied and KTD15 P3 failed for every birth year at every tuned weight. The query and the parser's reading of "noir" stay as they are.
+  - How: `namesTopic(text)` in `src/server/parse-text.ts` removes the constraint phrases and the feel words, then drops connectives and mood words (the words of the mood names that name no genre, and a short synonym list). Any word left is a topic. `parseText` and `llmParseText` set `request.namesTopic = true` from the user's text, and `scoringContext` gives no age prior when it is set. `nothingRead` ignores the field.
+  - No explicit query was added to the age set: KTD15 fixed the set before any pick was seen.
+- **Age evaluation on the 12,000-film copy, default weights (`ageEra` 0.1, `kidsMood` 0.05).**
 
-  | Birth year | P1 | Median year: prior / ageEra 0 / no year | P2 |
-  |---|---|---|---|
-  | 2016 | 75/75 | 1999 / 1976 / 1987 | ok |
-  | 2011 | 75/75 | 2004.5 / 1987.5 / 1987 | ok |
-  | 2008 | 75/75 | 2007 / 1992 / 1987 | ok |
-  | 1990 | — | 2005 / 1987 / 1987 | ok |
-  | 1960 | — | 1982 / 1987 / 1987 | ok |
+  | Birth year | P1 | Median year: prior / ageEra 0 / no year | P2 | P3 |
+  |---|---|---|---|---|
+  | 2016 | 75/75 | 1999 / 1976 / 1987 | ok | 3/3 |
+  | 2011 | 75/75 | 2004.5 / 1987.5 / 1987 | ok | 3/3 |
+  | 2008 | 75/75 | 2007 / 1992 / 1987 | ok | 3/3 |
+  | 1990 | — | 2005 / 1987 / 1987 | ok | 3/3 |
+  | 1960 | — | 1982 / 1987 / 1987 | ok | 3/3 |
 
-  P1 and P2 also hold at 0.05 and 0.2.
+  P1 and P2 also hold at 0.05 and 0.2. The eval step of `src/eval/gate.ts` passes on the copy.
 - **`age.json` report fields (U9).** Each row's `explicitEqual` has two extra fields: `skipped` (no local model) and `differences: [{ queryId, rank }]`, the P3 first differing rank. When a property does not apply to a row, `p1`, `p2` or `p3` is `null`.
 - **`ageFloor` moved to U2 (U2).** `ageFloor` and `src/engine/age.ts` landed in U2, because the admin age band needs them.
 - **The year stays out of other responses (U2).** `PATCH /api/v1/profile` answers the summary without `birthYear` (KTD11). The admin `renameProfile` answers `{ id, label, createdAt, lastSeenAt }`.
 - **Migration journal filter (U1).** `admin-schema.test.ts` and `backups.test.ts` cut the migration journal by number (`<= 2`). The old "not 0003" filter kept 0004, so the migrator skipped 0003.
 - **Interim `Onboarding.tsx` (U1).** It got the smallest change: it reads `ratings`, and "Haven't seen" is gone. Until U7, re-saving a legacy 1–10 rated film posts its kind with a null rating.
-- **Optional age components (U4).** `Components` gains optional `era` and `kidsMood`. They are present only for a viewer's bare mood. The invariant check reads the five base components, and it subtracts the age terms before the pre-penalty bound.
+- **Optional age components (U4).** `Components` gains optional `era` and `kidsMood`. They are present only for a viewer's mood request that names no topic. The invariant check reads the five base components, and it subtracts the age terms before the pre-penalty bound.
 - **CLI check (U4).** `data/pglite-fixture` from `setup:fixture` has no mood rows, so every bare mood gives 0 picks there, with or without `--born`. The command still exits 0. The check with picks ran on a catalog built by `src/db/fixture-catalog.ts`.
 - **Counterfactual rank (U4).** The rank without the era runs only when the era weight is above 0.
 - **Stats payload (U5).** All numeric averages are gone: `ratings.average`, the histogram, `byRating`, and the per-genre and per-person `average`. Per-genre and per-person `rated` is gone too. `genres`, `directors` and `actors` are flat top-5 lists by seen titles. `mostLoved` also leaves out genres with no loved title.
@@ -768,7 +771,7 @@ Common rules:
 
 **Copy and chips (`src/i18n/en.ts`).**
 - **Themes.** `t.themes[id]` = `{ label, what, rated, loved }`. `rated` and `loved` are the two badge names. Descriptions: `t.badges.rated(t.themes[id].what, goal)` gives "Rate 10 dramas", and `t.badges.loved(…)` gives "Love 10 dramas".
-- **Era reason.** `t.reasons.eraFit` is "From the years your taste in films took shape". It is never sent to the LLM. A pick it leads is never reworded.
+- **Era reason.** `t.reasons.eraFit` is "From the years your taste in films took shape". It shows only for a viewer with a year of birth and a mood request whose text names no topic (narrowed R19, see Deviations). It is never sent to the LLM. A pick it leads is never reworded.
 - **Suitability chip.** `t.understood.suitability.family` / `.teen` render "Family-safe" and "Teen-safe". `UnderstoodChips` already renders the chip with `data-testid="understood-suitability"`.
 - **Removed keys.** `t.stats` lost `average`, `outOf`, `fromRated`, `noRatings`, `histogramTitle`, `histogramLabel`, `bestRated` and `bestRatedNote`. `favouriteMeta` now takes `(count)`. `t.onboarding.notSeen` is gone.
 

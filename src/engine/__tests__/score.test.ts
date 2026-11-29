@@ -355,12 +355,14 @@ describe('age priors', () => {
     expect(both({ moodId: 'cozy' }, 1960).some(({ plain, aged }) => aged.score !== plain.score)).toBe(true);
   });
 
-  it('leaves seed, genre and plain-text requests as they were, also for a child', () => {
+  it('leaves seed, genre, plain-text and topic requests as they were, also for a child', () => {
     const seed = fixtureCandidates.find((c) => c.id === byTitle('Arrival'))!;
     const requests: Array<[Parameters<typeof input>[0], Candidate | null]> = [
       [{ seed: { filmId: seed.id, modifiers: [] } }, seed],
       [{ genres: ['comedy'], queryVector: fixtureVector(byTitle('Chef')) }, null],
       [{ queryVector: fixtureVector(byTitle('Coco')) }, null],
+      // "a black-and-white film noir": mood focus, but the text names a style.
+      [{ queryVector: fixtureVector(byTitle('Seven')), moodId: 'dark_gritty', axisTarget: { tone: 1 }, namesTopic: true }, null],
     ];
     for (const [request, s] of requests) {
       for (const birthYear of [1960, 2016]) for (const { plain, aged } of both(request, birthYear, s)) expect(aged).toEqual(plain);

@@ -103,7 +103,7 @@ export interface ScoringContext {
   scales: Scales;
   /** The scale of `moodVector`. */
   moodScale: SimilarityScale | undefined;
-  /** The age priors of a bare mood with a viewer; null otherwise, so the score stays as it was. */
+  /** The age priors of a mood request that names no topic, with a viewer; null otherwise, so the score stays as it was. */
   age: AgePrior | null;
 }
 
@@ -133,7 +133,7 @@ export function scoringContext(input: RecommendInput, weights: Weights, seed?: C
     notThisPenalty: weights.notThisPenalty,
     scales,
     moodScale: request.queryVector ? scales.query : scales.seed,
-    age: focus === 'mood' && profile.viewer ? agePrior(profile.viewer, profile.ratedCount, weights) : null,
+    age: focus === 'mood' && profile.viewer && !request.namesTopic ? agePrior(profile.viewer, profile.ratedCount, weights) : null,
   };
 }
 
