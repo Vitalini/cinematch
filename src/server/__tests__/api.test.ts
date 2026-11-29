@@ -6,7 +6,7 @@ import { loadFixtureCatalog } from '../../db/fixture-catalog.ts';
 import { profile, recommendationLog } from '../../db/schema.ts';
 import { byTitle } from '../../engine/__tests__/fixture-source.ts';
 import { readFixtureSeries } from '../../db/load-fixture.ts';
-import { handleHealth, handleLists, handleOnboardingGet, handleOnboardingPost, handleProfile, handleProfileDelete, handleReactionPost, handleRecommend, handleSearch, handleSeriesWatchDelete, handleSeriesWatchPut, handleStats, handleTitleSearch } from '../api.ts';
+import { handleHealth, handleLists, handleOnboardingGet, handleOnboardingPost, handleProfile, handleProfileDelete, handleProfilePatch, handleReactionPost, handleRecommend, handleSearch, handleSeriesWatchDelete, handleSeriesWatchPut, handleStats, handleTitleSearch } from '../api.ts';
 import { createPgSource } from '../candidates.ts';
 import { createRuntime, type Runtime } from '../runtime.ts';
 import { COOKIE_NAME, signProfileId } from '../session.ts';
@@ -259,6 +259,42 @@ describe('onboarding marks', () => {
     const { ratings } = await read(await handleOnboardingGet(rt, get('/onboarding', cookie)));
     expect(new Map(ratings.map((r: { filmId: string; level: string }) => [r.filmId, r.level]))).toEqual(new Map([[a, 'loved'], [b, 'ok'], [c, 'not_for_me']]));
     expect(await read(await handleProfile(rt, get('/profile', cookie)))).toMatchObject({ marked: 3 });
+  });
+});
+
+const patch = (body: unknown, cookie: string) => new Request(`${BASE}/profile`, { method: 'PATCH', headers: { 'content-type': 'application/json', cookie }, body: typeof body === 'string' ? body : JSON.stringify(body) });
+
+describe('year of birth', () => {
+  it('sets, changes and removes the year, and shows it on the profile and onboarding', async () => {
+    const cookie = cookieOf(await handleProfile(rt, get('/profile')))!;
+    expect(await read(await handleProfile(rt, get('/profile', cookie)))).toMatchObject({ birthYear: null });
+    const saved = await handleProfilePatch(rt, patch({ birthYear: 1990 }, cookie));
+    expect(saved.status).toBe(200);
+    expect(await read(saved)).toMatchObject({ marked: 0, tasteFilms: 0 });
+    expect(await read(await handleProfile(rt, get('/profile', cookie)))).toMatchObject({ birthYear: 1990 });
+    expect(await read(await handleOnboardingGet(rt, get('/onboarding', cookie)))).toMatchObject({ birthYear: 1990 });
+    await handleProfilePatch(rt, patch({ birthYear: 2016 }, cookie));
+    expect((await read(await handleProfile(rt, get('/profile', cookie)))).birthYear).toBe(2016);
+    await handleProfilePatch(rt, patch({ birthYear: null }, cookie));
+    expect((await read(await handleProfile(rt, get('/profile', cookie)))).birthYear).toBeNull();
+  });
+
+  it('refuses a year before 1900 or after this year, a fraction, a string and extra fields', async () => {
+    const cookie = cookieOf(await handleProfile(rt, get('/profile')))!;
+    for (const body of [{ birthYear: 1899 }, { birthYear: new Date().getUTCFullYear() + 1 }, { birthYear: 1990.5 }, { birthYear: '1990' }, {}, { birthYear: 1990, extra: 1 }, '{']) {
+      const res = await handleProfilePatch(rt, patch(body, cookie));
+      expect(res.status).toBe(400);
+      expect((await read(res)).error.code).toMatch(/^invalid_/);
+    }
+    expect((await read(await handleProfile(rt, get('/profile', cookie)))).birthYear).toBeNull();
+  });
+
+  it('deletes the year with the profile', async () => {
+    const cookie = cookieOf(await handleProfile(rt, get('/profile')))!;
+    await handleProfilePatch(rt, patch({ birthYear: 1990 }, cookie));
+    const id = decodeURIComponent(cookie.split('=')[1]!).split('.')[0]!;
+    await handleProfileDelete(rt, new Request(`${BASE}/profile`, { method: 'DELETE', headers: { cookie } }));
+    expect(await h.db.select().from(profile).where(eq(profile.id, id))).toEqual([]);
   });
 });
 

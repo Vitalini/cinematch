@@ -3,6 +3,7 @@
 import { Users } from 'lucide-react';
 import { useState } from 'react';
 import { t } from '../../i18n/index.ts';
+import type { AgeBand } from '../../server/admin/profiles.ts';
 import { Toast, toastOf, type ToastMessage } from '../Toast.tsx';
 import { admin, errorMessage } from './admin-client.ts';
 import { ConfirmDialog } from './ConfirmDialog.tsx';
@@ -14,7 +15,7 @@ import { AdminHeader, EmptyState, ErrorState, Field, LoadingState } from './ui.t
 const p = t.admin.profiles;
 interface Profile {
   id: string; label: string | null; createdAt: string; lastSeenAt: string;
-  filmMarks: number; ratings: number; seriesMarks: number;
+  filmMarks: number; ratings: number; seriesMarks: number; ageBand: AgeBand | null;
 }
 const pathOf = (id: string) => `/profiles/${encodeURIComponent(id)}`;
 
@@ -68,6 +69,7 @@ export function ProfilesTable() {
     </form> : <span className="admin-row-title">{row.label ? <>{row.label}<small>{row.id}</small></> : row.id}</span> },
     { key: 'created', label: p.created, render: (row) => new Date(row.createdAt).toLocaleString('en') },
     { key: 'lastSeen', label: p.lastSeen, render: (row) => new Date(row.lastSeenAt).toLocaleString('en') },
+    { key: 'ageBand', label: p.age, render: (row) => (row.ageBand ? p.ageBands[row.ageBand] : p.noAge) },
     ...(['filmMarks', 'ratings', 'seriesMarks'] as const).map((key) => ({ key, label: p[key], numeric: true, render: (row: Profile) => t.admin.count(row[key]) })),
     { key: 'actions', label: p.actions, render: (row) => <div className="admin-actions">
       <button className="button button-ghost button-small" disabled={busy} onClick={() => { setEditing(row.id); setLabel(row.label ?? ''); }}>{p.rename}</button>

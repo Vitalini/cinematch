@@ -48,6 +48,12 @@ async function ratingsOf(rt: Runtime, profileId: string): Promise<FilmRating[]> 
   });
 }
 
+/** The profile's year of birth. It reaches the browser only through the profile and onboarding GETs. */
+async function birthYearOf(rt: Runtime, profileId: string): Promise<number | null> {
+  const [row] = await rt.db.select({ birthYear: profile.birthYear }).from(profile).where(eq(profile.id, profileId));
+  return row?.birthYear ?? null;
+}
+
 async function profileSummary(rt: Runtime, profileId: string) {
   const [ratings, profile] = await Promise.all([ratingsOf(rt, profileId), loadProfile(rt.db, profileId)]);
   // `marked` counts rated films; `tasteFilms` counts the films that shape the taste vector.
@@ -129,10 +135,10 @@ export async function handleTitleSearch(rt: Runtime, req: Request): Promise<Resp
 /** `GET /api/v1/onboarding`: films to rate, with the profile's ratings so far from any screen. */
 export async function handleOnboardingGet(rt: Runtime, req: Request): Promise<Response> {
   const session = await resolveSession(rt.db, req, rt.cookieSecret);
-  const [films, ratings] = await Promise.all([onboardingFilms(rt.db), ratingsOf(rt, session.profileId)]);
+  const [films, ratings, birthYear] = await Promise.all([onboardingFilms(rt.db), ratingsOf(rt, session.profileId), birthYearOf(rt, session.profileId)]);
   const shown = new Set(films.map((f) => f.id));
   const extra = await filmViews(rt.db, ratings.map((m) => m.filmId).filter((id) => !shown.has(id)));
-  return json({ films: [...films, ...extra], ratings, minMarks: ONBOARDING_MIN_MARKS }, 200, session);
+  return json({ films: [...films, ...extra], ratings, minMarks: ONBOARDING_MIN_MARKS, birthYear }, 200, session);
 }
 
 const onboardingBody = z
@@ -231,9 +237,22 @@ export async function handleProfileDelete(rt: Runtime, req: Request): Promise<Re
   return json({ reset: deleted.length > 0 }, 200, { setCookie: clearCookieHeader() });
 }
 
-/** `GET /api/v1/profile`: how many films the device profile has marked. */
+/** `GET /api/v1/profile`: how many films the device profile has rated, and its year of birth. */
 export async function handleProfile(rt: Runtime, req: Request): Promise<Response> {
   const session = await resolveSession(rt.db, req, rt.cookieSecret);
+  const [summary, birthYear] = await Promise.all([profileSummary(rt, session.profileId), birthYearOf(rt, session.profileId)]);
+  return json({ ...summary, birthYear }, 200, session);
+}
+
+/** A year of birth from 1900 to the current UTC year, or null to remove it. Never a date. */
+const profilePatchBody = (thisYear: number) => z.object({ birthYear: z.number().int().min(1900).max(thisYear).nullable() }).strict();
+
+/** `PATCH /api/v1/profile`: sets, changes or removes the year of birth; answers the summary. */
+export async function handleProfilePatch(rt: Runtime, req: Request): Promise<Response> {
+  const body = await readBody(req, profilePatchBody(new Date().getUTCFullYear()));
+  if (!body.ok) return body.res;
+  const session = await resolveSession(rt.db, req, rt.cookieSecret);
+  await rt.db.update(profile).set({ birthYear: body.value.birthYear }).where(eq(profile.id, session.profileId));
   return json(await profileSummary(rt, session.profileId), 200, session);
 }
 
