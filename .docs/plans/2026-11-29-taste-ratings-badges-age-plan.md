@@ -789,8 +789,9 @@ U6 and U7 as shipped on `feat/taste-ratings-badges-age`. U8 (Stats), U10 (browse
 
 | Name | File | Props / signature | Example |
 |---|---|---|---|
-| `RatingChoice` | `src/components/RatingChoice.tsx` | `{ title: string; value: RatingLevel \| null; onChange(next: RatingLevel \| null): void; prompt?: string; tile?: boolean }`. A tap on the checked level calls `onChange(null)`. `prompt` adds the visible line "Seen it? Rate it" (cards); `tile` is the compact Taste form. | `<RatingChoice title={film.title} value={ratings.levelOf(film.id)} prompt={t.rating.prompt} onChange={(l) => void ratings.rate(film, l)} />` |
+| `RatingChoice` | `src/components/RatingChoice.tsx` | `{ title: string; value: RatingLevel \| null; onChange(next: RatingLevel \| null): void; prompt?: string; tile?: boolean }`. A tap on the checked level calls `onChange(null)`. `prompt` adds the visible line "Seen it? Rate it" (cards); `tile` draws icons only (Taste grid), the words stay as the radio names in a visually hidden span. | `<RatingChoice title={film.title} value={ratings.levelOf(film.id)} prompt={t.rating.prompt} onChange={(l) => void ratings.rate(film, l)} />` |
 | `LEVEL_ICONS`, `nextLevel` | same | `Record<RatingLevel, LucideIcon>` (Heart, Meh, Frown); `nextLevel(current, tapped)` | `const Icon = LEVEL_ICONS[level]` |
+| `RatingLegend` | same | no props; one `aria-hidden` line with the three icons and words, above icon-only controls | `<RatingLegend />` |
 | `useRatings` | `src/components/useRatings.ts` | `useRatings({ say, requestId?, onSaved?(s: Summary), toasts = true })` returns `{ levelOf(id, initial?), rate(film, level \| null, initial?), countRated(initial: Map), settled(): Promise }`. Every tap goes through one serial queue (last tap wins, a failure reverts and shows `t.actions.failed`); every save calls `rememberSummary`. With `toasts`, a save shows "Rated X: Loved it." with Undo. | `const ratings = useRatings({ say: setToast, onSaved: setLive })` |
 | `storedRating`, `levelOf`, `storedLevel`, `StoredRating` | same | stored kind + old 1-10 rating ⇄ level | `ratings.levelOf(e.film.id, storedRating(e.kind, e.rating))` |
 | `createSaveQueue` | `src/components/save-queue.ts` | `createSaveQueue<V>(show)` → `{ set(id, next, before, save), settled() }` | used by `useRatings` |
@@ -800,7 +801,9 @@ U6 and U7 as shipped on `feat/taste-ratings-badges-age`. U8 (Stats), U10 (browse
 | `BirthYearField` | `src/components/BirthYearField.tsx` | `{ initial: number \| null; step?: boolean; testId: string; onDone?(year: number \| null): void }`; PATCH `/api/v1/profile`. `step` adds Skip. Also `birthYearError(value, thisYear)`. | `<BirthYearField initial={birthYear} testId="history-age" />` |
 | visitor helpers | `src/components/visitor.ts` | `AGE_ASKED_KEY = 'cinematch.ageAsked'`, `showAgeStep(year, asked)`, `ageAsked()`, `markAgeAsked()`, `forgetAgeAsked()`; the flag never holds the year | `showAgeStep(taste.birthYear, ageAsked())` |
 
-Screens: `PickList` (Tonight, Similar) gets `onRated?(s: Summary)`; `SearchResults`, `SeriesCard`, `ProfileLists` (My list, History, watched series) render `RatingChoice`. `ResetProfile` takes `{ birthYear, onReset }` and holds the History year field. Removed: `RatingPicker`, `SeenToggle`, the 1-10 selects, the History kind badges and every "Haven't seen" string.
+Screens: `PickList` (Tonight, Similar) gets `onRated?(s: Summary)`; `SearchResults`, `SeriesCard`, `ProfileLists` (My list, History, watched series) render `RatingChoice`. `ResetProfile` takes `{ birthYear, onReset }` and holds the History year field; on History it comes after all the lists.
+
+Taste tiles are compact: a thumb cover (`FilmCover variant="thumb"`) beside the visible title (`h3.film-tile-title`, two lines, then an ellipsis) and "year · genre", with the icon-only levels below. A tile is 130 px tall: 8 whole films per screen at 390x844, 20 at 1440x900. A rated tile rings its cover in the level colour (accent for Loved it). Removed: `RatingPicker`, `SeenToggle`, the 1-10 selects, the History kind badges and every "Haven't seen" string.
 
 ### i18n keys (`src/i18n/en.ts`)
 
@@ -811,7 +814,7 @@ Screens: `PickList` (Tonight, Similar) gets `onRated?(s: Summary)`; `SearchResul
 
 ### CSS prefixes
 
-`rating-choice*` (cards.css; `.rating-choice-tile` on Taste), `film-tile[data-level]` and `.film-tiles.is-loading`, `theme-packs` / `theme-chip*`, `badges*` (`[data-celebrate]` animates only under `prefers-reduced-motion: no-preference`), `age*`, `taste-bar`, `profile-panels` (screens.css).
+`rating-choice*` (cards.css; `.rating-choice-tile` on Taste), `rating-legend`, `film-tile*` (`film-tile-head`, `film-tile-title`, `film-tile-meta`, `[data-level]`) and `.film-tiles.is-loading`, `theme-packs` / `theme-chip*`, `badges*` (`[data-celebrate]` animates only under `prefers-reduced-motion: no-preference`), `age*`, `taste-bar`, `profile-panels` (screens.css).
 
 ### Hooks for browser specs
 
@@ -819,7 +822,7 @@ Screens: `PickList` (Tonight, Similar) gets `onRated?(s: Summary)`; `SearchResul
 |---|---|
 | Rating control (every card, list row, tile) | `getByTestId('rating-choice')`, role `radiogroup`, name `Your rating of <title>` |
 | Levels | role `radio`, names `Loved it`, `It was OK`, `Not for me`; also `[data-level="loved"\|"ok"\|"not_for_me"]`; state in `aria-checked`. Only the checked level (else Loved it) has `tabindex=0`; arrow keys move focus. |
-| Rated tile | `getByTestId('onboarding-film')` with `data-film-id` and `data-level` once rated |
+| Rated tile | `getByTestId('onboarding-film')` with `data-film-id` and `data-level` once rated; the title is a visible `h3` (heading name = full title). Tile levels have no visible words: use the role names or `data-level`. |
 | Year step (first Taste visit) | `getByTestId('age-step')`; input `birth-year-input` (label `Year of birth`); buttons `age-save` (Save), `age-skip` (Skip) |
 | Year field on Taste / History | `taste-age` / `history-age`; `age-remove` (Remove) once a year is set; status line `role=status` |
 | Theme packs | `pack-default` (Well-known), `[data-testid="theme-chip"][data-theme="<id>"]`, `aria-pressed`; on a phone chips after the 7th carry `data-extra` and hide behind the `N more` chip (`aria-expanded`) |
@@ -830,4 +833,4 @@ Screens: `PickList` (Tonight, Similar) gets `onRated?(s: Summary)`; `SearchResul
 ### For Stats (U8)
 
 - Badges: render `<Badges badges={…} />` with the rows of GET `/api/v1/badges`; no new component or style is needed.
-- Three-way split: labels from `t.rating.{loved, ok, not_for_me}`, icons from `LEVEL_ICONS`, order from `RATING_LEVELS`; map stored rows to levels with `levelOf(storedRating(kind, rating))` (old 1-10 ratings fall into their band).
+- Three-way split: labels from `t.rating.{loved, ok, not_for_me}`, icons from `LEVEL_ICONS` (or `<RatingLegend />` as a key), order from `RATING_LEVELS`; map stored rows to levels with `levelOf(storedRating(kind, rating))` (old 1-10 ratings fall into their band).

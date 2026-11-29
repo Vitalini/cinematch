@@ -106,8 +106,6 @@ export function ProfileLists({ mode }: { mode: Mode }) {
 
   return (
     <div className="lists">
-      {/* Above the lists, so a long history does not push it out of reach. */}
-      {mode === 'history' && <ResetProfile birthYear={load.birthYear} onReset={reload} />}
       {noProfile ? (
         <div className="state" data-testid="no-profile">
           <SlidersHorizontal className="state-icon" aria-hidden="true" />
@@ -167,6 +165,7 @@ export function ProfileLists({ mode }: { mode: Mode }) {
           )}
         </>
       )}
+      {mode === 'history' && <ResetProfile birthYear={load.birthYear} onReset={reload} />}
       <Toast message={toast} onClose={closeToast} />
     </div>
   );

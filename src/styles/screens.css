@@ -127,58 +127,78 @@
   font-weight: 600;
 }
 
+/* The Taste grid: compact tiles, a small cover beside the title, the year and the genre, and the
+   three levels as icons below, so a phone shows eight films at once. Under 360 px one column. */
 .film-tiles {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--space-5) var(--space-3);
+  gap: var(--space-4) var(--space-3);
+  margin-top: var(--space-3);
 }
 
 .film-tile {
   display: grid;
   gap: var(--space-2);
   align-content: start;
+  min-width: 0;
 }
 
-.film-tile-cover {
-  position: relative;
+.film-tile-skeleton {
+  height: 130px;
   border-radius: var(--radius-m);
-  box-shadow: var(--shadow-m);
-  transition: box-shadow var(--dur-fast) var(--ease), transform var(--dur-fast) var(--ease);
 }
 
-.film-tile[data-level] .film-tile-cover {
-  box-shadow: 0 0 0 3px var(--bg), 0 0 0 5px var(--mark-ring, var(--ink-muted));
+.film-tile-head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.film-tile .cover-thumb {
+  transition: box-shadow var(--dur-fast) var(--ease);
+}
+
+.film-tile[data-level] .cover-thumb {
+  box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--mark-ring, var(--ink-muted));
 }
 
 .film-tile[data-level='loved'] {
   --mark-ring: var(--accent);
 }
 
+.film-tile-text {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+/* Two lines, then an ellipsis; the full title stays in the text and in the rating's name. */
+.film-tile-title {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  font-family: var(--font-display);
+  font-size: 0.9375rem;
+  font-weight: 600;
+  line-height: 1.2;
+  overflow-wrap: break-word;
+}
+
+.film-tile-meta {
+  overflow: hidden;
+  color: var(--ink-muted);
+  font-size: var(--text-xs);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
 /* A pack on its way: the grid it replaces dims. */
 .film-tiles.is-loading {
   opacity: 0.55;
   transition: opacity var(--dur) var(--ease);
-}
-
-.tile-mark {
-  position: absolute;
-  top: -8px;
-  right: -8px;
-  display: grid;
-  place-items: center;
-  width: 30px;
-  height: 30px;
-  border: 2px solid var(--bg);
-  border-radius: 50%;
-  background: var(--mark-ring, var(--ink-muted));
-  color: var(--bg);
-  animation: pop var(--dur) var(--ease) both;
-}
-
-.tile-mark .icon {
-  width: 15px;
-  height: 15px;
-  stroke-width: 2.4;
 }
 
 @keyframes pop {
@@ -188,16 +208,33 @@
   }
 }
 
+@media (max-width: 359px) {
+  .film-tiles {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
 @media (min-width: 640px) {
   .film-tiles {
     grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: var(--space-6) var(--space-5);
+    gap: var(--space-5);
   }
 }
 
 @media (min-width: 1000px) {
   .film-tiles {
     grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+}
+
+/* A focused level is never scrolled in behind the Taste bar and the tab bar. */
+html:has(.taste-bar) {
+  scroll-padding-bottom: calc(var(--tabbar) + 112px + env(safe-area-inset-bottom));
+}
+
+@media (min-width: 1000px) {
+  html:has(.taste-bar) {
+    scroll-padding-bottom: 112px;
   }
 }
 

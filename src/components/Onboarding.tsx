@@ -3,7 +3,7 @@
 import { Award } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
-import { t } from '../i18n/index.ts';
+import { genreLabel, t } from '../i18n/index.ts';
 import type { FilmRating } from '../server/api.ts';
 import type { FilmView } from '../server/films.ts';
 import type { ThemeId, ThemeOffer } from '../server/themes.ts';
@@ -11,7 +11,7 @@ import { api, isAbort } from './api-client.ts';
 import { badgeKey, badgeName, Badges, newlyEarned, type Badge } from './Badges.tsx';
 import { BirthYearField } from './BirthYearField.tsx';
 import { FilmCover } from './FilmCover.tsx';
-import { LEVEL_ICONS, RatingChoice } from './RatingChoice.tsx';
+import { RatingChoice, RatingLegend } from './RatingChoice.tsx';
 import { Toast, toastOf, type ToastMessage } from './Toast.tsx';
 import { storedLevel, useRatings, type StoredRating } from './useRatings.ts';
 import { ageAsked, showAgeStep } from './visitor.ts';
@@ -96,9 +96,7 @@ export function Onboarding() {
         <p className="note">{t.onboarding.loading}</p>
         <ul className="film-tiles" aria-hidden="true">
           {Array.from({ length: 10 }, (_, i) => (
-            <li key={i} className="film-tile">
-              <div className="cover cover-tile skeleton-block" />
-            </li>
+            <li key={i} className="film-tile film-tile-skeleton skeleton-block" />
           ))}
         </ul>
       </div>
@@ -180,22 +178,20 @@ export function Onboarding() {
         <h2 className="visually-hidden" id="taste-grid-title">
           {t.onboarding.gridTitle}
         </h2>
+        <RatingLegend />
         <ul className={packLoading ? 'film-tiles is-loading' : 'film-tiles'} aria-busy={packLoading}>
           {films.map((f) => {
             const before = initial.get(f.id) ?? null;
             const level = ratings.levelOf(f.id, before);
-            const Mark = level ? LEVEL_ICONS[level] : null;
             return (
               <li key={f.id} className="film-tile" data-level={level ?? undefined} data-testid="onboarding-film" data-film-id={f.id}>
-                <div className="film-tile-cover">
-                  <FilmCover film={f} variant="tile" />
-                  {Mark && (
-                    <span className="tile-mark" aria-hidden="true">
-                      <Mark className="icon" />
-                    </span>
-                  )}
+                <div className="film-tile-head">
+                  <FilmCover film={f} variant="thumb" />
+                  <div className="film-tile-text">
+                    <h3 className="film-tile-title">{f.title}</h3>
+                    <p className="film-tile-meta">{[f.year, f.primaryGenre ? genreLabel(f.primaryGenre) : null].filter(Boolean).join(' · ')}</p>
+                  </div>
                 </div>
-                <h3 className="visually-hidden">{f.title}</h3>
                 <RatingChoice tile title={f.title} value={level} onChange={(next) => void ratings.rate(f, next, before)} />
               </li>
             );
