@@ -780,3 +780,54 @@ Common rules:
 **For the screens and specs.**
 - The interim `Stats.tsx` has no `stat-average` tile and no `stats-histogram`. Until U8 and U10, the e2e assertions on them (`stats.spec.ts`, `series.spec.ts`) and on "Haven't seen" fail.
 - `npm run eval:age -- --dir <folder>` prints the KTD15 table and writes `eval/reports/age.json`.
+
+## UI as built (part B)
+
+U6 and U7 as shipped on `feat/taste-ratings-badges-age`. U8 (Stats), U10 (browser specs) and U11 (docs) build on this.
+
+### Components and hooks
+
+| Name | File | Props / signature | Example |
+|---|---|---|---|
+| `RatingChoice` | `src/components/RatingChoice.tsx` | `{ title: string; value: RatingLevel \| null; onChange(next: RatingLevel \| null): void; prompt?: string; tile?: boolean }`. A tap on the checked level calls `onChange(null)`. `prompt` adds the visible line "Seen it? Rate it" (cards); `tile` is the compact Taste form. | `<RatingChoice title={film.title} value={ratings.levelOf(film.id)} prompt={t.rating.prompt} onChange={(l) => void ratings.rate(film, l)} />` |
+| `LEVEL_ICONS`, `nextLevel` | same | `Record<RatingLevel, LucideIcon>` (Heart, Meh, Frown); `nextLevel(current, tapped)` | `const Icon = LEVEL_ICONS[level]` |
+| `useRatings` | `src/components/useRatings.ts` | `useRatings({ say, requestId?, onSaved?(s: Summary), toasts = true })` returns `{ levelOf(id, initial?), rate(film, level \| null, initial?), countRated(initial: Map), settled(): Promise }`. Every tap goes through one serial queue (last tap wins, a failure reverts and shows `t.actions.failed`); every save calls `rememberSummary`. With `toasts`, a save shows "Rated X: Loved it." with Undo. | `const ratings = useRatings({ say: setToast, onSaved: setLive })` |
+| `storedRating`, `levelOf`, `storedLevel`, `StoredRating` | same | stored kind + old 1-10 rating ⇄ level | `ratings.levelOf(e.film.id, storedRating(e.kind, e.rating))` |
+| `createSaveQueue` | `src/components/save-queue.ts` | `createSaveQueue<V>(show)` → `{ set(id, next, before, save), settled() }` | used by `useRatings` |
+| `rateFilm`, `ratingRequest` | `src/components/feedback-client.ts` | `rateFilm(filmId, level \| null, extra?)` → POST `/api/v1/reactions` with the level's kind, or DELETE `{list:'history'}` for null; returns the profile summary | `await rateFilm(id, 'loved')` |
+| `seriesRatingBody` | `src/components/SeriesCard.tsx` | `(seriesId, level \| null)` → PUT `/api/v1/series/watch` body, rating 9/6/3 or null | `putWatch(seriesRatingBody(s.id, level))` |
+| `Badges` | `src/components/Badges.tsx` | `{ badges: readonly Badge[]; celebrate?: ReadonlySet<string> }`; six shown, then "Show all N". Also `sortBadges`, `newlyEarned(before, after)`, `badgeKey` (`"drama:rated"`), `badgeName`, `BADGES_SHOWN`. | `<Badges badges={await api<Badge[]>('/api/v1/badges')} />` |
+| `BirthYearField` | `src/components/BirthYearField.tsx` | `{ initial: number \| null; step?: boolean; testId: string; onDone?(year: number \| null): void }`; PATCH `/api/v1/profile`. `step` adds Skip. Also `birthYearError(value, thisYear)`. | `<BirthYearField initial={birthYear} testId="history-age" />` |
+| visitor helpers | `src/components/visitor.ts` | `AGE_ASKED_KEY = 'cinematch.ageAsked'`, `showAgeStep(year, asked)`, `ageAsked()`, `markAgeAsked()`, `forgetAgeAsked()`; the flag never holds the year | `showAgeStep(taste.birthYear, ageAsked())` |
+
+Screens: `PickList` (Tonight, Similar) gets `onRated?(s: Summary)`; `SearchResults`, `SeriesCard`, `ProfileLists` (My list, History, watched series) render `RatingChoice`. `ResetProfile` takes `{ birthYear, onReset }` and holds the History year field. Removed: `RatingPicker`, `SeenToggle`, the 1-10 selects, the History kind badges and every "Haven't seen" string.
+
+### i18n keys (`src/i18n/en.ts`)
+
+- `rating.{loved, ok, not_for_me, group(title), prompt, saved(title, level), cleared(title), seriesCleared(title)}`
+- `onboarding.{title, lead, gridTitle, progress(n, goal), progressDone(n), themesTitle, wellKnown, moreThemes(n), fewerThemes, packError, search*, continue, saving, loading, error}`
+- `age.{title, optional, why, label, placeholder, save, skip, remove, saved(year), removed, failed, errors.{empty, digits, early, future}}`
+- `badges.{title, lead, count(earned, all), rated(what, goal), loved(what, goal), progress(count, goal), earned, won(names), showAll(n), showFewer}`; names in `themes.<id>.{label, what, rated, loved}`
+
+### CSS prefixes
+
+`rating-choice*` (cards.css; `.rating-choice-tile` on Taste), `film-tile[data-level]` and `.film-tiles.is-loading`, `theme-packs` / `theme-chip*`, `badges*` (`[data-celebrate]` animates only under `prefers-reduced-motion: no-preference`), `age*`, `taste-bar`, `profile-panels` (screens.css).
+
+### Hooks for browser specs
+
+| What | Locator |
+|---|---|
+| Rating control (every card, list row, tile) | `getByTestId('rating-choice')`, role `radiogroup`, name `Your rating of <title>` |
+| Levels | role `radio`, names `Loved it`, `It was OK`, `Not for me`; also `[data-level="loved"\|"ok"\|"not_for_me"]`; state in `aria-checked`. Only the checked level (else Loved it) has `tabindex=0`; arrow keys move focus. |
+| Rated tile | `getByTestId('onboarding-film')` with `data-film-id` and `data-level` once rated |
+| Year step (first Taste visit) | `getByTestId('age-step')`; input `birth-year-input` (label `Year of birth`); buttons `age-save` (Save), `age-skip` (Skip) |
+| Year field on Taste / History | `taste-age` / `history-age`; `age-remove` (Remove) once a year is set; status line `role=status` |
+| Theme packs | `pack-default` (Well-known), `[data-testid="theme-chip"][data-theme="<id>"]`, `aria-pressed`; on a phone chips after the 7th carry `data-extra` and hide behind the `N more` chip (`aria-expanded`) |
+| Badges | section `badges`; items `badge` with `data-badge="<theme>:<rated\|loved>"`, `data-earned`, `data-celebrate` (just earned); `badge-name`, `badge-progress` ("7/10") |
+| Progress and finish | `progress` ("N of 10 rated", then "N rated"); `onboarding-continue` ("Show my picks", never disabled, "Saving…" while saves finish) |
+| Toast | `toast`; on Taste a new badge says `Badge earned: <names>!` |
+
+### For Stats (U8)
+
+- Badges: render `<Badges badges={…} />` with the rows of GET `/api/v1/badges`; no new component or style is needed.
+- Three-way split: labels from `t.rating.{loved, ok, not_for_me}`, icons from `LEVEL_ICONS`, order from `RATING_LEVELS`; map stored rows to levels with `levelOf(storedRating(kind, rating))` (old 1-10 ratings fall into their band).
