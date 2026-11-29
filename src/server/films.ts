@@ -81,7 +81,7 @@ export async function filmViews(db: Db, ids: readonly string[]): Promise<FilmVie
  * twelve moods, then the best-known films overall up to `n`. Documentaries, hidden films and films
  * that fail the viewer's age rule are left out.
  */
-export async function onboardingFilms(db: Db, rule: Suitability = NO_RULE, n = 15): Promise<FilmView[]> {
+export async function onboardingFilms(db: Db, rule: Suitability = NO_RULE, n = 30): Promise<FilmView[]> {
   const suitable = suitabilitySql(rule);
   const perMood = await db.execute<{ id: string }>(sql`
     select id from (

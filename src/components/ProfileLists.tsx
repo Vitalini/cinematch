@@ -14,15 +14,15 @@ import { deleteWatch, putWatch, seriesCover, seriesMeta, seriesRatingBody } from
 import { Toast, toastOf, type ToastMessage } from './Toast.tsx';
 import { storedRating, useRatings } from './useRatings.ts';
 
-type Load = { status: 'loading' } | { status: 'error' } | { status: 'ready'; lists: ProfileListsData; marked: number };
+type Load = { status: 'loading' } | { status: 'error' } | { status: 'ready'; lists: ProfileListsData; marked: number; birthYear: number | null };
 type Mode = 'watchlist' | 'history';
 
 const EMPTY_ICON = { watchlist: Bookmark, history: History, hidden: EyeOff, 'not-this': ThumbsDown } as const;
 const isEmpty = (l: ProfileListsData) => Object.values(l).every((x) => x.length === 0);
-/** The lists and the number of onboarding marks, which no list shows. */
+/** The lists, the number of rated films and the year of birth. */
 const loadAll = async (signal?: AbortSignal): Promise<Load> => {
-  const [lists, profile] = await Promise.all([fetchLists(signal), api<{ marked: number }>('/api/v1/profile', { signal })]);
-  return { status: 'ready', lists, marked: profile.marked };
+  const [lists, profile] = await Promise.all([fetchLists(signal), api<{ marked: number; birthYear: number | null }>('/api/v1/profile', { signal })]);
+  return { status: 'ready', lists, marked: profile.marked, birthYear: profile.birthYear };
 };
 
 /**
@@ -108,7 +108,7 @@ export function ProfileLists({ mode }: { mode: Mode }) {
   return (
     <div className="lists">
       {/* Above the lists, so a long history does not push it out of reach. */}
-      {mode === 'history' && <ResetProfile onReset={reload} />}
+      {mode === 'history' && <ResetProfile birthYear={load.birthYear} onReset={reload} />}
       {noProfile ? (
         <div className="state" data-testid="no-profile">
           <SlidersHorizontal className="state-icon" aria-hidden="true" />

@@ -9,6 +9,8 @@ export type Visitor = 'new' | 'tuned' | 'none';
 
 export const SUMMARY_KEY = 'cinematch.summary';
 export const DISMISS_KEY = 'cinematch.first-run-dismissed';
+/** Set once the year step was answered in this browser: saved or skipped. It never holds the year. */
+export const AGE_ASKED_KEY = 'cinematch.ageAsked';
 
 export interface Summary {
   marked: number;
@@ -80,3 +82,31 @@ export function parseSummary(stored: string | null): Summary | null {
 const showVisitor = (v: Visitor) => {
   document.documentElement.dataset.visitor = v;
 };
+
+/** The year step shows while the profile has no year and this browser has not answered it. */
+export const showAgeStep = (year: number | null, asked: boolean) => year == null && !asked;
+
+export function ageAsked(): boolean {
+  try {
+    return localStorage.getItem(AGE_ASKED_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+
+export function markAgeAsked(): void {
+  try {
+    localStorage.setItem(AGE_ASKED_KEY, '1');
+  } catch {
+    // Private mode: the step comes back next visit.
+  }
+}
+
+/** After a profile reset the fresh profile is asked again. */
+export function forgetAgeAsked(): void {
+  try {
+    localStorage.removeItem(AGE_ASKED_KEY);
+  } catch {
+    // Private mode: nothing was kept.
+  }
+}

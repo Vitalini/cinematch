@@ -127,12 +127,12 @@ describe('API v1', () => {
     expect((await handleRecommend(noModel, post('/recommend', { moodId: 'scary' }))).status).toBe(200);
   });
 
-  it('runs onboarding: 15 films to mark, marks stored, loved films shape and leave the picks', async () => {
+  it('runs onboarding: 30 films to rate, ratings stored, loved films shape and leave the picks', async () => {
     const start = await handleOnboardingGet(rt, get('/onboarding'));
     const cookie = cookieOf(start)!;
     const { films, ratings, minMarks } = await read(start);
-    expect(films).toHaveLength(15);
-    expect(new Set(films.map((f: { id: string }) => f.id)).size).toBe(15);
+    expect(films).toHaveLength(30);
+    expect(new Set(films.map((f: { id: string }) => f.id)).size).toBe(30);
     expect(ratings).toEqual([]);
     expect(minMarks).toBe(10);
 

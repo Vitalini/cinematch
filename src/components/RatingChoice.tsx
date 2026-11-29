@@ -5,7 +5,8 @@ import type { KeyboardEvent } from 'react';
 import { t } from '../i18n/index.ts';
 import { RATING_LEVELS, type RatingLevel } from '../server/rating.ts';
 
-const ICONS: Record<RatingLevel, LucideIcon> = { loved: Heart, ok: Meh, not_for_me: Frown };
+/** The icon of each level, also drawn on a rated tile. */
+export const LEVEL_ICONS: Record<RatingLevel, LucideIcon> = { loved: Heart, ok: Meh, not_for_me: Frown };
 const ARROW_STEP: Record<string, number> = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 };
 
 /** The level after a tap: a tap on the checked level clears the rating. */
@@ -39,7 +40,7 @@ export function RatingChoice({ title, value, onChange, prompt, tile }: { title: 
       )}
       <div className="rating-choice-options">
         {RATING_LEVELS.map((level) => {
-          const Icon = ICONS[level];
+          const Icon = LEVEL_ICONS[level];
           return (
             <button
               key={level}
