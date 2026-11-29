@@ -80,6 +80,13 @@ describe('marks export and import', () => {
     expect((await exportMarks(h.db, id)).reactions.map((r) => r.kind)).toEqual(['love']);
   });
 
+  it('leaves out a film whose latest event in the file is "not seen", as migration 0004 does', async () => {
+    const at = (kind: 'love' | 'watchlist' | 'not_seen', createdAt: string, filmId = 'Q1') => ({ ...mark(createdAt), filmId, kind, rating: null });
+    const file = { ...empty(), reactions: [at('love', '2020-01-01T00:00:00.000Z'), at('not_seen', '2020-02-01T00:00:00.000Z'), at('not_seen', '2020-01-01T00:00:00.000Z', 'Q2'), at('watchlist', '2020-02-01T00:00:00.000Z', 'Q2')] };
+    expect(await importMarks(h.db, id, file)).toMatchObject({ imported: 1, skipped: 3 });
+    expect((await exportMarks(h.db, id)).reactions.map((r) => [r.filmId, r.kind])).toEqual([['Q2', 'watchlist']]);
+  });
+
   it('skips and counts unknown film and series ids', async () => {
     expect(await importMarks(h.db, id, { ...empty(), reactions: [mark(), { ...mark(), filmId: 'Q999' }], series: [{ ...series(), seriesId: 'Q999' }] })).toMatchObject({ imported: 1, unknown: 2 });
   });

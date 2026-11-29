@@ -85,6 +85,11 @@ export async function importMarks(db: Db, id: string | null, raw: unknown) {
     const keys = new Set(existing.reactions.map(eventKey));
     const summary = { profileId, imported: 0, skipped: 0, unknown: 0 };
     const events = [...file.reactions].sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+    // "Not seen" is no longer a mark, and an older file may still carry it. As migration 0004 does,
+    // a film whose latest event in the file is "not seen" is left out whole, so the love or
+    // watchlist mark under it does not come back.
+    const latestKind = new Map(events.map((r) => [r.filmId, r.kind]));
+    const notSeen = new Set([...latestKind].flatMap(([filmId, kind]) => (kind === 'not_seen' ? [filmId] : [])));
     for (let offset = 0; offset < events.length; offset += 500) {
       const batch = events.slice(offset, offset + 500);
       const known = new Set((await tx.select({ id: film.id }).from(film).where(inArray(film.id, batch.map((r) => r.filmId)))).map((r) => r.id));
@@ -92,8 +97,7 @@ export async function importMarks(db: Db, id: string | null, raw: unknown) {
       for (const r of batch) {
         if (!known.has(r.filmId)) { summary.unknown++; continue; }
         const key = eventKey(r);
-        // "Not seen" is no longer a mark: an older file may still carry it.
-        if (r.kind === 'not_seen' || keys.has(key)) { summary.skipped++; continue; }
+        if (r.kind === 'not_seen' || notSeen.has(r.filmId) || keys.has(key)) { summary.skipped++; continue; }
         keys.add(key);
         values.push({ ...r, profileId, createdAt: sql`${r.createdAt}::timestamptz` });
         summary.imported++;
