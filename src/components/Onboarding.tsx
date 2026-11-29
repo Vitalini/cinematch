@@ -41,6 +41,8 @@ export function Onboarding() {
   const [pack, setPack] = useState<ThemeId | null>(null);
   const [packLoading, setPackLoading] = useState(false);
   const packRequest = useRef<AbortController | null>(null);
+  /** The pack whose films the grid shows; null for the well-known films. */
+  const shownPack = useRef<ThemeId | null>(null);
   const [badges, setBadges] = useState<Badge[]>([]);
   const [celebrate, setCelebrate] = useState<ReadonlySet<string>>(new Set());
   const lastBadges = useRef<Badge[] | null>(null);
@@ -121,11 +123,15 @@ export function Onboarding() {
   const { taste: data } = load;
   /** A new or removed year changes which films and packs suit the viewer, so they reload in place. */
   const yearChanged = async (year: number | null) => {
+    // A pack still loading was chosen under the old rule: its films must not land after the reload.
+    packRequest.current?.abort();
+    setPackLoading(false);
     try {
       const next = await fetchTaste();
       setLoad({ status: 'ready', taste: next, step: false });
       setFilms(next.films);
       setPack(null);
+      shownPack.current = null;
     } catch {
       setLoad({ status: 'ready', taste: { ...data, birthYear: year }, step: false });
     }
@@ -147,6 +153,7 @@ export function Onboarding() {
     if (id == null) {
       setPackLoading(false);
       setFilms(data.films);
+      shownPack.current = null;
       return;
     }
     const ctrl = new AbortController();
@@ -155,9 +162,12 @@ export function Onboarding() {
     try {
       const r = await api<{ films: FilmView[] }>(`/api/v1/onboarding?pack=${encodeURIComponent(id)}`, { signal: ctrl.signal });
       setFilms(r.films);
+      shownPack.current = id;
       setPackLoading(false);
     } catch (err) {
       if (isAbort(err)) return;
+      // The grid still shows the films it had, so the chip of those films is the active one again.
+      setPack(shownPack.current);
       setPackLoading(false);
       setToast(toastOf({ text: t.onboarding.packError, tone: 'error' }));
     }
