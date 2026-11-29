@@ -14,9 +14,9 @@ import { THEME_BG, THEME_SCRIPT } from './theme.ts';
  * Starts the Latin faces of both families (keep in step with --font-sans and --font-display in
  * tokens.css) as soon as the stylesheet is in. Otherwise the browser asks for them only at the
  * first layout, paints the fallback font first and swaps, which moves centred and right-aligned
- * text such as the first-visit buttons.
+ * text such as the first-visit buttons. A failed download only leaves the fallback font in place.
  */
-const FONT_SCRIPT = `try{document.fonts.load('1em "Inter Variable"');document.fonts.load('1em "Fraunces Variable"')}catch(e){}`;
+const FONT_SCRIPT = `try{['Inter Variable','Fraunces Variable'].forEach(function(f){document.fonts.load('1em "'+f+'"').catch(function(){})})}catch(e){}`;
 
 export const metadata: Metadata = {
   title: t.meta.title,
