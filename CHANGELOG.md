@@ -9,6 +9,13 @@ no releases yet.
 
 ### Added
 
+- Three one-tap ratings for films and series: Loved it, It was OK and Not for me. Tap the checked
+  level to clear it; clearing a film rating restores an earlier watchlist mark.
+- Theme packs and badges for 10 rated and 10 loved titles per visible theme.
+- Optional, skippable year of birth, editable and removable on Taste and History. Minor profiles
+  use suitability rules; generic mood requests get a mild era prior and children a mood prior.
+- Rule-based age evaluation for suitability, release-year shifts and explicit-request equality.
+
 - Admin console: local or token access, catalog overview, title overrides and hides, Wikidata additions,
   maintenance jobs with progress and cancellation, profile marks import/export and PGlite backups
   with restore. Browser specs cover local and token modes with recorded HTTP fixtures.
@@ -25,7 +32,7 @@ no releases yet.
 - Evaluation: three golden sets (main, relevance, mood) with Precision@5 and coverage against a
   most-popular and a genre-only baseline, a weight-tuning pass and an optional MovieLens check.
 - Web app: Tonight (five picks for a mood or a request), Similar, onboarding, My list, History,
-  Taste, About; one-tap Seen with a 1-10 rating; search by title, director or actor; a Stats page;
+  Taste, About; three-level ratings; search by title, director or actor; a Stats page;
   TV series with seasons seen and watch time; light and dark themes; installable as a PWA.
 - HTTP API under `/api/v1` and a command-line `npm run recommend`.
 - Optional layers, off by default: TMDB posters and rating badge (display only), LLM parsing and
@@ -37,8 +44,17 @@ no releases yet.
 
 ### Changed
 
+- Taste shows about 30 films, saves every rating immediately and allows Show my picks at any count.
+- Stats shows the three-way rating split, most-loved genres and badges instead of numeric averages
+  and a histogram. Counts, watch time, favourites, decades and the timeline remain.
+
 - Dependabot no longer proposes minor or major `@electric-sql/pglite` updates: 0.6 cannot open data
   folders written by 0.5.x. Patch updates still come.
+
+### Removed
+
+- The separate Seen button, Haven't seen and the 1–10 picker from the film-rating UI. Legacy
+  numeric ratings display in three bands; the HTTP API still accepts numeric ratings.
 
 ### Security
 

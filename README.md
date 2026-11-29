@@ -41,9 +41,14 @@ baselines, and every step runs on your laptop from open data. No account, no API
   shorter or newer.
 - **Search** every title by name, or a director or an actor. It ignores case and accents and
   tolerates a typo or two.
-- **One-tap Seen** on every card, then a 1-10 rating. A rating of 8 or more teaches the taste.
-- **Stats**: films and series seen, time watched, your rating histogram, favourite genres,
-  directors, actors and decades.
+- **Three one-tap ratings** on cards, list rows and Taste tiles: Loved it, It was OK, Not for me.
+  Tap the checked level to clear it. Rated films count as seen and leave the next picks.
+- **Taste**: about 30 well-known films, title search and theme packs of up to 24 films. Every tap
+  saves at once; Show my picks works at any count. Each theme has badges for 10 rated and 10 loved.
+- **Optional year of birth**: skip it, change it or remove it on Taste or History. It enables
+  suitability rules for minors and a mild age prior for generic mood requests.
+- **Stats**: films and series seen, time watched, a three-way rating split, badges, most-loved
+  genres, favourite genres, directors, actors and decades.
 - **TV series**: mark a series seen in full or by seasons and rate it; watch time counts toward
   Stats.
 - **Admin**: curate titles, add from Wikidata, run maintenance jobs, manage profiles and restore backups.
@@ -67,16 +72,28 @@ flowchart TD
 | Stage | What happens | Code |
 |---|---|---|
 | Parse | Rules read the runtime ("under 2 hours"), the company, "like *film*" and words like "documentary". What is left is embedded locally and matched to the nearest mood only when it clearly beats the second best. | `src/server/parse-text.ts` |
-| Candidate filter | Hard filters as SQL: runtime limit, an age cap for kids, no films you saw, hid or disliked. | `src/server/candidates.ts`, `src/engine/filters.ts` |
+| Candidate filter | Hard filters as SQL: runtime limit, company and viewer-age suitability, no films you saw, hid or disliked. | `src/server/candidates.ts`, `src/engine/filters.ts` |
 | Semantic vectors | Every film's text (title, description, genres, directors, plot) is a 768-dimension vector from `bge-base-en-v1.5`, computed on your machine at setup. Retrieval uses pgvector inside PGlite. | `src/data/embed/`, `src/server/candidates.ts` |
 | Mood fit | Each film has four mood axes (tone, pace, intensity, complexity) from a zero-shot tagger, and a fit to each of the 12 moods: half genre match, half embedding percentile. | `src/data/axes/`, `src/engine/moods.ts` |
-| Taste vector | Loved films, films rated 8 or more and the watchlist add up to a taste vector; dislikes pull it away. Taste reaches half its weight at two ratings. | `src/server/profile.ts`, `src/engine/weights.ts` |
+| Taste vector | Loved films, legacy ratings of 8 or more and the watchlist add up to a taste vector; dislikes pull it away. It was OK excludes a film without tuning taste. Taste reaches half its weight at two ratings. | `src/server/profile.ts`, `src/engine/weights.ts` |
 | Ranking | A weighted score of taste, mood, quality, popularity and content similarity, then maximal marginal relevance for variety, with at most two films per series or primary genre. | `src/engine/score.ts`, `src/engine/mmr.ts` |
 | Reasons | Every pick carries structured reason facts ("close to a film you loved", "fits the mood: slow pace and layered", critic score). Templates turn them into English lines. | `src/engine/reasons.ts`, `src/server/reason-templates.ts` |
 
 The engine in `src/engine/` is pure: no database, model, network, clock or randomness. The same
 input gives the same five films. `src/server/recommend-service.ts` wires the parser, the
 candidates and the engine together for the API.
+
+**The age layer is optional.** With no year of birth, rankings and scores are unchanged.
+For minors, suitability rules apply to every request, the default Taste grid and theme packs.
+Below 13 the existing kids rule applies; from 13 to 17, known age ratings take priority over a
+low-intensity, non-horror proxy for unrated films. Age uses the current UTC year minus the birth
+year minus one, so it does not assume a birthday has passed. Generic mood requests get a mild
+boost for films from ages 8–30 and a penalty for much older films. Children also get a small
+preference for lower complexity and a livelier pace. The weights are 0.1 for era and 0.05 for
+the child mood prior; both halve after 10 taste-shaping films (loved, disliked or watchlisted).
+They reorder only the well-fitting set, not the mood fit. A seed, genre, topic, or text naming
+anything beyond moods, feel and constraints gets no prior. The era reason appears only when
+the era term brought the film into the top picks; it names neither an age nor a birth year.
 
 **No LLM at run time.** The default path uses rules, local embeddings and templates. Two optional
 layers exist and are **off by default**: an LLM that parses free text and rewords reasons, and
@@ -109,6 +126,26 @@ How to read it:
 - **All labels are provisional and were written by one judge.** Treat the numbers as a regression
   signal, not as a benchmark. More judges are welcome; see [CONTRIBUTING.md](CONTRIBUTING.md).
 - `npm run gate:full` blocks a change when the engine stops beating both baselines on the main set.
+
+### Age prior
+
+Measured on the 12,000-film copy with `ageEra = 0.1` and `kidsMood = 0.05`, as recorded in the
+[taste plan](.docs/plans/2026-11-29-taste-ratings-badges-age-plan.md#deviations).
+The rules and queries were fixed before the picks were inspected.
+
+| Birth year | Suitability | Median release year: prior | Era weight 0, same viewer | No birth year | Explicit-request equality |
+|---|---:|---:|---:|---:|---:|
+| 2016 | 100% (75/75) | 1999 | 1976 | 1987 | 3/3 |
+| 2011 | 100% (75/75) | 2004.5 | 1987.5 | 1987 | 3/3 |
+| 2008 | 100% (75/75) | 2007 | 1992 | 1987 | 3/3 |
+| 1990 | — | 2005 | 1987 | 1987 | 3/3 |
+| 1960 | — | 1982 | 1987 | 1987 | 3/3 |
+
+Suitability means passing the app's rule, not a human assessment of each film. The same-viewer
+comparison holds the suitability filter constant and turns off only the era term. Explicit
+requests keep the same ranking with and without the priors. Suitability and the expected median
+directions also hold at era weights 0.05 and 0.2. Reproduce with
+`npm run eval:age -- --dir <catalog-copy>`; the report is `eval/reports/age.json`.
 
 ## Quick start
 
@@ -208,12 +245,13 @@ per data folder.
 | `GET /api/v1/search?q=&limit=` | films, series and the titles of matching people, with the profile's seen state and rating |
 | `GET /api/v1/stats` | counts, time on films and series, ratings, favourites, decades and a 12-month timeline |
 | `GET /api/v1/films/search?q=` | up to eight films by title, for the onboarding and seed pickers |
-| `GET`/`POST /api/v1/onboarding` | films to mark, and the marks |
+| `GET`/`POST /api/v1/onboarding` | films, ratings and theme offers; `?pack=<themeId>` loads a pack; POST saves ratings |
+| `GET /api/v1/badges` | rated and loved progress for each visible theme |
 | `POST /api/v1/reactions` | `{ filmId, kind, rating?, requestId? }` with kind `watchlist`, `seen`, `not_this`, `hide`, `love` or `dislike`; the latest reaction per film wins |
 | `DELETE /api/v1/reactions` | `{ filmId, list }` takes a film off `watchlist`, `history`, `hidden` or `not_this` |
 | `PUT`/`DELETE /api/v1/series/watch` | marks a series seen in full or by seasons and rates it, or un-marks it |
 | `GET /api/v1/profile/lists` | watchlist, history, hidden and "not this" films, and watched series |
-| `GET`/`DELETE /api/v1/profile` | the profile summary; `DELETE` deletes the profile and clears the cookie |
+| `GET`/`PATCH`/`DELETE /api/v1/profile` | summary and year of birth; PATCH sets `{ birthYear }` (null removes it); DELETE deletes the profile and clears the cookie |
 | `GET /api/v1/health` | film and series counts and the language-model state |
 
 ```bash
@@ -287,12 +325,12 @@ scheduled jobs, live log streaming, edits to cast and descriptions, and mood axe
 <table>
   <tr>
     <td width="33%"><img src=".github/assets/picks-phone.webp" alt="Picks on a phone"></td>
-    <td width="33%"><img src=".github/assets/rating-card.webp" alt="A film card marked Seen, with the 1-10 rating"></td>
+    <td width="33%"><img src=".github/assets/rating-card.webp" alt="A film card in the earlier rating interface"></td>
     <td width="33%"><img src=".github/assets/phone-dark.webp" alt="Stats on a phone, dark theme"></td>
   </tr>
   <tr>
     <td align="center">Picks on a phone</td>
-    <td align="center">Seen in one tap, then a 1-10 rating</td>
+    <td align="center">Film rating (earlier interface; screenshot update pending)</td>
     <td align="center">Stats on a phone, dark theme</td>
   </tr>
   <tr>
@@ -304,14 +342,15 @@ scheduled jobs, live log streaming, edits to cast and descriptions, and mood axe
     <td align="center">TV series with seasons and watch time</td>
   </tr>
   <tr>
-    <td colspan="3"><img src=".github/assets/stats.webp" alt="The Stats page: seen titles, time watched, rating histogram"></td>
+    <td colspan="3"><img src=".github/assets/stats.webp" alt="The Stats page in the earlier interface"></td>
   </tr>
   <tr>
-    <td colspan="3" align="center">Stats from your own marks</td>
+    <td colspan="3" align="center">Stats (earlier interface; screenshot update pending)</td>
   </tr>
 </table>
 
-Screenshots come from a demo profile. Film covers without a poster are generated from each film's
+Screenshots come from a demo profile. Rating, series and Stats images predate the three-level
+ratings and badges; updated screenshots are pending. Film covers without a poster are generated from each film's
 genre, tone and id.
 
 ## Data and licences
@@ -384,6 +423,17 @@ fixture catalog unchanged. Rebuild them offline with
 `node_modules/.bin/tsx e2e/fixtures/build-admin-http.ts`.
 
 ## Limitations
+
+- **Age is not a parental control.** The year is self-reported and editable, with no lock or PIN.
+  Search, title pages and History are not age-filtered. Series do not enter the picks.
+- **Suitability data are incomplete.** MPA ratings cover 30.5% of the measured film catalog,
+  mainly recent US films. The kids rule passes 914 films. Among MPA-rated films that pass the
+  teen proxy alone, 42% are R or NC-17: the proxy is weak. Known ratings always take priority.
+- **The year of birth stays on this machine**, in the local profile row. It is not stored in
+  browser storage or cookies, recommendation logs, marks exports, or sent to the optional LLM.
+  The admin profile list shows an age band only. An admin backup download contains the year of
+  birth. Removing the year, resetting or deleting the profile removes it from the live profile;
+  existing backups keep their snapshot.
 
 - **Mood fit is generous.** A mood button admits films that fit only part of the mood; the mood
   set's 0.433 shows the gap.
