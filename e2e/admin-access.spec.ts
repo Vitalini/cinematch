@@ -19,3 +19,16 @@ test('a foreign origin cannot mutate and a non-local Host cannot open admin', as
     expect(res.status(), path).toBe(404);
   }
 });
+
+test('a page of another site cannot call the admin API, not even with a GET', async ({ page, baseURL }) => {
+  // localhost and 127.0.0.1 are different sites, so the browser sends Sec-Fetch-Site: cross-site.
+  await page.goto(baseURL!.replace('127.0.0.1', 'localhost'));
+  for (const path of ['/api/admin/overview', '/api/admin/status']) {
+    const url = `${baseURL}${path}`;
+    const answer = page.waitForResponse((r) => r.url() === url);
+    await page.evaluate((u) => fetch(u, { mode: 'no-cors' }).catch(() => {}), url);
+    expect((await answer).status(), path).toBe(403);
+  }
+  // A request without the header (a script, the CLI) still works.
+  expect((await page.request.get('/api/admin/overview')).status()).toBe(200);
+});

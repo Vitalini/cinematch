@@ -244,19 +244,25 @@ searchable; run **Embed pending titles** after the model is available to include
 
 ### Access
 
-Without `ADMIN_TOKEN`, the admin opens only for local requests. It checks the socket peer,
-Host and forwarding headers; non-local requests get 404. The Admin entry appears under More
-only when this browser has access.
+Without `ADMIN_TOKEN`, the admin is in local mode: it opens only for local requests. It checks
+the socket peer, Host and forwarding headers; non-local requests get 404. `npm run dev` has local
+mode on. A production server (`npm run start`) has it only with `ADMIN_LOCAL=1`: a proxy on the
+same machine, such as the nginx default `proxy_pass http://127.0.0.1:4310;`, sends a loopback Host
+and no forwarding headers, so every request it passes on looks local. The Admin entry appears
+under More only when this browser has access.
 
 Set `ADMIN_TOKEN` to at least 24 characters on any deployment, and always when the app is
-behind a proxy or tunnel. A proxy can make remote traffic look local; do not rely on local mode
-there. Use HTTPS for remote access. With the token set, `/admin/login` is required even on
+behind a proxy or tunnel. A shorter token turns the admin off for every request, and the server
+logs a warning. Use HTTPS for remote access. With the token set, `/admin/login` is required even on
 localhost. Login creates an httpOnly, SameSite=Strict cookie for 30 days; HTTPS also sets Secure.
 Log out clears the cookie. Changing the token or `COOKIE_SECRET` invalidates existing sessions.
+An admin API request that a page of another site starts (`Sec-Fetch-Site: cross-site`) gets 403,
+also a GET.
 
 | Variable | Default and purpose |
 |---|---|
-| `ADMIN_TOKEN` | Unset: local access only. Set a value of at least 24 characters to require login on every admin page and API call. |
+| `ADMIN_TOKEN` | Unset: local mode. Set a value of at least 24 characters to require login on every admin page and API call. |
+| `ADMIN_LOCAL` | Unset: local mode in `npm run dev` only. `1` or `true`: also on a production server. Never set it behind a proxy or tunnel. |
 | `BACKUP_DIR` | The PGlite folder name plus `-backups`; stores database copies. |
 
 A restore temporarily pauses database access, then resumes automatically. It keeps the replaced
@@ -369,7 +375,7 @@ bash scripts/e2e.sh 'admin-.*\.spec\.ts|tap-targets\.spec\.ts'
 ```
 
 The e2e script builds fresh fixture databases and one production build. Playwright starts local
-mode on `PW_PORT` (default 4317) and token mode on `PW_PORT + 1`, with a public test token and
+mode (`ADMIN_LOCAL=1`) on `PW_PORT` (default 4317) and token mode on `PW_PORT + 1`, with a public test token and
 its own `data/pglite-e2e-token` folder. Existing specs run only in the local project. Both servers
 use `ADMIN_TEST_JOBS=1` and `CINEMATCH_HTTP_FIXTURES=e2e/fixtures/admin-http.json`: Wikidata and
 Wikipedia requests use recorded responses, and unknown requests fail instead of using the network.

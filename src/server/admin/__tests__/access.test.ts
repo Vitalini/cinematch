@@ -1,12 +1,12 @@
-import { describe, expect, it } from 'vitest';
-import { adminToken } from '../../../config/env.ts';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { accessOf, createLoginLimiter, isLocal, isLoopback, signAdminCookie, verifyAdminCookie } from '../access.ts';
-import { adminRoute, json, setAccessConfig } from '../http.ts';
+import { accessConfig, adminRoute, json, setAccessConfig } from '../http.ts';
 import { PEER_HEADER, peerStamp } from '../peer.ts';
 import { handleLogin, handleStatus } from '../session.ts';
 
 const TOKEN = 'a-long-admin-token-for-tests-0001';
 const SECRET = 'test-secret-test-secret-test-secret';
+const LOCAL = { token: null, local: true, secret: SECRET };
 const local = (extra: Record<string, string> = {}) => new Headers({ [PEER_HEADER]: peerStamp('127.0.0.1'), host: 'localhost:4310', ...extra });
 
 describe('the local check', () => {
@@ -28,10 +28,11 @@ describe('the local check', () => {
 });
 
 describe('modes and the admin cookie', () => {
-  const cfg = { token: TOKEN, secret: SECRET };
-  it('is local with no token, off for a remote request, and token mode everywhere once a token is set', () => {
-    expect(accessOf(local(), undefined, { token: null, secret: SECRET })).toEqual({ mode: 'local', allowed: true });
-    expect(accessOf(local({ [PEER_HEADER]: peerStamp('10.0.0.5') }), undefined, { token: null, secret: SECRET })).toEqual({ mode: 'off', allowed: false });
+  const cfg = { token: TOKEN, local: false, secret: SECRET };
+  it('is local with no token, off for a remote request or without local mode, and token mode everywhere once a token is set', () => {
+    expect(accessOf(local(), undefined, LOCAL)).toEqual({ mode: 'local', allowed: true });
+    expect(accessOf(local({ [PEER_HEADER]: peerStamp('10.0.0.5') }), undefined, LOCAL)).toEqual({ mode: 'off', allowed: false });
+    expect(accessOf(local(), undefined, { ...LOCAL, local: false })).toEqual({ mode: 'off', allowed: false });
     expect(accessOf(local(), undefined, cfg)).toEqual({ mode: 'token', allowed: false });
     expect(accessOf(local(), signAdminCookie(TOKEN, SECRET), cfg)).toEqual({ mode: 'token', allowed: true });
   });
@@ -44,11 +45,6 @@ describe('modes and the admin cookie', () => {
     expect(verifyAdminCookie(`${Number(cookie.split('.')[0]) + 1}.${cookie.split('.')[1]}`, TOKEN, SECRET, now)).toBe(false);
     expect(verifyAdminCookie(cookie, `${TOKEN}-changed`, SECRET, now)).toBe(false);
     expect(verifyAdminCookie(cookie, TOKEN, `${SECRET}-changed`, now)).toBe(false);
-  });
-
-  it('keeps a short token off', () => {
-    const { token } = adminToken({ ADMIN_TOKEN: 'short' });
-    expect(accessOf(local({ [PEER_HEADER]: peerStamp('10.0.0.5') }), undefined, { token, secret: SECRET }).mode).toBe('off');
   });
 
   it('counts failed logins per peer', () => {
@@ -67,20 +63,32 @@ const call = (r: Request) => handler(r, { params: Promise.resolve({}) });
 
 describe('adminRoute', () => {
   it('answers 404 for every method when the admin is off', async () => {
-    setAccessConfig({ token: null, secret: SECRET });
+    setAccessConfig(LOCAL);
     for (const method of ['GET', 'POST', 'PATCH', 'DELETE']) expect((await call(req(method, { [PEER_HEADER]: peerStamp('10.0.0.5') }))).status, method).toBe(404);
   });
 
   it('refuses a mutation with a foreign or missing Origin, or a body that is not JSON', async () => {
-    setAccessConfig({ token: null, secret: SECRET });
+    setAccessConfig(LOCAL);
     const json = { 'content-type': 'application/json' };
     expect((await call(req('POST', { ...json, origin: 'https://evil.example' }, {}))).status).toBe(403);
     expect((await call(req('POST', json, {}))).status).toBe(403);
     expect((await call(req('POST', { origin: 'http://localhost:4310', 'content-type': 'text/plain' }, {}))).status).toBe(415);
   });
 
+  it('refuses a request another site started, GET included, and serves the rest', async () => {
+    setAccessConfig(LOCAL);
+    const sameOrigin = { origin: 'http://localhost:4310', 'content-type': 'application/json' };
+    for (const r of [req('GET', { 'sec-fetch-site': 'cross-site' }), req('POST', { ...sameOrigin, 'sec-fetch-site': 'cross-site' }, {})]) {
+      const res = await call(r);
+      expect(res.status, r.method).toBe(403);
+      expect(await res.json()).toMatchObject({ error: { code: 'cross_origin' } });
+    }
+    for (const site of ['same-origin', 'same-site', 'none']) expect((await call(req('GET', { 'sec-fetch-site': site }))).status, site).toBe(200);
+    expect((await call(req('GET', {}))).status).toBe(200);
+  });
+
   it('answers 401 in token mode without the cookie, also for a local request', async () => {
-    setAccessConfig({ token: TOKEN, secret: SECRET });
+    setAccessConfig({ token: TOKEN, local: false, secret: SECRET });
     expect((await call(req('GET', {}))).status).toBe(401);
   });
 });
@@ -90,7 +98,7 @@ describe('login and status', () => {
     handleLogin(req('POST', { origin: 'http://localhost:4310', 'content-type': 'application/json', [PEER_HEADER]: peerStamp(peer) }, { token }));
 
   it('sets the admin cookie for the right token and answers 429 on the sixth failure in a minute', async () => {
-    setAccessConfig({ token: TOKEN, secret: SECRET });
+    setAccessConfig({ token: TOKEN, local: false, secret: SECRET });
     const ok = await login(TOKEN);
     expect(ok.status).toBe(200);
     const cookie = ok.headers.get('set-cookie')!;
@@ -103,10 +111,32 @@ describe('login and status', () => {
   });
 
   it('says nothing about the mode when the admin is not available', async () => {
-    setAccessConfig({ token: TOKEN, secret: SECRET });
+    setAccessConfig({ token: TOKEN, local: false, secret: SECRET });
     expect(await (await handleStatus(req('GET', {}))).json()).toEqual({ available: false });
-    setAccessConfig({ token: null, secret: SECRET });
+    setAccessConfig(LOCAL);
     expect(await (await handleStatus(req('GET', { [PEER_HEADER]: peerStamp('10.0.0.5') }))).json()).toEqual({ available: false });
     expect((await login(TOKEN)).status).toBe(404);
+  });
+
+  it('refuses a status request another site started', async () => {
+    setAccessConfig(LOCAL);
+    expect((await handleStatus(req('GET', { 'sec-fetch-site': 'cross-site' }))).status).toBe(403);
+  });
+});
+
+describe('the access configuration', () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    vi.restoreAllMocks();
+    setAccessConfig(null);
+  });
+
+  it('keeps the admin off for a local request when ADMIN_TOKEN is too short, with one warning', () => {
+    vi.stubEnv('ADMIN_TOKEN', 'short');
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    setAccessConfig(null);
+    expect(accessOf(local(), undefined, accessConfig())).toEqual({ mode: 'off', allowed: false });
+    accessConfig();
+    expect(warn).toHaveBeenCalledTimes(1);
   });
 });

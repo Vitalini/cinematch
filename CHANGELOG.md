@@ -34,3 +34,11 @@ no releases yet.
   check, lint and unit tests; `npm run gate:full` adds the evaluation gate and e2e specs.
 - Open-source files: README, contributing guide, code of conduct, security policy, issue and pull
   request templates, Dependabot and a CI workflow.
+
+### Security
+
+- Admin access fails closed: an `ADMIN_TOKEN` shorter than 24 characters turns the admin off for
+  every request (with one warning) instead of falling back to local mode; a production server
+  needs `ADMIN_LOCAL=1` for local mode, because a proxy on the same machine can make requests look
+  local; every admin API request a page of another site starts (`Sec-Fetch-Site: cross-site`) is
+  refused, GET included.
