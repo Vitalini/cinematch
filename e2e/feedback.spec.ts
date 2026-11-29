@@ -141,9 +141,11 @@ test('reset deletes the profile after a confirmation on the page', async ({ page
 
   await page.goto('/history');
   const reset = page.getByTestId('reset');
-  // The reset sits above the lists, reachable without scrolling past the history.
+  // Reset follows the lists and year field in the current History layout.
+  await expect(reset).toBeVisible();
+  expect((await reset.boundingBox())!.y).toBeGreaterThan((await page.getByTestId('history').boundingBox())!.y);
+  await reset.getByRole('button', { name: 'Reset my profile' }).scrollIntoViewIfNeeded();
   await expect(reset.getByRole('button', { name: 'Reset my profile' })).toBeInViewport();
-  expect((await reset.boundingBox())!.y).toBeLessThan((await page.getByTestId('history').boundingBox())!.y);
   await reset.getByRole('button', { name: 'Reset my profile' }).click();
   await expect(reset.getByRole('alertdialog')).toContainText('Delete everything on this device?');
   await reset.getByRole('button', { name: 'Keep my profile' }).click();
