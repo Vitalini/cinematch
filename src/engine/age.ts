@@ -1,3 +1,4 @@
+import { clamp01 } from './scale.ts';
 import type { Axes, Filters, Viewer } from './types.ts';
 import type { Weights } from './weights.ts';
 
@@ -24,8 +25,6 @@ export function minorRule(viewer: Viewer | undefined): Suitability {
   const age = ageFloor(viewer.birthYear, viewer.refYear);
   return age < TEEN_AGE ? { kids: true, teenAge: null } : age < ADULT_AGE ? { kids: false, teenAge: age } : NO_RULE;
 }
-
-const clamp01 = (x: number) => Math.min(1, Math.max(0, x));
 
 /** The ages whose films shape a viewer's taste: a film released then gets the full era boost. */
 export const FORMATIVE_AGES = { from: 8, to: 30 } as const;

@@ -112,7 +112,6 @@ function checkResult(r: RecommendResult, i: RecommendInput): void {
     expect(passesFilters(c, filters)).toBe(true);
     if (filters.maxRuntimeMin != null) expect(c.runtimeMin!).toBeLessThanOrEqual(filters.maxRuntimeMin);
     if (i.request.company === 'kids') expect(kidsOk(c)).toBe(true);
-    // A minor gets only films that pass their rule, whatever the request.
     const rule = minorRule(i.profile.viewer);
     if (rule.kids) expect(kidsOk(c)).toBe(true);
     if (rule.teenAge != null) expect(teenOk(c, rule.teenAge)).toBe(true);
@@ -130,7 +129,6 @@ function checkResult(r: RecommendResult, i: RecommendInput): void {
   for (const it of r.items) {
     const { era = 0, kidsMood = 0, ...base } = it.components;
     for (const v of Object.values(base)) expect(v >= 0 && v <= 1).toBe(true);
-    // The age terms are small and only for a viewer's bare mood.
     if (!i.profile.viewer) expect(it.components).not.toHaveProperty('era');
     expect(Math.abs(era)).toBeLessThanOrEqual(DEFAULT_WEIGHTS.ageEra);
     expect(Math.abs(kidsMood)).toBeLessThanOrEqual(DEFAULT_WEIGHTS.kidsMood / 2);

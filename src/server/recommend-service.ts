@@ -4,8 +4,8 @@ import { minorRule } from '../engine/age.ts';
 import { MOOD_IDS } from '../engine/moods.ts';
 import { DEFAULT_K, recommend } from '../engine/recommend.ts';
 import { DEFAULT_WEIGHTS, ENGINE_VERSION } from '../engine/weights.ts';
-import type { Axes, Company, MoodId, RecommendRequest, SeedModifier } from '../engine/types.ts';
-import { genreLabel, t } from '../i18n/index.ts';
+import type { Axes, Company, MoodId, ReasonFact, RecommendRequest, SeedModifier } from '../engine/types.ts';
+import { genreLabel } from '../i18n/index.ts';
 import { llmExplain } from '../llm/explain.ts';
 import { llmParseText } from '../llm/parse-query.ts';
 import { filmViews, type FilmView } from './films.ts';
@@ -126,18 +126,19 @@ export async function recommendForProfile(rt: Runtime, profileId: string, body: 
   const listed = new Set(latest.filter((r) => r.kind === 'watchlist').map((r) => r.film_id));
   const modifiers = request.seed?.modifiers ?? [];
 
-  const items = result.items.flatMap((i) => {
+  const ctx = { title, modifiers };
+  const rendered = result.items.flatMap((i) => {
     const film = views.get(i.filmId);
-    return film ? [{ film, reasons: renderReasons(i.reasons, { title, modifiers }), score: i.score, onList: listed.has(i.filmId) }] : [];
+    return film ? [{ pick: { film, reasons: renderReasons(i.reasons, ctx), score: i.score, onList: listed.has(i.filmId) }, facts: i.reasons }] : [];
   });
+  const items = rendered.map((r) => r.pick);
   // With the optional LLM on, the first reason line is reworded when the reworded line passes the fact check.
-  // The era line hints at the viewer's age: it never goes to the LLM, and a pick it leads is not reworded.
-  const eraLine = t.reasons.eraFit;
-  const rewordable = items.filter((i) => i.reasons[0] !== eraLine);
-  const reworded = rt.llm ? await llmExplain(rewordable.map((p) => ({ ...pickFacts(p), reasons: p.reasons.filter((r) => r !== eraLine) })), rt.llm) : null;
-  for (const item of rewordable) {
-    const why = reworded?.get(item.film.id);
-    if (why) item.reasons = [why, ...item.reasons.slice(1)];
+  const withoutEra = (facts: readonly ReasonFact[]) => facts.filter((f) => f.kind !== 'era_fit');
+  const rewordable = rendered.filter((r) => r.facts[0]?.kind !== 'era_fit');
+  const reworded = rt.llm ? await llmExplain(rewordable.map((r) => ({ ...pickFacts(r.pick), reasons: renderReasons(withoutEra(r.facts), ctx) })), rt.llm) : null;
+  for (const { pick } of rewordable) {
+    const why = reworded?.get(pick.film.id);
+    if (why) pick.reasons = [why, ...pick.reasons.slice(1)];
   }
 
   // The log keeps the text, not its 768-d vector.

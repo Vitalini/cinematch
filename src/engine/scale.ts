@@ -20,7 +20,7 @@ export interface SimilarityScale {
 
 export const SCALE_QUANTILES = [0.5, 0.9, 0.99, 0.995, 0.999] as const;
 
-const clamp01 = (x: number) => Math.min(1, Math.max(0, x));
+export const clamp01 = (x: number) => Math.min(1, Math.max(0, x));
 
 /** The scale of a set of cosines, interpolated as SQL `percentile_cont` does. */
 export function scaleFrom(cosines: readonly number[]): SimilarityScale {

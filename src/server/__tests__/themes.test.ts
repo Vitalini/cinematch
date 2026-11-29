@@ -69,7 +69,6 @@ describe('themes on the fixture catalog', () => {
       const { films } = await loadCatalog(h.db, { effective: true });
       for (const id of ids) expect(kidsOk(films.find((f) => f.id === id)!)).toBe(true);
     } else expect(ids.length).toBeLessThan(MIN_THEME_TITLES);
-    // Every theme is still listed for the child, so the badges stay.
     expect(offers.map((o) => o.id)).toEqual(visibleThemes(await rt.themeCounts(NO_RULE)));
   });
 

@@ -218,7 +218,6 @@ function BarList({ items }: { items: Bar[] }) {
   );
 }
 
-/** The most seen genres or people. */
 function Favourites<T extends GenreFavourite | PersonFavourite>({ items, nameOf, keyOf, emptyNote }: { items: T[]; nameOf(x: T): string; keyOf(x: T): string; emptyNote?: string }) {
   return (
     <div>

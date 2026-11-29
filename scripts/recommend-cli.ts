@@ -19,7 +19,7 @@ import { DEFAULT_K, recommend } from '../src/engine/recommend.ts';
 import type { CandidateSource, Company, ReasonFact, RecommendInput, RecommendRequest, SeedModifier } from '../src/engine/types.ts';
 import { createCandidateSource, textArray, type VectorBackend } from '../src/server/candidates.ts';
 import { parseText, titleResolver } from '../src/server/parse-text.ts';
-import { buildProfile, filmVectors, type Reaction } from '../src/server/profile.ts';
+import { buildProfile, filmVectors, viewerOf, type Reaction } from '../src/server/profile.ts';
 
 const COMPANIES: Company[] = ['solo', 'couple', 'kids'];
 const MODIFIERS: SeedModifier[] = ['lighter', 'darker', 'shorter', 'faster', 'newer'];
@@ -122,7 +122,7 @@ async function main(): Promise<void> {
     for (const t of args.hide) reactions.push({ filmId: await resolve(t), kind: 'hide' });
     for (const t of args.dislike) reactions.push({ filmId: await resolve(t), kind: 'dislike' });
     const profile = buildProfile(reactions, await filmVectors(db, reactions.map((r) => r.filmId)));
-    if (args.born) profile.viewer = { birthYear: Number(args.born), refYear: args['ref-year'] ? Number(args['ref-year']) : new Date().getUTCFullYear() };
+    if (args.born) profile.viewer = viewerOf(Number(args.born), args['ref-year'] ? Number(args['ref-year']) : undefined);
 
     const version = await db.execute<{ v: string | null }>(sql`select max(catalog_version) as v from film`);
     const input: RecommendInput = { request, profile, catalogVersion: version.rows[0]?.v ?? 'unknown' };

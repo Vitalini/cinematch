@@ -212,7 +212,6 @@ describe('taste count', () => {
     await handleReactionPost(rt, post('/reactions', { filmId: byTitle('Memento'), kind: 'seen', rating: 9 }, cookie));
     await handleReactionPost(rt, post('/reactions', { filmId: byTitle('Speed'), kind: 'hide' }, cookie));
     await handleReactionPost(rt, post('/reactions', { filmId: byTitle('Dune'), kind: 'watchlist' }, cookie));
-    // A watchlisted film shapes the taste and is not rated.
     expect(await read(await handleProfile(rt, get('/profile', cookie)))).toMatchObject({ marked: 3, tasteFilms: 3 });
   });
 });
@@ -349,21 +348,27 @@ describe('year of birth', () => {
     expect(anyone.understood).not.toHaveProperty('suitability');
   });
 
-  it('leaves the era line out of what the optional LLM sees and rewords', async () => {
+  it('leaves the era line out of what the optional LLM sees and rewords, and never sends a pick it leads', async () => {
     const calls: string[] = [];
     const llm: Llm = { model: 'stub', stats: { calls: 0, fallbacks: 0 }, callTool: async (call) => (calls.push(call.user), null) };
     const withLlm = await createRuntime({ db: h.db, source: rt.source, cookieSecret: SECRET, loadEmbedder: async () => stubEmbedder, llm });
     const eraLine = t.reasons.eraFit;
     let seen = 0;
+    let led = 0;
     for (const birthYear of [1950, 1960, 1975, 1990, 2010]) {
       const cookie = cookieOf(await handleProfile(withLlm, get('/profile')))!;
       await handleProfilePatch(withLlm, patch({ birthYear }, cookie));
       for (const moodId of ['cozy', 'moving', 'epic', 'funny', 'tense', 'calm_beautiful']) {
+        const before = calls.length;
         const { items } = await read(await handleRecommend(withLlm, post('/recommend', { moodId }, cookie)));
         seen += items.filter((i: { reasons: string[] }) => i.reasons.includes(eraLine)).length;
+        const eraLed = items.filter((i: { reasons: string[] }) => i.reasons[0] === eraLine).map((i: { film: { id: string } }) => i.film.id);
+        led += eraLed.length;
+        for (const user of calls.slice(before)) for (const p of JSON.parse(user) as Array<{ filmId: string }>) expect(eraLed).not.toContain(p.filmId);
       }
     }
     expect(seen).toBeGreaterThan(0);
+    expect(led).toBeGreaterThan(0);
     expect(calls.length).toBeGreaterThan(0);
     for (const user of calls) expect(user).not.toContain(eraLine);
   });

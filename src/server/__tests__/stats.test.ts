@@ -118,13 +118,10 @@ describe('computeStats', () => {
       ['war', 3],
       ['comedy', 1],
     ]);
-    // One loved comedy does not top the list: it has fewer than three ratings. Horror has none loved.
-    // War's old 9/10 counts as loved; a tie goes by genre id.
     expect(s.mostLoved).toEqual([
       { genre: 'drama', loved: 2, rated: 3 },
       { genre: 'war', loved: 2, rated: 3 },
     ]);
-    // A share beats a count: 2 of 3 loved ranks above 3 of 6.
     const kinds = (genre: string, list: ReactionKind[]) => list.map((kind) => row({ genres: [genre], kind }));
     const byShare = stats([...kinds('music', ['love', 'love', 'love', 'seen', 'seen', 'seen']), ...kinds('romance', ['love', 'love', 'seen'])]).mostLoved;
     expect(byShare.map((g) => g.genre)).toEqual(['romance', 'music']);

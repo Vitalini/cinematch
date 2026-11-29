@@ -52,7 +52,6 @@ async function ratingsOf(rt: Runtime, profileId: string): Promise<FilmRating[]> 
 
 async function profileSummary(rt: Runtime, profileId: string) {
   const [ratings, profile] = await Promise.all([ratingsOf(rt, profileId), loadProfile(rt.db, profileId)]);
-  // `marked` counts rated films; `tasteFilms` counts the films that shape the taste vector.
   return { marked: ratings.length, tasteFilms: profile.ratedCount, liked: profile.likedIds.size, minMarks: ONBOARDING_MIN_MARKS };
 }
 

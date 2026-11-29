@@ -56,7 +56,6 @@ describe('candidate source: SQL and engine filters agree on the fixture DB', () 
       const expected = fixtureCandidates.filter((c) => passesFilters(c, filters)).map((c) => c.id).sort();
       expect(ids(await pg.candidates(q)).sort()).toEqual(expected);
       expect(ids(await memory.candidates(q)).sort()).toEqual(expected);
-      // An age rule keeps some films and drops others.
       if (req.profile.viewer) expect(expected.length).toBeGreaterThan(0);
       if (req.profile.viewer) expect(expected.length).toBeLessThan(fixtureCandidates.length);
     });

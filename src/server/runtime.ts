@@ -80,7 +80,6 @@ export async function createRuntime(opts: {
       index = null;
       throw err;
     }));
-  // One count per rule: none, kids, and each teen age.
   const counts = new Map<string, Promise<ThemeCounts>>();
   const cachedCounts = (rule: Suitability) => {
     const key = `${rule.kids}:${rule.teenAge}`;

@@ -45,8 +45,7 @@ export function rank(candidates: readonly Candidate[], input: RecommendInput, we
   const eligible = [...unique.values()].filter((c) => passesFilters(c, filters));
   const known = { ...refs, liked, scales };
   const { picked, ctx } = pick(eligible, input, weights, known);
-  // The era decided a pick when the same ranking without the era term leaves it out.
-  const withoutEra = ctx.age ? new Set(pick(eligible, input, { ...weights, ageEra: 0 }, known).picked.map((s) => s.candidate.id)) : null;
+  const withoutEra = ctx.age && ctx.age.eraWeight > 0 ? new Set(pick(eligible, input, { ...weights, ageEra: 0 }, known).picked.map((s) => s.candidate.id)) : null;
   return {
     items: picked.map((s) => ({
       filmId: s.candidate.id,

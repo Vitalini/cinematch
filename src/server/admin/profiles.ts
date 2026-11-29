@@ -2,7 +2,7 @@ import { eq, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import type { Db } from '../../db/client.ts';
 import { profile, profileTaste, reaction, recommendationLog, tvSeriesWatch } from '../../db/schema.ts';
-import { ADULT_AGE, ageFloor, TEEN_AGE } from '../../engine/age.ts';
+import { minorRule } from '../../engine/age.ts';
 import { textArray } from '../candidates.ts';
 import { RATED_KINDS } from '../rating.ts';
 import { cookieHeader, signProfileId } from '../session.ts';
@@ -22,8 +22,8 @@ export type AgeBand = 'under_13' | 'teen' | 'adult';
 /** The band of a year of birth; the admin shows this and never the year. */
 export function ageBand(birthYear: number | null, refYear: number): AgeBand | null {
   if (birthYear == null) return null;
-  const age = ageFloor(birthYear, refYear);
-  return age < TEEN_AGE ? 'under_13' : age < ADULT_AGE ? 'teen' : 'adult';
+  const rule = minorRule({ birthYear, refYear });
+  return rule.kids ? 'under_13' : rule.teenAge != null ? 'teen' : 'adult';
 }
 
 /** Counts describe the latest marks, not the number of events in the reaction log. `ratings` counts rated films. */
@@ -51,7 +51,6 @@ export async function listProfiles(db: Db, refYear = new Date().getUTCFullYear()
 
 export async function renameProfile(db: Db, id: string, raw: unknown) {
   const body = parseOr400(renameBody, raw);
-  // The year of birth never leaves the profile row through the admin.
   const [row] = await db.update(profile).set(body).where(eq(profile.id, id)).returning({ id: profile.id, label: profile.label, createdAt: profile.createdAt, lastSeenAt: profile.lastSeenAt });
   if (!row) throw new AdminError(404, 'not_found', 'No such profile.');
   return row;

@@ -1,6 +1,6 @@
 import { agePrior, eraAffinity, kidsMoodPrior, type AgePrior } from './age.ts';
 import { AXES, MOODS, normalisePoint } from './moods.ts';
-import { relativeSimilarity, type Scales, type SimilarityScale } from './scale.ts';
+import { clamp01, relativeSimilarity, type Scales, type SimilarityScale } from './scale.ts';
 import type { Axes, Candidate, Components, MoodId, RecommendInput, SeedModifier } from './types.ts';
 import { dot } from './vector.ts';
 import { effectiveWeights, tasteAlpha, type Focus, type Weights } from './weights.ts';
@@ -14,7 +14,6 @@ const MODIFIER_SHIFT: Record<SeedModifier, Partial<Axes>> = {
   newer: {},
 };
 
-const clamp01 = (x: number) => Math.min(1, Math.max(0, x));
 /** Scores and components are compared at this precision so float noise never reorders films. */
 export const round6 = (x: number) => Math.round(x * 1e6) / 1e6;
 
