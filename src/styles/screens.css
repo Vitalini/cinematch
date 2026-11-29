@@ -652,18 +652,6 @@
   letter-spacing: -0.02em;
 }
 
-.stat-value-quiet {
-  color: var(--ink-muted);
-  font-size: var(--text-xl);
-}
-
-.stat-unit {
-  margin-left: 2px;
-  color: var(--ink-muted);
-  font-size: 0.55em;
-  letter-spacing: 0;
-}
-
 .stat-note {
   color: var(--ink-muted);
   font-size: var(--text-s);
@@ -798,12 +786,7 @@
   text-align: right;
 }
 
-/* Favourites: the most seen and the best rated, side by side when there is room. */
-.favourite-columns {
-  display: grid;
-  gap: var(--space-4);
-}
-
+/* Favourites: the most seen genres and people. */
 .favourite-head {
   margin-bottom: var(--space-2);
   color: var(--ink-muted);
@@ -852,10 +835,6 @@
 @media (min-width: 640px) {
   .stat-tiles {
     grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-
-  .favourite-columns {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 

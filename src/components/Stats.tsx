@@ -4,7 +4,7 @@ import { BarChart3 } from 'lucide-react';
 import Link from 'next/link';
 import { useEffect, useState, type CSSProperties, type ReactNode } from 'react';
 import { formatDuration, genreLabel, t } from '../i18n/index.ts';
-import type { GenreFavourite, PersonFavourite, Ranked, Stats as StatsData } from '../server/stats.ts';
+import type { GenreFavourite, PersonFavourite, Stats as StatsData } from '../server/stats.ts';
 import { api, isAbort } from './api-client.ts';
 
 type Load = { status: 'loading' } | { status: 'error' } | { status: 'ready'; stats: StatsData };
@@ -95,20 +95,6 @@ export function Stats() {
           <dd className="stat-note">{t.stats.hoursInAll(hours)}</dd>
           {s.time.filmsMissingRuntime > 0 && <dd className="stat-note">{t.stats.missingRuntime(s.time.filmsMissingRuntime)}</dd>}
         </div>
-        <div className="stat-tile" data-testid="stat-average">
-          <dt>{t.stats.average}</dt>
-          {s.ratings.average == null ? (
-            <dd className="stat-value stat-value-quiet">{t.stats.noRatings}</dd>
-          ) : (
-            <>
-              <dd className="stat-value">
-                {s.ratings.average.toFixed(1)}
-                <span className="stat-unit">{t.stats.outOf}</span>
-              </dd>
-              <dd className="stat-note">{t.stats.fromRated(s.ratings.rated)}</dd>
-            </>
-          )}
-        </div>
       </dl>
 
       {hasSeries && (
@@ -145,10 +131,6 @@ export function Stats() {
       )}
 
       <div className="stats-grid">
-        <Section title={t.stats.histogramTitle} testId="stats-histogram">
-          <ColumnChart items={s.ratings.histogram.map((n, i) => ({ key: String(i + 1), label: String(i + 1), value: n, aria: t.stats.histogramLabel(i + 1, n) }))} />
-        </Section>
-
         <Section title={t.stats.timelineTitle} lead={t.stats.timelineLead} testId="stats-timeline">
           <ColumnChart items={s.timeline.map((m) => ({ key: m.month, label: t.stats.month(m.month), value: m.films, aria: t.stats.barLabel(t.stats.monthLong(m.month), m.films) }))} />
           {s.timelineEarlier > 0 && <p className="note">{t.stats.timelineEarlier(s.timelineEarlier)}</p>}
@@ -161,13 +143,13 @@ export function Stats() {
         ) : (
           <>
             <Section title={t.stats.genresTitle} testId="stats-genres" wide>
-              <Favourites ranked={s.genres} nameOf={(g: GenreFavourite) => genreLabel(g.genre)} keyOf={(g) => g.genre} minRated={s.minimums.rated} />
+              <Favourites items={s.genres} nameOf={(g: GenreFavourite) => genreLabel(g.genre)} keyOf={(g) => g.genre} />
             </Section>
             <Section title={t.stats.directorsTitle} testId="stats-directors">
-              <Favourites ranked={s.directors} nameOf={(p: PersonFavourite) => p.name} keyOf={(p) => p.id} minRated={s.minimums.rated} emptyNote={t.stats.personNote(s.minimums.personFilms)} />
+              <Favourites items={s.directors} nameOf={(p: PersonFavourite) => p.name} keyOf={(p) => p.id} emptyNote={t.stats.personNote(s.minimums.personFilms)} />
             </Section>
             <Section title={t.stats.actorsTitle} testId="stats-actors">
-              <Favourites ranked={s.actors} nameOf={(p: PersonFavourite) => p.name} keyOf={(p) => p.id} minRated={s.minimums.rated} emptyNote={t.stats.personNote(s.minimums.personFilms)} />
+              <Favourites items={s.actors} nameOf={(p: PersonFavourite) => p.name} keyOf={(p) => p.id} emptyNote={t.stats.personNote(s.minimums.personFilms)} />
             </Section>
           </>
         )}
@@ -236,31 +218,23 @@ function BarList({ items }: { items: Bar[] }) {
   );
 }
 
-/** Two ranked lists side by side: the most seen and the best rated. */
-function Favourites<T extends GenreFavourite | PersonFavourite>({ ranked, nameOf, keyOf, minRated, emptyNote }: { ranked: Ranked<T>; nameOf(x: T): string; keyOf(x: T): string; minRated: number; emptyNote?: string }) {
-  const list = (items: T[], note: string, testId: string) =>
-    items.length === 0 ? (
-      <p className="note">{note}</p>
-    ) : (
-      <ol className="favourites" data-testid={testId}>
-        {items.map((x) => (
-          <li key={keyOf(x)}>
-            <span className="favourite-name">{nameOf(x)}</span>
-            <span className="favourite-meta">{t.stats.favouriteMeta(x.films, x.average)}</span>
-          </li>
-        ))}
-      </ol>
-    );
+/** The most seen genres or people. */
+function Favourites<T extends GenreFavourite | PersonFavourite>({ items, nameOf, keyOf, emptyNote }: { items: T[]; nameOf(x: T): string; keyOf(x: T): string; emptyNote?: string }) {
   return (
-    <div className="favourite-columns">
-      <div>
-        <h3 className="favourite-head">{t.stats.mostSeen}</h3>
-        {list(ranked.byCount, emptyNote ?? t.stats.bestRatedNote(minRated), 'by-count')}
-      </div>
-      <div>
-        <h3 className="favourite-head">{t.stats.bestRated}</h3>
-        {list(ranked.byRating, t.stats.bestRatedNote(minRated), 'by-rating')}
-      </div>
+    <div>
+      <h3 className="favourite-head">{t.stats.mostSeen}</h3>
+      {items.length === 0 ? (
+        emptyNote && <p className="note">{emptyNote}</p>
+      ) : (
+        <ol className="favourites" data-testid="by-count">
+          {items.map((x) => (
+            <li key={keyOf(x)}>
+              <span className="favourite-name">{nameOf(x)}</span>
+              <span className="favourite-meta">{t.stats.favouriteMeta(x.films)}</span>
+            </li>
+          ))}
+        </ol>
+      )}
     </div>
   );
 }

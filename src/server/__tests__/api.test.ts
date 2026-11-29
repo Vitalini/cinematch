@@ -7,7 +7,7 @@ import { profile, recommendationLog } from '../../db/schema.ts';
 import { byTitle, fixtureCandidates } from '../../engine/__tests__/fixture-source.ts';
 import { kidsOk } from '../../engine/filters.ts';
 import { readFixtureSeries } from '../../db/load-fixture.ts';
-import { handleHealth, handleLists, handleOnboardingGet, handleOnboardingPost, handleProfile, handleProfileDelete, handleProfilePatch, handleReactionPost, handleRecommend, handleSearch, handleSeriesWatchDelete, handleSeriesWatchPut, handleStats, handleTitleSearch } from '../api.ts';
+import { handleBadges, handleHealth, handleLists, handleOnboardingGet, handleOnboardingPost, handleProfile, handleProfileDelete, handleProfilePatch, handleReactionPost, handleRecommend, handleSearch, handleSeriesWatchDelete, handleSeriesWatchPut, handleStats, handleTitleSearch } from '../api.ts';
 import { createPgSource } from '../candidates.ts';
 import { createRuntime, type Runtime } from '../runtime.ts';
 import type { Llm } from '../../llm/client.ts';
@@ -265,6 +265,43 @@ describe('onboarding marks', () => {
   });
 });
 
+describe('theme packs and badges', () => {
+  it('lists the visible themes with a pack flag, and loads a pack with the ratings of its films', async () => {
+    const cookie = cookieOf(await handleOnboardingGet(rt, get('/onboarding')))!;
+    const { themes } = await read(await handleOnboardingGet(rt, get('/onboarding', cookie)));
+    expect(themes).toEqual(['comedy', 'drama', 'thriller', 'crime', '2000s', '2010s'].map((id) => ({ id, pack: true })));
+    const first = (await read(await handleOnboardingGet(rt, get('/onboarding?pack=drama', cookie)))).films[0].id;
+    await handleReactionPost(rt, post('/reactions', { filmId: first, kind: 'love' }, cookie));
+    const pack = await read(await handleOnboardingGet(rt, get('/onboarding?pack=drama', cookie)));
+    expect(pack.films.length).toBeGreaterThanOrEqual(10);
+    expect(pack.films.every((f: { genres: string[] }) => f.genres.includes('drama'))).toBe(true);
+    expect(pack.ratings).toEqual([{ filmId: first, level: 'loved' }]);
+    expect(Object.keys(pack).sort()).toEqual(['films', 'ratings']);
+  });
+
+  it('answers 400 unknown_theme for an unknown pack, and 404 no_pack for a hidden theme or one with no pack', async () => {
+    const unknown = await handleOnboardingGet(rt, get('/onboarding?pack=nope'));
+    expect(unknown.status).toBe(400);
+    expect((await read(unknown)).error.code).toBe('unknown_theme');
+    for (const id of ['horror', 'series']) {
+      const res = await handleOnboardingGet(rt, get(`/onboarding?pack=${id}`));
+      expect(res.status).toBe(404);
+      expect((await read(res)).error.code).toBe('no_pack');
+    }
+  });
+
+  it('answers two badges for each visible theme', async () => {
+    const res = await handleBadges(rt, get('/badges'));
+    expect(res.status).toBe(200);
+    const badges = await read(res);
+    expect(badges).toHaveLength(12);
+    expect(badges.slice(0, 2)).toEqual([
+      { themeId: 'comedy', kind: 'rated', count: 0, goal: 10, earned: false },
+      { themeId: 'comedy', kind: 'loved', count: 0, goal: 10, earned: false },
+    ]);
+  });
+});
+
 const patch = (body: unknown, cookie: string) => new Request(`${BASE}/profile`, { method: 'PATCH', headers: { 'content-type': 'application/json', cookie }, body: typeof body === 'string' ? body : JSON.stringify(body) });
 
 describe('year of birth', () => {
@@ -402,7 +439,7 @@ describe('series', () => {
     const stats = await read(await handleStats(rt, get('/stats', cookie)));
     expect(stats.seen).toEqual({ films: 1, series: 1, episodes: 62 });
     expect(stats.time).toMatchObject({ filmMinutes: 113, seriesMinutes: 62 * 45, totalMinutes: 113 + 62 * 45, estimated: true });
-    expect(stats.ratings).toMatchObject({ rated: 1, average: 9 });
+    expect(stats).toMatchObject({ rated: 2, levels: { films: { loved: 0, ok: 1, notForMe: 0 }, series: { loved: 1, ok: 0, notForMe: 0 } } });
   });
 
   it('keeps series out of the film pickers and out of the picks', async () => {

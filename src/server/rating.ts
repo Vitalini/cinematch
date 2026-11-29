@@ -16,8 +16,11 @@ const KIND_OF: Record<RatingLevel, RatedKind> = { loved: 'love', ok: 'seen', not
 /** The kind a level is stored as, with a null rating. */
 export const levelKind = (level: RatingLevel): RatedKind => KIND_OF[level];
 
+/** The lowest 1-10 rating that reads as Loved it. */
+export const LOVED_MIN_RATING = 8;
+
 /** A 1-10 rating read in bands: 8-10 Loved it, 5-7 It was OK, 1-4 Not for me. */
-const band = (rating: number): RatingLevel => (rating >= 8 ? 'loved' : rating >= 5 ? 'ok' : 'not_for_me');
+const band = (rating: number): RatingLevel => (rating >= LOVED_MIN_RATING ? 'loved' : rating >= 5 ? 'ok' : 'not_for_me');
 
 /**
  * The level of a stored film reaction, or null when the kind rates nothing. A `seen` row with a

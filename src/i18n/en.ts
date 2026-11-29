@@ -1,4 +1,5 @@
 import type { Company, MoodId, SeedModifier } from '../engine/types.ts';
+import type { ThemeId } from '../server/themes.ts';
 
 /** A count of films and series together: "1 title", "12 titles". */
 const titles = (n: number) => `${n.toLocaleString('en')} ${n === 1 ? 'title' : 'titles'}`;
@@ -89,19 +90,11 @@ export const en = {
     seriesMissingTime: (n: number) => `${n} ${n === 1 ? 'series has' : 'series have'} no episode count and ${n === 1 ? 'is' : 'are'} not counted`,
     hoursInAll: (h: number) => `${h.toLocaleString('en')} ${h === 1 ? 'hour' : 'hours'} in all`,
     missingRuntime: (n: number) => `${n} ${n === 1 ? 'film has' : 'films have'} no runtime and ${n === 1 ? 'is' : 'are'} not counted`,
-    average: 'Average rating',
-    outOf: '/10',
-    fromRated: (n: number) => `from ${n.toLocaleString('en')} rated ${n === 1 ? 'title' : 'titles'}`,
-    noRatings: 'No ratings yet',
-    histogramTitle: 'Your ratings',
-    histogramLabel: (rating: number, n: number) => `${rating} out of 10: ${titles(n)}`,
     genresTitle: 'Favourite genres',
     directorsTitle: 'Directors',
     actorsTitle: 'Actors',
     mostSeen: 'Most seen',
-    bestRated: 'Best rated',
-    favouriteMeta: (count: number, average: number | null) => (average == null ? titles(count) : `${titles(count)} · ${average.toFixed(1)}`),
-    bestRatedNote: (min: number) => `Needs ${min} rated titles.`,
+    favouriteMeta: (count: number) => titles(count),
     personNote: (min: number) => `A name shows up once you have seen ${titles(min)} with them.`,
     decadesTitle: 'Decades',
     decade: (d: number) => `${d}s`,
@@ -363,6 +356,33 @@ export const en = {
     loading: 'Loading films…',
     error: 'The film list did not load.',
     saveError: 'Your marks were not saved. Try again.',
+  },
+  /** Film themes: the chip label, what the badge descriptions count, and the two badge names. */
+  themes: {
+    action: { label: 'Action', what: 'action films', rated: 'Action Explorer', loved: 'Action Hero' },
+    comedy: { label: 'Comedy', what: 'comedies', rated: 'Comedy Explorer', loved: 'Laugh Collector' },
+    drama: { label: 'Drama', what: 'dramas', rated: 'Drama Explorer', loved: 'Drama Devotee' },
+    science_fiction: { label: 'Sci-fi', what: 'sci-fi films', rated: 'Sci-Fi Explorer', loved: 'Starship Captain' },
+    horror: { label: 'Horror', what: 'horror films', rated: 'Brave Viewer', loved: 'Horror Fan' },
+    thriller: { label: 'Thriller', what: 'thrillers', rated: 'Thriller Explorer', loved: 'Thrill Seeker' },
+    romance: { label: 'Romance', what: 'romance films', rated: 'Romance Explorer', loved: 'Hopeless Romantic' },
+    animation: { label: 'Animation', what: 'animated films', rated: 'Animation Explorer', loved: 'Animation Fan' },
+    documentary: { label: 'Documentary', what: 'documentaries', rated: 'Fact Finder', loved: 'Documentary Fan' },
+    crime: { label: 'Crime', what: 'crime films', rated: 'Crime Explorer', loved: 'Crime Buff' },
+    fantasy: { label: 'Fantasy', what: 'fantasy films', rated: 'Fantasy Explorer', loved: 'Fantasy Dreamer' },
+    classics: { label: 'Classics', what: 'films made before 1970', rated: 'Classic Explorer', loved: 'Golden Age Fan' },
+    '1970s': { label: '1970s', what: 'films from the 1970s', rated: '1970s Explorer', loved: '1970s Fan' },
+    '1980s': { label: '1980s', what: 'films from the 1980s', rated: '1980s Explorer', loved: '1980s Fan' },
+    '1990s': { label: '1990s', what: 'films from the 1990s', rated: '1990s Explorer', loved: '1990s Fan' },
+    '2000s': { label: '2000s', what: 'films from the 2000s', rated: '2000s Explorer', loved: '2000s Fan' },
+    '2010s': { label: '2010s', what: 'films from the 2010s', rated: '2010s Explorer', loved: '2010s Fan' },
+    '2020s': { label: '2020s', what: 'films from the 2020s', rated: '2020s Explorer', loved: '2020s Fan' },
+    franchise: { label: 'Franchises', what: 'franchise films', rated: 'Saga Explorer', loved: 'Franchise Fan' },
+    series: { label: 'TV series', what: 'TV series', rated: 'Series Explorer', loved: 'Binge-Watcher' },
+  } satisfies Record<ThemeId, { label: string; what: string; rated: string; loved: string }>,
+  badges: {
+    rated: (what: string, goal: number) => `Rate ${goal} ${what}`,
+    loved: (what: string, goal: number) => `Love ${goal} ${what}`,
   },
   about: {
     title: 'About CineMatch',

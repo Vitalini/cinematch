@@ -4,11 +4,12 @@ import type { ReactionKind } from '../db/schema.ts';
 import { titleOverride, tvSeries, tvSeriesWatch } from '../db/schema.ts';
 import { textArray } from './candidates.ts';
 import { applySeriesOverride, filmEffective, seriesOverrideJoin } from './overrides.ts';
+import { ratingLevel, seriesLevel, type RatingLevel } from './rating.ts';
 import { seriesTime, toSeriesView } from './series.ts';
 
-/** Seen films a profile needs before the favourites show. */
+/** Seen titles a profile needs before the favourites show, and rated titles before the most-loved genres do. */
 export const MIN_FOR_FAVOURITES = 5;
-/** Rated films a genre or a person needs to rank by rating, so one 10/10 film does not top the list. */
+/** Rated titles a genre needs to rank as most loved, so one loved film does not top the list. */
 export const MIN_RATED = 3;
 /** Seen films a person needs to rank by count. */
 export const MIN_PERSON_FILMS = 2;
@@ -44,17 +45,25 @@ export interface SeriesStatsRow {
   estimated: boolean;
 }
 
+/** Seen titles with this genre or person. */
 export interface Favourite {
   films: number;
-  rated: number;
-  /** The mean rating, one decimal, or null when no film is rated. */
-  average: number | null;
 }
 export type GenreFavourite = Favourite & { genre: string };
 export type PersonFavourite = Favourite & { id: string; name: string };
-export interface Ranked<T> {
-  byCount: T[];
-  byRating: T[];
+
+/** Rated titles per rating level. */
+export interface Levels {
+  loved: number;
+  ok: number;
+  notForMe: number;
+}
+
+/** A genre among the most loved: loved and rated titles with it. */
+export interface MostLoved {
+  genre: string;
+  loved: number;
+  rated: number;
 }
 
 export interface Stats {
@@ -69,10 +78,16 @@ export interface Stats {
     /** True when any series time uses a default episode count or runtime. */
     estimated: boolean;
   };
-  ratings: { average: number | null; rated: number; histogram: number[] };
-  genres: Ranked<GenreFavourite>;
-  directors: Ranked<PersonFavourite>;
-  actors: Ranked<PersonFavourite>;
+  /** Rated films by level (old 1-10 ratings in their bands) and rated series by level. */
+  levels: { films: Levels; series: Levels };
+  /** Rated titles: films and series with a level. */
+  rated: number;
+  /** Up to five genres with at least `MIN_RATED` rated titles and one loved, by loved share. */
+  mostLoved: MostLoved[];
+  /** The top five by seen titles. */
+  genres: GenreFavourite[];
+  directors: PersonFavourite[];
+  actors: PersonFavourite[];
   decades: Array<{ decade: number; films: number }>;
   unknownYear: number;
   timeline: Array<{ month: string; films: number }>;
@@ -81,51 +96,58 @@ export interface Stats {
   minimums: { favourites: number; rated: number; personFilms: number };
 }
 
-/** Rounds half up to one decimal. Sums of whole ratings keep the half exact. */
-const oneDecimal = (sum: number, n: number) => Math.round((sum * 10) / n) / 10;
+const byLabel = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
 
-type Tally = { films: number; rated: number; sum: number };
-
-function tally<K>(rows: readonly StatsRow[], keysOf: (r: StatsRow) => readonly K[]): Map<K, Tally> {
-  const out = new Map<K, Tally>();
-  for (const r of rows) {
-    for (const k of new Set(keysOf(r))) {
-      const t = out.get(k) ?? { films: 0, rated: 0, sum: 0 };
-      t.films++;
-      if (r.rating != null) {
-        t.rated++;
-        t.sum += r.rating;
-      }
-      out.set(k, t);
-    }
-  }
+/** Seen titles per key (genre or person). */
+function tally<K>(rows: readonly StatsRow[], keysOf: (r: StatsRow) => readonly K[]): Map<K, number> {
+  const out = new Map<K, number>();
+  for (const r of rows) for (const k of new Set(keysOf(r))) out.set(k, (out.get(k) ?? 0) + 1);
   return out;
 }
 
-/** The two top-five lists of a tally: by films seen, and by average rating among those rated often enough. */
-function rank<T extends Favourite>(entries: Array<{ item: T; exact: number | null; label: string }>, minFilms: number): Ranked<T> {
-  const byLabel = (a: { label: string }, b: { label: string }) => (a.label < b.label ? -1 : a.label > b.label ? 1 : 0);
-  const byCount = entries
+/** The top five by seen titles, at least `minFilms` each. */
+function topByCount<T extends Favourite>(entries: Array<{ item: T; label: string }>, minFilms: number): T[] {
+  return entries
     .filter((e) => e.item.films >= minFilms)
-    .sort((a, b) => b.item.films - a.item.films || (b.exact ?? -1) - (a.exact ?? -1) || byLabel(a, b))
+    .sort((a, b) => b.item.films - a.item.films || byLabel(a.label, b.label))
     .slice(0, TOP)
     .map((e) => e.item);
-  const byRating = entries
-    .filter((e) => e.item.rated >= MIN_RATED)
-    .sort((a, b) => b.exact! - a.exact! || b.item.rated - a.item.rated || byLabel(a, b))
-    .slice(0, TOP)
-    .map((e) => e.item);
-  return { byCount, byRating };
 }
 
-const favourite = (t: Tally): Favourite => ({ films: t.films, rated: t.rated, average: t.rated ? oneDecimal(t.sum, t.rated) : null });
-
-function people(rows: readonly StatsRow[], keysOf: (r: StatsRow) => readonly string[], names: ReadonlyMap<string, string>): Ranked<PersonFavourite> {
-  const entries = [...tally(rows, keysOf)].flatMap(([id, t]) => {
+function people(rows: readonly StatsRow[], keysOf: (r: StatsRow) => readonly string[], names: ReadonlyMap<string, string>): PersonFavourite[] {
+  const entries = [...tally(rows, keysOf)].flatMap(([id, films]) => {
     const name = names.get(id);
-    return name ? [{ item: { id, name, ...favourite(t) }, exact: t.rated ? t.sum / t.rated : null, label: name }] : [];
+    return name ? [{ item: { id, name, films }, label: name }] : [];
   });
-  return rank(entries, MIN_PERSON_FILMS);
+  return topByCount(entries, MIN_PERSON_FILMS);
+}
+
+const LEVEL_KEY: Record<RatingLevel, keyof Levels> = { loved: 'loved', ok: 'ok', not_for_me: 'notForMe' };
+
+type RatedTitle = { genres: readonly string[]; level: RatingLevel | null };
+
+function levelCounts(titles: readonly RatedTitle[]): Levels {
+  const out: Levels = { loved: 0, ok: 0, notForMe: 0 };
+  for (const { level } of titles) if (level) out[LEVEL_KEY[level]]++;
+  return out;
+}
+
+/** Genres by loved share among rated titles (ties: more loved, then the genre id), at least `MIN_RATED` rated and one loved. */
+function mostLoved(titles: readonly RatedTitle[]): MostLoved[] {
+  const per = new Map<string, MostLoved>();
+  for (const { genres, level } of titles) {
+    if (!level) continue;
+    for (const genre of new Set(genres)) {
+      const g = per.get(genre) ?? { genre, loved: 0, rated: 0 };
+      g.rated++;
+      if (level === 'loved') g.loved++;
+      per.set(genre, g);
+    }
+  }
+  return [...per.values()]
+    .filter((g) => g.rated >= MIN_RATED && g.loved > 0)
+    .sort((a, b) => b.loved * a.rated - a.loved * b.rated || b.loved - a.loved || byLabel(a.genre, b.genre))
+    .slice(0, TOP);
 }
 
 const monthOf = (d: Date) => `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}`;
@@ -151,11 +173,11 @@ const seriesAsTitle = (s: SeriesStatsRow): StatsRow => ({
 export function computeStats(rows: readonly StatsRow[], names: ReadonlyMap<string, string>, now: Date, series: readonly SeriesStatsRow[] = []): Stats {
   const films = rows.filter((r) => SEEN_KINDS.includes(r.kind));
   const seen = [...films, ...series.map(seriesAsTitle)];
-  const rated = seen.filter((r) => r.rating != null);
-  const histogram = Array.from({ length: 10 }, (_, i) => rated.filter((r) => r.rating === i + 1).length);
-  const ratingSum = rated.reduce((s, r) => s + r.rating!, 0);
+  const filmTitles = films.map((r) => ({ genres: r.genres, level: ratingLevel(r.kind, r.rating) }));
+  const seriesTitles = series.map((s) => ({ genres: s.genres, level: seriesLevel(s.rating) }));
+  const titles = [...filmTitles, ...seriesTitles];
 
-  const genreEntries = [...tally(seen, (r) => r.genres)].map(([genre, t]) => ({ item: { genre, ...favourite(t) }, exact: t.rated ? t.sum / t.rated : null, label: genre }));
+  const genreEntries = [...tally(seen, (r) => r.genres)].map(([genre, films]) => ({ item: { genre, films }, label: genre }));
 
   const decadeCounts = new Map<number, number>();
   for (const r of seen) {
@@ -189,8 +211,10 @@ export function computeStats(rows: readonly StatsRow[], names: ReadonlyMap<strin
       totalMinutes: filmMinutes + seriesMinutes,
       estimated: series.some((r) => r.estimated),
     },
-    ratings: { average: rated.length ? oneDecimal(ratingSum, rated.length) : null, rated: rated.length, histogram },
-    genres: rank(genreEntries, 1),
+    levels: { films: levelCounts(filmTitles), series: levelCounts(seriesTitles) },
+    rated: titles.filter((x) => x.level).length,
+    mostLoved: mostLoved(titles),
+    genres: topByCount(genreEntries, 1),
     directors: people(films, (r) => r.directors, names),
     actors: people(seen, (r) => r.cast, names),
     decades: [...decadeCounts].sort(([a], [b]) => a - b).map(([decade, films]) => ({ decade, films })),

@@ -2,7 +2,7 @@ import { and, eq, inArray, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { film, profile, reaction, recommendationLog, tvSeries } from '../db/schema.ts';
 import { filmViews, onboardingFilms, type FilmView } from './films.ts';
-import { minorRule } from '../engine/age.ts';
+import { minorRule, NO_RULE } from '../engine/age.ts';
 import { loadBirthYear, loadProfile, viewerOf } from './profile.ts';
 import { RATED_KINDS, ratingLevel, type RatingLevel } from './rating.ts';
 import { addReaction, latestReactions, profileLists, reactionBody, rebuildTaste, removeBody, removeFromList, titleStates, type TitleState } from './reactions.ts';
@@ -12,12 +12,13 @@ import { getRuntime, type Runtime } from './runtime.ts';
 import { MAX_QUERY, queryIndex, type Hit } from './search.ts';
 import { removeWatch, seriesStates, seriesViews, setWatch, UNSEEN_SERIES, unwatchBody, watchBody, watchedSeries, type SeriesState, type SeriesView } from './series.ts';
 import { loadStats } from './stats.ts';
+import { badgeProgress, isThemeId, themeOffers, themePack, visibleThemes } from './themes.ts';
 import { clearCookieHeader, COOKIE_NAME, readCookie, resolveSession, verifyProfileId, type Session } from './session.ts';
 
 /** Rated films a profile needs before onboarding counts as done. */
 export const ONBOARDING_MIN_MARKS = 10;
 
-export type ErrorCode = 'invalid_json' | 'invalid_request' | 'unknown_film' | 'unknown_series' | 'model_unavailable' | 'maintenance' | 'server_error';
+export type ErrorCode = 'invalid_json' | 'invalid_request' | 'unknown_film' | 'unknown_series' | 'unknown_theme' | 'no_pack' | 'model_unavailable' | 'maintenance' | 'server_error';
 
 function json(body: unknown, status = 200, session?: Pick<Session, 'setCookie'>): Response {
   const headers = new Headers({ 'content-type': 'application/json', 'cache-control': 'no-store' });
@@ -129,12 +130,30 @@ export async function handleTitleSearch(rt: Runtime, req: Request): Promise<Resp
 
 /** `GET /api/v1/onboarding`: films to rate, with the profile's ratings so far from any screen. */
 export async function handleOnboardingGet(rt: Runtime, req: Request): Promise<Response> {
+  const pack = new URL(req.url).searchParams.get('pack');
+  if (pack != null && !isThemeId(pack)) return fail(400, 'unknown_theme', `Unknown theme: ${pack}`);
   const session = await resolveSession(rt.db, req, rt.cookieSecret);
   const [ratings, birthYear] = await Promise.all([ratingsOf(rt, session.profileId), loadBirthYear(rt.db, session.profileId)]);
-  const films = await onboardingFilms(rt.db, minorRule(viewerOf(birthYear)));
+  const rule = minorRule(viewerOf(birthYear));
+  const [catalog, forViewer] = await Promise.all([rt.themeCounts(NO_RULE), rt.themeCounts(rule)]);
+  const themes = themeOffers(catalog, forViewer);
+  if (pack != null) {
+    if (!themes.some((th) => th.id === pack && th.pack)) return fail(404, 'no_pack', `The theme ${pack} has no pack for this profile.`, session);
+    const ids = await themePack(rt.db, pack, rule);
+    const inPack = new Set(ids);
+    return json({ films: await filmViews(rt.db, ids), ratings: ratings.filter((r) => inPack.has(r.filmId)) }, 200, session);
+  }
+  const films = await onboardingFilms(rt.db, rule);
   const shown = new Set(films.map((f) => f.id));
   const extra = await filmViews(rt.db, ratings.map((m) => m.filmId).filter((id) => !shown.has(id)));
-  return json({ films: [...films, ...extra], ratings, minMarks: ONBOARDING_MIN_MARKS, birthYear }, 200, session);
+  return json({ films: [...films, ...extra], ratings, minMarks: ONBOARDING_MIN_MARKS, birthYear, themes }, 200, session);
+}
+
+/** `GET /api/v1/badges`: two badges per visible theme, counted from the profile's ratings. */
+export async function handleBadges(rt: Runtime, req: Request): Promise<Response> {
+  const session = await resolveSession(rt.db, req, rt.cookieSecret);
+  const themes = visibleThemes(await rt.themeCounts(NO_RULE));
+  return json(await badgeProgress(rt.db, session.profileId, themes), 200, session);
 }
 
 const onboardingBody = z
