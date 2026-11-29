@@ -276,10 +276,6 @@ html:has(.taste-bar) {
   flex: none;
 }
 
-.onboarding .toast-region {
-  bottom: calc(var(--tabbar) + 88px + env(safe-area-inset-bottom));
-}
-
 @media (min-width: 1000px) {
   .onboarding .toast-region {
     bottom: 96px;

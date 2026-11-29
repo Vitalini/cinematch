@@ -20,6 +20,13 @@ test('the phone header opens search; a typed title without its accent finds the 
   await expect(seen).toHaveAttribute('aria-checked', 'true');
   await expect(seen).toContainText(t.rating.ok);
   await expect(page.getByTestId('toast')).toContainText(t.rating.saved('Amélie', t.rating.ok));
+  // The status line sits at the top of a phone screen, clear of the rating controls below the rated card.
+  const status = (await page.locator('.toast').boundingBox())!;
+  const height = page.viewportSize()!.height;
+  for (const box of await page.getByTestId('rating-choice').evaluateAll((els) => els.map((el) => el.getBoundingClientRect().toJSON() as DOMRect))) {
+    if (box.bottom <= 0 || box.top >= height) continue;
+    expect(box.top >= status.y + status.height || box.bottom <= status.y).toBe(true);
+  }
   await page.reload();
   await expect(card(page, 'Amélie').getByRole('radio', { name: t.rating.ok, exact: true })).toHaveAttribute('aria-checked', 'true');
 });
