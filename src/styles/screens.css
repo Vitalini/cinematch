@@ -1141,7 +1141,7 @@ html:has(.taste-bar) {
 
 @media (min-width: 640px) {
   .stat-tiles {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 
@@ -1227,4 +1227,49 @@ html:has(.taste-bar) {
 
 .time-split-total .time-split-value {
   font-size: var(--text-m);
+}
+
+/* Rating counts wrap safely on phones; all colours follow the active theme. */
+.stats > *,
+.stats-grid > * {
+  min-width: 0;
+}
+
+.stats-ratings {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.stats-ratings > div {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.stats-ratings dt {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.stats-ratings dd {
+  margin: 0;
+  color: var(--ink-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.stats .favourite-name {
+  overflow-wrap: anywhere;
+}
+
+.stats .favourite-meta {
+  white-space: normal;
+  text-align: right;
+}
+
+.stats .button,
+[data-testid='stats-empty'] .button,
+[data-testid='stats-error'] .button {
+  min-height: 44px;
 }

@@ -85,6 +85,6 @@ describe('About page', () => {
 describe('stats counts', () => {
   it('counts films and series together as titles, never as films', () => {
     const lines = [t.stats.favouriteMeta(1), t.stats.favouriteMeta(3), t.stats.barLabel('May 2026', 2), t.stats.lowData(1), t.stats.personNote(2)];
-    expect(lines).toEqual(['1 title', '3 titles', 'May 2026: 2 titles', 'Mark 1 more title as seen to see your favourites.', 'A name shows up once you have seen 2 titles with them.']);
+    expect(lines).toEqual(['1 title', '3 titles', 'May 2026: 2 titles', 'Rate 1 more title to see your favourites.', 'A name shows up once you have seen 2 titles with them.']);
   });
 });

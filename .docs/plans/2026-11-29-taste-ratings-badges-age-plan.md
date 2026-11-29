@@ -834,3 +834,35 @@ Taste tiles are compact: a thumb cover (`FilmCover variant="thumb"`) beside the 
 
 - Badges: render `<Badges badges={…} />` with the rows of GET `/api/v1/badges`; no new component or style is needed.
 - Three-way split: labels from `t.rating.{loved, ok, not_for_me}`, icons from `LEVEL_ICONS` (or `<RatingLegend />` as a key), order from `RATING_LEVELS`; map stored rows to levels with `levelOf(storedRating(kind, rating))` (old 1-10 ratings fall into their band).
+
+## UI as built (U8)
+
+- `Stats` loads `/stats` and `/badges` together with one abort signal. Either failure shows the error state; retry reloads both. Aborted requests cannot update the next screen.
+- `StatsView` renders loading, error, empty and ready states. No rated titles (`rated === 0`), including watched but unrated series, shows an invitation to Taste. Series-only ratings remain visible.
+- `RatingSplit` uses `levels.films` and `levels.series`, `RATING_LEVELS`, `LEVEL_ICONS` and the shared rating labels. `ratingShares` uses largest-remainder rounding: whole percentages total 100 for a nonempty split, zero otherwise. Counts are already banded by the server.
+- Existing title counts, time and time split, timeline, decades and flat top-five genre/person lists remain. `mostLoved` shows from `rated >= minimums.favourites`; each row shows loved/rated and its rounded loved percentage. An empty qualifying list explains `minimums.rated`.
+- The existing `Badges` component renders earned and unearned badges, capped progress and expansion. The Taste link remains available even when no badge theme is visible. No new badge styles or component.
+- CSS uses theme tokens, shrinkable grid children, wrapping long names and count text, and 44px minimum button heights. Headline skeletons and tiles use two columns on wide screens. Browser/theme viewport checks are deferred to U10; no browser was run for U8.
+
+### Copy
+
+`stats.lead` is now "Counted from the films and series you rated on this device."
+New keys: `stats.filmRatings`, `seriesRatings`, `noRatings`, `levelCount(count, percent)`, `mostLovedTitle`, `mostLovedEmpty(min)`, `lovedMeta(loved, rated, percent)`, `earnBadges`.
+Updated keys: `stats.loading`, `emptyTitle`, `empty`, `toTaste`, `lowData`. Removed unused `stats.toTonight`. Rating words reuse `rating.{loved,ok,not_for_me}`; badge copy reuses `badges` and `themes`. No averages, histogram, numeric rating picker, or best-rated column remain.
+
+### Browser hooks and accessible names
+
+- States: `stats-loading` (`role=status`), `stats-error` (`role=alert`, button "Try again"), `stats-empty` (heading "No ratings yet", link "Rate films you know" to `/onboarding`). Ready wrapper: `stats`.
+- Headlines: `stat-films`, `stat-time`.
+- Rating sections: `stats-film-ratings` / heading "Film ratings", `stats-series-ratings` / heading "Series ratings". Rows have `data-level="loved|ok|not_for_me"`; definition terms are "Loved it", "It was OK", "Not for me". Values are count and whole percent.
+- Badge hooks are unchanged: section `badges` / "Your badges"; `badge` with `data-badge`, `data-earned`; `badge-name`, `badge-progress`. Expansion buttons "Show all N" / "Show fewer" have `aria-expanded`. `stats-earn-badges` is the link "Earn more badges on Taste" to `/onboarding`.
+- Time: `stats-time-split` / "Where the time went"; rows `time-films`, `time-series`, `time-total`.
+- Lists: `stats-genres` / "Favourite genres", `stats-directors` / "Directors", `stats-actors` / "Actors". Each contains `by-count`. `stats-low-data` replaces these below the seen threshold.
+- `stats-most-loved` / "Most loved genres"; `stats-decades` / "Decades"; `stats-timeline` / "Last 12 months". Timeline items have month/year and title count accessible labels.
+- Every section uses `aria-labelledby` pointing to `<testId>-title`, except shared Badges (React-generated id) and the time split (`time-split-title`).
+
+### Verification
+
+Added 11 unit/component cases in `src/components/__tests__/stats-format.test.ts`, using the existing static-markup test pattern and the current flat Stats payload. Updated one existing Stats copy test in `src/i18n/__tests__/ui-text.test.ts`. Existing server Stats tests already use the U5 payload and remain unchanged. Gate result recorded after execution below.
+
+Acceptance: `bash scripts/gate.sh` printed `PASS` on attempt 2 (2026-11-29). No build, server, browser, network calls, commits or branch changes.

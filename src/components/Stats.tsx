@@ -4,33 +4,41 @@ import { BarChart3 } from 'lucide-react';
 import Link from 'next/link';
 import { useEffect, useState, type CSSProperties, type ReactNode } from 'react';
 import { formatDuration, genreLabel, t } from '../i18n/index.ts';
-import type { GenreFavourite, PersonFavourite, Stats as StatsData } from '../server/stats.ts';
+import type { GenreFavourite, Levels, PersonFavourite, Stats as StatsData } from '../server/stats.ts';
 import { api, isAbort } from './api-client.ts';
+import { Badges, type Badge } from './Badges.tsx';
+import { LEVEL_ICONS } from './RatingChoice.tsx';
+import { RATING_LEVELS } from '../server/rating.ts';
 
-type Load = { status: 'loading' } | { status: 'error' } | { status: 'ready'; stats: StatsData };
+export type StatsLoad = { status: 'loading' } | { status: 'error' } | { status: 'ready'; stats: StatsData; badges: Badge[] };
 
 /** Bars as plain CSS: each bar's length is its share of the largest value, and the value is written beside it. */
 const share = (n: number, max: number) => ({ '--share': max > 0 ? n / max : 0 }) as CSSProperties;
 
 /** The Stats screen: headline numbers, then the ratings, favourites, decades and the last twelve months. */
 export function Stats() {
-  const [load, setLoad] = useState<Load>({ status: 'loading' });
+  const [load, setLoad] = useState<StatsLoad>({ status: 'loading' });
   const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     const ctrl = new AbortController();
-    api<StatsData>('/api/v1/stats', { signal: ctrl.signal })
-      .then((stats) => setLoad({ status: 'ready', stats }))
-      .catch((err) => !isAbort(err) && setLoad({ status: 'error' }));
+    Promise.all([api<StatsData>('/api/v1/stats', { signal: ctrl.signal }), api<Badge[]>('/api/v1/badges', { signal: ctrl.signal })])
+      .then(([stats, badges]) => { if (!ctrl.signal.aborted) setLoad({ status: 'ready', stats, badges }); })
+      .catch((err) => !ctrl.signal.aborted && !isAbort(err) && setLoad({ status: 'error' }));
     return () => ctrl.abort();
   }, [attempt]);
 
+  return <StatsView load={load} onRetry={() => { setLoad({ status: 'loading' }); setAttempt((a) => a + 1); }} />;
+}
+
+/** Render states separately so the payload and accessible markup can be tested without a browser. */
+export function StatsView({ load, onRetry }: { load: StatsLoad; onRetry(): void }) {
   if (load.status === 'loading')
     return (
-      <div role="status">
+      <div role="status" data-testid="stats-loading">
         <p className="note">{t.stats.loading}</p>
         <div className="stat-tiles" aria-hidden="true">
-          {[0, 1, 2].map((i) => (
+          {[0, 1].map((i) => (
             <div key={i} className="stat-tile skeleton">
               <div className="skeleton-line short" />
               <div className="skeleton-line" />
@@ -41,15 +49,12 @@ export function Stats() {
     );
   if (load.status === 'error')
     return (
-      <div className="state state-error" role="alert">
+      <div className="state state-error" role="alert" data-testid="stats-error">
         <p>{t.stats.error}</p>
         <button
           type="button"
           className="button button-ghost"
-          onClick={() => {
-            setLoad({ status: 'loading' });
-            setAttempt((a) => a + 1);
-          }}
+          onClick={onRetry}
         >
           {t.tonight.retry}
         </button>
@@ -57,17 +62,14 @@ export function Stats() {
     );
 
   const s = load.stats;
-  if (s.seen.films + s.seen.series === 0)
+  if (s.rated === 0)
     return (
       <div className="state" data-testid="stats-empty">
         <BarChart3 className="state-icon" aria-hidden="true" />
         <h2 className="state-title">{t.stats.emptyTitle}</h2>
         <p>{t.stats.empty}</p>
         <div className="banner-actions">
-          <Link className="button" href="/">
-            {t.stats.toTonight}
-          </Link>
-          <Link className="button button-ghost" href="/onboarding">
+          <Link className="button" href="/onboarding">
             {t.stats.toTaste}
           </Link>
         </div>
@@ -96,6 +98,16 @@ export function Stats() {
           {s.time.filmsMissingRuntime > 0 && <dd className="stat-note">{t.stats.missingRuntime(s.time.filmsMissingRuntime)}</dd>}
         </div>
       </dl>
+
+      <div className="stats-grid">
+        <RatingSplit levels={s.levels.films} title={t.stats.filmRatings} testId="stats-film-ratings" />
+        <RatingSplit levels={s.levels.series} title={t.stats.seriesRatings} testId="stats-series-ratings" />
+      </div>
+
+      <div>
+        <Badges badges={load.badges} />
+        <Link className="button button-ghost" href="/onboarding" data-testid="stats-earn-badges">{t.stats.earnBadges}</Link>
+      </div>
 
       {hasSeries && (
         <section className="stats-section time-split" aria-labelledby="time-split-title" data-testid="stats-time-split">
@@ -152,6 +164,19 @@ export function Stats() {
               <Favourites items={s.actors} nameOf={(p: PersonFavourite) => p.name} keyOf={(p) => p.id} emptyNote={t.stats.personNote(s.minimums.personFilms)} />
             </Section>
           </>
+        )}
+
+        {s.rated >= s.minimums.favourites && (
+          <Section title={t.stats.mostLovedTitle} testId="stats-most-loved">
+            {s.mostLoved.length === 0 ? <p className="note">{t.stats.mostLovedEmpty(s.minimums.rated)}</p> : (
+              <ol className="favourites">
+                {s.mostLoved.map((g) => <li key={g.genre}>
+                  <span className="favourite-name">{genreLabel(g.genre)}</span>
+                  <span className="favourite-meta">{t.stats.lovedMeta(g.loved, g.rated, Math.round(100 * g.loved / g.rated))}</span>
+                </li>)}
+              </ol>
+            )}
+          </Section>
         )}
 
         <Section title={t.stats.decadesTitle} testId="stats-decades">
@@ -236,4 +261,32 @@ function Favourites<T extends GenreFavourite | PersonFavourite>({ items, nameOf,
       )}
     </div>
   );
+}
+
+/** Largest-remainder rounding keeps the three whole percentages at exactly 100 (or zero). */
+export function ratingShares(levels: Levels) {
+  const counts = [levels.loved, levels.ok, levels.notForMe];
+  const total = counts.reduce((sum, n) => sum + n, 0);
+  const raw = counts.map((n) => total ? n * 100 / total : 0);
+  const percents = raw.map(Math.floor);
+  const order = raw.map((n, i) => ({ i, remainder: n - percents[i]! })).sort((a, b) => b.remainder - a.remainder || a.i - b.i);
+  const left = total ? 100 - percents.reduce((sum, n) => sum + n, 0) : 0;
+  for (let i = 0; i < left; i++) percents[order[i]!.i]!++;
+  return RATING_LEVELS.map((level, i) => ({ level, count: counts[i]!, percent: percents[i]! }));
+}
+
+function RatingSplit({ levels, title, testId }: { levels: Levels; title: string; testId: string }) {
+  const rows = ratingShares(levels);
+  return <Section title={title} testId={testId}>
+    <dl className="stats-ratings">
+      {rows.map(({ level, count, percent }) => {
+        const Icon = LEVEL_ICONS[level];
+        return <div key={level} data-level={level}>
+          <dt><Icon className="icon" aria-hidden="true" />{t.rating[level]}</dt>
+          <dd>{t.stats.levelCount(count, percent)}</dd>
+        </div>;
+      })}
+    </dl>
+    {rows.every((r) => r.count === 0) && <p className="note">{t.stats.noRatings}</p>}
+  </Section>;
 }
