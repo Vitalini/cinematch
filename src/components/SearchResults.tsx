@@ -9,11 +9,10 @@ import { api, isAbort } from './api-client.ts';
 import { LIST_OF, removeFromList, sendReaction } from './feedback-client.ts';
 import { FilmCard } from './FilmCard.tsx';
 import { savedText, type PickReaction } from './PickList.tsx';
-import { RatingPicker } from './RatingPicker.tsx';
-import { SeenToggle } from './SeenToggle.tsx';
+import { RatingChoice } from './RatingChoice.tsx';
 import { SeriesCard } from './SeriesCard.tsx';
 import { Toast, toastOf, type ToastMessage } from './Toast.tsx';
-import { useSeen } from './useSeen.ts';
+import { storedRating, useRatings } from './useRatings.ts';
 
 type FilmHit = Extract<SearchHit, { kind: 'film' }>;
 type Load = { status: 'idle' } | { status: 'loading' } | { status: 'error' } | { status: 'done'; query: string; results: SearchHit[] };
@@ -31,8 +30,8 @@ function reasonOf(hit: SearchHit): string[] {
 
 /**
  * The search screen: a field that searches as you type and keeps the address in step, and the
- * results as film cards with the pick actions and series cards with the watch mark. The first
- * results come from the server.
+ * results as film cards with the pick actions and the rating, and series cards with the watch
+ * mark and the rating. The first results come from the server.
  */
 export function SearchResults({ initialQuery, initialResults }: { initialQuery: string; initialResults: SearchHit[] }) {
   const id = useId();
@@ -43,7 +42,7 @@ export function SearchResults({ initialQuery, initialResults }: { initialQuery: 
   const [busy, setBusy] = useState<string | null>(null);
   const [toast, setToast] = useState<ToastMessage | null>(null);
   const closeToast = useCallback(() => setToast(null), []);
-  const seen = useSeen({ say: setToast });
+  const ratings = useRatings({ say: setToast });
 
   // A search sent from the header while this page is open arrives as a new query from the server.
   useEffect(() => {
@@ -146,9 +145,9 @@ export function SearchResults({ initialQuery, initialResults }: { initialQuery: 
                   );
                 const { film } = hit;
                 if (gone.has(film.id)) return null;
-                const state = seen.stateOf(film.id, hit.state);
-                const isBusy = busy === film.id || seen.busy === film.id;
+                const isBusy = busy === film.id;
                 const listedNow = onList(hit);
+                const stored = storedRating(hit.state.seenKind, hit.state.rating);
                 return (
                   <li key={film.id}>
                     <FilmCard film={film} reasons={reasonOf(hit)}>
@@ -157,7 +156,6 @@ export function SearchResults({ initialQuery, initialResults }: { initialQuery: 
                           {listedNow ? <BookmarkCheck className="icon" aria-hidden="true" /> : <Bookmark className="icon" aria-hidden="true" />}
                           <span>{listedNow ? t.actions.onList : t.actions.watchlist}</span>
                         </button>
-                        <SeenToggle pressed={state.seen} busy={isBusy} onToggle={() => void seen.toggle(film, state)} />
                         <button type="button" className="action action-quiet" disabled={isBusy} onClick={() => void react(film, 'not_this', true)} data-action="not_this">
                           <ThumbsDown className="icon" aria-hidden="true" />
                           <span>{t.actions.notThis}</span>
@@ -166,8 +164,13 @@ export function SearchResults({ initialQuery, initialResults }: { initialQuery: 
                           <EyeOff className="icon" aria-hidden="true" />
                           <span>{t.actions.hide}</span>
                         </button>
+                        <RatingChoice
+                          title={film.title}
+                          value={ratings.levelOf(film.id, stored)}
+                          prompt={t.rating.prompt}
+                          onChange={(level) => void ratings.rate(film, level, stored)}
+                        />
                       </div>
-                      {seen.offer === film.id && <RatingPicker title={film.title} busy={isBusy} onRate={(n) => void seen.rate(film, n)} onSkip={() => void seen.skip(film)} />}
                     </FilmCard>
                   </li>
                 );

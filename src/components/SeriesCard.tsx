@@ -3,14 +3,17 @@
 import { Check, Layers, Minus, Plus } from 'lucide-react';
 import { useState } from 'react';
 import { genreLabel, t } from '../i18n/index.ts';
+import { SERIES_LEVEL_RATING, seriesLevel, type RatingLevel } from '../server/rating.ts';
 import type { SeriesState, SeriesView, WatchState } from '../server/series.ts';
 import { api } from './api-client.ts';
 import { FilmCover } from './FilmCover.tsx';
-import { RatingPicker } from './RatingPicker.tsx';
+import { RatingChoice } from './RatingChoice.tsx';
 import { toastOf, type ToastMessage } from './Toast.tsx';
 
 export const putWatch = (body: { seriesId: string; seasonsSeen?: number | 'full'; rating?: number | null }) => api<WatchState>('/api/v1/series/watch', { method: 'PUT', body });
 export const deleteWatch = (seriesId: string) => api<{ removed: boolean }>('/api/v1/series/watch', { method: 'DELETE', body: { seriesId } });
+/** The watch body that rates a series (9, 6 or 3), or clears its rating with null. A rating marks an unseen series as seen in full. */
+export const seriesRatingBody = (seriesId: string, level: RatingLevel | null) => ({ seriesId, rating: level ? SERIES_LEVEL_RATING[level] : null });
 
 const stateOf = (w: WatchState): SeriesState => ({ seen: w.full ? 'full' : 'partial', seasonsSeen: w.seasonsSeen, rating: w.rating });
 const UNSEEN: SeriesState = { seen: 'none', seasonsSeen: null, rating: null };
@@ -29,13 +32,13 @@ export function seriesMeta(s: SeriesView): string[] {
 }
 
 /**
- * A series card: the cover labelled "Series", the facts, and the watch mark. "Seen in full" saves
- * at once and a second tap takes it off; "Some seasons" opens a stepper from 1 to the season count
- * (shown only when the count is known). The first mark offers the 1-10 rating.
+ * A series card: the cover labelled "Series", the facts, the watch mark and the rating. "Seen in
+ * full" saves at once and a second tap takes it off; "Some seasons" opens a stepper from 1 to the
+ * season count (shown only when the count is known). A rating marks an unseen series as seen in
+ * full; a tap on the checked level clears the rating and keeps the series seen.
  */
 export function SeriesCard({ series, initial, say }: { series: SeriesView; initial: SeriesState; say(m: ToastMessage): void }) {
   const [state, setState] = useState<SeriesState>(initial);
-  const [offer, setOffer] = useState(false);
   const [busy, setBusy] = useState(false);
   const titleId = `series-${series.id}`;
   const seasons = series.seasons ?? 1;
@@ -61,23 +64,16 @@ export function SeriesCard({ series, initial, say }: { series: SeriesView; initi
     run(async () => {
       if (before.seen === 'none') {
         await deleteWatch(series.id);
-        setOffer(false);
         return UNSEEN;
       }
       return save(before.seen === 'full' ? 'full' : before.seasonsSeen!, before.rating);
     }, () => t.actions.undone);
 
   const markedText = (s: SeriesState) => (s.seen === 'full' ? t.series.markedFull(series.title) : t.series.markedSeasons(series.title, s.seasonsSeen ?? 1));
-  const mark = async (seasonsSeen: number | 'full') => {
-    const before = state;
-    if (await run(() => save(seasonsSeen), markedText, before)) {
-      if (before.seen === 'none') setOffer(true);
-    }
-  };
+  const mark = (seasonsSeen: number | 'full') => run(() => save(seasonsSeen), markedText, state);
   const toggleFull = () => {
     if (state.seen !== 'full') return void mark('full');
     const before = state;
-    setOffer(false);
     void run(
       async () => {
         await deleteWatch(series.id);
@@ -87,8 +83,9 @@ export function SeriesCard({ series, initial, say }: { series: SeriesView; initi
       before,
     );
   };
-  const rate = async (rating: number) => {
-    if (await run(() => putWatch({ seriesId: series.id, rating }).then(stateOf), () => t.series.rated(series.title, rating))) setOffer(false);
+  const rate = (level: RatingLevel | null) => {
+    if (busy) return;
+    void run(() => putWatch(seriesRatingBody(series.id, level)).then(stateOf), () => (level ? t.rating.saved(series.title, t.rating[level]) : t.rating.seriesCleared(series.title)), state);
   };
 
   const shown = state.seen === 'full' ? seasons : state.seasonsSeen;
@@ -125,7 +122,6 @@ export function SeriesCard({ series, initial, say }: { series: SeriesView; initi
             </a>
           </p>
         )}
-        {state.rating != null && <p className="note series-rating">{t.series.yourRating(state.rating)}</p>}
         <div className="card-actions" role="group" aria-label={t.series.actions(series.title)}>
           <button type="button" className="action action-seen" aria-pressed={state.seen === 'full'} disabled={busy} onClick={toggleFull} data-action="series-full">
             {state.seen === 'full' ? <Check className="icon" aria-hidden="true" /> : <Layers className="icon" aria-hidden="true" />}
@@ -149,8 +145,8 @@ export function SeriesCard({ series, initial, say }: { series: SeriesView; initi
               </button>
             </div>
           )}
+          <RatingChoice title={series.title} value={seriesLevel(state.rating)} prompt={t.rating.prompt} onChange={rate} />
         </div>
-        {offer && <RatingPicker title={series.title} busy={busy} onRate={(n) => void rate(n)} onSkip={() => setOffer(false)} />}
       </div>
     </article>
   );

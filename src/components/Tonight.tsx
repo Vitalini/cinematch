@@ -138,7 +138,7 @@ export function Tonight() {
             </h2>
             {view.status === 'done' && <UnderstoodChips understood={view.data.understood} />}
           </div>
-          <PickList view={view} idle={t.tonight.idle} onRefresh={refreshAll} />
+          <PickList view={view} idle={t.tonight.idle} onRefresh={refreshAll} onRated={setLive} />
         </section>
       </div>
     </>

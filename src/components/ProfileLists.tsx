@@ -5,19 +5,18 @@ import Link from 'next/link';
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { genreLabel, t } from '../i18n/index.ts';
 import { api, isAbort } from './api-client.ts';
-import { fetchLists, RATINGS, removeFromList, sendReaction, type ListEntry, type ListName, type ProfileListsData } from './feedback-client.ts';
+import { seriesLevel } from '../server/rating.ts';
+import { fetchLists, removeFromList, type ListEntry, type ListName, type ProfileListsData } from './feedback-client.ts';
 import { FilmCover } from './FilmCover.tsx';
-import { RatingPicker } from './RatingPicker.tsx';
-import { SeenToggle } from './SeenToggle.tsx';
+import { RatingChoice } from './RatingChoice.tsx';
 import { ResetProfile } from './ResetProfile.tsx';
-import { deleteWatch, putWatch, seriesCover, seriesMeta } from './SeriesCard.tsx';
+import { deleteWatch, putWatch, seriesCover, seriesMeta, seriesRatingBody } from './SeriesCard.tsx';
 import { Toast, toastOf, type ToastMessage } from './Toast.tsx';
-import { useSeen } from './useSeen.ts';
+import { storedRating, useRatings } from './useRatings.ts';
 
 type Load = { status: 'loading' } | { status: 'error' } | { status: 'ready'; lists: ProfileListsData; marked: number };
 type Mode = 'watchlist' | 'history';
 
-const KIND_LABEL: Partial<Record<ListEntry['kind'], string>> = { love: t.lists.loved, dislike: t.lists.disliked, seen: t.lists.seen };
 const EMPTY_ICON = { watchlist: Bookmark, history: History, hidden: EyeOff, 'not-this': ThumbsDown } as const;
 const isEmpty = (l: ProfileListsData) => Object.values(l).every((x) => x.length === 0);
 /** The lists and the number of onboarding marks, which no list shows. */
@@ -28,7 +27,9 @@ const loadAll = async (signal?: AbortSignal): Promise<Load> => {
 
 /**
  * The watchlist screen, or the history screen with the hidden and "not this" films and the
- * profile reset. Every change is saved at once and shows a status line.
+ * profile reset. Every change is saved at once and shows a status line. A rating keeps its row in
+ * place until the next visit, so the rows never move under a tap: a film rated on the watchlist
+ * moves to the history then, and a film cleared on the history leaves it.
  */
 export function ProfileLists({ mode }: { mode: Mode }) {
   const [load, setLoad] = useState<Load>({ status: 'loading' });
@@ -36,8 +37,7 @@ export function ProfileLists({ mode }: { mode: Mode }) {
   const [busy, setBusy] = useState<string | null>(null);
   const [toast, setToast] = useState<ToastMessage | null>(null);
   const closeToast = useCallback(() => setToast(null), []);
-  // A film marked seen on the watchlist moves to the history once its rating offer closes.
-  const seen = useSeen({ say: setToast, onSettled: async () => setLoad(await loadAll()) });
+  const ratings = useRatings({ say: setToast });
 
   useEffect(() => {
     const ctrl = new AbortController();
@@ -64,9 +64,11 @@ export function ProfileLists({ mode }: { mode: Mode }) {
     }
   };
   const remove = (e: ListEntry, list: ListName) => change(e.film.id, () => removeFromList(e.film.id, list), t.lists.saved);
-  /** A rating of 8 or more keeps a film loved (the server stores it so); clearing the rating of a loved film keeps it loved. */
-  const rate = (e: ListEntry, value?: number) =>
-    change(e.film.id, () => (value == null && e.kind === 'love' ? sendReaction(e.film.id, 'love') : sendReaction(e.film.id, 'seen', value != null ? { rating: value } : {})), t.lists.saved);
+  /** The rating control of a film row, from its latest kind. */
+  const rating = (e: ListEntry) => {
+    const stored = storedRating(e.kind, e.rating);
+    return <RatingChoice title={e.film.title} value={ratings.levelOf(e.film.id, stored)} onChange={(level) => void ratings.rate(e.film, level, stored)} />;
+  };
 
   if (load.status === 'loading')
     return (
@@ -122,43 +124,21 @@ export function ProfileLists({ mode }: { mode: Mode }) {
         </div>
       ) : mode === 'watchlist' ? (
         <ListSection title={t.lists.watchlistTitle} count={lists.watchlist.length} empty={t.lists.watchlistEmpty} testId="watchlist" entries={lists.watchlist} hideTitle linkTonight>
-          {(e) =>
-            seen.offer === e.film.id ? (
-              <RatingPicker title={e.film.title} busy={seen.busy === e.film.id} onRate={(n) => void seen.rate(e.film, n)} onSkip={() => void seen.skip(e.film)} />
-            ) : (
-              <div className="row-actions">
-                <SeenToggle pressed={seen.stateOf(e.film.id).seen} busy={busy === e.film.id || seen.busy === e.film.id} onToggle={() => void seen.toggle(e.film, seen.stateOf(e.film.id))} />
-                <button type="button" className="button button-ghost button-small" disabled={busy === e.film.id} aria-label={t.lists.removeLabel(e.film.title)} onClick={() => void remove(e, 'watchlist')}>
-                  {t.lists.remove}
-                </button>
-              </div>
-            )
-          }
+          {(e) => (
+            <div className="row-actions">
+              {rating(e)}
+              <button type="button" className="button button-ghost button-small" disabled={busy === e.film.id} aria-label={t.lists.removeLabel(e.film.title)} onClick={() => void remove(e, 'watchlist')}>
+                {t.lists.remove}
+              </button>
+            </div>
+          )}
         </ListSection>
       ) : (
         <>
           <ListSection title={t.lists.historyTitle} count={lists.history.length} empty={t.lists.historyEmpty} testId="history" entries={lists.history} hideTitle linkTonight>
             {(e) => (
               <div className="row-actions">
-                {KIND_LABEL[e.kind] && <span className={`badge badge-${e.kind}`}>{KIND_LABEL[e.kind]}</span>}
-                <label className="visually-hidden" htmlFor={`rating-${e.film.id}`}>
-                  {t.lists.ratingLabel(e.film.title)}
-                </label>
-                <select
-                  id={`rating-${e.film.id}`}
-                  className="select"
-                  value={e.rating ?? ''}
-                  disabled={busy === e.film.id}
-                  onChange={(ev) => void rate(e, ev.target.value ? Number(ev.target.value) : undefined)}
-                  data-testid="rating-select"
-                >
-                  <option value="">{t.lists.noRating}</option>
-                  {RATINGS.map((n) => (
-                    <option key={n} value={n}>
-                      {t.lists.rating(n)}
-                    </option>
-                  ))}
-                </select>
+                {rating(e)}
                 <button type="button" className="button button-ghost button-small" disabled={busy === e.film.id} aria-label={t.lists.removeLabel(e.film.title)} onClick={() => void remove(e, 'history')}>
                   {t.lists.remove}
                 </button>
@@ -259,7 +239,7 @@ function ListSection({
 
 type SeriesEntryData = ProfileListsData['series'][number];
 
-/** The watched series on the history screen: progress, a rating select and "Remove". */
+/** The watched series on the history screen: progress, the rating and "Remove". */
 function SeriesSection({ entries, busy, change }: { entries: readonly SeriesEntryData[]; busy: string | null; change(id: string, action: () => Promise<unknown>, done: string): Promise<void> }) {
   return (
     <section className="list-section" aria-labelledby="series-title" data-testid="history-series">
@@ -292,24 +272,13 @@ function SeriesSection({ entries, busy, change }: { entries: readonly SeriesEntr
                 </div>
                 <div className="row-actions">
                   <span className={e.full ? 'badge badge-love' : 'badge'}>{progress}</span>
-                  <label className="visually-hidden" htmlFor={`rating-${s.id}`}>
-                    {t.lists.ratingLabel(s.title)}
-                  </label>
-                  <select
-                    id={`rating-${s.id}`}
-                    className="select"
-                    value={e.rating ?? ''}
-                    disabled={busy === s.id}
-                    onChange={(ev) => void change(s.id, () => putWatch({ seriesId: s.id, rating: ev.target.value ? Number(ev.target.value) : null }), t.lists.saved)}
-                    data-testid="series-rating-select"
-                  >
-                    <option value="">{t.lists.noRating}</option>
-                    {RATINGS.map((n) => (
-                      <option key={n} value={n}>
-                        {t.lists.rating(n)}
-                      </option>
-                    ))}
-                  </select>
+                  <RatingChoice
+                    title={s.title}
+                    value={seriesLevel(e.rating)}
+                    onChange={(level) => {
+                      if (busy !== s.id) void change(s.id, () => putWatch(seriesRatingBody(s.id, level)), t.lists.saved);
+                    }}
+                  />
                   <button type="button" className="button button-ghost button-small" disabled={busy === s.id} aria-label={t.lists.removeLabel(s.title)} onClick={() => void change(s.id, () => deleteWatch(s.id), t.series.unmarked(s.title))}>
                     {t.lists.remove}
                   </button>
