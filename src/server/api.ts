@@ -2,7 +2,8 @@ import { and, eq, inArray, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { film, profile, reaction, recommendationLog, tvSeries } from '../db/schema.ts';
 import { filmViews, onboardingFilms, type FilmView } from './films.ts';
-import { loadProfile } from './profile.ts';
+import { minorRule } from '../engine/age.ts';
+import { loadBirthYear, loadProfile, viewerOf } from './profile.ts';
 import { RATED_KINDS, ratingLevel, type RatingLevel } from './rating.ts';
 import { addReaction, latestReactions, profileLists, reactionBody, rebuildTaste, removeBody, removeFromList, titleStates, type TitleState } from './reactions.ts';
 import { recommendBody, recommendForProfile } from './recommend-service.ts';
@@ -46,12 +47,6 @@ async function ratingsOf(rt: Runtime, profileId: string): Promise<FilmRating[]> 
     const level = ratingLevel(r.kind, r.rating);
     return level ? [{ filmId: r.film_id, level }] : [];
   });
-}
-
-/** The profile's year of birth. It reaches the browser only through the profile and onboarding GETs. */
-async function birthYearOf(rt: Runtime, profileId: string): Promise<number | null> {
-  const [row] = await rt.db.select({ birthYear: profile.birthYear }).from(profile).where(eq(profile.id, profileId));
-  return row?.birthYear ?? null;
 }
 
 async function profileSummary(rt: Runtime, profileId: string) {
@@ -135,7 +130,8 @@ export async function handleTitleSearch(rt: Runtime, req: Request): Promise<Resp
 /** `GET /api/v1/onboarding`: films to rate, with the profile's ratings so far from any screen. */
 export async function handleOnboardingGet(rt: Runtime, req: Request): Promise<Response> {
   const session = await resolveSession(rt.db, req, rt.cookieSecret);
-  const [films, ratings, birthYear] = await Promise.all([onboardingFilms(rt.db), ratingsOf(rt, session.profileId), birthYearOf(rt, session.profileId)]);
+  const [ratings, birthYear] = await Promise.all([ratingsOf(rt, session.profileId), loadBirthYear(rt.db, session.profileId)]);
+  const films = await onboardingFilms(rt.db, minorRule(viewerOf(birthYear)));
   const shown = new Set(films.map((f) => f.id));
   const extra = await filmViews(rt.db, ratings.map((m) => m.filmId).filter((id) => !shown.has(id)));
   return json({ films: [...films, ...extra], ratings, minMarks: ONBOARDING_MIN_MARKS, birthYear }, 200, session);
@@ -240,7 +236,7 @@ export async function handleProfileDelete(rt: Runtime, req: Request): Promise<Re
 /** `GET /api/v1/profile`: how many films the device profile has rated, and its year of birth. */
 export async function handleProfile(rt: Runtime, req: Request): Promise<Response> {
   const session = await resolveSession(rt.db, req, rt.cookieSecret);
-  const [summary, birthYear] = await Promise.all([profileSummary(rt, session.profileId), birthYearOf(rt, session.profileId)]);
+  const [summary, birthYear] = await Promise.all([profileSummary(rt, session.profileId), loadBirthYear(rt.db, session.profileId)]);
   return json({ ...summary, birthYear }, 200, session);
 }
 

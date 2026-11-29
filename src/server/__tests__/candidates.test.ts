@@ -43,6 +43,9 @@ const requests: Array<[string, RecommendInput]> = [
   ['kids, cozy, runtime 95', input({ company: 'kids', moodId: 'cozy', maxRuntimeMin: 95 })],
   ['named genres', input({ genres: ['horror', 'science_fiction'], maxRuntimeMin: 120 })],
   ['excluded films', input({ moodId: 'tense' }, { excludeIds: new Set([byTitle('Prisoners'), byTitle('Sicario'), byTitle('Speed')]) })],
+  ['kids by age', input({}, { viewer: { birthYear: 2016, refYear: 2026 } })],
+  ['teen 13', input({ moodId: 'tense' }, { viewer: { birthYear: 2012, refYear: 2026 } })],
+  ['teen 17', input({}, { viewer: { birthYear: 2008, refYear: 2026 } })],
 ];
 
 describe('candidate source: SQL and engine filters agree on the fixture DB', () => {
@@ -53,6 +56,9 @@ describe('candidate source: SQL and engine filters agree on the fixture DB', () 
       const expected = fixtureCandidates.filter((c) => passesFilters(c, filters)).map((c) => c.id).sort();
       expect(ids(await pg.candidates(q)).sort()).toEqual(expected);
       expect(ids(await memory.candidates(q)).sort()).toEqual(expected);
+      // An age rule keeps some films and drops others.
+      if (req.profile.viewer) expect(expected.length).toBeGreaterThan(0);
+      if (req.profile.viewer) expect(expected.length).toBeLessThan(fixtureCandidates.length);
     });
   }
 

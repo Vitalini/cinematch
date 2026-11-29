@@ -4,7 +4,8 @@ import { EMBEDDING_DIM, type Embedder } from '../../data/embed/model.ts';
 import { openDb, type DbHandle } from '../../db/client.ts';
 import { loadFixtureCatalog } from '../../db/fixture-catalog.ts';
 import { profile, recommendationLog } from '../../db/schema.ts';
-import { byTitle } from '../../engine/__tests__/fixture-source.ts';
+import { byTitle, fixtureCandidates } from '../../engine/__tests__/fixture-source.ts';
+import { kidsOk } from '../../engine/filters.ts';
 import { readFixtureSeries } from '../../db/load-fixture.ts';
 import { handleHealth, handleLists, handleOnboardingGet, handleOnboardingPost, handleProfile, handleProfileDelete, handleProfilePatch, handleReactionPost, handleRecommend, handleSearch, handleSeriesWatchDelete, handleSeriesWatchPut, handleStats, handleTitleSearch } from '../api.ts';
 import { createPgSource } from '../candidates.ts';
@@ -287,6 +288,14 @@ describe('year of birth', () => {
       expect((await read(res)).error.code).toMatch(/^invalid_/);
     }
     expect((await read(await handleProfile(rt, get('/profile', cookie)))).birthYear).toBeNull();
+  });
+
+  it('offers a viewer under 13 only films that pass the kids rule', async () => {
+    const cookie = cookieOf(await handleProfile(rt, get('/profile')))!;
+    await handleProfilePatch(rt, patch({ birthYear: new Date().getUTCFullYear() - 9 }, cookie));
+    const { films } = await read(await handleOnboardingGet(rt, get('/onboarding', cookie)));
+    expect(films.length).toBeGreaterThan(0);
+    for (const f of films) expect(kidsOk(fixtureCandidates.find((c) => c.id === f.id)!)).toBe(true);
   });
 
   it('deletes the year with the profile', async () => {

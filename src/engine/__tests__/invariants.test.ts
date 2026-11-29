@@ -2,7 +2,8 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
-import { buildFilters, kidsOk, passesFilters, seriesCapKey } from '../filters.ts';
+import { buildFilters, kidsOk, passesFilters, seriesCapKey, teenOk } from '../filters.ts';
+import { minorRule } from '../age.ts';
 import { MOODS } from '../moods.ts';
 import { rank, recommend } from '../recommend.ts';
 import { MOOD_FIT_POOL } from '../mmr.ts';
@@ -50,8 +51,9 @@ const arbInput: fc.Arbitrary<RecommendInput> = fc
     excludeIds: idSet,
     notThisIds: idSet,
     likedIds: idSet,
+    viewer: fc.option(fc.record({ birthYear: fc.constantFrom(2016, 2013, 2012, 2010, 2008, 1990, 1960), refYear: fc.constant(2026) }), { nil: undefined }),
   })
-  .map(({ taste, ratedCount, excludeIds, notThisIds, likedIds, ...request }) => input(request, { taste, ratedCount, excludeIds, notThisIds, likedIds }));
+  .map(({ taste, ratedCount, excludeIds, notThisIds, likedIds, viewer, ...request }) => input(request, { taste, ratedCount, excludeIds, notThisIds, likedIds, viewer }));
 
 /** A bare mood-button request: a mood, no text, no seed, no genre. */
 const arbMoodInput: fc.Arbitrary<RecommendInput> = fc
@@ -110,6 +112,10 @@ function checkResult(r: RecommendResult, i: RecommendInput): void {
     expect(passesFilters(c, filters)).toBe(true);
     if (filters.maxRuntimeMin != null) expect(c.runtimeMin!).toBeLessThanOrEqual(filters.maxRuntimeMin);
     if (i.request.company === 'kids') expect(kidsOk(c)).toBe(true);
+    // A minor gets only films that pass their rule, whatever the request.
+    const rule = minorRule(i.profile.viewer);
+    if (rule.kids) expect(kidsOk(c)).toBe(true);
+    if (rule.teenAge != null) expect(teenOk(c, rule.teenAge)).toBe(true);
     if (i.request.genres) expect(c.genres.some((g) => i.request.genres!.includes(g))).toBe(true);
   }
   // 3. Caps.
@@ -298,6 +304,31 @@ describe('engine scenarios', () => {
     const ask = async (includeDocumentaries?: boolean) => (await recommend(input({ queryVector: doc.embedding, includeDocumentaries, k: 20 }), { source })).items.map((it) => it.filmId);
     expect(await ask()).not.toContain(doc.id);
     expect(await ask(true)).toContain(doc.id);
+  });
+
+  it('lets a teen see a rated film from its minimum age, and an unrated one only when it is mild and not horror', () => {
+    const base = fixtureCandidates.find((c) => c.mood && !c.genres.includes('horror'))!;
+    const rated = (minAge: number) => ({ ...base, minAge });
+    const R = rated(17);
+    expect(teenOk(R, 16)).toBe(false);
+    expect(teenOk(R, 17)).toBe(true);
+    expect(teenOk(rated(18), 17)).toBe(false);
+    expect(teenOk(rated(13), 13)).toBe(true);
+    const unrated = (intensity: number, genres: string[] = ['drama']) => ({ ...base, minAge: null, genres, mood: { ...base.mood!, axes: { ...base.mood!.axes, intensity } } });
+    expect(teenOk(unrated(0.5), 13)).toBe(true);
+    expect(teenOk(unrated(0.75), 17)).toBe(false);
+    expect(teenOk(unrated(0, ['horror', 'drama']), 17)).toBe(false);
+    expect(teenOk({ ...base, minAge: null, mood: null }, 17)).toBe(false);
+  });
+
+  it('keeps every pick of a viewer under 13 to the kids rule, also on a solo mood, seed or genre request', async () => {
+    const viewer = { birthYear: 2016, refYear: 2026 };
+    const requests = [input({ moodId: 'adrenaline' }, { viewer }), input({ seed: { filmId: byTitle('Die Hard'), modifiers: [] } }, { viewer }), input({ genres: ['thriller', 'horror', 'comedy'] }, { viewer })];
+    for (const i of requests) {
+      const r = await recommend(i, { source });
+      for (const it of r.items) expect(kidsOk(byId.get(it.filmId)!)).toBe(true);
+    }
+    expect((await recommend(input({ moodId: 'cozy' }, { viewer }), { source: fixtureSource() })).items.length).toBeGreaterThan(0);
   });
 
   it('keeps kids requests to G, PG or unrated family films', async () => {

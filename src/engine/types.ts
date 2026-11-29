@@ -45,6 +45,12 @@ export interface RecommendRequest {
   genres?: string[];
 }
 
+/** Who is watching: a year of birth and the year it is read in. The engine reads no clock. */
+export interface Viewer {
+  birthYear: number;
+  refYear: number;
+}
+
 export interface RecommendProfile {
   taste: Float32Array | null;
   ratedCount: number;
@@ -52,6 +58,8 @@ export interface RecommendProfile {
   excludeIds: ReadonlySet<string>;
   notThisIds: ReadonlySet<string>;
   likedIds: ReadonlySet<string>;
+  /** Left undefined, never null, when the profile has no year of birth: the input and the picks stay as they were. */
+  viewer?: Viewer;
 }
 
 export interface RecommendInput {
@@ -124,7 +132,10 @@ export interface Filters {
   axisMin: Partial<Axes>;
   /** Highest axis values a film may have (`lighter`): strictly below the seed. Needs a mood row. */
   axisMax: Partial<Axes>;
+  /** Company "kids", or a viewer under 13. */
   kids: boolean;
+  /** The age floor of a viewer from 13 to 17 (the teen rule), else null. */
+  teenAge: number | null;
   /** Films that must not appear: the profile's exclusions, its liked films and the seed itself. */
   excludeIds: ReadonlySet<string>;
   /** True unless the request asks for documentaries or the seed is one. */
