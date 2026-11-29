@@ -65,7 +65,7 @@ describe('backups and restore on a PGlite folder', () => {
     cpSync(fromRoot('drizzle'), migrations, { recursive: true });
     const journalPath = join(migrations, 'meta', '_journal.json');
     const journal = JSON.parse(readFileSync(journalPath, 'utf8')) as { entries: Array<{ tag: string }> };
-    journal.entries = journal.entries.filter((e) => !e.tag.startsWith('0003'));
+    journal.entries = journal.entries.filter((e) => Number(e.tag.slice(0, 4)) <= 2);
     writeFileSync(journalPath, JSON.stringify(journal));
     const client = new PGlite({ dataDir: old, extensions: { vector, pg_trgm } });
     await migrate(drizzle(client), { migrationsFolder: migrations });

@@ -3,7 +3,7 @@ import { genreLabel, t } from '../i18n/index.ts';
 import type { FilmView } from '../server/films.ts';
 import { coverOf, titleSize, type Cover } from './cover-art.ts';
 
-type Variant = 'card' | 'tile' | 'thumb';
+type Variant = 'card' | 'thumb';
 /** What a cover reads: a film, or a series with its start year. */
 export type CoverTitle = Pick<FilmView, 'id' | 'title' | 'primaryGenre' | 'year' | 'look' | 'tmdb'>;
 

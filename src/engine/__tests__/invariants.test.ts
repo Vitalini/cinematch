@@ -2,7 +2,8 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
-import { buildFilters, kidsOk, passesFilters, seriesCapKey } from '../filters.ts';
+import { buildFilters, kidsOk, passesFilters, seriesCapKey, teenOk } from '../filters.ts';
+import { minorRule } from '../age.ts';
 import { MOODS } from '../moods.ts';
 import { rank, recommend } from '../recommend.ts';
 import { MOOD_FIT_POOL } from '../mmr.ts';
@@ -50,8 +51,9 @@ const arbInput: fc.Arbitrary<RecommendInput> = fc
     excludeIds: idSet,
     notThisIds: idSet,
     likedIds: idSet,
+    viewer: fc.option(fc.record({ birthYear: fc.constantFrom(2016, 2013, 2012, 2010, 2008, 1990, 1960), refYear: fc.constant(2026) }), { nil: undefined }),
   })
-  .map(({ taste, ratedCount, excludeIds, notThisIds, likedIds, ...request }) => input(request, { taste, ratedCount, excludeIds, notThisIds, likedIds }));
+  .map(({ taste, ratedCount, excludeIds, notThisIds, likedIds, viewer, ...request }) => input(request, { taste, ratedCount, excludeIds, notThisIds, likedIds, viewer }));
 
 /** A bare mood-button request: a mood, no text, no seed, no genre. */
 const arbMoodInput: fc.Arbitrary<RecommendInput> = fc
@@ -110,6 +112,9 @@ function checkResult(r: RecommendResult, i: RecommendInput): void {
     expect(passesFilters(c, filters)).toBe(true);
     if (filters.maxRuntimeMin != null) expect(c.runtimeMin!).toBeLessThanOrEqual(filters.maxRuntimeMin);
     if (i.request.company === 'kids') expect(kidsOk(c)).toBe(true);
+    const rule = minorRule(i.profile.viewer);
+    if (rule.kids) expect(kidsOk(c)).toBe(true);
+    if (rule.teenAge != null) expect(teenOk(c, rule.teenAge)).toBe(true);
     if (i.request.genres) expect(c.genres.some((g) => i.request.genres!.includes(g))).toBe(true);
   }
   // 3. Caps.
@@ -122,8 +127,13 @@ function checkResult(r: RecommendResult, i: RecommendInput): void {
   }
   expect(new Set(r.items.map((it) => it.filmId)).size).toBe(r.items.length);
   for (const it of r.items) {
-    for (const v of Object.values(it.components)) expect(v >= 0 && v <= 1).toBe(true);
-    const pre = it.score + (i.profile.notThisIds.has(it.filmId) ? DEFAULT_WEIGHTS.notThisPenalty : 0);
+    const { era = 0, kidsMood = 0, kidsFamily = 0, ...base } = it.components;
+    for (const v of Object.values(base)) expect(v >= 0 && v <= 1).toBe(true);
+    if (!i.profile.viewer) expect(it.components).not.toHaveProperty('era');
+    expect(Math.abs(era)).toBeLessThanOrEqual(DEFAULT_WEIGHTS.ageEra);
+    expect(Math.abs(kidsMood)).toBeLessThanOrEqual(DEFAULT_WEIGHTS.kidsMood / 2);
+    expect([0, -DEFAULT_WEIGHTS.kidsFamily]).toContain(kidsFamily);
+    const pre = it.score - era - kidsMood - kidsFamily + (i.profile.notThisIds.has(it.filmId) ? DEFAULT_WEIGHTS.notThisPenalty : 0);
     expect(pre).toBeGreaterThanOrEqual(-1e-6);
     expect(pre).toBeLessThanOrEqual(1 + 1e-6);
   }
@@ -200,6 +210,21 @@ describe('engine invariants (fixture catalog)', () => {
     );
   });
 
+  it('11: a pick says the era decided it only when the ranking without the era term leaves it out and its era term is positive', () => {
+    fc.assert(
+      fc.property(arbInput, (i) => {
+        const r = rank(fixtureCandidates, i, DEFAULT_WEIGHTS, refsOf(i));
+        const without = new Set(rank(fixtureCandidates, i, { ...DEFAULT_WEIGHTS, ageEra: 0 }, refsOf(i)).items.map((it) => it.filmId));
+        for (const it of r.items) {
+          const era = it.reasons.findIndex((f) => f.kind === 'era_fit');
+          expect(era >= 0).toBe(!without.has(it.filmId) && (it.components.era ?? 0) > 0);
+          if (era >= 0) expect(era).toBe(it.reasons.length - 1);
+        }
+      }),
+      RUNS,
+    );
+  });
+
   it('8: engine modules import only each other and node:crypto', () => {
     const dir = join(import.meta.dirname, '..');
     for (const file of readdirSync(dir).filter((f) => f.endsWith('.ts'))) {
@@ -257,7 +282,7 @@ describe('engine scenarios', () => {
     const r = await recommend(i, { source });
     expect(r.items.length).toBe(5);
     expect(r.items.some((it) => it.reasons.some((f) => f.kind === 'similar_to_liked' && f.filmIds.includes(liked)))).toBe(true);
-    expect(r).toMatchObject({ engineVersion: 'engine-2', catalogVersion: 'fixture-1', weights: DEFAULT_WEIGHTS });
+    expect(r).toMatchObject({ engineVersion: 'engine-3', catalogVersion: 'fixture-1', weights: DEFAULT_WEIGHTS });
     expect(r.inputHash).toMatch(/^[0-9a-f]{64}$/);
     expect((await recommend(i, { source })).inputHash).toBe(r.inputHash);
     expect((await recommend({ ...i, request: { ...i.request, k: 4 } }, { source })).inputHash).not.toBe(r.inputHash);
@@ -298,6 +323,49 @@ describe('engine scenarios', () => {
     const ask = async (includeDocumentaries?: boolean) => (await recommend(input({ queryVector: doc.embedding, includeDocumentaries, k: 20 }), { source })).items.map((it) => it.filmId);
     expect(await ask()).not.toContain(doc.id);
     expect(await ask(true)).toContain(doc.id);
+  });
+
+  it('lets a teen see a rated film from its minimum age, and an unrated one only when it is mild and not horror', () => {
+    const base = fixtureCandidates.find((c) => c.mood && !c.genres.includes('horror'))!;
+    const rated = (minAge: number) => ({ ...base, minAge });
+    const R = rated(17);
+    expect(teenOk(R, 16)).toBe(false);
+    expect(teenOk(R, 17)).toBe(true);
+    expect(teenOk(rated(18), 17)).toBe(false);
+    expect(teenOk(rated(13), 13)).toBe(true);
+    const unrated = (intensity: number, genres: string[] = ['drama']) => ({ ...base, minAge: null, genres, mood: { ...base.mood!, axes: { ...base.mood!.axes, intensity } } });
+    expect(teenOk(unrated(0.5), 13)).toBe(true);
+    expect(teenOk(unrated(0.75), 17)).toBe(false);
+    expect(teenOk(unrated(0, ['horror', 'drama']), 17)).toBe(false);
+    expect(teenOk({ ...base, minAge: null, mood: null }, 17)).toBe(false);
+  });
+
+  it('keeps every pick of a viewer under 13 to the kids rule, also on a solo mood, seed or genre request', async () => {
+    const viewer = { birthYear: 2016, refYear: 2026 };
+    const requests = [input({ moodId: 'adrenaline' }, { viewer }), input({ seed: { filmId: byTitle('Die Hard'), modifiers: [] } }, { viewer }), input({ genres: ['thriller', 'horror', 'comedy'] }, { viewer })];
+    for (const i of requests) {
+      const r = await recommend(i, { source });
+      for (const it of r.items) expect(kidsOk(byId.get(it.filmId)!)).toBe(true);
+    }
+    expect((await recommend(input({ moodId: 'cozy' }, { viewer }), { source: fixtureSource() })).items.length).toBeGreaterThan(0);
+  });
+
+  it('keeps the picks of an older viewer inside the set of films that fit a bare mood well', () => {
+    for (const moodId of MOODS.map((m) => m.id)) {
+      const plain = input({ moodId });
+      const floor = fitFloor(plain);
+      const fit = (id: string) => scoreCandidate(byId.get(id)!, scoringContext(plain, DEFAULT_WEIGHTS)).fitScore;
+      const ids = (i: RecommendInput) => rank(fixtureCandidates, i).items.map((it) => it.filmId);
+      if (!ids(plain).every((id) => fit(id) >= floor)) continue;
+      for (const id of ids(input({ moodId }, { viewer: { birthYear: 1960, refYear: 2026 } }))) expect(fit(id)).toBeGreaterThanOrEqual(floor);
+    }
+  });
+
+  it('brings in an era pick for some viewer and mood', () => {
+    const eraPicks = [1960, 1990, 2008, 2016].flatMap((birthYear) =>
+      MOODS.flatMap((m) => rank(fixtureCandidates, input({ moodId: m.id }, { viewer: { birthYear, refYear: 2026 } })).items.filter((it) => it.reasons.some((f) => f.kind === 'era_fit'))),
+    );
+    expect(eraPicks.length).toBeGreaterThan(0);
   });
 
   it('keeps kids requests to G, PG or unrated family films', async () => {

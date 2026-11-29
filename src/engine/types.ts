@@ -43,6 +43,17 @@ export interface RecommendRequest {
    * at least one of them, and the text similarity joins the mood component as a topical term.
    */
   genres?: string[];
+  /**
+   * The free text names a topic (a genre, style, era, subject, title or person): the request is
+   * explicit, so it gets no age prior and no era reason, also in mood focus. Set by the parser.
+   */
+  namesTopic?: boolean;
+}
+
+/** Who is watching: a year of birth and the year it is read in. The engine reads no clock. */
+export interface Viewer {
+  birthYear: number;
+  refYear: number;
 }
 
 export interface RecommendProfile {
@@ -52,6 +63,8 @@ export interface RecommendProfile {
   excludeIds: ReadonlySet<string>;
   notThisIds: ReadonlySet<string>;
   likedIds: ReadonlySet<string>;
+  /** Left undefined, never null, when the profile has no year of birth: the input and the picks stay as they were. */
+  viewer?: Viewer;
 }
 
 export interface RecommendInput {
@@ -90,7 +103,9 @@ export type ReasonFact =
   | { kind: 'matches_request'; similarity: number; axes?: Axes }
   | { kind: 'acclaim'; criticScore?: number; awardWins: number }
   | { kind: 'runtime_fit'; minutes: number; limit: number }
-  | { kind: 'hidden_gem'; popPct: number };
+  | { kind: 'hidden_gem'; popPct: number }
+  /** The era prior brought this pick in: it is not in the ranking without that term. */
+  | { kind: 'era_fit' };
 
 export interface Components {
   taste: number;
@@ -98,6 +113,12 @@ export interface Components {
   quality: number;
   popularity: number;
   novelty: number;
+  /** The era term added to the score; present only for a viewer's bare mood. */
+  era?: number;
+  /** The kids-mood term added to the score; present only for a viewer under 13 on a bare mood. */
+  kidsMood?: number;
+  /** The family term: minus `kidsFamily` for a film with no family-leaning genre, else 0; present only with `kidsMood`. */
+  kidsFamily?: number;
 }
 
 export interface RecommendItem {
@@ -124,7 +145,10 @@ export interface Filters {
   axisMin: Partial<Axes>;
   /** Highest axis values a film may have (`lighter`): strictly below the seed. Needs a mood row. */
   axisMax: Partial<Axes>;
+  /** Company "kids", or a viewer under 13. */
   kids: boolean;
+  /** The age floor of a viewer from 13 to 17 (the teen rule), else null. */
+  teenAge: number | null;
   /** Films that must not appear: the profile's exclusions, its liked films and the seed itself. */
   excludeIds: ReadonlySet<string>;
   /** True unless the request asks for documentaries or the seed is one. */

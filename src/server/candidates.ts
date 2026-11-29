@@ -1,7 +1,8 @@
 import { sql, type SQL } from 'drizzle-orm';
 import type { Db } from '../db/client.ts';
 import type { CriticScore, MoodFit } from '../db/schema.ts';
-import { KIDS_MAX_AGE } from '../engine/filters.ts';
+import type { Suitability } from '../engine/age.ts';
+import { KIDS_MAX_AGE, TEEN_MAX_INTENSITY } from '../engine/filters.ts';
 import { createMemorySource } from '../engine/memory-source.ts';
 import { AXES, normalisePoint } from '../engine/moods.ts';
 import { SCALE_QUANTILES, scaleFrom, SELF_COS } from '../engine/scale.ts';
@@ -81,12 +82,25 @@ export function toCandidate(r: FilmRow): Candidate {
   };
 }
 
+/**
+ * The kids and teen rules as SQL over `f` (the effective film) and `m` (its effective mood row), as
+ * `kidsOk` and `teenOk` read them. The candidate query, the Taste grid and the theme packs share it.
+ */
+export function suitabilitySql(rule: Suitability): SQL {
+  const parts: SQL[] = [sql`true`];
+  if (rule.kids) parts.push(sql`(f.min_age <= ${KIDS_MAX_AGE} or (f.min_age is null and m.family_ok is true))`);
+  if (rule.teenAge != null) {
+    const mild = sql`m.film_id is not null and (m.intensity - 1) / 4.0 <= ${TEEN_MAX_INTENSITY} and not ('horror' = any(f.genre_buckets))`;
+    parts.push(sql`(f.min_age <= ${rule.teenAge} or (f.min_age is null and ${mild}))`);
+  }
+  return sql.join(parts, sql` and `);
+}
+
 /** The engine's hard filters as SQL (they mirror `passesFilters`). */
 export function filterSql(f: Filters): SQL {
-  const parts: SQL[] = [sql`true`];
+  const parts: SQL[] = [suitabilitySql(f)];
   if (f.maxRuntimeMin != null) parts.push(sql`f.runtime_min <= ${f.maxRuntimeMin}`);
   if (f.afterYear != null) parts.push(sql`f.year > ${f.afterYear}`);
-  if (f.kids) parts.push(sql`(f.min_age <= ${KIDS_MAX_AGE} or (f.min_age is null and m.family_ok is true))`);
   if (f.excludeIds.size > 0) parts.push(sql`f.id <> all(${textArray(f.excludeIds)})`);
   if (f.excludeDocumentaries) parts.push(sql`not ('documentary' = any(f.genre_buckets))`);
   if (f.requireMood) parts.push(sql`m.film_id is not null`);

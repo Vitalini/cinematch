@@ -1,15 +1,16 @@
 import { z } from 'zod';
 import { recommendationLog } from '../db/schema.ts';
+import { minorRule } from '../engine/age.ts';
 import { MOOD_IDS } from '../engine/moods.ts';
 import { DEFAULT_K, recommend } from '../engine/recommend.ts';
 import { DEFAULT_WEIGHTS, ENGINE_VERSION } from '../engine/weights.ts';
-import type { Axes, Company, MoodId, RecommendRequest, SeedModifier } from '../engine/types.ts';
+import type { Axes, Company, MoodId, ReasonFact, RecommendRequest, SeedModifier } from '../engine/types.ts';
 import { genreLabel } from '../i18n/index.ts';
 import { llmExplain } from '../llm/explain.ts';
 import { llmParseText } from '../llm/parse-query.ts';
 import { filmViews, type FilmView } from './films.ts';
 import { catalogKnowsAWord, contentWords, nothingRead, parseText, titleResolver, UNKNOWN_TEXT_MIN_LEAD, type ParsedText } from './parse-text.ts';
-import { loadProfile } from './profile.ts';
+import { loadBirthYear, loadProfile, viewerOf } from './profile.ts';
 import { latestReactions } from './reactions.ts';
 import { renderReasons } from './reason-templates.ts';
 import type { Runtime } from './runtime.ts';
@@ -43,6 +44,8 @@ export interface Understood {
   lesserKnown?: boolean;
   /** The text named nothing the app knows and found no clear match: the picks are empty. */
   unclear?: true;
+  /** The viewer's age rule filters the picks: the kids rule under 13, the teen rule from 13 to 17. */
+  suitability?: 'family' | 'teen';
 }
 
 export interface Pick {
@@ -100,10 +103,15 @@ async function unclearText(rt: Runtime, body: RecommendBody, parsed: ParsedText[
   return !(await catalogKnowsAWord(rt.db, contentWords(body.text)));
 }
 
-/** Runs the engine for one profile, renders the reasons and logs the call. */
+/**
+ * Runs the engine for one profile, renders the reasons and logs the call. The year of birth is
+ * read here for each call and reaches only the engine: never the log, the response or the LLM.
+ */
 export async function recommendForProfile(rt: Runtime, profileId: string, body: RecommendBody): Promise<RecommendResponse> {
   const { request, parsed, llmUsed: parsedByLlm } = await engineRequest(rt, body);
-  const profile = await loadProfile(rt.db, profileId);
+  const [stored, birthYear] = await Promise.all([loadProfile(rt.db, profileId), loadBirthYear(rt.db, profileId)]);
+  const viewer = viewerOf(birthYear);
+  const profile = viewer ? { ...stored, viewer } : stored;
   const unclear = await unclearText(rt, body, parsed);
   const result = unclear
     ? { items: [], engineVersion: ENGINE_VERSION, weights: DEFAULT_WEIGHTS, catalogVersion: rt.catalogVersion }
@@ -118,15 +126,19 @@ export async function recommendForProfile(rt: Runtime, profileId: string, body: 
   const listed = new Set(latest.filter((r) => r.kind === 'watchlist').map((r) => r.film_id));
   const modifiers = request.seed?.modifiers ?? [];
 
-  const items = result.items.flatMap((i) => {
+  const ctx = { title, modifiers };
+  const rendered = result.items.flatMap((i) => {
     const film = views.get(i.filmId);
-    return film ? [{ film, reasons: renderReasons(i.reasons, { title, modifiers }), score: i.score, onList: listed.has(i.filmId) }] : [];
+    return film ? [{ pick: { film, reasons: renderReasons(i.reasons, ctx), score: i.score, onList: listed.has(i.filmId) }, facts: i.reasons }] : [];
   });
+  const items = rendered.map((r) => r.pick);
   // With the optional LLM on, the first reason line is reworded when the reworded line passes the fact check.
-  const reworded = rt.llm ? await llmExplain(items.map(pickFacts), rt.llm) : null;
-  for (const item of items) {
-    const why = reworded?.get(item.film.id);
-    if (why) item.reasons = [why, ...item.reasons.slice(1)];
+  const withoutEra = (facts: readonly ReasonFact[]) => facts.filter((f) => f.kind !== 'era_fit');
+  const rewordable = rendered.filter((r) => r.facts[0]?.kind !== 'era_fit');
+  const reworded = rt.llm ? await llmExplain(rewordable.map((r) => ({ ...pickFacts(r.pick), reasons: renderReasons(withoutEra(r.facts), ctx) })), rt.llm) : null;
+  for (const { pick } of rewordable) {
+    const why = reworded?.get(pick.film.id);
+    if (why) pick.reasons = [why, ...pick.reasons.slice(1)];
   }
 
   // The log keeps the text, not its 768-d vector.
@@ -152,6 +164,9 @@ export async function recommendForProfile(rt: Runtime, profileId: string, body: 
   if (request.includeDocumentaries) understood.includeDocumentaries = true;
   if (request.lesserKnown) understood.lesserKnown = true;
   if (unclear) understood.unclear = true;
+  const rule = minorRule(viewer);
+  if (rule.kids) understood.suitability = 'family';
+  else if (rule.teenAge != null) understood.suitability = 'teen';
 
   return {
     requestId: log!.id,

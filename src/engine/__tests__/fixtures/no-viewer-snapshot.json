@@ -1,0 +1,5744 @@
+{
+ "cozy noTaste solo": {
+  "items": [
+   {
+    "filmId": "Q484048",
+    "score": 0.870244,
+    "components": {
+     "taste": 0.5,
+     "mood": 0.96875,
+     "quality": 0.882979,
+     "popularity": 0.882979,
+     "novelty": 0.117021
+    },
+    "reasons": [
+     {
+      "kind": "mood_match",
+      "moodId": "cozy",
+      "axes": {
+       "tone": 0,
+       "pace": 0,
+       "intensity": 0,
+       "complexity": 0
+      }
+     }
+    ]
+   },
+   {
+    "filmId": "Q39571",
+    "score": 0.745759,
+    "components": {
+     "taste": 0.5,
+     "mood": 0.82875,
+     "quality": 0.723404,
+     "popularity": 0.723404,
+     "novelty": 0.276596
+    },
+    "reasons": []
+   },
+   {
+    "filmId": "Q595",
+    "score": 0.75543,
+    "components": {
+     "taste": 0.5,
+     "mood": 0.9075,
+     "quality": 0.617021,
+     "popularity": 0.617021,
+     "novelty": 0.382979
+    },
+    "reasons": [
+     {
+      "kind": "mood_match",
+      "moodId": "cozy",
+      "axes": {
+       "tone": 0,
+       "pace": 0.25,
+       "intensity": 0.25,
+       "complexity": 0.25
+      }
+     }
+    ]
+   },
+   {
+    "filmId": "Q488655",
+    "score": 0.724468,
+    "components": {
+     "taste": 0.5,
+     "mood": 0.85,
+     "quality": 0.617021,
+     "popularity": 0.617021,
+     "novelty": 0.382979
+    },
+    "reasons": [
+     {
+      "kind": "mood_match",
+      "moodId": "cozy",
+      "axes": {
+       "tone": 0.25,
+       "pace": 0,
+       "intensity": 0.25,
+       "complexity": 0.25
+      }
+     }
+    ]
+   },
+   {
+    "filmId": "Q471169",
+    "score": 0.740352,
+    "components": {
+     "taste": 0.5,
+     "mood": 0.995,
+     "quality": 0.414894,
+     "popularity": 0.414894,
+     "novelty": 0.585106
+    },
+    "reasons": [
+     {
+      "kind": "mood_match",
+      "moodId": "cozy",
+      "axes": {
+       "tone": 0,
+       "pace": 0.25,
+       "intensity": 0,
+       "complexity": 0
+      }
+     }
+    ]
+   }
+  ],
+  "catalogVersion": "fixture-1",
+  "inputHash": "d700f67cd4ffa6b69af6d972a8954a6adf6a9211a34901c28d6abab33df78016"
+ },
+ "cozy noTaste kids": {
+  "items": [
+   {
+    "filmId": "Q39571",
+    "score": 0.745759,
+    "components": {
+     "taste": 0.5,
+     "mood": 0.82875,
+     "quality": 0.723404,
+     "popularity": 0.723404,
+     "novelty": 0.276596
+    },
+    "reasons": []
+   },
+   {
+    "filmId": "Q488655",
+    "score": 0.724468,
+    "components": {
+     "taste": 0.5,
+     "mood": 0.85,
+     "quality": 0.617021,
+     "popularity": 0.617021,
+     "novelty": 0.382979
+    },
+    "reasons": [
+     {
+      "kind": "mood_match",
+      "moodId": "cozy",
+      "axes": {
+       "tone": 0.25,
+       "pace": 0,
+       "intensity": 0.25,
+       "complexity": 0.25
+      }
+     }
+    ]
+   },
+   {
+    "filmId": "Q5815826",
+    "score": 0.701273,
+    "components": {
+     "taste": 0.5,
+     "mood": 0.6975,
+     "quality": 0.808511,
+     "popularity": 0.808511,
+     "novelty": 0.191489
+    },
+    "reasons": []
+   },
+   {
+    "filmId": "Q270385",
+    "score": 0.68329,
+    "components": {
+     "taste": 0.5,
+     "mood": 0.81,
+     "quality": 0.553191,
+     "popularity": 0.553191,
+     "novelty": 0.446809
+    },
+    "reasons": [
+     {
+      "kind": "mood_match",
+      "moodId": "cozy",
+      "axes": {
+       "tone": 0.25,
+       "pace": 0.25,
+       "intensity": 0.5,
+       "complexity": 0.25
+      }
+     }
+    ]
+   },
+   {
+    "filmId": "Q25043",
+    "score": 0.667015,
+    "components": {
+     "taste": 0.5,
+     "mood": 0.81625,
+     "quality": 0.489362,
+     "popularity": 0.489362,
+     "novelty": 0.510638
+    },
+    "reasons": [
+     {
+      "kind": "mood_match",
+      "moodId": "cozy",
+      "axes": {
+       "tone": 0,
+       "pace": 0.75,
+       "intensity": 0,
+       "complexity": 0.25
+      }
+     }
+    ]
+   }
+  ],
+  "catalogVersion": "fixture-1",
+  "inputHash": "8f148878b7aeb9f6035e5e408de6fe4e4418747fa56ea5bd8ec757471a6e95e8"
+ },
+ "cozy threeLoved solo": {
+  "items": [
+   {
+    "filmId": "Q484048",
+    "score": 0.818482,
+    "components": {
+     "taste": 0.007548,
+     "mood": 0.96875,
+     "quality": 0.882979,
+     "popularity": 0.882979,
+     "novelty": 0.117021
+    },
+    "reasons": [
+     {
+      "kind": "mood_match",
+      "moodId": "cozy",
+      "axes": {
+       "tone": 0,
+       "pace": 0,
+       "intensity": 0,
+       "complexity": 0
+      }
+     }
+    ]
+   },
+   {
+    "filmId": "Q39571",
+    "score": 0.701013,
+    "components": {
+     "taste": 0,
+     "mood": 0.82875,
+     "quality": 0.723404,
+     "popularity": 0.723404,
+     "novelty": 0.276596
+    },
+    "reasons": []
+   },
+   {
+    "filmId": "Q595",
+    "score": 0.710104,
+    "components": {
+     "taste": 0,
+     "mood": 0.9075,
+     "quality": 0.617021,
+     "popularity": 0.617021,
+     "novelty": 0.382979
+    },
+    "reasons": [
+     {
+      "kind": "mood_match",
+      "moodId": "cozy",
+      "axes": {
+       "tone": 0,
+       "pace": 0.25,
+       "intensity": 0.25,
+       "complexity": 0.25
+      }
+     }
+    ]
+   },
+   {
+    "filmId": "Q488655",
+    "score": 0.681,
+    "components": {
+     "taste": 0,
+     "mood": 0.85,
+     "quality": 0.617021,
+     "popularity": 0.617021,
+     "novelty": 0.382979
+    },
+    "reasons": [
+     {
+      "kind": "mood_match",
+      "moodId": "cozy",
+      "axes": {
+       "tone": 0.25,
+       "pace": 0,
+       "intensity": 0.25,
+       "complexity": 0.25
+      }
+     }
+    ]
+   },
+   {
+    "filmId": "Q5815826",
+    "score": 0.677144,
+    "components": {
+     "taste": 0.299131,
+     "mood": 0.6975,
+     "quality": 0.808511,
+     "popularity": 0.808511,
+     "novelty": 0.191489
+    },
+    "reasons": [
+     {
+      "kind": "similar_to_liked",
+      "filmIds": [
+       "Q27590871"
+      ]
+     }
+    ]
+   }
+  ],
+  "catalogVersion": "fixture-1",
+  "inputHash": "4a155668a9f1331693c1ea95bd4527f63a4aeb5214f2a32da93e66e51b9ceeea"
+ },
+ "cozy threeLoved kids": {
+  "items": [
+   {
+    "filmId": "Q39571",
+    "score": 0.701013,
+    "components": {
+     "taste": 0,
+     "mood": 0.82875,
+     "quality": 0.723404,
+     "popularity": 0.723404,
+     "novelty": 0.276596
+    },
+    "reasons": []
+   },
+   {
+    "filmId": "Q488655",
+    "score": 0.681,
+    "components": {
+     "taste": 0,
+     "mood": 0.85,
+     "quality": 0.617021,
+     "popularity": 0.617021,
+     "novelty": 0.382979
+    },
+    "reasons": [
+     {
+      "kind": "mood_match",
+      "moodId": "cozy",
+      "axes": {
+       "tone": 0.25,
+       "pace": 0,
+       "intensity": 0.25,
+       "complexity": 0.25
+      }
+     }
+    ]
+   },
+   {
+    "filmId": "Q5815826",
+    "score": 0.677144,
+    "components": {
+     "taste": 0.299131,
+     "mood": 0.6975,
+     "quality": 0.808511,
+     "popularity": 0.808511,
+     "novelty": 0.191489
+    },
+    "reasons": [
+     {
+      "kind": "similar_to_liked",
+      "filmIds": [
+       "Q27590871"
+      ]
+     }
+    ]
+   },
+   {
+    "filmId": "Q270385",
+    "score": 0.642292,
+    "components": {
+     "taste": 0,
+     "mood": 0.81,
+     "quality": 0.553191,
+     "popularity": 0.553191,
+     "novelty": 0.446809
+    },
+    "reasons": [
+     {
+      "kind": "mood_match",
+      "moodId": "cozy",
+      "axes": {
+       "tone": 0.25,
+       "pace": 0.25,
+       "intensity": 0.5,
+       "complexity": 0.25
+      }
+     }
+    ]
+   },
+   {
+    "filmId": "Q25043",
+    "score": 0.626994,
+    "components": {
+     "taste": 0,
+     "mood": 0.81625,
+     "quality": 0.489362,
+     "popularity": 0.489362,
+     "novelty": 0.510638
+    },
+    "reasons": [
+     {
+      "kind": "mood_match",
+      "moodId": "cozy",
+      "axes": {
+       "tone": 0,
+       "pace": 0.75,
+       "intensity": 0,
+       "complexity": 0.25
+      }
+     }
+    ]
+   }
+  ],
+  "catalogVersion": "fixture-1",
+  "inputHash": "a88525cb474831bebb699df20415e3aa02b0456b40b2c249fc71a9ab099aba2c"
+ },
+ "funny noTaste solo": {
+  "items": [
+   {
+    "filmId": "Q484048",
+    "score": 0.83659,
+    "components": {
+     "taste": 0.5,
+     "mood": 0.90625,
+     "quality": 0.882979,
+     "popularity": 0.882979,
+     "novelty": 0.117021
+    },
+    "reasons": [
+     {
+      "kind": "mood_match",
+      "moodId": "funny",
+      "axes": {
+       "tone": 0,
+       "pace": 0,
+       "intensity": 0,
+       "complexity": 0
+      }
+     }
+    ]
+   },
+   {
+    "filmId": "Q25043",
+    "score": 0.746438,
+    "components": {
+     "taste": 0.5,
+     "mood": 0.96375,
+     "quality": 0.489362,
+     "popularity": 0.489362,
+     "novelty": 0.510638
+    },
+    "reasons": [
+     {
+      "kind": "mood_match",
+      "moodId": "funny",
+      "axes": {
+       "tone": 0,
+       "pace": 0.75,
+       "intensity": 0,
+       "complexity": 0.25
+      }
+     }
+    ]
+   },
+   {
+    "filmId": "Q497256",
+    "score": 0.695227,
+    "components": {
+     "taste": 0.5,
+     "mood": 0.95375,
+     "quality": 0.340426,
+     "popularity": 0.340426,
+     "novelty": 0.659574
+    },
+    "reasons": [
+     {
+      "kind": "mood_match",
+      "moodId": "funny",
+      "axes": {
+       "tone": 0,
+       "pace": 0.5,
+       "intensity": 0,
+       "complexity": 0
+      }
+     }
+    ]
+   },
+   {
+    "filmId": "Q471169",
+    "score": 0.704006,
+    "components": {
+     "taste": 0.5,
+     "mood": 0.9275,
+     "quality": 0.414894,
+     "popularity": 0.414894,
+     "novelty": 0.585106
+    },
+    "reasons": [
+     {
+      "kind": "mood_match",
+      "moodId": "funny",
+      "axes": {
+       "tone": 0,
+       "pace": 0.25,
+       "intensity": 0,
+       "complexity": 0
+      }
+     }
+    ]
+   },
+   {
+    "filmId": "Q27590871",
+    "score": 0.646248,
+    "components": {
+     "taste": 0.5,
+     "mood": 0.9175,
+     "quality": 0.244681,
+     "popularity": 0.244681,
+     "novelty": 0.755319
+    },
+    "reasons": [
+     {
+      "kind": "mood_match",
+      "moodId": "funny",
+      "axes": {
+       "tone": 0,
+       "pace": 0.75,
+       "intensity": 0,
+       "complexity": 0.5
+      }
+     }
+    ]
+   }
+  ],
+  "catalogVersion": "fixture-1",
+  "inputHash": "c6c0bb81a0b43b589085c2e562074c9b6f3236b866529281123203c81cd38e0c"
+ },
+ "funny noTaste kids": {
+  "items": [
+   {
+    "filmId": "Q25043",
+    "score": 0.746438,
+    "components": {
+     "taste": 0.5,
+     "mood": 0.96375,
+     "quality": 0.489362,
+     "popularity": 0.489362,
+     "novelty": 0.510638
+    },
+    "reasons": [
+     {
+      "kind": "mood_match",
+      "moodId": "funny",
+      "axes": {
+       "tone": 0,
+       "pace": 0.75,
+       "intensity": 0,
+       "complexity": 0.25
+      }
+     }
+    ]
+   },
+   {
+    "filmId": "Q497256",
+    "score": 0.695227,
+    "components": {
+     "taste": 0.5,
+     "mood": 0.95375,
+     "quality": 0.340426,
+     "popularity": 0.340426,
+     "novelty": 0.659574
+    },
+    "reasons": [
+     {
+      "kind": "mood_match",
+      "moodId": "funny",
+      "axes": {
+       "tone": 0,
+       "pace": 0.5,
+       "intensity": 0,
+       "complexity": 0
+      }
+     }
+    ]
+   },
+   {
+    "filmId": "Q27590871",
+    "score": 0.646248,
+    "components": {
+     "taste": 0.5,
+     "mood": 0.9175,
+     "quality": 0.244681,
+     "popularity": 0.244681,
+     "novelty": 0.755319
+    },
+    "reasons": [
+     {
+      "kind": "mood_match",
+      "moodId": "funny",
+      "axes": {
+       "tone": 0,
+       "pace": 0.75,
+       "intensity": 0,
+       "complexity": 0.5
+      }
+     }
+    ]
+   },
+   {
+    "filmId": "Q174284",
+    "score": 0.583357,
+    "components": {
+     "taste": 0.5,
+     "mood": 0.38125,
+     "quality": 0.978723,
+     "popularity": 0.978723,
+     "novelty": 0.021277
+    },
+    "reasons": []
+   },
+   {
+    "filmId": "Q39571",
+    "score": 0.547874,
+    "components": {
+     "taste": 0.5,
+     "mood": 0.46125,
+     "quality": 0.723404,
+     "popularity": 0.723404,
+     "novelty": 0.276596
+    },
+    "reasons": []
+   }
+  ],
+  "catalogVersion": "fixture-1",
+  "inputHash": "507255fd1ad643bb0c26b8781be36bf89a04c74a8658fd7a5eceeaa77d5fce2c"
+ },
+ "funny threeLoved solo": {
+  "items": [
+   {
+    "filmId": "Q484048",
+    "score": 0.786847,
+    "components": {
+     "taste": 0.007548,
+     "mood": 0.90625,
+     "quality": 0.882979,
+     "popularity": 0.882979,
+     "novelty": 0.117021
+    },
+    "reasons": [
+     {
+      "kind": "mood_match",
+      "moodId": "funny",
+      "axes": {
+       "tone": 0,
+       "pace": 0,
+       "intensity": 0,
+       "complexity": 0
+      }
+     }
+    ]
+   },
+   {
+    "filmId": "Q25043",
+    "score": 0.701652,
+    "components": {
+     "taste": 0,
+     "mood": 0.96375,
+     "quality": 0.489362,
+     "popularity": 0.489362,
+     "novelty": 0.510638
+    },
+    "reasons": [
+     {
+      "kind": "mood_match",
+      "moodId": "funny",
+      "axes": {
+       "tone": 0,
+       "pace": 0.75,
+       "intensity": 0,
+       "complexity": 0.25
+      }
+     }
+    ]
+   },
+   {
+    "filmId": "Q497256",
+    "score": 0.653514,
+    "components": {
+     "taste": 0,
+     "mood": 0.95375,
+     "quality": 0.340426,
+     "popularity": 0.340426,
+     "novelty": 0.659574
+    },
+    "reasons": [
+     {
+      "kind": "mood_match",
+      "moodId": "funny",
+      "axes": {
+       "tone": 0,
+       "pace": 0.5,
+       "intensity": 0,
+       "complexity": 0
+      }
+     }
+    ]
+   },
+   {
+    "filmId": "Q471169",
+    "score": 0.661765,
+    "components": {
+     "taste": 0,
+     "mood": 0.9275,
+     "quality": 0.414894,
+     "popularity": 0.414894,
+     "novelty": 0.585106
+    },
+    "reasons": [
+     {
+      "kind": "mood_match",
+      "moodId": "funny",
+      "axes": {
+       "tone": 0,
+       "pace": 0.25,
+       "intensity": 0,
+       "complexity": 0
+      }
+     }
+    ]
+   },
+   {
+    "filmId": "Q5815826",
+    "score": 0.506317,
+    "components": {
+     "taste": 0.299131,
+     "mood": 0.36,
+     "quality": 0.808511,
+     "popularity": 0.808511,
+     "novelty": 0.191489
+    },
+    "reasons": [
+     {
+      "kind": "similar_to_liked",
+      "filmIds": [
+       "Q27590871"
+      ]
+     }
+    ]
+   }
+  ],
+  "catalogVersion": "fixture-1",
+  "inputHash": "d42f8f88bf8c7330b20d54096eca6910351a6924b74bd3e31e8846b3074b33a5"
+ },
+ "funny threeLoved kids": {
+  "items": [
+   {
+    "filmId": "Q25043",
+    "score": 0.701652,
+    "components": {
+     "taste": 0,
+     "mood": 0.96375,
+     "quality": 0.489362,
+     "popularity": 0.489362,
+     "novelty": 0.510638
+    },
+    "reasons": [
+     {
+      "kind": "mood_match",
+      "moodId": "funny",
+      "axes": {
+       "tone": 0,
+       "pace": 0.75,
+       "intensity": 0,
+       "complexity": 0.25
+      }
+     }
+    ]
+   },
+   {
+    "filmId": "Q497256",
+    "score": 0.653514,
+    "components": {
+     "taste": 0,
+     "mood": 0.95375,
+     "quality": 0.340426,
+     "popularity": 0.340426,
+     "novelty": 0.659574
+    },
+    "reasons": [
+     {
+      "kind": "mood_match",
+      "moodId": "funny",
+      "axes": {
+       "tone": 0,
+       "pace": 0.5,
+       "intensity": 0,
+       "complexity": 0
+      }
+     }
+    ]
+   },
+   {
+    "filmId": "Q5815826",
+    "score": 0.506317,
+    "components": {
+     "taste": 0.299131,
+     "mood": 0.36,
+     "quality": 0.808511,
+     "popularity": 0.808511,
+     "novelty": 0.191489
+    },
+    "reasons": [
+     {
+      "kind": "similar_to_liked",
+      "filmIds": [
+       "Q27590871"
+      ]
+     }
+    ]
+   },
+   {
+    "filmId": "Q174284",
+    "score": 0.552268,
+    "components": {
+     "taste": 0.065206,
+     "mood": 0.38125,
+     "quality": 0.978723,
+     "popularity": 0.978723,
+     "novelty": 0.021277
+    },
+    "reasons": []
+   },
+   {
+    "filmId": "Q39571",
+    "score": 0.515002,
+    "components": {
+     "taste": 0,
+     "mood": 0.46125,
+     "quality": 0.723404,
+     "popularity": 0.723404,
+     "novelty": 0.276596
+    },
+    "reasons": []
+   }
+  ],
+  "catalogVersion": "fixture-1",
+  "inputHash": "4e127b2a9c042d6292fb111149dd9a1768223487b454d081f15894931368168d"
+ },
+ "feel_good noTaste solo": {
+  "items": [
+   {
+    "filmId": "Q484048",
+    "score": 0.819763,
+    "components": {
+     "taste": 0.5,
+     "mood": 0.875,
+     "quality": 0.882979,
+     "popularity": 0.882979,
+     "novelty": 0.117021
+    },
+    "reasons": [
+     {
+      "kind": "mood_match",
+      "moodId": "feel_good",
+      "axes": {
+       "tone": 0,
+       "pace": 0,
+       "intensity": 0,
+       "complexity": 0
+      }
+     }
+    ]
+   },
+   {
+    "filmId": "Q5815826",
+    "score": 0.763869,
+    "components": {
+     "taste": 0.5,
+     "mood": 0.81375,
+     "quality": 0.808511,
+     "popularity": 0.808511,
+     "novelty": 0.191489
+    },
+    "reasons": []
+   },
+   {
+    "filmId": "Q595",
+    "score": 0.769564,
+    "components": {
+     "taste": 0.5,
+     "mood": 0.93375,
+     "quality": 0.617021,
+     "popularity": 0.617021,
+     "novelty": 0.382979
+    },
+    "reasons": [
+     {
+      "kind": "mood_match",
+      "moodId": "feel_good",
+      "axes": {
+       "tone": 0,
+       "pace": 0.25,
+       "intensity": 0.25,
+       "complexity": 0.25
+      }
+     }
+    ]
+   },
+   {
+    "filmId": "Q39571",
+    "score": 0.741047,
+    "components": {
+     "taste": 0.5,
+     "mood": 0.82,
+     "quality": 0.723404,
+     "popularity": 0.723404,
+     "novelty": 0.276596
+    },
+    "reasons": [
+     {
+      "kind": "mood_match",
+      "moodId": "feel_good",
+      "axes": {
+       "tone": 0.25,
+       "pace": 0,
+       "intensity": 0.25,
+       "complexity": 0.5
+      }
+     }
+    ]
+   },
+   {
+    "filmId": "Q25043",
+    "score": 0.721534,
+    "components": {
+     "taste": 0.5,
+     "mood": 0.9175,
+     "quality": 0.489362,
+     "popularity": 0.489362,
+     "novelty": 0.510638
+    },
+    "reasons": [
+     {
+      "kind": "mood_match",
+      "moodId": "feel_good",
+      "axes": {
+       "tone": 0,
+       "pace": 0.75,
+       "intensity": 0,
+       "complexity": 0.25
+      }
+     }
+    ]
+   }
+  ],
+  "catalogVersion": "fixture-1",
+  "inputHash": "de0df1cddf801599fd3998518536b0a3d19183b01917e13f14c0f54fc9948edb"
+ },
+ "feel_good noTaste kids": {
+  "items": [
+   {
+    "filmId": "Q5815826",
+    "score": 0.763869,
+    "components": {
+     "taste": 0.5,
+     "mood": 0.81375,
+     "quality": 0.808511,
+     "popularity": 0.808511,
+     "novelty": 0.191489
+    },
+    "reasons": []
+   },
+   {
+    "filmId": "Q39571",
+    "score": 0.741047,
+    "components": {
+     "taste": 0.5,
+     "mood": 0.82,
+     "quality": 0.723404,
+     "popularity": 0.723404,
+     "novelty": 0.276596
+    },
+    "reasons": [
+     {
+      "kind": "mood_match",
+      "moodId": "feel_good",
+      "axes": {
+       "tone": 0.25,
+       "pace": 0,
+       "intensity": 0.25,
+       "complexity": 0.5
+      }
+     }
+    ]
+   },
+   {
+    "filmId": "Q25043",
+    "score": 0.721534,
+    "components": {
+     "taste": 0.5,
+     "mood": 0.9175,
+     "quality": 0.489362,
+     "popularity": 0.489362,
+     "novelty": 0.510638
+    },
+    "reasons": [
+     {
+      "kind": "mood_match",
+      "moodId": "feel_good",
+      "axes": {
+       "tone": 0,
+       "pace": 0.75,
+       "intensity": 0,
+       "complexity": 0.25
+      }
+     }
+    ]
+   },
+   {
+    "filmId": "Q488655",
+    "score": 0.703603,
+    "components": {
+     "taste": 0.5,
+     "mood": 0.81125,
+     "quality": 0.617021,
+     "popularity": 0.617021,
+     "novelty": 0.382979
+    },
+    "reasons": [
+     {
+      "kind": "mood_match",
+      "moodId": "feel_good",
+      "axes": {
+       "tone": 0.25,
+       "pace": 0,
+       "intensity": 0.25,
+       "complexity": 0.25
+      }
+     }
+    ]
+   },
+   {
+    "filmId": "Q27590871",
+    "score": 0.634806,
+    "components": {
+     "taste": 0.5,
+     "mood": 0.89625,
+     "quality": 0.244681,
+     "popularity": 0.244681,
+     "novelty": 0.755319
+    },
+    "reasons": [
+     {
+      "kind": "mood_match",
+      "moodId": "feel_good",
+      "axes": {
+       "tone": 0,
+       "pace": 0.75,
+       "intensity": 0,
+       "complexity": 0.5
+      }
+     }
+    ]
+   }
+  ],
+  "catalogVersion": "fixture-1",
+  "inputHash": "ad1253282e7c87fa3173e832eef1ab8fe3ad295a66596015dfede710f4b15cc4"
+ },
+ "feel_good threeLoved solo": {
+  "items": [
+   {
+    "filmId": "Q484048",
+    "score": 0.77103,
+    "components": {
+     "taste": 0.007548,
+     "mood": 0.875,
+     "quality": 0.882979,
+     "popularity": 0.882979,
+     "novelty": 0.117021
+    },
+    "reasons": [
+     {
+      "kind": "mood_match",
+      "moodId": "feel_good",
+      "axes": {
+       "tone": 0,
+       "pace": 0,
+       "intensity": 0,
+       "complexity": 0
+      }
+     }
+    ]
+   },
+   {
+    "filmId": "Q5815826",
+    "score": 0.735985,
+    "components": {
+     "taste": 0.299131,
+     "mood": 0.81375,
+     "quality": 0.808511,
+     "popularity": 0.808511,
+     "novelty": 0.191489
+    },
+    "reasons": [
+     {
+      "kind": "similar_to_liked",
+      "filmIds": [
+       "Q27590871"
+      ]
+     }
+    ]
+   },
+   {
+    "filmId": "Q595",
+    "score": 0.72339,
+    "components": {
+     "taste": 0,
+     "mood": 0.93375,
+     "quality": 0.617021,
+     "popularity": 0.617021,
+     "novelty": 0.382979
+    },
+    "reasons": [
+     {
+      "kind": "mood_match",
+      "moodId": "feel_good",
+      "axes": {
+       "tone": 0,
+       "pace": 0.25,
+       "intensity": 0.25,
+       "complexity": 0.25
+      }
+     }
+    ]
+   },
+   {
+    "filmId": "Q39571",
+    "score": 0.696585,
+    "components": {
+     "taste": 0,
+     "mood": 0.82,
+     "quality": 0.723404,
+     "popularity": 0.723404,
+     "novelty": 0.276596
+    },
+    "reasons": [
+     {
+      "kind": "mood_match",
+      "moodId": "feel_good",
+      "axes": {
+       "tone": 0.25,
+       "pace": 0,
+       "intensity": 0.25,
+       "complexity": 0.5
+      }
+     }
+    ]
+   },
+   {
+    "filmId": "Q25043",
+    "score": 0.678242,
+    "components": {
+     "taste": 0,
+     "mood": 0.9175,
+     "quality": 0.489362,
+     "popularity": 0.489362,
+     "novelty": 0.510638
+    },
+    "reasons": [
+     {
+      "kind": "mood_match",
+      "moodId": "feel_good",
+      "axes": {
+       "tone": 0,
+       "pace": 0.75,
+       "intensity": 0,
+       "complexity": 0.25
+      }
+     }
+    ]
+   }
+  ],
+  "catalogVersion": "fixture-1",
+  "inputHash": "6d8351e2e987a04db52e9cfaa98f4cf4353a28a5d21670cc8de00ef626fe0417"
+ },
+ "feel_good threeLoved kids": {
+  "items": [
+   {
+    "filmId": "Q5815826",
+    "score": 0.735985,
+    "components": {
+     "taste": 0.299131,
+     "mood": 0.81375,
+     "quality": 0.808511,
+     "popularity": 0.808511,
+     "novelty": 0.191489
+    },
+    "reasons": [
+     {
+      "kind": "similar_to_liked",
+      "filmIds": [
+       "Q27590871"
+      ]
+     }
+    ]
+   },
+   {
+    "filmId": "Q39571",
+    "score": 0.696585,
+    "components": {
+     "taste": 0,
+     "mood": 0.82,
+     "quality": 0.723404,
+     "popularity": 0.723404,
+     "novelty": 0.276596
+    },
+    "reasons": [
+     {
+      "kind": "mood_match",
+      "moodId": "feel_good",
+      "axes": {
+       "tone": 0.25,
+       "pace": 0,
+       "intensity": 0.25,
+       "complexity": 0.5
+      }
+     }
+    ]
+   },
+   {
+    "filmId": "Q25043",
+    "score": 0.678242,
+    "components": {
+     "taste": 0,
+     "mood": 0.9175,
+     "quality": 0.489362,
+     "popularity": 0.489362,
+     "novelty": 0.510638
+    },
+    "reasons": [
+     {
+      "kind": "mood_match",
+      "moodId": "feel_good",
+      "axes": {
+       "tone": 0,
+       "pace": 0.75,
+       "intensity": 0,
+       "complexity": 0.25
+      }
+     }
+    ]
+   },
+   {
+    "filmId": "Q488655",
+    "score": 0.661386,
+    "components": {
+     "taste": 0,
+     "mood": 0.81125,
+     "quality": 0.617021,
+     "popularity": 0.617021,
+     "novelty": 0.382979
+    },
+    "reasons": [
+     {
+      "kind": "mood_match",
+      "moodId": "feel_good",
+      "axes": {
+       "tone": 0.25,
+       "pace": 0,
+       "intensity": 0.25,
+       "complexity": 0.25
+      }
+     }
+    ]
+   },
+   {
+    "filmId": "Q270385",
+    "score": 0.518917,
+    "components": {
+     "taste": 0,
+     "mood": 0.56625,
+     "quality": 0.553191,
+     "popularity": 0.553191,
+     "novelty": 0.446809
+    },
+    "reasons": [
+     {
+      "kind": "mood_match",
+      "moodId": "feel_good",
+      "axes": {
+       "tone": 0.25,
+       "pace": 0.25,
+       "intensity": 0.5,
+       "complexity": 0.25
+      }
+     }
+    ]
+   }
+  ],
+  "catalogVersion": "fixture-1",
+  "inputHash": "33727fde26d39795b6a88c460bc42c4fd53be520d27a9dc0b7b6ba4fc34584de"
+ },
+ "romantic noTaste solo": {
+  "items": [
+   {
+    "filmId": "Q270385",
+    "score": 0.769443,
+    "components": {
+     "taste": 0.5,
+     "mood": 0.97,
+     "quality": 0.553191,
+     "popularity": 0.553191,
+     "novelty": 0.446809
+    },
+    "reasons": [
+     {
+      "kind": "mood_match",
+      "moodId": "romantic",
+      "axes": {
+       "tone": 0.25,
+       "pace": 0.25,
+       "intensity": 0.5,
+       "complexity": 0.25
+      }
+     }
+    ]
+   },
+   {
+    "filmId": "Q484048",
+    "score": 0.767936,
+    "components": {
+     "taste": 0.5,
+     "mood": 0.77875,
+     "quality": 0.882979,
+     "popularity": 0.882979,
+     "novelty": 0.117021
+    },
+    "reasons": []
+   },
+   {
+    "filmId": "Q488655",
+    "score": 0.74466,
+    "components": {
+     "taste": 0.5,
+     "mood": 0.8875,
+     "quality": 0.617021,
+     "popularity": 0.617021,
+     "novelty": 0.382979
+    },
+    "reasons": [
+     {
+      "kind": "mood_match",
+      "moodId": "romantic",
+      "axes": {
+       "tone": 0.25,
+       "pace": 0,
+       "intensity": 0.25,
+       "complexity": 0.25
+      }
+     }
+    ]
+   },
+   {
+    "filmId": "Q208263",
+    "score": 0.653513,
+    "components": {
+     "taste": 0.5,
+     "mood": 0.56625,
+     "quality": 0.882979,
+     "popularity": 0.882979,
+     "novelty": 0.117021
+    },
+    "reasons": [
+     {
+      "kind": "mood_match",
+      "moodId": "romantic",
+      "axes": {
+       "tone": 0.75,
+       "pace": 0.25,
+       "intensity": 0.25,
+       "complexity": 0.25
+      }
+     }
+    ]
+   },
+   {
+    "filmId": "Q127367",
+    "score": 0.635,
+    "components": {
+     "taste": 0.5,
+     "mood": 0.465,
+     "quality": 1,
+     "popularity": 1,
+     "novelty": 0
+    },
+    "reasons": [
+     {
+      "kind": "mood_match",
+      "moodId": "romantic",
+      "axes": {
+       "tone": 0.5,
+       "pace": 0.75,
+       "intensity": 0.5,
+       "complexity": 0.5
+      }
+     }
+    ]
+   }
+  ],
+  "catalogVersion": "fixture-1",
+  "inputHash": "f72b8d2aa80f86bda1868b65a9f02c3dc24dc99313d99660d28f264c12a8f64b"
+ },
+ "romantic noTaste kids": {
+  "items": [
+   {
+    "filmId": "Q270385",
+    "score": 0.769443,
+    "components": {
+     "taste": 0.5,
+     "mood": 0.97,
+     "quality": 0.553191,
+     "popularity": 0.553191,
+     "novelty": 0.446809
+    },
+    "reasons": [
+     {
+      "kind": "mood_match",
+      "moodId": "romantic",
+      "axes": {
+       "tone": 0.25,
+       "pace": 0.25,
+       "intensity": 0.5,
+       "complexity": 0.25
+      }
+     }
+    ]
+   },
+   {
+    "filmId": "Q488655",
+    "score": 0.74466,
+    "components": {
+     "taste": 0.5,
+     "mood": 0.8875,
+     "quality": 0.617021,
+     "popularity": 0.617021,
+     "novelty": 0.382979
+    },
+    "reasons": [
+     {
+      "kind": "mood_match",
+      "moodId": "romantic",
+      "axes": {
+       "tone": 0.25,
+       "pace": 0,
+       "intensity": 0.25,
+       "complexity": 0.25
+      }
+     }
+    ]
+   },
+   {
+    "filmId": "Q39571",
+    "score": 0.634028,
+    "components": {
+     "taste": 0.5,
+     "mood": 0.62125,
+     "quality": 0.723404,
+     "popularity": 0.723404,
+     "novelty": 0.276596
+    },
+    "reasons": [
+     {
+      "kind": "mood_match",
+      "moodId": "romantic",
+      "axes": {
+       "tone": 0.25,
+       "pace": 0,
+       "intensity": 0.25,
+       "complexity": 0.5
+      }
+     }
+    ]
+   },
+   {
+    "filmId": "Q5815826",
+    "score": 0.616465,
+    "components": {
+     "taste": 0.5,
+     "mood": 0.54,
+     "quality": 0.808511,
+     "popularity": 0.808511,
+     "novelty": 0.191489
+    },
+    "reasons": [
+     {
+      "kind": "mood_match",
+      "moodId": "romantic",
+      "axes": {
+       "tone": 0,
+       "pace": 0.25,
+       "intensity": 0.5,
+       "complexity": 1
+      }
+     }
+    ]
+   },
+   {
+    "filmId": "Q174284",
+    "score": 0.606242,
+    "components": {
+     "taste": 0.5,
+     "mood": 0.42375,
+     "quality": 0.978723,
+     "popularity": 0.978723,
+     "novelty": 0.021277
+    },
+    "reasons": []
+   }
+  ],
+  "catalogVersion": "fixture-1",
+  "inputHash": "e43a34c87c87259fe5abb62da348537502aa3e95c4ffe3e11188e460bce6568d"
+ },
+ "romantic threeLoved solo": {
+  "items": [
+   {
+    "filmId": "Q270385",
+    "score": 0.723277,
+    "components": {
+     "taste": 0,
+     "mood": 0.97,
+     "quality": 0.553191,
+     "popularity": 0.553191,
+     "novelty": 0.446809
+    },
+    "reasons": [
+     {
+      "kind": "mood_match",
+      "moodId": "romantic",
+      "axes": {
+       "tone": 0.25,
+       "pace": 0.25,
+       "intensity": 0.5,
+       "complexity": 0.25
+      }
+     }
+    ]
+   },
+   {
+    "filmId": "Q484048",
+    "score": 0.722313,
+    "components": {
+     "taste": 0.007548,
+     "mood": 0.77875,
+     "quality": 0.882979,
+     "popularity": 0.882979,
+     "novelty": 0.117021
+    },
+    "reasons": []
+   },
+   {
+    "filmId": "Q488655",
+    "score": 0.699981,
+    "components": {
+     "taste": 0,
+     "mood": 0.8875,
+     "quality": 0.617021,
+     "popularity": 0.617021,
+     "novelty": 0.382979
+    },
+    "reasons": [
+     {
+      "kind": "mood_match",
+      "moodId": "romantic",
+      "axes": {
+       "tone": 0.25,
+       "pace": 0,
+       "intensity": 0.25,
+       "complexity": 0.25
+      }
+     }
+    ]
+   },
+   {
+    "filmId": "Q208263",
+    "score": 0.618271,
+    "components": {
+     "taste": 0.066153,
+     "mood": 0.56625,
+     "quality": 0.882979,
+     "popularity": 0.882979,
+     "novelty": 0.117021
+    },
+    "reasons": [
+     {
+      "kind": "mood_match",
+      "moodId": "romantic",
+      "axes": {
+       "tone": 0.75,
+       "pace": 0.25,
+       "intensity": 0.25,
+       "complexity": 0.25
+      }
+     }
+    ]
+   },
+   {
+    "filmId": "Q5815826",
+    "score": 0.597425,
+    "components": {
+     "taste": 0.299131,
+     "mood": 0.54,
+     "quality": 0.808511,
+     "popularity": 0.808511,
+     "novelty": 0.191489
+    },
+    "reasons": [
+     {
+      "kind": "similar_to_liked",
+      "filmIds": [
+       "Q27590871"
+      ]
+     },
+     {
+      "kind": "mood_match",
+      "moodId": "romantic",
+      "axes": {
+       "tone": 0,
+       "pace": 0.25,
+       "intensity": 0.5,
+       "complexity": 1
+      }
+     }
+    ]
+   }
+  ],
+  "catalogVersion": "fixture-1",
+  "inputHash": "d786354927a14d85b6fa5b0a896a73c4b5c8374df67ab7200ee6d526dbacce99"
+ },
+ "romantic threeLoved kids": {
+  "items": [
+   {
+    "filmId": "Q270385",
+    "score": 0.723277,
+    "components": {
+     "taste": 0,
+     "mood": 0.97,
+     "quality": 0.553191,
+     "popularity": 0.553191,
+     "novelty": 0.446809
+    },
+    "reasons": [
+     {
+      "kind": "mood_match",
+      "moodId": "romantic",
+      "axes": {
+       "tone": 0.25,
+       "pace": 0.25,
+       "intensity": 0.5,
+       "complexity": 0.25
+      }
+     }
+    ]
+   },
+   {
+    "filmId": "Q488655",
+    "score": 0.699981,
+    "components": {
+     "taste": 0,
+     "mood": 0.8875,
+     "quality": 0.617021,
+     "popularity": 0.617021,
+     "novelty": 0.382979
+    },
+    "reasons": [
+     {
+      "kind": "mood_match",
+      "moodId": "romantic",
+      "axes": {
+       "tone": 0.25,
+       "pace": 0,
+       "intensity": 0.25,
+       "complexity": 0.25
+      }
+     }
+    ]
+   },
+   {
+    "filmId": "Q5815826",
+    "score": 0.597425,
+    "components": {
+     "taste": 0.299131,
+     "mood": 0.54,
+     "quality": 0.808511,
+     "popularity": 0.808511,
+     "novelty": 0.191489
+    },
+    "reasons": [
+     {
+      "kind": "similar_to_liked",
+      "filmIds": [
+       "Q27590871"
+      ]
+     },
+     {
+      "kind": "mood_match",
+      "moodId": "romantic",
+      "axes": {
+       "tone": 0,
+       "pace": 0.25,
+       "intensity": 0.5,
+       "complexity": 1
+      }
+     }
+    ]
+   },
+   {
+    "filmId": "Q174284",
+    "score": 0.57378,
+    "components": {
+     "taste": 0.065206,
+     "mood": 0.42375,
+     "quality": 0.978723,
+     "popularity": 0.978723,
+     "novelty": 0.021277
+    },
+    "reasons": []
+   },
+   {
+    "filmId": "Q39571",
+    "score": 0.595986,
+    "components": {
+     "taste": 0,
+     "mood": 0.62125,
+     "quality": 0.723404,
+     "popularity": 0.723404,
+     "novelty": 0.276596
+    },
+    "reasons": [
+     {
+      "kind": "mood_match",
+      "moodId": "romantic",
+      "axes": {
+       "tone": 0.25,
+       "pace": 0,
+       "intensity": 0.25,
+       "complexity": 0.5
+      }
+     }
+    ]
+   }
+  ],
+  "catalogVersion": "fixture-1",
+  "inputHash": "9c9e18964fefb451096d661ddef10a7b9918c85e15e0e3235b6be91555161db7"
+ },
+ "adrenaline noTaste solo": {
+  "items": [
+   {
+    "filmId": "Q174284",
+    "score": 0.872107,
+    "components": {
+     "taste": 0.5,
+     "mood": 0.9175,
+     "quality": 0.978723,
+     "popularity": 0.978723,
+     "novelty": 0.021277
+    },
+    "reasons": [
+     {
+      "kind": "mood_match",
+      "moodId": "adrenaline",
+      "axes": {
+       "tone": 0.25,
+       "pace": 1,
+       "intensity": 0.75,
+       "complexity": 0.5
+      }
+     }
+    ]
+   },
+   {
+    "filmId": "Q105598",
+    "score": 0.831205,
+    "components": {
+     "taste": 0.5,
+     "mood": 0.89625,
+     "quality": 0.882979,
+     "popularity": 0.882979,
+     "novelty": 0.117021
+    },
+    "reasons": [
+     {
+      "kind": "mood_match",
+      "moodId": "adrenaline",
+      "axes": {
+       "tone": 0.75,
+       "pace": 1,
+       "intensity": 0.75,
+       "complexity": 0.75
+      }
+     }
+    ]
+   },
+   {
+    "filmId": "Q183081",
+    "score": 0.806422,
+    "components": {
+     "taste": 0.5,
+     "mood": 0.81375,
+     "quality": 0.946809,
+     "popularity": 0.946809,
+     "novelty": 0.053191
+    },
+    "reasons": []
+   },
+   {
+    "filmId": "Q47221",
+    "score": 0.819884,
+    "components": {
+     "taste": 0.5,
+     "mood": 0.83875,
+     "quality": 0.946809,
+     "popularity": 0.946809,
+     "novelty": 0.053191
+    },
+    "reasons": []
+   },
+   {
+    "filmId": "Q127367",
+    "score": 0.834904,
+    "components": {
+     "taste": 0.5,
+     "mood": 0.83625,
+     "quality": 1,
+     "popularity": 1,
+     "novelty": 0
+    },
+    "reasons": [
+     {
+      "kind": "mood_match",
+      "moodId": "adrenaline",
+      "axes": {
+       "tone": 0.5,
+       "pace": 0.75,
+       "intensity": 0.5,
+       "complexity": 0.5
+      }
+     }
+    ]
+   }
+  ],
+  "catalogVersion": "fixture-1",
+  "inputHash": "049031293d354df4f4d5479c05b5000b3beabd8c7677ac8c31aa25fbe04bcf24"
+ },
+ "adrenaline noTaste kids": {
+  "items": [
+   {
+    "filmId": "Q174284",
+    "score": 0.872107,
+    "components": {
+     "taste": 0.5,
+     "mood": 0.9175,
+     "quality": 0.978723,
+     "popularity": 0.978723,
+     "novelty": 0.021277
+    },
+    "reasons": [
+     {
+      "kind": "mood_match",
+      "moodId": "adrenaline",
+      "axes": {
+       "tone": 0.25,
+       "pace": 1,
+       "intensity": 0.75,
+       "complexity": 0.5
+      }
+     }
+    ]
+   },
+   {
+    "filmId": "Q34414",
+    "score": 0.625157,
+    "components": {
+     "taste": 0.5,
+     "mood": 0.64125,
+     "quality": 0.659574,
+     "popularity": 0.659574,
+     "novelty": 0.340426
+    },
+    "reasons": []
+   },
+   {
+    "filmId": "Q228186",
+    "score": 0.677744,
+    "components": {
+     "taste": 0.5,
+     "mood": 0.61125,
+     "quality": 0.882979,
+     "popularity": 0.882979,
+     "novelty": 0.117021
+    },
+    "reasons": [
+     {
+      "kind": "mood_match",
+      "moodId": "adrenaline",
+      "axes": {
+       "tone": 0.25,
+       "pace": 1,
+       "intensity": 0.75,
+       "complexity": 0.75
+      }
+     }
+    ]
+   },
+   {
+    "filmId": "Q5815826",
+    "score": 0.459638,
+    "components": {
+     "taste": 0.5,
+     "mood": 0.24875,
+     "quality": 0.808511,
+     "popularity": 0.808511,
+     "novelty": 0.191489
+    },
+    "reasons": []
+   },
+   {
+    "filmId": "Q488655",
+    "score": 0.442449,
+    "components": {
+     "taste": 0.5,
+     "mood": 0.32625,
+     "quality": 0.617021,
+     "popularity": 0.617021,
+     "novelty": 0.382979
+    },
+    "reasons": []
+   }
+  ],
+  "catalogVersion": "fixture-1",
+  "inputHash": "6f241d5e634b3ae41dc90b29f211df956966221e830a3939a048d5ab1cd2bff4"
+ },
+ "adrenaline threeLoved solo": {
+  "items": [
+   {
+    "filmId": "Q174284",
+    "score": 0.823693,
+    "components": {
+     "taste": 0.065206,
+     "mood": 0.9175,
+     "quality": 0.978723,
+     "popularity": 0.978723,
+     "novelty": 0.021277
+    },
+    "reasons": [
+     {
+      "kind": "mood_match",
+      "moodId": "adrenaline",
+      "axes": {
+       "tone": 0.25,
+       "pace": 1,
+       "intensity": 0.75,
+       "complexity": 0.5
+      }
+     }
+    ]
+   },
+   {
+    "filmId": "Q47221",
+    "score": 0.774885,
+    "components": {
+     "taste": 0.069912,
+     "mood": 0.83875,
+     "quality": 0.946809,
+     "popularity": 0.946809,
+     "novelty": 0.053191
+    },
+    "reasons": []
+   },
+   {
+    "filmId": "Q183081",
+    "score": 0.761343,
+    "components": {
+     "taste": 0.055107,
+     "mood": 0.81375,
+     "quality": 0.946809,
+     "popularity": 0.946809,
+     "novelty": 0.053191
+    },
+    "reasons": []
+   },
+   {
+    "filmId": "Q105598",
+    "score": 0.782333,
+    "components": {
+     "taste": 0.016675,
+     "mood": 0.89625,
+     "quality": 0.882979,
+     "popularity": 0.882979,
+     "novelty": 0.117021
+    },
+    "reasons": [
+     {
+      "kind": "mood_match",
+      "moodId": "adrenaline",
+      "axes": {
+       "tone": 0.75,
+       "pace": 1,
+       "intensity": 0.75,
+       "complexity": 0.75
+      }
+     }
+    ]
+   },
+   {
+    "filmId": "Q60834962",
+    "score": 0.570429,
+    "components": {
+     "taste": 0.473244,
+     "mood": 0.5025,
+     "quality": 0.744681,
+     "popularity": 0.744681,
+     "novelty": 0.255319
+    },
+    "reasons": [
+     {
+      "kind": "similar_to_liked",
+      "filmIds": [
+       "Q20382729"
+      ]
+     }
+    ]
+   }
+  ],
+  "catalogVersion": "fixture-1",
+  "inputHash": "71218354639b532edd39886fb216d2fe486e97b36e1a479e37bb99f7cbafca20"
+ },
+ "adrenaline threeLoved kids": {
+  "items": [
+   {
+    "filmId": "Q174284",
+    "score": 0.823693,
+    "components": {
+     "taste": 0.065206,
+     "mood": 0.9175,
+     "quality": 0.978723,
+     "popularity": 0.978723,
+     "novelty": 0.021277
+    },
+    "reasons": [
+     {
+      "kind": "mood_match",
+      "moodId": "adrenaline",
+      "axes": {
+       "tone": 0.25,
+       "pace": 1,
+       "intensity": 0.75,
+       "complexity": 0.5
+      }
+     }
+    ]
+   },
+   {
+    "filmId": "Q34414",
+    "score": 0.588642,
+    "components": {
+     "taste": 0.016575,
+     "mood": 0.64125,
+     "quality": 0.659574,
+     "popularity": 0.659574,
+     "novelty": 0.340426
+    },
+    "reasons": []
+   },
+   {
+    "filmId": "Q228186",
+    "score": 0.637079,
+    "components": {
+     "taste": 0,
+     "mood": 0.61125,
+     "quality": 0.882979,
+     "popularity": 0.882979,
+     "novelty": 0.117021
+    },
+    "reasons": [
+     {
+      "kind": "mood_match",
+      "moodId": "adrenaline",
+      "axes": {
+       "tone": 0.25,
+       "pace": 1,
+       "intensity": 0.75,
+       "complexity": 0.75
+      }
+     }
+    ]
+   },
+   {
+    "filmId": "Q5815826",
+    "score": 0.450008,
+    "components": {
+     "taste": 0.299131,
+     "mood": 0.24875,
+     "quality": 0.808511,
+     "popularity": 0.808511,
+     "novelty": 0.191489
+    },
+    "reasons": [
+     {
+      "kind": "similar_to_liked",
+      "filmIds": [
+       "Q27590871"
+      ]
+     }
+    ]
+   },
+   {
+    "filmId": "Q488655",
+    "score": 0.415902,
+    "components": {
+     "taste": 0,
+     "mood": 0.32625,
+     "quality": 0.617021,
+     "popularity": 0.617021,
+     "novelty": 0.382979
+    },
+    "reasons": []
+   }
+  ],
+  "catalogVersion": "fixture-1",
+  "inputHash": "2fe05bad1d52ec282f9118cba3095817b846bb16211f0821cd67d334b3ab976b"
+ },
+ "tense noTaste solo": {
+  "items": [
+   {
+    "filmId": "Q47221",
+    "score": 0.84546,
+    "components": {
+     "taste": 0.5,
+     "mood": 0.88625,
+     "quality": 0.946809,
+     "popularity": 0.946809,
+     "novelty": 0.053191
+    },
+    "reasons": [
+     {
+      "kind": "mood_match",
+      "moodId": "tense",
+      "axes": {
+       "tone": 1,
+       "pace": 0.75,
+       "intensity": 0.5,
+       "complexity": 0.5
+      }
+     }
+    ]
+   },
+   {
+    "filmId": "Q183081",
+    "score": 0.79296,
+    "components": {
+     "taste": 0.5,
+     "mood": 0.78875,
+     "quality": 0.946809,
+     "popularity": 0.946809,
+     "novelty": 0.053191
+    },
+    "reasons": []
+   },
+   {
+    "filmId": "Q105598",
+    "score": 0.817744,
+    "components": {
+     "taste": 0.5,
+     "mood": 0.87125,
+     "quality": 0.882979,
+     "popularity": 0.882979,
+     "novelty": 0.117021
+    },
+    "reasons": [
+     {
+      "kind": "mood_match",
+      "moodId": "tense",
+      "axes": {
+       "tone": 0.75,
+       "pace": 1,
+       "intensity": 0.75,
+       "complexity": 0.75
+      }
+     }
+    ]
+   },
+   {
+    "filmId": "Q190525",
+    "score": 0.797891,
+    "components": {
+     "taste": 0.5,
+     "mood": 0.90125,
+     "quality": 0.765957,
+     "popularity": 0.765957,
+     "novelty": 0.234043
+    },
+    "reasons": [
+     {
+      "kind": "mood_match",
+      "moodId": "tense",
+      "axes": {
+       "tone": 1,
+       "pace": 0.5,
+       "intensity": 0.75,
+       "complexity": 1
+      }
+     }
+    ]
+   },
+   {
+    "filmId": "Q208263",
+    "score": 0.771301,
+    "components": {
+     "taste": 0.5,
+     "mood": 0.785,
+     "quality": 0.882979,
+     "popularity": 0.882979,
+     "novelty": 0.117021
+    },
+    "reasons": [
+     {
+      "kind": "mood_match",
+      "moodId": "tense",
+      "axes": {
+       "tone": 0.75,
+       "pace": 0.25,
+       "intensity": 0.25,
+       "complexity": 0.25
+      }
+     }
+    ]
+   }
+  ],
+  "catalogVersion": "fixture-1",
+  "inputHash": "5a687e8cc69c4676dc4a85f4ce6b254bf97b71fc976f824d568d6f5852490741"
+ },
+ "tense noTaste kids": {
+  "items": [
+   {
+    "filmId": "Q34414",
+    "score": 0.751696,
+    "components": {
+     "taste": 0.5,
+     "mood": 0.87625,
+     "quality": 0.659574,
+     "popularity": 0.659574,
+     "novelty": 0.340426
+    },
+    "reasons": [
+     {
+      "kind": "mood_match",
+      "moodId": "tense",
+      "axes": {
+       "tone": 0.75,
+       "pace": 0.5,
+       "intensity": 0.25,
+       "complexity": 0.75
+      }
+     }
+    ]
+   },
+   {
+    "filmId": "Q174284",
+    "score": 0.63653,
+    "components": {
+     "taste": 0.5,
+     "mood": 0.48,
+     "quality": 0.978723,
+     "popularity": 0.978723,
+     "novelty": 0.021277
+    },
+    "reasons": [
+     {
+      "kind": "mood_match",
+      "moodId": "tense",
+      "axes": {
+       "tone": 0.25,
+       "pace": 1,
+       "intensity": 0.75,
+       "complexity": 0.5
+      }
+     }
+    ]
+   },
+   {
+    "filmId": "Q5815826",
+    "score": 0.520215,
+    "components": {
+     "taste": 0.5,
+     "mood": 0.36125,
+     "quality": 0.808511,
+     "popularity": 0.808511,
+     "novelty": 0.191489
+    },
+    "reasons": []
+   },
+   {
+    "filmId": "Q228186",
+    "score": 0.582167,
+    "components": {
+     "taste": 0.5,
+     "mood": 0.43375,
+     "quality": 0.882979,
+     "popularity": 0.882979,
+     "novelty": 0.117021
+    },
+    "reasons": []
+   },
+   {
+    "filmId": "Q39571",
+    "score": 0.47047,
+    "components": {
+     "taste": 0.5,
+     "mood": 0.3175,
+     "quality": 0.723404,
+     "popularity": 0.723404,
+     "novelty": 0.276596
+    },
+    "reasons": []
+   }
+  ],
+  "catalogVersion": "fixture-1",
+  "inputHash": "f6ed806da3c7cfae9a664e1b22b93bf5558cb1f991530f676c719082f9d05acc"
+ },
+ "tense threeLoved solo": {
+  "items": [
+   {
+    "filmId": "Q47221",
+    "score": 0.798928,
+    "components": {
+     "taste": 0.069912,
+     "mood": 0.88625,
+     "quality": 0.946809,
+     "popularity": 0.946809,
+     "novelty": 0.053191
+    },
+    "reasons": [
+     {
+      "kind": "mood_match",
+      "moodId": "tense",
+      "axes": {
+       "tone": 1,
+       "pace": 0.75,
+       "intensity": 0.5,
+       "complexity": 0.5
+      }
+     }
+    ]
+   },
+   {
+    "filmId": "Q183081",
+    "score": 0.748689,
+    "components": {
+     "taste": 0.055107,
+     "mood": 0.78875,
+     "quality": 0.946809,
+     "popularity": 0.946809,
+     "novelty": 0.053191
+    },
+    "reasons": []
+   },
+   {
+    "filmId": "Q105598",
+    "score": 0.769679,
+    "components": {
+     "taste": 0.016675,
+     "mood": 0.87125,
+     "quality": 0.882979,
+     "popularity": 0.882979,
+     "novelty": 0.117021
+    },
+    "reasons": [
+     {
+      "kind": "mood_match",
+      "moodId": "tense",
+      "axes": {
+       "tone": 0.75,
+       "pace": 1,
+       "intensity": 0.75,
+       "complexity": 0.75
+      }
+     }
+    ]
+   },
+   {
+    "filmId": "Q208263",
+    "score": 0.728992,
+    "components": {
+     "taste": 0.066153,
+     "mood": 0.785,
+     "quality": 0.882979,
+     "popularity": 0.882979,
+     "novelty": 0.117021
+    },
+    "reasons": [
+     {
+      "kind": "mood_match",
+      "moodId": "tense",
+      "axes": {
+       "tone": 0.75,
+       "pace": 0.25,
+       "intensity": 0.25,
+       "complexity": 0.25
+      }
+     }
+    ]
+   },
+   {
+    "filmId": "Q3404003",
+    "score": 0.650776,
+    "components": {
+     "taste": 0.662776,
+     "mood": 0.90625,
+     "quality": 0.276596,
+     "popularity": 0.276596,
+     "novelty": 0.723404
+    },
+    "reasons": [
+     {
+      "kind": "similar_to_liked",
+      "filmIds": [
+       "Q190525"
+      ]
+     },
+     {
+      "kind": "mood_match",
+      "moodId": "tense",
+      "axes": {
+       "tone": 1,
+       "pace": 0.5,
+       "intensity": 0.75,
+       "complexity": 1
+      }
+     }
+    ]
+   }
+  ],
+  "catalogVersion": "fixture-1",
+  "inputHash": "9ae27d1231974a53be38d4375ee465c429aacbfa2e7597214024e433f4462e3b"
+ },
+ "tense threeLoved kids": {
+  "items": [
+   {
+    "filmId": "Q34414",
+    "score": 0.707589,
+    "components": {
+     "taste": 0.016575,
+     "mood": 0.87625,
+     "quality": 0.659574,
+     "popularity": 0.659574,
+     "novelty": 0.340426
+    },
+    "reasons": [
+     {
+      "kind": "mood_match",
+      "moodId": "tense",
+      "axes": {
+       "tone": 0.75,
+       "pace": 0.5,
+       "intensity": 0.25,
+       "complexity": 0.75
+      }
+     }
+    ]
+   },
+   {
+    "filmId": "Q174284",
+    "score": 0.602251,
+    "components": {
+     "taste": 0.065206,
+     "mood": 0.48,
+     "quality": 0.978723,
+     "popularity": 0.978723,
+     "novelty": 0.021277
+    },
+    "reasons": [
+     {
+      "kind": "mood_match",
+      "moodId": "tense",
+      "axes": {
+       "tone": 0.25,
+       "pace": 1,
+       "intensity": 0.75,
+       "complexity": 0.5
+      }
+     }
+    ]
+   },
+   {
+    "filmId": "Q5815826",
+    "score": 0.50695,
+    "components": {
+     "taste": 0.299131,
+     "mood": 0.36125,
+     "quality": 0.808511,
+     "popularity": 0.808511,
+     "novelty": 0.191489
+    },
+    "reasons": [
+     {
+      "kind": "similar_to_liked",
+      "filmIds": [
+       "Q27590871"
+      ]
+     }
+    ]
+   },
+   {
+    "filmId": "Q228186",
+    "score": 0.547237,
+    "components": {
+     "taste": 0,
+     "mood": 0.43375,
+     "quality": 0.882979,
+     "popularity": 0.882979,
+     "novelty": 0.117021
+    },
+    "reasons": []
+   },
+   {
+    "filmId": "Q39571",
+    "score": 0.442242,
+    "components": {
+     "taste": 0,
+     "mood": 0.3175,
+     "quality": 0.723404,
+     "popularity": 0.723404,
+     "novelty": 0.276596
+    },
+    "reasons": []
+   }
+  ],
+  "catalogVersion": "fixture-1",
+  "inputHash": "da11eab8b7ed30c7156d9fe46076713fbe2dca9b46c676574cb8a7c135b4ad2f"
+ },
+ "scary noTaste solo": {
+  "items": [
+   {
+    "filmId": "Q186341",
+    "score": 0.744838,
+    "components": {
+     "taste": 0.5,
+     "mood": 0.76625,
+     "quality": 0.829787,
+     "popularity": 0.829787,
+     "novelty": 0.170213
+    },
+    "reasons": []
+   },
+   {
+    "filmId": "Q5540479",
+    "score": 0.732304,
+    "components": {
+     "taste": 0.5,
+     "mood": 0.9375,
+     "quality": 0.489362,
+     "popularity": 0.489362,
+     "novelty": 0.510638
+    },
+    "reasons": [
+     {
+      "kind": "mood_match",
+      "moodId": "scary",
+      "axes": {
+       "tone": 1,
+       "pace": 0.25,
+       "intensity": 1,
+       "complexity": 0.5
+      }
+     }
+    ]
+   },
+   {
+    "filmId": "Q47221",
+    "score": 0.650941,
+    "components": {
+     "taste": 0.5,
+     "mood": 0.525,
+     "quality": 0.946809,
+     "popularity": 0.946809,
+     "novelty": 0.053191
+    },
+    "reasons": [
+     {
+      "kind": "mood_match",
+      "moodId": "scary",
+      "axes": {
+       "tone": 1,
+       "pace": 0.75,
+       "intensity": 0.5,
+       "complexity": 0.5
+      }
+     }
+    ]
+   },
+   {
+    "filmId": "Q127367",
+    "score": 0.609423,
+    "components": {
+     "taste": 0.5,
+     "mood": 0.4175,
+     "quality": 1,
+     "popularity": 1,
+     "novelty": 0
+    },
+    "reasons": []
+   },
+   {
+    "filmId": "Q208263",
+    "score": 0.619859,
+    "components": {
+     "taste": 0.5,
+     "mood": 0.50375,
+     "quality": 0.882979,
+     "popularity": 0.882979,
+     "novelty": 0.117021
+    },
+    "reasons": []
+   }
+  ],
+  "catalogVersion": "fixture-1",
+  "inputHash": "4887c90cfa3d34573642cd03e6f4c23794dcae0099f2135b9d8a568fd58111e6"
+ },
+ "scary noTaste kids": {
+  "items": [
+   {
+    "filmId": "Q174284",
+    "score": 0.564511,
+    "components": {
+     "taste": 0.5,
+     "mood": 0.34625,
+     "quality": 0.978723,
+     "popularity": 0.978723,
+     "novelty": 0.021277
+    },
+    "reasons": []
+   },
+   {
+    "filmId": "Q34414",
+    "score": 0.550446,
+    "components": {
+     "taste": 0.5,
+     "mood": 0.5025,
+     "quality": 0.659574,
+     "popularity": 0.659574,
+     "novelty": 0.340426
+    },
+    "reasons": []
+   },
+   {
+    "filmId": "Q196602",
+    "score": 0.501134,
+    "components": {
+     "taste": 0.5,
+     "mood": 0.5325,
+     "quality": 0.446809,
+     "popularity": 0.446809,
+     "novelty": 0.553191
+    },
+    "reasons": []
+   },
+   {
+    "filmId": "Q5815826",
+    "score": 0.504734,
+    "components": {
+     "taste": 0.5,
+     "mood": 0.3325,
+     "quality": 0.808511,
+     "popularity": 0.808511,
+     "novelty": 0.191489
+    },
+    "reasons": []
+   },
+   {
+    "filmId": "Q270385",
+    "score": 0.45579,
+    "components": {
+     "taste": 0.5,
+     "mood": 0.3875,
+     "quality": 0.553191,
+     "popularity": 0.553191,
+     "novelty": 0.446809
+    },
+    "reasons": []
+   }
+  ],
+  "catalogVersion": "fixture-1",
+  "inputHash": "cf088b2d3b13e0e678903c1664a05dcf611429ae1703e4c53826f4a624b6afb4"
+ },
+ "scary threeLoved solo": {
+  "items": [
+   {
+    "filmId": "Q186341",
+    "score": 0.711512,
+    "components": {
+     "taste": 0.189395,
+     "mood": 0.76625,
+     "quality": 0.829787,
+     "popularity": 0.829787,
+     "novelty": 0.170213
+    },
+    "reasons": []
+   },
+   {
+    "filmId": "Q5540479",
+    "score": 0.688365,
+    "components": {
+     "taste": 0,
+     "mood": 0.9375,
+     "quality": 0.489362,
+     "popularity": 0.489362,
+     "novelty": 0.510638
+    },
+    "reasons": [
+     {
+      "kind": "mood_match",
+      "moodId": "scary",
+      "axes": {
+       "tone": 1,
+       "pace": 0.25,
+       "intensity": 1,
+       "complexity": 0.5
+      }
+     }
+    ]
+   },
+   {
+    "filmId": "Q47221",
+    "score": 0.616079,
+    "components": {
+     "taste": 0.069912,
+     "mood": 0.525,
+     "quality": 0.946809,
+     "popularity": 0.946809,
+     "novelty": 0.053191
+    },
+    "reasons": [
+     {
+      "kind": "mood_match",
+      "moodId": "scary",
+      "axes": {
+       "tone": 1,
+       "pace": 0.75,
+       "intensity": 0.5,
+       "complexity": 0.5
+      }
+     }
+    ]
+   },
+   {
+    "filmId": "Q127367",
+    "score": 0.572858,
+    "components": {
+     "taste": 0,
+     "mood": 0.4175,
+     "quality": 1,
+     "popularity": 1,
+     "novelty": 0
+    },
+    "reasons": []
+   },
+   {
+    "filmId": "Q60834962",
+    "score": 0.510324,
+    "components": {
+     "taste": 0.473244,
+     "mood": 0.38375,
+     "quality": 0.744681,
+     "popularity": 0.744681,
+     "novelty": 0.255319
+    },
+    "reasons": [
+     {
+      "kind": "similar_to_liked",
+      "filmIds": [
+       "Q20382729"
+      ]
+     }
+    ]
+   }
+  ],
+  "catalogVersion": "fixture-1",
+  "inputHash": "4de48dbe8955ac8056cf8ed6cace40f7c99d76dd7db466b3860f0f38d168b0ec"
+ },
+ "scary threeLoved kids": {
+  "items": [
+   {
+    "filmId": "Q174284",
+    "score": 0.534553,
+    "components": {
+     "taste": 0.065206,
+     "mood": 0.34625,
+     "quality": 0.978723,
+     "popularity": 0.978723,
+     "novelty": 0.021277
+    },
+    "reasons": []
+   },
+   {
+    "filmId": "Q34414",
+    "score": 0.518414,
+    "components": {
+     "taste": 0.016575,
+     "mood": 0.5025,
+     "quality": 0.659574,
+     "popularity": 0.659574,
+     "novelty": 0.340426
+    },
+    "reasons": []
+   },
+   {
+    "filmId": "Q5815826",
+    "score": 0.492398,
+    "components": {
+     "taste": 0.299131,
+     "mood": 0.3325,
+     "quality": 0.808511,
+     "popularity": 0.808511,
+     "novelty": 0.191489
+    },
+    "reasons": [
+     {
+      "kind": "similar_to_liked",
+      "filmIds": [
+       "Q27590871"
+      ]
+     }
+    ]
+   },
+   {
+    "filmId": "Q39571",
+    "score": 0.480836,
+    "components": {
+     "taste": 0,
+     "mood": 0.39375,
+     "quality": 0.723404,
+     "popularity": 0.723404,
+     "novelty": 0.276596
+    },
+    "reasons": []
+   },
+   {
+    "filmId": "Q270385",
+    "score": 0.428442,
+    "components": {
+     "taste": 0,
+     "mood": 0.3875,
+     "quality": 0.553191,
+     "popularity": 0.553191,
+     "novelty": 0.446809
+    },
+    "reasons": []
+   }
+  ],
+  "catalogVersion": "fixture-1",
+  "inputHash": "bf3582b0fedfdc432ff9cb2cb43a2ea773e3f91de5872f2d9c0c992743a82d1f"
+ },
+ "mind_bending noTaste solo": {
+  "items": [
+   {
+    "filmId": "Q60834962",
+    "score": 0.800094,
+    "components": {
+     "taste": 0.5,
+     "mood": 0.9175,
+     "quality": 0.744681,
+     "popularity": 0.744681,
+     "novelty": 0.255319
+    },
+    "reasons": [
+     {
+      "kind": "mood_match",
+      "moodId": "mind_bending",
+      "axes": {
+       "tone": 0.25,
+       "pace": 0.75,
+       "intensity": 0.5,
+       "complexity": 1
+      }
+     }
+    ]
+   },
+   {
+    "filmId": "Q190525",
+    "score": 0.787121,
+    "components": {
+     "taste": 0.5,
+     "mood": 0.88125,
+     "quality": 0.765957,
+     "popularity": 0.765957,
+     "novelty": 0.234043
+    },
+    "reasons": [
+     {
+      "kind": "mood_match",
+      "moodId": "mind_bending",
+      "axes": {
+       "tone": 1,
+       "pace": 0.5,
+       "intensity": 0.75,
+       "complexity": 1
+      }
+     }
+    ]
+   },
+   {
+    "filmId": "Q20382729",
+    "score": 0.788531,
+    "components": {
+     "taste": 0.5,
+     "mood": 0.9325,
+     "quality": 0.680851,
+     "popularity": 0.680851,
+     "novelty": 0.319149
+    },
+    "reasons": [
+     {
+      "kind": "mood_match",
+      "moodId": "mind_bending",
+      "axes": {
+       "tone": 0.5,
+       "pace": 0.5,
+       "intensity": 1,
+       "complexity": 1
+      }
+     }
+    ]
+   },
+   {
+    "filmId": "Q34414",
+    "score": 0.743619,
+    "components": {
+     "taste": 0.5,
+     "mood": 0.86125,
+     "quality": 0.659574,
+     "popularity": 0.659574,
+     "novelty": 0.340426
+    },
+    "reasons": [
+     {
+      "kind": "mood_match",
+      "moodId": "mind_bending",
+      "axes": {
+       "tone": 0.75,
+       "pace": 0.5,
+       "intensity": 0.25,
+       "complexity": 0.75
+      }
+     }
+    ]
+   },
+   {
+    "filmId": "Q190908",
+    "score": 0.738476,
+    "components": {
+     "taste": 0.5,
+     "mood": 0.77875,
+     "quality": 0.787234,
+     "popularity": 0.787234,
+     "novelty": 0.212766
+    },
+    "reasons": []
+   }
+  ],
+  "catalogVersion": "fixture-1",
+  "inputHash": "324b0d8cd5dea1a7633d8f591245b5e760871fdb92b476852e51fc00ff62a94a"
+ },
+ "mind_bending noTaste kids": {
+  "items": [
+   {
+    "filmId": "Q34414",
+    "score": 0.743619,
+    "components": {
+     "taste": 0.5,
+     "mood": 0.86125,
+     "quality": 0.659574,
+     "popularity": 0.659574,
+     "novelty": 0.340426
+    },
+    "reasons": [
+     {
+      "kind": "mood_match",
+      "moodId": "mind_bending",
+      "axes": {
+       "tone": 0.75,
+       "pace": 0.5,
+       "intensity": 0.25,
+       "complexity": 0.75
+      }
+     }
+    ]
+   },
+   {
+    "filmId": "Q5815826",
+    "score": 0.652138,
+    "components": {
+     "taste": 0.5,
+     "mood": 0.60625,
+     "quality": 0.808511,
+     "popularity": 0.808511,
+     "novelty": 0.191489
+    },
+    "reasons": [
+     {
+      "kind": "mood_match",
+      "moodId": "mind_bending",
+      "axes": {
+       "tone": 0,
+       "pace": 0.25,
+       "intensity": 0.5,
+       "complexity": 1
+      }
+     }
+    ]
+   },
+   {
+    "filmId": "Q174284",
+    "score": 0.602876,
+    "components": {
+     "taste": 0.5,
+     "mood": 0.4175,
+     "quality": 0.978723,
+     "popularity": 0.978723,
+     "novelty": 0.021277
+    },
+    "reasons": []
+   },
+   {
+    "filmId": "Q228186",
+    "score": 0.571397,
+    "components": {
+     "taste": 0.5,
+     "mood": 0.41375,
+     "quality": 0.882979,
+     "popularity": 0.882979,
+     "novelty": 0.117021
+    },
+    "reasons": []
+   },
+   {
+    "filmId": "Q39571",
+    "score": 0.492009,
+    "components": {
+     "taste": 0.5,
+     "mood": 0.3575,
+     "quality": 0.723404,
+     "popularity": 0.723404,
+     "novelty": 0.276596
+    },
+    "reasons": []
+   }
+  ],
+  "catalogVersion": "fixture-1",
+  "inputHash": "7914b793b7216ce73013153e7f7677b833a7f47268cb28fc10763052b891d7db"
+ },
+ "mind_bending threeLoved solo": {
+  "items": [
+   {
+    "filmId": "Q60834962",
+    "score": 0.780483,
+    "components": {
+     "taste": 0.473244,
+     "mood": 0.9175,
+     "quality": 0.744681,
+     "popularity": 0.744681,
+     "novelty": 0.255319
+    },
+    "reasons": [
+     {
+      "kind": "similar_to_liked",
+      "filmIds": [
+       "Q20382729"
+      ]
+     },
+     {
+      "kind": "mood_match",
+      "moodId": "mind_bending",
+      "axes": {
+       "tone": 0.25,
+       "pace": 0.75,
+       "intensity": 0.5,
+       "complexity": 1
+      }
+     }
+    ]
+   },
+   {
+    "filmId": "Q34414",
+    "score": 0.699996,
+    "components": {
+     "taste": 0.016575,
+     "mood": 0.86125,
+     "quality": 0.659574,
+     "popularity": 0.659574,
+     "novelty": 0.340426
+    },
+    "reasons": [
+     {
+      "kind": "mood_match",
+      "moodId": "mind_bending",
+      "axes": {
+       "tone": 0.75,
+       "pace": 0.5,
+       "intensity": 0.25,
+       "complexity": 0.75
+      }
+     }
+    ]
+   },
+   {
+    "filmId": "Q190908",
+    "score": 0.705535,
+    "components": {
+     "taste": 0.189467,
+     "mood": 0.77875,
+     "quality": 0.787234,
+     "popularity": 0.787234,
+     "novelty": 0.212766
+    },
+    "reasons": []
+   },
+   {
+    "filmId": "Q25136235",
+    "score": 0.662113,
+    "components": {
+     "taste": 0.342777,
+     "mood": 0.845,
+     "quality": 0.489362,
+     "popularity": 0.489362,
+     "novelty": 0.510638
+    },
+    "reasons": [
+     {
+      "kind": "mood_match",
+      "moodId": "mind_bending",
+      "axes": {
+       "tone": 1,
+       "pace": 0.75,
+       "intensity": 0.5,
+       "complexity": 0.75
+      }
+     }
+    ]
+   },
+   {
+    "filmId": "Q5815826",
+    "score": 0.630958,
+    "components": {
+     "taste": 0.299131,
+     "mood": 0.60625,
+     "quality": 0.808511,
+     "popularity": 0.808511,
+     "novelty": 0.191489
+    },
+    "reasons": [
+     {
+      "kind": "similar_to_liked",
+      "filmIds": [
+       "Q27590871"
+      ]
+     },
+     {
+      "kind": "mood_match",
+      "moodId": "mind_bending",
+      "axes": {
+       "tone": 0,
+       "pace": 0.25,
+       "intensity": 0.5,
+       "complexity": 1
+      }
+     }
+    ]
+   }
+  ],
+  "catalogVersion": "fixture-1",
+  "inputHash": "0dbdcc220bb887159626ea6739f07878d1f3a36478afe09212ec843d8a52ffa1"
+ },
+ "mind_bending threeLoved kids": {
+  "items": [
+   {
+    "filmId": "Q34414",
+    "score": 0.699996,
+    "components": {
+     "taste": 0.016575,
+     "mood": 0.86125,
+     "quality": 0.659574,
+     "popularity": 0.659574,
+     "novelty": 0.340426
+    },
+    "reasons": [
+     {
+      "kind": "mood_match",
+      "moodId": "mind_bending",
+      "axes": {
+       "tone": 0.75,
+       "pace": 0.5,
+       "intensity": 0.25,
+       "complexity": 0.75
+      }
+     }
+    ]
+   },
+   {
+    "filmId": "Q5815826",
+    "score": 0.630958,
+    "components": {
+     "taste": 0.299131,
+     "mood": 0.60625,
+     "quality": 0.808511,
+     "popularity": 0.808511,
+     "novelty": 0.191489
+    },
+    "reasons": [
+     {
+      "kind": "similar_to_liked",
+      "filmIds": [
+       "Q27590871"
+      ]
+     },
+     {
+      "kind": "mood_match",
+      "moodId": "mind_bending",
+      "axes": {
+       "tone": 0,
+       "pace": 0.25,
+       "intensity": 0.5,
+       "complexity": 1
+      }
+     }
+    ]
+   },
+   {
+    "filmId": "Q174284",
+    "score": 0.570616,
+    "components": {
+     "taste": 0.065206,
+     "mood": 0.4175,
+     "quality": 0.978723,
+     "popularity": 0.978723,
+     "novelty": 0.021277
+    },
+    "reasons": []
+   },
+   {
+    "filmId": "Q228186",
+    "score": 0.537114,
+    "components": {
+     "taste": 0,
+     "mood": 0.41375,
+     "quality": 0.882979,
+     "popularity": 0.882979,
+     "novelty": 0.117021
+    },
+    "reasons": []
+   },
+   {
+    "filmId": "Q39571",
+    "score": 0.462488,
+    "components": {
+     "taste": 0,
+     "mood": 0.3575,
+     "quality": 0.723404,
+     "popularity": 0.723404,
+     "novelty": 0.276596
+    },
+    "reasons": []
+   }
+  ],
+  "catalogVersion": "fixture-1",
+  "inputHash": "344564b2af4a67f52ac6a0522ff8bba86bb19664bd6913ed0a53c3b49466a3c3"
+ },
+ "moving noTaste solo": {
+  "items": [
+   {
+    "filmId": "Q208263",
+    "score": 0.765244,
+    "components": {
+     "taste": 0.5,
+     "mood": 0.77375,
+     "quality": 0.882979,
+     "popularity": 0.882979,
+     "novelty": 0.117021
+    },
+    "reasons": []
+   },
+   {
+    "filmId": "Q47221",
+    "score": 0.757287,
+    "components": {
+     "taste": 0.5,
+     "mood": 0.7225,
+     "quality": 0.946809,
+     "popularity": 0.946809,
+     "novelty": 0.053191
+    },
+    "reasons": []
+   },
+   {
+    "filmId": "Q274520",
+    "score": 0.731935,
+    "components": {
+     "taste": 0.5,
+     "mood": 0.9125,
+     "quality": 0.531915,
+     "popularity": 0.531915,
+     "novelty": 0.468085
+    },
+    "reasons": [
+     {
+      "kind": "mood_match",
+      "moodId": "moving",
+      "axes": {
+       "tone": 0.75,
+       "pace": 0.25,
+       "intensity": 1,
+       "complexity": 0.75
+      }
+     }
+    ]
+   },
+   {
+    "filmId": "Q220741",
+    "score": 0.737193,
+    "components": {
+     "taste": 0.5,
+     "mood": 0.825,
+     "quality": 0.702128,
+     "popularity": 0.702128,
+     "novelty": 0.297872
+    },
+    "reasons": [
+     {
+      "kind": "mood_match",
+      "moodId": "moving",
+      "axes": {
+       "tone": 0.75,
+       "pace": 0.5,
+       "intensity": 1,
+       "complexity": 1
+      }
+     }
+    ]
+   },
+   {
+    "filmId": "Q228186",
+    "score": 0.710724,
+    "components": {
+     "taste": 0.5,
+     "mood": 0.6725,
+     "quality": 0.882979,
+     "popularity": 0.882979,
+     "novelty": 0.117021
+    },
+    "reasons": []
+   }
+  ],
+  "catalogVersion": "fixture-1",
+  "inputHash": "68e469ded0a631f8bc71c0e003567497fe9ce6431e8bf20303addcbf3b7c51f1"
+ },
+ "moving noTaste kids": {
+  "items": [
+   {
+    "filmId": "Q228186",
+    "score": 0.710724,
+    "components": {
+     "taste": 0.5,
+     "mood": 0.6725,
+     "quality": 0.882979,
+     "popularity": 0.882979,
+     "novelty": 0.117021
+    },
+    "reasons": []
+   },
+   {
+    "filmId": "Q270385",
+    "score": 0.694059,
+    "components": {
+     "taste": 0.5,
+     "mood": 0.83,
+     "quality": 0.553191,
+     "popularity": 0.553191,
+     "novelty": 0.446809
+    },
+    "reasons": [
+     {
+      "kind": "mood_match",
+      "moodId": "moving",
+      "axes": {
+       "tone": 0.25,
+       "pace": 0.25,
+       "intensity": 0.5,
+       "complexity": 0.25
+      }
+     }
+    ]
+   },
+   {
+    "filmId": "Q488655",
+    "score": 0.631583,
+    "components": {
+     "taste": 0.5,
+     "mood": 0.6775,
+     "quality": 0.617021,
+     "popularity": 0.617021,
+     "novelty": 0.382979
+    },
+    "reasons": []
+   },
+   {
+    "filmId": "Q5815826",
+    "score": 0.612426,
+    "components": {
+     "taste": 0.5,
+     "mood": 0.5325,
+     "quality": 0.808511,
+     "popularity": 0.808511,
+     "novelty": 0.191489
+    },
+    "reasons": []
+   },
+   {
+    "filmId": "Q39571",
+    "score": 0.576144,
+    "components": {
+     "taste": 0.5,
+     "mood": 0.51375,
+     "quality": 0.723404,
+     "popularity": 0.723404,
+     "novelty": 0.276596
+    },
+    "reasons": []
+   }
+  ],
+  "catalogVersion": "fixture-1",
+  "inputHash": "76b3782f916443ce56a9fce41a58c146a566b363aa00fa9f82752091336aaf65"
+ },
+ "moving threeLoved solo": {
+  "items": [
+   {
+    "filmId": "Q208263",
+    "score": 0.723298,
+    "components": {
+     "taste": 0.066153,
+     "mood": 0.77375,
+     "quality": 0.882979,
+     "popularity": 0.882979,
+     "novelty": 0.117021
+    },
+    "reasons": []
+   },
+   {
+    "filmId": "Q47221",
+    "score": 0.716045,
+    "components": {
+     "taste": 0.069912,
+     "mood": 0.7225,
+     "quality": 0.946809,
+     "popularity": 0.946809,
+     "novelty": 0.053191
+    },
+    "reasons": []
+   },
+   {
+    "filmId": "Q274520",
+    "score": 0.688019,
+    "components": {
+     "taste": 0,
+     "mood": 0.9125,
+     "quality": 0.531915,
+     "popularity": 0.531915,
+     "novelty": 0.468085
+    },
+    "reasons": [
+     {
+      "kind": "mood_match",
+      "moodId": "moving",
+      "axes": {
+       "tone": 0.75,
+       "pace": 0.25,
+       "intensity": 1,
+       "complexity": 0.75
+      }
+     }
+    ]
+   },
+   {
+    "filmId": "Q220741",
+    "score": 0.692962,
+    "components": {
+     "taste": 0,
+     "mood": 0.825,
+     "quality": 0.702128,
+     "popularity": 0.702128,
+     "novelty": 0.297872
+    },
+    "reasons": [
+     {
+      "kind": "mood_match",
+      "moodId": "moving",
+      "axes": {
+       "tone": 0.75,
+       "pace": 0.5,
+       "intensity": 1,
+       "complexity": 1
+      }
+     }
+    ]
+   },
+   {
+    "filmId": "Q60834962",
+    "score": 0.673558,
+    "components": {
+     "taste": 0.473244,
+     "mood": 0.70625,
+     "quality": 0.744681,
+     "popularity": 0.744681,
+     "novelty": 0.255319
+    },
+    "reasons": [
+     {
+      "kind": "similar_to_liked",
+      "filmIds": [
+       "Q20382729"
+      ]
+     }
+    ]
+   }
+  ],
+  "catalogVersion": "fixture-1",
+  "inputHash": "d73ce0115d44f6b7119399b346833abeee9c98cb10ce20a158e96dd11a8ce443"
+ },
+ "moving threeLoved kids": {
+  "items": [
+   {
+    "filmId": "Q228186",
+    "score": 0.668081,
+    "components": {
+     "taste": 0,
+     "mood": 0.6725,
+     "quality": 0.882979,
+     "popularity": 0.882979,
+     "novelty": 0.117021
+    },
+    "reasons": []
+   },
+   {
+    "filmId": "Q270385",
+    "score": 0.652415,
+    "components": {
+     "taste": 0,
+     "mood": 0.83,
+     "quality": 0.553191,
+     "popularity": 0.553191,
+     "novelty": 0.446809
+    },
+    "reasons": [
+     {
+      "kind": "mood_match",
+      "moodId": "moving",
+      "axes": {
+       "tone": 0.25,
+       "pace": 0.25,
+       "intensity": 0.5,
+       "complexity": 0.25
+      }
+     }
+    ]
+   },
+   {
+    "filmId": "Q5815826",
+    "score": 0.593629,
+    "components": {
+     "taste": 0.299131,
+     "mood": 0.5325,
+     "quality": 0.808511,
+     "popularity": 0.808511,
+     "novelty": 0.191489
+    },
+    "reasons": [
+     {
+      "kind": "similar_to_liked",
+      "filmIds": [
+       "Q27590871"
+      ]
+     }
+    ]
+   },
+   {
+    "filmId": "Q488655",
+    "score": 0.593688,
+    "components": {
+     "taste": 0,
+     "mood": 0.6775,
+     "quality": 0.617021,
+     "popularity": 0.617021,
+     "novelty": 0.382979
+    },
+    "reasons": []
+   },
+   {
+    "filmId": "Q39571",
+    "score": 0.541575,
+    "components": {
+     "taste": 0,
+     "mood": 0.51375,
+     "quality": 0.723404,
+     "popularity": 0.723404,
+     "novelty": 0.276596
+    },
+    "reasons": []
+   }
+  ],
+  "catalogVersion": "fixture-1",
+  "inputHash": "d0970f92b7569309a9475e83ad749fb7e9c5134342b51df3b802f8ffec86f848"
+ },
+ "dark_gritty noTaste solo": {
+  "items": [
+   {
+    "filmId": "Q47221",
+    "score": 0.86498,
+    "components": {
+     "taste": 0.5,
+     "mood": 0.9225,
+     "quality": 0.946809,
+     "popularity": 0.946809,
+     "novelty": 0.053191
+    },
+    "reasons": [
+     {
+      "kind": "mood_match",
+      "moodId": "dark_gritty",
+      "axes": {
+       "tone": 1,
+       "pace": 0.75,
+       "intensity": 0.5,
+       "complexity": 0.5
+      }
+     }
+    ]
+   },
+   {
+    "filmId": "Q183081",
+    "score": 0.825941,
+    "components": {
+     "taste": 0.5,
+     "mood": 0.85,
+     "quality": 0.946809,
+     "popularity": 0.946809,
+     "novelty": 0.053191
+    },
+    "reasons": [
+     {
+      "kind": "mood_match",
+      "moodId": "dark_gritty",
+      "axes": {
+       "tone": 1,
+       "pace": 0.75,
+       "intensity": 0.25,
+       "complexity": 0.25
+      }
+     }
+    ]
+   },
+   {
+    "filmId": "Q190525",
+    "score": 0.814718,
+    "components": {
+     "taste": 0.5,
+     "mood": 0.9325,
+     "quality": 0.765957,
+     "popularity": 0.765957,
+     "novelty": 0.234043
+    },
+    "reasons": [
+     {
+      "kind": "mood_match",
+      "moodId": "dark_gritty",
+      "axes": {
+       "tone": 1,
+       "pace": 0.5,
+       "intensity": 0.75,
+       "complexity": 1
+      }
+     }
+    ]
+   },
+   {
+    "filmId": "Q105598",
+    "score": 0.803609,
+    "components": {
+     "taste": 0.5,
+     "mood": 0.845,
+     "quality": 0.882979,
+     "popularity": 0.882979,
+     "novelty": 0.117021
+    },
+    "reasons": [
+     {
+      "kind": "mood_match",
+      "moodId": "dark_gritty",
+      "axes": {
+       "tone": 0.75,
+       "pace": 1,
+       "intensity": 0.75,
+       "complexity": 0.75
+      }
+     }
+    ]
+   },
+   {
+    "filmId": "Q208263",
+    "score": 0.770628,
+    "components": {
+     "taste": 0.5,
+     "mood": 0.78375,
+     "quality": 0.882979,
+     "popularity": 0.882979,
+     "novelty": 0.117021
+    },
+    "reasons": []
+   }
+  ],
+  "catalogVersion": "fixture-1",
+  "inputHash": "0ef50098c9d7cd19d3f23c3f0a43dfa406c1117f842655b65dfad4838437263e"
+ },
+ "dark_gritty noTaste kids": {
+  "items": [
+   {
+    "filmId": "Q34414",
+    "score": 0.7241,
+    "components": {
+     "taste": 0.5,
+     "mood": 0.825,
+     "quality": 0.659574,
+     "popularity": 0.659574,
+     "novelty": 0.340426
+    },
+    "reasons": [
+     {
+      "kind": "mood_match",
+      "moodId": "dark_gritty",
+      "axes": {
+       "tone": 0.75,
+       "pace": 0.5,
+       "intensity": 0.25,
+       "complexity": 0.75
+      }
+     }
+    ]
+   },
+   {
+    "filmId": "Q174284",
+    "score": 0.638549,
+    "components": {
+     "taste": 0.5,
+     "mood": 0.48375,
+     "quality": 0.978723,
+     "popularity": 0.978723,
+     "novelty": 0.021277
+    },
+    "reasons": []
+   },
+   {
+    "filmId": "Q5815826",
+    "score": 0.495311,
+    "components": {
+     "taste": 0.5,
+     "mood": 0.315,
+     "quality": 0.808511,
+     "popularity": 0.808511,
+     "novelty": 0.191489
+    },
+    "reasons": []
+   },
+   {
+    "filmId": "Q228186",
+    "score": 0.570724,
+    "components": {
+     "taste": 0.5,
+     "mood": 0.4125,
+     "quality": 0.882979,
+     "popularity": 0.882979,
+     "novelty": 0.117021
+    },
+    "reasons": []
+   },
+   {
+    "filmId": "Q39571",
+    "score": 0.459028,
+    "components": {
+     "taste": 0.5,
+     "mood": 0.29625,
+     "quality": 0.723404,
+     "popularity": 0.723404,
+     "novelty": 0.276596
+    },
+    "reasons": []
+   }
+  ],
+  "catalogVersion": "fixture-1",
+  "inputHash": "a4280b89e42690748388cee8d52aba71f97df1df2102dcca1fac7bac019019c0"
+ },
+ "dark_gritty threeLoved solo": {
+  "items": [
+   {
+    "filmId": "Q47221",
+    "score": 0.817276,
+    "components": {
+     "taste": 0.069912,
+     "mood": 0.9225,
+     "quality": 0.946809,
+     "popularity": 0.946809,
+     "novelty": 0.053191
+    },
+    "reasons": [
+     {
+      "kind": "mood_match",
+      "moodId": "dark_gritty",
+      "axes": {
+       "tone": 1,
+       "pace": 0.75,
+       "intensity": 0.5,
+       "complexity": 0.5
+      }
+     }
+    ]
+   },
+   {
+    "filmId": "Q183081",
+    "score": 0.779691,
+    "components": {
+     "taste": 0.055107,
+     "mood": 0.85,
+     "quality": 0.946809,
+     "popularity": 0.946809,
+     "novelty": 0.053191
+    },
+    "reasons": [
+     {
+      "kind": "mood_match",
+      "moodId": "dark_gritty",
+      "axes": {
+       "tone": 1,
+       "pace": 0.75,
+       "intensity": 0.25,
+       "complexity": 0.25
+      }
+     }
+    ]
+   },
+   {
+    "filmId": "Q105598",
+    "score": 0.756393,
+    "components": {
+     "taste": 0.016675,
+     "mood": 0.845,
+     "quality": 0.882979,
+     "popularity": 0.882979,
+     "novelty": 0.117021
+    },
+    "reasons": [
+     {
+      "kind": "mood_match",
+      "moodId": "dark_gritty",
+      "axes": {
+       "tone": 0.75,
+       "pace": 1,
+       "intensity": 0.75,
+       "complexity": 0.75
+      }
+     }
+    ]
+   },
+   {
+    "filmId": "Q208263",
+    "score": 0.72836,
+    "components": {
+     "taste": 0.066153,
+     "mood": 0.78375,
+     "quality": 0.882979,
+     "popularity": 0.882979,
+     "novelty": 0.117021
+    },
+    "reasons": []
+   },
+   {
+    "filmId": "Q3404003",
+    "score": 0.661532,
+    "components": {
+     "taste": 0.662776,
+     "mood": 0.9275,
+     "quality": 0.276596,
+     "popularity": 0.276596,
+     "novelty": 0.723404
+    },
+    "reasons": [
+     {
+      "kind": "similar_to_liked",
+      "filmIds": [
+       "Q190525"
+      ]
+     },
+     {
+      "kind": "mood_match",
+      "moodId": "dark_gritty",
+      "axes": {
+       "tone": 1,
+       "pace": 0.5,
+       "intensity": 0.75,
+       "complexity": 1
+      }
+     }
+    ]
+   }
+  ],
+  "catalogVersion": "fixture-1",
+  "inputHash": "0b0b39d3239ae599a9ddafeeb140cd5f8d7b37323edc025b7f82c53e9a65d570"
+ },
+ "dark_gritty threeLoved kids": {
+  "items": [
+   {
+    "filmId": "Q34414",
+    "score": 0.681648,
+    "components": {
+     "taste": 0.016575,
+     "mood": 0.825,
+     "quality": 0.659574,
+     "popularity": 0.659574,
+     "novelty": 0.340426
+    },
+    "reasons": [
+     {
+      "kind": "mood_match",
+      "moodId": "dark_gritty",
+      "axes": {
+       "tone": 0.75,
+       "pace": 0.5,
+       "intensity": 0.25,
+       "complexity": 0.75
+      }
+     }
+    ]
+   },
+   {
+    "filmId": "Q174284",
+    "score": 0.604149,
+    "components": {
+     "taste": 0.065206,
+     "mood": 0.48375,
+     "quality": 0.978723,
+     "popularity": 0.978723,
+     "novelty": 0.021277
+    },
+    "reasons": []
+   },
+   {
+    "filmId": "Q5815826",
+    "score": 0.48354,
+    "components": {
+     "taste": 0.299131,
+     "mood": 0.315,
+     "quality": 0.808511,
+     "popularity": 0.808511,
+     "novelty": 0.191489
+    },
+    "reasons": [
+     {
+      "kind": "similar_to_liked",
+      "filmIds": [
+       "Q27590871"
+      ]
+     }
+    ]
+   },
+   {
+    "filmId": "Q228186",
+    "score": 0.536481,
+    "components": {
+     "taste": 0,
+     "mood": 0.4125,
+     "quality": 0.882979,
+     "popularity": 0.882979,
+     "novelty": 0.117021
+    },
+    "reasons": []
+   },
+   {
+    "filmId": "Q39571",
+    "score": 0.431486,
+    "components": {
+     "taste": 0,
+     "mood": 0.29625,
+     "quality": 0.723404,
+     "popularity": 0.723404,
+     "novelty": 0.276596
+    },
+    "reasons": []
+   }
+  ],
+  "catalogVersion": "fixture-1",
+  "inputHash": "3401befc64015d49f6dc5a902013e6b6e926de89fa1b95adf78a1f62acf2307b"
+ },
+ "epic noTaste solo": {
+  "items": [
+   {
+    "filmId": "Q127367",
+    "score": 0.892788,
+    "components": {
+     "taste": 0.5,
+     "mood": 0.94375,
+     "quality": 1,
+     "popularity": 1,
+     "novelty": 0
+    },
+    "reasons": [
+     {
+      "kind": "mood_match",
+      "moodId": "epic",
+      "axes": {
+       "tone": 0.5,
+       "pace": 0.75,
+       "intensity": 0.5,
+       "complexity": 0.5
+      }
+     }
+    ]
+   },
+   {
+    "filmId": "Q228186",
+    "score": 0.831205,
+    "components": {
+     "taste": 0.5,
+     "mood": 0.89625,
+     "quality": 0.882979,
+     "popularity": 0.882979,
+     "novelty": 0.117021
+    },
+    "reasons": [
+     {
+      "kind": "mood_match",
+      "moodId": "epic",
+      "axes": {
+       "tone": 0.25,
+       "pace": 1,
+       "intensity": 0.75,
+       "complexity": 0.75
+      }
+     }
+    ]
+   },
+   {
+    "filmId": "Q174284",
+    "score": 0.882876,
+    "components": {
+     "taste": 0.5,
+     "mood": 0.9375,
+     "quality": 0.978723,
+     "popularity": 0.978723,
+     "novelty": 0.021277
+    },
+    "reasons": [
+     {
+      "kind": "mood_match",
+      "moodId": "epic",
+      "axes": {
+       "tone": 0.25,
+       "pace": 1,
+       "intensity": 0.75,
+       "complexity": 0.5
+      }
+     }
+    ]
+   },
+   {
+    "filmId": "Q60834962",
+    "score": 0.808171,
+    "components": {
+     "taste": 0.5,
+     "mood": 0.9325,
+     "quality": 0.744681,
+     "popularity": 0.744681,
+     "novelty": 0.255319
+    },
+    "reasons": [
+     {
+      "kind": "mood_match",
+      "moodId": "epic",
+      "axes": {
+       "tone": 0.25,
+       "pace": 0.75,
+       "intensity": 0.5,
+       "complexity": 1
+      }
+     }
+    ]
+   },
+   {
+    "filmId": "Q208263",
+    "score": 0.753801,
+    "components": {
+     "taste": 0.5,
+     "mood": 0.7525,
+     "quality": 0.882979,
+     "popularity": 0.882979,
+     "novelty": 0.117021
+    },
+    "reasons": []
+   }
+  ],
+  "catalogVersion": "fixture-1",
+  "inputHash": "ba961af3469c04c8af5bdfe9ce9a45bbf50155cbf6e8adef472ebe3b9889c229"
+ },
+ "epic noTaste kids": {
+  "items": [
+   {
+    "filmId": "Q174284",
+    "score": 0.882876,
+    "components": {
+     "taste": 0.5,
+     "mood": 0.9375,
+     "quality": 0.978723,
+     "popularity": 0.978723,
+     "novelty": 0.021277
+    },
+    "reasons": [
+     {
+      "kind": "mood_match",
+      "moodId": "epic",
+      "axes": {
+       "tone": 0.25,
+       "pace": 1,
+       "intensity": 0.75,
+       "complexity": 0.5
+      }
+     }
+    ]
+   },
+   {
+    "filmId": "Q228186",
+    "score": 0.831205,
+    "components": {
+     "taste": 0.5,
+     "mood": 0.89625,
+     "quality": 0.882979,
+     "popularity": 0.882979,
+     "novelty": 0.117021
+    },
+    "reasons": [
+     {
+      "kind": "mood_match",
+      "moodId": "epic",
+      "axes": {
+       "tone": 0.25,
+       "pace": 1,
+       "intensity": 0.75,
+       "complexity": 0.75
+      }
+     }
+    ]
+   },
+   {
+    "filmId": "Q39571",
+    "score": 0.70874,
+    "components": {
+     "taste": 0.5,
+     "mood": 0.76,
+     "quality": 0.723404,
+     "popularity": 0.723404,
+     "novelty": 0.276596
+    },
+    "reasons": [
+     {
+      "kind": "mood_match",
+      "moodId": "epic",
+      "axes": {
+       "tone": 0.25,
+       "pace": 0,
+       "intensity": 0.25,
+       "complexity": 0.5
+      }
+     }
+    ]
+   },
+   {
+    "filmId": "Q25043",
+    "score": 0.687881,
+    "components": {
+     "taste": 0.5,
+     "mood": 0.855,
+     "quality": 0.489362,
+     "popularity": 0.489362,
+     "novelty": 0.510638
+    },
+    "reasons": [
+     {
+      "kind": "mood_match",
+      "moodId": "epic",
+      "axes": {
+       "tone": 0,
+       "pace": 0.75,
+       "intensity": 0,
+       "complexity": 0.25
+      }
+     }
+    ]
+   },
+   {
+    "filmId": "Q488655",
+    "score": 0.634949,
+    "components": {
+     "taste": 0.5,
+     "mood": 0.68375,
+     "quality": 0.617021,
+     "popularity": 0.617021,
+     "novelty": 0.382979
+    },
+    "reasons": []
+   }
+  ],
+  "catalogVersion": "fixture-1",
+  "inputHash": "4c0487d0befc993bcc30e1045d3882a4372a798b902e9394cb269e53da96228c"
+ },
+ "epic threeLoved solo": {
+  "items": [
+   {
+    "filmId": "Q127367",
+    "score": 0.839221,
+    "components": {
+     "taste": 0,
+     "mood": 0.94375,
+     "quality": 1,
+     "popularity": 1,
+     "novelty": 0
+    },
+    "reasons": [
+     {
+      "kind": "mood_match",
+      "moodId": "epic",
+      "axes": {
+       "tone": 0.5,
+       "pace": 0.75,
+       "intensity": 0.5,
+       "complexity": 0.5
+      }
+     }
+    ]
+   },
+   {
+    "filmId": "Q228186",
+    "score": 0.781333,
+    "components": {
+     "taste": 0,
+     "mood": 0.89625,
+     "quality": 0.882979,
+     "popularity": 0.882979,
+     "novelty": 0.117021
+    },
+    "reasons": [
+     {
+      "kind": "mood_match",
+      "moodId": "epic",
+      "axes": {
+       "tone": 0.25,
+       "pace": 1,
+       "intensity": 0.75,
+       "complexity": 0.75
+      }
+     }
+    ]
+   },
+   {
+    "filmId": "Q174284",
+    "score": 0.833816,
+    "components": {
+     "taste": 0.065206,
+     "mood": 0.9375,
+     "quality": 0.978723,
+     "popularity": 0.978723,
+     "novelty": 0.021277
+    },
+    "reasons": [
+     {
+      "kind": "mood_match",
+      "moodId": "epic",
+      "axes": {
+       "tone": 0.25,
+       "pace": 1,
+       "intensity": 0.75,
+       "complexity": 0.5
+      }
+     }
+    ]
+   },
+   {
+    "filmId": "Q60834962",
+    "score": 0.788075,
+    "components": {
+     "taste": 0.473244,
+     "mood": 0.9325,
+     "quality": 0.744681,
+     "popularity": 0.744681,
+     "novelty": 0.255319
+    },
+    "reasons": [
+     {
+      "kind": "similar_to_liked",
+      "filmIds": [
+       "Q20382729"
+      ]
+     },
+     {
+      "kind": "mood_match",
+      "moodId": "epic",
+      "axes": {
+       "tone": 0.25,
+       "pace": 0.75,
+       "intensity": 0.5,
+       "complexity": 1
+      }
+     }
+    ]
+   },
+   {
+    "filmId": "Q208263",
+    "score": 0.712542,
+    "components": {
+     "taste": 0.066153,
+     "mood": 0.7525,
+     "quality": 0.882979,
+     "popularity": 0.882979,
+     "novelty": 0.117021
+    },
+    "reasons": []
+   }
+  ],
+  "catalogVersion": "fixture-1",
+  "inputHash": "8f1a16da0ccacc904cb797d5912f5013aae8929076589b5be424f0d76b638e59"
+ },
+ "epic threeLoved kids": {
+  "items": [
+   {
+    "filmId": "Q174284",
+    "score": 0.833816,
+    "components": {
+     "taste": 0.065206,
+     "mood": 0.9375,
+     "quality": 0.978723,
+     "popularity": 0.978723,
+     "novelty": 0.021277
+    },
+    "reasons": [
+     {
+      "kind": "mood_match",
+      "moodId": "epic",
+      "axes": {
+       "tone": 0.25,
+       "pace": 1,
+       "intensity": 0.75,
+       "complexity": 0.5
+      }
+     }
+    ]
+   },
+   {
+    "filmId": "Q228186",
+    "score": 0.781333,
+    "components": {
+     "taste": 0,
+     "mood": 0.89625,
+     "quality": 0.882979,
+     "popularity": 0.882979,
+     "novelty": 0.117021
+    },
+    "reasons": [
+     {
+      "kind": "mood_match",
+      "moodId": "epic",
+      "axes": {
+       "tone": 0.25,
+       "pace": 1,
+       "intensity": 0.75,
+       "complexity": 0.75
+      }
+     }
+    ]
+   },
+   {
+    "filmId": "Q39571",
+    "score": 0.666215,
+    "components": {
+     "taste": 0,
+     "mood": 0.76,
+     "quality": 0.723404,
+     "popularity": 0.723404,
+     "novelty": 0.276596
+    },
+    "reasons": [
+     {
+      "kind": "mood_match",
+      "moodId": "epic",
+      "axes": {
+       "tone": 0.25,
+       "pace": 0,
+       "intensity": 0.25,
+       "complexity": 0.5
+      }
+     }
+    ]
+   },
+   {
+    "filmId": "Q25043",
+    "score": 0.646608,
+    "components": {
+     "taste": 0,
+     "mood": 0.855,
+     "quality": 0.489362,
+     "popularity": 0.489362,
+     "novelty": 0.510638
+    },
+    "reasons": [
+     {
+      "kind": "mood_match",
+      "moodId": "epic",
+      "axes": {
+       "tone": 0,
+       "pace": 0.75,
+       "intensity": 0,
+       "complexity": 0.25
+      }
+     }
+    ]
+   },
+   {
+    "filmId": "Q5815826",
+    "score": 0.563892,
+    "components": {
+     "taste": 0.299131,
+     "mood": 0.47375,
+     "quality": 0.808511,
+     "popularity": 0.808511,
+     "novelty": 0.191489
+    },
+    "reasons": [
+     {
+      "kind": "similar_to_liked",
+      "filmIds": [
+       "Q27590871"
+      ]
+     }
+    ]
+   }
+  ],
+  "catalogVersion": "fixture-1",
+  "inputHash": "4280e5abff4b13ea514a7595c967daba4704233a829f62ea0e4d263f196e19cd"
+ },
+ "calm_beautiful noTaste solo": {
+  "items": [
+   {
+    "filmId": "Q208263",
+    "score": 0.808994,
+    "components": {
+     "taste": 0.5,
+     "mood": 0.855,
+     "quality": 0.882979,
+     "popularity": 0.882979,
+     "novelty": 0.117021
+    },
+    "reasons": [
+     {
+      "kind": "mood_match",
+      "moodId": "calm_beautiful",
+      "axes": {
+       "tone": 0.75,
+       "pace": 0.25,
+       "intensity": 0.25,
+       "complexity": 0.25
+      }
+     }
+    ]
+   },
+   {
+    "filmId": "Q484048",
+    "score": 0.779378,
+    "components": {
+     "taste": 0.5,
+     "mood": 0.8,
+     "quality": 0.882979,
+     "popularity": 0.882979,
+     "novelty": 0.117021
+    },
+    "reasons": [
+     {
+      "kind": "mood_match",
+      "moodId": "calm_beautiful",
+      "axes": {
+       "tone": 0,
+       "pace": 0,
+       "intensity": 0,
+       "complexity": 0
+      }
+     }
+    ]
+   },
+   {
+    "filmId": "Q488655",
+    "score": 0.780333,
+    "components": {
+     "taste": 0.5,
+     "mood": 0.95375,
+     "quality": 0.617021,
+     "popularity": 0.617021,
+     "novelty": 0.382979
+    },
+    "reasons": [
+     {
+      "kind": "mood_match",
+      "moodId": "calm_beautiful",
+      "axes": {
+       "tone": 0.25,
+       "pace": 0,
+       "intensity": 0.25,
+       "complexity": 0.25
+      }
+     }
+    ]
+   },
+   {
+    "filmId": "Q47221",
+    "score": 0.745845,
+    "components": {
+     "taste": 0.5,
+     "mood": 0.70125,
+     "quality": 0.946809,
+     "popularity": 0.946809,
+     "novelty": 0.053191
+    },
+    "reasons": []
+   },
+   {
+    "filmId": "Q270385",
+    "score": 0.71627,
+    "components": {
+     "taste": 0.5,
+     "mood": 0.87125,
+     "quality": 0.553191,
+     "popularity": 0.553191,
+     "novelty": 0.446809
+    },
+    "reasons": [
+     {
+      "kind": "mood_match",
+      "moodId": "calm_beautiful",
+      "axes": {
+       "tone": 0.25,
+       "pace": 0.25,
+       "intensity": 0.5,
+       "complexity": 0.25
+      }
+     }
+    ]
+   }
+  ],
+  "catalogVersion": "fixture-1",
+  "inputHash": "088f97f6e0280b7fce3240358e94d52cf0afb28b8e334a9f8d5471dbde797841"
+ },
+ "calm_beautiful noTaste kids": {
+  "items": [
+   {
+    "filmId": "Q488655",
+    "score": 0.780333,
+    "components": {
+     "taste": 0.5,
+     "mood": 0.95375,
+     "quality": 0.617021,
+     "popularity": 0.617021,
+     "novelty": 0.382979
+    },
+    "reasons": [
+     {
+      "kind": "mood_match",
+      "moodId": "calm_beautiful",
+      "axes": {
+       "tone": 0.25,
+       "pace": 0,
+       "intensity": 0.25,
+       "complexity": 0.25
+      }
+     }
+    ]
+   },
+   {
+    "filmId": "Q270385",
+    "score": 0.71627,
+    "components": {
+     "taste": 0.5,
+     "mood": 0.87125,
+     "quality": 0.553191,
+     "popularity": 0.553191,
+     "novelty": 0.446809
+    },
+    "reasons": [
+     {
+      "kind": "mood_match",
+      "moodId": "calm_beautiful",
+      "axes": {
+       "tone": 0.25,
+       "pace": 0.25,
+       "intensity": 0.5,
+       "complexity": 0.25
+      }
+     }
+    ]
+   },
+   {
+    "filmId": "Q39571",
+    "score": 0.687201,
+    "components": {
+     "taste": 0.5,
+     "mood": 0.72,
+     "quality": 0.723404,
+     "popularity": 0.723404,
+     "novelty": 0.276596
+    },
+    "reasons": [
+     {
+      "kind": "mood_match",
+      "moodId": "calm_beautiful",
+      "axes": {
+       "tone": 0.25,
+       "pace": 0,
+       "intensity": 0.25,
+       "complexity": 0.5
+      }
+     }
+    ]
+   },
+   {
+    "filmId": "Q5815826",
+    "score": 0.591561,
+    "components": {
+     "taste": 0.5,
+     "mood": 0.49375,
+     "quality": 0.808511,
+     "popularity": 0.808511,
+     "novelty": 0.191489
+    },
+    "reasons": []
+   },
+   {
+    "filmId": "Q1139454",
+    "score": 0.569304,
+    "components": {
+     "taste": 0.5,
+     "mood": 0.805,
+     "quality": 0.191489,
+     "popularity": 0.191489,
+     "novelty": 0.808511
+    },
+    "reasons": [
+     {
+      "kind": "mood_match",
+      "moodId": "calm_beautiful",
+      "axes": {
+       "tone": 0.5,
+       "pace": 0.25,
+       "intensity": 0.25,
+       "complexity": 0
+      }
+     }
+    ]
+   }
+  ],
+  "catalogVersion": "fixture-1",
+  "inputHash": "015a3ed7a601f607adfeb82dcb883657229542229b875c2f6f9e495fcf602f54"
+ },
+ "calm_beautiful threeLoved solo": {
+  "items": [
+   {
+    "filmId": "Q208263",
+    "score": 0.764423,
+    "components": {
+     "taste": 0.066153,
+     "mood": 0.855,
+     "quality": 0.882979,
+     "popularity": 0.882979,
+     "novelty": 0.117021
+    },
+    "reasons": [
+     {
+      "kind": "mood_match",
+      "moodId": "calm_beautiful",
+      "axes": {
+       "tone": 0.75,
+       "pace": 0.25,
+       "intensity": 0.25,
+       "complexity": 0.25
+      }
+     }
+    ]
+   },
+   {
+    "filmId": "Q484048",
+    "score": 0.733068,
+    "components": {
+     "taste": 0.007548,
+     "mood": 0.8,
+     "quality": 0.882979,
+     "popularity": 0.882979,
+     "novelty": 0.117021
+    },
+    "reasons": [
+     {
+      "kind": "mood_match",
+      "moodId": "calm_beautiful",
+      "axes": {
+       "tone": 0,
+       "pace": 0,
+       "intensity": 0,
+       "complexity": 0
+      }
+     }
+    ]
+   },
+   {
+    "filmId": "Q488655",
+    "score": 0.733513,
+    "components": {
+     "taste": 0,
+     "mood": 0.95375,
+     "quality": 0.617021,
+     "popularity": 0.617021,
+     "novelty": 0.382979
+    },
+    "reasons": [
+     {
+      "kind": "mood_match",
+      "moodId": "calm_beautiful",
+      "axes": {
+       "tone": 0.25,
+       "pace": 0,
+       "intensity": 0.25,
+       "complexity": 0.25
+      }
+     }
+    ]
+   },
+   {
+    "filmId": "Q47221",
+    "score": 0.705289,
+    "components": {
+     "taste": 0.069912,
+     "mood": 0.70125,
+     "quality": 0.946809,
+     "popularity": 0.946809,
+     "novelty": 0.053191
+    },
+    "reasons": []
+   },
+   {
+    "filmId": "Q60834962",
+    "score": 0.659006,
+    "components": {
+     "taste": 0.473244,
+     "mood": 0.6775,
+     "quality": 0.744681,
+     "popularity": 0.744681,
+     "novelty": 0.255319
+    },
+    "reasons": [
+     {
+      "kind": "similar_to_liked",
+      "filmIds": [
+       "Q20382729"
+      ]
+     }
+    ]
+   }
+  ],
+  "catalogVersion": "fixture-1",
+  "inputHash": "7757a080534c7b09939cd861584f5b0b8aaccef5dd6569296941d9f619f0f976"
+ },
+ "calm_beautiful threeLoved kids": {
+  "items": [
+   {
+    "filmId": "Q488655",
+    "score": 0.733513,
+    "components": {
+     "taste": 0,
+     "mood": 0.95375,
+     "quality": 0.617021,
+     "popularity": 0.617021,
+     "novelty": 0.382979
+    },
+    "reasons": [
+     {
+      "kind": "mood_match",
+      "moodId": "calm_beautiful",
+      "axes": {
+       "tone": 0.25,
+       "pace": 0,
+       "intensity": 0.25,
+       "complexity": 0.25
+      }
+     }
+    ]
+   },
+   {
+    "filmId": "Q270385",
+    "score": 0.673294,
+    "components": {
+     "taste": 0,
+     "mood": 0.87125,
+     "quality": 0.553191,
+     "popularity": 0.553191,
+     "novelty": 0.446809
+    },
+    "reasons": [
+     {
+      "kind": "mood_match",
+      "moodId": "calm_beautiful",
+      "axes": {
+       "tone": 0.25,
+       "pace": 0.25,
+       "intensity": 0.5,
+       "complexity": 0.25
+      }
+     }
+    ]
+   },
+   {
+    "filmId": "Q39571",
+    "score": 0.645969,
+    "components": {
+     "taste": 0,
+     "mood": 0.72,
+     "quality": 0.723404,
+     "popularity": 0.723404,
+     "novelty": 0.276596
+    },
+    "reasons": [
+     {
+      "kind": "mood_match",
+      "moodId": "calm_beautiful",
+      "axes": {
+       "tone": 0.25,
+       "pace": 0,
+       "intensity": 0.25,
+       "complexity": 0.5
+      }
+     }
+    ]
+   },
+   {
+    "filmId": "Q5815826",
+    "score": 0.574015,
+    "components": {
+     "taste": 0.299131,
+     "mood": 0.49375,
+     "quality": 0.808511,
+     "popularity": 0.808511,
+     "novelty": 0.191489
+    },
+    "reasons": [
+     {
+      "kind": "similar_to_liked",
+      "filmIds": [
+       "Q27590871"
+      ]
+     }
+    ]
+   },
+   {
+    "filmId": "Q174284",
+    "score": 0.545308,
+    "components": {
+     "taste": 0.065206,
+     "mood": 0.3675,
+     "quality": 0.978723,
+     "popularity": 0.978723,
+     "novelty": 0.021277
+    },
+    "reasons": []
+   }
+  ],
+  "catalogVersion": "fixture-1",
+  "inputHash": "9c18272d355c2f79bc14f2cf76b8acc0cb734ed7f11bb68796b8bff91e75733b"
+ },
+ "like Die Hard, lighter": {
+  "items": [
+   {
+    "filmId": "Q1573662",
+    "score": 0.720014,
+    "components": {
+     "taste": 0.5,
+     "mood": 0.961227,
+     "quality": 0.106383,
+     "popularity": 0.106383,
+     "novelty": 0.893617
+    },
+    "reasons": []
+   },
+   {
+    "filmId": "Q1757288",
+    "score": 0.611686,
+    "components": {
+     "taste": 0.5,
+     "mood": 0.628522,
+     "quality": 0.617021,
+     "popularity": 0.617021,
+     "novelty": 0.382979
+    },
+    "reasons": []
+   },
+   {
+    "filmId": "Q127367",
+    "score": 0.58036,
+    "components": {
+     "taste": 0.5,
+     "mood": 0.453874,
+     "quality": 1,
+     "popularity": 1,
+     "novelty": 0
+    },
+    "reasons": []
+   },
+   {
+    "filmId": "Q174284",
+    "score": 0.60874,
+    "components": {
+     "taste": 0.5,
+     "mood": 0.503536,
+     "quality": 0.978723,
+     "popularity": 0.978723,
+     "novelty": 0.021277
+    },
+    "reasons": []
+   },
+   {
+    "filmId": "Q228186",
+    "score": 0.452806,
+    "components": {
+     "taste": 0.5,
+     "mood": 0.30155,
+     "quality": 0.882979,
+     "popularity": 0.882979,
+     "novelty": 0.117021
+    },
+    "reasons": []
+   }
+  ],
+  "catalogVersion": "fixture-1",
+  "inputHash": "ebed1955bcf42aaa57a8b63af5bc2f8f12bb08ae22404c9fa16468b5dbb0825a"
+ },
+ "like The Green Mile, shorter": {
+  "items": [
+   {
+    "filmId": "Q183081",
+    "score": 0.777968,
+    "components": {
+     "taste": 0.5,
+     "mood": 0.768015,
+     "quality": 0.946809,
+     "popularity": 0.946809,
+     "novelty": 0.053191
+    },
+    "reasons": [
+     {
+      "kind": "runtime_fit",
+      "minutes": 122,
+      "limit": 179
+     }
+    ]
+   },
+   {
+    "filmId": "Q1139454",
+    "score": 0.748109,
+    "components": {
+     "taste": 0.5,
+     "mood": 0.975,
+     "quality": 0.191489,
+     "popularity": 0.191489,
+     "novelty": 0.808511
+    },
+    "reasons": [
+     {
+      "kind": "similar_to_seed",
+      "filmId": "Q208263"
+     },
+     {
+      "kind": "runtime_fit",
+      "minutes": 108,
+      "limit": 179
+     }
+    ]
+   },
+   {
+    "filmId": "Q190525",
+    "score": 0.703669,
+    "components": {
+     "taste": 0.5,
+     "mood": 0.716851,
+     "quality": 0.765957,
+     "popularity": 0.765957,
+     "novelty": 0.234043
+    },
+    "reasons": [
+     {
+      "kind": "runtime_fit",
+      "minutes": 113,
+      "limit": 179
+     }
+    ]
+   },
+   {
+    "filmId": "Q186341",
+    "score": 0.660303,
+    "components": {
+     "taste": 0.5,
+     "mood": 0.630526,
+     "quality": 0.829787,
+     "popularity": 0.829787,
+     "novelty": 0.170213
+    },
+    "reasons": [
+     {
+      "kind": "runtime_fit",
+      "minutes": 119,
+      "limit": 179
+     }
+    ]
+   },
+   {
+    "filmId": "Q3404003",
+    "score": 0.552854,
+    "components": {
+     "taste": 0.5,
+     "mood": 0.653749,
+     "quality": 0.276596,
+     "popularity": 0.276596,
+     "novelty": 0.723404
+    },
+    "reasons": [
+     {
+      "kind": "runtime_fit",
+      "minutes": 153,
+      "limit": 179
+     }
+    ]
+   }
+  ],
+  "catalogVersion": "fixture-1",
+  "inputHash": "6292bca58b335003f009100a48e8bc72452f57173f97165e71f46c727238d75e"
+ },
+ "like Rear Window, newer": {
+  "items": [
+   {
+    "filmId": "Q190525",
+    "score": 0.859102,
+    "components": {
+     "taste": 0.5,
+     "mood": 0.95,
+     "quality": 0.765957,
+     "popularity": 0.765957,
+     "novelty": 0.234043
+    },
+    "reasons": [
+     {
+      "kind": "similar_to_seed",
+      "filmId": "Q34414"
+     }
+    ]
+   },
+   {
+    "filmId": "Q47221",
+    "score": 0.856508,
+    "components": {
+     "taste": 0.5,
+     "mood": 0.885826,
+     "quality": 0.946809,
+     "popularity": 0.946809,
+     "novelty": 0.053191
+    },
+    "reasons": []
+   },
+   {
+    "filmId": "Q25136235",
+    "score": 0.765297,
+    "components": {
+     "taste": 0.5,
+     "mood": 0.901492,
+     "quality": 0.489362,
+     "popularity": 0.489362,
+     "novelty": 0.510638
+    },
+    "reasons": []
+   },
+   {
+    "filmId": "Q186341",
+    "score": 0.743607,
+    "components": {
+     "taste": 0.5,
+     "mood": 0.755482,
+     "quality": 0.829787,
+     "popularity": 0.829787,
+     "novelty": 0.170213
+    },
+    "reasons": []
+   },
+   {
+    "filmId": "Q3404003",
+    "score": 0.693971,
+    "components": {
+     "taste": 0.5,
+     "mood": 0.865424,
+     "quality": 0.276596,
+     "popularity": 0.276596,
+     "novelty": 0.723404
+    },
+    "reasons": []
+   }
+  ],
+  "catalogVersion": "fixture-1",
+  "inputHash": "94160cf39f119db23fa8fe23e5bcff98d33aa021a4f403cbaa40d40934775050"
+ },
+ "like Before Sunrise, faster": {
+  "items": [
+   {
+    "filmId": "Q270385",
+    "score": 0.820154,
+    "components": {
+     "taste": 0.5,
+     "mood": 0.9625,
+     "quality": 0.553191,
+     "popularity": 0.553191,
+     "novelty": 0.446809
+    },
+    "reasons": [
+     {
+      "kind": "similar_to_seed",
+      "filmId": "Q659609"
+     }
+    ]
+   },
+   {
+    "filmId": "Q471169",
+    "score": 0.787511,
+    "components": {
+     "taste": 0.5,
+     "mood": 0.959635,
+     "quality": 0.414894,
+     "popularity": 0.414894,
+     "novelty": 0.585106
+    },
+    "reasons": []
+   },
+   {
+    "filmId": "Q21819857",
+    "score": 0.62883,
+    "components": {
+     "taste": 0.5,
+     "mood": 0.838635,
+     "quality": 0.06383,
+     "popularity": 0.06383,
+     "novelty": 0.93617
+    },
+    "reasons": []
+   },
+   {
+    "filmId": "Q47221",
+    "score": 0.58124,
+    "components": {
+     "taste": 0.5,
+     "mood": 0.472923,
+     "quality": 0.946809,
+     "popularity": 0.946809,
+     "novelty": 0.053191
+    },
+    "reasons": []
+   },
+   {
+    "filmId": "Q20382729",
+    "score": 0.529959,
+    "components": {
+     "taste": 0.5,
+     "mood": 0.484655,
+     "quality": 0.680851,
+     "popularity": 0.680851,
+     "novelty": 0.319149
+    },
+    "reasons": []
+   }
+  ],
+  "catalogVersion": "fixture-1",
+  "inputHash": "324eaada7b0d7d293a2746f06d4890bfd9178bb6767d3aecf0b8f01729a30edb"
+ },
+ "genres": {
+  "items": [
+   {
+    "filmId": "Q484048",
+    "score": 0.755319,
+    "components": {
+     "taste": 0.5,
+     "mood": 0.5,
+     "quality": 0.882979,
+     "popularity": 0.882979,
+     "novelty": 0.117021
+    },
+    "reasons": []
+   },
+   {
+    "filmId": "Q488655",
+    "score": 0.578014,
+    "components": {
+     "taste": 0.5,
+     "mood": 0.5,
+     "quality": 0.617021,
+     "popularity": 0.617021,
+     "novelty": 0.382979
+    },
+    "reasons": []
+   },
+   {
+    "filmId": "Q595",
+    "score": 0.578014,
+    "components": {
+     "taste": 0.5,
+     "mood": 0.5,
+     "quality": 0.617021,
+     "popularity": 0.617021,
+     "novelty": 0.382979
+    },
+    "reasons": []
+   },
+   {
+    "filmId": "Q270385",
+    "score": 0.535461,
+    "components": {
+     "taste": 0.5,
+     "mood": 0.5,
+     "quality": 0.553191,
+     "popularity": 0.553191,
+     "novelty": 0.446809
+    },
+    "reasons": []
+   },
+   {
+    "filmId": "Q27590871",
+    "score": 0.329787,
+    "components": {
+     "taste": 0.5,
+     "mood": 0.5,
+     "quality": 0.244681,
+     "popularity": 0.244681,
+     "novelty": 0.755319
+    },
+    "reasons": []
+   }
+  ],
+  "catalogVersion": "fixture-1",
+  "inputHash": "b9edf66922d4625747948c3ea2bfeaa18b5f700f7c7154b1f42bc181b404480a"
+ },
+ "query vector": {
+  "items": [
+   {
+    "filmId": "Q5815826",
+    "score": 0.901891,
+    "components": {
+     "taste": 0.5,
+     "mood": 1,
+     "quality": 0.808511,
+     "popularity": 0.808511,
+     "novelty": 0.191489
+    },
+    "reasons": [
+     {
+      "kind": "matches_request",
+      "similarity": 1
+     }
+    ]
+   },
+   {
+    "filmId": "Q127367",
+    "score": 0.277778,
+    "components": {
+     "taste": 0.5,
+     "mood": 0,
+     "quality": 1,
+     "popularity": 1,
+     "novelty": 0
+    },
+    "reasons": []
+   },
+   {
+    "filmId": "Q183081",
+    "score": 0.286632,
+    "components": {
+     "taste": 0.5,
+     "mood": 0.031011,
+     "quality": 0.946809,
+     "popularity": 0.946809,
+     "novelty": 0.053191
+    },
+    "reasons": []
+   },
+   {
+    "filmId": "Q484048",
+    "score": 0.258436,
+    "components": {
+     "taste": 0.5,
+     "mood": 0.009995,
+     "quality": 0.882979,
+     "popularity": 0.882979,
+     "novelty": 0.117021
+    },
+    "reasons": []
+   },
+   {
+    "filmId": "Q208263",
+    "score": 0.288915,
+    "components": {
+     "taste": 0.5,
+     "mood": 0.055713,
+     "quality": 0.882979,
+     "popularity": 0.882979,
+     "novelty": 0.117021
+    },
+    "reasons": []
+   }
+  ],
+  "catalogVersion": "fixture-1",
+  "inputHash": "24f7c0199dc2b188960c25c24ec8fbb042e469c9bd5cd4168c8407f5d9696729"
+ },
+ "axis target": {
+  "items": [
+   {
+    "filmId": "Q208263",
+    "score": 0.833224,
+    "components": {
+     "taste": 0.5,
+     "mood": 0.9,
+     "quality": 0.882979,
+     "popularity": 0.882979,
+     "novelty": 0.117021
+    },
+    "reasons": []
+   },
+   {
+    "filmId": "Q186341",
+    "score": 0.789934,
+    "components": {
+     "taste": 0.5,
+     "mood": 0.85,
+     "quality": 0.829787,
+     "popularity": 0.829787,
+     "novelty": 0.170213
+    },
+    "reasons": []
+   },
+   {
+    "filmId": "Q274520",
+    "score": 0.725205,
+    "components": {
+     "taste": 0.5,
+     "mood": 0.9,
+     "quality": 0.531915,
+     "popularity": 0.531915,
+     "novelty": 0.468085
+    },
+    "reasons": []
+   },
+   {
+    "filmId": "Q190525",
+    "score": 0.743371,
+    "components": {
+     "taste": 0.5,
+     "mood": 0.8,
+     "quality": 0.765957,
+     "popularity": 0.765957,
+     "novelty": 0.234043
+    },
+    "reasons": []
+   },
+   {
+    "filmId": "Q183081",
+    "score": 0.73171,
+    "components": {
+     "taste": 0.5,
+     "mood": 0.675,
+     "quality": 0.946809,
+     "popularity": 0.946809,
+     "novelty": 0.053191
+    },
+    "reasons": []
+   }
+  ],
+  "catalogVersion": "fixture-1",
+  "inputHash": "12761a68f0cbebece5b0880858aa43e7e6057b8a1e4eaa1bae591a9afabec617"
+ },
+ "lesser known": {
+  "items": [
+   {
+    "filmId": "Q47221",
+    "score": 0.776721,
+    "components": {
+     "taste": 0.5,
+     "mood": 0.88625,
+     "quality": 0.946809,
+     "popularity": 0.946809,
+     "novelty": 0.053191
+    },
+    "reasons": [
+     {
+      "kind": "mood_match",
+      "moodId": "tense",
+      "axes": {
+       "tone": 1,
+       "pace": 0.75,
+       "intensity": 0.5,
+       "complexity": 0.5
+      }
+     }
+    ]
+   },
+   {
+    "filmId": "Q190525",
+    "score": 0.756974,
+    "components": {
+     "taste": 0.5,
+     "mood": 0.90125,
+     "quality": 0.765957,
+     "popularity": 0.765957,
+     "novelty": 0.234043
+    },
+    "reasons": [
+     {
+      "kind": "mood_match",
+      "moodId": "tense",
+      "axes": {
+       "tone": 1,
+       "pace": 0.5,
+       "intensity": 0.75,
+       "complexity": 1
+      }
+     }
+    ]
+   },
+   {
+    "filmId": "Q105598",
+    "score": 0.758824,
+    "components": {
+     "taste": 0.5,
+     "mood": 0.87125,
+     "quality": 0.882979,
+     "popularity": 0.882979,
+     "novelty": 0.117021
+    },
+    "reasons": [
+     {
+      "kind": "mood_match",
+      "moodId": "tense",
+      "axes": {
+       "tone": 0.75,
+       "pace": 1,
+       "intensity": 0.75,
+       "complexity": 0.75
+      }
+     }
+    ]
+   },
+   {
+    "filmId": "Q183081",
+    "score": 0.724221,
+    "components": {
+     "taste": 0.5,
+     "mood": 0.78875,
+     "quality": 0.946809,
+     "popularity": 0.946809,
+     "novelty": 0.053191
+    },
+    "reasons": []
+   },
+   {
+    "filmId": "Q34414",
+    "score": 0.727146,
+    "components": {
+     "taste": 0.5,
+     "mood": 0.87625,
+     "quality": 0.659574,
+     "popularity": 0.659574,
+     "novelty": 0.340426
+    },
+    "reasons": [
+     {
+      "kind": "mood_match",
+      "moodId": "tense",
+      "axes": {
+       "tone": 0.75,
+       "pace": 0.5,
+       "intensity": 0.25,
+       "complexity": 0.75
+      }
+     }
+    ]
+   }
+  ],
+  "catalogVersion": "fixture-1",
+  "inputHash": "8b82c24a2744b7922b2c1bb385ba28bfee948b11f191909db90ce85e5d0baa7b"
+ },
+ "runtime": {
+  "items": [
+   {
+    "filmId": "Q25043",
+    "score": 0.746438,
+    "components": {
+     "taste": 0.5,
+     "mood": 0.96375,
+     "quality": 0.489362,
+     "popularity": 0.489362,
+     "novelty": 0.510638
+    },
+    "reasons": [
+     {
+      "kind": "mood_match",
+      "moodId": "funny",
+      "axes": {
+       "tone": 0,
+       "pace": 0.75,
+       "intensity": 0,
+       "complexity": 0.25
+      }
+     },
+     {
+      "kind": "runtime_fit",
+      "minutes": 91,
+      "limit": 100
+     }
+    ]
+   },
+   {
+    "filmId": "Q192073",
+    "score": 0.679102,
+    "components": {
+     "taste": 0.5,
+     "mood": 0.88125,
+     "quality": 0.414894,
+     "popularity": 0.414894,
+     "novelty": 0.585106
+    },
+    "reasons": [
+     {
+      "kind": "mood_match",
+      "moodId": "funny",
+      "axes": {
+       "tone": 0,
+       "pace": 0,
+       "intensity": 0,
+       "complexity": 0
+      }
+     },
+     {
+      "kind": "runtime_fit",
+      "minutes": 98,
+      "limit": 100
+     }
+    ]
+   },
+   {
+    "filmId": "Q471169",
+    "score": 0.704006,
+    "components": {
+     "taste": 0.5,
+     "mood": 0.9275,
+     "quality": 0.414894,
+     "popularity": 0.414894,
+     "novelty": 0.585106
+    },
+    "reasons": [
+     {
+      "kind": "mood_match",
+      "moodId": "funny",
+      "axes": {
+       "tone": 0,
+       "pace": 0.25,
+       "intensity": 0,
+       "complexity": 0
+      }
+     },
+     {
+      "kind": "runtime_fit",
+      "minutes": 90,
+      "limit": 100
+     }
+    ]
+   },
+   {
+    "filmId": "Q39571",
+    "score": 0.547874,
+    "components": {
+     "taste": 0.5,
+     "mood": 0.46125,
+     "quality": 0.723404,
+     "popularity": 0.723404,
+     "novelty": 0.276596
+    },
+    "reasons": [
+     {
+      "kind": "runtime_fit",
+      "minutes": 86,
+      "limit": 100
+     }
+    ]
+   },
+   {
+    "filmId": "Q659609",
+    "score": 0.501105,
+    "components": {
+     "taste": 0.5,
+     "mood": 0.575,
+     "quality": 0.37234,
+     "popularity": 0.37234,
+     "novelty": 0.62766
+    },
+    "reasons": [
+     {
+      "kind": "mood_match",
+      "moodId": "funny",
+      "axes": {
+       "tone": 0,
+       "pace": 0,
+       "intensity": 0.25,
+       "complexity": 0
+      }
+     },
+     {
+      "kind": "runtime_fit",
+      "minutes": 97,
+      "limit": 100
+     }
+    ]
+   }
+  ],
+  "catalogVersion": "fixture-1",
+  "inputHash": "0b7e1ebedfd26934482ffdd3bd1245d43bfa1cc86cf301aeb8221d561e6703b0"
+ },
+ "documentaries": {
+  "items": [
+   {
+    "filmId": "Q208263",
+    "score": 0.765244,
+    "components": {
+     "taste": 0.5,
+     "mood": 0.77375,
+     "quality": 0.882979,
+     "popularity": 0.882979,
+     "novelty": 0.117021
+    },
+    "reasons": []
+   },
+   {
+    "filmId": "Q47221",
+    "score": 0.757287,
+    "components": {
+     "taste": 0.5,
+     "mood": 0.7225,
+     "quality": 0.946809,
+     "popularity": 0.946809,
+     "novelty": 0.053191
+    },
+    "reasons": []
+   },
+   {
+    "filmId": "Q274520",
+    "score": 0.731935,
+    "components": {
+     "taste": 0.5,
+     "mood": 0.9125,
+     "quality": 0.531915,
+     "popularity": 0.531915,
+     "novelty": 0.468085
+    },
+    "reasons": [
+     {
+      "kind": "mood_match",
+      "moodId": "moving",
+      "axes": {
+       "tone": 0.75,
+       "pace": 0.25,
+       "intensity": 1,
+       "complexity": 0.75
+      }
+     }
+    ]
+   },
+   {
+    "filmId": "Q220741",
+    "score": 0.737193,
+    "components": {
+     "taste": 0.5,
+     "mood": 0.825,
+     "quality": 0.702128,
+     "popularity": 0.702128,
+     "novelty": 0.297872
+    },
+    "reasons": [
+     {
+      "kind": "mood_match",
+      "moodId": "moving",
+      "axes": {
+       "tone": 0.75,
+       "pace": 0.5,
+       "intensity": 1,
+       "complexity": 1
+      }
+     }
+    ]
+   },
+   {
+    "filmId": "Q228186",
+    "score": 0.710724,
+    "components": {
+     "taste": 0.5,
+     "mood": 0.6725,
+     "quality": 0.882979,
+     "popularity": 0.882979,
+     "novelty": 0.117021
+    },
+    "reasons": []
+   }
+  ],
+  "catalogVersion": "fixture-1",
+  "inputHash": "ac1bb08c5208cf173290599f381799dd67093ebb9cdd133f2c0117a9b8cbf26e"
+ }
+}

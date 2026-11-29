@@ -1,3 +1,4 @@
+import { t } from '../src/i18n/index.ts';
 import { expect, test, type Locator, type Page } from '@playwright/test';
 
 const cards = (page: Page) => page.getByTestId('film-card');
@@ -69,10 +70,14 @@ test('watchlist add and remove, and a seen film with its rating in the history',
   await expect(cards(page).nth(0).getByRole('button', { name: 'On your list' })).toHaveAttribute('aria-pressed', 'true');
   await expect(toast(page)).toContainText(`Added ${listed} to your list.`);
 
-  await cards(page).nth(1).getByRole('button', { name: 'Seen it' }).click();
-  await page.getByTestId('rating-picker').getByRole('button', { name: '9 out of 10' }).click();
-  await expect(toast(page)).toContainText(`Marked ${seen} as seen, 9/10`);
+  await cards(page).nth(1).getByRole('radio', { name: t.rating.loved, exact: true }).click();
+  await expect(toast(page)).toContainText(t.rating.saved(seen!, t.rating.loved));
   await settled(page);
+  const refreshed = page.waitForResponse((r) => r.url().endsWith('/api/v1/recommend') && r.request().method() === 'POST');
+  await page.getByRole('button', { name: /^Cozy/ }).click();
+  expect((await refreshed).ok()).toBe(true);
+  await expect(cards(page).first()).toBeVisible();
+  await expect(cards(page).filter({ has: page.getByRole('heading', { name: seen!, exact: true }) })).toHaveCount(0);
   expect(await titles(page)).not.toContain(seen);
 
   await page.getByRole('link', { name: 'My list' }).click();
@@ -85,11 +90,11 @@ test('watchlist add and remove, and a seen film with its rating in the history',
 
   await page.getByRole('link', { name: 'History' }).click();
   const row = page.getByTestId('history').getByTestId('list-film').filter({ hasText: seen! });
-  await expect(row.getByTestId('rating-select')).toHaveValue('9');
-  await row.getByTestId('rating-select').selectOption('7');
-  await expect(toast(page)).toContainText('Saved.');
+  await expect(row.getByRole('radio', { name: t.rating.loved, exact: true })).toHaveAttribute('aria-checked', 'true');
+  await row.getByRole('radio', { name: t.rating.ok, exact: true }).click();
+  await expect(toast(page)).toContainText(t.rating.saved(seen!, t.rating.ok));
   await page.reload();
-  await expect(page.getByTestId('history').getByTestId('list-film').filter({ hasText: seen! }).getByTestId('rating-select')).toHaveValue('7');
+  await expect(page.getByTestId('history').getByTestId('list-film').filter({ hasText: seen! }).getByRole('radio', { name: t.rating.ok, exact: true })).toHaveAttribute('aria-checked', 'true');
 });
 
 test('similar to a film: title suggestions, five cards with reasons, and a modifier', async ({ page }) => {
@@ -136,9 +141,11 @@ test('reset deletes the profile after a confirmation on the page', async ({ page
 
   await page.goto('/history');
   const reset = page.getByTestId('reset');
-  // The reset sits above the lists, reachable without scrolling past the history.
+  // Reset follows the lists and year field in the current History layout.
+  await expect(reset).toBeVisible();
+  expect((await reset.boundingBox())!.y).toBeGreaterThan((await page.getByTestId('history').boundingBox())!.y);
+  await reset.getByRole('button', { name: 'Reset my profile' }).scrollIntoViewIfNeeded();
   await expect(reset.getByRole('button', { name: 'Reset my profile' })).toBeInViewport();
-  expect((await reset.boundingBox())!.y).toBeLessThan((await page.getByTestId('history').boundingBox())!.y);
   await reset.getByRole('button', { name: 'Reset my profile' }).click();
   await expect(reset.getByRole('alertdialog')).toContainText('Delete everything on this device?');
   await reset.getByRole('button', { name: 'Keep my profile' }).click();

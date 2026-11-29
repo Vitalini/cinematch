@@ -107,10 +107,8 @@ function HeaderSearch() {
         {t.search.label}
       </label>
       <Search className="icon header-search-icon" aria-hidden="true" />
+      {/* One field and no button: Enter submits the form (implicit submission). */}
       <input ref={input} id={id} name="q" type="search" className="header-search-input" placeholder={fits ? t.search.placeholder : t.search.placeholderShort} data-placeholder={fits == null ? undefined : fits ? 'full' : 'short'} autoComplete="off" />
-      <button type="submit" className="visually-hidden" tabIndex={-1}>
-        {t.search.submit}
-      </button>
     </Form>
   );
 }

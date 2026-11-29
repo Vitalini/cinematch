@@ -1,3 +1,4 @@
+import { t } from '../src/i18n/index.ts';
 import { expect, test, type Page } from '@playwright/test';
 
 const cards = (page: Page) => page.getByTestId('film-card');
@@ -13,13 +14,21 @@ test('the phone header opens search; a typed title without its accent finds the 
   await expect(card(page, 'Amélie')).toBeVisible();
   await expect(page).toHaveURL(/\/search\?q=amelie$/);
 
-  const seen = card(page, 'Amélie').getByRole('button', { name: 'Seen it' });
-  await expect(seen).toHaveAttribute('aria-pressed', 'false');
+  const seen = card(page, 'Amélie').getByRole('radio', { name: t.rating.ok, exact: true });
+  await expect(seen).toHaveAttribute('aria-checked', 'false');
   await seen.click();
-  await expect(seen).toHaveAttribute('aria-pressed', 'true');
-  await expect(seen).toContainText('Seen');
+  await expect(seen).toHaveAttribute('aria-checked', 'true');
+  await expect(seen).toContainText(t.rating.ok);
+  await expect(page.getByTestId('toast')).toContainText(t.rating.saved('Amélie', t.rating.ok));
+  // The status line sits at the top of a phone screen, clear of the rating controls below the rated card.
+  const status = (await page.locator('.toast').boundingBox())!;
+  const height = page.viewportSize()!.height;
+  for (const box of await page.getByTestId('rating-choice').evaluateAll((els) => els.map((el) => el.getBoundingClientRect().toJSON() as DOMRect))) {
+    if (box.bottom <= 0 || box.top >= height) continue;
+    expect(box.top >= status.y + status.height || box.bottom <= status.y).toBe(true);
+  }
   await page.reload();
-  await expect(card(page, 'Amélie').getByRole('button', { name: 'Seen it' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(card(page, 'Amélie').getByRole('radio', { name: t.rating.ok, exact: true })).toHaveAttribute('aria-checked', 'true');
 });
 
 test('a director’s name finds the films with the credit, and a query with no match says so', async ({ page }) => {

@@ -1,3 +1,4 @@
+import { t } from '../src/i18n/index.ts';
 import { expect, test } from '@playwright/test';
 
 test('a first visit goes through onboarding, then a mood gives five cards with reasons', async ({ page }) => {
@@ -5,23 +6,24 @@ test('a first visit goes through onboarding, then a mood gives five cards with r
   await expect(page.getByTestId('first-run')).toBeVisible();
   await page.getByRole('link', { name: 'Teach it your taste' }).click();
   await expect(page).toHaveURL(/\/onboarding$/);
+  await page.getByTestId('age-step').getByTestId('age-skip').click();
 
   const rows = page.getByTestId('onboarding-film');
-  await expect(rows).toHaveCount(15);
+  await expect(rows).toHaveCount(30);
   const loved: string[] = [];
   for (let i = 0; i < 10; i++) {
-    const verdict = i < 3 ? 'Love' : i < 5 ? 'Not for me' : "Haven't seen";
-    if (i < 3) loved.push((await rows.nth(i).getByRole('heading').textContent())!);
+    const verdict = i < 5 ? t.rating.loved : i < 8 ? t.rating.not_for_me : t.rating.ok;
+    if (i < 5) loved.push((await rows.nth(i).getByRole('heading').textContent())!);
     await rows.nth(i).getByRole('radio', { name: verdict, exact: true }).click();
   }
-  await expect(page.getByTestId('progress')).toHaveText('10 marked');
+  await expect(page.getByTestId('progress')).toHaveText(t.onboarding.progressDone(10));
   await page.getByTestId('onboarding-continue').click();
 
   await expect(page).toHaveURL(/\/$/);
-  // 3 loved and 2 disliked films shape the taste; "Haven't seen" marks do not.
-  await expect(page.getByText('Tuned by 5 films you loved, disliked or added to your list.')).toBeVisible();
-  // Where the count is shown, the page says why a seen film rated under 8 is not in it.
-  await expect(page.getByTestId('taste-neutral')).toHaveText('Films you saw and rated under 8 stay out of your picks but do not tune them.');
+  // Five loved and three disliked films shape taste; OK ratings do not.
+  await expect(page.getByText(t.tonight.tasteNote(8))).toBeVisible();
+  // The note explains why OK ratings do not shape taste.
+  await expect(page.getByTestId('taste-neutral')).toHaveText(t.tonight.tasteNeutral);
   await expect(page.getByTestId('first-run')).toBeHidden();
 
   await page.getByRole('button', { name: /^Cozy/ }).click();
@@ -40,7 +42,7 @@ test('free text with a runtime limit returns films inside the limit', async ({ p
   await page.getByLabel('Or describe it').fill('a dark thriller');
   await page.getByRole('button', { name: 'Find films' }).click();
   const cards = page.getByTestId('film-card');
-  await expect(cards.first()).toBeVisible({ timeout: 45_000 });
+  await expect(cards.first()).toBeVisible({ timeout: 30_000 });
   await expect(page.getByRole('list', { name: 'Understood' })).toContainText('Genre: Thriller');
   for (const meta of await page.locator('.card-meta').allTextContents()) {
     expect(Number(meta.match(/(\d+) min/)![1])).toBeLessThanOrEqual(120);

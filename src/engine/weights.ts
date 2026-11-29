@@ -1,6 +1,6 @@
 import type { Components } from './types.ts';
 
-export const ENGINE_VERSION = 'engine-2';
+export const ENGINE_VERSION = 'engine-3';
 
 export interface Weights {
   /** Base component weights; they sum to 1. */
@@ -37,6 +37,17 @@ export interface Weights {
   /** Diversity caps per series or franchise and per primary genre. */
   maxPerSeries: number;
   maxPerGenre: number;
+  /** Weight of the era prior on a bare mood, for a viewer with a year of birth. It adds to the score, never to the fit. */
+  ageEra: number;
+  /** Weight of a child's lean toward simpler, livelier films on a bare mood (under 13). */
+  kidsMood: number;
+  /**
+   * Subtracted from the score of a film with no family-leaning genre on a bare mood, for a viewer
+   * under 13. It reorders the well-fitting films and removes none; it does not shrink with ratings.
+   */
+  kidsFamily: number;
+  /** Films that shape the taste at which the era and kids-mood priors fall to half. */
+  ageHalfRatings: number;
 }
 
 export const DEFAULT_WEIGHTS: Weights = Object.freeze({
@@ -55,6 +66,10 @@ export const DEFAULT_WEIGHTS: Weights = Object.freeze({
   candidatesPerHalf: 200,
   maxPerSeries: 2,
   maxPerGenre: 2,
+  ageEra: 0.1,
+  kidsMood: 0.05,
+  kidsFamily: 0.25,
+  ageHalfRatings: 10,
 });
 
 /**

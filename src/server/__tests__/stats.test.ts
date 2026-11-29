@@ -64,10 +64,11 @@ describe('computeStats with series', () => {
       NOW,
       [seriesRow({ rating: 10, genres: ['comedy'], cast: ['Q10', 'Q1'], startYear: 2008 })],
     );
-    expect(s.ratings).toMatchObject({ rated: 3, average: 8 });
-    expect(s.genres.byRating[0]).toMatchObject({ genre: 'comedy', films: 3, rated: 3, average: 8 });
-    expect(s.actors.byCount[0]).toMatchObject({ name: 'Cy Actor', films: 3 });
-    expect(s.directors.byCount).toEqual([expect.objectContaining({ name: 'Ada Director', films: 2 })]);
+    expect(s.rated).toBe(3);
+    expect(s.mostLoved).toEqual([{ genre: 'comedy', loved: 2, rated: 3 }]);
+    expect(s.genres[0]).toEqual({ genre: 'comedy', films: 3 });
+    expect(s.actors[0]).toMatchObject({ name: 'Cy Actor', films: 3 });
+    expect(s.directors).toEqual([expect.objectContaining({ name: 'Ada Director', films: 2 })]);
     expect(s.decades).toEqual([
       { decade: 1990, films: 1 },
       { decade: 2000, films: 2 },
@@ -88,35 +89,46 @@ describe('computeStats', () => {
     expect(s.time).toEqual({ filmMinutes: 215, filmsMissingRuntime: 1, seriesMinutes: 0, seriesMissingTime: 0, totalMinutes: 215, estimated: false });
   });
 
-  it('averages the latest ratings, rounds half up, and fills the histogram', () => {
+  it('counts the three levels of films and series; an old 1-10 rating counts in its band', () => {
     // A re-rating reaches computeStats as one latest row: 9, not 7 and 9.
-    const s = stats([row({ rating: 9 }), row({ rating: 6 }), row({ kind: 'love' }), row({ kind: 'watchlist', rating: null })]);
-    expect(s.ratings).toMatchObject({ rated: 2, average: 7.5 });
-    expect(s.ratings.histogram).toEqual([0, 0, 0, 0, 0, 1, 0, 0, 1, 0]);
-    expect(stats([7, 7, 7, 8].map((rating) => row({ rating }))).ratings.average).toBe(7.3); // 7.25
-    expect(stats([...Array(13).fill(7), ...Array(7).fill(8)].map((rating) => row({ rating }))).ratings.average).toBe(7.4); // 7.35
-    expect(stats([row()]).ratings.average).toBeNull();
+    const s = computeStats(
+      [row({ kind: 'love' }), row({ rating: 9 }), row(), row({ rating: 6 }), row({ rating: 3 }), row({ kind: 'dislike' }), row({ kind: 'watchlist' })],
+      NAMES,
+      NOW,
+      [seriesRow({ rating: 9 }), seriesRow({ rating: 6 }), seriesRow({ rating: 4 }), seriesRow()],
+    );
+    expect(s.levels).toEqual({ films: { loved: 2, ok: 2, notForMe: 2 }, series: { loved: 1, ok: 1, notForMe: 1 } });
+    expect(s.rated).toBe(9);
   });
 
-  it('ranks genres by count and, with enough ratings, by rating', () => {
+  it('ranks genres by count, and the most loved by loved share among genres with three rated titles', () => {
     const s = stats([
-      row({ genres: ['comedy'], rating: 10 }),
-      row({ genres: ['drama', 'war'], rating: 6 }),
-      row({ genres: ['drama'], rating: 7 }),
-      row({ genres: ['drama', 'war'], rating: 8 }),
+      row({ genres: ['comedy'], kind: 'love' }),
+      row({ genres: ['drama', 'war'], kind: 'dislike' }),
+      row({ genres: ['drama'], kind: 'love' }),
+      row({ genres: ['drama', 'war'], kind: 'love' }),
       row({ genres: ['war'], rating: 9 }),
+      row({ genres: ['horror'] }),
+      row({ genres: ['horror'] }),
+      row({ genres: ['horror'], kind: 'dislike' }),
     ]);
-    expect(s.genres.byCount.map((g) => [g.genre, g.films, g.average])).toEqual([
-      ['war', 3, 7.7],
-      ['drama', 3, 7],
-      ['comedy', 1, 10],
+    expect(s.genres.map((g) => [g.genre, g.films])).toEqual([
+      ['drama', 3],
+      ['horror', 3],
+      ['war', 3],
+      ['comedy', 1],
     ]);
-    // One 10/10 comedy does not top the list: it has fewer than three ratings.
-    expect(s.genres.byRating.map((g) => g.genre)).toEqual(['war', 'drama']);
-    for (const g of s.genres.byRating) expect(g.rated).toBeGreaterThanOrEqual(MIN_RATED);
+    expect(s.mostLoved).toEqual([
+      { genre: 'drama', loved: 2, rated: 3 },
+      { genre: 'war', loved: 2, rated: 3 },
+    ]);
+    const kinds = (genre: string, list: ReactionKind[]) => list.map((kind) => row({ genres: [genre], kind }));
+    const byShare = stats([...kinds('music', ['love', 'love', 'love', 'seen', 'seen', 'seen']), ...kinds('romance', ['love', 'love', 'seen'])]).mostLoved;
+    expect(byShare.map((g) => g.genre)).toEqual(['romance', 'music']);
+    for (const g of s.mostLoved) expect(g.rated).toBeGreaterThanOrEqual(MIN_RATED);
   });
 
-  it('lists a person after two films, and by rating after three ratings; a person with no name is left out', () => {
+  it('lists a person after two films; a person with no name is left out', () => {
     const s = stats([
       row({ directors: ['Q1'], cast: ['Q10', 'Q99'], rating: 8 }),
       row({ directors: ['Q1'], cast: ['Q10', 'Q99'], rating: 6 }),
@@ -125,22 +137,20 @@ describe('computeStats', () => {
       row({ directors: ['Q2'], cast: ['Q11'] }),
       row({ directors: ['Q3'], cast: ['Q10'], rating: 10 }),
     ]);
-    expect(s.directors.byCount.map((p) => [p.name, p.films])).toEqual([
+    expect(s.directors.map((p) => [p.name, p.films])).toEqual([
       ['Bo Director', 3],
       ['Ada Director', 2],
     ]);
-    expect(s.directors.byRating).toEqual([]);
-    expect(s.actors.byCount.map((p) => [p.name, p.films, p.average])).toEqual([
-      ['Di Actor', 3, 9],
-      ['Cy Actor', 3, 8],
+    expect(s.actors.map((p) => [p.name, p.films])).toEqual([
+      ['Cy Actor', 3],
+      ['Di Actor', 3],
     ]);
-    expect(s.actors.byRating.map((p) => p.name)).toEqual(['Cy Actor']);
     expect(JSON.stringify(s)).not.toContain('Q99');
   });
 
   it('breaks ties by name', () => {
     const s = stats([row({ directors: ['Q2'] }), row({ directors: ['Q2'] }), row({ directors: ['Q1'] }), row({ directors: ['Q1'] })]);
-    expect(s.directors.byCount.map((p) => p.name)).toEqual(['Ada Director', 'Bo Director']);
+    expect(s.directors.map((p) => p.name)).toEqual(['Ada Director', 'Bo Director']);
   });
 
   it('counts decades and films with no year', () => {
@@ -182,15 +192,17 @@ describe('computeStats', () => {
         const rows = parts.map((p) => row({ ...p, rating: p.kind === 'seen' || p.kind === 'love' ? p.rating : null }));
         const s = stats(rows);
         const seen = rows.filter((r) => ['seen', 'love', 'dislike'].includes(r.kind));
-        expect(s.ratings.histogram.reduce((a, b) => a + b, 0)).toBe(s.ratings.rated);
+        const { loved, ok, notForMe } = s.levels.films;
+        expect(loved + ok + notForMe).toBe(s.rated);
+        expect(s.rated).toBe(seen.length);
         expect(s.time.filmMinutes).toBe(seen.reduce((a, r) => a + (r.runtimeMin ?? 0), 0));
-        for (const list of [s.genres, s.directors, s.actors]) for (const x of list.byRating) expect(x.rated).toBeGreaterThanOrEqual(MIN_RATED);
+        for (const g of s.mostLoved) expect(g.rated >= MIN_RATED && g.loved > 0 && g.loved <= g.rated).toBe(true);
         if (rows.length === 0) return;
         // Un-marking a film never raises a count.
         const after = stats(rows.filter((_, i) => i !== drop % rows.length));
         expect(after.seen.films).toBeLessThanOrEqual(s.seen.films);
         expect(after.time.filmMinutes).toBeLessThanOrEqual(s.time.filmMinutes);
-        expect(after.ratings.rated).toBeLessThanOrEqual(s.ratings.rated);
+        expect(after.rated).toBeLessThanOrEqual(s.rated);
       }),
     );
   });
@@ -221,7 +233,7 @@ describe('GET /api/v1/stats', () => {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const read = (res: Response): Promise<any> => res.json();
 
-  it('follows a seen mark, a re-rating and an un-mark', async () => {
+  it('follows a rating, a re-rating and a cleared rating', async () => {
     const first = await handleStats(rt, call('GET', '/stats'));
     const cookie = first.headers.get('set-cookie')!.split(';')[0]!;
     expect((await read(first)).seen.films).toBe(0);
@@ -229,16 +241,16 @@ describe('GET /api/v1/stats', () => {
     const memento = byTitle('Memento');
     await handleReactionPost(rt, call('POST', '/reactions', { filmId: memento, kind: 'seen' }, cookie));
     let s = await read(await handleStats(rt, call('GET', '/stats', undefined, cookie)));
-    expect(s).toMatchObject({ seen: { films: 1 }, time: { filmMinutes: 113 }, ratings: { rated: 0, average: null }, lowData: true });
+    expect(s).toMatchObject({ seen: { films: 1 }, time: { filmMinutes: 113 }, rated: 1, levels: { films: { loved: 0, ok: 1, notForMe: 0 } }, lowData: true });
 
     await handleReactionPost(rt, call('POST', '/reactions', { filmId: memento, kind: 'seen', rating: 7 }, cookie));
-    await handleReactionPost(rt, call('POST', '/reactions', { filmId: memento, kind: 'seen', rating: 9 }, cookie));
+    await handleReactionPost(rt, call('POST', '/reactions', { filmId: memento, kind: 'love' }, cookie));
     s = await read(await handleStats(rt, call('GET', '/stats', undefined, cookie)));
-    expect(s.ratings).toMatchObject({ rated: 1, average: 9 });
+    expect(s).toMatchObject({ rated: 1, levels: { films: { loved: 1, ok: 0, notForMe: 0 } } });
     expect(s.seen.films).toBe(1);
 
     await handleReactionDelete(rt, call('DELETE', '/reactions', { filmId: memento, list: 'history' }, cookie));
     s = await read(await handleStats(rt, call('GET', '/stats', undefined, cookie)));
-    expect(s).toMatchObject({ seen: { films: 0 }, time: { filmMinutes: 0 }, ratings: { rated: 0 } });
+    expect(s).toMatchObject({ seen: { films: 0 }, time: { filmMinutes: 0 }, rated: 0 });
   });
 });

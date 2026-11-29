@@ -1,5 +1,6 @@
+import { agePrior, eraAffinity, familyLeaning, kidsMoodPrior, type AgePrior } from './age.ts';
 import { AXES, MOODS, normalisePoint } from './moods.ts';
-import { relativeSimilarity, type Scales, type SimilarityScale } from './scale.ts';
+import { clamp01, relativeSimilarity, type Scales, type SimilarityScale } from './scale.ts';
 import type { Axes, Candidate, Components, MoodId, RecommendInput, SeedModifier } from './types.ts';
 import { dot } from './vector.ts';
 import { effectiveWeights, tasteAlpha, type Focus, type Weights } from './weights.ts';
@@ -13,7 +14,6 @@ const MODIFIER_SHIFT: Record<SeedModifier, Partial<Axes>> = {
   newer: {},
 };
 
-const clamp01 = (x: number) => Math.min(1, Math.max(0, x));
 /** Scores and components are compared at this precision so float noise never reorders films. */
 export const round6 = (x: number) => Math.round(x * 1e6) / 1e6;
 
@@ -103,6 +103,8 @@ export interface ScoringContext {
   scales: Scales;
   /** The scale of `moodVector`. */
   moodScale: SimilarityScale | undefined;
+  /** The age priors of a mood request that names no topic, with a viewer; null otherwise, so the score stays as it was. */
+  age: AgePrior | null;
 }
 
 /** Without a scale a cosine maps linearly from -1 to 1 onto [0, 1]. */
@@ -131,6 +133,7 @@ export function scoringContext(input: RecommendInput, weights: Weights, seed?: C
     notThisPenalty: weights.notThisPenalty,
     scales,
     moodScale: request.queryVector ? scales.query : scales.seed,
+    age: focus === 'mood' && profile.viewer && !request.namesTopic ? agePrior(profile.viewer, profile.ratedCount, weights) : null,
   };
 }
 
@@ -169,11 +172,29 @@ export interface Scored {
   score: number;
 }
 
+/**
+ * The age terms of a film: the era term, and under 13 the kids-mood term (0 without a mood row)
+ * and the family term (minus `kidsFamily` without a family-leaning genre, else 0).
+ */
+function ageTerms(c: Candidate, age: AgePrior): Pick<Components, 'era' | 'kidsMood' | 'kidsFamily'> {
+  const era = age.eraWeight * eraAffinity(c.year, age.birthYear, age.age);
+  if (age.kidsWeight == null || age.familyWeight == null) return { era };
+  return { era, kidsMood: c.mood ? age.kidsWeight * kidsMoodPrior(c.mood.axes) : 0, kidsFamily: familyLeaning(c) ? 0 : -age.familyWeight };
+}
+
+/**
+ * The age terms add to `score` only: `baseScore` and `fitScore`, and with them the set of films
+ * that fit a bare mood well, stay as they are, so the requested mood always wins.
+ */
 export function scoreCandidate(c: Candidate, ctx: ScoringContext): Scored {
   const comp = components(c, ctx);
   const w = ctx.weights;
   const baseScore = round6(w.taste * comp.taste + w.mood * comp.mood + w.quality * comp.quality + w.popularity * comp.popularity + w.novelty * comp.novelty);
-  const score = round6(baseScore - (ctx.notThisIds.has(c.id) ? ctx.notThisPenalty : 0));
   const fitScore = w.taste < 1 ? round6((baseScore - w.taste * comp.taste) / (1 - w.taste)) : 0;
-  return { candidate: c, components: comp, baseScore, fitScore, score };
+  const penalised = baseScore - (ctx.notThisIds.has(c.id) ? ctx.notThisPenalty : 0);
+  if (!ctx.age) return { candidate: c, components: comp, baseScore, fitScore, score: round6(penalised) };
+  const terms = ageTerms(c, ctx.age);
+  const shown = Object.fromEntries(Object.entries(terms).map(([k, v]) => [k, round6(v)]));
+  const added = Object.values(terms).reduce((s, v) => s + v, 0);
+  return { candidate: c, components: { ...comp, ...shown }, baseScore, fitScore, score: round6(penalised + added) };
 }

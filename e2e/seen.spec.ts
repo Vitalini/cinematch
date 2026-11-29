@@ -1,93 +1,118 @@
 import { expect, test, type Page } from '@playwright/test';
+import { t } from '../src/i18n/index.ts';
 
 const cards = (page: Page) => page.getByTestId('film-card');
-const titles = async (page: Page) => Promise.all((await cards(page).all()).map(async (c) => (await c.getByRole('heading').textContent())!));
 const toast = (page: Page) => page.getByTestId('toast');
 const card = (page: Page, title: string) => cards(page).filter({ has: page.getByRole('heading', { name: title, exact: true }) });
 
-test('a seen tap on a pick saves at once; "Skip" rebuilds the picks and the film is in the history unrated', async ({ page }) => {
+test('one OK tap saves a pick to History and excludes it from the next picks', async ({ page }) => {
   await page.goto('/');
   await page.getByRole('button', { name: /^Cozy/ }).click();
   await expect(cards(page)).toHaveCount(5);
-  const title = (await titles(page))[1]!;
+  const title = (await cards(page).nth(1).getByRole('heading').textContent())!;
+  await expect(card(page, title).getByTestId('rating-choice')).toBeVisible();
+  await expect(card(page, title).locator('[data-action="seen"]')).toHaveCount(0);
   const saved = page.waitForResponse((r) => r.url().endsWith('/api/v1/reactions') && r.request().method() === 'POST');
-  await card(page, title).getByRole('button', { name: 'Seen it' }).click();
-  expect((await saved).request().postDataJSON()).toMatchObject({ kind: 'seen' });
-  expect((await saved).request().postDataJSON().rating).toBeUndefined();
-  await expect(card(page, title).getByRole('button', { name: 'Seen it' })).toHaveAttribute('aria-pressed', 'true');
-  await expect(toast(page)).toContainText(`Marked ${title} as seen.`);
-
-  await card(page, title).getByTestId('rating-picker').getByRole('button', { name: 'Skip' }).click();
-  await expect(page.locator('.results.is-refreshing')).toHaveCount(0);
+  await card(page, title).getByRole('radio', { name: t.rating.ok, exact: true }).click();
+  const response = await saved;
+  expect(response.ok()).toBe(true);
+  expect(response.request().postDataJSON()).toMatchObject({ kind: 'seen' });
+  expect(response.request().postDataJSON().rating).toBeUndefined();
+  await expect(card(page, title).getByRole('radio', { name: t.rating.ok, exact: true })).toHaveAttribute('aria-checked', 'true');
+  await expect(toast(page)).toContainText(t.rating.saved(title, t.rating.ok));
+  const refreshed = page.waitForResponse((r) => r.url().endsWith('/api/v1/recommend') && r.request().method() === 'POST');
+  await page.getByRole('button', { name: /^Cozy/ }).click();
+  expect((await refreshed).ok()).toBe(true);
   await expect(cards(page).first()).toBeVisible();
-  expect(await titles(page)).not.toContain(title);
-
-  await page.getByRole('link', { name: 'History' }).click();
+  await expect(card(page, title)).toHaveCount(0);
+  await page.goto('/history');
   const row = page.getByTestId('history').getByTestId('list-film').filter({ hasText: title });
-  await expect(row.getByTestId('rating-select')).toHaveValue('');
+  await expect(row.getByRole('radio', { name: t.rating.ok, exact: true })).toHaveAttribute('aria-checked', 'true');
 });
 
-test('a second tap takes the mark off, and the undo puts it back', async ({ page }) => {
+test('change a rating, tap the checked level to clear, then undo restores it', async ({ page }) => {
   await page.goto('/search?q=arrival');
-  const seen = card(page, 'Arrival').getByRole('button', { name: 'Seen it' });
-  await seen.click();
-  await expect(seen).toHaveAttribute('aria-pressed', 'true');
-  await seen.click();
-  await expect(seen).toHaveAttribute('aria-pressed', 'false');
-  await expect(card(page, 'Arrival').getByTestId('rating-picker')).toHaveCount(0);
-  await expect(toast(page)).toContainText('Took Arrival off your history.');
+  const arrival = card(page, 'Arrival');
+  const loved = arrival.getByRole('radio', { name: t.rating.loved, exact: true });
+  await arrival.getByRole('radio', { name: t.rating.ok, exact: true }).click();
+  await expect(toast(page)).toContainText(t.rating.saved('Arrival', t.rating.ok));
+  await loved.click();
+  await expect(toast(page)).toContainText(t.rating.saved('Arrival', t.rating.loved));
+  await expect(arrival.getByRole('radio', { name: t.rating.ok, exact: true })).toHaveAttribute('aria-checked', 'false');
+  await loved.click();
+  await expect(loved).toHaveAttribute('aria-checked', 'false');
+  await expect(arrival.getByRole('radio', { checked: true })).toHaveCount(0);
+  await expect(toast(page)).toContainText(t.rating.cleared('Arrival'));
   await toast(page).getByRole('button', { name: 'Undo' }).click();
-  await expect(seen).toHaveAttribute('aria-pressed', 'true');
+  await expect(loved).toHaveAttribute('aria-checked', 'true');
   await expect(toast(page)).toContainText('Undone');
   await page.reload();
-  await expect(card(page, 'Arrival').getByRole('button', { name: 'Seen it' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(loved).toHaveAttribute('aria-checked', 'true');
+  await page.goto('/history');
+  await expect(page.getByTestId('history').getByTestId('list-film').filter({ hasText: 'Arrival' }).getByRole('radio', { name: t.rating.loved, exact: true })).toHaveAttribute('aria-checked', 'true');
 });
 
-test('a seen tap on the watchlist moves the film to the history with its rating', async ({ page }) => {
+test('rating a watchlisted film moves it to History; clearing restores My list', async ({ page }) => {
   await page.goto('/search?q=memento');
   await card(page, 'Memento').getByRole('button', { name: 'Add to list' }).click();
   await expect(toast(page)).toContainText('Added Memento to your list.');
-
   await page.goto('/list');
   const watchlist = page.getByTestId('watchlist');
-  await watchlist.getByRole('button', { name: 'Seen it' }).click();
-  await watchlist.getByTestId('rating-picker').getByRole('button', { name: '7 out of 10' }).click();
-  await expect(toast(page)).toContainText('Marked Memento as seen, 7/10.');
+  await watchlist.getByRole('radio', { name: t.rating.ok, exact: true }).click();
+  await expect(toast(page)).toContainText(t.rating.saved('Memento', t.rating.ok));
+  // Rows stay in place until the next visit.
+  await page.reload();
   await expect(watchlist.getByTestId('list-film')).toHaveCount(0);
-
   await page.goto('/history');
-  await expect(page.getByTestId('history').getByTestId('list-film').filter({ hasText: 'Memento' }).getByTestId('rating-select')).toHaveValue('7');
+  const row = page.getByTestId('history').getByTestId('list-film').filter({ hasText: 'Memento' });
+  await expect(row.getByRole('radio', { name: t.rating.ok, exact: true })).toHaveAttribute('aria-checked', 'true');
+  await row.getByRole('radio', { name: t.rating.ok, exact: true }).click();
+  await expect(toast(page)).toContainText(t.rating.cleared('Memento'));
+  await page.reload();
+  await expect(row).toHaveCount(0);
+  await page.goto('/list');
+  await expect(watchlist.getByTestId('list-film').filter({ hasText: 'Memento' })).toBeVisible();
 });
 
-test('"Seen it" on the taste screen counts as a mark', async ({ page }) => {
+test('an OK rating on Taste counts in the saved profile summary', async ({ page }) => {
   await page.goto('/onboarding');
+  await page.getByTestId('age-step').getByTestId('age-skip').click();
   const rows = page.getByTestId('onboarding-film');
-  await expect(rows).toHaveCount(15);
-  await rows.nth(0).getByRole('radio', { name: 'Seen it', exact: true }).click();
-  await expect(rows.nth(0).getByRole('radio', { name: 'Seen it', exact: true })).toHaveAttribute('aria-checked', 'true');
-  await expect(page.getByTestId('progress')).toHaveText('1 of 10 marked');
+  await expect(rows).toHaveCount(30);
+  const saved = page.waitForResponse((r) => r.url().endsWith('/api/v1/reactions') && r.request().method() === 'POST');
+  await rows.first().getByRole('radio', { name: t.rating.ok, exact: true }).click();
+  expect(await (await saved).json()).toMatchObject({ marked: 1 });
+  await expect(rows.first().getByRole('radio', { name: t.rating.ok, exact: true })).toHaveAttribute('aria-checked', 'true');
+  await expect(page.getByTestId('progress')).toHaveText(t.onboarding.progress(1, 10));
 });
 
-test('the undo of a first seen mark also closes the rating offer', async ({ page }) => {
+test('undo of the first rating leaves all three levels unchecked', async ({ page }) => {
   await page.goto('/search?q=memento');
   const memento = card(page, 'Memento');
-  await memento.getByRole('button', { name: 'Seen it' }).click();
-  await expect(memento.getByTestId('rating-picker')).toBeVisible();
+  await memento.getByRole('radio', { name: t.rating.ok, exact: true }).click();
+  await expect(toast(page)).toContainText(t.rating.saved('Memento', t.rating.ok));
   await toast(page).getByRole('button', { name: 'Undo' }).click();
-  await expect(memento.getByRole('button', { name: 'Seen it' })).toHaveAttribute('aria-pressed', 'false');
-  await expect(memento.getByTestId('rating-picker')).toHaveCount(0);
+  await expect(toast(page)).toContainText('Undone');
+  await expect(memento.getByRole('radio', { checked: true })).toHaveCount(0);
+  await expect(memento.getByTestId('rating-choice')).toBeVisible();
+  await page.reload();
+  await expect(memento.getByRole('radio', { checked: true })).toHaveCount(0);
 });
 
-test('the undo of an un-mark puts an unrated love back as a love', async ({ page }) => {
+test('undo of a cleared legacy love restores its kind without a numeric rating', async ({ page }) => {
   await page.goto('/search?q=memento');
+  await expect(card(page, 'Memento')).toBeVisible();
   await page.request.post('/api/v1/reactions', { data: { filmId: 'Q190525', kind: 'love' } });
   await page.reload();
-  const seen = card(page, 'Memento').getByRole('button', { name: 'Seen it' });
-  await expect(seen).toHaveAttribute('aria-pressed', 'true');
-  await seen.click();
-  await expect(seen).toHaveAttribute('aria-pressed', 'false');
+  const loved = card(page, 'Memento').getByRole('radio', { name: t.rating.loved, exact: true });
+  await expect(loved).toHaveAttribute('aria-checked', 'true');
+  await loved.click();
+  await expect(loved).toHaveAttribute('aria-checked', 'false');
+  await expect(toast(page)).toContainText(t.rating.cleared('Memento'));
   const restored = page.waitForResponse((r) => r.url().endsWith('/api/v1/reactions') && r.request().method() === 'POST');
   await toast(page).getByRole('button', { name: 'Undo' }).click();
-  expect((await restored).request().postDataJSON()).toMatchObject({ filmId: 'Q190525', kind: 'love' });
-  await expect(seen).toHaveAttribute('aria-pressed', 'true');
+  const body = (await restored).request().postDataJSON();
+  expect(body).toMatchObject({ filmId: 'Q190525', kind: 'love' });
+  expect(body.rating).toBeUndefined();
+  await expect(loved).toHaveAttribute('aria-checked', 'true');
 });

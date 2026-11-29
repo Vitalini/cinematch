@@ -55,10 +55,22 @@
   }
 }
 
-/* Onboarding: a progress bar, a search, and a grid of covers to mark. */
+/* The Taste screen: theme packs, a search, a grid of covers to rate, the badges and the year of
+   birth, with the progress and "Show my picks" pinned at the bottom. A phone keeps the parts above
+   the grid tight, so four whole films show on the first screen. */
 .onboarding {
   display: grid;
   gap: var(--space-5);
+}
+
+@media (max-width: 639px) {
+  .onboarding {
+    gap: var(--space-4);
+  }
+
+  .onboarding .search-input {
+    min-height: var(--tap);
+  }
 }
 
 .progress {
@@ -126,52 +138,78 @@
   font-weight: 600;
 }
 
+/* The Taste grid: compact tiles, a small cover beside the title, the year and the genre, and the
+   three levels as icons below, so a phone shows eight films at once. Under 360 px one column. */
 .film-tiles {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--space-5) var(--space-3);
+  gap: var(--space-4) var(--space-3);
+  margin-top: var(--space-3);
 }
 
 .film-tile {
   display: grid;
   gap: var(--space-2);
   align-content: start;
+  min-width: 0;
 }
 
-.film-tile-cover {
-  position: relative;
+.film-tile-skeleton {
+  height: 130px;
   border-radius: var(--radius-m);
-  box-shadow: var(--shadow-m);
-  transition: box-shadow var(--dur-fast) var(--ease), transform var(--dur-fast) var(--ease);
 }
 
-.film-tile[data-mark] .film-tile-cover {
-  box-shadow: 0 0 0 3px var(--bg), 0 0 0 5px var(--mark-ring, var(--ink-muted));
+.film-tile-head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-width: 0;
 }
 
-.film-tile[data-mark='love'] {
+.film-tile .cover-thumb {
+  transition: box-shadow var(--dur-fast) var(--ease);
+}
+
+.film-tile[data-level] .cover-thumb {
+  box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--mark-ring, var(--ink-muted));
+}
+
+.film-tile[data-level='loved'] {
   --mark-ring: var(--accent);
 }
 
-.tile-mark {
-  position: absolute;
-  top: -8px;
-  right: -8px;
+.film-tile-text {
   display: grid;
-  place-items: center;
-  width: 30px;
-  height: 30px;
-  border: 2px solid var(--bg);
-  border-radius: 50%;
-  background: var(--mark-ring, var(--ink-muted));
-  color: var(--bg);
-  animation: pop var(--dur) var(--ease) both;
+  gap: 2px;
+  min-width: 0;
 }
 
-.tile-mark .icon {
-  width: 15px;
-  height: 15px;
-  stroke-width: 2.4;
+/* Two lines, then an ellipsis; the full title stays in the text and in the rating's name. */
+.film-tile-title {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  font-family: var(--font-display);
+  font-size: 0.9375rem;
+  font-weight: 600;
+  line-height: 1.2;
+  overflow-wrap: break-word;
+}
+
+.film-tile-meta {
+  overflow: hidden;
+  color: var(--ink-muted);
+  font-size: var(--text-xs);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+/* A pack on its way: the grid it replaces dims. */
+.film-tiles.is-loading {
+  opacity: 0.55;
+  transition: opacity var(--dur) var(--ease);
 }
 
 @keyframes pop {
@@ -181,72 +219,33 @@
   }
 }
 
-.verdict {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 4px;
-}
-
-.verdict button {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 2px;
-  min-height: 50px;
-  padding: 4px 2px;
-  border: 1px solid var(--rule);
-  border-radius: var(--radius-m);
-  background: var(--surface);
-  color: var(--ink-muted);
-  font-size: 0.6875rem;
-  font-weight: 650;
-  line-height: 1.1;
-  text-align: center;
-  transition: background-color var(--dur-fast) var(--ease), border-color var(--dur-fast) var(--ease), color var(--dur-fast) var(--ease);
-}
-
-.verdict button .icon {
-  width: 18px;
-  height: 18px;
-}
-
-.verdict button:hover {
-  border-color: var(--rule-strong);
-  color: var(--ink);
-}
-
-.verdict button[aria-checked='true'] {
-  border-color: var(--ink);
-  background: var(--ink);
-  color: var(--bg);
-}
-
-.verdict button[data-kind='love'][aria-checked='true'] {
-  border-color: var(--accent);
-  background: var(--accent);
-  color: var(--accent-ink);
-}
-
-.verdict button[aria-checked='true'] .icon {
-  fill: currentColor;
-  fill-opacity: 0.25;
+@media (max-width: 359px) {
+  .film-tiles {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 
 @media (min-width: 640px) {
   .film-tiles {
     grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: var(--space-6) var(--space-5);
-  }
-
-  .verdict button {
-    font-size: 0.75rem;
+    gap: var(--space-5);
   }
 }
 
 @media (min-width: 1000px) {
   .film-tiles {
     grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+}
+
+/* A focused level is never scrolled in behind the Taste bar and the tab bar. */
+html:has(.taste-bar) {
+  scroll-padding-bottom: calc(var(--tabbar) + 112px + env(safe-area-inset-bottom));
+}
+
+@media (min-width: 1000px) {
+  html:has(.taste-bar) {
+    scroll-padding-bottom: 112px;
   }
 }
 
@@ -270,6 +269,317 @@
     bottom: 0;
     margin: 0;
     padding: var(--space-4) 0;
+  }
+}
+
+/* The Taste bar: the progress beside "Show my picks". The status line rises above the bar. */
+.taste-bar {
+  flex-wrap: nowrap;
+  justify-content: space-between;
+}
+
+.taste-bar .progress {
+  flex: 1;
+  max-width: 320px;
+}
+
+.taste-bar .button {
+  flex: none;
+}
+
+@media (min-width: 1000px) {
+  .onboarding .toast-region {
+    bottom: 96px;
+  }
+}
+
+/* Theme packs: chips that wrap. A phone keeps them in one row that scrolls sideways, edge to edge,
+   so the first films show without scrolling; the padding keeps the focus ring inside the row. */
+.theme-packs {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.theme-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+@media (max-width: 639px) {
+  .theme-chips {
+    flex-wrap: nowrap;
+    margin: calc(-1 * var(--space-1)) calc(-1 * var(--space-5));
+    padding: var(--space-1) var(--space-5);
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scroll-padding-inline: var(--space-5);
+    scrollbar-width: none;
+  }
+
+  .theme-chips::-webkit-scrollbar {
+    display: none;
+  }
+
+  .theme-chips > li {
+    flex: none;
+  }
+}
+
+.theme-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: var(--tap);
+  padding: 0 var(--space-4);
+  border: 1px solid var(--rule-strong);
+  border-radius: var(--radius-pill);
+  background: var(--surface);
+  color: var(--ink);
+  font-size: var(--text-s);
+  font-weight: 600;
+  white-space: nowrap;
+  transition: background-color var(--dur-fast) var(--ease), border-color var(--dur-fast) var(--ease), color var(--dur-fast) var(--ease);
+}
+
+.theme-chip:hover {
+  border-color: var(--ink);
+}
+
+.theme-chip[aria-pressed='true'] {
+  border-color: var(--ink);
+  background: var(--ink);
+  color: var(--bg);
+}
+
+.theme-chip .icon {
+  width: 16px;
+  height: 16px;
+  color: var(--accent);
+}
+
+.theme-chip[aria-pressed='true'] .icon {
+  color: inherit;
+}
+
+.theme-chip-count {
+  color: var(--ink-muted);
+  font-size: var(--text-xs);
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+
+.theme-chip[aria-pressed='true'] .theme-chip-count {
+  color: inherit;
+  opacity: 0.8;
+}
+
+
+/* Badges: an icon, the name, what it asks and a meter. An earned badge turns to the accent; a badge
+   earned just now pops and glows once. */
+.badges {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.badges-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.badges > .button {
+  justify-self: start;
+}
+
+.badges-list {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.badges-item {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-3);
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-l);
+  background: var(--surface);
+}
+
+.badges-icon {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border: 1px dashed var(--rule-strong);
+  border-radius: 50%;
+  color: var(--ink-muted);
+}
+
+.badges-icon .icon {
+  width: 20px;
+  height: 20px;
+}
+
+.badges-name {
+  font-weight: 650;
+  line-height: 1.25;
+}
+
+.badges-what {
+  color: var(--ink-muted);
+  font-size: var(--text-xs);
+}
+
+.badges-meter {
+  height: 4px;
+  margin-top: 6px;
+  overflow: hidden;
+  border-radius: var(--radius-pill);
+  background: var(--surface-2);
+}
+
+.badges-meter span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--ink-muted);
+  transition: width var(--dur) var(--ease);
+}
+
+.badges-end {
+  text-align: right;
+}
+
+.badges-progress {
+  font-size: var(--text-s);
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+
+.badges-earned {
+  color: var(--accent);
+  font-size: var(--text-xs);
+  font-weight: 650;
+}
+
+.badges-item[data-earned='true'] {
+  border-color: var(--accent);
+}
+
+.badges-item[data-earned='true'] .badges-icon {
+  border: 0;
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+
+.badges-item[data-earned='true'] .badges-icon .icon {
+  fill: currentColor;
+  fill-opacity: 0.3;
+}
+
+.badges-item[data-earned='true'] .badges-meter span {
+  background: var(--accent);
+}
+
+.badges-item[data-celebrate] {
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .badges-item[data-celebrate] {
+    animation: badge-glow 1.6s var(--ease) both;
+  }
+
+  .badges-item[data-celebrate] .badges-icon {
+    animation: badge-pop 700ms var(--ease) both;
+  }
+}
+
+@keyframes badge-glow {
+  0% {
+    box-shadow: 0 0 0 0 var(--accent);
+  }
+  40% {
+    box-shadow: 0 0 0 8px var(--accent-soft);
+  }
+  100% {
+    box-shadow: 0 0 0 3px var(--accent-soft);
+  }
+}
+
+@keyframes badge-pop {
+  0% {
+    transform: scale(0.4) rotate(-20deg);
+  }
+  60% {
+    transform: scale(1.25) rotate(8deg);
+  }
+  100% {
+    transform: none;
+  }
+}
+
+@media (min-width: 640px) {
+  .badges-list {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 1000px) {
+  .badges-list {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+/* The year of birth: a short form. On History it sits beside the reset. */
+.age {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.age-optional {
+  margin-left: var(--space-1);
+  color: var(--ink-muted);
+  font-family: var(--font-sans);
+  font-size: var(--text-xs);
+  font-weight: 650;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  vertical-align: middle;
+}
+
+.age-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.age-input {
+  width: 7.5rem;
+  min-height: var(--tap);
+  font-variant-numeric: tabular-nums;
+}
+
+.age-step {
+  max-width: 560px;
+  border-left: 3px solid var(--accent);
+}
+
+.profile-panels {
+  display: grid;
+  gap: var(--space-4);
+}
+
+@media (min-width: 720px) {
+  .profile-panels {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
   }
 }
 
@@ -402,8 +712,14 @@
 .row-actions {
   grid-column: 1 / -1;
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: var(--space-2);
+}
+
+.row-actions > .rating-choice {
+  flex: 1 1 15rem;
+  max-width: 22rem;
 }
 
 /* The controls keep their size on one line; a long badge wraps inside itself instead. */
@@ -417,10 +733,6 @@
   min-width: 0;
   padding-block: 3px;
   line-height: 1.25;
-}
-
-.film-row .rating {
-  grid-column: 1 / -1;
 }
 
 .badge {
@@ -447,7 +759,13 @@
 
   .row-actions {
     grid-column: auto;
+    flex-wrap: nowrap;
     justify-content: flex-end;
+  }
+
+  .row-actions > .rating-choice {
+    flex: none;
+    width: 18rem;
   }
 }
 
@@ -470,7 +788,8 @@
   gap: var(--space-2);
 }
 
-.reset .section-title {
+.reset .section-title,
+.age .section-title {
   font-size: var(--text-l);
 }
 
@@ -652,18 +971,6 @@
   letter-spacing: -0.02em;
 }
 
-.stat-value-quiet {
-  color: var(--ink-muted);
-  font-size: var(--text-xl);
-}
-
-.stat-unit {
-  margin-left: 2px;
-  color: var(--ink-muted);
-  font-size: 0.55em;
-  letter-spacing: 0;
-}
-
 .stat-note {
   color: var(--ink-muted);
   font-size: var(--text-s);
@@ -798,12 +1105,7 @@
   text-align: right;
 }
 
-/* Favourites: the most seen and the best rated, side by side when there is room. */
-.favourite-columns {
-  display: grid;
-  gap: var(--space-4);
-}
-
+/* Favourites: the most seen genres and people. */
 .favourite-head {
   margin-bottom: var(--space-2);
   color: var(--ink-muted);
@@ -851,10 +1153,6 @@
 
 @media (min-width: 640px) {
   .stat-tiles {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-
-  .favourite-columns {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
@@ -941,4 +1239,49 @@
 
 .time-split-total .time-split-value {
   font-size: var(--text-m);
+}
+
+/* Rating counts wrap safely on phones; all colours follow the active theme. */
+.stats > *,
+.stats-grid > * {
+  min-width: 0;
+}
+
+.stats-ratings {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.stats-ratings > div {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.stats-ratings dt {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.stats-ratings dd {
+  margin: 0;
+  color: var(--ink-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.stats .favourite-name {
+  overflow-wrap: anywhere;
+}
+
+.stats .favourite-meta {
+  white-space: normal;
+  text-align: right;
+}
+
+.stats .button,
+[data-testid='stats-empty'] .button,
+[data-testid='stats-error'] .button {
+  min-height: 44px;
 }

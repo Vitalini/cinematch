@@ -1,3 +1,4 @@
+import { t } from '../src/i18n/index.ts';
 import { expect, test, type Page } from '@playwright/test';
 
 /** The smallest hit area a control may have on the phone viewport, in CSS pixels. */
@@ -40,10 +41,13 @@ test('every control is at least 44 px in its smaller side on a 390 px phone', as
   expect(page.viewportSize()?.width).toBe(390);
 
   await page.goto('/onboarding');
+  await expect(page.getByTestId('age-step')).toBeVisible();
+  await expectTapTargets(page, 'year step');
+  await page.getByTestId('age-step').getByTestId('age-skip').click();
   const rows = page.getByTestId('onboarding-film');
-  await expect(rows).toHaveCount(15);
+  await expect(rows).toHaveCount(30);
   await expectTapTargets(page, 'onboarding');
-  for (let i = 0; i < 10; i++) await rows.nth(i).getByRole('radio', { name: i < 3 ? 'Love' : "Haven't seen", exact: true }).click();
+  for (let i = 0; i < 10; i++) await rows.nth(i).getByRole('radio', { name: i < 3 ? t.rating.loved : t.rating.ok, exact: true }).click();
   await page.getByTestId('onboarding-continue').click();
   await expect(page).toHaveURL(/\/$/);
 
@@ -56,10 +60,10 @@ test('every control is at least 44 px in its smaller side on a 390 px phone', as
   await cards.nth(0).getByRole('button', { name: 'Add to list' }).click();
   await expect(page.getByTestId('toast')).toBeVisible();
   await expectTapTargets(page, 'picks with a status line');
-  await cards.nth(1).getByRole('button', { name: 'Seen it' }).click();
-  await expect(page.getByTestId('rating-picker')).toBeVisible();
-  await expectTapTargets(page, 'rating picker');
-  await page.getByTestId('rating-picker').getByRole('button', { name: '6 out of 10' }).click();
+  await expect(cards.nth(1).getByTestId('rating-choice')).toBeVisible();
+  await expectTapTargets(page, 'rating choices');
+  await cards.nth(1).getByRole('radio', { name: t.rating.ok, exact: true }).click();
+  await expect(page.getByTestId('toast')).toContainText(t.rating.ok);
   await expect(page.locator('.results.is-refreshing')).toHaveCount(0);
 
   await page.goto('/list');

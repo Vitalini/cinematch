@@ -1,0 +1,145 @@
+import { expect, test, type Page } from '@playwright/test';
+import { t } from '../src/i18n/index.ts';
+
+test('skip the optional year once and continue with zero ratings', async ({ page }) => {
+  await page.goto('/onboarding');
+  const step = page.getByTestId('age-step');
+  await expect(step).toContainText(t.age.why);
+  await step.getByTestId('age-skip').click();
+  await expect(page.getByTestId('onboarding-film')).toHaveCount(30);
+  await expect(page.getByTestId('progress')).toHaveText(t.onboarding.progress(0, 10));
+  await expect(page.getByTestId('onboarding-continue')).toBeEnabled();
+  await page.reload();
+  await expect(page.getByTestId('onboarding-film')).toHaveCount(30);
+  await expect(step).toHaveCount(0);
+  expect(await (await page.request.get('/api/v1/profile')).json()).toMatchObject({ birthYear: null, marked: 0 });
+  await page.getByTestId('onboarding-continue').click();
+  await expect(page).toHaveURL(/\/$/);
+});
+
+test('save the year step, then change and remove the year on Taste', async ({ page }) => {
+  await page.goto('/onboarding');
+  const step = page.getByTestId('age-step');
+  await step.getByLabel(t.age.label, { exact: true }).fill('1990');
+  await step.getByTestId('age-save').click();
+  const field = page.getByTestId('taste-age');
+  await expect(field.getByTestId('birth-year-input')).toHaveValue('1990');
+  await page.reload();
+  await expect(step).toHaveCount(0);
+  await expect(field.getByTestId('birth-year-input')).toHaveValue('1990');
+  await field.getByTestId('birth-year-input').fill('1960');
+  await field.getByTestId('age-save').click();
+  await expect(field.getByRole('status')).toHaveText(t.age.saved(1960));
+  await page.reload();
+  await expect(field.getByTestId('birth-year-input')).toHaveValue('1960');
+  await field.getByTestId('age-remove').click();
+  await expect(field.getByRole('status')).toHaveText(t.age.removed);
+  await page.reload();
+  await expect(field.getByTestId('birth-year-input')).toHaveValue('');
+  await expect(field.getByTestId('age-remove')).toHaveCount(0);
+  await expect(step).toHaveCount(0);
+});
+
+test('History year enables family-safe cozy picks; changing and removing it persists', async ({ page }) => {
+  await page.goto('/history');
+  const field = page.getByTestId('history-age');
+  await field.getByTestId('birth-year-input').fill('2016');
+  await field.getByTestId('age-save').click();
+  await expect(field.getByRole('status')).toHaveText(t.age.saved(2016));
+  await page.reload();
+  await expect(field.getByTestId('birth-year-input')).toHaveValue('2016');
+  await page.goto('/');
+  await page.getByRole('button', { name: /^Cozy/ }).click();
+  await expect(page.getByTestId('film-card').first()).toBeVisible();
+  await expect(page.getByTestId('understood-suitability')).toHaveText(t.understood.suitability.family);
+  await page.goto('/history');
+  await field.getByTestId('birth-year-input').fill('1990');
+  await field.getByTestId('age-save').click();
+  await expect(field.getByRole('status')).toHaveText(t.age.saved(1990));
+  await page.reload();
+  await expect(field.getByTestId('birth-year-input')).toHaveValue('1990');
+  await field.getByTestId('age-remove').click();
+  await expect(field.getByRole('status')).toHaveText(t.age.removed);
+  await page.reload();
+  await expect(field.getByTestId('birth-year-input')).toHaveValue('');
+  await page.goto('/');
+  await page.getByRole('button', { name: /^Cozy/ }).click();
+  await expect(page.getByTestId('film-card')).toHaveCount(5);
+  await expect(page.getByTestId('understood-suitability')).toHaveCount(0);
+});
+
+test('Drama loads its pack and ten ratings earn Drama Explorer on Taste and Stats', async ({ page }) => {
+  await page.goto('/onboarding');
+  await page.getByTestId('age-step').getByTestId('age-skip').click();
+  const chip = page.getByTestId('theme-chip').and(page.locator('[data-theme="drama"]'));
+  await expect(chip).toContainText(t.themes.drama.label);
+  const loaded = page.waitForResponse((r) => r.url().endsWith('/api/v1/onboarding?pack=drama'));
+  await chip.click();
+  const response = await loaded;
+  expect(response.ok()).toBe(true);
+  const pack = await response.json() as { films: { id: string }[] };
+  expect(pack.films).toHaveLength(22);
+  const tiles = page.getByTestId('onboarding-film');
+  await expect(tiles).toHaveCount(pack.films.length);
+  expect(await tiles.evaluateAll((els) => els.map((el) => el.getAttribute('data-film-id')))).toEqual(pack.films.map((film) => film.id));
+  await expect(chip).toHaveAttribute('aria-pressed', 'true');
+  const badge = page.getByTestId('badge').and(page.locator('[data-badge="drama:rated"]'));
+  await expect(badge.getByTestId('badge-progress')).toHaveText(t.badges.progress(0, 10));
+  for (let i = 0; i < 10; i++) {
+    const saved = page.waitForResponse((r) => r.url().endsWith('/api/v1/reactions') && r.request().method() === 'POST');
+    await tiles.nth(i).getByRole('radio', { name: t.rating.ok, exact: true }).click();
+    expect((await saved).ok()).toBe(true);
+    if (i === 0) await expect(badge.getByTestId('badge-progress')).toHaveText(t.badges.progress(1, 10));
+  }
+  await expect(badge.getByTestId('badge-name')).toHaveText(t.themes.drama.rated);
+  await expect(badge).toHaveAttribute('data-earned', 'true');
+  await expect(badge.getByTestId('badge-progress')).toHaveText(t.badges.progress(10, 10));
+  await expect(page.getByTestId('progress')).toHaveText(t.onboarding.progressDone(10));
+  await page.getByTestId('pack-default').click();
+  await expect(tiles).toHaveCount(30);
+  await expect(page.getByTestId('pack-default')).toHaveAttribute('aria-pressed', 'true');
+  await page.goto('/stats');
+  await expect(badge).toHaveAttribute('data-earned', 'true');
+  await expect(badge.getByTestId('badge-progress')).toHaveText(t.badges.progress(10, 10));
+  await expect(page.getByTestId('stats-film-ratings').locator('[data-level="ok"]')).toContainText(t.stats.levelCount(10, 100));
+});
+
+/** Whole Taste tiles between the header (when on screen) and the Taste bar, and the document width. */
+const tasteLayout = (page: Page) =>
+  page.evaluate(() => {
+    const footer = document.querySelector('.taste-bar')!.getBoundingClientRect();
+    const header = document.querySelector('header')?.getBoundingClientRect();
+    const top = header && header.top <= 0 && header.bottom > 0 ? header.bottom : 0;
+    const bottom = footer.top >= 0 && footer.top < innerHeight ? footer.top : innerHeight;
+    const whole = [...document.querySelectorAll('[data-testid="onboarding-film"]')].filter((el) => {
+      const box = el.getBoundingClientRect();
+      return box.top >= top && box.bottom <= bottom && box.left >= 0 && box.right <= 390;
+    }).length;
+    return { whole, width: document.documentElement.scrollWidth };
+  });
+
+for (const colorScheme of ['light', 'dark'] as const) {
+  test(`Taste shows four whole films on its first 390 px screen, six once scrolled, and no sideways scroll, ${colorScheme}`, async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.emulateMedia({ colorScheme });
+    await page.goto('/onboarding');
+    await page.getByTestId('age-step').getByTestId('age-skip').click();
+    await expect(page.getByTestId('onboarding-film')).toHaveCount(30);
+    await page.evaluate(() => document.fonts.ready);
+    // The first screen after the year step: the introduction, one row of theme chips and the search above the films.
+    const first = await tasteLayout(page);
+    expect(first.whole).toBeGreaterThanOrEqual(4);
+    expect(first.width).toBeLessThanOrEqual(390);
+    // The chips scroll inside their row; a chip reached by the keyboard shows whole.
+    const last = page.getByTestId('theme-chip').last();
+    await last.focus();
+    const box = (await last.boundingBox())!;
+    expect(box.x).toBeGreaterThanOrEqual(0);
+    expect(box.x + box.width).toBeLessThanOrEqual(390);
+    // One screen of the grid.
+    await page.getByTestId('onboarding-film').first().evaluate((el) => el.scrollIntoView({ block: 'start' }));
+    const screen = await tasteLayout(page);
+    expect(screen.whole).toBeGreaterThanOrEqual(6);
+    expect(screen.width).toBeLessThanOrEqual(390);
+  });
+}

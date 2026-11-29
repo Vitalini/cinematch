@@ -4,6 +4,7 @@ import { openDb, type DbHandle } from '../../../db/client.ts';
 import { film, profile, profileTaste, reaction, recommendationLog, tvSeries, tvSeriesWatch } from '../../../db/schema.ts';
 import { getRuntime, type Runtime } from '../../runtime.ts';
 import { COOKIE_NAME, readCookie, verifyProfileId } from '../../session.ts';
+import { t } from '../../../i18n/index.ts';
 import { setAccessConfig } from '../http.ts';
 import { PEER_HEADER, peerStamp } from '../peer.ts';
 import { deleteProfile, listProfiles, renameProfile, resetMarks } from '../profiles.ts';
@@ -31,7 +32,7 @@ async function seed() {
   await h.db.insert(reaction).values([
     { profileId: id, filmId: 'Q1', kind: 'seen', rating: 4, createdAt: new Date('2020-01-01') },
     { profileId: id, filmId: 'Q1', kind: 'watchlist', createdAt: new Date('2021-01-01') },
-    { profileId: id, filmId: 'Q2', kind: 'love', rating: 9 },
+    { profileId: id, filmId: 'Q2', kind: 'love' },
   ]);
   await h.db.insert(tvSeriesWatch).values({ profileId: id, seriesId: 'Q3', rating: 8 });
   await h.db.insert(profileTaste).values({ profileId: id, nRated: 1 });
@@ -51,7 +52,7 @@ const guardedRoutes = () => [
 ];
 
 describe('admin profiles', () => {
-  it('counts latest film marks and ratings and series marks, including an empty profile', async () => {
+  it('counts latest film marks, rated films and series marks, including an empty profile', async () => {
     await seed();
     await h.db.insert(profile).values({});
     const rows = await listProfiles(h.db);
@@ -59,6 +60,18 @@ describe('admin profiles', () => {
     expect(rows.find((p) => p.id !== id)).toMatchObject({ label: null, filmMarks: 0, ratings: 0, seriesMarks: 0 });
     expect(rows[0]!.createdAt).toMatch(/Z$/);
     expect(rows[0]!.lastSeenAt).toMatch(/Z$/);
+  });
+
+  it('shows an age band from the year of birth, and never the year', async () => {
+    const years = [2016, 2012, 2008, 2007, null];
+    const ids = await Promise.all(years.map(async (birthYear) => (await h.db.insert(profile).values({ birthYear }).returning())[0]!.id));
+    const rows = await listProfiles(h.db, 2026);
+    const bands = ids.map((pid) => rows.find((r) => r.id === pid)!.ageBand);
+    expect(bands).toEqual(['under_13', 'teen', 'teen', 'adult', null]);
+    expect(bands.map((b) => (b ? t.admin.profiles.ageBands[b] : t.admin.profiles.noAge))).toEqual(['Under 13', '13–17', '13–17', 'Adult', '—']);
+    for (const row of rows) expect(row).not.toHaveProperty('birthYear');
+    expect(await renameProfile(h.db, ids[0]!, { label: 'Kid' })).not.toHaveProperty('birthYear');
+    expect(JSON.stringify(await (await routes.listProfilesRoute(request('GET'), emptyCtx())).json())).not.toMatch(/birth|[:"](2016|2012|2008|2007)\b/);
   });
 
   it('trims a rename, accepts 60 characters and refuses blank or 61 characters', async () => {
@@ -69,8 +82,9 @@ describe('admin profiles', () => {
 
   it('resets all marks and taste but keeps the profile and request log', async () => {
     await seed();
+    await h.db.update(profile).set({ birthYear: 2016 }).where(eq(profile.id, id));
     expect(await resetMarks(h.db, id)).toEqual({ reset: true });
-    expect(await h.db.select().from(profile)).toHaveLength(1);
+    expect(await h.db.select().from(profile)).toMatchObject([{ id, birthYear: null }]);
     expect(await h.db.select().from(reaction)).toHaveLength(0);
     expect(await h.db.select().from(tvSeriesWatch)).toHaveLength(0);
     expect(await h.db.select().from(profileTaste)).toHaveLength(0);

@@ -184,7 +184,7 @@ export const UNKNOWN_TEXT_MIN_LEAD = 0.25;
  * True when the parser read nothing from the text: no runtime, company, seed, genre, feel word,
  * documentary or lesser-known phrase. A mood from the embedding alone is not a word read.
  */
-export const nothingRead = (request: ParsedText['request']) => Object.keys(request).every((k) => k === 'queryVector' || k === 'moodId');
+export const nothingRead = (request: ParsedText['request']) => Object.keys(request).every((k) => k === 'queryVector' || k === 'moodId' || k === 'namesTopic');
 
 /** True when one of `words` occurs in a film's title or model text. */
 export async function catalogKnowsAWord(db: Db, words: readonly string[]): Promise<boolean> {
@@ -243,6 +243,24 @@ export function wordAxes(text: string): Partial<Axes> | null {
   return Object.keys(out).length ? out : null;
 }
 
+/** Words that only say how a film should feel: the words of the mood names that name no genre, common synonyms and the words around them. */
+const MOOD_WORDS = new Set([
+  ...MOODS.flatMap((m) => contentWords(m.label)).filter((w) => textGenres(w).length === 0),
+  ...['cosy', 'fun', 'warm', 'heartwarming', 'sweet', 'gentle', 'tense', 'suspenseful', 'exciting', 'thrilling', 'creepy', 'spooky', 'moving', 'touching', 'emotional', 'inspiring'],
+  ...['in', 'mood', 'kind', 'feel', 'feeling', 'really', 'very', 'so', 'quite', 'pretty', 'nice', "i'm", "i'd", 'like'],
+]);
+const NO_TOPIC_PHRASES = [RUNTIME_RE, SHORT_RE, LESSER_KNOWN_RE, ...COMPANY_RULES.map(([, re]) => re), ...AXIS_WORDS.map(([re]) => re)].map((re) => new RegExp(re.source, 'gi'));
+
+/**
+ * True when the text names a topic: a genre, style, era, subject, title or person. Text that
+ * holds only constraints (runtime, company, lesser-known), feel words and mood words names none
+ * ("something cozy under 100 minutes", "slow and dark"). Any other word counts as a topic.
+ */
+export function namesTopic(text: string): boolean {
+  const left = NO_TOPIC_PHRASES.reduce((t, re) => t.replace(re, ' '), text);
+  return contentWords(left).some((w) => !CONNECTIVES.has(w) && !MOOD_WORDS.has(w));
+}
+
 /**
  * Free text to request fields: rules first, then the rest embedded with the query prefix.
  * Genre words ("courtroom", "sports", "space") become a genre filter and a topical term. A
@@ -253,6 +271,7 @@ export function wordAxes(text: string): Partial<Axes> | null {
  */
 export async function parseText(text: string, deps: ParseDeps): Promise<ParsedText> {
   const out = await parseRules(text, deps.resolveTitle);
+  if (namesTopic(text)) out.request.namesTopic = true;
   if (!hasContent(out.rest)) return out;
   const [queryVector] = await deps.embedder.embed([QUERY_PREFIX + out.rest]);
   out.request.queryVector = queryVector!;

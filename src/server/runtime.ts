@@ -5,6 +5,7 @@ import { sql } from 'drizzle-orm';
 import { loadEnv } from '../config/env.ts';
 import { getEmbedder, modelCached, type Embedder } from '../data/embed/model.ts';
 import { openDb, type Db, type DbHandle } from '../db/client.ts';
+import type { Suitability } from '../engine/age.ts';
 import type { CandidateSource } from '../engine/types.ts';
 import { llmFromEnv, type Llm } from '../llm/client.ts';
 import { fromRoot } from '../paths.ts';
@@ -12,6 +13,7 @@ import { createCandidateSource } from './candidates.ts';
 import { behindGate } from './gate.ts';
 import { parseText } from './parse-text.ts';
 import { loadIndex, type SearchIndex } from './search.ts';
+import { themeCounts, type ThemeCounts } from './themes.ts';
 
 export type ModelState = 'idle' | 'loading' | 'ready' | 'unavailable';
 
@@ -32,7 +34,9 @@ export interface Runtime {
   modelState(): ModelState;
   /** The title index, built on first use and again on the first use after `invalidateIndex`. */
   searchIndex(): Promise<SearchIndex>;
-  /** Marks the title index stale after a title was added, edited, hidden or deleted. */
+  /** The titles per theme under a suitability rule, counted on first use and again after `invalidateIndex`. */
+  themeCounts(rule: Suitability): Promise<ThemeCounts>;
+  /** Marks the title index and the theme counts stale after a title was added, edited, hidden or deleted. */
   invalidateIndex(): void;
   /** Follows a catalog change: a new catalog version, a fresh index and, for the memory backend, a new source. */
   refreshCatalog(): Promise<void>;
@@ -76,8 +80,22 @@ export async function createRuntime(opts: {
       index = null;
       throw err;
     }));
+  const counts = new Map<string, Promise<ThemeCounts>>();
+  const cachedCounts = (rule: Suitability) => {
+    const key = `${rule.kids}:${rule.teenAge}`;
+    let hit = counts.get(key);
+    if (!hit) {
+      hit = themeCounts(opts.db, rule).catch((err: unknown) => {
+        counts.delete(key);
+        throw err;
+      });
+      counts.set(key, hit);
+    }
+    return hit;
+  };
   const invalidateIndex = () => {
     index = null;
+    counts.clear();
   };
   return {
     db: opts.db,
@@ -93,6 +111,7 @@ export async function createRuntime(opts: {
     embedder,
     modelState: () => state,
     searchIndex,
+    themeCounts: cachedCounts,
     invalidateIndex,
     async refreshCatalog() {
       version = await readVersion(opts.db);

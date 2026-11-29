@@ -1,7 +1,10 @@
+import { minorRule } from './age.ts';
 import type { Axes, Candidate, Filters, RecommendInput, SeedModifier } from './types.ts';
 
 /** The highest `min_age` allowed for company "kids" (PG). */
 export const KIDS_MAX_AGE = 8;
+/** The highest normalised intensity an unrated film may have under the teen rule: 3 on the 1-5 scale. */
+export const TEEN_MAX_INTENSITY = 0.5;
 /** The `shorter` modifier asks for at least this many minutes less than the seed. */
 export const SHORTER_BY_MIN = 10;
 /**
@@ -40,7 +43,7 @@ export function seedAxisBounds(input: RecommendInput, seed?: Candidate | null): 
  * The hard filters of a request. Loved and liked films count as seen: they shape the taste
  * vector but are never picked. A seed adds itself to the exclusions and may tighten the runtime
  * (`shorter`), ask for films released after it (`newer`) or bound an axis (`lighter`, `darker`,
- * `faster`; see `seedAxisBounds`).
+ * `faster`; see `seedAxisBounds`). A viewer under 18 adds the rule for their age, whatever the request.
  */
 export function buildFilters(input: RecommendInput, seed?: Candidate | null): Filters {
   const { request, profile } = input;
@@ -52,11 +55,13 @@ export function buildFilters(input: RecommendInput, seed?: Candidate | null): Fi
   const afterYear = seed && request.seed?.modifiers.includes('newer') && seed.year != null ? seed.year : null;
   const excludeIds = new Set([...profile.excludeIds, ...profile.likedIds]);
   if (request.seed) excludeIds.add(request.seed.filmId);
+  const rule = minorRule(profile.viewer);
   return {
     maxRuntimeMin,
     afterYear,
     ...seedAxisBounds(input, seed),
-    kids: request.company === 'kids',
+    kids: request.company === 'kids' || rule.kids,
+    teenAge: rule.teenAge,
     excludeIds,
     excludeDocumentaries: !request.includeDocumentaries && seed?.documentary !== true,
     requireMood: request.moodId != null || request.seed != null || request.axisTarget != null,
@@ -69,12 +74,22 @@ export function kidsOk(c: Pick<Candidate, 'minAge' | 'mood'>): boolean {
   return c.minAge != null ? c.minAge <= KIDS_MAX_AGE : c.mood?.familyOk === true;
 }
 
+/**
+ * Teen rule at age floor `age`: a rated film from its minimum age (PG-13 from 13, R at 17, NC-17
+ * never); an unrated film only with a mood row, a mild intensity and no horror.
+ */
+export function teenOk(c: Pick<Candidate, 'minAge' | 'mood' | 'genres'>, age: number): boolean {
+  if (c.minAge != null) return c.minAge <= age;
+  return c.mood != null && c.mood.axes.intensity <= TEEN_MAX_INTENSITY && !c.genres.includes('horror');
+}
+
 /** A film with an unknown runtime fails any runtime limit. */
 export function passesFilters(c: Candidate, f: Filters): boolean {
   if (f.excludeIds.has(c.id)) return false;
   if (f.maxRuntimeMin != null && (c.runtimeMin == null || c.runtimeMin > f.maxRuntimeMin)) return false;
   if (f.afterYear != null && (c.year == null || c.year <= f.afterYear)) return false;
   if (f.kids && !kidsOk(c)) return false;
+  if (f.teenAge != null && !teenOk(c, f.teenAge)) return false;
   if (f.excludeDocumentaries && c.documentary) return false;
   if (f.requireMood && c.mood == null) return false;
   if (f.genres && !c.genres.some((g) => f.genres!.has(g))) return false;

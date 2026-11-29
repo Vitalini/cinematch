@@ -1,5 +1,5 @@
-import { describe, expect, it } from 'vitest';
-import { DISMISS_KEY, SUMMARY_KEY, TASTE_NOTE_SCRIPT, VISITOR_SCRIPT, visitorOf } from '../visitor.ts';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { AGE_ASKED_KEY, ageAsked, DISMISS_KEY, forgetAgeAsked, markAgeAsked, showAgeStep, SUMMARY_KEY, TASTE_NOTE_SCRIPT, VISITOR_SCRIPT, visitorOf } from '../visitor.ts';
 
 /** Runs the two inline scripts as a browser would before the first paint, on fake globals. */
 function firstPaint(store: Record<string, string>) {
@@ -32,3 +32,32 @@ describe('the first-paint visitor flag', () => {
     expect(visitorOf('0,0', true)).toBe('none');
   });
 });
+
+describe('the year step', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  /** A browser store on the test globals. */
+  const browserStore = () => {
+    const store = new Map<string, string>();
+    vi.stubGlobal('localStorage', { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => store.set(k, v), removeItem: (k: string) => store.delete(k) });
+    return store;
+  };
+
+  it('shows while the profile has no year and this browser has not answered it', () => {
+    expect(showAgeStep(null, false)).toBe(true);
+    expect(showAgeStep(null, true)).toBe(false);
+    expect(showAgeStep(1990, false)).toBe(false);
+  });
+
+  it('is answered once marked, keeps no year, and is asked again after the reset helper runs', () => {
+    const store = browserStore();
+    expect(ageAsked()).toBe(false);
+    markAgeAsked();
+    expect(ageAsked()).toBe(true);
+    expect([...store.entries()]).toEqual([[AGE_ASKED_KEY, '1']]);
+    forgetAgeAsked();
+    expect(store.has(AGE_ASKED_KEY)).toBe(false);
+    expect(showAgeStep(null, ageAsked())).toBe(true);
+  });
+});
+

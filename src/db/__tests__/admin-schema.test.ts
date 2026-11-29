@@ -37,7 +37,7 @@ beforeAll(async () => {
   cpSync(fromRoot('drizzle'), tmp, { recursive: true });
   const journalPath = join(tmp, 'meta', '_journal.json');
   const journal = JSON.parse(readFileSync(journalPath, 'utf8')) as { entries: Array<{ tag: string }> };
-  journal.entries = journal.entries.filter((e) => !e.tag.startsWith('0003'));
+  journal.entries = journal.entries.filter((e) => Number(e.tag.slice(0, 4)) <= 2);
   writeFileSync(journalPath, JSON.stringify(journal));
 
   client = new PGlite({ extensions: { vector, pg_trgm } });

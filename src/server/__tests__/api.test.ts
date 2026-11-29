@@ -4,11 +4,14 @@ import { EMBEDDING_DIM, type Embedder } from '../../data/embed/model.ts';
 import { openDb, type DbHandle } from '../../db/client.ts';
 import { loadFixtureCatalog } from '../../db/fixture-catalog.ts';
 import { profile, recommendationLog } from '../../db/schema.ts';
-import { byTitle } from '../../engine/__tests__/fixture-source.ts';
+import { byTitle, fixtureCandidates } from '../../engine/__tests__/fixture-source.ts';
+import { kidsOk } from '../../engine/filters.ts';
 import { readFixtureSeries } from '../../db/load-fixture.ts';
-import { handleHealth, handleLists, handleOnboardingGet, handleOnboardingPost, handleProfile, handleProfileDelete, handleReactionPost, handleRecommend, handleSearch, handleSeriesWatchDelete, handleSeriesWatchPut, handleStats, handleTitleSearch } from '../api.ts';
+import { handleBadges, handleHealth, handleLists, handleOnboardingGet, handleOnboardingPost, handleProfile, handleProfileDelete, handleProfilePatch, handleReactionPost, handleRecommend, handleSearch, handleSeriesWatchDelete, handleSeriesWatchPut, handleStats, handleTitleSearch } from '../api.ts';
 import { createPgSource } from '../candidates.ts';
 import { createRuntime, type Runtime } from '../runtime.ts';
+import type { Llm } from '../../llm/client.ts';
+import { t } from '../../i18n/index.ts';
 import { COOKIE_NAME, signProfileId } from '../session.ts';
 
 /** Every text embeds to the first film's direction: enough for the parser and the engine. */
@@ -124,20 +127,20 @@ describe('API v1', () => {
     expect((await handleRecommend(noModel, post('/recommend', { moodId: 'scary' }))).status).toBe(200);
   });
 
-  it('runs onboarding: 15 films to mark, marks stored, loved films shape and leave the picks', async () => {
+  it('runs onboarding: 30 films to rate, ratings stored, loved films shape and leave the picks', async () => {
     const start = await handleOnboardingGet(rt, get('/onboarding'));
     const cookie = cookieOf(start)!;
-    const { films, marks, minMarks } = await read(start);
-    expect(films).toHaveLength(15);
-    expect(new Set(films.map((f: { id: string }) => f.id)).size).toBe(15);
-    expect(marks).toEqual([]);
+    const { films, ratings, minMarks } = await read(start);
+    expect(films).toHaveLength(30);
+    expect(new Set(films.map((f: { id: string }) => f.id)).size).toBe(30);
+    expect(ratings).toEqual([]);
     expect(minMarks).toBe(10);
 
     const loved = [byTitle('Arrival'), byTitle('Predestination')];
     const saved = await handleOnboardingPost(rt, post('/onboarding', { marks: [...loved.map((filmId) => ({ filmId, kind: 'love' })), { filmId: byTitle('Primer'), kind: 'dislike' }] }, cookie));
     expect(await read(saved)).toMatchObject({ marked: 3, tasteFilms: 3, liked: 2 });
     const again = await read(await handleOnboardingGet(rt, get('/onboarding', cookie)));
-    expect(again.marks).toHaveLength(3);
+    expect(again.ratings).toHaveLength(3);
 
     const picks = await read(await handleRecommend(rt, post('/recommend', { moodId: 'mind_bending' }, cookie)));
     const ids = picks.items.map((i: { film: { id: string } }) => i.film.id);
@@ -201,14 +204,15 @@ describe('title search', () => {
 });
 
 describe('taste count', () => {
-  it('counts card reactions that shape the taste next to onboarding marks', async () => {
+  it('counts films rated on any screen; a hidden or watchlisted film is not rated', async () => {
     const start = await handleOnboardingGet(rt, get('/onboarding'));
     const cookie = cookieOf(start)!;
-    await handleOnboardingPost(rt, post('/onboarding', { marks: [{ filmId: byTitle('Arrival'), kind: 'love' }, { filmId: byTitle('Primer'), kind: 'not_seen' }] }, cookie));
+    await handleOnboardingPost(rt, post('/onboarding', { marks: [{ filmId: byTitle('Arrival'), kind: 'love' }, { filmId: byTitle('Primer'), kind: 'seen' }] }, cookie));
     expect(await read(await handleProfile(rt, get('/profile', cookie)))).toMatchObject({ marked: 2, tasteFilms: 1 });
     await handleReactionPost(rt, post('/reactions', { filmId: byTitle('Memento'), kind: 'seen', rating: 9 }, cookie));
     await handleReactionPost(rt, post('/reactions', { filmId: byTitle('Speed'), kind: 'hide' }, cookie));
-    expect(await read(await handleProfile(rt, get('/profile', cookie)))).toMatchObject({ marked: 2, tasteFilms: 2 });
+    await handleReactionPost(rt, post('/reactions', { filmId: byTitle('Dune'), kind: 'watchlist' }, cookie));
+    expect(await read(await handleProfile(rt, get('/profile', cookie)))).toMatchObject({ marked: 3, tasteFilms: 3 });
   });
 });
 
@@ -217,10 +221,10 @@ describe('onboarding marks', () => {
     const cookie = cookieOf(await handleOnboardingGet(rt, get('/onboarding')))!;
     const [a, b, c] = ['Arrival', 'Primer', 'Memento'].map(byTitle);
     await handleOnboardingPost(rt, post('/onboarding', { marks: [{ filmId: a, kind: 'love' }, { filmId: b, kind: 'dislike' }] }, cookie));
-    const saved = await read(await handleOnboardingPost(rt, post('/onboarding', { marks: [{ filmId: a, kind: 'love' }, { filmId: c, kind: 'not_seen' }], cleared: [b] }, cookie)));
+    const saved = await read(await handleOnboardingPost(rt, post('/onboarding', { marks: [{ filmId: a, kind: 'love' }, { filmId: c, kind: 'seen' }], cleared: [b] }, cookie)));
     expect(saved).toMatchObject({ marked: 2, tasteFilms: 1 });
-    const marks = (await read(await handleOnboardingGet(rt, get('/onboarding', cookie)))).marks.map((m: { filmId: string }) => m.filmId);
-    expect(marks.sort()).toEqual([a, c].sort());
+    const rated = (await read(await handleOnboardingGet(rt, get('/onboarding', cookie)))).ratings.map((m: { filmId: string }) => m.filmId);
+    expect(rated.sort()).toEqual([a, c].sort());
   });
 
   it('counts a "seen" mark toward the minimum without changing the taste', async () => {
@@ -228,8 +232,8 @@ describe('onboarding marks', () => {
     const [a, b] = ['Arrival', 'Primer'].map(byTitle);
     expect(await read(await handleOnboardingPost(rt, post('/onboarding', { marks: [{ filmId: a, kind: 'love' }] }, cookie)))).toMatchObject({ marked: 1, tasteFilms: 1 });
     expect(await read(await handleOnboardingPost(rt, post('/onboarding', { marks: [{ filmId: b, kind: 'seen' }] }, cookie)))).toMatchObject({ marked: 2, tasteFilms: 1, liked: 1 });
-    const marks = (await read(await handleOnboardingGet(rt, get('/onboarding', cookie)))).marks;
-    expect(marks).toContainEqual({ filmId: b, kind: 'seen' });
+    const { ratings } = await read(await handleOnboardingGet(rt, get('/onboarding', cookie)));
+    expect(ratings).toContainEqual({ filmId: b, level: 'ok' });
   });
 
   it('clears one un-marked film on its own, with no other mark sent', async () => {
@@ -237,8 +241,144 @@ describe('onboarding marks', () => {
     const [a, b] = ['Arrival', 'Primer'].map(byTitle);
     await handleOnboardingPost(rt, post('/onboarding', { marks: [{ filmId: a, kind: 'love' }, { filmId: b, kind: 'love' }] }, cookie));
     expect(await read(await handleOnboardingPost(rt, post('/onboarding', { marks: [], cleared: [b] }, cookie)))).toMatchObject({ marked: 1, tasteFilms: 1 });
-    expect((await read(await handleOnboardingGet(rt, get('/onboarding', cookie)))).marks.map((m: { filmId: string }) => m.filmId)).toEqual([a]);
+    expect((await read(await handleOnboardingGet(rt, get('/onboarding', cookie)))).ratings.map((m: { filmId: string }) => m.filmId)).toEqual([a]);
     expect((await handleOnboardingPost(rt, post('/onboarding', { marks: [], cleared: [] }, cookie))).status).toBe(400);
+  });
+
+  it('refuses "not seen", which is no longer a mark', async () => {
+    const cookie = cookieOf(await handleOnboardingGet(rt, get('/onboarding')))!;
+    const res = await handleOnboardingPost(rt, post('/onboarding', { marks: [{ filmId: byTitle('Arrival'), kind: 'not_seen' }] }, cookie));
+    expect(res.status).toBe(400);
+    expect((await read(res)).error.code).toBe('invalid_request');
+  });
+
+  it('returns the level of films rated from a card, old 1-10 ratings in bands', async () => {
+    const cookie = cookieOf(await handleOnboardingGet(rt, get('/onboarding')))!;
+    const [a, b, c] = ['Arrival', 'Primer', 'Memento'].map(byTitle);
+    await handleReactionPost(rt, post('/reactions', { filmId: a, kind: 'seen', rating: 9 }, cookie));
+    await handleReactionPost(rt, post('/reactions', { filmId: b, kind: 'seen', rating: 6 }, cookie));
+    await handleReactionPost(rt, post('/reactions', { filmId: c, kind: 'dislike' }, cookie));
+    const { ratings } = await read(await handleOnboardingGet(rt, get('/onboarding', cookie)));
+    expect(new Map(ratings.map((r: { filmId: string; level: string }) => [r.filmId, r.level]))).toEqual(new Map([[a, 'loved'], [b, 'ok'], [c, 'not_for_me']]));
+    expect(await read(await handleProfile(rt, get('/profile', cookie)))).toMatchObject({ marked: 3 });
+  });
+});
+
+describe('theme packs and badges', () => {
+  it('lists the visible themes with a pack flag, and loads a pack with the ratings of its films', async () => {
+    const cookie = cookieOf(await handleOnboardingGet(rt, get('/onboarding')))!;
+    const { themes } = await read(await handleOnboardingGet(rt, get('/onboarding', cookie)));
+    expect(themes).toEqual(['comedy', 'drama', 'thriller', 'crime', '2000s', '2010s'].map((id) => ({ id, pack: true })));
+    const first = (await read(await handleOnboardingGet(rt, get('/onboarding?pack=drama', cookie)))).films[0].id;
+    await handleReactionPost(rt, post('/reactions', { filmId: first, kind: 'love' }, cookie));
+    const pack = await read(await handleOnboardingGet(rt, get('/onboarding?pack=drama', cookie)));
+    expect(pack.films.length).toBeGreaterThanOrEqual(10);
+    expect(pack.films.every((f: { genres: string[] }) => f.genres.includes('drama'))).toBe(true);
+    expect(pack.ratings).toEqual([{ filmId: first, level: 'loved' }]);
+    expect(Object.keys(pack).sort()).toEqual(['films', 'ratings']);
+  });
+
+  it('answers 400 unknown_theme for an unknown pack, and 404 no_pack for a hidden theme or one with no pack', async () => {
+    const unknown = await handleOnboardingGet(rt, get('/onboarding?pack=nope'));
+    expect(unknown.status).toBe(400);
+    expect((await read(unknown)).error.code).toBe('unknown_theme');
+    for (const id of ['horror', 'series']) {
+      const res = await handleOnboardingGet(rt, get(`/onboarding?pack=${id}`));
+      expect(res.status).toBe(404);
+      expect((await read(res)).error.code).toBe('no_pack');
+    }
+  });
+
+  it('answers two badges for each visible theme', async () => {
+    const res = await handleBadges(rt, get('/badges'));
+    expect(res.status).toBe(200);
+    const badges = await read(res);
+    expect(badges).toHaveLength(12);
+    expect(badges.slice(0, 2)).toEqual([
+      { themeId: 'comedy', kind: 'rated', count: 0, goal: 10, earned: false },
+      { themeId: 'comedy', kind: 'loved', count: 0, goal: 10, earned: false },
+    ]);
+  });
+});
+
+const patch = (body: unknown, cookie: string) => new Request(`${BASE}/profile`, { method: 'PATCH', headers: { 'content-type': 'application/json', cookie }, body: typeof body === 'string' ? body : JSON.stringify(body) });
+
+describe('year of birth', () => {
+  it('sets, changes and removes the year, and shows it on the profile and onboarding', async () => {
+    const cookie = cookieOf(await handleProfile(rt, get('/profile')))!;
+    expect(await read(await handleProfile(rt, get('/profile', cookie)))).toMatchObject({ birthYear: null });
+    const saved = await handleProfilePatch(rt, patch({ birthYear: 1990 }, cookie));
+    expect(saved.status).toBe(200);
+    expect(await read(saved)).toMatchObject({ marked: 0, tasteFilms: 0 });
+    expect(await read(await handleProfile(rt, get('/profile', cookie)))).toMatchObject({ birthYear: 1990 });
+    expect(await read(await handleOnboardingGet(rt, get('/onboarding', cookie)))).toMatchObject({ birthYear: 1990 });
+    await handleProfilePatch(rt, patch({ birthYear: 2016 }, cookie));
+    expect((await read(await handleProfile(rt, get('/profile', cookie)))).birthYear).toBe(2016);
+    await handleProfilePatch(rt, patch({ birthYear: null }, cookie));
+    expect((await read(await handleProfile(rt, get('/profile', cookie)))).birthYear).toBeNull();
+  });
+
+  it('refuses a year before 1900 or after this year, a fraction, a string and extra fields', async () => {
+    const cookie = cookieOf(await handleProfile(rt, get('/profile')))!;
+    for (const body of [{ birthYear: 1899 }, { birthYear: new Date().getUTCFullYear() + 1 }, { birthYear: 1990.5 }, { birthYear: '1990' }, {}, { birthYear: 1990, extra: 1 }, '{']) {
+      const res = await handleProfilePatch(rt, patch(body, cookie));
+      expect(res.status).toBe(400);
+      expect((await read(res)).error.code).toMatch(/^invalid_/);
+    }
+    expect((await read(await handleProfile(rt, get('/profile', cookie)))).birthYear).toBeNull();
+  });
+
+  it('offers a viewer under 13 only films that pass the kids rule', async () => {
+    const cookie = cookieOf(await handleProfile(rt, get('/profile')))!;
+    await handleProfilePatch(rt, patch({ birthYear: new Date().getUTCFullYear() - 9 }, cookie));
+    const { films } = await read(await handleOnboardingGet(rt, get('/onboarding', cookie)));
+    expect(films.length).toBeGreaterThan(0);
+    for (const f of films) expect(kidsOk(fixtureCandidates.find((c) => c.id === f.id)!)).toBe(true);
+  });
+
+  it('says when an age rule filters the picks: family-safe under 13, teen-safe from 13 to 17, nothing for an adult', async () => {
+    const thisYear = new Date().getUTCFullYear();
+    for (const [birthYear, suitability] of [[thisYear - 10, 'family'], [thisYear - 16, 'teen'], [thisYear - 40, undefined]] as const) {
+      const cookie = cookieOf(await handleProfile(rt, get('/profile')))!;
+      await handleProfilePatch(rt, patch({ birthYear }, cookie));
+      const { understood } = await read(await handleRecommend(rt, post('/recommend', { moodId: 'cozy', company: 'solo' }, cookie)));
+      expect(understood.suitability).toBe(suitability);
+    }
+    const anyone = await read(await handleRecommend(rt, post('/recommend', { moodId: 'cozy', company: 'kids' })));
+    expect(anyone.understood).not.toHaveProperty('suitability');
+  });
+
+  it('leaves the era line out of what the optional LLM sees and rewords, and never sends a pick it leads', async () => {
+    const calls: string[] = [];
+    const llm: Llm = { model: 'stub', stats: { calls: 0, fallbacks: 0 }, callTool: async (call) => (calls.push(call.user), null) };
+    const withLlm = await createRuntime({ db: h.db, source: rt.source, cookieSecret: SECRET, loadEmbedder: async () => stubEmbedder, llm });
+    const eraLine = t.reasons.eraFit;
+    let seen = 0;
+    let led = 0;
+    for (const birthYear of [1950, 1960, 1975, 1990, 2010]) {
+      const cookie = cookieOf(await handleProfile(withLlm, get('/profile')))!;
+      await handleProfilePatch(withLlm, patch({ birthYear }, cookie));
+      for (const moodId of ['cozy', 'moving', 'epic', 'funny', 'tense', 'calm_beautiful']) {
+        const before = calls.length;
+        const { items } = await read(await handleRecommend(withLlm, post('/recommend', { moodId }, cookie)));
+        seen += items.filter((i: { reasons: string[] }) => i.reasons.includes(eraLine)).length;
+        const eraLed = items.filter((i: { reasons: string[] }) => i.reasons[0] === eraLine).map((i: { film: { id: string } }) => i.film.id);
+        led += eraLed.length;
+        for (const user of calls.slice(before)) for (const p of JSON.parse(user) as Array<{ filmId: string }>) expect(eraLed).not.toContain(p.filmId);
+      }
+    }
+    expect(seen).toBeGreaterThan(0);
+    expect(led).toBeGreaterThan(0);
+    expect(calls.length).toBeGreaterThan(0);
+    for (const user of calls) expect(user).not.toContain(eraLine);
+  });
+
+  it('deletes the year with the profile', async () => {
+    const cookie = cookieOf(await handleProfile(rt, get('/profile')))!;
+    await handleProfilePatch(rt, patch({ birthYear: 1990 }, cookie));
+    const id = decodeURIComponent(cookie.split('=')[1]!).split('.')[0]!;
+    await handleProfileDelete(rt, new Request(`${BASE}/profile`, { method: 'DELETE', headers: { cookie } }));
+    expect(await h.db.select().from(profile).where(eq(profile.id, id))).toEqual([]);
   });
 });
 
@@ -304,7 +444,7 @@ describe('series', () => {
     const stats = await read(await handleStats(rt, get('/stats', cookie)));
     expect(stats.seen).toEqual({ films: 1, series: 1, episodes: 62 });
     expect(stats.time).toMatchObject({ filmMinutes: 113, seriesMinutes: 62 * 45, totalMinutes: 113 + 62 * 45, estimated: true });
-    expect(stats.ratings).toMatchObject({ rated: 1, average: 9 });
+    expect(stats).toMatchObject({ rated: 2, levels: { films: { loved: 0, ok: 1, notForMe: 0 }, series: { loved: 1, ok: 0, notForMe: 0 } } });
   });
 
   it('keeps series out of the film pickers and out of the picks', async () => {

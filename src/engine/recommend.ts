@@ -3,7 +3,7 @@ import { buildFilters, compareQids, passesFilters } from './filters.ts';
 import { keepTastePick, moodFitSets, selectDiverse } from './mmr.ts';
 import { closeToLiked, reasonFacts } from './reasons.ts';
 import { catalogScale, type Scales, type SimilarityScale } from './scale.ts';
-import { requestTarget, scoreCandidate, scoringContext, type Scored } from './score.ts';
+import { requestTarget, scoreCandidate, scoringContext, type Scored, type ScoringContext } from './score.ts';
 import type { Candidate, CandidateQuery, CandidateSource, RankContext, RecommendInput, RecommendResult } from './types.ts';
 import { dot, normalize } from './vector.ts';
 import { DEFAULT_WEIGHTS, ENGINE_VERSION, type Weights } from './weights.ts';
@@ -42,9 +42,29 @@ export function rank(candidates: readonly Candidate[], input: RecommendInput, we
   for (const c of [...candidates].sort((a, b) => compareQids(a.id, b.id))) if (!unique.has(c.id)) unique.set(c.id, c);
   const liked = (refs.liked ?? []).filter((l) => input.profile.likedIds.has(l.id));
   const scales = completeScales(input, { ...refs, liked }, [...unique.values()]);
+  const eligible = [...unique.values()].filter((c) => passesFilters(c, filters));
+  const known = { ...refs, liked, scales };
+  const { picked, ctx } = pick(eligible, input, weights, known);
+  const withoutEra = ctx.age && ctx.age.eraWeight > 0 ? new Set(pick(eligible, input, { ...weights, ageEra: 0 }, known).picked.map((s) => s.candidate.id)) : null;
+  return {
+    items: picked.map((s) => ({
+      filmId: s.candidate.id,
+      score: s.score,
+      components: s.components,
+      reasons: reasonFacts(s, input, ctx, filters, known, withoutEra != null && !withoutEra.has(s.candidate.id)),
+    })),
+    engineVersion: ENGINE_VERSION,
+    weights,
+    catalogVersion: input.catalogVersion,
+    inputHash: inputHash(input),
+  };
+}
+
+/** The picks of one ranking over the eligible films, and the scoring context they came from. */
+function pick(eligible: readonly Candidate[], input: RecommendInput, weights: Weights, refs: RankContext & { liked: readonly Candidate[]; scales: Scales }): { picked: Scored[]; ctx: ScoringContext } {
+  const { scales, liked } = refs;
   const ctx = scoringContext(input, weights, refs.seed, scales);
   const k = Math.max(0, Math.floor(input.request.k ?? DEFAULT_K));
-  const eligible = [...unique.values()].filter((c) => passesFilters(c, filters));
   let pool: Scored[] = [];
   let diverse: Scored[] = [];
   for (const films of refs.seed && scales.seed ? seedNeighbourhoods(eligible, refs.seed, scales.seed) : [eligible]) {
@@ -60,13 +80,7 @@ export function rank(candidates: readonly Candidate[], input: RecommendInput, we
   // A request with content keeps its picks on the content; only a bare mood keeps a taste pick,
   // and only one from the same well-fitting set.
   const picked = ctx.focus === 'mood' ? keepTastePick(diverse, pool, liked, weights, (c, l) => closeToLiked(c, l, scales)) : diverse;
-  return {
-    items: picked.map((s) => ({ filmId: s.candidate.id, score: s.score, components: s.components, reasons: reasonFacts(s, input, ctx, filters, { ...refs, liked, scales }) })),
-    engineVersion: ENGINE_VERSION,
-    weights,
-    catalogVersion: input.catalogVersion,
-    inputHash: inputHash(input),
-  };
+  return { picked, ctx };
 }
 
 /**

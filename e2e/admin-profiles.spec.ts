@@ -1,3 +1,4 @@
+import { t } from '../src/i18n/index.ts';
 import { readFile } from 'node:fs/promises';
 import { expect, test } from '@playwright/test';
 import { confirmTyped, createProfile, mutation, profileRow } from './admin-helpers.ts';
@@ -52,15 +53,19 @@ test('marks saved through onboarding appear in the admin profile counts', async 
     expect((await mutation(page.request, baseURL!, `/profiles/${id}/marks`, {}, 'DELETE')).ok()).toBe(true);
     expect((await mutation(page.request, baseURL!, `/profiles/${id}/device`)).ok()).toBe(true);
     await page.goto('/onboarding');
+    await page.getByTestId('age-step').getByTestId('age-skip').click();
     const rows = page.getByTestId('onboarding-film');
-    await expect(rows).toHaveCount(15);
-    for (let i = 0; i < 10; i++) await rows.nth(i).getByRole('radio', { name: 'Seen it', exact: true }).click();
+    await expect(rows).toHaveCount(30);
+    for (let i = 0; i < 10; i++) await rows.nth(i).getByRole('radio', { name: t.rating.ok, exact: true }).click();
     await page.getByTestId('onboarding-continue').click();
     await expect(page).toHaveURL(/\/$/);
+    expect((await page.request.patch('/api/v1/profile', { data: { birthYear: 2016 } })).ok()).toBe(true);
     await page.goto('/admin/profiles');
     const row = profileRow(page, name);
+    await expect(row.locator('[data-label="Age"]')).toHaveText(t.admin.profiles.ageBands.under_13);
+    await expect(row).not.toContainText('2016');
     await expect(row.locator('[data-label="Film marks"]')).toHaveText('10');
-    await expect(row.locator('[data-label="Ratings"]')).toHaveText('0');
+    await expect(row.locator('[data-label="Ratings"]')).toHaveText('10');
   } finally {
     expect((await mutation(page.request, baseURL!, `/profiles/${id}`, {}, 'DELETE')).ok()).toBe(true);
   }

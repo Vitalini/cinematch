@@ -398,12 +398,14 @@ legend {
   margin-top: var(--space-2);
 }
 
-/* The status line: pinned above the tab bar on a phone, bottom centre on a desktop. */
+/* The status line: at the top of a phone screen, so it never covers the controls of the next card
+   below the one just rated; bottom centre on a desktop. */
 .toast-region {
+  --toast-from: -10px;
   position: fixed;
+  top: calc(var(--space-3) + env(safe-area-inset-top));
   left: var(--space-3);
   right: var(--space-3);
-  bottom: calc(var(--tabbar) + var(--space-3) + env(safe-area-inset-bottom));
   z-index: 40;
   display: flex;
   justify-content: center;
@@ -463,12 +465,14 @@ legend {
 @keyframes toast-in {
   from {
     opacity: 0;
-    transform: translateY(10px);
+    transform: translateY(var(--toast-from));
   }
 }
 
 @media (min-width: 1000px) {
   .toast-region {
+    --toast-from: 10px;
+    top: auto;
     bottom: var(--space-5);
   }
 }

@@ -1,0 +1,87 @@
+'use client';
+
+import { Award, Heart } from 'lucide-react';
+import { useId, useState } from 'react';
+import { t } from '../i18n/index.ts';
+import type { Badge } from '../server/themes.ts';
+
+export type { Badge } from '../server/themes.ts';
+
+/** How many badges show before "Show all". */
+export const BADGES_SHOWN = 6;
+
+/** The id of a badge, as in `data-badge`: "drama:rated". */
+export const badgeKey = (b: Badge) => `${b.themeId}:${b.kind}`;
+export const badgeName = (b: Badge) => t.themes[b.themeId][b.kind];
+const share = (b: Badge) => Math.min(b.count, b.goal) / b.goal;
+
+/** Earned badges first, then the closest to their goal, then in the order given (registry order). */
+export function sortBadges(badges: readonly Badge[]): Badge[] {
+  return badges
+    .map((b, i) => ({ b, i }))
+    .sort((x, y) => Number(y.b.earned) - Number(x.b.earned) || share(y.b) - share(x.b) || x.i - y.i)
+    .map(({ b }) => b);
+}
+
+/** The badges earned in `after` that were not earned in `before`. */
+export function newlyEarned(before: readonly Badge[], after: readonly Badge[]): Badge[] {
+  const had = new Set(before.filter((b) => b.earned).map(badgeKey));
+  return after.filter((b) => b.earned && !had.has(badgeKey(b)));
+}
+
+/**
+ * The theme badges with their progress ("7/10"): six, then "Show all". The keys in `celebrate`
+ * were just earned and play a short celebration, which reduced motion turns into a still highlight.
+ */
+export function Badges({ badges, celebrate }: { badges: readonly Badge[]; celebrate?: ReadonlySet<string> }) {
+  const id = useId();
+  const [all, setAll] = useState(false);
+  if (badges.length === 0) return null;
+  const sorted = sortBadges(badges);
+  const shown = all ? sorted : sorted.slice(0, BADGES_SHOWN);
+  const earned = badges.filter((b) => b.earned).length;
+  return (
+    <section className="badges" aria-labelledby={`${id}-title`} data-testid="badges">
+      <div className="badges-head">
+        <h2 className="section-title" id={`${id}-title`}>
+          {t.badges.title}
+        </h2>
+        <p className="note">{t.badges.count(earned, badges.length)}</p>
+      </div>
+      <p className="help">{t.badges.lead}</p>
+      <ul className="badges-list">
+        {shown.map((b) => {
+          const key = badgeKey(b);
+          const Icon = b.kind === 'loved' ? Heart : Award;
+          return (
+            <li key={key} className="badges-item" data-testid="badge" data-badge={key} data-earned={b.earned} data-celebrate={celebrate?.has(key) || undefined}>
+              <span className="badges-icon" aria-hidden="true">
+                <Icon className="icon" />
+              </span>
+              <div className="badges-text">
+                <p className="badges-name" data-testid="badge-name">
+                  {badgeName(b)}
+                </p>
+                <p className="badges-what">{t.badges[b.kind](t.themes[b.themeId].what, b.goal)}</p>
+                <div className="badges-meter" aria-hidden="true">
+                  <span style={{ width: `${share(b) * 100}%` }} />
+                </div>
+              </div>
+              <div className="badges-end">
+                <p className="badges-progress" data-testid="badge-progress">
+                  {t.badges.progress(b.count, b.goal)}
+                </p>
+                {b.earned && <p className="badges-earned">{t.badges.earned}</p>}
+              </div>
+            </li>
+          );
+        })}
+      </ul>
+      {sorted.length > BADGES_SHOWN && (
+        <button type="button" className="button button-ghost button-small" aria-expanded={all} onClick={() => setAll((a) => !a)}>
+          {all ? t.badges.showFewer : t.badges.showAll(sorted.length)}
+        </button>
+      )}
+    </section>
+  );
+}

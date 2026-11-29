@@ -1,7 +1,7 @@
 import { eq, inArray, sql } from 'drizzle-orm';
 import type { Db } from '../db/client.ts';
-import { filmEmbedding, reaction, type ReactionKind } from '../db/schema.ts';
-import type { RecommendProfile } from '../engine/types.ts';
+import { filmEmbedding, profile, reaction, type ReactionKind } from '../db/schema.ts';
+import type { RecommendProfile, Viewer } from '../engine/types.ts';
 import { parseVector } from './candidates.ts';
 import { normalize } from '../engine/vector.ts';
 
@@ -81,3 +81,13 @@ export async function loadProfile(db: Db, profileId: string): Promise<RecommendP
     .orderBy(reaction.createdAt, reaction.id);
   return buildProfile(rows, await filmVectors(db, [...new Set(rows.map((r) => r.filmId))]));
 }
+
+/** The profile's year of birth, or null. It reaches the browser only through the profile and onboarding GETs. */
+export async function loadBirthYear(db: Db, profileId: string): Promise<number | null> {
+  const [row] = await db.select({ birthYear: profile.birthYear }).from(profile).where(eq(profile.id, profileId));
+  return row?.birthYear ?? null;
+}
+
+/** The viewer the engine reads, with the current UTC year; undefined without a year of birth. */
+export const viewerOf = (birthYear: number | null, refYear = new Date().getUTCFullYear()): Viewer | undefined =>
+  birthYear == null ? undefined : { birthYear, refYear };

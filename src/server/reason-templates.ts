@@ -29,6 +29,8 @@ export function renderReason(f: ReasonFact, ctx: ReasonContext): string {
       return r.runtimeFit(f.minutes, f.limit);
     case 'hidden_gem':
       return r.hiddenGem;
+    case 'era_fit':
+      return r.eraFit;
   }
 }
 
