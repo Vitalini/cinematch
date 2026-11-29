@@ -62,6 +62,7 @@
     "eval:movielens": "tsx src/eval/movielens.ts",
     "eval:tune": "tsx src/eval/tune.ts",
     "eval:gate": "tsx src/eval/gate.ts",
+    "eval:age": "tsx src/eval/age.ts",
     "tmdb:enrich": "tsx src/data/tmdb/enrich.ts",
     "tmdb:purge": "tsx src/data/tmdb/purge.ts",
     "llm:try": "tsx src/llm/try.ts",

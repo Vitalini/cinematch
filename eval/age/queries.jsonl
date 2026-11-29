@@ -1,0 +1,15 @@
+{"id":"mood-cozy","kind":"generic","moodId":"cozy"}
+{"id":"mood-funny","kind":"generic","moodId":"funny"}
+{"id":"mood-feel-good","kind":"generic","moodId":"feel_good"}
+{"id":"mood-romantic","kind":"generic","moodId":"romantic"}
+{"id":"mood-adrenaline","kind":"generic","moodId":"adrenaline"}
+{"id":"mood-tense","kind":"generic","moodId":"tense"}
+{"id":"mood-scary","kind":"generic","moodId":"scary"}
+{"id":"mood-mind-bending","kind":"generic","moodId":"mind_bending"}
+{"id":"mood-moving","kind":"generic","moodId":"moving"}
+{"id":"mood-dark-gritty","kind":"generic","moodId":"dark_gritty"}
+{"id":"mood-epic","kind":"generic","moodId":"epic"}
+{"id":"mood-calm-beautiful","kind":"generic","moodId":"calm_beautiful"}
+{"id":"courtroom","kind":"explicit","text":"a classic courtroom drama"}
+{"id":"like-casablanca","kind":"explicit","text":"like Casablanca"}
+{"id":"noir","kind":"explicit","text":"a black-and-white film noir"}
