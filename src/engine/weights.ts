@@ -41,7 +41,12 @@ export interface Weights {
   ageEra: number;
   /** Weight of a child's lean toward simpler, livelier films on a bare mood (under 13). */
   kidsMood: number;
-  /** Films that shape the taste at which both age priors fall to half. */
+  /**
+   * Subtracted from the score of a film with no family-leaning genre on a bare mood, for a viewer
+   * under 13. It reorders the well-fitting films and removes none; it does not shrink with ratings.
+   */
+  kidsFamily: number;
+  /** Films that shape the taste at which the era and kids-mood priors fall to half. */
   ageHalfRatings: number;
 }
 
@@ -63,6 +68,7 @@ export const DEFAULT_WEIGHTS: Weights = Object.freeze({
   maxPerGenre: 2,
   ageEra: 0.1,
   kidsMood: 0.05,
+  kidsFamily: 0.25,
   ageHalfRatings: 10,
 });
 

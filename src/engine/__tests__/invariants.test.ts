@@ -127,12 +127,13 @@ function checkResult(r: RecommendResult, i: RecommendInput): void {
   }
   expect(new Set(r.items.map((it) => it.filmId)).size).toBe(r.items.length);
   for (const it of r.items) {
-    const { era = 0, kidsMood = 0, ...base } = it.components;
+    const { era = 0, kidsMood = 0, kidsFamily = 0, ...base } = it.components;
     for (const v of Object.values(base)) expect(v >= 0 && v <= 1).toBe(true);
     if (!i.profile.viewer) expect(it.components).not.toHaveProperty('era');
     expect(Math.abs(era)).toBeLessThanOrEqual(DEFAULT_WEIGHTS.ageEra);
     expect(Math.abs(kidsMood)).toBeLessThanOrEqual(DEFAULT_WEIGHTS.kidsMood / 2);
-    const pre = it.score - era - kidsMood + (i.profile.notThisIds.has(it.filmId) ? DEFAULT_WEIGHTS.notThisPenalty : 0);
+    expect([0, -DEFAULT_WEIGHTS.kidsFamily]).toContain(kidsFamily);
+    const pre = it.score - era - kidsMood - kidsFamily + (i.profile.notThisIds.has(it.filmId) ? DEFAULT_WEIGHTS.notThisPenalty : 0);
     expect(pre).toBeGreaterThanOrEqual(-1e-6);
     expect(pre).toBeLessThanOrEqual(1 + 1e-6);
   }

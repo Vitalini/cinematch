@@ -10,6 +10,8 @@
  *   the prior against the same viewer at ageEra = 0: up for 2016, down for 1960, not down for the rest.
  * P3 (blocking): explicit queries get no prior: an adult's top 5 equals the top 5 with no year,
  *   a minor's equals the same viewer's top 5 with ageEra = 0 and kidsMood = 0.
+ * P4 (blocking): on a generic query whose top 30 for a viewer under 13 holds at least five films
+ *   with a family-leaning genre, every top-5 pick has one.
  * Explicit queries need the local language model; without it they are skipped and counted.
  */
 import { readFileSync } from 'node:fs';
@@ -19,7 +21,7 @@ import { z } from 'zod';
 import { isMain, runCli } from '../cli.ts';
 import { getEmbedder, type Embedder } from '../data/embed/model.ts';
 import { openDb } from '../db/client.ts';
-import { ADULT_AGE, ageFloor, minorRule } from '../engine/age.ts';
+import { ADULT_AGE, ageFloor, familyLeaning, minorRule, TEEN_AGE } from '../engine/age.ts';
 import { kidsOk, teenOk } from '../engine/filters.ts';
 import { MOODS } from '../engine/moods.ts';
 import { recommend } from '../engine/recommend.ts';
@@ -39,6 +41,8 @@ export const BIRTH_YEARS = Object.keys(P2_DIRECTION).map(Number).sort((a, b) => 
 /** The range each prior weight may be tuned in. */
 export const TUNING = { ageEra: [0.05, 0.2], kidsMood: [0.02, 0.1] } as const;
 const K = 5;
+/** P4 reads this many of a child's picks to see whether enough family-leaning films fit the query. */
+export const FAMILY_POOL = 30;
 
 const moodIds = MOODS.map((m) => m.id) as [MoodId, ...MoodId[]];
 const querySchema = z.discriminatedUnion('kind', [
@@ -69,6 +73,14 @@ export function unsuitable(picks: readonly Candidate[], viewer: Viewer): Candida
   return picks.filter((c) => (rule.kids ? !kidsOk(c) : rule.teenAge != null ? !teenOk(c, rule.teenAge) : false));
 }
 
+/**
+ * The top picks with no family-leaning genre, or null when the wider list holds fewer than `K`
+ * films with one, so the rule cannot ask for a top 5 of them.
+ */
+export function familyMisses(top: readonly Candidate[], wide: readonly Candidate[]): Candidate[] | null {
+  return wide.filter(familyLeaning).length < K ? null : top.filter((c) => !familyLeaning(c));
+}
+
 /** The 1-based rank where two top lists first differ, or null when they are equal. */
 export function firstDifference(a: readonly string[], b: readonly string[]): number | null {
   for (let i = 0; i < Math.max(a.length, b.length); i++) if (a[i] !== b[i]) return i + 1;
@@ -87,19 +99,22 @@ export interface AgeRow {
   ageFloor: number | null;
   /** Top-5 picks checked against a minor's rule, generic and explicit queries alike. */
   suitability: { checked: number; passed: number };
+  /** Top-5 picks of a viewer under 13 on the generic queries where P4 applies, and those with a family-leaning genre. */
+  familyLean: { checked: number; passed: number };
   medianYear: { prior: number | null; noPrior: number | null; noBirthYear: number | null };
   /** Explicit queries whose top 5 equals the reference; each difference names its first differing rank. */
   explicitEqual: { equal: number; total: number; skipped: number; differences: Array<{ queryId: string; rank: number }> };
   p1: boolean | null;
   p2: boolean | null;
   p3: boolean | null;
+  p4: boolean | null;
 }
 
 export interface AgeReport {
   catalogVersion: string;
   catalogChecksum: string;
   refYear: number;
-  weights: { ageEra: number; kidsMood: number };
+  weights: { ageEra: number; kidsMood: number; kidsFamily: number };
   rows: AgeRow[];
 }
 
@@ -122,8 +137,8 @@ export async function runAgeEval(
   const generic = prepared.filter((p) => p.query.kind === 'generic');
   const explicit = prepared.filter((p) => p.query.kind === 'explicit');
   const noTaste = buildProfile([], new Map());
-  const top = async (p: Prepared, viewer: Viewer | undefined, w: Weights) =>
-    (await recommend({ request: p.request, profile: viewer ? { ...noTaste, viewer } : noTaste, catalogVersion: catalog.catalogVersion }, { source: catalog.source, weights: w })).items.map((i) => i.filmId);
+  const top = async (p: Prepared, viewer: Viewer | undefined, w: Weights, k = K) =>
+    (await recommend({ request: { ...p.request, k }, profile: viewer ? { ...noTaste, viewer } : noTaste, catalogVersion: catalog.catalogVersion }, { source: catalog.source, weights: w })).items.map((i) => i.filmId);
   const all = async (ps: readonly Prepared[], viewer: Viewer | undefined, w: Weights) => Promise.all(ps.map((p) => top(p, viewer, w)));
   const years = (ids: readonly string[]) => ids.map((id) => catalog.byId.get(id)?.year ?? null);
   const medianYear = (rankings: readonly string[][]) => medianOfMedians(rankings.map(years));
@@ -135,11 +150,13 @@ export async function runAgeEval(
       birthYear: null,
       ageFloor: null,
       suitability: { checked: 0, passed: 0 },
+      familyLean: { checked: 0, passed: 0 },
       medianYear: { prior: noBirthYear, noPrior: noBirthYear, noBirthYear },
       explicitEqual: { equal: 0, total: 0, skipped, differences: [] },
       p1: null,
       p2: null,
       p3: null,
+      p4: null,
     },
   ];
   for (const birthYear of BIRTH_YEARS) {
@@ -150,7 +167,17 @@ export async function runAgeEval(
     const noPrior = await all(generic, viewer, { ...weights, ageEra: 0 });
     const reference = minor ? await all(explicit, viewer, { ...weights, ageEra: 0, kidsMood: 0 }) : noYear.explicit;
 
-    const picks = [...prior.generic, ...prior.explicit].flat().map((id) => catalog.byId.get(id)!);
+    const film = (id: string) => catalog.byId.get(id)!;
+    const picks = [...prior.generic, ...prior.explicit].flat().map(film);
+    const familyLean = { checked: 0, passed: 0 };
+    if (age < TEEN_AGE) {
+      for (const [i, p] of generic.entries()) {
+        const misses = familyMisses(prior.generic[i]!.map(film), (await top(p, viewer, weights, FAMILY_POOL)).map(film));
+        if (misses == null) continue;
+        familyLean.checked += prior.generic[i]!.length;
+        familyLean.passed += prior.generic[i]!.length - misses.length;
+      }
+    }
     const failed = minor ? unsuitable(picks, viewer).length : 0;
     const differences = explicit.flatMap((p, i) => {
       const rank = firstDifference(prior.explicit[i]!, reference[i]!);
@@ -161,38 +188,41 @@ export async function runAgeEval(
       birthYear,
       ageFloor: age,
       suitability: { checked: minor ? picks.length : 0, passed: minor ? picks.length - failed : 0 },
+      familyLean,
       medianYear: medians,
       explicitEqual: { equal: explicit.length - differences.length, total: explicit.length, skipped, differences },
       p1: minor ? failed === 0 : null,
       p2: p2Holds(birthYear, medians.prior, medians.noPrior),
       p3: explicit.length ? differences.length === 0 : null,
+      p4: age < TEEN_AGE ? familyLean.passed === familyLean.checked : null,
     });
   }
-  return { catalogVersion: catalog.catalogVersion, catalogChecksum: catalog.catalogChecksum, refYear: REF_YEAR, weights: { ageEra: weights.ageEra, kidsMood: weights.kidsMood }, rows };
+  return { catalogVersion: catalog.catalogVersion, catalogChecksum: catalog.catalogChecksum, refYear: REF_YEAR, weights: { ageEra: weights.ageEra, kidsMood: weights.kidsMood, kidsFamily: weights.kidsFamily }, rows };
 }
 
 const verdict = (ok: boolean | null) => (ok == null ? '-' : ok ? 'ok' : 'FAIL');
 const year = (y: number | null) => (y == null ? '-' : String(Math.round(y * 10) / 10));
 
-/** One line per viewer: suitability, the median years and the explicit-query equality, then the verdicts. */
+/** One line per viewer: suitability, the family lean, the median years and the explicit-query equality, then the verdicts. */
 export function formatAgeTable(report: AgeReport): string {
-  const head = 'born  floor  suitable   median year: prior / ageEra 0 / no year   explicit equal   P1    P2    P3';
+  const head = 'born  floor  suitable   family     median year: prior / ageEra 0 / no year   explicit equal   P1    P2    P3    P4';
   const lines = report.rows.map((r) => {
     const suitable = r.suitability.checked ? `${r.suitability.passed}/${r.suitability.checked}` : '-';
+    const family = r.p4 == null ? '-' : `${r.familyLean.passed}/${r.familyLean.checked}`;
     const explicit = r.birthYear == null ? '-' : `${r.explicitEqual.equal}/${r.explicitEqual.total}${r.explicitEqual.skipped ? ` (${r.explicitEqual.skipped} skipped)` : ''}`;
     const medians = `${year(r.medianYear.prior)} / ${year(r.medianYear.noPrior)} / ${year(r.medianYear.noBirthYear)}`;
-    return [String(r.birthYear ?? 'none').padEnd(5), String(r.ageFloor ?? '-').padEnd(6), suitable.padEnd(10), medians.padEnd(41), explicit.padEnd(16), verdict(r.p1).padEnd(5), verdict(r.p2).padEnd(5), verdict(r.p3)].join(' ');
+    return [String(r.birthYear ?? 'none').padEnd(5), String(r.ageFloor ?? '-').padEnd(6), suitable.padEnd(10), family.padEnd(10), medians.padEnd(41), explicit.padEnd(16), verdict(r.p1).padEnd(5), verdict(r.p2).padEnd(5), verdict(r.p3).padEnd(5), verdict(r.p4)].join(' ');
   });
   const diffs = report.rows.flatMap((r) => r.explicitEqual.differences.map((d) => `  ${r.birthYear}: ${d.queryId} differs from rank ${d.rank}`));
-  return [`ageEra ${report.weights.ageEra}, kidsMood ${report.weights.kidsMood}, reference year ${report.refYear}`, head, ...lines, ...diffs].join('\n');
+  return [`ageEra ${report.weights.ageEra}, kidsMood ${report.weights.kidsMood}, kidsFamily ${report.weights.kidsFamily}, reference year ${report.refYear}`, head, ...lines, ...diffs].join('\n');
 }
 
-/** The gate verdict: throws when P1 or P3 fails; P2 is reported. */
+/** The gate verdict: throws when P1, P3 or P4 fails; P2 is reported. */
 export function checkAgeProperties(report: AgeReport): string {
-  const failed = report.rows.flatMap((r) => [...(r.p1 === false ? [`P1 ${r.birthYear}`] : []), ...(r.p3 === false ? [`P3 ${r.birthYear}`] : [])]);
+  const failed = report.rows.flatMap((r) => (['p1', 'p3', 'p4'] as const).filter((p) => r[p] === false).map((p) => `${p.toUpperCase()} ${r.birthYear}`));
   if (failed.length) throw new Error(`age properties fail: ${failed.join(', ')}`);
   const p2 = report.rows.filter((r) => r.p2 != null).map((r) => `${r.birthYear} ${verdict(r.p2)}`);
-  return `age P1 and P3: OK; P2 (report only): ${p2.join(', ')}`;
+  return `age P1, P3 and P4: OK; P2 (report only): ${p2.join(', ')}`;
 }
 
 function tuned(flag: string, value: string | undefined, [min, max]: readonly [number, number]): number | undefined {

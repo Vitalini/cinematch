@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ageFloor, eraAffinity, eraStrength, kidsMoodPrior, minorRule, priorShrink } from '../age.ts';
+import { ageFloor, eraAffinity, eraStrength, familyLeaning, kidsMoodPrior, minorRule, priorShrink } from '../age.ts';
 
 const REF = 2026;
 const rule = (birthYear: number) => minorRule({ birthYear, refYear: REF });
@@ -51,5 +51,11 @@ describe('age floor and the rules for minors', () => {
     expect(kidsMoodPrior({ tone: 0.5, pace: 1, intensity: 0.5, complexity: 0 })).toBe(0.5);
     expect(kidsMoodPrior({ tone: 0.5, pace: 0, intensity: 0.5, complexity: 1 })).toBe(-0.5);
     expect(kidsMoodPrior({ tone: 0.5, pace: 0.5, intensity: 0.5, complexity: 0.5 })).toBe(0);
+  });
+
+  it('counts a film as family-leaning by its genres, not by its mood axes', () => {
+    for (const g of ['family', 'animation', 'comedy', 'adventure', 'fantasy', 'music']) expect(familyLeaning({ genres: ['drama', g] })).toBe(true);
+    expect(familyLeaning({ genres: ['drama', 'romance'] })).toBe(false);
+    expect(familyLeaning({ genres: [] })).toBe(false);
   });
 });

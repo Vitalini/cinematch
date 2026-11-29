@@ -117,6 +117,8 @@ export interface Components {
   era?: number;
   /** The kids-mood term added to the score; present only for a viewer under 13 on a bare mood. */
   kidsMood?: number;
+  /** The family term: minus `kidsFamily` for a film with no family-leaning genre, else 0; present only with `kidsMood`. */
+  kidsFamily?: number;
 }
 
 export interface RecommendItem {

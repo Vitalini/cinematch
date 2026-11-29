@@ -1,4 +1,4 @@
-import { agePrior, eraAffinity, kidsMoodPrior, type AgePrior } from './age.ts';
+import { agePrior, eraAffinity, familyLeaning, kidsMoodPrior, type AgePrior } from './age.ts';
 import { AXES, MOODS, normalisePoint } from './moods.ts';
 import { clamp01, relativeSimilarity, type Scales, type SimilarityScale } from './scale.ts';
 import type { Axes, Candidate, Components, MoodId, RecommendInput, SeedModifier } from './types.ts';
@@ -172,11 +172,14 @@ export interface Scored {
   score: number;
 }
 
-/** The age terms of a film: the era term, and the kids-mood term under 13 (0 without a mood row). */
-function ageTerms(c: Candidate, age: AgePrior): { era: number; kidsMood?: number } {
+/**
+ * The age terms of a film: the era term, and under 13 the kids-mood term (0 without a mood row)
+ * and the family term (minus `kidsFamily` without a family-leaning genre, else 0).
+ */
+function ageTerms(c: Candidate, age: AgePrior): Pick<Components, 'era' | 'kidsMood' | 'kidsFamily'> {
   const era = age.eraWeight * eraAffinity(c.year, age.birthYear, age.age);
-  if (age.kidsWeight == null) return { era };
-  return { era, kidsMood: c.mood ? age.kidsWeight * kidsMoodPrior(c.mood.axes) : 0 };
+  if (age.kidsWeight == null || age.familyWeight == null) return { era };
+  return { era, kidsMood: c.mood ? age.kidsWeight * kidsMoodPrior(c.mood.axes) : 0, kidsFamily: familyLeaning(c) ? 0 : -age.familyWeight };
 }
 
 /**
@@ -190,7 +193,8 @@ export function scoreCandidate(c: Candidate, ctx: ScoringContext): Scored {
   const fitScore = w.taste < 1 ? round6((baseScore - w.taste * comp.taste) / (1 - w.taste)) : 0;
   const penalised = baseScore - (ctx.notThisIds.has(c.id) ? ctx.notThisPenalty : 0);
   if (!ctx.age) return { candidate: c, components: comp, baseScore, fitScore, score: round6(penalised) };
-  const { era, kidsMood } = ageTerms(c, ctx.age);
-  const terms = kidsMood == null ? { era: round6(era) } : { era: round6(era), kidsMood: round6(kidsMood) };
-  return { candidate: c, components: { ...comp, ...terms }, baseScore, fitScore, score: round6(penalised + era + (kidsMood ?? 0)) };
+  const terms = ageTerms(c, ctx.age);
+  const shown = Object.fromEntries(Object.entries(terms).map(([k, v]) => [k, round6(v)]));
+  const added = Object.values(terms).reduce((s, v) => s + v, 0);
+  return { candidate: c, components: { ...comp, ...shown }, baseScore, fitScore, score: round6(penalised + added) };
 }

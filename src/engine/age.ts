@@ -1,5 +1,5 @@
 import { clamp01 } from './scale.ts';
-import type { Axes, Filters, Viewer } from './types.ts';
+import type { Axes, Candidate, Filters, Viewer } from './types.ts';
 import type { Weights } from './weights.ts';
 
 /** A viewer under this age gets the kids rule. */
@@ -58,7 +58,15 @@ export const priorShrink = (ratedCount: number, half: number) => half / (Math.ma
 /** A child's lean toward simpler and livelier films, on normalised axes, from -0.5 to 0.5. */
 export const kidsMoodPrior = (axes: Axes) => (1 - axes.complexity + axes.pace) / 2 - 0.5;
 
-/** The age priors of one request: the viewer's era and, under 13, the mood-axis lean, each already shrunk. */
+/**
+ * Genre buckets that lean toward a family audience ("family" holds children's films, "music"
+ * holds musicals). The mood axes cannot tell a slow drama for adults from a gentle family film
+ * (both read as light and calm), so the genre decides.
+ */
+export const FAMILY_GENRES: readonly string[] = ['family', 'animation', 'comedy', 'adventure', 'fantasy', 'music'];
+export const familyLeaning = (c: Pick<Candidate, 'genres'>) => c.genres.some((g) => FAMILY_GENRES.includes(g));
+
+/** The age priors of one request: the viewer's era and, under 13, the mood-axis lean and the family lean. */
 export interface AgePrior {
   birthYear: number;
   age: number;
@@ -66,10 +74,13 @@ export interface AgePrior {
   eraWeight: number;
   /** `kidsMood × shrink` below 13; null from 13. */
   kidsWeight: number | null;
+  /** `kidsFamily` below 13, not shrunk; null from 13. */
+  familyWeight: number | null;
 }
 
-export function agePrior(viewer: Viewer, ratedCount: number, weights: Pick<Weights, 'ageEra' | 'kidsMood' | 'ageHalfRatings'>): AgePrior {
+export function agePrior(viewer: Viewer, ratedCount: number, weights: Pick<Weights, 'ageEra' | 'kidsMood' | 'kidsFamily' | 'ageHalfRatings'>): AgePrior {
   const age = ageFloor(viewer.birthYear, viewer.refYear);
   const shrink = priorShrink(ratedCount, weights.ageHalfRatings);
-  return { birthYear: viewer.birthYear, age, eraWeight: weights.ageEra * shrink, kidsWeight: age < TEEN_AGE ? weights.kidsMood * shrink : null };
+  const child = age < TEEN_AGE;
+  return { birthYear: viewer.birthYear, age, eraWeight: weights.ageEra * shrink, kidsWeight: child ? weights.kidsMood * shrink : null, familyWeight: child ? weights.kidsFamily : null };
 }

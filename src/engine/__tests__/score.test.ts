@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ageFloor, eraAffinity, kidsMoodPrior } from '../age.ts';
+import { ageFloor, eraAffinity, familyLeaning, kidsMoodPrior } from '../age.ts';
 import { buildFilters, kidsOk, passesFilters } from '../filters.ts';
 import { keepTastePick, MOOD_FIT_POOL, TASTE_PICK_MIN_LIKED, wellFitting } from '../mmr.ts';
 import { rank, seedNeighbourhoods } from '../recommend.ts';
@@ -336,6 +336,7 @@ describe('age priors', () => {
   const viewer = (birthYear: number) => ({ birthYear, refYear: 2026 });
   const era = (c: Candidate, birthYear: number) => W.ageEra * eraAffinity(c.year, birthYear, ageFloor(birthYear, 2026));
   const kids = (c: Candidate) => W.kidsMood * kidsMoodPrior(c.mood!.axes);
+  const family = (c: Candidate) => (familyLeaning(c) ? 0 : -W.kidsFamily);
   /** Scores every fixture film for a request with and without a viewer born in `birthYear`. */
   const both = (request: Parameters<typeof input>[0], birthYear: number, seed: Candidate | null = null) =>
     fixtureCandidates.map((c) => ({
@@ -351,6 +352,7 @@ describe('age priors', () => {
       expect(aged.score).toBeCloseTo(plain.score + era(c, 1960), 5);
       expect(aged.components.era).toBeCloseTo(era(c, 1960), 5);
       expect(aged.components).not.toHaveProperty('kidsMood');
+      expect(aged.components).not.toHaveProperty('kidsFamily');
     }
     expect(both({ moodId: 'cozy' }, 1960).some(({ plain, aged }) => aged.score !== plain.score)).toBe(true);
   });
@@ -375,17 +377,22 @@ describe('age priors', () => {
     for (const { c, plain, aged } of both(request, 1960)) expect(aged.score).toBeCloseTo(plain.score + era(c, 1960), 5);
   });
 
-  it('adds the kids-mood term on top of the era term for a child with no taste', () => {
+  it('adds the kids-mood and family terms on top of the era term for a child with no taste', () => {
     for (const { c, plain, aged } of both({ moodId: 'funny' }, 2016)) {
-      expect(aged.score).toBeCloseTo(plain.score + era(c, 2016) + kids(c), 5);
+      expect(aged.score).toBeCloseTo(plain.score + era(c, 2016) + kids(c) + family(c), 5);
       expect(aged.components.kidsMood).toBeCloseTo(kids(c), 5);
+      expect(aged.components.kidsFamily).toBe(family(c));
     }
+    const terms = both({ moodId: 'funny' }, 2016).map(({ aged }) => aged.components.kidsFamily);
+    expect(terms).toContain(0);
+    expect(terms).toContain(-W.kidsFamily);
   });
 
-  it('gives a teen and an adult no kids-mood term', () => {
+  it('gives a teen and an adult no kids-mood and no family term', () => {
     for (const birthYear of [2012, 1990]) {
       for (const { c, plain, aged } of both({ moodId: 'funny' }, birthYear)) {
         expect(aged.components).not.toHaveProperty('kidsMood');
+        expect(aged.components).not.toHaveProperty('kidsFamily');
         expect(aged.score).toBeCloseTo(plain.score + era(c, birthYear), 5);
       }
     }
@@ -397,5 +404,12 @@ describe('age priors', () => {
     expect(at(0).era).toBeLessThan(0);
     expect(at(10).era).toBeCloseTo(at(0).era! / 2, 5);
     expect(at(10).kidsMood).toBeCloseTo(at(0).kidsMood! / 2, 5);
+  });
+
+  it('keeps the family term whole as ratings grow: it is a rule for a child, not a taste prior', () => {
+    const c = fixtureCandidates.find((x) => x.mood && !familyLeaning(x))!;
+    const at = (ratedCount: number) => scoreCandidate(c, scoringContext(input({ moodId: 'funny' }, { viewer: viewer(2016), ratedCount }), W)).components.kidsFamily;
+    expect(at(0)).toBe(-W.kidsFamily);
+    expect(at(30)).toBe(-W.kidsFamily);
   });
 });

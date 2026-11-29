@@ -4,7 +4,7 @@ import { loadFixtureCatalog } from '../../db/fixture-catalog.ts';
 import { fixtureCandidates } from '../../engine/__tests__/fixture-source.ts';
 import { MOODS } from '../../engine/moods.ts';
 import type { Candidate } from '../../engine/types.ts';
-import { BIRTH_YEARS, checkAgeProperties, firstDifference, loadAgeQueries, median, medianOfMedians, p2Holds, REF_YEAR, runAgeEval, unsuitable, type AgeReport } from '../age.ts';
+import { BIRTH_YEARS, checkAgeProperties, familyMisses, firstDifference, loadAgeQueries, median, medianOfMedians, p2Holds, REF_YEAR, runAgeEval, unsuitable, type AgeReport } from '../age.ts';
 import { loadEvalCatalog } from '../run.ts';
 
 const film = (over: Partial<Candidate>): Candidate => ({ ...fixtureCandidates[0]!, ...over });
@@ -47,12 +47,22 @@ describe('the age evaluation, on synthetic rankings', () => {
     expect(p2Holds(2008, null, 2000)).toBeNull();
   });
 
-  it('blocks on P1 and P3 and only reports P2', () => {
-    const row = { birthYear: 2016, ageFloor: 9, suitability: { checked: 5, passed: 5 }, medianYear: { prior: 1, noPrior: 2, noBirthYear: 2 }, explicitEqual: { equal: 3, total: 3, skipped: 0, differences: [] } };
-    const report = (over: object): AgeReport => ({ catalogVersion: 'v', catalogChecksum: 'c', refYear: REF_YEAR, weights: { ageEra: 0.1, kidsMood: 0.05 }, rows: [{ ...row, p1: true, p2: false, p3: true, ...over }] });
+  it('asks a child for family-leaning top picks only when the wider list holds five of them', () => {
+    const drama = film({ id: 'Q1', genres: ['drama', 'romance'] });
+    const comedy = (id: string) => film({ id, genres: ['comedy'] });
+    const five = ['Q2', 'Q3', 'Q4', 'Q5', 'Q6'].map(comedy);
+    expect(familyMisses([drama, ...five.slice(0, 4)], [drama, ...five])).toEqual([drama]);
+    expect(familyMisses(five, [drama, ...five])).toEqual([]);
+    expect(familyMisses([drama, ...five.slice(0, 4)], [drama, ...five.slice(0, 4)])).toBeNull();
+  });
+
+  it('blocks on P1, P3 and P4 and only reports P2', () => {
+    const row = { birthYear: 2016, ageFloor: 9, suitability: { checked: 5, passed: 5 }, familyLean: { checked: 5, passed: 5 }, medianYear: { prior: 1, noPrior: 2, noBirthYear: 2 }, explicitEqual: { equal: 3, total: 3, skipped: 0, differences: [] } };
+    const report = (over: object): AgeReport => ({ catalogVersion: 'v', catalogChecksum: 'c', refYear: REF_YEAR, weights: { ageEra: 0.1, kidsMood: 0.05, kidsFamily: 0.25 }, rows: [{ ...row, p1: true, p2: false, p3: true, p4: true, ...over }] });
     expect(checkAgeProperties(report({}))).toContain('2016 FAIL');
     expect(() => checkAgeProperties(report({ p1: false }))).toThrow('P1 2016');
     expect(() => checkAgeProperties(report({ p3: false }))).toThrow('P3 2016');
+    expect(() => checkAgeProperties(report({ p4: false }))).toThrow('P4 2016');
   });
 });
 
