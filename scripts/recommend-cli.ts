@@ -51,6 +51,14 @@ function oneOf<T extends string>(value: string | undefined, allowed: readonly T[
   return value as T;
 }
 
+/** A year flag: an integer from 1900 to 2100, as the profile column allows. A typo must not drop the age rule silently. */
+function yearOf(value: string | undefined, flag: string): number | undefined {
+  if (value === undefined) return undefined;
+  const n = Number(value);
+  if (!Number.isInteger(n) || n < 1900 || n > 2100) throw new Error(`--${flag} must be a year from 1900 to 2100`);
+  return n;
+}
+
 const p95 = (xs: number[]) => [...xs].sort((a, b) => a - b)[Math.max(0, Math.ceil(xs.length * 0.95) - 1)]!;
 
 type FilmInfo = { title: string; year: number | null; runtime_min: number | null; pop_pct: number | null };
@@ -122,7 +130,8 @@ async function main(): Promise<void> {
     for (const t of args.hide) reactions.push({ filmId: await resolve(t), kind: 'hide' });
     for (const t of args.dislike) reactions.push({ filmId: await resolve(t), kind: 'dislike' });
     const profile = buildProfile(reactions, await filmVectors(db, reactions.map((r) => r.filmId)));
-    if (args.born) profile.viewer = viewerOf(Number(args.born), args['ref-year'] ? Number(args['ref-year']) : undefined);
+    const born = yearOf(args.born, 'born');
+    if (born != null) profile.viewer = viewerOf(born, yearOf(args['ref-year'], 'ref-year'));
 
     const version = await db.execute<{ v: string | null }>(sql`select max(catalog_version) as v from film`);
     const input: RecommendInput = { request, profile, catalogVersion: version.rows[0]?.v ?? 'unknown' };
