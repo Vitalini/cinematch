@@ -126,14 +126,14 @@ npm run dev            # http://localhost:4310
 
 Want to try it fast? `npm run setup -- --limit 300` builds a 300-film sample first.
 `npm run setup -- --status` prints one line per step. On a phone on the same network, open
-`http://<laptop-ip>:4310`.
+`http://<laptop-ip>:4310`. For another port, set `PORT`: `PORT=4321 npm run dev` (also for `npm run start`).
 
 From the command line, with no server:
 
 ```bash
 npm run recommend -- --mood cozy --max-runtime 100 --company couple
 npm run recommend -- --text "dark thriller under 2 hours"
-npm run recommend -- --like "Paddington 2" --modifier shorter --company kids
+npm run recommend -- --like "Mary Poppins" --modifier shorter --company kids
 ```
 
 <details>
