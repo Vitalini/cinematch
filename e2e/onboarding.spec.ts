@@ -1,12 +1,18 @@
 import { expect, test } from '@playwright/test';
 
 test('an un-mark made through "Edit" is kept at once, even under ten marks', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('console', (m) => void (m.type() === 'error' && errors.push(m.text())));
+  page.on('pageerror', (e) => errors.push(e.message));
   await page.goto('/onboarding');
   const rows = page.getByTestId('onboarding-film');
   await expect(rows).toHaveCount(15);
   for (let i = 0; i < 10; i++) await rows.nth(i).getByRole('radio', { name: i < 3 ? 'Love' : "Haven't seen", exact: true }).click();
   await page.getByTestId('onboarding-continue').click();
   await expect(page).toHaveURL(/\/$/);
+  await expect(page.getByText(/^Tuned by 3 films/)).toBeVisible();
+  // A client render of Tonight adds no script tag (development React logs an error for one).
+  await expect(page.locator('.taste-note script')).toHaveCount(0);
 
   await page.getByRole('link', { name: 'Edit' }).click();
   await expect(page).toHaveURL(/\/onboarding$/);
@@ -24,6 +30,7 @@ test('an un-mark made through "Edit" is kept at once, even under ten marks', asy
   const row = rows.filter({ has: page.getByRole('heading', { name: title, exact: true }) });
   await expect(row.getByRole('radio', { name: 'Love', exact: true })).toHaveAttribute('aria-checked', 'false');
   await expect(page.getByTestId('progress')).toHaveText('9 of 10 marked');
+  expect(errors).toEqual([]);
 });
 
 test('a mark made again while its un-mark is still being saved is kept by "Show my picks"', async ({ page }) => {
