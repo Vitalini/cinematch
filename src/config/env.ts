@@ -36,13 +36,15 @@ export function loadEnv(source: Record<string, string | undefined> = process.env
 export const ADMIN_TOKEN_MIN = 24;
 
 /**
- * How the admin opens. A token of 24 or more characters turns on token mode. A shorter token turns
- * the admin off for every request (`tooShort`: the caller logs a warning), never back to local mode.
- * With no token, local mode is on in development; a production server needs ADMIN_LOCAL for it,
- * because a reverse proxy on the same machine can make the requests it forwards look local.
+ * How the admin opens. A token of 24 or more characters turns on token mode. A shorter token, also
+ * one of spaces only, turns the admin off for every request (`tooShort`: the caller logs a warning),
+ * never back to local mode. With no token, local mode is on in development; a production server
+ * needs ADMIN_LOCAL for it, because a reverse proxy on the same machine can make the requests it
+ * forwards look local.
  */
 export function adminAccess(env: Pick<Env, 'ADMIN_TOKEN' | 'ADMIN_LOCAL'>, nodeEnv: string | undefined = process.env.NODE_ENV): { token: string | null; local: boolean; tooShort: boolean } {
+  // Only an empty value means unset (loadEnv maps it to undefined); spaces alone are a short token.
   const value = env.ADMIN_TOKEN?.trim();
-  if (value) return value.length < ADMIN_TOKEN_MIN ? { token: null, local: false, tooShort: true } : { token: value, local: false, tooShort: false };
+  if (value !== undefined) return value.length < ADMIN_TOKEN_MIN ? { token: null, local: false, tooShort: true } : { token: value, local: false, tooShort: false };
   return { token: null, local: nodeEnv !== 'production' || env.ADMIN_LOCAL === true, tooShort: false };
 }

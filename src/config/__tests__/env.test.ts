@@ -45,7 +45,9 @@ describe('loadEnv', () => {
 
   it('turns the admin off on a short ADMIN_TOKEN, also where local mode would be on', () => {
     for (const nodeEnv of ['development', 'production']) {
-      expect(adminAccess(loadEnv({ ADMIN_TOKEN: '0123456789', ADMIN_LOCAL: '1' }), nodeEnv), nodeEnv).toEqual({ token: null, local: false, tooShort: true });
+      for (const ADMIN_TOKEN of ['0123456789', '   ', ` ${'x'.repeat(23)} `]) {
+        expect(adminAccess(loadEnv({ ADMIN_TOKEN, ADMIN_LOCAL: '1' }), nodeEnv), `${nodeEnv} ${JSON.stringify(ADMIN_TOKEN)}`).toEqual({ token: null, local: false, tooShort: true });
+      }
     }
     expect(adminAccess(loadEnv({ ADMIN_TOKEN: 'x'.repeat(24) }), 'production')).toEqual({ token: 'x'.repeat(24), local: false, tooShort: false });
   });
