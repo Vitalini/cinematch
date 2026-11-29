@@ -64,7 +64,6 @@ export function ProfileLists({ mode }: { mode: Mode }) {
     }
   };
   const remove = (e: ListEntry, list: ListName) => change(e.film.id, () => removeFromList(e.film.id, list), t.lists.saved);
-  /** The rating control of a film row, from its latest kind. */
   const rating = (e: ListEntry) => {
     const stored = storedRating(e.kind, e.rating);
     return <RatingChoice title={e.film.title} value={ratings.levelOf(e.film.id, stored)} onChange={(level) => void ratings.rate(e.film, level, stored)} />;

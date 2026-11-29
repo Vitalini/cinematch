@@ -37,7 +37,6 @@ export function Onboarding() {
   const router = useRouter();
   const [load, setLoad] = useState<Load>({ status: 'loading' });
   const [attempt, setAttempt] = useState(0);
-  /** The films in the grid: the well-known set, a theme pack, and films added by search. */
   const [films, setFilms] = useState<FilmView[]>([]);
   const [pack, setPack] = useState<ThemeId | null>(null);
   const [packLoading, setPackLoading] = useState(false);
@@ -50,7 +49,6 @@ export function Onboarding() {
   const closeToast = useCallback(() => setToast(null), []);
   const [leaving, setLeaving] = useState(false);
 
-  /** Loads the badges; a badge earned since the last load is celebrated. */
   const loadBadges = useCallback(async () => {
     try {
       const next = await api<Badge[]>('/api/v1/badges');
@@ -61,9 +59,7 @@ export function Onboarding() {
         setCelebrate(new Set(won.map(badgeKey)));
         setToast(toastOf({ text: t.badges.won(won.map(badgeName).join(t.reasons.list)) }));
       }
-    } catch {
-      // Badges are a bonus: the grid works without them, and the next rating tries again.
-    }
+    } catch {}
   }, []);
   const ratings = useRatings({
     say: setToast,
@@ -85,14 +81,14 @@ export function Onboarding() {
     void loadBadges();
     return () => {
       ctrl.abort();
+      packRequest.current?.abort();
       clearTimeout(badgeTimer.current);
     };
   }, [attempt, loadBadges]);
 
   const taste = load.status === 'ready' ? load.taste : null;
-  /** The ratings the server sent, as stored values: the queue puts a film back to one of these when a save fails. */
   const initial = useMemo(() => new Map<string, StoredRating | null>(taste?.ratings.map((r) => [r.filmId, storedLevel(r.level)])), [taste]);
-  const rated = [...new Set([...initial.keys(), ...ratings.shown.keys()])].filter((id) => ratings.levelOf(id, initial.get(id) ?? null) != null).length;
+  const rated = ratings.countRated(initial);
 
   if (load.status === 'loading')
     return (

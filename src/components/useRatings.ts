@@ -54,8 +54,6 @@ export function useRatings({ say, requestId, onSaved, toasts = true }: { say(m: 
   };
 
   return {
-    /** Every film changed here, with what it shows now. */
-    shown,
     /** The level a film shows: the last change made here, else `initial`, what the server sent. */
     levelOf: (id: string, initial: StoredRating | null = null) => levelOf(valueOf(id, initial)),
     rate: async (film: Titled, level: RatingLevel | null, initial: StoredRating | null = null) => {
@@ -69,7 +67,8 @@ export function useRatings({ say, requestId, onSaved, toasts = true }: { say(m: 
         }),
       );
     },
-    /** Resolves once every save has finished. */
+    /** How many films show a level: those changed here and those in `initial` that were not. */
+    countRated: (initial: ReadonlyMap<string, StoredRating | null>) => [...new Set([...initial.keys(), ...shown.keys()])].filter((id) => valueOf(id, initial.get(id) ?? null) != null).length,
     settled: queue.settled,
   };
 }
