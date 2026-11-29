@@ -6,6 +6,10 @@ updates:
     schedule:
       interval: weekly
     open-pull-requests-limit: 2
+    ignore:
+      # PGlite 0.6 (PostgreSQL 19) cannot open data folders written by 0.5.x; patch bumps stay.
+      - dependency-name: "@electric-sql/pglite"
+        update-types: ["version-update:semver-minor", "version-update:semver-major"]
     groups:
       npm-minor-and-patch:
         update-types: [minor, patch]

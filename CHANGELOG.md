@@ -35,6 +35,11 @@ no releases yet.
 - Open-source files: README, contributing guide, code of conduct, security policy, issue and pull
   request templates, Dependabot and a CI workflow.
 
+### Changed
+
+- Dependabot no longer proposes minor or major `@electric-sql/pglite` updates: 0.6 cannot open data
+  folders written by 0.5.x. Patch updates still come.
+
 ### Security
 
 - Admin access fails closed: an `ADMIN_TOKEN` shorter than 24 characters turns the admin off for
