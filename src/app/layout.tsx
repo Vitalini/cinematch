@@ -10,6 +10,14 @@ import { t } from '../i18n/index.ts';
 import './globals.css';
 import { THEME_BG, THEME_SCRIPT } from './theme.ts';
 
+/**
+ * Starts the Latin faces of both families (keep in step with --font-sans and --font-display in
+ * tokens.css) as soon as the stylesheet is in. Otherwise the browser asks for them only at the
+ * first layout, paints the fallback font first and swaps, which moves centred and right-aligned
+ * text such as the first-visit buttons.
+ */
+const FONT_SCRIPT = `try{document.fonts.load('1em "Inter Variable"');document.fonts.load('1em "Fraunces Variable"')}catch(e){}`;
+
 export const metadata: Metadata = {
   title: t.meta.title,
   description: t.app.description,
@@ -39,6 +47,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
     // The head script sets data-theme before hydration, so React must not flag the difference.
     <html lang="en" suppressHydrationWarning>
       <head>
+        <script dangerouslySetInnerHTML={{ __html: FONT_SCRIPT }} />
         <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
         <script dangerouslySetInnerHTML={{ __html: VISITOR_SCRIPT }} />
       </head>
