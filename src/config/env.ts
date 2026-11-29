@@ -2,6 +2,7 @@ import { z } from 'zod';
 
 const emptyToUndefined = (v: unknown) => (v === '' ? undefined : v);
 const optional = <T extends z.ZodType>(schema: T) => z.preprocess(emptyToUndefined, schema.optional());
+const flag = () => optional(z.enum(['1', '0', 'true', 'false']).transform((v) => v === '1' || v === 'true'));
 
 export const envSchema = z.object({
   DATABASE_URL: optional(z.string().regex(/^(pglite:|postgres(ql)?:\/\/|memory:)/, 'expected pglite:<dir>, memory: or postgres://')),
@@ -19,11 +20,11 @@ export const envSchema = z.object({
   /** Turns on token mode for the admin; checked by `adminAccess`, so a short value never stops the server. */
   ADMIN_TOKEN: optional(z.string()),
   /** 1 or true: local mode without a token also on a production server (`next start`). */
-  ADMIN_LOCAL: optional(z.enum(['1', '0', 'true', 'false']).transform((v) => v === '1' || v === 'true')),
+  ADMIN_LOCAL: flag(),
   BACKUP_DIR: optional(z.string()),
   /** A recorded-responses file that answers every outbound request (tests and e2e only). */
   CINEMATCH_HTTP_FIXTURES: optional(z.string()),
-  ADMIN_TEST_JOBS: optional(z.enum(['1', '0', 'true', 'false']).transform((v) => v === '1' || v === 'true')),
+  ADMIN_TEST_JOBS: flag(),
 });
 
 export type Env = z.infer<typeof envSchema>;
