@@ -329,33 +329,38 @@ scheduled jobs, live log streaming, edits to cast and descriptions, and mood axe
 <table>
   <tr>
     <td width="33%"><img src=".github/assets/picks-phone.webp" alt="Picks on a phone"></td>
-    <td width="33%"><img src=".github/assets/rating-card.webp" alt="A film card in the earlier rating interface"></td>
+    <td width="33%"><img src=".github/assets/rating-card.webp" alt="A cozy film pick with Loved it selected"></td>
     <td width="33%"><img src=".github/assets/phone-dark.webp" alt="Stats on a phone, dark theme"></td>
   </tr>
   <tr>
     <td align="center">Picks on a phone</td>
-    <td align="center">Film rating (earlier interface; screenshot update pending)</td>
+    <td align="center">A cozy pick rated Loved it</td>
     <td align="center">Stats on a phone, dark theme</td>
   </tr>
   <tr>
     <td colspan="2"><img src=".github/assets/search-dark.webp" alt="Search by a director's name, dark theme"></td>
-    <td><img src=".github/assets/series-card.webp" alt="A TV series card with seasons seen and a rating"></td>
+    <td><img src=".github/assets/series-card.webp" alt="A TV series card with Loved it selected"></td>
   </tr>
   <tr>
     <td colspan="2" align="center">Search by title or by a director or an actor</td>
     <td align="center">TV series with seasons and watch time</td>
   </tr>
   <tr>
-    <td colspan="3"><img src=".github/assets/stats.webp" alt="The Stats page in the earlier interface"></td>
+    <td colspan="3" align="center"><img src=".github/assets/taste-phone.webp" width="390" alt="Taste on a phone with film ratings and theme packs"></td>
   </tr>
   <tr>
-    <td colspan="3" align="center">Stats (earlier interface; screenshot update pending)</td>
+    <td colspan="3" align="center">Rate films and explore theme packs</td>
+  </tr>
+  <tr>
+    <td colspan="3"><img src=".github/assets/stats.webp" alt="Stats with three rating levels and earned badges"></td>
+  </tr>
+  <tr>
+    <td colspan="3" align="center">Rating levels and earned badges</td>
   </tr>
 </table>
 
-Screenshots come from a demo profile. Rating, series and Stats images predate the three-level
-ratings and badges; updated screenshots are pending. Film covers without a poster are generated from each film's
-genre, tone and id.
+Screenshots come from a demo profile. Taste, rating, series and Stats images show the three-level
+ratings and badges. Film covers without a poster are generated from each film's genre, tone and id.
 
 ## Data and licences
 
