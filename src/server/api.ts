@@ -266,7 +266,10 @@ export async function handleProfilePatch(rt: Runtime, req: Request): Promise<Res
   const body = await readBody(req, profilePatchBody(new Date().getUTCFullYear()));
   if (!body.ok) return body.res;
   const session = await resolveSession(rt.db, req, rt.cookieSecret);
-  await rt.db.update(profile).set({ birthYear: body.value.birthYear }).where(eq(profile.id, session.profileId));
+  // A failed query's error lists its parameters, the year among them, and route() logs the error.
+  await rt.db.update(profile).set({ birthYear: body.value.birthYear }).where(eq(profile.id, session.profileId)).catch(() => {
+    throw new Error('The year of birth could not be saved.');
+  });
   return json(await profileSummary(rt, session.profileId), 200, session);
 }
 
