@@ -2,6 +2,7 @@ import { z } from 'zod';
 
 const emptyToUndefined = (v: unknown) => (v === '' ? undefined : v);
 const optional = <T extends z.ZodType>(schema: T) => z.preprocess(emptyToUndefined, schema.optional());
+const flag = () => optional(z.enum(['1', '0', 'true', 'false']).transform((v) => v === '1' || v === 'true'));
 
 export const envSchema = z.object({
   DATABASE_URL: optional(z.string().regex(/^(pglite:|postgres(ql)?:\/\/|memory:)/, 'expected pglite:<dir>, memory: or postgres://')),
@@ -16,12 +17,14 @@ export const envSchema = z.object({
   LLM_DAILY_CALL_CAP: optional(z.coerce.number().int().nonnegative()),
   LLM_MODEL: optional(z.string().min(1)),
   TAG_COST_CAP_USD: optional(z.coerce.number().nonnegative()),
-  /** Turns on token mode for the admin; checked by `adminToken`, so a short value never stops the server. */
+  /** Turns on token mode for the admin; checked by `adminAccess`, so a short value never stops the server. */
   ADMIN_TOKEN: optional(z.string()),
+  /** 1 or true: local mode without a token also on a production server (`next start`). */
+  ADMIN_LOCAL: flag(),
   BACKUP_DIR: optional(z.string()),
   /** A recorded-responses file that answers every outbound request (tests and e2e only). */
   CINEMATCH_HTTP_FIXTURES: optional(z.string()),
-  ADMIN_TEST_JOBS: optional(z.enum(['1', '0', 'true', 'false']).transform((v) => v === '1' || v === 'true')),
+  ADMIN_TEST_JOBS: flag(),
 });
 
 export type Env = z.infer<typeof envSchema>;
@@ -33,11 +36,15 @@ export function loadEnv(source: Record<string, string | undefined> = process.env
 export const ADMIN_TOKEN_MIN = 24;
 
 /**
- * The admin token, or null when unset. A value shorter than 24 characters is refused with
- * `tooShort`: the caller logs a warning and the admin stays off on non-local requests.
+ * How the admin opens. A token of 24 or more characters turns on token mode. A shorter token, also
+ * one of spaces only, turns the admin off for every request (`tooShort`: the caller logs a warning),
+ * never back to local mode. With no token, local mode is on in development; a production server
+ * needs ADMIN_LOCAL for it, because a reverse proxy on the same machine can make the requests it
+ * forwards look local.
  */
-export function adminToken(env: Pick<Env, 'ADMIN_TOKEN'>): { token: string | null; tooShort: boolean } {
+export function adminAccess(env: Pick<Env, 'ADMIN_TOKEN' | 'ADMIN_LOCAL'>, nodeEnv: string | undefined = process.env.NODE_ENV): { token: string | null; local: boolean; tooShort: boolean } {
+  // Only an empty value means unset (loadEnv maps it to undefined); spaces alone are a short token.
   const value = env.ADMIN_TOKEN?.trim();
-  if (!value) return { token: null, tooShort: false };
-  return value.length < ADMIN_TOKEN_MIN ? { token: null, tooShort: true } : { token: value, tooShort: false };
+  if (value !== undefined) return value.length < ADMIN_TOKEN_MIN ? { token: null, local: false, tooShort: true } : { token: value, local: false, tooShort: false };
+  return { token: null, local: nodeEnv !== 'production' || env.ADMIN_LOCAL === true, tooShort: false };
 }

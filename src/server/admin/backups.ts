@@ -46,7 +46,8 @@ function liveDir(rt: Runtime): string {
   return resolve(dir);
 }
 
-export const backupDir = (dataDir: string) => resolve(loadEnv().BACKUP_DIR || `${dataDir}-backups`);
+// The backup folder is runtime data: the ignore comment keeps the build from tracing the whole project.
+export const backupDir = (dataDir: string) => resolve(/*turbopackIgnore: true*/ loadEnv().BACKUP_DIR || `${dataDir}-backups`);
 
 /** A backup name inside the backup folder; anything else (a slash, `..`) is refused. */
 function backupPath(dir: string, name: string): string {

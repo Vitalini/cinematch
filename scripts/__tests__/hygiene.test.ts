@@ -100,3 +100,20 @@ describe('scan-pii.sh --staged', () => {
     expect(run('scripts/scan-pii.sh', '--staged').status).toBe(0);
   });
 });
+
+describe('scan-pii.sh commit metadata', () => {
+  const commit = (author: string, message: string) =>
+    git('-c', 'user.name=GitHub', '-c', `user.email=${['noreply', 'github.com'].join('@')}`, 'commit', '-q', '--allow-empty', '--no-verify', `--author=${author}`, '-m', message);
+
+  it('allows a Dependabot commit with its sign-off', () => {
+    commit(`dependabot[bot] <${['49699333+dependabot[bot]', 'users.noreply.github.com'].join('@')}>`, `Bump a package\n\nSigned-off-by: dependabot[bot] <${['support', 'github.com'].join('@')}>`);
+    expect(run('scripts/scan-pii.sh').status).toBe(0);
+  });
+
+  it('flags a sign-off with another address', () => {
+    commit(`t <${['t', 'users.noreply.github.com'].join('@')}>`, `Fix a typo\n\nSigned-off-by: Someone <${['someone', 'example.org'].join('@')}>`);
+    const r = run('scripts/scan-pii.sh');
+    expect(r.status).toBe(1);
+    expect(r.stdout.trim()).toBe('commit-metadata:7');
+  });
+});

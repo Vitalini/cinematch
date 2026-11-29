@@ -29,6 +29,9 @@ export function Tonight() {
   const [live, setLive] = useState<Summary | null>(null);
   // Until the profile answers, the text follows the summary the head script decided from.
   const stored = useSyncExternalStore(noSubscribe, storedSummary, () => null);
+  // The note script exists only in the server HTML, for the first paint. React never runs a script
+  // it renders on the client (a client-side navigation to this page), and logs an error for one.
+  const serverHtml = useSyncExternalStore(noSubscribe, () => false, () => true);
   const tasteFilms = (live ?? parseSummary(stored))?.tasteFilms ?? 0;
   const modelReady = useRef(false);
   const resultsRef = useRef<HTMLHeadingElement>(null);
@@ -109,7 +112,7 @@ export function Tonight() {
         <div className="taste" data-testid="taste">
           <p className="taste-note">
             <span suppressHydrationWarning>{tasteFilms > 0 ? t.tonight.tasteNote(tasteFilms) : ''}</span>
-            <script dangerouslySetInnerHTML={{ __html: TASTE_NOTE_SCRIPT }} />{' '}
+            {serverHtml && <script dangerouslySetInnerHTML={{ __html: TASTE_NOTE_SCRIPT }} />}{' '}
             <Link className="tap-link" href="/onboarding">
               {t.tonight.tasteEdit}
             </Link>

@@ -34,3 +34,27 @@ no releases yet.
   check, lint and unit tests; `npm run gate:full` adds the evaluation gate and e2e specs.
 - Open-source files: README, contributing guide, code of conduct, security policy, issue and pull
   request templates, Dependabot and a CI workflow.
+
+### Changed
+
+- Dependabot no longer proposes minor or major `@electric-sql/pglite` updates: 0.6 cannot open data
+  folders written by 0.5.x. Patch updates still come.
+
+### Security
+
+- Admin access fails closed: an `ADMIN_TOKEN` shorter than 24 characters turns the admin off for
+  every request (with one warning) instead of falling back to local mode; a production server
+  needs `ADMIN_LOCAL=1` for local mode, because a proxy on the same machine can make requests look
+  local; every admin API request a page of another site starts (`Sec-Fetch-Site: cross-site`) is
+  refused, GET included.
+
+### Fixed
+
+- The first-visit buttons on Tonight no longer move when the web fonts arrive after the first
+  paint: the Latin fonts start loading before it.
+- A client-side navigation to Tonight (the end of the taste flow) no longer renders the first-paint
+  script, which development builds reported as a console error.
+- `npm run build` no longer warns that the backup folder path traces the whole project.
+- The gate's personal-data scan accepts the sign-off line of Dependabot commits.
+- The README seed example uses a film that the 300-film sample also has, and shows how to change
+  the port.

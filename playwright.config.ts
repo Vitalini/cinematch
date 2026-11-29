@@ -39,6 +39,7 @@ export default defineConfig({
       LLM_ENABLED: '',
       TMDB_API_TOKEN: '',
       ADMIN_TOKEN: token ? ADMIN_TEST_TOKEN : '',
+      ADMIN_LOCAL: token ? '' : '1',
       ADMIN_TEST_JOBS: '1',
       CINEMATCH_HTTP_FIXTURES: 'e2e/fixtures/admin-http.json',
     },

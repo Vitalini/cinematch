@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { fromRoot } from '../../paths.ts';
-import { adminToken, envSchema, loadEnv } from '../env.ts';
+import { adminAccess, envSchema, loadEnv } from '../env.ts';
 
 describe('loadEnv', () => {
   it('accepts an empty environment', () => {
@@ -43,9 +43,23 @@ describe('loadEnv', () => {
     expect(listed.sort()).toEqual(Object.keys(envSchema.shape).sort());
   });
 
-  it('reports a short ADMIN_TOKEN and keeps it off', () => {
-    expect(adminToken(loadEnv({ ADMIN_TOKEN: '0123456789' }))).toEqual({ token: null, tooShort: true });
-    expect(adminToken(loadEnv({ ADMIN_TOKEN: 'x'.repeat(24) }))).toEqual({ token: 'x'.repeat(24), tooShort: false });
-    expect(adminToken(loadEnv({}))).toEqual({ token: null, tooShort: false });
+  it('turns the admin off on a short ADMIN_TOKEN, also where local mode would be on', () => {
+    for (const nodeEnv of ['development', 'production']) {
+      for (const ADMIN_TOKEN of ['0123456789', '   ', ` ${'x'.repeat(23)} `]) {
+        expect(adminAccess(loadEnv({ ADMIN_TOKEN, ADMIN_LOCAL: '1' }), nodeEnv), `${nodeEnv} ${JSON.stringify(ADMIN_TOKEN)}`).toEqual({ token: null, local: false, tooShort: true });
+      }
+    }
+    expect(adminAccess(loadEnv({ ADMIN_TOKEN: 'x'.repeat(24) }), 'production')).toEqual({ token: 'x'.repeat(24), local: false, tooShort: false });
+  });
+
+  it('allows local mode in development, and on a production server only with ADMIN_LOCAL', () => {
+    const local = (env: Record<string, string>, nodeEnv: string) => adminAccess(loadEnv(env), nodeEnv).local;
+    expect(local({}, 'development')).toBe(true);
+    expect(local({}, 'production')).toBe(false);
+    expect(local({ ADMIN_LOCAL: '1' }, 'production')).toBe(true);
+    expect(local({ ADMIN_LOCAL: 'true' }, 'production')).toBe(true);
+    expect(local({ ADMIN_LOCAL: '0' }, 'production')).toBe(false);
+    expect(local({ ADMIN_LOCAL: '' }, 'production')).toBe(false);
+    expect(() => loadEnv({ ADMIN_LOCAL: 'yes please' })).toThrow();
   });
 });

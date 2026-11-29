@@ -3,3 +3,5 @@
 [0-9]*\+?[A-Za-z0-9-]+@users\.noreply\.github\.com
 # GitHub's own identity on merge commits made on github.com.
 ^[0-9]+:noreply@github\.com$
+# The sign-off trailer Dependabot adds to its update commits.
+^[0-9]+:Signed-off-by: dependabot\[bot\] <support@github\.com>$

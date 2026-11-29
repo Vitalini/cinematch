@@ -4,10 +4,11 @@ import { PEER_HEADER, stampedPeer } from './peer.ts';
 
 /**
  * Who may use the admin:
- * - `local`: no ADMIN_TOKEN, and the request comes from this machine (socket peer, Host and
- *   forwarding headers all loopback). Open with no setup.
+ * - `local`: no ADMIN_TOKEN, local mode allowed (development, or ADMIN_LOCAL on a production
+ *   server), and the request comes from this machine (socket peer, Host and forwarding headers all
+ *   loopback). Open with no setup.
  * - `token`: ADMIN_TOKEN is set. Every request needs the admin cookie, also a local one.
- * - `off`: no ADMIN_TOKEN and the request is not local. The admin answers 404.
+ * - `off`: every other case, including an ADMIN_TOKEN that is too short. The admin answers 404.
  */
 export type AdminMode = 'local' | 'token' | 'off';
 
@@ -79,12 +80,14 @@ export const tokenMatches = (given: string, token: string) => timingSafeEqual(di
 export interface AccessConfig {
   /** The checked ADMIN_TOKEN, or null when unset or too short. */
   token: string | null;
+  /** Whether a local request may open the admin without a token. */
+  local: boolean;
   secret: string;
 }
 
 export function accessOf(headers: Headers, adminCookie: string | undefined, cfg: AccessConfig, now = Date.now()): Access {
   if (cfg.token) return { mode: 'token', allowed: verifyAdminCookie(adminCookie, cfg.token, cfg.secret, now) };
-  return isLocal(headers) ? { mode: 'local', allowed: true } : { mode: 'off', allowed: false };
+  return cfg.local && isLocal(headers) ? { mode: 'local', allowed: true } : { mode: 'off', allowed: false };
 }
 
 export const adminCookieHeader = (value: string, secure: boolean) =>

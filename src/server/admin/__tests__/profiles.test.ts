@@ -24,7 +24,7 @@ beforeEach(async () => {
   await h.db.delete(recommendationLog);
   await h.db.delete(profile);
   id = (await h.db.insert(profile).values({ label: 'Original' }).returning())[0]!.id;
-  setAccessConfig({ token: null, secret: SECRET });
+  setAccessConfig({ token: null, local: true, secret: SECRET });
 });
 
 async function seed() {
@@ -115,7 +115,7 @@ describe('admin profiles', () => {
       const off = await route(request('POST', {}, { [PEER_HEADER]: peerStamp('10.0.0.1') }));
       expect(off.status).toBe(404);
     }
-    setAccessConfig({ token: 'admin-token-long-enough-for-tests', secret: SECRET });
+    setAccessConfig({ token: 'admin-token-long-enough-for-tests', local: false, secret: SECRET });
     for (const route of guardedRoutes()) expect((await route(request('POST', {}))).status).toBe(401);
   });
 

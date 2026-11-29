@@ -473,7 +473,8 @@ Screen by screen, on the e2e fixture server and on a full-catalog copy:
 All routes are under `/api/admin`, `runtime = 'nodejs'`, `dynamic = 'force-dynamic'`, and go through `adminRoute` in `src/server/admin/http.ts` unless noted.
 
 Common rules:
-- Admin off (no `ADMIN_TOKEN`, request not local): every route answers `404` with a plain `Not Found` body.
+- Admin off (no `ADMIN_TOKEN` and the request is not local, or local mode is not allowed: a production server without `ADMIN_LOCAL=1`; or an `ADMIN_TOKEN` under 24 characters): every route answers `404` with a plain `Not Found` body.
+- Any method with `Sec-Fetch-Site: cross-site`: `403 cross_origin`, `/status` included. A request without the header is not refused by this rule.
 - Token mode without a valid `cm_admin` cookie: `401 unauthorized`.
 - `POST`, `PATCH`, `DELETE`: `Origin` must equal the server's own origin (`403 cross_origin`) and `content-type` must be `application/json` (`415 unsupported_media_type`), also when there is no body (send `{}`).
 - While a restore swaps the database: `503 maintenance` with `retry-after: 5` (except `jobs/current`).
@@ -481,7 +482,7 @@ Common rules:
 
 | Method | Path | Request | Response | Errors |
 |---|---|---|---|---|
-| GET | `/status` (no guard) | — | `{ available: false }` or `{ available: true, mode: 'local' \| 'token' }` | — |
+| GET | `/status` (cross-site rule only) | — | `{ available: false }` or `{ available: true, mode: 'local' \| 'token' }` | — |
 | POST | `/session` (token mode only, else 404) | `{ token }` | `200 { ok: true }` + `Set-Cookie: cm_admin=…; HttpOnly; SameSite=Strict` | 400, 401 wrong token, 403, 415, 429 after 5 failures a minute per peer |
 | DELETE | `/session` | `{}` | `{ ok: true }`, cookie cleared | 403, 404, 415 |
 | GET | `/overview` | — | `Overview`: `{ counts: { films, series, profiles, marks }, catalogVersion, model, coverage: { films: { plot, vector, axes, runtime, cast }, series: { episodes, seasons, episodeRuntime } }` (percent, one decimal)`, admin: { hidden, edited, added }, dataBytes \| null, lastJob: JobView \| null }` | — |

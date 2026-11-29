@@ -21,11 +21,36 @@ test('the first-visit banner is in the first paint and nothing below it moves', 
 });
 
 test('the "tuned by" line is in the first paint for a visitor with a profile', async ({ page }) => {
+  // The page's first answer sets the device cookie; a mark sent before it would start a second profile.
+  const profile = page.waitForResponse((r) => r.url().endsWith('/api/v1/profile'));
   await page.goto('/');
+  await profile;
   for (const filmId of ['Q190525', 'Q20382729']) await page.request.post('/api/v1/reactions', { data: { filmId, kind: 'love' } });
   // The first load after the marks stores the new summary; the next one paints from it.
   await heroShift(page);
   expect(await heroShift(page)).toBe(0);
   await expect(page.getByText(/^Tuned by 2 films/)).toBeVisible();
   await expect(page.getByTestId('first-run')).toBeHidden();
+});
+
+test.describe('on a 1440 px desktop', () => {
+  test.use({ viewport: { width: 1440, height: 1000 }, deviceScaleFactor: 1, isMobile: false, hasTouch: false });
+
+  test('the first-visit buttons stay where the first paint put them', async ({ page }) => {
+    // The first frame after parsing, before a late font or style could move the buttons.
+    await page.addInitScript(() => {
+      const w = window as unknown as { firstRun: unknown };
+      addEventListener('DOMContentLoaded', () => requestAnimationFrame(() => {
+        w.firstRun = [...document.querySelectorAll('.first-run .banner-actions > *')].map((el) => el.getBoundingClientRect().toJSON());
+      }));
+    });
+    expect(await heroShift(page)).toBe(0);
+    await page.evaluate(() => document.fonts.ready);
+    const { first, last } = await page.evaluate(() => ({
+      first: (window as unknown as { firstRun: unknown }).firstRun,
+      last: [...document.querySelectorAll('.first-run .banner-actions > *')].map((el) => el.getBoundingClientRect().toJSON()),
+    }));
+    expect(last).toHaveLength(2);
+    expect(last).toEqual(first);
+  });
 });

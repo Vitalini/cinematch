@@ -8,6 +8,8 @@ const loginBody = z.object({ token: z.string().min(1).max(1000) });
 
 /** `GET /api/admin/status`: whether this browser may use the admin; the mode only when it may. */
 export async function handleStatus(req: Request): Promise<Response> {
+  const refused = refuseCrossSite(req);
+  if (refused) return refused;
   const access = accessOfRequest(req);
   return json(access.allowed ? { available: true, mode: access.mode } : { available: false });
 }
