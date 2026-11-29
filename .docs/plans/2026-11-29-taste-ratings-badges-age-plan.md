@@ -629,3 +629,151 @@ The worktree has no `node_modules`. Run `npm ci` once before U1. The same comman
 - `.docs/solutions/build-errors/next-build-overwrites-served-build-folder-2026-11-25.md`: a separate `NEXT_DIST_DIR` for the screenshot server (U11).
 - `.docs/plans/2026-11-26-admin-ui-plan.md`: overrides, index invalidation and marks export format v1, which this plan builds on.
 - `src/llm/fact-check.ts`: the token-based check, so the new reason kind needs no change there.
+
+---
+
+## Deviations
+
+Part A (U1–U5, U9).
+
+- **P3 fails on one explicit query (U9, open).** The parser reads "a black-and-white film noir" as `{ queryVector, moodId: 'dark_gritty', axisTarget: { tone: 1 } }`. That is mood focus, so by R19 the priors apply, and KTD15 P3 fails for every birth year (first differing rank 1 or 2). "a classic courtroom drama" and "like Casablanca" run in content focus and pass. P3 fails at both ends of the tuning range (`ageEra` 0.05 and 0.2). Per the stop condition, tuning stopped and the weights stay at `ageEra` 0.1 and `kidsMood` 0.05. R19 and KTD15 conflict for this query, and a decision is needed. Until then, `bash scripts/gate.sh --full` fails at the eval step. The quiet gate is not affected.
+- **Age evaluation on the 12,000-film copy, default weights.**
+
+  | Birth year | P1 | Median year: prior / ageEra 0 / no year | P2 |
+  |---|---|---|---|
+  | 2016 | 75/75 | 1999 / 1976 / 1987 | ok |
+  | 2011 | 75/75 | 2004.5 / 1987.5 / 1987 | ok |
+  | 2008 | 75/75 | 2007 / 1992 / 1987 | ok |
+  | 1990 | — | 2005 / 1987 / 1987 | ok |
+  | 1960 | — | 1982 / 1987 / 1987 | ok |
+
+  P1 and P2 also hold at 0.05 and 0.2.
+- **`age.json` report fields (U9).** Each row's `explicitEqual` has two extra fields: `skipped` (no local model) and `differences: [{ queryId, rank }]`, the P3 first differing rank. When a property does not apply to a row, `p1`, `p2` or `p3` is `null`.
+- **`ageFloor` moved to U2 (U2).** `ageFloor` and `src/engine/age.ts` landed in U2, because the admin age band needs them.
+- **The year stays out of other responses (U2).** `PATCH /api/v1/profile` answers the summary without `birthYear` (KTD11). The admin `renameProfile` answers `{ id, label, createdAt, lastSeenAt }`.
+- **Migration journal filter (U1).** `admin-schema.test.ts` and `backups.test.ts` cut the migration journal by number (`<= 2`). The old "not 0003" filter kept 0004, so the migrator skipped 0003.
+- **Interim `Onboarding.tsx` (U1).** It got the smallest change: it reads `ratings`, and "Haven't seen" is gone. Until U7, re-saving a legacy 1–10 rated film posts its kind with a null rating.
+- **Optional age components (U4).** `Components` gains optional `era` and `kidsMood`. They are present only for a viewer's bare mood. The invariant check reads the five base components, and it subtracts the age terms before the pre-penalty bound.
+- **CLI check (U4).** `data/pglite-fixture` from `setup:fixture` has no mood rows, so every bare mood gives 0 picks there, with or without `--born`. The command still exits 0. The check with picks ran on a catalog built by `src/db/fixture-catalog.ts`.
+- **Counterfactual rank (U4).** The rank without the era runs only when the era weight is above 0.
+- **Stats payload (U5).** All numeric averages are gone: `ratings.average`, the histogram, `byRating`, and the per-genre and per-person `average`. Per-genre and per-person `rated` is gone too. `genres`, `directors` and `actors` are flat top-5 lists by seen titles. `mostLoved` also leaves out genres with no loved title.
+- **Interim `Stats.tsx` (U5).** It lost the average tile, the histogram and the "Best rated" column. Their copy keys and CSS were removed.
+- **Theme counts (U5).** Catalog counts include only films that are visible and embedded, the same condition as a pack. Counts are cached per suitability rule (none, kids, each teen age).
+- **`no_pack` error (U5).** `?pack=<id>` answers 404 `no_pack` in three cases: a hidden theme, `series`, and a pack not offered to this viewer.
+- **Hidden films in badges (U5).** Badges count a rated film after an admin hides it.
+- **Onboarding film count (U5).** `onboardingFilms` still returns 15. The change to 30 is U7's (U7 Files).
+- **Two names for the loved threshold.** The threshold is 8 in both. `LOVED_MIN_RATING` (rating.ts, client-safe) and the existing `LIKED_RATING` (profile.ts, server) are separate constants.
+
+---
+
+## API as built (part A)
+
+All routes are under `/api/v1`, `runtime = 'nodejs'`, `dynamic = 'force-dynamic'`, and go through `route()` in `src/server/api.ts`.
+
+Common rules:
+- **Session.** The device profile comes from the signed `cm_device` cookie. The first call sets it with `Set-Cookie`.
+- **Caching.** Every answer is `cache-control: no-store`.
+- **Maintenance.** While a restore runs, every route answers `503 maintenance`.
+- **Errors.** `{ "error": { "code", "message", "issues"? } }`. Codes: `invalid_json`, `invalid_request` (with `issues: [{ path, message }]`), `unknown_film`, `unknown_series`, `unknown_theme`, `no_pack`, `model_unavailable`, `maintenance`, `server_error`.
+
+| Method | Path | Request | Response | Errors |
+|---|---|---|---|---|
+| GET | `/profile` | — | `ProfileSummary & { birthYear: number \| null }` | — |
+| PATCH | `/profile` | `{ birthYear: integer 1900..current UTC year \| null }`, strict; `null` removes it | `ProfileSummary` (no `birthYear`) | 400 `invalid_json`, `invalid_request` (a non-integer, a string, 1899, next year, `{}`, extra fields) |
+| DELETE | `/profile` | — | `{ reset: boolean }`, cookie cleared; the year goes with the row | — |
+| GET | `/onboarding` | — | `{ films: FilmView[], ratings: FilmRating[], minMarks: 10, birthYear: number \| null, themes: ThemeOffer[] }`. `films`: 15 films that pass the viewer's rule (U7 makes it 30), then any rated film not among them | — |
+| GET | `/onboarding?pack=<themeId>` | — | `{ films: FilmView[], ratings: FilmRating[] }`. Up to 24 films, by sitelinks desc, `pop_pct` desc, id; each film is visible, embedded and passes the viewer's rule. `ratings` covers only these films | 400 `unknown_theme` (id not in the registry), 404 `no_pack` (hidden theme, `series`, or fewer than 10 suitable films for this viewer) |
+| POST | `/onboarding` | `{ marks: [{ filmId, kind: 'love' \| 'seen' \| 'dislike' }] (≤ 100), cleared?: filmId[] (≤ 100) }`, at least one entry; `cleared` deletes those films' love, seen and dislike rows | `ProfileSummary` | 400 `invalid_request` (`not_seen` included), `unknown_film` |
+| POST | `/reactions` | `{ filmId, kind: 'love' \| 'seen' \| 'dislike' \| 'watchlist' \| 'hide' \| 'not_this', rating?: 1–10 (seen only), requestId? }` | `ProfileSummary` | 400 |
+| DELETE | `/reactions` | `{ filmId, list: 'history' \| 'watchlist' \| 'hidden' \| 'not_this' }` | `ProfileSummary` | 400 |
+| PUT | `/series/watch` | `{ seriesId, seasonsSeen?: n \| 'full', rating?: 1–10 \| null }` | `WatchState`: `{ seriesId, seasonsSeen, full, rating, episodesSeen, minutes, estimated }` | 400 `unknown_series`, `invalid_request` |
+| GET | `/badges` | — | `Badge[]`: two per visible theme, in registry order, `rated` first | — |
+| GET | `/stats` | — | `Stats` (below) | — |
+| POST | `/recommend` | unchanged | unchanged, plus `understood.suitability?: 'family' \| 'teen'` | unchanged |
+
+**Types.**
+- `ProfileSummary`: `{ marked, tasteFilms, liked, minMarks: 10 }`.
+  - `marked`: films whose latest kind is `love`, `seen` or `dislike`, from any screen (KTD12).
+  - `tasteFilms`: films that shape the taste (loved, disliked, watchlisted, rated). "It was OK" does not count.
+  - `liked`: loved films.
+- `FilmRating`: `{ filmId, level: 'loved' \| 'ok' \| 'not_for_me' }`.
+- `ThemeOffer`: `{ id: ThemeId, pack: boolean }`. It lists only visible themes, those with at least 10 catalog titles. `pack` is false for `series`, and for a minor's theme with fewer than 10 suitable films.
+- `Badge`: `{ themeId, kind: 'rated' \| 'loved', count, goal: 10, earned }`. `count` can pass the goal; show `min(count, goal)/goal`.
+  - Films count as rated when the latest kind is `love`, `seen` or `dislike`, and as loved only when it is `love`. A legacy `seen` row at 7 is rated, not loved.
+  - Series count as rated when the rating is not null, and as loved from a rating of 8.
+- `ThemeId`, in registry order: `action`, `comedy`, `drama`, `science_fiction`, `horror`, `thriller`, `romance`, `animation`, `documentary`, `crime`, `fantasy`, `classics`, `1970s`, `1980s`, `1990s`, `2000s`, `2010s`, `2020s`, `franchise`, `series`. The registry is `THEME_IDS` in `src/server/themes.ts`. Import it there only as `import type`: the module is server code.
+
+**Rating levels: read and write.** Use `src/server/rating.ts`. It has no runtime imports, so client components can use it.
+
+| Level | Film write (`POST /reactions`) | Series write (`PUT /series/watch`) |
+|---|---|---|
+| Loved it | `kind: 'love'` | `rating: 9` |
+| It was OK | `kind: 'seen'`, no rating | `rating: 6` |
+| Not for me | `kind: 'dislike'` | `rating: 3` |
+
+- **Film write.** Use `levelKind(level)` for the kind.
+- **Film clear.** Send `DELETE /reactions { filmId, list: 'history' }`. A watchlist mark under the rating comes back.
+- **Film read.** Use `ratingLevel(kind, rating)`. A `seen` row with a legacy 1–10 rating reads in bands: 8–10 loved, 5–7 ok, 1–4 not for me. Sources:
+  - `ratings` from `/onboarding`;
+  - `seenKind` and `rating` in search `TitleState`;
+  - `kind` and `rating` of `history` entries in `/profile/lists`.
+- **Series write.** Use `SERIES_LEVEL_RATING[level]` for the rating.
+- **Series clear.** Send `rating: null`.
+- **Series read.** Use `seriesLevel(rating)`.
+- **`RATED_KINDS`** is `['love', 'seen', 'dislike']`.
+- **Legacy `POST /reactions` behaviour.** `kind: 'seen', rating: ≥ 8` is still stored as `love`.
+
+**Stats.**
+
+```ts
+{
+  seen: { films, series, episodes },
+  time: { filmMinutes, filmsMissingRuntime, seriesMinutes, seriesMissingTime, totalMinutes, estimated }, // unchanged
+  levels: { films: { loved, ok, notForMe }, series: { loved, ok, notForMe } },
+  rated, // films with a level and rated series; show "Most loved" from 5 (minimums.favourites)
+  mostLoved: [{ genre, loved, rated }],
+  genres: [{ genre, films }],
+  directors: [{ id, name, films }],
+  actors: [{ id, name, films }],
+  decades, unknownYear, timeline, timelineEarlier, lowData, // unchanged
+  minimums: { favourites: 5, rated: 3, personFilms: 2 },
+}
+```
+
+- `levels.films` reads legacy 1–10 ratings in their bands. `levels.series` counts only rated series.
+- `mostLoved` holds up to five genres. Each has at least `minimums.rated` rated titles, films and series alike, and at least one loved. Order: loved share, then loved count, then genre id.
+- `genres`, `directors` and `actors` are the top five by seen titles. A person needs `minimums.personFilms` titles.
+
+**Examples.**
+
+```jsonc
+// GET /api/v1/onboarding (e2e fixture, adult)
+"themes": [{ "id": "comedy", "pack": true }, { "id": "drama", "pack": true }, { "id": "thriller", "pack": true },
+           { "id": "crime", "pack": true }, { "id": "2000s", "pack": true }, { "id": "2010s", "pack": true }]
+
+// GET /api/v1/onboarding?pack=drama (e2e fixture: 22 films)
+{ "films": [{ "id": "Q47221", "title": "Taxi Driver", "year": 1976, "runtimeMin": 114, "genres": ["crime", "drama", "thriller"],
+              "primaryGenre": "crime", "excerpt": "A lonely, sleepless veteran driving a ni…",
+              "wikipediaUrl": "https://en.wikipedia.org/wiki/Taxi_Driver", "look": { "tone": 5, "intensity": 3 } }, …],
+  "ratings": [{ "filmId": "Q47221", "level": "loved" }] }
+
+// GET /api/v1/badges (one entry)
+{ "themeId": "drama", "kind": "loved", "count": 7, "goal": 10, "earned": false }
+```
+
+**Themes on the catalogs.**
+- **Full catalog (12,000 films, 2,998 series).** All 20 themes are visible. A 2016 viewer gets packs for every theme except `documentary` (6 suitable) and `series`.
+  - Title counts: drama 6,756; comedy 2,915; series 2,998; action 2,539; 2010s 2,546; 2000s 2,520; classics 2,340; thriller 2,289; crime 1,976; romance 1,692; 1990s 1,618; franchise 1,409; horror 1,399; science_fiction 1,149; 1980s 1,119; fantasy 1,049; 2020s 993; 1970s 864; documentary 200; animation 79.
+- **e2e fixture (48 films, 8 series).** Six themes are visible: comedy 12, drama 22, thriller 15, crime 13, 2000s 11, 2010s 17. A viewer under 18 gets `pack: false` on every theme. The most suitable films for a 14-year-old is drama with 8.
+
+**Copy and chips (`src/i18n/en.ts`).**
+- **Themes.** `t.themes[id]` = `{ label, what, rated, loved }`. `rated` and `loved` are the two badge names. Descriptions: `t.badges.rated(t.themes[id].what, goal)` gives "Rate 10 dramas", and `t.badges.loved(…)` gives "Love 10 dramas".
+- **Era reason.** `t.reasons.eraFit` is "From the years your taste in films took shape". It is never sent to the LLM. A pick it leads is never reworded.
+- **Suitability chip.** `t.understood.suitability.family` / `.teen` render "Family-safe" and "Teen-safe". `UnderstoodChips` already renders the chip with `data-testid="understood-suitability"`.
+- **Removed keys.** `t.stats` lost `average`, `outOf`, `fromRated`, `noRatings`, `histogramTitle`, `histogramLabel`, `bestRated` and `bestRatedNote`. `favouriteMeta` now takes `(count)`. `t.onboarding.notSeen` is gone.
+
+**Admin.** `GET /api/admin/profiles` rows gain `ageBand: 'under_13' | 'teen' | 'adult' | null`. The year itself is never sent. `ratings` counts rated films (latest kind in `RATED_KINDS`). A reset clears the year.
+
+**For the screens and specs.**
+- The interim `Stats.tsx` has no `stat-average` tile and no `stats-histogram`. Until U8 and U10, the e2e assertions on them (`stats.spec.ts`, `series.spec.ts`) and on "Haven't seen" fail.
+- `npm run eval:age -- --dir <folder>` prints the KTD15 table and writes `eval/reports/age.json`.
