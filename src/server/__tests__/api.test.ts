@@ -122,6 +122,25 @@ describe('API v1', () => {
     expect((await ask('something cozy')).understood).not.toHaveProperty('applied');
   });
 
+  it('serves the next five with the shown films excluded, and rejects a bad exclude list', async () => {
+    const page = async (body: object) => read(await handleRecommend(rt, post('/recommend', { moodId: 'tense', ...body })));
+    const idsOf = (p: { items: Array<{ film: { id: string } }> }) => p.items.map((i) => i.film.id);
+    const first = idsOf(await page({}));
+    expect(first).toHaveLength(5);
+    const second = idsOf(await page({ exclude: first }));
+    expect(second.length).toBeGreaterThan(0);
+    expect(second.filter((id) => first.includes(id))).toEqual([]);
+    const third = idsOf(await page({ exclude: [...first, ...second] }));
+    expect(third.filter((id) => first.includes(id) || second.includes(id))).toEqual([]);
+    // Unknown films are ignored; an empty list is the first page.
+    expect(idsOf(await page({ exclude: ['Q1', 'Q999999999'] }))).toEqual(first);
+    expect(idsOf(await page({ exclude: [] }))).toEqual(first);
+    const tooMany = Array.from({ length: 101 }, (_, i) => `Q${i + 1}`);
+    expect((await handleRecommend(rt, post('/recommend', { moodId: 'tense', exclude: tooMany }))).status).toBe(400);
+    expect((await handleRecommend(rt, post('/recommend', { moodId: 'tense', exclude: tooMany.slice(0, 100) }))).status).toBe(200);
+    expect((await handleRecommend(rt, post('/recommend', { moodId: 'tense', exclude: ['tt0111161'] }))).status).toBe(400);
+  });
+
   it('answers a person, a seed, a series, a close spelling and unread text honestly', async () => {
     const ask = async (text: string) => read(await handleRecommend(rt, post('/recommend', { text })));
     const villeneuve = await ask('Villeneuve');

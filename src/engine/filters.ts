@@ -69,7 +69,7 @@ export function buildFilters(input: RecommendInput, seed?: Candidate | null): Fi
   }
   const newerThan = seed && request.seed?.modifiers.includes('newer') && seed.year != null ? seed.year : null;
   const afterYear = request.years ? Math.max(request.years.from - 1, newerThan ?? -Infinity) : newerThan;
-  const excludeIds = new Set([...profile.excludeIds, ...profile.likedIds]);
+  const excludeIds = new Set([...profile.excludeIds, ...profile.likedIds, ...(request.excludeIds ?? [])]);
   if (request.seed) excludeIds.add(request.seed.filmId);
   const rule = minorRule(profile.viewer);
   const never = new Set([...(profile.stated ? activeNeverGenres(profile.stated, request, seed?.genres ?? []) : []), ...(request.withoutGenres ?? [])]);

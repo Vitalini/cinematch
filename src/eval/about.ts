@@ -33,6 +33,9 @@
  *   named equals its top 5 with no company named (the preset); the empty profile's top 5 is the
  *   same for "couple", "solo" and no company; and with "kids" named no pick of any profile has the
  *   kids lean or its line.
+ * A16 (blocking) five more: for every profile and query, the next page (the same request with the
+ *   first five excluded) shares no film with the first, and keeps A1, A5, A9 and A14: no active
+ *   never genre, the ceiling on the generic queries, family films only for a child and with "kids".
  * Every query names no company, as the screen sends it while the chip shows the preset, so the
  * answers preset the company (`requestCompany`): Kids alone gives the kids filter, Partner alone
  * "couple". A company named in a request sets the answers' company aside for that request.
@@ -148,6 +151,8 @@ export interface AboutRow {
   kidsChip: Count;
   /** The generic queries whose top 5 stays the same across the company variants A15 compares (none for the other profiles), and the kids-chip picks without the kids lean. */
   companyOnce: { equal: number; total: number; kidsChipNoLean: Count };
+  /** The next page of every query: its picks, those also on the first page, and the A1, A5, A9 and A14 checks on it. */
+  nextPage: { picks: number; repeated: number; never: Count | null; ceiling: Count | null; child: Count | null; kidsChip: Count };
   a1: boolean | null;
   a2: boolean | null;
   a3: boolean | null;
@@ -163,6 +168,7 @@ export interface AboutRow {
   a13: boolean | null;
   a14: boolean | null;
   a15: boolean | null;
+  a16: boolean | null;
 }
 
 export interface AboutReport {
@@ -175,7 +181,7 @@ export interface AboutReport {
 
 type Prepared = { query: AgeQuery; request: RecommendRequest };
 
-/** Runs every query for every profile and answer variant and computes A1-A15 per profile. */
+/** Runs every query for every profile and answer variant and computes A1-A16 per profile. */
 export async function runAboutEval(
   catalog: EvalCatalog,
   queries: readonly AgeQuery[],
@@ -212,15 +218,35 @@ export async function runAboutEval(
     return generic.filter((_, i) => rankings.every((r) => firstDifference(ids(r[i]!), ids(rankings[0]![i]!)) == null)).length;
   };
   const ids = (picks: readonly Candidate[]) => picks.map((c) => c.id);
+  const seedGenresOf = (q: Prepared) => (q.request.seed && catalog.byId.get(q.request.seed.filmId)?.genres) || [];
   const medianYear = (rankings: readonly Candidate[][]) => medianOfMedians(rankings.map((picks) => picks.map((c) => c.year)));
+  /** The next page of every query ("Five more"): the same request without the films of its first page. */
+  const nextPages = (ps: readonly Prepared[], profile: RecommendProfile, first: readonly Candidate[][]) =>
+    Promise.all(ps.map((q, i) => top({ ...q, request: { ...q.request, excludeIds: ids(first[i]!) } }, profile)));
+  const passing = <T>(picks: readonly T[], ok: (c: T) => boolean): Count => ({ checked: picks.length, passed: picks.filter(ok).length });
 
   const emptyProfile = ABOUT_PROFILES[0]!;
   const empty = { generic: await all(generic, profileOf(emptyProfile)), explicit: await all(explicit, profileOf(emptyProfile)) };
   const rows: AboutRow[] = [];
   for (const p of ABOUT_PROFILES) {
     const answers = p === emptyProfile ? empty : { generic: await all(generic, profileOf(p)), explicit: await all(explicit, profileOf(p)) };
-    const chipItems = await itemsOf(named(prepared, 'kids'), profileOf(p));
+    const chipRanked = await Promise.all(named(prepared, 'kids').map((q) => ranked(q, profileOf(p))));
+    const chipItems = chipRanked.flat();
     const kidsChip = { checked: chipItems.length, passed: chipItems.map(film).filter(familyFilm).length };
+    const asked = [...generic, ...explicit];
+    const firstPages = [...answers.generic, ...answers.explicit];
+    const second = await nextPages(asked, profileOf(p), firstPages);
+    const chipSecond = (await nextPages(named(prepared, 'kids'), profileOf(p), chipRanked.map((items) => items.map(film)))).flat();
+    const adult = p.stated && ADULT_ANSWERS.includes(p.id) ? p.stated : null;
+    const ceilingRule = adult && ceilingOf(adult.intensity);
+    const nextPage = {
+      picks: second.flat().length,
+      repeated: second.reduce((n, picks, i) => n + picks.filter((c) => firstPages[i]!.some((f) => f.id === c.id)).length, 0),
+      never: adult && passing(second.flatMap((picks, i) => picks.map((c) => ({ c, q: asked[i]! }))), ({ c, q }) => neverMisses([c], activeNeverGenres(adult, q.request, seedGenresOf(q))).length === 0),
+      ceiling: ceilingRule ? passing(second.slice(0, generic.length).flat(), (c) => withinCeiling(c, ceilingRule)) : null,
+      child: p.birthYear ? passing(second.flat(), familyFilm) : null,
+      kidsChip: passing(chipSecond, familyFilm),
+    };
     const onceVariants = p === emptyProfile ? (['couple', 'solo', undefined] as const) : p.stated && presetCompany(p.stated.watchWith) === 'couple' ? (['couple', undefined] as const) : null;
     const companyOnce = { equal: onceVariants ? await sameTop(profileOf(p), onceVariants) : 0, total: onceVariants ? generic.length : 0, kidsChipNoLean: noLean(chipItems) };
     const row: AboutRow = {
@@ -240,6 +266,8 @@ export async function runAboutEval(
       a1: null, a2: null, a3: null, a4: null, a5: null, a6: null, a7: null, a8: null, a9: null, a10: null, a11: null, a12: null, a13: null,
       a14: kidsChip.passed === kidsChip.checked,
       a15: companyOnce.equal === companyOnce.total && companyOnce.kidsChipNoLean.passed === companyOnce.kidsChipNoLean.checked,
+      a16: nextPage.repeated === 0 && [nextPage.never, nextPage.ceiling, nextPage.child, nextPage.kidsChip].every((c) => c == null || c.passed === c.checked),
+      nextPage,
     };
     rows.push(row);
     const stated = p.stated;
@@ -308,9 +336,8 @@ export async function runAboutEval(
     const picked = [...answers.generic, ...answers.explicit];
     for (const [i, q] of [...generic, ...explicit].entries()) {
       const picks = picked[i]!;
-      const seedGenres = (q.request.seed && catalog.byId.get(q.request.seed.filmId)?.genres) || [];
       never.checked += picks.length;
-      never.passed += picks.length - neverMisses(picks, activeNeverGenres(stated, q.request, seedGenres)).length;
+      never.passed += picks.length - neverMisses(picks, activeNeverGenres(stated, q.request, seedGenresOf(q))).length;
     }
     row.never = never;
     row.a1 = never.passed === never.checked;
@@ -354,7 +381,8 @@ const COLUMNS: ReadonlyArray<[string, (r: AboutRow) => string]> = [
   ['child', (r) => count(r.child)],
   ['kids chip family', (r) => count(r.kidsChip)],
   ['company once: same top / kids chip no lean', (r) => `${count(r.companyOnce)} / ${count(r.companyOnce.kidsChipNoLean)}`],
-  ...(['a1', 'a2', 'a3', 'a4', 'a5', 'a6', 'a7', 'a8', 'a9', 'a10', 'a11', 'a12', 'a13', 'a14', 'a15'] as const).map((p): [string, (r: AboutRow) => string] => [p.toUpperCase(), (r) => verdict(r[p])]),
+  ['next page: repeated / never / ceiling / child / kids chip', (r) => `${r.nextPage.repeated}/${r.nextPage.picks} / ${[r.nextPage.never, r.nextPage.ceiling, r.nextPage.child, r.nextPage.kidsChip].map(count).join(' / ')}`],
+  ...(['a1', 'a2', 'a3', 'a4', 'a5', 'a6', 'a7', 'a8', 'a9', 'a10', 'a11', 'a12', 'a13', 'a14', 'a15', 'a16'] as const).map((p): [string, (r: AboutRow) => string] => [p.toUpperCase(), (r) => verdict(r[p])]),
 ];
 
 /** One line per profile: each measurement, then the verdicts. */
@@ -367,14 +395,14 @@ export function formatAboutTable(report: AboutReport): string {
   return [`aboutGenre ${w.aboutGenre}, aboutEra ${w.aboutEra}, aboutCompany ${w.aboutCompany}, aboutKids ${w.aboutKids}, aboutHalfRatings ${w.aboutHalfRatings}`, ...lines, ...diffs].join('\n');
 }
 
-const BLOCKING = ['a1', 'a2', 'a3', 'a4', 'a5', 'a6', 'a9', 'a10', 'a11', 'a12', 'a13', 'a14', 'a15'] as const;
+const BLOCKING = ['a1', 'a2', 'a3', 'a4', 'a5', 'a6', 'a9', 'a10', 'a11', 'a12', 'a13', 'a14', 'a15', 'a16'] as const;
 
-/** The gate verdict: throws when A1-A6 or A9-A15 fails; A7 and A8 are reported. */
+/** The gate verdict: throws when A1-A6 or A9-A16 fails; A7 and A8 are reported. */
 export function checkAboutProperties(report: AboutReport): string {
   const failed = report.rows.flatMap((r) => BLOCKING.filter((p) => r[p] === false).map((p) => `${p.toUpperCase()} ${r.profile}`));
   if (failed.length) throw new Error(`about properties fail: ${failed.join(', ')}`);
   const reported = (p: 'a7' | 'a8') => `${p.toUpperCase()} ${report.rows.flatMap((r) => (r[p] == null ? [] : [`${r.profile} ${verdict(r[p])}`])).join(', ')}`;
-  return `about A1-A6, A9-A15: OK; A7, A8 (report only): ${reported('a7')}; ${reported('a8')}`;
+  return `about A1-A6, A9-A16: OK; A7, A8 (report only): ${reported('a7')}; ${reported('a8')}`;
 }
 
 async function main(): Promise<void> {

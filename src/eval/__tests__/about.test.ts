@@ -32,18 +32,18 @@ describe('the about evaluation, on synthetic picks', () => {
   });
 
   it('throws naming the failed property and profile, and returns one line otherwise', () => {
-    const verdicts = { a1: true, a2: true, a3: null, a4: true, a5: null, a6: true, a7: false, a8: true, a9: null, a10: null, a11: null, a12: null, a13: null, a14: true, a15: true };
+    const verdicts = { a1: true, a2: true, a3: null, a4: true, a5: null, a6: true, a7: false, a8: true, a9: null, a10: null, a11: null, a12: null, a13: null, a14: true, a15: true, a16: true };
     const row = (over: Partial<AboutRow>): AboutRow => ({
       profile: 'noir',
-      ...{ never: null, explicitUntouched: null, namingWins: null, lovedShare: null, ceiling: null, fade: null, company: null, kids: null, child: null, kidsChip: { checked: 5, passed: 5 }, companyOnce: { equal: 0, total: 0, kidsChipNoLean: { checked: 5, passed: 5 } } },
+      ...{ never: null, explicitUntouched: null, namingWins: null, lovedShare: null, ceiling: null, fade: null, company: null, kids: null, child: null, kidsChip: { checked: 5, passed: 5 }, companyOnce: { equal: 0, total: 0, kidsChipNoLean: { checked: 5, passed: 5 } }, nextPage: { picks: 5, repeated: 0, never: null, ceiling: null, child: null, kidsChip: { checked: 5, passed: 5 } } },
       medianYear: { answers: 1960, empty: 1990 },
       ...verdicts,
       ...over,
     });
     const report = (rows: AboutRow[]): AboutReport => ({ catalogVersion: 'v', catalogChecksum: 'c', refYear: 2026, weights: { aboutGenre: 0.1, aboutEra: 0.1, aboutCompany: 0.04, aboutKids: 0.05, aboutHalfRatings: 10 }, rows });
-    expect(checkAboutProperties(report([row({}), row({ profile: 'couple', a7: true, a8: null })]))).toBe('about A1-A6, A9-A15: OK; A7, A8 (report only): A7 noir FAIL, couple ok; A8 noir ok');
+    expect(checkAboutProperties(report([row({}), row({ profile: 'couple', a7: true, a8: null })]))).toBe('about A1-A6, A9-A16: OK; A7, A8 (report only): A7 noir FAIL, couple ok; A8 noir ok');
     expect(() => checkAboutProperties(report([row({ a4: false }), row({ profile: 'child', a9: false })]))).toThrow('about properties fail: A4 noir, A9 child');
-    for (const p of ['a1', 'a2', 'a3', 'a5', 'a6', 'a10', 'a11', 'a12', 'a13', 'a14', 'a15'] as const) expect(() => checkAboutProperties(report([row({ [p]: false })]))).toThrow(`${p.toUpperCase()} noir`);
+    for (const p of ['a1', 'a2', 'a3', 'a5', 'a6', 'a10', 'a11', 'a12', 'a13', 'a14', 'a15', 'a16'] as const) expect(() => checkAboutProperties(report([row({ [p]: false })]))).toThrow(`${p.toUpperCase()} noir`);
   });
 });
 
@@ -111,5 +111,18 @@ describe('the about evaluation on the fixture catalog, without the language mode
     expect(once('couple').total).toBe(12);
     expect(once('noir').total).toBe(0);
     for (const r of report.rows) expect(r.a15).toBe(true);
+  });
+
+  it('serves a next page with no film of the first and the same filters (A16)', () => {
+    // The fixture has five family films: a kids filter leaves no second page.
+    for (const r of report.rows) {
+      expect(r.a16, r.profile).toBe(true);
+      if (r.profile !== 'family' && r.profile !== 'child') expect(r.nextPage.picks, r.profile).toBeGreaterThan(0);
+    }
+    const row = (id: string) => report.rows.find((r) => r.profile === id)!.nextPage;
+    expect(row('noir').never!.checked).toBeGreaterThan(0);
+    expect(row('couple').ceiling!.checked).toBeGreaterThan(0);
+    expect(row('child').child).not.toBeNull();
+    expect(row('empty').never).toBeNull();
   });
 });

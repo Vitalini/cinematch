@@ -34,6 +34,8 @@ export interface RecommendRequest {
    * 0.5), set by the server. A film needs a mood row inside them.
    */
   axisBounds?: Partial<Record<keyof Axes, { min?: number; max?: number }>>;
+  /** Films the client has shown already in this chain of pages ("Five more"): none is picked again. */
+  excludeIds?: string[];
   /** The films of the person the free text names: only they may be picked, and the per-genre cap is off. */
   onlyIds?: string[];
   /** The decade the free text names ("a 1970s thriller"): films released from `from` to `to`. */
@@ -200,7 +202,7 @@ export interface Filters {
   kids: boolean;
   /** The age floor of a viewer from 13 to 17 (the teen rule), else null. */
   teenAge: number | null;
-  /** Films that must not appear: the profile's exclusions, its liked films and the seed itself. */
+  /** Films that must not appear: the profile's exclusions, its liked films, the seed itself and the films the request excludes. */
   excludeIds: ReadonlySet<string>;
   /** The only films that may appear (a person's films), or null for any film. */
   onlyIds: ReadonlySet<string> | null;

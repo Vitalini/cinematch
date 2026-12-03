@@ -23,9 +23,14 @@ const qid = z.string().regex(/^Q\d+$/, 'expected a Wikidata QID');
 export const MODIFIERS = ['lighter', 'darker', 'shorter', 'faster', 'newer'] as const satisfies readonly SeedModifier[];
 export const COMPANIES = ['solo', 'couple', 'kids'] as const satisfies readonly Company[];
 
+/** The most film ids one request may exclude: twenty pages of five. */
+export const MAX_EXCLUDE = 100;
+
 /**
  * The body of `POST /api/v1/recommend`. Free text is parsed on the server; its limits win over the
- * form's. Without a company (in the body or the text) the "About you" answers preset it.
+ * form's. Without a company (in the body or the text) the "About you" answers preset it. `exclude`
+ * lists the films the client has shown in this chain of pages ("Five more"); the server keeps no
+ * chain, so the next page is the same request with every shown film excluded.
  */
 export const recommendBody = z
   .object({
@@ -35,6 +40,7 @@ export const recommendBody = z
     company: z.enum(COMPANIES).optional(),
     seed: z.object({ filmId: qid, modifiers: z.array(z.enum(MODIFIERS)).max(4).default([]) }).strict().optional(),
     k: z.number().int().min(1).max(10).default(DEFAULT_K),
+    exclude: z.array(qid).max(MAX_EXCLUDE).optional(),
   })
   .strict();
 export type RecommendBody = z.infer<typeof recommendBody>;
@@ -108,7 +114,7 @@ const minDefined = (a?: number, b?: number) => (a == null ? b : b == null ? a : 
  * LLM on, it parses the text first; on any failure the rules parse it.
  */
 async function engineRequest(rt: Runtime, body: RecommendBody): Promise<{ request: RecommendRequest; parsed: ParsedText | null; llmUsed: boolean }> {
-  const base: RecommendRequest = { company: body.company, moodId: body.moodId, maxRuntimeMin: body.maxRuntimeMin, seed: body.seed, k: body.k };
+  const base: RecommendRequest = { company: body.company, moodId: body.moodId, maxRuntimeMin: body.maxRuntimeMin, seed: body.seed, k: body.k, ...(body.exclude?.length && { excludeIds: body.exclude }) };
   if (!body.text) return { request: base, parsed: null, llmUsed: false };
   const deps = { embedder: await rt.embedder(), names: textNames(await rt.searchIndex()) };
   const viaLlm = rt.llm ? await llmParseText(body.text, rt.llm, deps) : null;
