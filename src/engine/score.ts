@@ -177,27 +177,27 @@ function ageTerms(c: Candidate, age: AgePrior): Pick<Components, 'era' | 'kidsMo
 
 /**
  * The lean of a film toward the people the viewer watches with, from -0.5 to 0.5, as the mean
- * over the answers: lighter films for a partner, livelier ones for friends, films that pass the
- * kids rule for kids, none for alone. A film without a mood row gets no tone or pace lean.
+ * over the answers: lighter films for a partner, livelier ones for friends, none for alone or for
+ * kids, who have their own term (`withKids`). A film without a mood row gets no tone or pace lean.
  */
-export function companyLean(c: Pick<Candidate, 'mood' | 'minAge'>, watchWith: readonly WatchWith[]): number {
+export function companyLean(c: Pick<Candidate, 'mood'>, watchWith: readonly WatchWith[]): number {
   const lean = (w: WatchWith) => {
-    if (w === 'kids') return kidsOk(c) ? 0.5 : -0.5;
-    if (!c.mood || w === 'alone') return 0;
+    if (!c.mood || w === 'alone' || w === 'kids') return 0;
     return w === 'partner' ? 0.5 - c.mood.axes.tone : c.mood.axes.pace - 0.5;
   };
   return watchWith.length ? watchWith.reduce((s, w) => s + lean(w), 0) / watchWith.length : 0;
 }
 
-/** The stated terms of a film: the loved-genre term, the liked-era term (0 for an unknown year) and the company lean. */
-function statedTerms(c: Candidate, prior: StatedPrior): Pick<Components, 'statedGenre' | 'statedEra' | 'company'> {
-  const terms: Pick<Components, 'statedGenre' | 'statedEra' | 'company'> = {};
+/** The stated terms of a film: the loved-genre term, the liked-era term (0 for an unknown year), the company lean and the kids lean. */
+function statedTerms(c: Candidate, prior: StatedPrior): Pick<Components, 'statedGenre' | 'statedEra' | 'company' | 'withKids'> {
+  const terms: Pick<Components, 'statedGenre' | 'statedEra' | 'company' | 'withKids'> = {};
   if (prior.lovedGenres.length) terms.statedGenre = c.genres.some((g) => prior.lovedGenres.includes(g)) ? prior.genreWeight : 0;
   if (prior.eras.length) {
     const era = eraOf(c.year);
     terms.statedEra = era && prior.eras.includes(era) ? prior.eraWeight : 0;
   }
   if (prior.watchWith.length) terms.company = prior.companyWeight * companyLean(c, prior.watchWith);
+  if (prior.kidsWeight) terms.withKids = kidsOk(c) ? prior.kidsWeight : 0;
   return terms;
 }
 

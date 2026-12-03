@@ -36,6 +36,8 @@ export function renderReason(f: ReasonFact, ctx: ReasonContext): string {
       return r.lovedGenre(t.themes[f.genre as GenreTheme].what);
     case 'liked_era':
       return r.likedEra(t.aboutYou.eras[f.era].phrase);
+    case 'with_kids':
+      return r.withKids;
   }
 }
 

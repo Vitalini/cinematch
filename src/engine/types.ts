@@ -132,7 +132,9 @@ export type ReasonFact =
   /** A genre the viewer said they love brought this pick in: it is not in the ranking without that term. */
   | { kind: 'loved_genre'; genre: string }
   /** An era the viewer said they like brought this pick in: it is not in the ranking without that term. */
-  | { kind: 'liked_era'; era: EraId };
+  | { kind: 'liked_era'; era: EraId }
+  /** Watching with kids brought this pick in: it is not in the ranking without that term. */
+  | { kind: 'with_kids' };
 
 export interface Components {
   taste: number;
@@ -150,8 +152,10 @@ export interface Components {
   statedGenre?: number;
   /** The liked-era term; present only when the viewer likes an era and the request names no topic. */
   statedEra?: number;
-  /** The watch-company lean; present only on a solo request that names no topic, for answers other than "alone". */
+  /** The watch-company lean; present only on a solo request that names no topic, for a partner or friends answer. */
   company?: number;
+  /** The kids lean: its weight for a film that passes the kids rule, else 0; present only on a solo request that names no topic, for a viewer who watches with kids. */
+  withKids?: number;
 }
 
 export interface RecommendItem {

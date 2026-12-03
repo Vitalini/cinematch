@@ -46,12 +46,13 @@ export interface DecidedBy {
   era?: boolean;
   lovedGenre?: boolean;
   likedEra?: boolean;
+  withKids?: boolean;
 }
 
 /**
  * Typed facts behind a pick, in a fixed order. Templates turn them into words later. A prior term
  * that decided the pick (`decided`) and is positive for it adds its fact at the end: the loved
- * genre, then the liked era, then the era of the viewer's formative years.
+ * genre, the liked era, watching with kids, then the era of the viewer's formative years.
  */
 export function reasonFacts(s: Scored, input: RecommendInput, ctx: ScoringContext, filters: Filters, refs: RankContext, decided: DecidedBy = {}): ReasonFact[] {
   const c: Candidate = s.candidate;
@@ -92,6 +93,7 @@ export function reasonFacts(s: Scored, input: RecommendInput, ctx: ScoringContex
   if (decided.lovedGenre && lovedGenre && (s.components.statedGenre ?? 0) > 0) out.push({ kind: 'loved_genre', genre: lovedGenre });
   const era = eraOf(c.year);
   if (decided.likedEra && era && (s.components.statedEra ?? 0) > 0) out.push({ kind: 'liked_era', era });
+  if (decided.withKids && (s.components.withKids ?? 0) > 0) out.push({ kind: 'with_kids' });
   if (decided.era && (s.components.era ?? 0) > 0) out.push({ kind: 'era_fit' });
   return out;
 }

@@ -30,18 +30,18 @@ describe('the about evaluation, on synthetic picks', () => {
   });
 
   it('throws naming the failed property and profile, and returns one line otherwise', () => {
-    const verdicts = { a1: true, a2: true, a3: null, a4: true, a5: null, a6: true, a7: false, a8: true, a9: null };
+    const verdicts = { a1: true, a2: true, a3: null, a4: true, a5: null, a6: true, a7: false, a8: true, a9: null, a10: null, a11: null };
     const row = (over: Partial<AboutRow>): AboutRow => ({
       profile: 'noir',
-      ...{ never: null, explicitUntouched: null, namingWins: null, lovedShare: null, ceiling: null, fade: null, company: null, child: null },
+      ...{ never: null, explicitUntouched: null, namingWins: null, lovedShare: null, ceiling: null, fade: null, company: null, kids: null, child: null },
       medianYear: { answers: 1960, empty: 1990 },
       ...verdicts,
       ...over,
     });
-    const report = (rows: AboutRow[]): AboutReport => ({ catalogVersion: 'v', catalogChecksum: 'c', refYear: 2026, weights: { aboutGenre: 0.1, aboutEra: 0.1, aboutCompany: 0.04, aboutHalfRatings: 10 }, rows });
-    expect(checkAboutProperties(report([row({}), row({ profile: 'couple', a7: true, a8: null })]))).toBe('about A1-A6, A9: OK; A7, A8 (report only): A7 noir FAIL, couple ok; A8 noir ok');
+    const report = (rows: AboutRow[]): AboutReport => ({ catalogVersion: 'v', catalogChecksum: 'c', refYear: 2026, weights: { aboutGenre: 0.1, aboutEra: 0.1, aboutCompany: 0.04, aboutKids: 0.15, aboutHalfRatings: 10 }, rows });
+    expect(checkAboutProperties(report([row({}), row({ profile: 'couple', a7: true, a8: null })]))).toBe('about A1-A6, A9-A11: OK; A7, A8 (report only): A7 noir FAIL, couple ok; A8 noir ok');
     expect(() => checkAboutProperties(report([row({ a4: false }), row({ profile: 'child', a9: false })]))).toThrow('about properties fail: A4 noir, A9 child');
-    for (const p of ['a1', 'a2', 'a3', 'a5', 'a6'] as const) expect(() => checkAboutProperties(report([row({ [p]: false })]))).toThrow(`${p.toUpperCase()} noir`);
+    for (const p of ['a1', 'a2', 'a3', 'a5', 'a6', 'a10', 'a11'] as const) expect(() => checkAboutProperties(report([row({ [p]: false })]))).toThrow(`${p.toUpperCase()} noir`);
   });
 });
 
@@ -82,5 +82,12 @@ describe('the about evaluation on the fixture catalog, without the language mode
     const child = report.rows.find((r) => r.profile === 'child')!;
     expect(child.child!.checked).toBeGreaterThan(0);
     expect(child.a9).toBe(true);
+  });
+
+  it('measures the kids share only for kids in the company: A10 when they are the only company, A11 beside others', () => {
+    for (const r of report.rows) expect(r.kids != null).toBe(r.profile === 'family' || r.profile === 'parents');
+    const verdicts = (id: string) => report.rows.filter((r) => r.profile === id).map((r) => [r.a10 != null, r.a11 != null]);
+    expect(verdicts('family')).toEqual([[true, false]]);
+    expect(verdicts('parents')).toEqual([[false, true]]);
   });
 });

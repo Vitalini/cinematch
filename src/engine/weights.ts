@@ -53,8 +53,14 @@ export interface Weights {
   aboutGenre: number;
   /** Added to the score of a film from an era the viewer said they like, on a request that names no topic. It replaces the age era term. */
   aboutEra: number;
-  /** Weight of the lean toward films for the people the viewer usually watches with, on a solo request that names no topic. It does not fade. */
+  /** Weight of the lean toward films for a partner or friends the viewer usually watches with, on a solo request that names no topic. It does not fade. */
   aboutCompany: number;
+  /**
+   * Added to the score of a film that passes the kids rule for a viewer who watches with kids, on a
+   * solo request that names no topic; half when they also chose other company. A soft lean, never
+   * the kids filter, and it does not fade: a parent stays a parent.
+   */
+  aboutKids: number;
   /** Films that shape the taste at which the loved-genre and liked-era terms fall to half. */
   aboutHalfRatings: number;
 }
@@ -82,6 +88,7 @@ export const DEFAULT_WEIGHTS: Weights = Object.freeze({
   aboutGenre: 0.1,
   aboutEra: 0.1,
   aboutCompany: 0.04,
+  aboutKids: 0.15,
   aboutHalfRatings: 10,
 });
 

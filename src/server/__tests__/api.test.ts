@@ -413,6 +413,22 @@ describe('"About you" answers', () => {
     expect((await h.db.select({ about: profile.about }).from(profile).where(eq(profile.id, id)))[0]!.about).toBeNull();
   });
 
+  it('shows the kids line on picks the kids lean brought in, and keeps it from the optional LLM', async () => {
+    const calls: string[] = [];
+    const llm: Llm = { model: 'stub', stats: { calls: 0, fallbacks: 0 }, callTool: async (call) => (calls.push(call.user), null) };
+    const withLlm = await createRuntime({ db: h.db, source: rt.source, cookieSecret: SECRET, loadEmbedder: async () => stubEmbedder, llm });
+    const cookie = cookieOf(await handleProfile(withLlm, get('/profile')))!;
+    await handleProfilePatch(withLlm, patch({ about: { watchWith: ['kids'], lovedGenres: [], neverGenres: [], eras: [], intensity: null } }, cookie));
+    let seen = 0;
+    for (const moodId of ['cozy', 'moving', 'epic', 'funny', 'tense', 'adrenaline']) {
+      const { items } = await read(await handleRecommend(withLlm, post('/recommend', { moodId }, cookie)));
+      seen += items.filter((i: { reasons: string[] }) => i.reasons.includes(t.reasons.withKids)).length;
+    }
+    expect(seen).toBeGreaterThan(0);
+    expect(calls.length).toBeGreaterThan(0);
+    for (const user of calls) expect(user).not.toContain(t.reasons.withKids);
+  });
+
   it('says which never genres and which ceiling apply to a request, and none that the request lifts', async () => {
     const cookie = await fresh();
     await handleProfilePatch(rt, patch({ about: { watchWith: [], lovedGenres: [], neverGenres: ['horror'], eras: [], intensity: 'gentle' } }, cookie));

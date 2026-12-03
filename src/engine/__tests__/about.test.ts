@@ -72,26 +72,33 @@ describe('stated priors', () => {
     expect(statedPrior({ ...NONE, watchWith: ['alone'], intensity: 'anything' }, request({ moodId: 'cozy' }), 0, DEFAULT_WEIGHTS)).toBeNull();
     expect(statedPrior({ ...NONE, watchWith: ['kids'] }, request({ moodId: 'cozy', company: 'couple' }), 0, DEFAULT_WEIGHTS)).toBeNull();
   });
+
+  it('give kids their whole lean alone, half beside other company, and never fade it', () => {
+    const kidsWeight = (watchWith: StatedTaste['watchWith'], ratedCount = 0) => statedPrior({ ...NONE, watchWith }, request({ moodId: 'cozy' }), ratedCount, { ...DEFAULT_WEIGHTS, aboutKids: 1 })?.kidsWeight;
+    expect([kidsWeight(['kids']), kidsWeight(['kids'], 40), kidsWeight(['partner', 'kids']), kidsWeight(['alone', 'kids'])]).toEqual([1, 1, 0.5, 0.5]);
+    expect(kidsWeight(['partner'])).toBe(0);
+    expect(statedPrior({ ...NONE, watchWith: ['kids'] }, request({ moodId: 'cozy' }), 0, DEFAULT_WEIGHTS)).toMatchObject({ watchWith: [], kidsWeight: DEFAULT_WEIGHTS.aboutKids });
+    expect(statedPrior({ ...NONE, watchWith: ['kids'] }, request({ moodId: 'cozy', namesTopic: true }), 0, DEFAULT_WEIGHTS)).toBeNull();
+  });
 });
 
 describe('the watch-company lean', () => {
   const axes = (tone: number, pace: number) => ({ tone, pace, intensity: 0.5, complexity: 0.5 });
-  const at = (tone: number, pace: number, minAge: number | null = 17): Pick<Candidate, 'mood' | 'minAge'> => ({ minAge, mood: { axes: axes(tone, pace), fits: {}, familyOk: false } });
+  const at = (tone: number, pace: number): Pick<Candidate, 'mood'> => ({ mood: { axes: axes(tone, pace), fits: {}, familyOk: false } });
 
-  it('lifts lighter films for a partner, livelier ones for friends and suitable ones for kids', () => {
+  it('lifts lighter films for a partner and livelier ones for friends; alone and kids add none here', () => {
     expect([at(0, 0.5), at(1, 0.5)].map((c) => companyLean(c, ['partner']))).toEqual([0.5, -0.5]);
     expect([at(0.5, 0), at(0.5, 1)].map((c) => companyLean(c, ['friends']))).toEqual([-0.5, 0.5]);
-    expect([at(0.5, 0.5, 8), at(0.5, 0.5, 17)].map((c) => companyLean(c, ['kids']))).toEqual([0.5, -0.5]);
-    expect(companyLean(at(0, 1, 17), ['alone'])).toBe(0);
+    expect(companyLean(at(0, 1), ['alone'])).toBe(0);
+    expect(companyLean(at(0, 1), ['kids'])).toBe(0);
   });
 
-  it('takes the mean over the answers, alone counting as no lean', () => {
-    expect(companyLean(at(0, 0.5, 17), ['partner', 'kids'])).toBe(0);
-    expect(companyLean(at(0, 0.5, 8), ['partner', 'kids'])).toBe(0.5);
-    expect(companyLean(at(0.5, 0.5, 8), ['alone', 'kids'])).toBe(0.25);
+  it('takes the mean over the answers, alone and kids counting as no lean', () => {
+    expect(companyLean(at(0, 0.5), ['partner', 'kids'])).toBe(0.25);
+    expect(companyLean(at(0, 0.5), ['alone', 'partner'])).toBe(0.25);
   });
 
   it('gives no tone or pace lean to a film without a mood row', () => {
-    expect(companyLean({ minAge: 17, mood: null }, ['partner', 'friends'])).toBe(0);
+    expect(companyLean({ mood: null }, ['partner', 'friends'])).toBe(0);
   });
 });

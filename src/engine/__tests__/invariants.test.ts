@@ -141,17 +141,18 @@ function checkResult(r: RecommendResult, i: RecommendInput): void {
   }
   expect(new Set(r.items.map((it) => it.filmId)).size).toBe(r.items.length);
   for (const it of r.items) {
-    const { era = 0, kidsMood = 0, kidsFamily = 0, statedGenre = 0, statedEra = 0, company = 0, ...base } = it.components;
+    const { era = 0, kidsMood = 0, kidsFamily = 0, statedGenre = 0, statedEra = 0, company = 0, withKids = 0, ...base } = it.components;
     for (const v of Object.values(base)) expect(v >= 0 && v <= 1).toBe(true);
     if (!i.profile.viewer) expect(it.components).not.toHaveProperty('era');
-    if (!i.profile.stated) for (const k of ['statedGenre', 'statedEra', 'company']) expect(it.components).not.toHaveProperty(k);
+    if (!i.profile.stated) for (const k of ['statedGenre', 'statedEra', 'company', 'withKids']) expect(it.components).not.toHaveProperty(k);
     expect(Math.abs(era)).toBeLessThanOrEqual(DEFAULT_WEIGHTS.ageEra);
     expect(Math.abs(kidsMood)).toBeLessThanOrEqual(DEFAULT_WEIGHTS.kidsMood / 2);
     expect([0, -DEFAULT_WEIGHTS.kidsFamily]).toContain(kidsFamily);
     expect(statedGenre >= 0 && statedGenre <= DEFAULT_WEIGHTS.aboutGenre).toBe(true);
     expect(statedEra >= 0 && statedEra <= DEFAULT_WEIGHTS.aboutEra).toBe(true);
     expect(Math.abs(company)).toBeLessThanOrEqual(DEFAULT_WEIGHTS.aboutCompany / 2);
-    const pre = it.score - era - kidsMood - kidsFamily - statedGenre - statedEra - company + (i.profile.notThisIds.has(it.filmId) ? DEFAULT_WEIGHTS.notThisPenalty : 0);
+    expect([0, DEFAULT_WEIGHTS.aboutKids / 2, DEFAULT_WEIGHTS.aboutKids]).toContain(withKids);
+    const pre = it.score - era - kidsMood - kidsFamily - statedGenre - statedEra - company - withKids + (i.profile.notThisIds.has(it.filmId) ? DEFAULT_WEIGHTS.notThisPenalty : 0);
     expect(pre).toBeGreaterThanOrEqual(-1e-6);
     expect(pre).toBeLessThanOrEqual(1 + 1e-6);
   }
@@ -243,21 +244,24 @@ describe('engine invariants (fixture catalog)', () => {
     );
   });
 
-  it('12: a pick says a stated genre or era decided it only when the ranking without that term leaves it out and its term is positive', () => {
+  it('12: a pick says a stated genre, era or kids decided it only when the ranking without that term leaves it out and its term is positive', () => {
     fc.assert(
       fc.property(arbInput, (i) => {
         const r = rank(fixtureCandidates, i, DEFAULT_WEIGHTS, refsOf(i));
         const without = (w: Partial<typeof DEFAULT_WEIGHTS>) => new Set(rank(fixtureCandidates, i, { ...DEFAULT_WEIGHTS, ...w }, refsOf(i)).items.map((it) => it.filmId));
-        const [noGenre, noEra] = [without({ aboutGenre: 0 }), without({ aboutEra: 0 })];
+        const [noGenre, noEra, noKids] = [without({ aboutGenre: 0 }), without({ aboutEra: 0 }), without({ aboutKids: 0 })];
         for (const it of r.items) {
           const film = byId.get(it.filmId)!;
           const genre = it.reasons.find((f) => f.kind === 'loved_genre');
           const era = it.reasons.find((f) => f.kind === 'liked_era');
+          const kids = it.reasons.find((f) => f.kind === 'with_kids');
           expect(genre != null).toBe(!noGenre.has(it.filmId) && (it.components.statedGenre ?? 0) > 0);
           expect(era != null).toBe(!noEra.has(it.filmId) && (it.components.statedEra ?? 0) > 0);
+          expect(kids != null).toBe(!noKids.has(it.filmId) && (it.components.withKids ?? 0) > 0);
           if (genre) expect(genre).toEqual({ kind: 'loved_genre', genre: i.profile.stated!.lovedGenres.find((g) => film.genres.includes(g)) });
           if (era) expect(era).toEqual({ kind: 'liked_era', era: eraOf(film.year) });
-          if (genre && era) expect(it.reasons.indexOf(genre)).toBeLessThan(it.reasons.indexOf(era));
+          const order = [genre, era, kids].filter((f) => f != null).map((f) => it.reasons.indexOf(f));
+          expect(order).toEqual([...order].sort((a, b) => a - b));
         }
       }),
       RUNS,

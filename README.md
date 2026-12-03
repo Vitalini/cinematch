@@ -112,10 +112,12 @@ marks, not neutral OK ratings. Stated eras replace the age-derived era term; the
 suitability rules remain. Taste starts with loved genres and eras, then fills from the usual list;
 loved themes come first. Up to three favourite films become ordinary Loved it ratings.
 
-Watch company adds a small lean on generic requests with the default solo company: Partner
-toward gentler tone, Kids toward family-suitable films, Friends toward pace. Alone adds no lean.
-This term uses weight 0.04 and does not fade; Kids does not enable the hard kids filter or change
-Tonight's company selection. The optional year still controls the age rules described above.
+Watch company adds a lean on generic requests with the default solo company. Partner leans
+toward gentler tone and Friends toward pace, with weight 0.04; Alone adds no lean. Kids adds 0.15
+to films that pass the kids rule, or 0.075 when other company is chosen too, and a pick it brought
+in says "You said you watch with kids". Neither lean fades. Kids stays a soft lean: it does not
+enable the hard kids filter or change Tonight's company selection. The optional year still
+controls the age rules described above.
 
 **An explicit request wins.** A named topic disables the ceiling and stated score terms. A named
 genre lifts its never filter and keeps films of that genre even if they also have another never
@@ -179,21 +181,24 @@ requests keep the same ranking with and without the priors. Reproduce with
 ### About you
 
 Measured on the same 12,000-film catalog with `aboutGenre = 0.1`, `aboutEra = 0.1`,
-`aboutCompany = 0.04` and `aboutHalfRatings = 10`. The rules and numbers are recorded in the
+`aboutCompany = 0.04`, `aboutKids = 0.15` and `aboutHalfRatings = 10`. The rules and numbers are recorded in the
 [About you plan](.docs/plans/2026-12-02-about-you-plan.md#api-and-engine-as-built-part-a).
 
-| Profile | Never pass | Explicit unchanged | Loved share: answers / empty | Ceiling pass | Loved share at 0 / 10 / 40 |
-|---|---:|---:|---:|---:|---:|
-| Empty | — | — | — | — | — |
-| Couple | 93/93 | 7/7 | 0.78 / 0.52 | 60/60 | 0.78 / 0.77 / 0.68 |
-| Family | 93/93 | 7/7 | 0.27 / 0.05 | 60/60 | 0.27 / 0.22 / 0.20 |
-| Noir | 93/93 | 7/7 | 1.00 / 0.83 | — | 1.00 / 1.00 / 0.93 |
-| Friends | 93/93 | 7/7 | 0.50 / 0.30 | — | 0.50 / 0.47 / 0.38 |
-| Child | — | 7/7 | — | — | — |
+| Profile | Never pass | Explicit unchanged | Loved share: answers / empty | Ceiling pass | Loved share at 0 / 10 / 40 | Kids-rule share: answers / without Kids |
+|---|---:|---:|---:|---:|---:|---:|
+| Empty | — | — | — | — | — | — |
+| Couple | 93/93 | 7/7 | 0.78 / 0.52 | 60/60 | 0.78 / 0.77 / 0.68 | — |
+| Family | 93/93 | 7/7 | 0.23 / 0.05 | 60/60 | 0.23 / 0.22 / 0.18 | 0.68 / 0.15 |
+| Noir | 93/93 | 7/7 | 1.00 / 0.83 | — | 1.00 / 1.00 / 0.93 | — |
+| Friends | 93/93 | 7/7 | 0.50 / 0.30 | — | 0.50 / 0.47 / 0.38 | — |
+| Parents | — | 7/7 | — | — | — | 0.27 / 0.08 |
+| Child | — | 7/7 | — | — | — | — |
 
 Never and ceiling columns count picks that pass the rule, not human suitability assessments.
-The child passes the age rule on 95/95 picks. A1–A6 and A9 pass and block the full gate; A7
-(era shift) and A8 (company lean) are report-only. Empty answers keep the golden scores at
+The child passes the age rule on 95/95 picks. Family watches only with kids; Parents are the
+Couple answers with kids added. A1–A6 and A9–A11 pass and block the full gate: A10 needs at least
+0.60 of the generic picks to pass the kids rule when Kids is the only company, and A11 needs Kids
+beside other company to raise that share. A7 (era shift) and A8 (company lean) are report-only. Empty answers keep the golden scores at
 0.642 / 0.560 / 0.433. Reproduce with `npm run eval:about -- --dir <catalog-copy>`;
 the report is `eval/reports/about.json`.
 

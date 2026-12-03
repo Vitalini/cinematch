@@ -5,7 +5,7 @@
  *
  * Blocking: every system's judged top-5 coverage is at least 0.9, the engine's golden
  * Precision@5 beats both baselines, the age properties P1, P3 and P4 hold, and the "About you"
- * properties A1-A6 and A9 hold. Reported only: P@5 against the 0.6 target (the labels are
+ * properties A1-A6 and A9-A11 hold. Reported only: P@5 against the 0.6 target (the labels are
  * provisional), the age property P2, the about properties A7 and A8, and the optional MovieLens check.
  */
 import { isMain, runCli } from '../cli.ts';

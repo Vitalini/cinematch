@@ -75,21 +75,25 @@ export interface StatedPrior {
   eras: readonly EraId[];
   /** `aboutEra × shrink`. */
   eraWeight: number;
-  /** The watch company, or empty when the lean does not apply. */
+  /** The watch company, or empty when no partner or friends answer leans. */
   watchWith: readonly WatchWith[];
   /** `aboutCompany`, not faded: who watches is context, not taste. */
   companyWeight: number;
+  /** `aboutKids` when kids are the only company, half with other company, 0 without kids; not faded. */
+  kidsWeight: number;
 }
 
 /**
  * The stated priors of a request that names no topic, fading as ratings arrive (`aboutHalfRatings`
  * films halve them); null when no answer adds a term, so the score stays as it was. The company
- * lean applies only to a solo request: a request for a couple or kids already says who watches.
+ * and kids leans apply only to a solo request: a request for a couple or kids already says who watches.
  */
-export function statedPrior(stated: StatedTaste, request: RecommendRequest, ratedCount: number, weights: Pick<Weights, 'aboutGenre' | 'aboutEra' | 'aboutCompany' | 'aboutHalfRatings'>): StatedPrior | null {
+export function statedPrior(stated: StatedTaste, request: RecommendRequest, ratedCount: number, weights: Pick<Weights, 'aboutGenre' | 'aboutEra' | 'aboutCompany' | 'aboutKids' | 'aboutHalfRatings'>): StatedPrior | null {
   if (!implicitRequest(request)) return null;
-  const watchWith = request.company === 'solo' && stated.watchWith.some((w) => w !== 'alone') ? stated.watchWith : [];
-  if (stated.lovedGenres.length + stated.eras.length + watchWith.length === 0) return null;
+  const solo = request.company === 'solo';
+  const watchWith = solo && stated.watchWith.some((w) => w === 'partner' || w === 'friends') ? stated.watchWith : [];
+  const kidsWeight = solo && stated.watchWith.includes('kids') ? weights.aboutKids / (stated.watchWith.length > 1 ? 2 : 1) : 0;
+  if (stated.lovedGenres.length + stated.eras.length + watchWith.length === 0 && kidsWeight === 0) return null;
   const shrink = priorShrink(ratedCount, weights.aboutHalfRatings);
-  return { lovedGenres: stated.lovedGenres, genreWeight: weights.aboutGenre * shrink, eras: stated.eras, eraWeight: weights.aboutEra * shrink, watchWith, companyWeight: weights.aboutCompany };
+  return { lovedGenres: stated.lovedGenres, genreWeight: weights.aboutGenre * shrink, eras: stated.eras, eraWeight: weights.aboutEra * shrink, watchWith, companyWeight: weights.aboutCompany, kidsWeight };
 }

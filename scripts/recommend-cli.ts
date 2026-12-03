@@ -85,6 +85,8 @@ function describeFact(f: ReasonFact, title: (id: string) => string): string {
       return `brought in by the loved genre ${f.genre}`;
     case 'liked_era':
       return `brought in by the liked era ${f.era}`;
+    case 'with_kids':
+      return 'brought in by watching with kids';
   }
 }
 

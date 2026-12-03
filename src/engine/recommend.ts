@@ -50,6 +50,7 @@ export function rank(candidates: readonly Candidate[], input: RecommendInput, we
   const withoutEra = without(ctx.age && ctx.age.eraWeight > 0, { ageEra: 0 });
   const withoutGenre = without(ctx.stated && ctx.stated.lovedGenres.length > 0 && ctx.stated.genreWeight > 0, { aboutGenre: 0 });
   const withoutStatedEra = without(ctx.stated && ctx.stated.eras.length > 0 && ctx.stated.eraWeight > 0, { aboutEra: 0 });
+  const withoutKids = without(ctx.stated && ctx.stated.kidsWeight > 0, { aboutKids: 0 });
   const missing = (set: Set<string> | null, id: string) => set != null && !set.has(id);
   return {
     items: picked.map((s) => ({
@@ -60,6 +61,7 @@ export function rank(candidates: readonly Candidate[], input: RecommendInput, we
         era: missing(withoutEra, s.candidate.id),
         lovedGenre: missing(withoutGenre, s.candidate.id),
         likedEra: missing(withoutStatedEra, s.candidate.id),
+        withKids: missing(withoutKids, s.candidate.id),
       }),
     })),
     engineVersion: ENGINE_VERSION,

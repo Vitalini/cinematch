@@ -476,6 +476,22 @@ describe('stated taste', () => {
     for (const s of score({ moodId: 'cozy' }, { stated: stated({ watchWith: ['alone'] }) })) expect(s.components).not.toHaveProperty('company');
   });
 
+  it('adds the kids lean to the score of films that pass the kids rule, on a solo bare mood only', () => {
+    const plain = score({ moodId: 'cozy' });
+    const kids = score({ moodId: 'cozy' }, { stated: stated({ watchWith: ['kids'] }), ratedCount: 40 });
+    fixtureCandidates.forEach((c, i) => {
+      const term = kidsOk(c) ? W.aboutKids : 0;
+      expect(kids[i]!.components).not.toHaveProperty('company');
+      expect(kids[i]!.components.withKids).toBe(term);
+      expect(kids[i]!.fitScore).toBe(plain[i]!.fitScore);
+    });
+    expect(kids.some((s) => s.components.withKids === W.aboutKids) && kids.some((s) => s.components.withKids === 0)).toBe(true);
+    const mixed = score({ moodId: 'cozy' }, { stated: stated({ watchWith: ['partner', 'kids'] }) });
+    expect(mixed.every((s, i) => s.components.withKids === (kidsOk(fixtureCandidates[i]!) ? W.aboutKids / 2 : 0))).toBe(true);
+    for (const s of score({ moodId: 'cozy', company: 'kids' }, { stated: stated({ watchWith: ['kids'] }) })) expect(s.components).not.toHaveProperty('withKids');
+    for (const s of score({ moodId: 'cozy', namesTopic: true }, { stated: stated({ watchWith: ['kids'] }) })) expect(s.components).not.toHaveProperty('withKids');
+  });
+
   it('gives the same picks for answers that change nothing as for no answers', () => {
     for (const m of ['cozy', 'tense', 'epic'] as const) {
       const none = rank(fixtureCandidates, input({ moodId: m }));

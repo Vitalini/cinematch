@@ -320,6 +320,7 @@ export const en = {
     eraFit: 'From the years your taste in films took shape',
     lovedGenre: (what: string) => `You said you love ${what}`,
     likedEra: (phrase: string) => `You said you like ${phrase}`,
+    withKids: 'You said you watch with kids',
     fallback: 'A strong all-round match for tonight',
     and: ' and ',
     list: ', ',

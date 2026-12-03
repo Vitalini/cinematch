@@ -114,7 +114,7 @@ async function unclearText(rt: Runtime, body: RecommendBody, parsed: ParsedText[
  * Facts that come from what the viewer told about themselves. Their lines show on the cards but
  * never reach the optional LLM, and a pick that one of them leads is not reworded.
  */
-const PRIVATE_FACTS: ReadonlySet<ReasonFact['kind']> = new Set(['era_fit', 'loved_genre', 'liked_era']);
+const PRIVATE_FACTS: ReadonlySet<ReasonFact['kind']> = new Set(['era_fit', 'loved_genre', 'liked_era', 'with_kids']);
 const isPrivate = (f: ReasonFact | undefined) => f != null && PRIVATE_FACTS.has(f.kind);
 
 /**
