@@ -207,9 +207,9 @@ export function Onboarding() {
 
   return (
     <>
-      <TasteHero />
+      <TasteHero withSummary />
       <div className="onboarding">
-        <AboutSummary about={data.about} onEdit={() => setLoad({ ...load, view: 'about-edit' })} />
+        <AboutSummary about={data.about} onEdit={() => setLoad({ ...load, view: 'about-edit' })} compact />
         <ThemeChips themes={data.themes} badges={badges} active={pack} onChoose={(id) => void choosePack(id)} />
         <FilmSearch
           label={t.onboarding.searchLabel}
@@ -269,16 +269,18 @@ export function Onboarding() {
 
 /**
  * The Taste head, the page's one `h1` while the grid or its skeleton shows; the About you form
- * replaces it with its own. Server-rendered with the skeleton, so the first paint has it.
+ * replaces it with its own. Server-rendered with the skeleton, so the first paint has it. Above
+ * the starting point (`withSummary`) a phone shows no lead, so four whole films fit the first
+ * screen; screen readers still read it.
  */
-function TasteHero() {
+function TasteHero({ withSummary = false }: { withSummary?: boolean }) {
   return (
     <section className="hero hero-compact" aria-labelledby={TASTE_TITLE_ID}>
       <p className="eyebrow">{t.nav.taste}</p>
       <h1 className="page-title" id={TASTE_TITLE_ID} tabIndex={-1}>
         {t.onboarding.title}
       </h1>
-      <p className="lead">{t.onboarding.lead}</p>
+      <p className={withSummary ? 'lead visually-hidden-narrow' : 'lead'}>{t.onboarding.lead}</p>
     </section>
   );
 }

@@ -461,7 +461,7 @@ export const en = {
     },
     edit: 'Edit',
     invite: 'Tell us about you',
-    inviteLead: 'A few taps give your first picks a head start.',
+    inviteLead: 'Give your first picks a head start.',
   },
   about: {
     title: 'About CineMatch',

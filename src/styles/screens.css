@@ -500,6 +500,28 @@ html:has(.about-bar) {
   min-width: var(--tap);
 }
 
+/* On Taste a phone keeps the block to one row, so four whole films still show on the first
+   screen: the heading is for screen readers only, the text sits beside the action, and the
+   sentence shows two lines at most (screen readers read all of it). */
+@media (max-width: 639px) {
+  .about-summary-compact {
+    padding-block: var(--space-2);
+  }
+
+  .about-summary-compact p {
+    grid-row: 1;
+    grid-column: 1;
+  }
+
+  .about-summary-compact[data-state='filled'] p {
+    display: -webkit-box;
+    overflow: hidden;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+  }
+}
+
 /* Badges: an icon, the name, what it asks and a meter. An earned badge turns to the accent; a badge
    earned just now pops and glows once. */
 .badges {

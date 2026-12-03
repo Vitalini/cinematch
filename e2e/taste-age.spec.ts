@@ -1,5 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
+import { aboutSentence } from '../src/components/about-sentence.ts';
 import { t } from '../src/i18n/index.ts';
+import type { AboutYou } from '../src/server/about-answers.ts';
 
 test('skip the optional About you form once and continue with zero ratings', async ({ page }) => {
   await page.goto('/onboarding');
@@ -123,28 +125,47 @@ const tasteLayout = (page: Page) =>
     return { whole, width: document.documentElement.scrollWidth };
   });
 
+/** A long starting point: two loved genres, one never genre, one era, an intensity and a company. */
+const longAnswers: AboutYou = { watchWith: ['friends'], lovedGenres: ['comedy', 'drama'], neverGenres: ['horror'], eras: ['1990s_2000s'], intensity: 'some_tension' };
+
 for (const colorScheme of ['light', 'dark'] as const) {
-  test(`Taste shows four whole films on its first 390 px screen, six once scrolled, and no sideways scroll, ${colorScheme}`, async ({ page }) => {
-    await page.setViewportSize({ width: 390, height: 844 });
-    await page.emulateMedia({ colorScheme });
-    await page.goto('/onboarding');
-    await page.getByTestId('about-step').getByTestId('about-skip').click();
-    await expect(page.getByTestId('onboarding-film')).toHaveCount(30);
-    await page.evaluate(() => document.fonts.ready);
-    // The first screen after the year step: the introduction, one row of theme chips and the search above the films.
-    const first = await tasteLayout(page);
-    expect(first.whole).toBeGreaterThanOrEqual(4);
-    expect(first.width).toBeLessThanOrEqual(390);
-    // The chips scroll inside their row; a chip reached by the keyboard shows whole.
-    const last = page.getByTestId('theme-chip').last();
-    await last.focus();
-    const box = (await last.boundingBox())!;
-    expect(box.x).toBeGreaterThanOrEqual(0);
-    expect(box.x + box.width).toBeLessThanOrEqual(390);
-    // One screen of the grid.
-    await page.getByTestId('onboarding-film').first().evaluate((el) => el.scrollIntoView({ block: 'start' }));
-    const screen = await tasteLayout(page);
-    expect(screen.whole).toBeGreaterThanOrEqual(6);
-    expect(screen.width).toBeLessThanOrEqual(390);
-  });
+  for (const state of ['filled', 'invite'] as const) {
+    test(`Taste shows four whole films on its first 390 px screen, six once scrolled, and no sideways scroll, ${state === 'filled' ? 'with the summary' : 'with the invitation'}, ${colorScheme}`, async ({ page }) => {
+      await page.setViewportSize({ width: 390, height: 844 });
+      await page.emulateMedia({ colorScheme });
+      await page.goto('/onboarding');
+      if (state === 'filled') {
+        await expect(page.getByTestId('about-step')).toBeVisible();
+        expect((await page.request.patch('/api/v1/profile', { data: { about: longAnswers } })).ok()).toBe(true);
+        await page.reload();
+        await expect(page.getByTestId('onboarding-film').first()).toBeVisible();
+      } else {
+        await page.getByTestId('about-step').getByTestId('about-skip').click();
+        await expect(page.getByTestId('onboarding-film')).toHaveCount(30);
+      }
+      await page.evaluate(() => document.fonts.ready);
+      // The starting point keeps its heading for screen readers, the whole text and a whole tap target for its action.
+      const summary = page.getByTestId('about-summary');
+      await expect(summary).toHaveAttribute('data-state', state);
+      await expect(summary).toHaveAccessibleName(t.aboutYou.summaryTitle);
+      await expect(summary.getByTestId('about-summary-text')).toHaveText(state === 'filled' ? aboutSentence(longAnswers)! : t.aboutYou.inviteLead);
+      const edit = (await summary.getByTestId('about-edit').boundingBox())!;
+      expect(Math.min(edit.width, edit.height)).toBeGreaterThanOrEqual(44);
+      // The first screen: the Taste head, the starting point in one row, one row of theme chips and the search above the films.
+      const first = await tasteLayout(page);
+      expect(first.whole).toBeGreaterThanOrEqual(4);
+      expect(first.width).toBeLessThanOrEqual(390);
+      // The chips scroll inside their row; a chip reached by the keyboard shows whole.
+      const last = page.getByTestId('theme-chip').last();
+      await last.focus();
+      const box = (await last.boundingBox())!;
+      expect(box.x).toBeGreaterThanOrEqual(0);
+      expect(box.x + box.width).toBeLessThanOrEqual(390);
+      // One screen of the grid.
+      await page.getByTestId('onboarding-film').first().evaluate((el) => el.scrollIntoView({ block: 'start' }));
+      const screen = await tasteLayout(page);
+      expect(screen.whole).toBeGreaterThanOrEqual(6);
+      expect(screen.width).toBeLessThanOrEqual(390);
+    });
+  }
 }

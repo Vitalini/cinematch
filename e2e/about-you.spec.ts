@@ -289,11 +289,18 @@ for (const colorScheme of ['light', 'dark'] as const) {
       }
     });
     test('the About you head is no taller than the Taste head it replaces', async ({ page }) => {
+      // The form replaces the Taste head shown with the skeleton, so the Taste data is held until that head is measured.
+      let release!: () => void;
+      const held = new Promise<void>((resolve) => (release = resolve));
+      await page.route('**/api/v1/onboarding', async (route) => {
+        await held;
+        await route.continue();
+      });
       await page.goto('/onboarding');
-      const head = (await page.getByTestId('about-step').locator('.hero').boundingBox())!;
-      await page.getByTestId('about-skip').click();
-      await expect(page.getByTestId('onboarding-film').first()).toBeVisible();
+      await page.evaluate(() => document.fonts.ready);
       const taste = (await page.locator('.hero').boundingBox())!;
+      release();
+      const head = (await page.getByTestId('about-step').locator('.hero').boundingBox())!;
       expect(head.height).toBeLessThanOrEqual(taste.height);
       expect(head.width).toBeLessThanOrEqual(390);
     });

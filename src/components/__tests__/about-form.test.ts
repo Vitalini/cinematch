@@ -27,6 +27,14 @@ describe('the starting-point block', () => {
     expect(html).not.toContain('href=');
   });
 
+  it('in its compact form keeps the heading for screen readers on a phone and the whole sentence in the text', () => {
+    const html = renderToStaticMarkup(createElement(AboutSummary, { about: answers, onEdit: () => {}, compact: true }));
+    expect(html).toContain('class="about-summary about-summary-compact"');
+    expect(html).toMatch(new RegExp(`<h2 class="field-label visually-hidden-narrow" id="[^"]+">${t.aboutYou.summaryTitle}</h2>`));
+    expect(html).toContain(`data-testid="about-summary-text">${aboutSentence(answers)}<`);
+    expect(summary(answers)).toContain(`<h2 class="field-label" id=`);
+  });
+
   it('invites a viewer with no answers', () => {
     const html = summary(null);
     expect(html).toContain('data-state="invite"');
