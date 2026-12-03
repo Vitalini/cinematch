@@ -81,6 +81,7 @@ export function buildFilters(input: RecommendInput, seed?: Candidate | null): Fi
     kids: requestCompany(request, profile.stated) === 'kids' || rule.kids,
     teenAge: rule.teenAge,
     excludeIds,
+    onlyIds: request.onlyIds ? new Set(request.onlyIds) : null,
     excludeDocumentaries: !request.includeDocumentaries && seed?.documentary !== true,
     requireMood: request.moodId != null || request.seed != null || request.axisTarget != null,
     genres: request.genres?.length ? new Set(request.genres) : null,
@@ -113,6 +114,7 @@ export function teenOk(c: Pick<Candidate, 'minAge' | 'mood' | 'genres'>, age: nu
 /** A film with an unknown runtime fails any runtime limit. */
 export function passesFilters(c: Candidate, f: Filters): boolean {
   if (f.excludeIds.has(c.id)) return false;
+  if (f.onlyIds && !f.onlyIds.has(c.id)) return false;
   if (f.maxRuntimeMin != null && (c.runtimeMin == null || c.runtimeMin > f.maxRuntimeMin)) return false;
   if (f.afterYear != null && (c.year == null || c.year <= f.afterYear)) return false;
   if (f.beforeYear != null && (c.year == null || c.year >= f.beforeYear)) return false;

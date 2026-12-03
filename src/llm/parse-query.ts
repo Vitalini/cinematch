@@ -68,7 +68,8 @@ export async function llmParseText(text: string, llm: Llm, deps: ParseDeps): Pro
   if (q.lesserKnown) out.lesserKnown = true;
 
   const typed = q.seedTitle && text.toLowerCase().includes(q.seedTitle.trim().toLowerCase()) ? q.seedTitle.trim() : null;
-  const seedId = typed ? await deps.resolveTitle(typed) : null;
+  const hit = typed ? deps.names.title(typed) : null;
+  const seedId = hit?.kind === 'film' ? hit.id : null;
   if (seedId) out.seed = { filmId: seedId, modifiers: [...new Set(q.modifiers ?? [])].sort() };
 
   const rest = (q.descriptive ?? '').trim();

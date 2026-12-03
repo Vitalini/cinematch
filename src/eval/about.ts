@@ -50,7 +50,8 @@ import { recommend } from '../engine/recommend.ts';
 import type { Candidate, Company, RecommendItem, RecommendProfile, RecommendRequest, StatedTaste } from '../engine/types.ts';
 import { DEFAULT_WEIGHTS, type Weights } from '../engine/weights.ts';
 import { fromRoot } from '../paths.ts';
-import { parseText, titleResolver } from '../server/parse-text.ts';
+import { parseText } from '../server/parse-text.ts';
+import { loadTextNames, type TextNames } from '../server/text-names.ts';
 import { buildProfile } from '../server/profile.ts';
 import { evalQuerySchema, firstDifference, medianOfMedians, REF_YEAR, tuned, verdict, type AgeQuery } from './age.ts';
 import { parseJsonl } from './golden.ts';
@@ -178,14 +179,14 @@ type Prepared = { query: AgeQuery; request: RecommendRequest };
 export async function runAboutEval(
   catalog: EvalCatalog,
   queries: readonly AgeQuery[],
-  deps: { embedder: Embedder | null; resolveTitle(title: string): Promise<string | null> },
+  deps: { embedder: Embedder | null; names: TextNames },
   weights: Weights = DEFAULT_WEIGHTS,
 ): Promise<AboutReport> {
   const prepared: Prepared[] = [];
   let skipped = 0;
   for (const query of queries) {
     if (query.kind === 'generic') prepared.push({ query, request: { moodId: query.moodId, k: K } });
-    else if (deps.embedder) prepared.push({ query, request: { ...(await parseText(query.text, { embedder: deps.embedder, resolveTitle: deps.resolveTitle })).request, k: K } });
+    else if (deps.embedder) prepared.push({ query, request: { ...(await parseText(query.text, { embedder: deps.embedder, names: deps.names })).request, k: K } });
     else skipped++;
   }
   const generic = prepared.filter((p) => p.query.kind === 'generic');
@@ -389,7 +390,7 @@ async function main(): Promise<void> {
   try {
     const catalog = await loadEvalCatalog(db);
     const embedder = await getEmbedder().catch(() => null);
-    const report = await runAboutEval(catalog, loadAboutQueries(), { embedder, resolveTitle: titleResolver(db) }, weights);
+    const report = await runAboutEval(catalog, loadAboutQueries(), { embedder, names: await loadTextNames(db) }, weights);
     console.log(formatAboutTable(report));
     const file = writeReport('about', report);
     console.log(`report: ${file.slice(resolve(REPORTS_DIR, '..', '..').length + 1)}`);

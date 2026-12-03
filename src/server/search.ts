@@ -45,10 +45,10 @@ export function normalizeTitle(text: string): string {
 }
 
 /** A key without its leading English article, when a word remains after it. */
-const bareOf = (key: string) => key.replace(ARTICLE, '');
+export const bareOf = (key: string) => key.replace(ARTICLE, '');
 
 /** The trigrams of a key as pg_trgm builds them: each word padded with two spaces before and one after. */
-function trigrams(key: string): Set<string> {
+export function trigrams(key: string): Set<string> {
   const out = new Set<string>();
   for (const word of key.split(' ')) {
     if (!word) continue;
@@ -63,7 +63,7 @@ export function trigramSimilarity(a: string, b: string): number {
   return jaccard(trigrams(a), trigrams(b));
 }
 
-function jaccard(a: ReadonlySet<string>, b: ReadonlySet<string>): number {
+export function jaccard(a: ReadonlySet<string>, b: ReadonlySet<string>): number {
   const [small, large] = a.size <= b.size ? [a, b] : [b, a];
   if (small.size === 0) return 0;
   let shared = 0;
@@ -90,16 +90,17 @@ export type CreditRow = {
   role: Role;
 };
 
-interface TitleEntry extends TitleRow {
+export interface TitleEntry extends TitleRow {
   key: string;
   bare: string;
   /** " " + key, so a word start is a substring search. */
   spaced: string;
+  /** The trigrams of `bare`. */
   grams: Set<string>;
   qid: number;
 }
 
-interface PersonEntry {
+export interface PersonEntry {
   id: string;
   name: string;
   key: string;
@@ -113,7 +114,7 @@ export interface SearchIndex {
   people: PersonEntry[];
 }
 
-const byFame = (a: TitleEntry, b: TitleEntry) => b.sitelinks - a.sitelinks || a.qid - b.qid;
+export const byFame = (a: TitleEntry, b: TitleEntry) => b.sitelinks - a.sitelinks || a.qid - b.qid;
 
 export function buildIndex(titles: readonly TitleRow[], credits: readonly CreditRow[]): SearchIndex {
   const entries = titles.map((t): TitleEntry => {

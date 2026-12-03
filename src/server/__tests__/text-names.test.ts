@@ -1,0 +1,97 @@
+import { describe, expect, it } from 'vitest';
+import { buildIndex, type CreditRow, type TitleRow } from '../search.ts';
+import { textNames } from '../text-names.ts';
+
+let qid = 100;
+const film = (title: string, sitelinks = 10, over: Partial<TitleRow> = {}): TitleRow => ({ id: `Q${qid++}`, kind: 'film', title, sitelinks, embedded: true, hidden: false, ...over });
+const series = (title: string, sitelinks = 10) => film(title, sitelinks, { kind: 'series', embedded: false });
+
+const arrival = film('Arrival', 80);
+const arrivalSeries = series('Arrival', 200);
+const wire = series('The Wire', 90);
+const wiz = film('The Wiz', 40);
+const godfather = film('The Godfather', 120);
+const godfather2 = film('The Godfather Part II', 90);
+const madMax = film('Mad Max: Fury Road', 70);
+const up = film('Up', 60);
+const upInTheAir = film('Up in the Air', 30);
+const hiddenFilm = film('Hidden Gem', 5, { hidden: true });
+const bare = film('No Embedding Here', 5, { embedded: false });
+const chernobyl = series('Chernobyl', 50);
+const chernobylFilm = film('Chernobyl: Abyss', 20);
+const villeneuveFilms = [film('Prisoners', 40), film('Sicario', 40), film('Dune', 90)];
+const otherVilleneuve = [film('Small Film', 5)];
+const actorFilms = Array.from({ length: 8 }, (_, i) => film(`Actor Film ${i}`, 10));
+const titles = [arrival, arrivalSeries, wire, wiz, godfather, godfather2, madMax, up, upInTheAir, hiddenFilm, bare, chernobyl, chernobylFilm, ...villeneuveFilms, ...otherVilleneuve, ...actorFilms];
+
+const credit = (personId: string, name: string, films: TitleRow[], role: CreditRow['role']) => films.map((f) => ({ personId, name, filmId: f.id, role }));
+const credits: CreditRow[] = [
+  ...credit('Q1', 'Denis Villeneuve', [...villeneuveFilms, arrival], 'director'),
+  ...credit('Q2', 'Jean Villeneuve', otherVilleneuve, 'director'),
+  ...credit('Q3', 'Wong Kar-wai', [madMax], 'director'),
+  ...credit('Q4', 'Ann Actor', actorFilms, 'cast'),
+  ...credit('Q5', 'Bob Actor', actorFilms.slice(0, 7), 'cast'),
+  ...credit('Q6', 'Lee One', villeneuveFilms, 'director'),
+  ...credit('Q7', 'Lee Two', [arrival, godfather, up], 'director'),
+  ...credit('Q8', 'Amy Cast', [up], 'cast'),
+];
+const names = textNames(buildIndex(titles, credits));
+
+describe('the title rule', () => {
+  it('takes an exact title, ignoring case, punctuation and a leading article', () => {
+    expect(names.title('godfather')).toEqual({ kind: 'film', id: godfather.id, title: 'The Godfather' });
+    expect(names.title('the Godfather')?.id).toBe(godfather.id);
+    expect(names.title('Up')?.id).toBe(up.id);
+  });
+
+  it('takes a film that starts with the phrase at a word boundary, for two words or six letters', () => {
+    expect(names.title('Mad Max')?.id).toBe(madMax.id);
+    expect(names.title('Up in')?.id).toBe(upInTheAir.id);
+    expect(names.title('The God')).toBeNull();
+    expect(names.title('Mad Ma')).toBeNull();
+  });
+
+  it('lets a film beat a series in one tier, and an exact series beat a film prefix', () => {
+    expect(names.title('Arrival')).toEqual({ kind: 'film', id: arrival.id, title: 'Arrival' });
+    expect(names.title('The Wire')).toEqual({ kind: 'series', id: wire.id, title: 'The Wire' });
+    expect(names.title('Chernobyl')).toEqual({ kind: 'series', id: chernobyl.id, title: 'Chernobyl' });
+  });
+
+  it('skips hidden films and films without an embedding', () => {
+    expect(names.title('Hidden Gem')).toBeNull();
+    expect(names.title('No Embedding Here')).toBeNull();
+  });
+
+  it('offers a film spelled close to a phrase of five letters or more, never a series', () => {
+    expect(names.closeTitle('Arival')).toEqual({ kind: 'film', id: arrival.id, title: 'Arrival' });
+    expect(names.closeTitle('The Wyre')).toBeNull();
+    expect(names.closeTitle('Upp')).toBeNull();
+    expect(names.title('Arival')).toBeNull();
+  });
+});
+
+describe('the person rule', () => {
+  it('reads a full name anywhere in the text, with its place', () => {
+    const text = 'films by Denis Villeneuve please';
+    const hit = names.person(text, ['denis', 'villeneuve'])!;
+    expect(hit).toMatchObject({ id: 'Q1', name: 'Denis Villeneuve', role: 'director' });
+    expect(hit.filmIds.sort()).toEqual([...villeneuveFilms, arrival].map((f) => f.id).sort());
+    expect(text.slice(hit.start, hit.end)).toBe('Denis Villeneuve');
+    expect(names.person('Wong Kar-wai romance', ['wong', 'kar', 'wai'])).toMatchObject({ id: 'Q3', role: 'director' });
+    expect(names.person('Amy Cast', ['amy', 'cast'])).toMatchObject({ id: 'Q8', role: 'actor', filmIds: [up.id] });
+  });
+
+  it('reads a surname only when it is the one word left and one director clearly owns it', () => {
+    expect(names.person('Villeneuve', ['villeneuve'])).toMatchObject({ id: 'Q1', start: 0, end: 10 });
+    expect(names.person('a Villeneuve thriller', ['villeneuve'])?.id).toBe('Q1');
+    expect(names.person('Villeneuve aliens', ['villeneuve', 'aliens'])).toBeNull();
+    // Two directors called Lee with films of close fame: no one owns the name.
+    expect(names.person('Lee', ['lee'])).toBeNull();
+    expect(names.person('Wai', ['wai'])).toBeNull();
+  });
+
+  it('falls back to an actor in eight films when no director has the surname', () => {
+    expect(names.person('Actor', ['actor'])).toMatchObject({ id: 'Q4', role: 'actor' });
+    expect(names.person('Cast', ['cast'])).toBeNull();
+  });
+});

@@ -6,6 +6,7 @@ import { MOODS } from '../../engine/moods.ts';
 import type { Candidate } from '../../engine/types.ts';
 import { ABOUT_PROFILES, checkAboutProperties, fades, loadAboutQueries, lovedShare, neverMisses, runAboutEval, type AboutReport, type AboutRow } from '../about.ts';
 import { loadEvalCatalog } from '../run.ts';
+import { NO_NAMES } from '../../server/text-names.ts';
 
 const film = (over: Partial<Candidate>): Candidate => ({ ...fixtureCandidates[0]!, ...over });
 
@@ -60,7 +61,7 @@ describe('the about evaluation on the fixture catalog, without the language mode
   beforeAll(async () => {
     h = await openDb('memory:');
     await loadFixtureCatalog(h.db);
-    report = await runAboutEval(await loadEvalCatalog(h.db), loadAboutQueries(), { embedder: null, resolveTitle: async () => null });
+    report = await runAboutEval(await loadEvalCatalog(h.db), loadAboutQueries(), { embedder: null, names: NO_NAMES });
   }, 120_000);
   afterAll(async () => {
     await h.close();

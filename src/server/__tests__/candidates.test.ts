@@ -13,7 +13,8 @@ import type { CandidateQuery, CandidateSource, RecommendInput, StatedTaste } fro
 import { moodTarget } from '../../engine/score.ts';
 import { MOOD_GENRES } from '../../engine/moods.ts';
 import { createMemoryBackedSource, createPgSource } from '../candidates.ts';
-import { catalogKnowsAWord, contentWords, namedGenres, namesTopic, nothingRead, parseText, titleResolver, wordAxes } from '../parse-text.ts';
+import { catalogKnowsAWord, contentWords, namedGenres, namesTopic, nothingRead, parseText, wordAxes } from '../parse-text.ts';
+import { loadTextNames, type TextNames } from '../text-names.ts';
 import { buildProfile, loadProfile } from '../profile.ts';
 
 let h: DbHandle;
@@ -57,6 +58,7 @@ const requests: Array<[string, RecommendInput]> = [
   ['not scary, horror named', input({ withoutGenres: ['horror'], namedGenres: ['horror'] })],
   ['slow and not dark', input({ axisBounds: { pace: { max: 0.5 }, tone: { max: 0.5 } } })],
   ['fast-paced', input({ axisBounds: { pace: { min: 0.5 } } })],
+  ["a director's films", input({ onlyIds: ['Prisoners', 'Sicario', 'Arrival', 'Dune'].map(byTitle) })],
 ];
 
 describe('candidate source: SQL and engine filters agree on the fixture DB', () => {
@@ -178,7 +180,8 @@ const stubEmbedder: Embedder = {
 };
 
 describe('free-text parser', () => {
-  const parse = (t: string) => parseText(t, { embedder: stubEmbedder, resolveTitle: titleResolver(h.db) });
+  let names: Promise<TextNames> | undefined;
+  const parse = async (t: string) => parseText(t, { embedder: stubEmbedder, names: await (names ??= loadTextNames(h.db)) });
 
   it('extracts runtime, company and seed from "under 90 minutes with kids like Paddington"', async () => {
     const r = await parse('under 90 minutes with kids like Paddington');

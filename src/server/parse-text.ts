@@ -4,12 +4,11 @@ import type { Db } from '../db/client.ts';
 import { MOOD_GENRES, MOODS } from '../engine/moods.ts';
 import type { Axes, CandidateSource, Company, MoodId, RecommendRequest, SeedModifier } from '../engine/types.ts';
 import { dot, meanUnit } from '../engine/vector.ts';
+import type { TextNames } from './text-names.ts';
 import { GENRE_THEME_IDS, type GenreTheme } from './theme-ids.ts';
 
 /** "short" with no number means at most this many minutes. */
 export const SHORT_MIN = 100;
-/** Trigram similarity a title needs to become the seed. */
-export const TITLE_MIN_SIMILARITY = 0.4;
 /** The nearest mood is used only when it beats the second-best by this cosine margin. */
 export const MOOD_MARGIN = 0.02;
 
@@ -34,12 +33,18 @@ export interface ParsedText {
   dropped?: DroppedPhrase[];
   /** The embedded text has words no rule reads: the picks also rank by their meaning. */
   semantic?: true;
+  /** The person the text names; their films are the request's `onlyIds`. */
+  person?: { id: string; name: string; role: 'director' | 'actor' };
+  /** The seed phrase names a series: picks cover films only, so there are none. */
+  series?: { id: string; title: string };
+  /** The seed phrase names no title but is spelled close to a film: no picks, only the offer. */
+  didYouMean?: { phrase: string; filmId: string; title: string };
 }
 
 export interface ParseDeps {
   embedder: Embedder;
-  /** Resolves a title to a film id, or null when nothing is close enough. */
-  resolveTitle(title: string): Promise<string | null>;
+  /** The titles and people the text can name. */
+  names: TextNames;
 }
 
 const WORD_NUMBERS: Record<string, number> = { an: 1, a: 1, one: 1, two: 2, three: 3 };
@@ -175,9 +180,10 @@ const NEWER_RE = /\bnewer\b/i;
  * Without a seed, "shorter" asks for a short film and "newer" has nothing to compare with.
  * Series words are read and left out: picks are films.
  */
-export async function parseRules(text: string, resolveTitle: ParseDeps['resolveTitle']): Promise<ParsedText> {
+export function parseRules(text: string, names: TextNames): ParsedText {
   let rest = text.trim();
   const out: ParsedText['request'] = {};
+  const answer: Pick<ParsedText, 'series' | 'didYouMean'> = {};
   const dropped: DroppedPhrase[] = [];
 
   const rt = rest.match(RUNTIME_RE);
@@ -209,12 +215,17 @@ export async function parseRules(text: string, resolveTitle: ParseDeps['resolveT
 
   const seed = parseSeed(rest);
   if (seed) {
-    for (const title of seed.titles) {
-      const filmId = await resolveTitle(title);
-      if (!filmId) continue;
-      out.seed = { filmId, modifiers: seed.modifiers };
-      rest = seed.rest(title);
-      break;
+    const found = seed.titles.map((phrase) => ({ phrase, hit: names.title(phrase) })).find((t) => t.hit);
+    if (found) {
+      const { phrase, hit } = found;
+      if (hit!.kind === 'film') out.seed = { filmId: hit!.id, modifiers: seed.modifiers };
+      else answer.series = { id: hit!.id, title: hit!.title };
+      rest = seed.rest(phrase);
+    } else {
+      const close = seed.titles.map((phrase) => ({ phrase, hit: names.closeTitle(phrase) })).find((t) => t.hit);
+      const phrase = seed.titles.at(-1)!;
+      if (close) answer.didYouMean = { phrase: close.phrase, filmId: close.hit!.id, title: close.hit!.title };
+      else if (/\p{Lu}/u.test(phrase) && namedGenres(phrase).length === 0 && !wordAxes(phrase) && !MOOD_CUE_RE.test(phrase)) dropped.push({ phrase, reason: 'no_title' });
     }
   }
 
@@ -225,7 +236,7 @@ export async function parseRules(text: string, resolveTitle: ParseDeps['resolveT
   }
   for (const phrase of new Set([...rest.matchAll(SERIES_RE)].map((m) => m[0]))) dropped.push({ phrase, reason: 'series' });
 
-  return { request: out, rest, ...(dropped.length ? { dropped } : {}) };
+  return { request: out, rest, ...answer, ...(dropped.length ? { dropped } : {}) };
 }
 
 /** The words of a text that are not filler, lower-cased. Accented letters stay inside their word ("Amélie"). */
@@ -417,18 +428,32 @@ export function otherWords(text: string): string[] {
 }
 
 /**
+ * Reads the person the rest of a text names (`TextNames.person`): their films become the
+ * request's `onlyIds`, and their name and the filler around it leave the embedded text.
+ */
+function readPerson(out: ParsedText, names: TextNames): void {
+  const person = names.person(out.rest, otherWords(out.rest));
+  if (!person) return;
+  out.request.onlyIds = person.filmIds;
+  out.person = { id: person.id, name: person.name, role: person.role };
+  const left = `${out.rest.slice(0, person.start)} ${out.rest.slice(person.end)}`;
+  out.rest = dropConnectives(words(left).filter((w) => !OTHER_FILLER.has(w.toLowerCase().replace(/[^a-z]/g, ''))).join(' '));
+}
+
+/**
  * Free text to request fields: rules first, then the rest embedded with the query prefix.
  * Genre words ("courtroom", "sports", "space") become a genre filter and a topical term. The
- * nearest mood is kept only when it wins by `MOOD_MARGIN`, the request has no seed, and it
- * stands for a named genre or, with no genre named, the text has a mood cue or a feel word: so a
- * topic never borrows an unrelated mood. Feel words ("gritty", "sad", "slow", "makes me think",
- * "tired") set the axes they name, next to a mood when there is one; "slow", "fast-paced" and
- * "not depressing" also bound an axis, and the target stays inside the bound.
+ * nearest mood is kept only when it wins by `MOOD_MARGIN`, the request names no seed or series,
+ * and the mood stands for a named genre or, with no genre named, the text has a mood cue or a feel
+ * word: so a topic never borrows an unrelated mood. Feel words ("gritty", "sad", "slow",
+ * "makes me think", "tired") set the axes they name, next to a mood when there is one; "slow",
+ * "fast-paced" and "not depressing" also bound an axis, and the target stays inside the bound.
  */
 export async function parseText(text: string, deps: ParseDeps): Promise<ParsedText> {
   const negations = readNegations(text);
-  const out = await parseRules(negations.text, deps.resolveTitle);
+  const out = parseRules(negations.text, deps.names);
   readTopic(negations.text, out.request);
+  if (!out.series && !out.didYouMean) readPerson(out, deps.names);
   const applied = [...negations.applied];
   const dropped = [...negations.dropped, ...(out.dropped ?? [])];
   if (applied.includes('not_scary')) out.request.withoutGenres = ['horror'];
@@ -441,7 +466,9 @@ export async function parseText(text: string, deps: ParseDeps): Promise<ParsedTe
     applied.push(...feel.applied);
     dropped.push(...feel.dropped);
     if (feel.axes) out.request.axisTarget = feel.axes;
-    const moodId = out.request.seed ? null : nearestMood(queryVector!, await moodVectors(deps.embedder));
+    // A person's name has left the embedded text, so only the words around it can ask for a mood.
+    const named = out.request.seed || out.series || out.didYouMean;
+    const moodId = named ? null : nearestMood(queryVector!, await moodVectors(deps.embedder));
     const topical = genres.length > 0 || out.request.includeDocumentaries === true;
     const cued = topical ? moodId != null && MOOD_GENRES[moodId].some((g) => genres.includes(g)) : MOOD_CUE_RE.test(out.rest) || feel.axes != null;
     if (moodId && cued) out.request.moodId = moodId;
@@ -468,16 +495,4 @@ function boundAxes(request: ParsedText['request'], applied: readonly AppliedWord
   for (const [axis, { min = 0, max = 1 }] of Object.entries(bounds) as Array<[keyof Axes, { min?: number; max?: number }]>) {
     if (target[axis] != null) target[axis] = Math.min(max, Math.max(min, target[axis]));
   }
-}
-
-/** Title lookup by trigram similarity; the best match wins, then the better-known film. */
-export function titleResolver(db: Db): ParseDeps['resolveTitle'] {
-  return async (title) => {
-    const res = await db.execute<{ id: string }>(sql`
-      select id from film
-      where similarity(lower(title), lower(${title})) >= ${TITLE_MIN_SIMILARITY}
-      order by similarity(lower(title), lower(${title})) desc, sitelinks desc, substring(id from 2)::bigint
-      limit 1`);
-    return res.rows[0]?.id ?? null;
-  };
 }

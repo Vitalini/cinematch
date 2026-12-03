@@ -18,7 +18,8 @@ import { MOODS } from '../src/engine/moods.ts';
 import { DEFAULT_K, recommend } from '../src/engine/recommend.ts';
 import type { CandidateSource, Company, ReasonFact, RecommendInput, RecommendRequest, SeedModifier } from '../src/engine/types.ts';
 import { createCandidateSource, textArray, type VectorBackend } from '../src/server/candidates.ts';
-import { parseText, titleResolver } from '../src/server/parse-text.ts';
+import { parseText } from '../src/server/parse-text.ts';
+import { loadTextNames } from '../src/server/text-names.ts';
 import { buildProfile, filmVectors, viewerOf, type Reaction } from '../src/server/profile.ts';
 
 const COMPANIES: Company[] = ['solo', 'couple', 'kids'];
@@ -107,16 +108,17 @@ async function main(): Promise<void> {
   const env = loadEnv();
   const { db, close } = await openDb(args.dir ? `pglite:${args.dir}` : env.DATABASE_URL);
   try {
-    const resolveTitle = titleResolver(db);
+    const names = await loadTextNames(db);
     const resolve = async (title: string) => {
-      const id = /^Q\d+$/.test(title) ? title : await resolveTitle(title);
+      const hit = names.title(title);
+      const id = /^Q\d+$/.test(title) ? title : hit?.kind === 'film' ? hit.id : null;
       if (!id) throw new Error(`No film matches "${title}"`);
       return id;
     };
 
     let request: RecommendRequest = { company: 'solo' };
     if (args.text) {
-      const parsed = await parseText(args.text, { embedder: await getEmbedder(), resolveTitle });
+      const parsed = await parseText(args.text, { embedder: await getEmbedder(), names });
       request = { ...request, ...parsed.request };
     }
     const mood = oneOf(args.mood, MOODS.map((m) => m.id), 'mood');

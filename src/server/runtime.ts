@@ -13,6 +13,7 @@ import { createCandidateSource } from './candidates.ts';
 import { behindGate } from './gate.ts';
 import { parseText } from './parse-text.ts';
 import { loadIndex, type SearchIndex } from './search.ts';
+import { NO_NAMES } from './text-names.ts';
 import { themeCounts, type ThemeCounts } from './themes.ts';
 
 export type ModelState = 'idle' | 'loading' | 'ready' | 'unavailable';
@@ -63,7 +64,7 @@ export async function createRuntime(opts: {
     state = 'loading';
     const e = await opts.loadEmbedder();
     // The parser embeds the mood and axis prompts once; doing it here keeps the first request fast.
-    await parseText('a warm, slow film', { embedder: e, resolveTitle: async () => null });
+    await parseText('a warm, slow film', { embedder: e, names: NO_NAMES });
     state = 'ready';
     return e;
   };

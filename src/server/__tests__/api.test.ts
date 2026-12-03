@@ -122,6 +122,29 @@ describe('API v1', () => {
     expect((await ask('something cozy')).understood).not.toHaveProperty('applied');
   });
 
+  it('answers a person, a seed, a series, a close spelling and unread text honestly', async () => {
+    const ask = async (text: string) => read(await handleRecommend(rt, post('/recommend', { text })));
+    const villeneuve = await ask('Villeneuve');
+    expect(villeneuve.understood.person).toMatchObject({ name: 'Denis Villeneuve', role: 'director' });
+    expect(villeneuve.understood).not.toHaveProperty('moodId');
+    expect(villeneuve.items.map((i: { film: { title: string } }) => i.film.title).sort()).toEqual(['Arrival', 'Dune', 'Prisoners', 'Sicario']);
+    for (const text of ['Miyazaki', 'a feel-good sports film']) expect((await ask(text)).understood, text).not.toHaveProperty('person');
+    const like = await ask('like Arrival');
+    expect(like.understood.seed).toMatchObject({ title: 'Arrival', year: 2016 });
+    expect(like.items.length).toBeGreaterThan(0);
+    const series = await ask('like Breaking Bad');
+    expect(series.understood.series).toMatchObject({ title: 'Breaking Bad' });
+    expect(series.items).toEqual([]);
+    const close = await ask('like Arival');
+    expect(close.understood.didYouMean).toMatchObject({ phrase: 'Arival', title: 'Arrival', year: 2016 });
+    expect(close.understood).not.toHaveProperty('seed');
+    expect(close.items).toEqual([]);
+    const unread = await ask('asdfgh');
+    expect(unread.understood.unclear).toBe(true);
+    expect(unread.items).toEqual([]);
+    expect((await ask('like Zzyzx Road Story')).understood.dropped).toEqual([{ phrase: 'Zzyzx Road Story', reason: 'no_title' }]);
+  });
+
   it('answers random letters with the could-not-understand state, and a rare real word with films', async () => {
     const unclear = await read(await handleRecommend(rt, post('/recommend', { text: 'xqzvbn flurpgrock' })));
     expect(unclear.items).toEqual([]);

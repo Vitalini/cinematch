@@ -13,7 +13,7 @@ import { getEmbedder } from '../data/embed/model.ts';
 import { openDb } from '../db/client.ts';
 import type { RecommendResult } from '../engine/types.ts';
 import { DEFAULT_WEIGHTS, type Weights } from '../engine/weights.ts';
-import { titleResolver } from '../server/parse-text.ts';
+import { loadTextNames } from '../server/text-names.ts';
 import { genreOnly, mostPopular } from './baselines.ts';
 import { goldenPrecision, type GoldenQuery, type LabelIndex } from './golden.ts';
 import { cacheCandidates, openGoldenRun, POOL_K, prepareQueries, rankCached, writeReport, type CachedQuery, type EvalCatalog, type PreparedQuery } from './run.ts';
@@ -83,7 +83,7 @@ async function main(): Promise<void> {
   const { db, close } = await openDb();
   try {
     const { catalog, prepared, labels } = await openGoldenRun(db);
-    const checks = await prepareQueries([CHECK_A], catalog, { embedder: await getEmbedder(), resolveTitle: titleResolver(db) });
+    const checks = await prepareQueries([CHECK_A], catalog, { embedder: await getEmbedder(), names: await loadTextNames(db) });
     const candidates = await cacheCandidates([...prepared, ...checks], catalog);
     const popular = goldenPrecision(new Map(prepared.map((p) => [p.query.id, mostPopular(catalog.baseline, p.input, p.seed, POOL_K)])), labels);
     const genre = goldenPrecision(new Map(prepared.map((p) => [p.query.id, genreOnly(catalog.baseline, p.input, p.seed, p.genres, POOL_K)])), labels);

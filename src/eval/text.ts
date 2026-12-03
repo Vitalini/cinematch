@@ -18,7 +18,8 @@
  *   labelled mood does.
  * X7 (blocking) frozen parses: every golden, about and age text parses as frozen, except the
  *   changes `X7_ALLOWED` names.
- * X8 (reported) the cinephile requests: what was read and the top 5.
+ * X8 (reported) the cinephile requests: what was read and the top 5, or why there are no picks
+ *   (a series, a "Did you mean" or unread text, as the API answers).
  */
 import { readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
@@ -31,7 +32,8 @@ import { AXES, MOOD_IDS } from '../engine/moods.ts';
 import { recommend } from '../engine/recommend.ts';
 import type { Axes, Candidate, MoodId, RecommendRequest } from '../engine/types.ts';
 import { fromRoot } from '../paths.ts';
-import { parseText, titleResolver, unreadText, type ParseDeps, type ParsedText } from '../server/parse-text.ts';
+import { parseText, unreadText, type ParseDeps, type ParsedText } from '../server/parse-text.ts';
+import { loadTextNames } from '../server/text-names.ts';
 import { normalizeTitle } from '../server/search.ts';
 import { buildProfile } from '../server/profile.ts';
 import { loadAboutQueries } from './about.ts';
@@ -107,6 +109,9 @@ export function readingOf(parsed: ParsedText): Reading {
   return {
     ...(r.moodId && { moodId: r.moodId }),
     ...(r.seed && { seedFilmId: r.seed.filmId }),
+    ...(parsed.person && { person: { name: parsed.person.name, role: parsed.person.role } }),
+    ...(parsed.series && { series: parsed.series }),
+    ...(parsed.didYouMean && { didYouMean: { filmId: parsed.didYouMean.filmId, title: parsed.didYouMean.title } }),
     applied: parsed.applied ?? [],
     dropped: parsed.dropped ?? [],
     ...(r.years && { era: r.years }),
@@ -202,7 +207,7 @@ export const CINEPHILE = [
 ];
 
 /** The text deps the app uses: the embedder and the title lookup. */
-export const textDeps = (db: Db, embedder: Embedder): ParseDeps => ({ embedder, resolveTitle: titleResolver(db) });
+export const textDeps = async (db: Db, embedder: Embedder): Promise<ParseDeps> => ({ embedder, names: await loadTextNames(db) });
 
 const fold = (s: string) => normalizeTitle(s);
 type Count = { checked: number; passed: number };
@@ -252,7 +257,7 @@ export interface TextReport {
   bounds: { picks: Count; cases: number; failed: string[] };
   unread: { labelled: Array<{ text: string; unread: boolean }>; golden: Count; moods: Count; read: string[] };
   frozen: { texts: number; changed: Array<{ id: string; field: string }> };
-  cinephile: Array<{ text: string; summary: ParseSummary; reading: Reading; top: string[] }>;
+  cinephile: Array<{ text: string; reading: Reading & { semantic?: true; unclear?: true }; top: string[] }>;
   x: Record<'x1' | 'x2' | 'x3' | 'x4' | 'x5' | 'x6' | 'x7', boolean>;
 }
 
@@ -348,7 +353,10 @@ export async function runTextEval(catalog: EvalCatalog, db: Db, deps: ParseDeps,
   const cinephile = [];
   for (const text of CINEPHILE) {
     const parsed = await parse(text);
-    cinephile.push({ text, summary: parseSummary(parsed), reading: readingOf(parsed), top: (await picks(parsed.request)).map((c) => `${title(c.id)} (${c.year ?? '?'})`) });
+    const unclear = !parsed.series && !parsed.didYouMean && (await unread(text));
+    const answered = !parsed.series && !parsed.didYouMean && !unclear;
+    const top = answered ? (await picks(parsed.request)).map((c) => `${title(c.id)} (${c.year ?? '?'})`) : [];
+    cinephile.push({ text, reading: { ...readingOf(parsed), ...(parsed.semantic && { semantic: true as const }), ...(unclear && { unclear: true as const }) }, top });
   }
 
   const all = (c: Count) => c.passed === c.checked;
@@ -377,6 +385,13 @@ export async function runTextEval(catalog: EvalCatalog, db: Db, deps: ParseDeps,
 const n = (c: Count) => `${c.passed}/${c.checked}`;
 const list = (xs: readonly string[]) => (xs.length ? `: ${xs.join('; ')}` : '');
 
+/** A reading as its Understood chips: the fields it has, without the empty ones. */
+const chips = (r: TextReport['cinephile'][number]['reading']) =>
+  Object.entries(r)
+    .filter(([, v]) => !(Array.isArray(v) && v.length === 0))
+    .map(([k, v]) => `${k}=${typeof v === 'object' ? canonical(v) : String(v)}`)
+    .join(' ');
+
 /** The X table: one line per property with its numbers and verdict, the failing cases, then the cinephile requests. */
 export function formatTextTable(r: TextReport): string {
   const v = (ok: boolean) => (ok ? 'ok' : 'FAIL');
@@ -390,7 +405,7 @@ export function formatTextTable(r: TextReport): string {
     `X6 unread     ${r.unread.labelled.map((u) => `${u.text} ${u.unread ? 'unread' : 'READ'}`).join(', ')}; golden read ${n(r.unread.golden)}, mood texts read ${n(r.unread.moods)}  ${v(r.x.x6)}${list(r.unread.read)}`,
     `X7 frozen     ${r.frozen.texts - new Set(r.frozen.changed.map((c) => c.id)).size}/${r.frozen.texts} unchanged  ${v(r.x.x7)}${list(r.frozen.changed.map((c) => `${c.id} ${c.field}`))}`,
     'X8 cinephile (report only)',
-    ...r.cinephile.map((c) => `  ${c.text} | ${JSON.stringify(c.summary)} | ${c.top.join(', ') || 'no picks'}`),
+    ...r.cinephile.map((c) => `  ${c.text} | ${chips(c.reading)} | ${c.top.join(', ') || 'no picks'}`),
   ];
   return lines.join('\n');
 }
@@ -418,7 +433,7 @@ async function main(): Promise<void> {
   const { values } = parseArgs({ options: { dir: { type: 'string' }, freeze: { type: 'boolean', default: false } } });
   const { db, close } = await openDb(values.dir ? `pglite:${values.dir}` : undefined);
   try {
-    const deps = textDeps(db, await getEmbedder());
+    const deps = await textDeps(db, await getEmbedder());
     if (values.freeze) {
       const out: Record<string, ParseSummary> = {};
       for (const t of frozenTexts()) out[t.id] = parseSummary(await parseText(t.text, deps));

@@ -34,6 +34,8 @@ export interface RecommendRequest {
    * 0.5), set by the server. A film needs a mood row inside them.
    */
   axisBounds?: Partial<Record<keyof Axes, { min?: number; max?: number }>>;
+  /** The films of the person the free text names: only they may be picked, and the per-genre cap is off. */
+  onlyIds?: string[];
   /** The decade the free text names ("a 1970s thriller"): films released from `from` to `to`. */
   years?: { from: number; to: number };
   /** Genre buckets the free text rules out ("not scary": horror). A film with one fails; nothing lifts them. */
@@ -200,6 +202,8 @@ export interface Filters {
   teenAge: number | null;
   /** Films that must not appear: the profile's exclusions, its liked films and the seed itself. */
   excludeIds: ReadonlySet<string>;
+  /** The only films that may appear (a person's films), or null for any film. */
+  onlyIds: ReadonlySet<string> | null;
   /** True unless the request asks for documentaries or the seed is one. */
   excludeDocumentaries: boolean;
   /** True when the request has an axis target (a mood, a seed or axis text): the film needs a mood row. */

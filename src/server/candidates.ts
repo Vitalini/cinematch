@@ -126,6 +126,7 @@ export function filterSql(f: Filters): SQL {
   if (f.afterYear != null) parts.push(sql`f.year > ${f.afterYear}`);
   if (f.beforeYear != null) parts.push(sql`f.year < ${f.beforeYear}`);
   if (f.excludeIds.size > 0) parts.push(sql`f.id <> all(${textArray(f.excludeIds)})`);
+  if (f.onlyIds) parts.push(sql`f.id = any(${textArray(f.onlyIds)})`);
   if (f.excludeDocumentaries) parts.push(sql`not ('documentary' = any(f.genre_buckets))`);
   if (f.requireMood) parts.push(sql`m.film_id is not null`);
   if (f.genres) parts.push(sql`f.genre_buckets && ${textArray(f.genres)}`);

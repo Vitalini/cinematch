@@ -10,7 +10,8 @@ import { genreLabel } from '../i18n/index.ts';
 import { llmExplain } from '../llm/explain.ts';
 import { llmParseText } from '../llm/parse-query.ts';
 import { filmViews, type FilmView } from './films.ts';
-import { parseText, titleResolver, unreadText, type AppliedWord, type DroppedPhrase, type ParsedText } from './parse-text.ts';
+import { textNames } from './text-names.ts';
+import { parseText, unreadText, type AppliedWord, type DroppedPhrase, type ParsedText } from './parse-text.ts';
 import type { GenreTheme } from './about-answers.ts';
 import { loadAboutYou, statedOf } from './about-store.ts';
 import { loadProfile, viewerOf } from './profile.ts';
@@ -45,7 +46,13 @@ export interface Understood {
   moodId?: MoodId;
   maxRuntimeMin?: number;
   genres?: string[];
-  seed?: { filmId: string; title: string; modifiers: SeedModifier[] };
+  seed?: { filmId: string; title: string; year: number | null; modifiers: SeedModifier[] };
+  /** The person the text names: the picks are their films (as director, else as actor). */
+  person?: { id: string; name: string; role: 'director' | 'actor' };
+  /** The text asks for films like a series: the picks are empty. */
+  series?: { id: string; title: string };
+  /** The text asks for films like a title the catalog does not have, spelled close to this film: the picks are empty. */
+  didYouMean?: { phrase: string; filmId: string; title: string; year: number | null };
   axes?: Partial<Axes>;
   /** The decade the text names: every pick is from it. */
   era?: { from: number; to: number };
@@ -103,7 +110,7 @@ const minDefined = (a?: number, b?: number) => (a == null ? b : b == null ? a : 
 async function engineRequest(rt: Runtime, body: RecommendBody): Promise<{ request: RecommendRequest; parsed: ParsedText | null; llmUsed: boolean }> {
   const base: RecommendRequest = { company: body.company, moodId: body.moodId, maxRuntimeMin: body.maxRuntimeMin, seed: body.seed, k: body.k };
   if (!body.text) return { request: base, parsed: null, llmUsed: false };
-  const deps = { embedder: await rt.embedder(), resolveTitle: titleResolver(rt.db) };
+  const deps = { embedder: await rt.embedder(), names: textNames(await rt.searchIndex()) };
   const viaLlm = rt.llm ? await llmParseText(body.text, rt.llm, deps) : null;
   const parsed = viaLlm ?? (await parseText(body.text, deps));
   return { request: { ...base, ...parsed.request, maxRuntimeMin: minDefined(body.maxRuntimeMin, parsed.request.maxRuntimeMin), k: body.k }, parsed, llmUsed: viaLlm != null };
@@ -131,14 +138,19 @@ export async function recommendForProfile(rt: Runtime, profileId: string, body: 
   const viewer = viewerOf(birthYear);
   const stated = statedOf(about);
   const profile = { ...stored, ...(viewer && { viewer }), ...(stated && { stated }) };
-  const unclear = await unclearText(rt, body, parsed);
-  const result = unclear
-    ? { items: [], engineVersion: ENGINE_VERSION, weights: DEFAULT_WEIGHTS, catalogVersion: rt.catalogVersion }
-    : await recommend({ request, profile, catalogVersion: rt.catalogVersion }, { source: rt.source });
+  // A series, a "Did you mean" or unread text gets no picks: default picks would look like an answer.
+  const named = !body.seed && (parsed?.series != null || parsed?.didYouMean != null);
+  const unclear = !named && (await unclearText(rt, body, parsed));
+  const result =
+    named || unclear
+      ? { items: [], engineVersion: ENGINE_VERSION, weights: DEFAULT_WEIGHTS, catalogVersion: rt.catalogVersion }
+      : await recommend({ request, profile, catalogVersion: rt.catalogVersion }, { source: rt.source });
 
   const referenced = result.items.flatMap((i) => i.reasons.flatMap((f) => (f.kind === 'similar_to_liked' ? f.filmIds : f.kind === 'similar_to_seed' ? [f.filmId] : [])));
   const seedId = request.seed?.filmId;
-  const views = new Map((await filmViews(rt.db, [...new Set([...result.items.map((i) => i.filmId), ...referenced, ...(seedId ? [seedId] : [])])])).map((v) => [v.id, v]));
+  const close = named ? parsed?.didYouMean : undefined;
+  const shown = [...result.items.map((i) => i.filmId), ...referenced, ...(seedId ? [seedId] : []), ...(close ? [close.filmId] : [])];
+  const views = new Map((await filmViews(rt.db, [...new Set(shown)])).map((v) => [v.id, v]));
   const title = (id: string) => views.get(id)?.title ?? id;
   // Films on the watchlist keep that mark on their cards.
   const latest = result.items.length ? await latestReactions(rt.db, profileId, result.items.map((i) => i.filmId)) : [];
@@ -178,7 +190,10 @@ export async function recommendForProfile(rt: Runtime, profileId: string, body: 
   if (request.moodId) understood.moodId = request.moodId;
   if (request.maxRuntimeMin != null) understood.maxRuntimeMin = request.maxRuntimeMin;
   if (request.genres?.length) understood.genres = request.genres;
-  if (seedId && views.has(seedId)) understood.seed = { filmId: seedId, title: title(seedId), modifiers };
+  if (seedId && views.has(seedId)) understood.seed = { filmId: seedId, title: title(seedId), year: views.get(seedId)!.year, modifiers };
+  if (parsed?.person) understood.person = parsed.person;
+  if (named && parsed?.series) understood.series = parsed.series;
+  if (close) understood.didYouMean = { ...close, year: views.get(close.filmId)?.year ?? null };
   if (request.axisTarget && !request.moodId) understood.axes = request.axisTarget;
   if (request.years) understood.era = request.years;
   if (parsed?.applied) understood.applied = parsed.applied;

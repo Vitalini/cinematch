@@ -3,6 +3,7 @@ import { EMBEDDING_DIM, QUERY_PREFIX, type Embedder } from '../../data/embed/mod
 import { MOODS } from '../../engine/moods.ts';
 import type { MoodId } from '../../engine/types.ts';
 import { otherWords, parseText, readEra, readFeel, readNegations, TEXT_AXIS_BOUND } from '../parse-text.ts';
+import { NO_NAMES } from '../text-names.ts';
 
 /**
  * Embeds each mood prompt to its own unit vector and every other text to the vector of `asked`,
@@ -20,8 +21,7 @@ const moodEmbedder = (asked: MoodId): Embedder => ({
     });
   },
 });
-const noTitle = async () => null;
-const parse = (text: string, asked: MoodId = 'cozy') => parseText(text, { embedder: moodEmbedder(asked), resolveTitle: noTitle });
+const parse = (text: string, asked: MoodId = 'cozy') => parseText(text, { embedder: moodEmbedder(asked), names: NO_NAMES });
 
 describe('the word list', () => {
   it('bounds the pace on "slow", "slow-burn" and "fast-paced", next to the pace target', async () => {
@@ -142,7 +142,7 @@ describe('the mood rule', () => {
   });
 
   it('keeps no mood on a seed request', async () => {
-    const seeded = await parseText('like Arrival but set in space', { embedder: moodEmbedder('mind_bending'), resolveTitle: async (t) => (t === 'Arrival' ? 'Q1' : null) });
+    const seeded = await parseText('like Arrival but set in space', { embedder: moodEmbedder('mind_bending'), names: { ...NO_NAMES, title: (t) => (t === 'Arrival' ? { kind: 'film', id: 'Q1', title: 'Arrival' } : null) } });
     expect(seeded.request.seed).toEqual({ filmId: 'Q1', modifiers: [] });
     expect(seeded.request.genres).toEqual(['science_fiction']);
     expect(seeded.request.moodId).toBeUndefined();

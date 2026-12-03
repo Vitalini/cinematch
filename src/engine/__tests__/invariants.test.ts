@@ -296,6 +296,15 @@ describe('engine scenarios', () => {
     expect(r.items).toHaveLength(2);
   });
 
+  it("keeps a person's films only, without the genre cap", () => {
+    const allDrama = fixtureCandidates.map((c) => ({ ...c, primaryGenre: 'drama', seriesQid: null, franchiseQid: null }));
+    const only = allDrama.slice(0, 6).map((c) => c.id);
+    const r = rank(allDrama, input({ onlyIds: only }));
+    expect(r.items).toHaveLength(5);
+    for (const item of r.items) expect(only).toContain(item.filmId);
+    expect(rank(allDrama, input({ onlyIds: [] })).items).toEqual([]);
+  });
+
   it('returns fewer than 5 rather than break the series cap', () => {
     const oneSeries = fixtureCandidates.map((c, n) => ({ ...c, seriesQid: 'Q1', primaryGenre: `g${n}` }));
     expect(rank(oneSeries, input({ moodId: 'epic' })).items).toHaveLength(2);

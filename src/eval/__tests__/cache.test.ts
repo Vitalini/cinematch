@@ -7,6 +7,7 @@ import { recommend } from '../../engine/recommend.ts';
 import { DEFAULT_WEIGHTS } from '../../engine/weights.ts';
 import type { GoldenQuery } from '../golden.ts';
 import { cacheCandidates, loadEvalCatalog, prepareQueries, rankCached, type EvalCatalog } from '../run.ts';
+import { NO_NAMES } from '../../server/text-names.ts';
 
 const noEmbedder: Embedder = {
   model: 'none',
@@ -35,7 +36,7 @@ describe('the tuning cache', () => {
       { id: 'c01', kind: 'mood', text: 'tense', request: { moodId: 'tense', company: 'solo' }, profile: { love } },
       { id: 'c02', kind: 'seed', text: 'like Die Hard', request: { seed: { filmId: byTitle('Die Hard'), modifiers: [] }, company: 'solo' }, profile: { love } },
     ];
-    const prepared = await prepareQueries(queries, catalog, { embedder: noEmbedder, resolveTitle: async () => null });
+    const prepared = await prepareQueries(queries, catalog, { embedder: noEmbedder, names: NO_NAMES });
     const cached = await cacheCandidates(prepared, catalog);
     for (const p of prepared) {
       const fromCache = rankCached(p, cached, DEFAULT_WEIGHTS);
