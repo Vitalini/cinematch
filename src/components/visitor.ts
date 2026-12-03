@@ -1,4 +1,5 @@
 import { t } from '../i18n/index.ts';
+import type { AboutYou } from '../server/about-answers.ts';
 
 /**
  * What the Tonight page shows under its lead before the profile summary arrives: the first-visit
@@ -9,8 +10,12 @@ export type Visitor = 'new' | 'tuned' | 'none';
 
 export const SUMMARY_KEY = 'cinematch.summary';
 export const DISMISS_KEY = 'cinematch.first-run-dismissed';
-/** Set once the year step was answered in this browser: saved or skipped. It never holds the year. */
-export const AGE_ASKED_KEY = 'cinematch.ageAsked';
+/**
+ * Set once the About you step was answered in this browser: saved or skipped. It never holds an
+ * answer. The key is the one the earlier year step set, so a browser that answered that step is
+ * not asked again.
+ */
+export const ABOUT_ASKED_KEY = 'cinematch.ageAsked';
 
 export interface Summary {
   marked: number;
@@ -84,12 +89,12 @@ const showVisitor = (v: Visitor) => {
   document.documentElement.dataset.visitor = v;
 };
 
-/** The year step shows while the profile has no year and this browser has not answered it. */
-export const showAgeStep = (year: number | null, asked: boolean) => year == null && !asked;
+/** The About you step shows for a profile with no answers and no year, until this browser answers it. */
+export const showAboutStep = (profile: { birthYear: number | null; about: AboutYou | null }, asked: boolean) => profile.birthYear == null && profile.about == null && !asked;
 
-export const ageAsked = (): boolean => readKey(AGE_ASKED_KEY) === '1';
+export const aboutAsked = (): boolean => readKey(ABOUT_ASKED_KEY) === '1';
 
-export const markAgeAsked = (): void => writeKey(AGE_ASKED_KEY, '1');
+export const markAboutAsked = (): void => writeKey(ABOUT_ASKED_KEY, '1');
 
 /** After a profile reset the fresh profile is asked again. */
-export const forgetAgeAsked = (): void => removeKey(AGE_ASKED_KEY);
+export const forgetAboutAsked = (): void => removeKey(ABOUT_ASKED_KEY);

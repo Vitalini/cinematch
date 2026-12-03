@@ -357,7 +357,7 @@ export const en = {
     loading: 'Loading films…',
     error: 'The film list did not load.',
   },
-  /** The optional year of birth: a step on the first Taste visit, then a field on Taste and History. */
+  /** The optional year of birth: a field on History; the About you form asks it too. */
   age: {
     title: 'Your year of birth',
     optional: 'Optional',
@@ -365,7 +365,6 @@ export const en = {
     label: 'Year of birth',
     placeholder: 'YYYY',
     save: 'Save',
-    skip: 'Skip',
     remove: 'Remove',
     saved: (year: number) => `Saved. Picks now fit someone born in ${year}.`,
     removed: 'Removed. Picks no longer use an age.',

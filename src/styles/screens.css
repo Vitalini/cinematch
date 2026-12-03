@@ -55,8 +55,8 @@
   }
 }
 
-/* The Taste screen: theme packs, a search, a grid of covers to rate, the badges and the year of
-   birth, with the progress and "Show my picks" pinned at the bottom. A phone keeps the parts above
+/* The Taste screen: the starting point, theme packs, a search, a grid of covers to rate and the
+   badges, with the progress and "Show my picks" pinned at the bottom. A phone keeps the parts above
    the grid tight, so four whole films show on the first screen. */
 .onboarding {
   display: grid;
@@ -238,13 +238,15 @@
   }
 }
 
-/* A focused level is never scrolled in behind the Taste bar and the tab bar. */
-html:has(.taste-bar) {
+/* A focused control is never scrolled in behind the Taste or About you bar and the tab bar. */
+html:has(.taste-bar),
+html:has(.about-bar) {
   scroll-padding-bottom: calc(var(--tabbar) + 112px + env(safe-area-inset-bottom));
 }
 
 @media (min-width: 1000px) {
-  html:has(.taste-bar) {
+  html:has(.taste-bar),
+  html:has(.about-bar) {
     scroll-padding-bottom: 112px;
   }
 }
@@ -372,6 +374,70 @@ html:has(.taste-bar) {
 .theme-chip[aria-pressed='true'] .theme-chip-count {
   color: inherit;
   opacity: 0.8;
+}
+
+/* About you: seven short questions, chips that wrap, and a sticky bar. A wide screen pairs the
+   short questions in two columns; the order in the page stays the order of the questions. */
+.about-step {
+  display: grid;
+  gap: var(--space-5);
+  max-width: 60rem;
+}
+
+.about-head .help {
+  margin-top: var(--space-1);
+}
+
+.about-form {
+  display: grid;
+  gap: var(--space-5);
+}
+
+.about-pair {
+  display: grid;
+  gap: var(--space-5);
+}
+
+@media (min-width: 960px) {
+  .about-pair {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.about-year .note-error {
+  margin-top: var(--space-2);
+}
+
+.about-film-list {
+  max-width: 560px;
+}
+
+.about-bar .button:last-child {
+  flex: 1;
+}
+
+.about-status {
+  flex-basis: 100%;
+}
+
+.about-status:empty {
+  display: none;
+}
+
+@media (min-width: 1000px) {
+  .about-bar {
+    justify-content: flex-end;
+  }
+
+  .about-bar .button:last-child {
+    flex: none;
+    min-width: 10rem;
+  }
+
+  .about-status {
+    flex-basis: auto;
+    margin-right: auto;
+  }
 }
 
 /* The starting point: the sentence (or the invitation) beside Edit, one compact block. */
@@ -594,11 +660,6 @@ html:has(.taste-bar) {
   width: 7.5rem;
   min-height: var(--tap);
   font-variant-numeric: tabular-nums;
-}
-
-.age-step {
-  max-width: 560px;
-  border-left: 3px solid var(--accent);
 }
 
 .profile-panels {

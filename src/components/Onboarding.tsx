@@ -4,33 +4,43 @@ import { Award } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { genreLabel, t } from '../i18n/index.ts';
+import type { AboutYou as Answers } from '../server/about-answers.ts';
 import type { FilmRating } from '../server/api.ts';
 import type { FilmView } from '../server/films.ts';
 import type { ThemeId, ThemeOffer } from '../server/themes.ts';
+import { AboutSummary } from './AboutSummary.tsx';
+import { AboutYou, type AboutYouResult } from './AboutYou.tsx';
 import { api, isAbort } from './api-client.ts';
 import { badgeKey, badgeName, Badges, newlyEarned, type Badge } from './Badges.tsx';
-import { BirthYearField } from './BirthYearField.tsx';
 import { FilmCover } from './FilmCover.tsx';
 import { FilmSearch } from './FilmSearch.tsx';
 import { RatingChoice, RatingLegend } from './RatingChoice.tsx';
 import { Toast, toastOf, type ToastMessage } from './Toast.tsx';
 import { storedLevel, useRatings, type StoredRating } from './useRatings.ts';
-import { ageAsked, showAgeStep } from './visitor.ts';
+import { aboutAsked, showAboutStep } from './visitor.ts';
 
-type Taste = { films: FilmView[]; ratings: FilmRating[]; minMarks: number; birthYear: number | null; themes: ThemeOffer[] };
-type Load = { status: 'loading' } | { status: 'error' } | { status: 'ready'; taste: Taste; step: boolean };
+type Taste = { films: FilmView[]; ratings: FilmRating[]; minMarks: number; birthYear: number | null; about: Answers | null; themes: ThemeOffer[] };
+/** What the ready screen shows: the About you form on a first visit or in edit mode, else the grid. */
+type View = 'about-first' | 'about-edit' | 'grid';
+type Load = { status: 'loading' } | { status: 'error' } | { status: 'ready'; taste: Taste; view: View };
 
 /** Badges reload this long after the last saved rating. */
 const BADGES_DELAY_MS = 400;
 
 const fetchTaste = (signal?: AbortSignal) => api<Taste>('/api/v1/onboarding', { signal });
 
+/** The view after the first load: `?about=edit` opens the form, a fresh profile gets it once. */
+function firstView(taste: Taste): View {
+  if (new URLSearchParams(window.location.search).get('about') === 'edit') return 'about-edit';
+  return showAboutStep(taste, aboutAsked()) ? 'about-first' : 'grid';
+}
+
 /**
- * The Taste screen. On the first visit with no year of birth it asks for one (Save or Skip); then
- * it shows about 30 well-known films to rate in any order, theme packs that load into the same
- * grid, film search, and the theme badges. Every tap saves at once through one queue; nothing
- * waits for a count, and "Show my picks" always works. A new year reloads the films and packs,
- * which follow the viewer's age rule.
+ * The Taste screen. A fresh profile first gets the About you form (Continue or Skip); then it shows
+ * the starting-point sentence with Edit, about 30 films to rate in any order, theme packs that load
+ * into the same grid, film search, and the theme badges. Every tap saves at once through one queue;
+ * nothing waits for a count, and "Show my picks" always works. Saved answers reload the films and
+ * packs, which follow them and the viewer's age rule.
  */
 export function Onboarding() {
   const router = useRouter();
@@ -75,7 +85,7 @@ export function Onboarding() {
     const ctrl = new AbortController();
     fetchTaste(ctrl.signal)
       .then((taste) => {
-        setLoad({ status: 'ready', taste, step: showAgeStep(taste.birthYear, ageAsked()) });
+        setLoad({ status: 'ready', taste, view: firstView(taste) });
         setFilms(taste.films);
       })
       .catch((err) => !isAbort(err) && setLoad({ status: 'error' }));
@@ -120,31 +130,32 @@ export function Onboarding() {
     );
 
   const { taste: data } = load;
-  /** A new or removed year changes which films and packs suit the viewer, so they reload in place. */
-  const yearChanged = async (year: number | null) => {
-    // A pack still loading was chosen under the old rule: its films must not land after the reload.
+  /** Saved answers change which films and packs the viewer gets, so they reload in place. */
+  const reload = async () => {
+    // A pack still loading was chosen under the old answers: its films must not land after the reload.
     packRequest.current?.abort();
     setPackLoading(false);
+    setPack(null);
+    shownPack.current = null;
     try {
       const next = await fetchTaste();
-      setLoad({ status: 'ready', taste: next, step: false });
+      setLoad({ status: 'ready', taste: next, view: 'grid' });
       setFilms(next.films);
-      setPack(null);
-      shownPack.current = null;
     } catch {
-      setLoad({ status: 'ready', taste: { ...data, birthYear: year }, step: false });
+      setLoad({ status: 'ready', taste: data, view: 'grid' });
+      setFilms(data.films);
+      setToast(toastOf({ text: t.onboarding.error, tone: 'error' }));
     }
   };
+  /** Back to the grid from the form, at the top, with `?about=edit` gone from the address. */
+  const leaveForm = (result: AboutYouResult) => {
+    if (window.location.search) window.history.replaceState(null, '', '/onboarding');
+    window.scrollTo(0, 0);
+    if (result === 'saved') void reload();
+    else setLoad({ ...load, view: 'grid' });
+  };
 
-  if (load.step)
-    return (
-      <BirthYearField
-        step
-        initial={null}
-        testId="age-step"
-        onDone={(year) => (year == null ? setLoad({ ...load, step: false }) : void yearChanged(year))}
-      />
-    );
+  if (load.view !== 'grid') return <AboutYou initial={data} mode={load.view === 'about-edit' ? 'edit' : 'first'} onDone={leaveForm} />;
 
   const choosePack = async (id: ThemeId | null) => {
     packRequest.current?.abort();
@@ -180,6 +191,7 @@ export function Onboarding() {
 
   return (
     <div className="onboarding">
+      <AboutSummary about={data.about} onEdit={() => setLoad({ ...load, view: 'about-edit' })} />
       <ThemeChips themes={data.themes} badges={badges} active={pack} onChoose={(id) => void choosePack(id)} />
       <FilmSearch
         label={t.onboarding.searchLabel}
@@ -217,7 +229,6 @@ export function Onboarding() {
       </section>
 
       <Badges badges={badges} celebrate={celebrate} />
-      <BirthYearField initial={data.birthYear} testId="taste-age" onDone={(year) => void yearChanged(year)} />
 
       <div className="sticky-actions taste-bar">
         <div className="progress" role="status">
