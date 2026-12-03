@@ -374,6 +374,36 @@ html:has(.taste-bar) {
   opacity: 0.8;
 }
 
+/* The starting point: the sentence (or the invitation) beside Edit, one compact block. */
+.about-summary {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--rule);
+  border-left: 3px solid var(--accent);
+  border-radius: var(--radius-m);
+  background: var(--surface);
+}
+
+.about-summary-text {
+  flex: 1;
+  min-width: 0;
+}
+
+.about-summary .field-label {
+  margin-bottom: var(--space-1);
+}
+
+.about-summary p {
+  font-size: var(--text-s);
+  line-height: 1.45;
+  text-wrap: pretty;
+}
+
+.about-summary .button {
+  flex: none;
+}
 
 /* Badges: an icon, the name, what it asks and a meter. An earned badge turns to the accent; a badge
    earned just now pops and glows once. */

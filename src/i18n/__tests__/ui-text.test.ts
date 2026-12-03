@@ -82,6 +82,25 @@ describe('About page', () => {
   });
 });
 
+describe('About you copy', () => {
+  /** Every string of a block, templates filled with sample values. */
+  const texts = (v: unknown): string[] =>
+    typeof v === 'string' ? [v] : typeof v === 'function' ? [String(v('x', 1))] : Object.values(v as object).flatMap(texts);
+
+  it('has no empty text', () => {
+    const all = texts(t.aboutYou);
+    expect(all.length).toBeGreaterThan(40);
+    expect(all.filter((s) => !s.trim())).toEqual([]);
+  });
+
+  it('writes era phrases for a sentence, without the dash of the labels', () => {
+    for (const era of Object.values(t.aboutYou.eras)) {
+      expect(era.label).toMatch(/\S/);
+      expect(era.phrase).not.toContain('–');
+    }
+  });
+});
+
 describe('stats counts', () => {
   it('counts films and series together as titles, never as films', () => {
     const lines = [t.stats.favouriteMeta(1), t.stats.favouriteMeta(3), t.stats.barLabel('May 2026', 2), t.stats.lowData(1), t.stats.personNote(2)];

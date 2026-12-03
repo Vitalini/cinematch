@@ -11,6 +11,7 @@ import { api, isAbort } from './api-client.ts';
 import { badgeKey, badgeName, Badges, newlyEarned, type Badge } from './Badges.tsx';
 import { BirthYearField } from './BirthYearField.tsx';
 import { FilmCover } from './FilmCover.tsx';
+import { FilmSearch } from './FilmSearch.tsx';
 import { RatingChoice, RatingLegend } from './RatingChoice.tsx';
 import { Toast, toastOf, type ToastMessage } from './Toast.tsx';
 import { storedLevel, useRatings, type StoredRating } from './useRatings.ts';
@@ -180,7 +181,15 @@ export function Onboarding() {
   return (
     <div className="onboarding">
       <ThemeChips themes={data.themes} badges={badges} active={pack} onChoose={(id) => void choosePack(id)} />
-      <FilmSearch onAdd={add} shown={new Set(films.map((f) => f.id))} />
+      <FilmSearch
+        label={t.onboarding.searchLabel}
+        placeholder={t.onboarding.searchPlaceholder}
+        action={t.onboarding.searchAdd}
+        actionLabel={t.onboarding.searchAddLabel}
+        doneLabel={t.onboarding.searchAdded}
+        isPicked={(id) => films.some((f) => f.id === id)}
+        onPick={add}
+      />
 
       <section aria-labelledby="taste-grid-title">
         <h2 className="visually-hidden" id="taste-grid-title">
@@ -265,52 +274,5 @@ function ThemeChips({ themes, badges, active, onChoose }: { themes: readonly The
         })}
       </ul>
     </section>
-  );
-}
-
-/** Search the catalog by title and add a film to the top of the grid. */
-function FilmSearch({ onAdd, shown }: { onAdd(f: FilmView): void; shown: ReadonlySet<string> }) {
-  const id = useId();
-  const [q, setQ] = useState('');
-  const [found, setFound] = useState<FilmView[] | null>(null);
-
-  useEffect(() => {
-    if (q.trim().length < 2) {
-      setFound(null);
-      return;
-    }
-    const ctrl = new AbortController();
-    const timer = setTimeout(() => {
-      api<{ films: FilmView[] }>(`/api/v1/films/search?q=${encodeURIComponent(q.trim())}`, { signal: ctrl.signal })
-        .then((r) => setFound(r.films))
-        .catch((err) => !isAbort(err) && setFound([]));
-    }, 250);
-    return () => {
-      clearTimeout(timer);
-      ctrl.abort();
-    };
-  }, [q]);
-
-  return (
-    <div className="search">
-      <label className="field-label visually-hidden-narrow" htmlFor={id}>
-        {t.onboarding.searchLabel}
-      </label>
-      <input id={id} className="search-input" type="search" value={q} placeholder={t.onboarding.searchPlaceholder} autoComplete="off" onChange={(e) => setQ(e.target.value)} />
-      {found && (
-        <ul className="search-results" aria-live="polite">
-          {found.length === 0 && <li>{t.onboarding.searchEmpty}</li>}
-          {found.map((f) => (
-            <li key={f.id}>
-              <FilmCover film={f} variant="thumb" />
-              <span className="search-result-title">{[f.title, f.year].filter(Boolean).join(' · ')}</span>
-              <button type="button" className="button button-ghost button-small" disabled={shown.has(f.id)} aria-label={t.onboarding.searchAddLabel(f.title)} onClick={() => onAdd(f)}>
-                {shown.has(f.id) ? t.onboarding.searchAdded : t.onboarding.searchAdd}
-              </button>
-            </li>
-          ))}
-        </ul>
-      )}
-    </div>
   );
 }
