@@ -14,7 +14,8 @@ import { UnderstoodChips } from './UnderstoodChips.tsx';
 import { usePicks } from './usePicks.ts';
 
 const COMPANIES: Company[] = ['solo', 'couple', 'kids'];
-type Suggest = { status: 'idle' } | { status: 'loading' } | { status: 'done'; films: FilmView[] } | { status: 'error' };
+/** `closest`: no title is the query or starts with it, so the suggestions are only the closest titles. */
+type Suggest = { status: 'idle' } | { status: 'loading' } | { status: 'done'; query: string; films: FilmView[]; closest: boolean } | { status: 'error' };
 
 const describe = (f: FilmView) => [f.title, f.year].filter((x) => x != null).join(' · ');
 
@@ -101,9 +102,9 @@ function SeedSearch({ onChoose }: { onChoose(film: FilmView): void }) {
     const ctrl = new AbortController();
     const timer = setTimeout(() => {
       setSuggest({ status: 'loading' });
-      api<{ films: FilmView[] }>(`/api/v1/films/search?q=${encodeURIComponent(query)}`, { signal: ctrl.signal })
+      api<{ films: FilmView[]; closest: boolean }>(`/api/v1/films/search?q=${encodeURIComponent(query)}`, { signal: ctrl.signal })
         .then((r) => {
-          setSuggest({ status: 'done', films: r.films });
+          setSuggest({ status: 'done', query, films: r.films, closest: r.closest });
           setActive(r.films.length ? 0 : -1);
         })
         .catch((err) => !isAbort(err) && setSuggest({ status: 'error' }));
@@ -168,6 +169,11 @@ function SeedSearch({ onChoose }: { onChoose(film: FilmView): void }) {
           </p>
         )}
         {suggest.status === 'done' && films.length === 0 && <p className="note">{t.similar.noMatch}</p>}
+        {suggest.status === 'done' && suggest.closest && (
+          <p className="note search-closest" data-testid="similar-closest">
+            {t.search.closest(suggest.query)}
+          </p>
+        )}
       </div>
       <ul className="suggestions" id={listId} role="listbox" aria-label={t.similar.searchLabel} hidden={films.length === 0}>
         {films.map((f, i) => (

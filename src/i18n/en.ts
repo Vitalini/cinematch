@@ -384,6 +384,11 @@ export const en = {
     loading: 'Loading films…',
     error: 'The film list did not load.',
   },
+  /** The title search that adds a film: About you favourites and the Taste grid. */
+  filmSearch: {
+    added: (title: string, year: number | null) => `Added ${withYear(title, year)}.`,
+    undo: (title: string) => `Undo adding ${title}`,
+  },
   /** The optional year of birth: a field on History; the About you form asks it too. */
   age: {
     title: 'Your year of birth',
