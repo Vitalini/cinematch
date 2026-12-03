@@ -781,3 +781,86 @@ about A1-A6, A9: OK; A7, A8 (report only): A7 couple ok, family ok, noir ok; A8 
 - The PATCH failure message is "The profile could not be saved." (it covers the year and the answers).
 - `era_fit` stays the last fact, after `loved_genre` and `liked_era` (engine invariant 11). `era_fit` and `liked_era` never come together: stated eras set the age era weight to 0.
 - The A5 synthetic case (intensity 3 under Gentle, comedy without a mood row) is tested in `src/engine/__tests__/about.test.ts`, where `withinCeiling` lives; the eval reads that function.
+
+---
+
+## UI as built (part B)
+
+The state on `feat/about-you` after U7-U8, for U9-U12. Where it disagrees with "Screen design" or the unit texts above, this section wins.
+
+### Components and files
+
+| File | What it is |
+|---|---|
+| `src/components/AboutYou.tsx` | `AboutYou({ initial: { birthYear, about }, mode: 'first' \| 'edit', onDone(result: 'saved' \| 'skipped' \| 'cancelled') })`: the form. Save order: one `PATCH /api/v1/profile { birthYear, about }` (always both keys; an empty year field sends `birthYear: null`), then each chosen film through `rateFilm(id, 'loved')`, one at a time; each summary goes to `rememberSummary`. A failed PATCH keeps everything; a failed film keeps the films not saved yet. Continue/Save and Skip set the browser flag; Cancel does not. |
+| `src/components/AboutSummary.tsx` | `AboutSummary({ about, onEdit? })`: the starting-point block. With `onEdit` the action is a button (Taste); without it, a `next/link` to `/onboarding?about=edit`. |
+| `src/components/about-sentence.ts` | `aboutSentence(about: AboutYou \| null): string \| null`, the fixed template; null for null or empty answers. |
+| `src/components/ChoiceChips.tsx` | A fieldset of toggle chips (`legend`, `options`, `selected`, `disabled?`, `onToggle`, `testId`, `note?`). `note` renders inside the legend, after a space. |
+| `src/components/FilmSearch.tsx` | Title search extracted from `Onboarding.tsx`, same behaviour there. Props: `label`, `labelShown?`, `placeholder`, `action`, `actionLabel(title)`, `doneLabel`, `isPicked(id)`, `full?`, `onPick(film)`, `testIds?: { input, add }`. |
+| `src/components/RadioGroup.tsx` | Now takes `value: T \| null` (nothing checked) and `testId?`; every radio input carries `data-value`. Tonight is unchanged. |
+| `src/components/Onboarding.tsx` | Three views after the GET: `about-first`, `about-edit`, `grid` (see Flow). |
+| `src/components/visitor.ts` | `ABOUT_ASKED_KEY = 'cinematch.ageAsked'` (same key as before), `aboutAsked`, `markAboutAsked`, `forgetAboutAsked`, `showAboutStep({ birthYear, about }, asked)`. |
+| `src/components/BirthYearField.tsx` | History only now: `BirthYearField({ initial })`, container `history-age`; no step mode, no Skip, no `onDone`. `birthYearError` is shared with the form. |
+| `src/styles/controls.css` | `.choice-question`, `.choice-note`, `.choice-chips`, `.choice-chip`. |
+| `src/styles/screens.css` | `.about-step`, `.about-head`, `.about-form`, `.about-pair`, `.about-year`, `.about-film-list`, `.about-bar`, `.about-status`, `.about-summary`; `.age-step` is gone. |
+
+### Hooks and accessible names
+
+Scope every chip by its question container, for example `page.getByTestId('about-loved').locator('[data-testid="about-chip"][data-value="comedy"]')` or `page.getByTestId('about-loved').getByRole('button', { name: 'Comedy' })`.
+
+| Part | Hooks | Accessible name / text |
+|---|---|---|
+| Screen | `about-step`, `data-mode="first" \| "edit"`, `aria-labelledby` its `h2` | h2 `t.aboutYou.title` "About you" / `t.aboutYou.editTitle` "Edit what you told us"; lead `t.aboutYou.lead` |
+| Year | container `about-year`; input `about-year-input`; error `about-year-error` (only while shown) | label `t.age.label` "Year of birth"; placeholder `t.age.placeholder`; error text `t.age.errors.*`; the input gets `aria-invalid="true"` and focus |
+| Watch with | fieldset `about-watch`; chips `about-chip` with `data-value` `alone`, `partner`, `kids`, `friends`; `aria-pressed` | legend `t.aboutYou.watchWithLegend`; chips `t.aboutYou.watchWith.*` |
+| Loved genres | fieldset `about-loved`; 11 `about-chip` (`data-value` = genre id); count `about-loved-count` (`aria-live=polite`) | legend `t.aboutYou.lovedLegend` + " " + `t.aboutYou.lovedCount(n, 5)` ("Genres you love 2 of 5 chosen": match the group name by substring, not `exact`); chips `t.themes[g].label`. At 5 chosen the other chips are `disabled`; a never genre is `disabled` here. |
+| Never genres | fieldset `about-never`; 11 `about-chip` | legend `t.aboutYou.neverLegend`; a loved genre is `disabled` here |
+| Eras | fieldset `about-eras`; 4 `about-chip` (`classics`, `1970s_80s`, `1990s_2000s`, `2010s_now`) | legend `t.aboutYou.erasLegend`; chips `t.aboutYou.eras[id].label` |
+| Intensity | fieldset `about-intensity`; native radios with `data-value` `gentle`, `some_tension`, `anything` (none checked until chosen); the tap target is the `.segment` label | legend `t.aboutYou.intensityLegend`; radios `t.aboutYou.intensity.*` ("Gentle", "Some tension", "Anything"); `getByRole('radio', { name })` and `check()` work |
+| Films | container `about-films`; input `about-film-search`; result buttons `about-film-add` (disabled once picked, and all off at 3 chosen); chosen rows `about-film` with `data-film-id`; `about-film-remove` | input label `t.aboutYou.films.label` "Up to three films you love"; placeholder `t.aboutYou.films.placeholder`; add `t.aboutYou.films.addLabel(title)` (visible `add` / `added`); remove `t.aboutYou.films.removeLabel(title)`; no results `t.onboarding.searchEmpty` |
+| Bar | `about-bar` (sticky); `about-continue` (submit); `about-skip`; `about-status` (`role=alert`, hidden while empty) | Continue `t.aboutYou.continue` / Save `t.aboutYou.save`, "Saving…" with `aria-busy=true` while saving; Skip `t.aboutYou.skip` / Cancel `t.aboutYou.cancel`; errors `t.aboutYou.failed`, `t.aboutYou.filmsFailed` |
+| Summary | `about-summary` with `data-state="filled" \| "invite"`; `about-summary-text`; action `about-edit` | heading `t.aboutYou.summaryTitle`; text `aboutSentence(about)` or `t.aboutYou.inviteLead`; action `t.aboutYou.edit` "Edit" / `t.aboutYou.invite` "Tell us about you" |
+
+The Taste page shows the summary as the first child of `.onboarding`, above the theme chips. The invitation for an existing profile is the same block with `data-state="invite"`.
+
+### i18n keys (`t.aboutYou`)
+
+`title`, `editTitle`, `lead`, `watchWithLegend`, `watchWith.{alone, partner, kids, friends}`, `lovedLegend`, `lovedCount(n, max)`, `neverLegend`, `erasLegend`, `eras[id].{label, phrase}` (part A), `intensityLegend`, `intensity.{gentle, some_tension, anything}`, `films.{label, placeholder, add, added, addLabel(title), remove, removeLabel(title)}`, `continue`, `skip`, `save`, `cancel`, `saving`, `failed`, `filmsFailed`, `summaryTitle`, `sentence(parts)`, `parts.{loved(what), never(what), eras(phrases), intensity.{gentle, some_tension, anything}, watchWith(who), with.{alone, partner, kids, friends}}`, `edit`, `invite`, `inviteLead`. Removed: `t.age.skip`. Kept and still used by History and the form: `t.age.{title, optional, why, label, placeholder, save, remove, saved, removed, failed, errors}`.
+
+### Removed hooks and what replaces them
+
+| Removed | Replacement |
+|---|---|
+| `age-step` (the year step container) | `about-step` with `data-mode="first"` |
+| `age-skip` (Skip on the year step) | `about-skip` inside `about-step` |
+| `taste-age` (year field on Taste) | none on Taste: the year is in the form (`about-year-input`, saved with `about-continue`), and on History (`history-age`) |
+| `birth-year-input`, `age-save`, `age-remove` inside `age-step` / `taste-age` | still exist, only inside `history-age` |
+
+These e2e specs use the removed hooks and fail until U10 updates them: `e2e/onboarding.spec.ts`, `e2e/picks.spec.ts`, `e2e/seen.spec.ts`, `e2e/tap-targets.spec.ts`, `e2e/taste-age.spec.ts`, `e2e/admin-profiles.spec.ts`.
+
+### Flow
+
+- **Fresh profile** (no answers, no year, flag `cinematch.ageAsked` absent): `/onboarding` shows the skeleton, then `about-step` (`first`) in the same slot. Continue: PATCH, films, flag set, then the Taste data reloads (films, chips, packs follow the answers) and the grid shows with the summary. Skip: flag set, no request, grid with the invitation. Neither shows the form again in this browser.
+- **Existing profile** (answers, or a year, or the flag): the grid shows at once with the summary or the invitation; no forced screen.
+- **Edit**: `about-edit` on Taste, or the URL `/onboarding?about=edit` (read from `window.location.search` after the GET), opens `about-step` (`edit`) with the stored answers and year and an empty film list; focus moves to its heading. Save reloads the Taste data and returns to the grid; Cancel returns without saving. Both scroll to the top and replace the URL with `/onboarding`. Emptying the year field and saving removes the year.
+- **Reset** (History): `forgetAboutAsked()` runs, so the fresh profile is asked again.
+
+### Measured on a production build (390x844 and 1440x900, light and dark, catalog `data/pglite-full`)
+
+- 390 px, empty form: `scrollWidth` 390 = `clientWidth` 390; the `about-step` section is 1040 px tall (page 1387 px); 0 controls under 44 px; the sticky bar (73 px) is in the viewport at scroll top and bottom. With answers, five loved genres, search results and one chosen film: 0 controls under 44 px, no sideways scroll.
+- At 390 px the eleven genre chips wrap to three rows unchosen (a chosen chip gains a check and can push a fourth row); eras take two rows.
+- 1440 px: `about-year` and `about-watch` share a row (both top 390 px); `about-eras` and `about-intensity` share a row.
+
+### Deviations from "Screen design"
+
+- The sticky bar holds Skip/Cancel and Continue/Save on one row at every width (Continue takes the rest of the row on a phone), not stacked: about 56 px less of the phone screen covered.
+- The form is at most 60rem wide and left-aligned with the page hero and the Taste grid, not centred.
+- No help lines and no intensity hints, to keep each question to a label and its controls; the lead is one line.
+- The summary block has the title and the action on one row and the sentence across the full width below; the action is a text link-button (44 px tall and wide).
+- Copy keys are flat where the plan nested a `legend` next to an id map (`erasLegend` beside `eras`, `intensityLegend` beside `intensity`, and so on), because `eras` is typed as a map of era ids.
+
+### For Stats (U9)
+
+- Reuse `AboutSummary` from `src/components/AboutSummary.tsx` without `onEdit`: it renders the sentence or the invitation and a link `href="/onboarding?about=edit"` with test id `about-edit`. It is a complete block with its own border and heading ("Your starting point"); wrap it in a plain `<div data-testid="stats-about">`, not another `stats-section` panel.
+- Data: `GET /api/v1/profile` answers `{ marked, tasteFilms, liked, minMarks, birthYear, about }`; pass only `about` (`AboutYou | null`, type from `src/server/about-answers.ts`). Never pass or show `birthYear`.
+- Copy for the tests: `t.aboutYou.inviteLead` and `t.aboutYou.invite` (the U9 text above says `t.about.*`; that block is the About CineMatch page). The filled text is `aboutSentence(about)` from `src/components/about-sentence.ts`.
