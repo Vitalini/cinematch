@@ -382,6 +382,63 @@ describe('year of birth', () => {
   });
 });
 
+describe('"About you" answers', () => {
+  const answers = { watchWith: ['kids'], lovedGenres: ['animation', 'comedy'], neverGenres: ['horror'], eras: ['2010s_now'], intensity: 'gentle' };
+  const fresh = async () => cookieOf(await handleProfile(rt, get('/profile')))!;
+  const aboutOf = async (cookie: string) => (await read(await handleProfile(rt, get('/profile', cookie)))).about;
+
+  it('stores the answers normalised, shows them on the profile and onboarding, and answers only the summary', async () => {
+    const cookie = await fresh();
+    expect(await aboutOf(cookie)).toBeNull();
+    const saved = await handleProfilePatch(rt, patch({ about: { ...answers, watchWith: ['kids', 'alone'], eras: ['2010s_now', 'classics'] } }, cookie));
+    expect(saved.status).toBe(200);
+    expect(await read(saved)).toEqual({ marked: 0, tasteFilms: 0, liked: 0, minMarks: 10 });
+    const normalised = { ...answers, watchWith: ['alone', 'kids'], eras: ['classics', '2010s_now'] };
+    expect(await aboutOf(cookie)).toEqual(normalised);
+    expect((await read(await handleOnboardingGet(rt, get('/onboarding', cookie)))).about).toEqual(normalised);
+  });
+
+  it('writes the year and the answers together, removes the answers alone, and stores empty answers as none', async () => {
+    const cookie = await fresh();
+    await handleProfilePatch(rt, patch({ birthYear: 1990, about: answers }, cookie));
+    expect(await read(await handleProfile(rt, get('/profile', cookie)))).toMatchObject({ birthYear: 1990, about: answers });
+    await handleProfilePatch(rt, patch({ about: null }, cookie));
+    expect(await read(await handleProfile(rt, get('/profile', cookie)))).toMatchObject({ birthYear: 1990, about: null });
+    await handleProfilePatch(rt, patch({ about: answers }, cookie));
+    await handleProfilePatch(rt, patch({ birthYear: null }, cookie));
+    expect(await read(await handleProfile(rt, get('/profile', cookie)))).toMatchObject({ birthYear: null, about: answers });
+    await handleProfilePatch(rt, patch({ about: { watchWith: [], lovedGenres: [], neverGenres: [], eras: [], intensity: null } }, cookie));
+    expect(await aboutOf(cookie)).toBeNull();
+    const id = decodeURIComponent(cookie.split('=')[1]!).split('.')[0]!;
+    expect((await h.db.select({ about: profile.about }).from(profile).where(eq(profile.id, id)))[0]!.about).toBeNull();
+  });
+
+  it('refuses each invalid answer with the path of the field', async () => {
+    const cookie = await fresh();
+    const cases: Array<[unknown, string, string?]> = [
+      [{}, '', 'expected birthYear or about'],
+      [{ about: { ...answers, neverGenres: [], lovedGenres: ['action', 'comedy', 'drama', 'horror', 'crime', 'fantasy'] } }, 'about.lovedGenres', 'at most 5 genres'],
+      [{ about: { ...answers, lovedGenres: ['western'] } }, 'about.lovedGenres.0'],
+      [{ about: { ...answers, neverGenres: ['western'] } }, 'about.neverGenres.0'],
+      [{ about: { ...answers, watchWith: ['grandparents'] } }, 'about.watchWith.0'],
+      [{ about: { ...answers, eras: ['1950s'] } }, 'about.eras.0'],
+      [{ about: { ...answers, eras: ['classics', 'classics'] } }, 'about.eras', 'each value once'],
+      [{ about: { ...answers, lovedGenres: ['horror'] } }, 'about.neverGenres', 'a genre cannot be in both lists'],
+      [{ about: { ...answers, intensity: 'extreme' } }, 'about.intensity'],
+      [{ about: { ...answers, extra: true } }, 'about'],
+      [{ about: { ...answers, intensity: undefined } }, 'about.intensity'],
+    ];
+    for (const [body, path, message] of cases) {
+      const res = await handleProfilePatch(rt, patch(body, cookie));
+      expect(res.status).toBe(400);
+      const { error } = await read(res);
+      expect(error.code).toBe('invalid_request');
+      expect(error.issues).toContainEqual(message ? { path, message } : expect.objectContaining({ path }));
+    }
+    expect(await aboutOf(cookie)).toBeNull();
+  });
+});
+
 const seriesId = (title: string) => readFixtureSeries().find((s) => s.title === title)!.id;
 const put = (body: unknown, cookie?: string) => new Request(`${BASE}/series/watch`, { method: 'PUT', headers: { 'content-type': 'application/json', ...(cookie ? { cookie } : {}) }, body: typeof body === 'string' ? body : JSON.stringify(body) });
 const del = (body: unknown, cookie?: string) => new Request(`${BASE}/series/watch`, { method: 'DELETE', headers: { 'content-type': 'application/json', ...(cookie ? { cookie } : {}) }, body: JSON.stringify(body) });

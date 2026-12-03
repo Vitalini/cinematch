@@ -10,7 +10,8 @@ import { llmExplain } from '../llm/explain.ts';
 import { llmParseText } from '../llm/parse-query.ts';
 import { filmViews, type FilmView } from './films.ts';
 import { catalogKnowsAWord, contentWords, nothingRead, parseText, titleResolver, UNKNOWN_TEXT_MIN_LEAD, type ParsedText } from './parse-text.ts';
-import { loadBirthYear, loadProfile, viewerOf } from './profile.ts';
+import { loadAboutYou } from './about-store.ts';
+import { loadProfile, viewerOf } from './profile.ts';
 import { latestReactions } from './reactions.ts';
 import { renderReasons } from './reason-templates.ts';
 import type { Runtime } from './runtime.ts';
@@ -109,7 +110,7 @@ async function unclearText(rt: Runtime, body: RecommendBody, parsed: ParsedText[
  */
 export async function recommendForProfile(rt: Runtime, profileId: string, body: RecommendBody): Promise<RecommendResponse> {
   const { request, parsed, llmUsed: parsedByLlm } = await engineRequest(rt, body);
-  const [stored, birthYear] = await Promise.all([loadProfile(rt.db, profileId), loadBirthYear(rt.db, profileId)]);
+  const [stored, { birthYear }] = await Promise.all([loadProfile(rt.db, profileId), loadAboutYou(rt.db, profileId)]);
   const viewer = viewerOf(birthYear);
   const profile = viewer ? { ...stored, viewer } : stored;
   const unclear = await unclearText(rt, body, parsed);

@@ -40,11 +40,15 @@ export function normaliseAbout(a: AboutYou): AboutYou | null {
   };
 }
 
-/** A profile's answers, or null. A stored value that fails the schema reads as null and is never logged. */
-export async function loadAbout(db: Db, profileId: string): Promise<AboutYou | null> {
-  const [row] = await db.select({ about: profile.about }).from(profile).where(eq(profile.id, profileId));
+/**
+ * What a profile told about itself: the year of birth and the answers, each null when not given.
+ * Stored answers that fail the schema read as null and are never logged. Both reach the browser
+ * only through the profile and onboarding GETs.
+ */
+export async function loadAboutYou(db: Db, profileId: string): Promise<{ birthYear: number | null; about: AboutYou | null }> {
+  const [row] = await db.select({ birthYear: profile.birthYear, about: profile.about }).from(profile).where(eq(profile.id, profileId));
   const parsed = aboutSchema.safeParse(row?.about ?? null);
-  return parsed.success ? normaliseAbout(parsed.data) : null;
+  return { birthYear: row?.birthYear ?? null, about: parsed.success ? normaliseAbout(parsed.data) : null };
 }
 
 /** The answers as the engine reads them: undefined, never null, without answers, so the engine input stays as it was. */

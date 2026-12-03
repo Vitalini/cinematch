@@ -533,6 +533,7 @@ export const en = {
       empty: 'No profiles yet', name: 'Profile', created: 'Created', lastSeen: 'Last seen',
       filmMarks: 'Film marks', ratings: 'Ratings', seriesMarks: 'Series marks', actions: 'Actions',
       age: 'Age', ageBands: { under_13: 'Under 13', teen: '13–17', adult: 'Adult' }, noAge: '—',
+      about: 'About you', aboutFilled: 'Filled', aboutEmpty: '—',
       rename: 'Rename', label: 'Profile name', reset: 'Reset marks', delete: 'Delete profile',
       export: 'Export marks', import: 'Import marks', device: 'Use on this device',
       deviceDone: 'This device now uses the selected profile.',

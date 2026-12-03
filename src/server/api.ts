@@ -3,7 +3,8 @@ import { z } from 'zod';
 import { film, profile, reaction, recommendationLog, tvSeries } from '../db/schema.ts';
 import { filmViews, onboardingFilms, type FilmView } from './films.ts';
 import { minorRule, NO_RULE } from '../engine/age.ts';
-import { loadBirthYear, loadProfile, viewerOf } from './profile.ts';
+import { aboutSchema, loadAboutYou, normaliseAbout } from './about-store.ts';
+import { loadProfile, viewerOf } from './profile.ts';
 import { RATED_KINDS, ratingLevel, type RatingLevel } from './rating.ts';
 import { addReaction, latestReactions, profileLists, reactionBody, rebuildTaste, removeBody, removeFromList, titleStates, type TitleState } from './reactions.ts';
 import { recommendBody, recommendForProfile } from './recommend-service.ts';
@@ -132,7 +133,7 @@ export async function handleOnboardingGet(rt: Runtime, req: Request): Promise<Re
   const pack = new URL(req.url).searchParams.get('pack');
   if (pack != null && !isThemeId(pack)) return fail(400, 'unknown_theme', `Unknown theme: ${pack}`);
   const session = await resolveSession(rt.db, req, rt.cookieSecret);
-  const [ratings, birthYear] = await Promise.all([ratingsOf(rt, session.profileId), loadBirthYear(rt.db, session.profileId)]);
+  const [ratings, { birthYear, about }] = await Promise.all([ratingsOf(rt, session.profileId), loadAboutYou(rt.db, session.profileId)]);
   const rule = minorRule(viewerOf(birthYear));
   const [catalog, forViewer] = await Promise.all([rt.themeCounts(NO_RULE), rt.themeCounts(rule)]);
   const themes = themeOffers(catalog, forViewer);
@@ -145,7 +146,7 @@ export async function handleOnboardingGet(rt: Runtime, req: Request): Promise<Re
   const films = await onboardingFilms(rt.db, rule);
   const shown = new Set(films.map((f) => f.id));
   const extra = await filmViews(rt.db, ratings.map((m) => m.filmId).filter((id) => !shown.has(id)));
-  return json({ films: [...films, ...extra], ratings, minMarks: ONBOARDING_MIN_MARKS, birthYear, themes }, 200, session);
+  return json({ films: [...films, ...extra], ratings, minMarks: ONBOARDING_MIN_MARKS, birthYear, about, themes }, 200, session);
 }
 
 /** `GET /api/v1/badges`: two badges per visible theme, counted from the profile's ratings. */
@@ -251,24 +252,30 @@ export async function handleProfileDelete(rt: Runtime, req: Request): Promise<Re
   return json({ reset: deleted.length > 0 }, 200, { setCookie: clearCookieHeader() });
 }
 
-/** `GET /api/v1/profile`: how many films the device profile has rated, and its year of birth. */
+/** `GET /api/v1/profile`: how many films the device profile has rated, its year of birth and its "About you" answers. */
 export async function handleProfile(rt: Runtime, req: Request): Promise<Response> {
   const session = await resolveSession(rt.db, req, rt.cookieSecret);
-  const [summary, birthYear] = await Promise.all([profileSummary(rt, session.profileId), loadBirthYear(rt.db, session.profileId)]);
-  return json({ ...summary, birthYear }, 200, session);
+  const [summary, aboutYou] = await Promise.all([profileSummary(rt, session.profileId), loadAboutYou(rt.db, session.profileId)]);
+  return json({ ...summary, ...aboutYou }, 200, session);
 }
 
-/** A year of birth from 1900 to the current UTC year, or null to remove it. Never a date. */
-const profilePatchBody = (thisYear: number) => z.object({ birthYear: z.number().int().min(1900).max(thisYear).nullable() }).strict();
+/** A year of birth from 1900 to the current UTC year (never a date), and the "About you" answers; null removes either. */
+const profilePatchBody = (thisYear: number) =>
+  z
+    .object({ birthYear: z.number().int().min(1900).max(thisYear).nullable().optional(), about: aboutSchema.nullable().optional() })
+    .strict()
+    .refine((b) => b.birthYear !== undefined || b.about !== undefined, { message: 'expected birthYear or about' });
 
-/** `PATCH /api/v1/profile`: sets, changes or removes the year of birth; answers the summary. */
+/** `PATCH /api/v1/profile`: sets, changes or removes the year of birth and the answers in one write; answers the summary. */
 export async function handleProfilePatch(rt: Runtime, req: Request): Promise<Response> {
   const body = await readBody(req, profilePatchBody(new Date().getUTCFullYear()));
   if (!body.ok) return body.res;
   const session = await resolveSession(rt.db, req, rt.cookieSecret);
-  // A failed query's error lists its parameters, the year among them, and route() logs the error.
-  await rt.db.update(profile).set({ birthYear: body.value.birthYear }).where(eq(profile.id, session.profileId)).catch(() => {
-    throw new Error('The year of birth could not be saved.');
+  const { birthYear, about } = body.value;
+  const values = { ...(birthYear !== undefined && { birthYear }), ...(about !== undefined && { about: about && normaliseAbout(about) }) };
+  // A failed query's error lists its parameters, the year and the answers among them, and route() logs the error.
+  await rt.db.update(profile).set(values).where(eq(profile.id, session.profileId)).catch(() => {
+    throw new Error('The profile could not be saved.');
   });
   return json(await profileSummary(rt, session.profileId), 200, session);
 }

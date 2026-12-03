@@ -2,7 +2,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { openDb, type DbHandle } from '../../db/client.ts';
 import { profile } from '../../db/schema.ts';
 import { EMPTY_ABOUT, type AboutYou } from '../about-answers.ts';
-import { aboutSchema, loadAbout, normaliseAbout, statedOf } from '../about-store.ts';
+import { aboutSchema, loadAboutYou, normaliseAbout, statedOf } from '../about-store.ts';
 
 const full: AboutYou = { watchWith: ['kids', 'alone'], lovedGenres: ['comedy', 'animation'], neverGenres: ['thriller', 'horror'], eras: ['2010s_now', 'classics'], intensity: 'gentle' };
 const issues = (value: unknown) => {
@@ -62,13 +62,13 @@ describe('normalising', () => {
 });
 
 describe('reading stored answers', () => {
-  it('reads stored answers normalised, and a value that fails the schema as null', async () => {
+  it('reads stored answers normalised with the year, and a value that fails the schema as null', async () => {
     const [good, bad, none] = await h.db
       .insert(profile)
-      .values([{ about: full }, { about: { ...full, intensity: 'loud' } as unknown as AboutYou }, {}])
+      .values([{ about: full, birthYear: 1990 }, { about: { ...full, intensity: 'loud' } as unknown as AboutYou, birthYear: 2016 }, {}])
       .returning({ id: profile.id });
-    expect(await loadAbout(h.db, good!.id)).toEqual(normaliseAbout(full));
-    expect(await loadAbout(h.db, bad!.id)).toBeNull();
-    expect(await loadAbout(h.db, none!.id)).toBeNull();
+    expect(await loadAboutYou(h.db, good!.id)).toEqual({ birthYear: 1990, about: normaliseAbout(full) });
+    expect(await loadAboutYou(h.db, bad!.id)).toEqual({ birthYear: 2016, about: null });
+    expect(await loadAboutYou(h.db, none!.id)).toEqual({ birthYear: null, about: null });
   });
 });

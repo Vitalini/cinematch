@@ -26,10 +26,13 @@ export function ageBand(birthYear: number | null, refYear: number): AgeBand | nu
   return rule.kids ? 'under_13' : rule.teenAge != null ? 'teen' : 'adult';
 }
 
-/** Counts describe the latest marks, not the number of events in the reaction log. `ratings` counts rated films. */
+/**
+ * Counts describe the latest marks, not the number of events in the reaction log. `ratings` counts
+ * rated films. The year shows only as an age band and the "About you" answers only as filled or not.
+ */
 export async function listProfiles(db: Db, refYear = new Date().getUTCFullYear()) {
   const rows = await db.execute<{
-    id: string; label: string | null; createdAt: string; lastSeenAt: string; birthYear: number | null;
+    id: string; label: string | null; createdAt: string; lastSeenAt: string; birthYear: number | null; aboutFilled: boolean;
     filmMarks: number; ratings: number; seriesMarks: number;
   }>(sql`
     with latest as (
@@ -37,6 +40,7 @@ export async function listProfiles(db: Db, refYear = new Date().getUTCFullYear()
       from reaction order by profile_id, film_id, created_at desc, id desc
     )
     select p.id, p.label, p.created_at as "createdAt", p.last_seen_at as "lastSeenAt", p.birth_year as "birthYear",
+      p.about is not null as "aboutFilled",
       (select count(*)::int from latest r where r.profile_id = p.id) as "filmMarks",
       (select count(*)::int from latest r where r.profile_id = p.id and r.kind = any(${textArray(RATED_KINDS)})) as ratings,
       (select count(*)::int from tv_series_watch w where w.profile_id = p.id) as "seriesMarks"
@@ -62,7 +66,7 @@ export async function resetMarks(db: Db, id: string) {
     await tx.delete(reaction).where(eq(reaction.profileId, id));
     await tx.delete(tvSeriesWatch).where(eq(tvSeriesWatch.profileId, id));
     await tx.delete(profileTaste).where(eq(profileTaste.profileId, id));
-    await tx.update(profile).set({ birthYear: null }).where(eq(profile.id, id));
+    await tx.update(profile).set({ birthYear: null, about: null }).where(eq(profile.id, id));
     return { reset: true };
   });
 }
