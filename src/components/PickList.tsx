@@ -87,9 +87,14 @@ export function PickList({
       top.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
     }
   }, [data]);
+  const asks = useRef(0);
   const page = (go: () => Promise<boolean>) => () => {
+    const ask = ++asks.current;
     paged.current = true;
-    void go();
+    // A page that did not come (an error, or a reaction's refresh took over) moves no focus later.
+    void go().then((ok) => {
+      if (!ok && ask === asks.current) paged.current = false;
+    });
   };
 
   const toggle = (set: ReadonlySet<string>, id: string, on: boolean) => {

@@ -48,13 +48,15 @@ export function usePicks() {
     const exclude = excludeFor(chain, index);
     try {
       const data = await api<RecommendResponse>('/api/v1/recommend', { method: 'POST', body: exclude.length ? { ...body, exclude } : body, signal: ctrl.signal });
+      // An abort while the body was read can still resolve: a newer request owns the view.
+      if (ctrl.signal.aborted) return false;
       const shown = withPage(chain, index, data.items.map((i) => i.film.id));
       const more = canAskMore(shown, data.items.length);
       last.current = { body, chain: shown, index, more };
       setView({ status: 'done', request: body, data, page: index + 1, more, refreshing: false });
       return true;
     } catch (err) {
-      if (isAbort(err)) return false;
+      if (isAbort(err) || ctrl.signal.aborted) return false;
       setView({ status: 'error', message: err instanceof ApiError ? err.message : t.errors.generic });
       return false;
     }

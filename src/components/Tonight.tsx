@@ -100,6 +100,8 @@ export function Tonight() {
     const next = withTitle(query.text, d.phrase, d.title);
     setText(next);
     ask({ kind: 'text', text: next });
+    // The button leaves with the answer it was in: the focus goes to the results heading.
+    resultsRef.current?.focus({ preventScroll: true });
   };
   const presetShown = preset?.fromAnswer === true && company === preset.company;
 
