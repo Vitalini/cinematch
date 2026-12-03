@@ -83,3 +83,27 @@ test('a rating from a pick prevents a first-run banner flash on the next home lo
   expect(await heroShift(page)).toBe(0);
   await expect(page.getByTestId('first-run')).toBeHidden();
 });
+
+test('the fresh About you form replaces the loading skeleton in the same slot', async ({ page }) => {
+  let release!: () => void;
+  const held = new Promise<void>((resolve) => { release = resolve; });
+  await page.route('**/api/v1/onboarding', async (route) => { await held; await route.continue(); });
+  try {
+    await page.goto('/onboarding', { waitUntil: 'domcontentloaded' });
+    const loading = page.getByRole('status').filter({ hasText: t.onboarding.loading });
+    await expect(loading).toBeVisible();
+    await page.evaluate(() => document.fonts.ready);
+    const slot = await loading.boundingBox();
+    const hero = await page.locator('.hero').boundingBox();
+    release();
+    await expect(page.getByTestId('about-step')).toHaveAttribute('data-mode', 'first');
+    await expect(loading).toHaveCount(0);
+    const form = await page.getByTestId('about-step').boundingBox();
+    expect(form!.x).toBe(slot!.x);
+    expect(form!.y).toBe(slot!.y);
+    expect(await page.locator('.hero').boundingBox()).toEqual(hero);
+  } finally {
+    release();
+    await page.unrouteAll({ behavior: 'wait' });
+  }
+});

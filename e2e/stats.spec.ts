@@ -1,3 +1,5 @@
+import { aboutSentence } from '../src/components/about-sentence.ts';
+import { EMPTY_ABOUT, type AboutYou } from '../src/server/about-answers.ts';
 import { t } from '../src/i18n/index.ts';
 import { expect, test } from '@playwright/test';
 
@@ -49,4 +51,25 @@ test('under five seen films the favourites wait for more marks', async ({ page }
   await expect(page.getByTestId('stats-low-data')).toHaveText(t.stats.lowData(4));
   await expect(page.getByTestId('stats-genres')).toHaveCount(0);
   await expect(page.getByTestId('stats-most-loved')).toHaveCount(0);
+});
+
+test('the starting point invites answers, then shows the sentence and links to edit', async ({ page }) => {
+  await page.goto('/stats');
+  const block = page.getByTestId('stats-about');
+  await expect(block.getByTestId('about-summary-text')).toHaveText(t.aboutYou.inviteLead);
+  await expect(block.getByRole('link', { name: t.aboutYou.invite })).toHaveAttribute('href', '/onboarding?about=edit');
+  const about: AboutYou = { ...EMPTY_ABOUT, lovedGenres: ['comedy'], intensity: 'gentle' };
+  expect((await page.request.patch('/api/v1/profile', { data: { birthYear: 1990, about } })).ok()).toBe(true);
+  await page.reload();
+  await expect(page.getByTestId('stats-empty')).toBeVisible();
+  await expect(block.getByTestId('about-summary-text')).toHaveText(aboutSentence(about)!);
+  expect((await page.request.post('/api/v1/reactions', { data: { filmId: MARKS[0]!.id, kind: 'seen' } })).ok()).toBe(true);
+  await page.reload();
+  await expect(page.getByTestId('stats')).toBeVisible();
+  await expect(block.getByTestId('about-summary-text')).toHaveText(aboutSentence(about)!);
+  await expect(block).not.toContainText('1990');
+  await expect(block.getByRole('link', { name: t.aboutYou.edit, exact: true })).toHaveAttribute('href', '/onboarding?about=edit');
+  await block.getByTestId('about-edit').click();
+  await expect(page.getByTestId('about-step')).toHaveAttribute('data-mode', 'edit');
+  await expect(page.getByTestId('about-year-input')).toHaveValue('1990');
 });

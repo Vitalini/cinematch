@@ -41,9 +41,12 @@ test('every control is at least 44 px in its smaller side on a 390 px phone', as
   expect(page.viewportSize()?.width).toBe(390);
 
   await page.goto('/onboarding');
-  await expect(page.getByTestId('age-step')).toBeVisible();
-  await expectTapTargets(page, 'year step');
-  await page.getByTestId('age-step').getByTestId('age-skip').click();
+  await expect(page.getByTestId('about-step')).toBeVisible();
+  await expectTapTargets(page, 'About you form');
+  const targets = page.getByTestId('about-step').locator('[data-testid="about-chip"], [data-testid="about-intensity"] .segment, [data-testid="about-year-input"], [data-testid="about-film-search"], [data-testid="about-continue"], [data-testid="about-skip"]');
+  expect(await targets.count()).toBe(37);
+  for (const target of await targets.all()) expect((await target.boundingBox())!.height).toBeGreaterThanOrEqual(MIN_TAP);
+  await page.getByTestId('about-step').getByTestId('about-skip').click();
   const rows = page.getByTestId('onboarding-film');
   await expect(rows).toHaveCount(30);
   await expectTapTargets(page, 'onboarding');

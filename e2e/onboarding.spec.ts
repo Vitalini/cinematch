@@ -6,7 +6,7 @@ test('an un-mark made through "Edit" is kept at once, even under ten marks', asy
   page.on('console', (m) => void (m.type() === 'error' && errors.push(m.text())));
   page.on('pageerror', (e) => errors.push(e.message));
   await page.goto('/onboarding');
-  await page.getByTestId('age-step').getByTestId('age-skip').click();
+  await page.getByTestId('about-step').getByTestId('about-skip').click();
   const rows = page.getByTestId('onboarding-film');
   await expect(rows).toHaveCount(30);
   for (let i = 0; i < 10; i++) await rows.nth(i).getByRole('radio', { name: i < 3 ? t.rating.loved : t.rating.ok, exact: true }).click();
@@ -37,7 +37,7 @@ test('an un-mark made through "Edit" is kept at once, even under ten marks', asy
 
 test('a mark made again while its un-mark is still being saved is kept by "Show my picks"', async ({ page }) => {
   await page.goto('/onboarding');
-  await page.getByTestId('age-step').getByTestId('age-skip').click();
+  await page.getByTestId('about-step').getByTestId('about-skip').click();
   const rows = page.getByTestId('onboarding-film');
   await expect(rows).toHaveCount(30);
   for (let i = 0; i < 11; i++) await rows.nth(i).getByRole('radio', { name: i < 3 ? t.rating.loved : t.rating.ok, exact: true }).click();

@@ -1,0 +1,228 @@
+import { expect, test, type Page } from '@playwright/test';
+import { t } from '../src/i18n/index.ts';
+import { aboutSentence } from '../src/components/about-sentence.ts';
+import { EMPTY_ABOUT, type AboutYou } from '../src/server/about-answers.ts';
+
+const answers: AboutYou = {
+  watchWith: ['partner'], lovedGenres: ['comedy', 'drama'], neverGenres: ['thriller'],
+  eras: ['1990s_2000s'], intensity: 'gentle',
+};
+const chip = (page: Page, question: string, value: string) =>
+  page.getByTestId(question).locator(`[data-testid="about-chip"][data-value="${value}"]`);
+async function profile(page: Page) {
+  const response = await page.request.get('/api/v1/profile');
+  expect(response.ok()).toBe(true);
+  return response.json();
+}
+async function fillAnswers(page: Page) {
+  await page.getByTestId('about-year-input').fill('1990');
+  for (const [question, values] of [
+    ['about-watch', answers.watchWith], ['about-loved', answers.lovedGenres],
+    ['about-never', answers.neverGenres], ['about-eras', answers.eras],
+  ] as const) for (const value of values) await chip(page, question, value).click();
+  await page.getByTestId('about-intensity').getByRole('radio', { name: t.aboutYou.intensity.gentle, exact: true }).check();
+}
+async function addFilm(page: Page, query: string, title: string) {
+  await page.getByTestId('about-film-search').fill(query);
+  await page.getByRole('button', { name: t.aboutYou.films.addLabel(title), exact: true }).click();
+}
+async function save(page: Page) {
+  await page.getByTestId('about-continue').click();
+  await expect(page.getByTestId('about-step')).toHaveCount(0);
+  await expect(page.getByTestId('onboarding-film').first()).toBeVisible();
+}
+async function seed(page: Page, about: AboutYou) {
+  await page.goto('/onboarding');
+  await expect(page.getByTestId('about-step')).toHaveAttribute('data-mode', 'first');
+  expect((await page.request.patch('/api/v1/profile', { data: { about } })).ok()).toBe(true);
+}
+
+test('Skip discards all entered answers and films and never asks again', async ({ page }) => {
+  await page.goto('/onboarding');
+  await expect(page.getByTestId('about-step')).toHaveAttribute('data-mode', 'first');
+  await fillAnswers(page);
+  await addFilm(page, 'Paddington', 'Paddington 2');
+  const writes: string[] = [];
+  page.on('request', (r) => { if (['PATCH', 'POST'].includes(r.method())) writes.push(r.url()); });
+  await page.getByTestId('about-skip').click();
+  await expect(page.getByTestId('onboarding-film')).toHaveCount(30);
+  await page.reload();
+  await expect(page.getByTestId('onboarding-film')).toHaveCount(30);
+  await expect(page.getByTestId('about-step')).toHaveCount(0);
+  expect(await profile(page)).toMatchObject({ about: null, birthYear: null, marked: 0 });
+  expect(writes).toEqual([]);
+});
+
+test('all seven answers save, the sentence appears and no answers enter localStorage', async ({ page }) => {
+  await page.goto('/onboarding');
+  await fillAnswers(page);
+  await addFilm(page, 'Paddington', 'Paddington 2');
+  await save(page);
+  expect(await profile(page)).toMatchObject({ birthYear: 1990, about: answers, marked: 1 });
+  await expect(page.getByTestId('about-summary-text')).toHaveText(aboutSentence(answers)!);
+  await expect(page.getByTestId('about-summary-text')).not.toContainText('1990.');
+  const values = await page.evaluate(() => Object.values(localStorage));
+  for (const value of values) for (const privateValue of ['comedy', 'drama', 'thriller', 'gentle', 'partner', '1990s', '1990']) {
+    expect(value).not.toContain(privateValue);
+  }
+  await page.goto('/history');
+  await expect(page.getByTestId('history').getByTestId('list-film').filter({ hasText: 'Paddington 2' })
+    .getByRole('radio', { name: t.rating.loved, exact: true })).toHaveAttribute('aria-checked', 'true');
+});
+
+test('genres are disjoint in both directions and at most five can be loved', async ({ page }) => {
+  await page.goto('/onboarding');
+  await chip(page, 'about-loved', 'comedy').click();
+  await expect(chip(page, 'about-never', 'comedy')).toBeDisabled();
+  await chip(page, 'about-never', 'thriller').click();
+  await expect(chip(page, 'about-loved', 'thriller')).toBeDisabled();
+  for (const genre of ['drama', 'action', 'romance', 'fantasy']) await chip(page, 'about-loved', genre).click();
+  await expect(page.getByTestId('about-loved-count')).toHaveText(t.aboutYou.lovedCount(5, 5));
+  await expect(chip(page, 'about-loved', 'animation')).toBeDisabled();
+  await chip(page, 'about-loved', 'comedy').click();
+  await expect(chip(page, 'about-never', 'comedy')).toBeEnabled();
+  await expect(chip(page, 'about-loved', 'animation')).toBeEnabled();
+  await chip(page, 'about-loved', 'animation').click();
+  await save(page);
+  expect((await profile(page)).about.lovedGenres).toEqual(['drama', 'action', 'romance', 'fantasy', 'animation']);
+});
+
+test('three favourite films become Loved it ratings and a fourth cannot be added', async ({ page }) => {
+  await page.goto('/onboarding');
+  for (const title of ['Paddington 2', 'Arrival', 'Memento']) await addFilm(page, title, title);
+  await expect(page.getByTestId('about-film')).toHaveCount(3);
+  await page.getByTestId('about-film-search').fill('Taxi Driver');
+  await expect(page.getByRole('button', { name: t.aboutYou.films.addLabel('Taxi Driver'), exact: true })).toBeDisabled();
+  await save(page);
+  expect(await profile(page)).toMatchObject({ marked: 3, about: null });
+  await page.goto('/history');
+  for (const title of ['Paddington 2', 'Arrival', 'Memento']) {
+    await expect(page.getByTestId('history').getByTestId('list-film').filter({ hasText: title })
+      .getByRole('radio', { name: t.rating.loved, exact: true })).toHaveAttribute('aria-checked', 'true');
+  }
+});
+
+test('edit pre-fills all answers, saves changes and orders the Taste themes', async ({ page }) => {
+  await page.goto('/onboarding');
+  await fillAnswers(page);
+  await save(page);
+  await page.getByTestId('about-edit').click();
+  await expect(page.getByTestId('about-step')).toHaveAttribute('data-mode', 'edit');
+  await expect(page.getByTestId('about-year-input')).toHaveValue('1990');
+  for (const [question, values] of [
+    ['about-watch', answers.watchWith], ['about-loved', answers.lovedGenres],
+    ['about-never', answers.neverGenres], ['about-eras', answers.eras],
+  ] as const) for (const value of values) await expect(chip(page, question, value)).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByRole('radio', { name: t.aboutYou.intensity.gentle, exact: true })).toBeChecked();
+  await expect(page.getByTestId('about-film')).toHaveCount(0);
+  await expect(page.getByTestId('about-continue')).toHaveText(t.aboutYou.save);
+  await chip(page, 'about-never', 'thriller').click();
+  await chip(page, 'about-never', 'crime').click();
+  await save(page);
+  const changed: AboutYou = { ...answers, neverGenres: ['crime'] };
+  expect((await profile(page)).about).toEqual(changed);
+  await expect(page.getByTestId('about-summary-text')).toHaveText(aboutSentence(changed)!);
+  const themes = page.locator('.theme-chips button');
+  await expect(themes.nth(0)).toHaveAttribute('data-testid', 'pack-default');
+  await expect(themes.nth(1)).toHaveAttribute('data-theme', 'comedy');
+  await expect(themes.nth(2)).toHaveAttribute('data-theme', 'drama');
+  await expect(page.getByTestId('theme-chip').and(page.locator('[data-theme="crime"]'))).toHaveCount(0);
+});
+
+test('URL edit can cancel without saving or clear the year on Save', async ({ page }) => {
+  await seed(page, answers);
+  expect((await page.request.patch('/api/v1/profile', { data: { birthYear: 1990 } })).ok()).toBe(true);
+  await page.goto('/onboarding?about=edit');
+  await expect(page.getByTestId('about-step')).toHaveAttribute('data-mode', 'edit');
+  await page.getByTestId('about-year-input').fill('');
+  await chip(page, 'about-loved', 'comedy').click();
+  await page.getByTestId('about-skip').click();
+  await expect(page).toHaveURL(/\/onboarding$/);
+  expect(await profile(page)).toMatchObject({ birthYear: 1990, about: answers });
+  await page.getByTestId('about-edit').click();
+  await page.getByTestId('about-year-input').fill('');
+  await save(page);
+  expect(await profile(page)).toMatchObject({ birthYear: null, about: answers });
+});
+
+test('never genres leave the Taste grid and packs and explicit naming lifts the pick filter', async ({ page }) => {
+  await seed(page, { ...EMPTY_ABOUT, neverGenres: ['thriller'] });
+  await page.reload();
+  const response = await page.request.get('/api/v1/onboarding');
+  expect(response.ok()).toBe(true);
+  const data = await response.json() as { films: { id: string; genres: string[] }[] };
+  expect(data.films.length).toBeGreaterThan(0);
+  for (const film of data.films) expect(film.genres).not.toContain('thriller');
+  await expect(page.getByTestId('onboarding-film')).toHaveCount(data.films.length);
+  expect(await page.getByTestId('onboarding-film').evaluateAll((els) => els.map((el) => el.getAttribute('data-film-id')))).toEqual(data.films.map((f) => f.id));
+  const pack = await page.request.get('/api/v1/onboarding?pack=drama');
+  expect(pack.ok()).toBe(true);
+  for (const film of (await pack.json()).films) expect(film.genres).not.toContain('thriller');
+  expect((await page.request.get('/api/v1/onboarding?pack=thriller')).status()).toBe(404);
+  const picks = await page.request.post('/api/v1/recommend', { data: { moodId: 'cozy', company: 'solo', k: 5 } });
+  expect(picks.ok()).toBe(true);
+  const result = await picks.json();
+  expect(result.items.length).toBeGreaterThan(0);
+  expect(result.understood.without).toEqual(['thriller']);
+  for (const item of result.items) expect(item.film.genres).not.toContain('thriller');
+  const explicit = await page.request.post('/api/v1/recommend', { data: { text: 'a thriller', company: 'solo', k: 5 } });
+  expect(explicit.ok()).toBe(true);
+  const named = await explicit.json();
+  expect(named.understood.without).toBeUndefined();
+  expect(named.items.length).toBeGreaterThan(0);
+});
+
+test('Gentle is reported by the API and by the Tonight ceiling chip', async ({ page }) => {
+  await seed(page, { ...EMPTY_ABOUT, intensity: 'gentle' });
+  const response = await page.request.post('/api/v1/recommend', { data: { moodId: 'cozy', company: 'solo', k: 5 } });
+  expect(response.ok()).toBe(true);
+  expect((await response.json()).understood.ceiling).toBe('gentle');
+  await page.goto('/');
+  await page.getByRole('button', { name: t.moods.cozy.label, exact: false }).click();
+  await expect(page.getByTestId('understood-ceiling')).toHaveText(t.understood.ceiling.gentle);
+});
+
+test('an existing profile sees the invitation rather than a forced form', async ({ page }) => {
+  await page.goto('/history');
+  await expect(page.getByTestId('history-age')).toBeVisible();
+  expect((await page.request.patch('/api/v1/profile', { data: { birthYear: 1990 } })).ok()).toBe(true);
+  await page.goto('/onboarding');
+  await expect(page.getByTestId('onboarding-film').first()).toBeVisible();
+  await expect(page.getByTestId('about-step')).toHaveCount(0);
+  await expect(page.getByTestId('about-summary')).toHaveAttribute('data-state', 'invite');
+  await expect(page.getByTestId('about-edit')).toHaveText(t.aboutYou.invite);
+});
+
+for (const colorScheme of ['light', 'dark'] as const) {
+  test.describe(`${colorScheme} phone`, () => {
+    test.use({ viewport: { width: 390, height: 844 }, colorScheme });
+    test('the form has no sideways scroll and the sticky bar stays visible', async ({ page }) => {
+      await page.goto('/onboarding');
+      await expect(page.getByTestId('about-step')).toBeVisible();
+      for (const populated of [false, true]) {
+        if (populated) {
+          await fillAnswers(page);
+          for (const genre of ['action', 'romance', 'fantasy']) await chip(page, 'about-loved', genre).click();
+          await addFilm(page, 'Paddington', 'Paddington 2');
+        }
+        for (const end of ['top', 'bottom'] as const) {
+          await page.evaluate((end) => window.scrollTo(0, end === 'top' ? 0 : document.documentElement.scrollHeight), end);
+          expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+          await expect(page.getByTestId('about-bar')).toBeInViewport({ ratio: 1 });
+          await expect(page.getByTestId('about-continue')).toBeInViewport({ ratio: 1 });
+          await expect(page.getByTestId('about-skip')).toBeInViewport({ ratio: 1 });
+        }
+      }
+    });
+  });
+}
+test.describe('desktop', () => {
+  test.use({ viewport: { width: 1440, height: 900 }, isMobile: false, hasTouch: false });
+  test('the year and watch questions share a row', async ({ page }) => {
+    await page.goto('/onboarding');
+    await expect(page.getByTestId('about-step')).toBeVisible();
+    const year = await page.getByTestId('about-year').boundingBox();
+    const watch = await page.getByTestId('about-watch').boundingBox();
+    expect(year!.y).toBe(watch!.y);
+  });
+});

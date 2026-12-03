@@ -1,11 +1,11 @@
 import { expect, test, type Page } from '@playwright/test';
 import { t } from '../src/i18n/index.ts';
 
-test('skip the optional year once and continue with zero ratings', async ({ page }) => {
+test('skip the optional About you form once and continue with zero ratings', async ({ page }) => {
   await page.goto('/onboarding');
-  const step = page.getByTestId('age-step');
-  await expect(step).toContainText(t.age.why);
-  await step.getByTestId('age-skip').click();
+  const step = page.getByTestId('about-step');
+  await expect(step).toContainText(t.aboutYou.lead);
+  await step.getByTestId('about-skip').click();
   await expect(page.getByTestId('onboarding-film')).toHaveCount(30);
   await expect(page.getByTestId('progress')).toHaveText(t.onboarding.progress(0, 10));
   await expect(page.getByTestId('onboarding-continue')).toBeEnabled();
@@ -17,12 +17,17 @@ test('skip the optional year once and continue with zero ratings', async ({ page
   await expect(page).toHaveURL(/\/$/);
 });
 
-test('save the year step, then change and remove the year on Taste', async ({ page }) => {
+test('save the About you year, then change and remove it on History', async ({ page }) => {
   await page.goto('/onboarding');
-  const step = page.getByTestId('age-step');
+  const step = page.getByTestId('about-step');
   await step.getByLabel(t.age.label, { exact: true }).fill('1990');
-  await step.getByTestId('age-save').click();
-  const field = page.getByTestId('taste-age');
+  await step.getByTestId('about-continue').click();
+  await expect(page.getByTestId('onboarding-film').first()).toBeVisible();
+  await page.reload();
+  await expect(page.getByTestId('onboarding-film').first()).toBeVisible();
+  await expect(step).toHaveCount(0);
+  await page.goto('/history');
+  const field = page.getByTestId('history-age');
   await expect(field.getByTestId('birth-year-input')).toHaveValue('1990');
   await page.reload();
   await expect(step).toHaveCount(0);
@@ -70,7 +75,7 @@ test('History year enables family-safe cozy picks; changing and removing it pers
 
 test('Drama loads its pack and ten ratings earn Drama Explorer on Taste and Stats', async ({ page }) => {
   await page.goto('/onboarding');
-  await page.getByTestId('age-step').getByTestId('age-skip').click();
+  await page.getByTestId('about-step').getByTestId('about-skip').click();
   const chip = page.getByTestId('theme-chip').and(page.locator('[data-theme="drama"]'));
   await expect(chip).toContainText(t.themes.drama.label);
   const loaded = page.waitForResponse((r) => r.url().endsWith('/api/v1/onboarding?pack=drama'));
@@ -123,7 +128,7 @@ for (const colorScheme of ['light', 'dark'] as const) {
     await page.setViewportSize({ width: 390, height: 844 });
     await page.emulateMedia({ colorScheme });
     await page.goto('/onboarding');
-    await page.getByTestId('age-step').getByTestId('age-skip').click();
+    await page.getByTestId('about-step').getByTestId('about-skip').click();
     await expect(page.getByTestId('onboarding-film')).toHaveCount(30);
     await page.evaluate(() => document.fonts.ready);
     // The first screen after the year step: the introduction, one row of theme chips and the search above the films.
