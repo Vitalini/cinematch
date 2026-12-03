@@ -473,7 +473,7 @@ ratings and badges. Film covers without a poster are generated from each film's 
 | [`BAAI/bge-base-en-v1.5`](https://huggingface.co/BAAI/bge-base-en-v1.5) | text embeddings | MIT | no (downloaded at setup) |
 | TMDB (optional) | posters and a rating badge, display only | TMDB API terms, non-commercial | never |
 | MovieLens `ml-latest-small` (optional) | an extra offline check | GroupLens, research use | never |
-| Fraunces, Inter (`@fontsource-variable`) | typefaces | SIL Open Font License 1.1 | via npm |
+| Newsreader, Inter (`@fontsource-variable`) | typefaces | SIL Open Font License 1.1 | via npm |
 | Lucide (`lucide-react`) | icons | ISC | via npm |
 
 The MIT licence covers the source code only, not data. Downloaded and derived data stay under

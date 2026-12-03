@@ -5,7 +5,7 @@ Licensed under the MIT License (see LICENSE). The licence covers the source code
 This repository contains or depends on the following third-party work:
 
 Fonts (npm packages, bundled into the web app at build time)
-- Fraunces Variable (@fontsource-variable/fraunces), SIL Open Font License 1.1
+- Newsreader Variable (@fontsource-variable/newsreader), SIL Open Font License 1.1
 - Inter Variable (@fontsource-variable/inter), SIL Open Font License 1.1
 
 Icons
