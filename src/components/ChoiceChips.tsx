@@ -22,6 +22,7 @@ export function ChoiceChips<T extends string>({ legend, options, selected, disab
     <fieldset className="choice-question" data-testid={testId}>
       <legend>
         {legend}
+        {note ? ' ' : null}
         {note}
       </legend>
       <div className="choice-chips">

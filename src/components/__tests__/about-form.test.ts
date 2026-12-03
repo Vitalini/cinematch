@@ -97,7 +97,7 @@ describe('the About you form', () => {
     const loved = chipsOf(form('edit', null, five), 'about-loved');
     expect(loved.filter((c) => c.pressed).map((c) => c.value)).toEqual(['action', 'comedy', 'drama', 'crime', 'fantasy']);
     expect(loved.filter((c) => c.disabled).map((c) => c.value)).toEqual(['science_fiction', 'horror', 'thriller', 'romance', 'animation', 'documentary']);
-    expect(form('edit', null, five)).toContain('data-testid="about-loved-count">5 of 5 chosen<');
+    expect(form('edit', null, five)).toMatch(/<legend>Genres you love <span[^>]*data-testid="about-loved-count">5 of 5 chosen<\/span><\/legend>/);
   });
 
   it('keeps a genre out of both lists', () => {
