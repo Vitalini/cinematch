@@ -67,8 +67,19 @@ export function wellFitting(scored: readonly Scored[], size = MOOD_FIT_POOL): Sc
   return scored.filter((s) => s.fitScore >= floor);
 }
 
-/** The well-fitting sets a bare mood request tries, the narrowest first and ending with all of `scored`. */
-export const moodFitSets = (scored: readonly Scored[]): Scored[][] => [wellFitting(scored), wellFitting(scored, 3 * MOOD_FIT_POOL), [...scored]];
+/**
+ * The well-fitting sets a bare mood request tries, the narrowest first and ending with all of
+ * `scored`. With `family` (Kids in the watch company) each set also holds as many of the family
+ * films that fit best: the mood still orders each group, and the kids lean chooses between them.
+ */
+export function moodFitSets(scored: readonly Scored[], family?: (c: Candidate) => boolean): Scored[][] {
+  const families = family ? scored.filter((s) => family(s.candidate)) : [];
+  const sets = [MOOD_FIT_POOL, 3 * MOOD_FIT_POOL].map((size) => {
+    const set = new Set([...wellFitting(scored, size), ...wellFitting(families, size)]);
+    return scored.filter((s) => set.has(s));
+  });
+  return [...sets, [...scored]];
+}
 
 /** Liked films a profile needs before one pick is kept close to its taste. */
 export const TASTE_PICK_MIN_LIKED = 3;

@@ -887,20 +887,25 @@ Two findings of the full run, fixed on `feat/about-you`. Where this section disa
 
 ### G2. "Kids" is a real family lean (replaces decision A4 and KTD9 for Kids)
 
-- Weight `aboutKids = 0.15`, component `withKids`, `StatedPrior.kidsWeight`: on a solo request that names no topic, a film that passes the kids rule (`kidsOk`) gets `aboutKids` when Kids is the only company and half of it when other company is chosen too (`alone` counts as other company); other films get 0. The lean does not fade with ratings: no measurement argued for a fade. It never sets the kids filter, and explicit requests (topic words, a named genre, a seed) get no stated terms, as before.
-- `companyLean` has no Kids part now: `kids` counts as no lean, like `alone`, so Partner and Friends keep their share of the mean and their weight 0.04. The `company` component is present only with a Partner or Friends answer.
-- Reason `{ kind: 'with_kids' }`, line "You said you watch with kids": only when the ranking with `aboutKids = 0` leaves the pick out and the term is positive (invariant 12 covers it). Fact order: `loved_genre`, `liked_era`, `with_kids`, `era_fit`. It is a private fact, kept from the optional LLM.
+- Family film (`familyFilm` in `src/engine/filters.ts`): a film that passes the kids rule (`kidsOk`) and has a family-leaning genre (`familyLeaning`, the signal of `kidsFamily` and of `eval:age` P4). These are the films a child's own profile gets (kids filter) and prefers (`kidsFamily`). The family-leaning genre alone is not enough: measured with it alone, "cozy" for Kids kept Tootsie, Breakfast at Tiffany's and Sideways (R), "funny" kept The Full Monty and Dog Day Afternoon (both R), and "epic" gave The Mummy the kids line, because comedy and adventure are family-leaning genres. With the kids rule alone, In the Mood for Love (PG) got the kids line.
+- Weight `aboutKids = 0.05`, component `withKids`, `StatedPrior.kidsWeight`: on a solo request that names no topic, a family film gets `aboutKids` when Kids is the only company and half of it when other company is chosen too (`alone` counts as other company); other films get 0. The lean does not fade with ratings. It never sets the kids filter. Requests with topic words, a named genre or a seed get no stated terms, as before.
+- KTD8 for Kids: when the kids lean applies, the well-fitting sets of a bare mood (`moodFitSets`) hold the mood's best fits plus as many of the best-fitting family films (30, then 90), each group ordered by the same fit; the lean chooses between the groups. To make those family films candidates, `recommend` also asks the source for the candidates a child's own profile gets (the same query with the kids filter). The never genres and the intensity ceiling apply to both queries. Without Kids, or with empty answers, nothing changes.
+- `companyLean` has no Kids part: `kids` counts as no lean, like `alone`, so Partner and Friends keep their share of the mean and their weight 0.04. The `company` component is present only with a Partner or Friends answer.
+- Reason `{ kind: 'with_kids' }`, line "You said you watch with kids": only when the ranking with `aboutKids = 0` (which also drops the family group) leaves the pick out and the term is positive, so only on family films. Fact order: `loved_genre`, `liked_era`, `with_kids`, `era_fit`. It is a private fact, kept from the optional LLM.
 - `ENGINE_VERSION` stays `engine-4`: that version is not on `main` yet, and every result echoes the weights, `aboutKids` included.
-- `eval:about`: profile `parents` (the Couple answers with watch company partner and kids); blocking A10 (Kids the only company: the share of generic top-5 picks that pass the kids rule is at least 0.60) and A11 (Kids with other company: that share is above the same answers without Kids); column "kidsOk share: answers / without kids"; gate line `about A1-A6, A9-A11: OK; ...`; tuning flag `--kids`, 0.05-0.4.
-- Measured curve (share with / without Kids; family: Kids only, parents: Kids and Partner):
+- `eval:about`: profile `parents` (the Couple answers with watch company partner and kids). Blocking A10: with Kids the only company, at least 0.60 of the generic top-5 picks are family films. A11: with Kids and other company, that share is above the same answers without Kids. A12: every pick with the kids line is a family film (generic and explicit picks). A13: with Kids, the mean requested-mood fit (the `mood` component) of the generic picks is at least 0.9 of the same answers' without Kids. Gate line `about A1-A6, A9-A13: OK; ...`. Tuning flag `--kids`, 0.02-0.4.
+- Measured curve (family-film share and mean mood fit, with / without Kids; family: Kids only, parents: Kids and Partner):
 
-  | `aboutKids` | family | parents | A10 |
-  |---|---|---|---|
-  | 0.1 | 0.57 / 0.15 | 0.20 / 0.08 | FAIL |
-  | 0.15 | 0.68 / 0.15 | 0.27 / 0.08 | ok |
-  | 0.2 | 0.70 / 0.15 | 0.33 / 0.08 | ok |
-  | 0.3 | 0.72 / 0.15 | 0.47 / 0.08 | ok |
+  | `aboutKids` | family: family films | family: mood fit | parents: family films | parents: mood fit | A10 |
+  |---|---|---|---|---|---|
+  | 0.02 | 0.58 / 0.13 | 0.811 / 0.847 | 0.23 / 0.00 | 0.888 / 0.905 | FAIL |
+  | 0.03 | 0.60 / 0.13 | 0.806 / 0.847 | 0.25 / 0.00 | 0.885 / 0.905 | ok, no margin |
+  | 0.05 | 0.70 / 0.13 | 0.795 / 0.847 | 0.27 / 0.00 | 0.885 / 0.905 | ok |
+  | 0.1 | 0.88 / 0.13 | 0.772 / 0.847 | 0.42 / 0.00 | 0.874 / 0.905 | ok |
+  | 0.15 | 0.97 / 0.13 | 0.757 / 0.847 | 0.60 / 0.00 | 0.858 / 0.905 | ok |
+  | 0.2 | 1.00 / 0.13 | 0.750 / 0.847 | 0.72 / 0.00 | 0.845 / 0.905 | ok |
 
-  Chosen: 0.15, the smallest measured value that passes, 0.08 above the floor. Above it the family share grows slowly, because the lean only reorders the 30 best-fitting films of each mood (KTD8).
-- Other effects at 0.15: family loved share 0.27 → 0.23 and fade 0.23 / 0.22 / 0.18 (A4 and A6 ok); family median year 2013 → 1988.5 (A7 still ok against 1987). Every other row is unchanged. With empty answers the golden sets stay at 0.642 / 0.560 / 0.433 and `eval:age` is OK.
-- "Cozy" for Kids only, Animation and Fantasy, Gentle keeps the same five films: its well-fitting set holds three films that pass the kids rule, and all three are picked at 0.15 and at 1 alike (2 of 5 without the lean; the old ±0.02 Kids lean already picked all three). Moods whose well-fitting set holds family films move visibly, for example Epic: The Boxtrolls, Zathura: A Space Adventure and Asterix & Obelix: Mission Cleopatra replace The Fellowship of the Ring, Brazil and The French Connection. Bringing family films in from outside the well-fitting set would break KTD8 (the requested mood wins).
+  Chosen: 0.05, the smallest measured value that passes with a margin (0.10 above the floor).
+- A13 floor 0.9: at 0.05 the lean keeps 0.939 of the mood fit for Kids only and 0.978 beside a partner. From 0.15, where nearly every pick is a family film, it keeps less than 0.9 (0.894 at 0.15, 0.885 at 0.2), and a family group taken from all family films regardless of fit keeps 0.864 at 0.15. So 0.9 lets the lean replace picks with family films that fit nearly as well, and fails when the lean starts to trade the mood for family films.
+- Other effects at 0.05: family loved share 0.27 → 0.68 and fade 0.68 / 0.55 / 0.35 (family films are often animation or fantasy); family median year 2013 → 2014.5. Every other row is unchanged. With empty answers the golden sets stay at 0.642 / 0.560 / 0.433 and `eval:age` is OK.
+- "Cozy" for Kids only, Animation and Fantasy, Gentle now gives It's a Wonderful Life, The Princess Bride, Freaky Friday, Mary Poppins and Happy Feet; "epic" gives The Empire Strikes Back, The Wizard of Oz, The Thief of Bagdad, Superman II and Enchanted.

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { ageFloor, eraAffinity, familyLeaning, kidsMoodPrior } from '../age.ts';
-import { buildFilters, kidsOk, passesFilters } from '../filters.ts';
-import { keepTastePick, MOOD_FIT_POOL, TASTE_PICK_MIN_LIKED, wellFitting } from '../mmr.ts';
+import { buildFilters, familyFilm, kidsOk, passesFilters } from '../filters.ts';
+import { keepTastePick, MOOD_FIT_POOL, moodFitSets, TASTE_PICK_MIN_LIKED, wellFitting } from '../mmr.ts';
 import { rank, seedNeighbourhoods } from '../recommend.ts';
 import { closestLiked } from '../reasons.ts';
 import { axisMatch, moodTarget, requestTarget, scoreCandidate, type Scored, scoringContext, TOPIC_SHARE } from '../score.ts';
@@ -171,6 +171,18 @@ describe('taste pick', () => {
     expect(ids(pool)).not.toContain(poor.candidate.id);
     expect(ids(keepTastePick(picks, pool, liked, DEFAULT_WEIGHTS, near))).toEqual(ids(picks));
     expect(ids(wellFitting([withMood(close, 0.9), ...fitting]))).toContain(close.candidate.id);
+  });
+
+  it('adds as many of the best-fitting family films to each well-fitting set when it is given the family test', () => {
+    const fits = Array.from({ length: 4 * MOOD_FIT_POOL }, (_, i) => ({ ...scored(30 + i, 30 + i, 0.5), fitScore: 1 - i / 1000 }));
+    const family = (c: Candidate) => Number(c.id.slice(1)) % 4 === 0;
+    const [narrow, wide, all] = moodFitSets(fits, family) as [Scored[], Scored[], Scored[]];
+    const best = (xs: readonly Scored[], n: number) => ids(xs.slice(0, n));
+    expect(ids(narrow)).toEqual(ids(fits).filter((id) => best(fits, MOOD_FIT_POOL).includes(id) || best(fits.filter((s) => family(s.candidate)), MOOD_FIT_POOL).includes(id)));
+    expect(narrow.length).toBeGreaterThan(MOOD_FIT_POOL);
+    expect(wide.length).toBeGreaterThan(narrow.length);
+    expect(all).toHaveLength(fits.length);
+    expect(moodFitSets(fits)).toEqual([wellFitting(fits), wellFitting(fits, 3 * MOOD_FIT_POOL), fits]);
   });
 });
 
@@ -476,18 +488,20 @@ describe('stated taste', () => {
     for (const s of score({ moodId: 'cozy' }, { stated: stated({ watchWith: ['alone'] }) })) expect(s.components).not.toHaveProperty('company');
   });
 
-  it('adds the kids lean to the score of films that pass the kids rule, on a solo bare mood only', () => {
+  it('adds the kids lean to the score of family films, on a solo bare mood only', () => {
     const plain = score({ moodId: 'cozy' });
     const kids = score({ moodId: 'cozy' }, { stated: stated({ watchWith: ['kids'] }), ratedCount: 40 });
     fixtureCandidates.forEach((c, i) => {
-      const term = kidsOk(c) ? W.aboutKids : 0;
+      const term = familyFilm(c) ? W.aboutKids : 0;
       expect(kids[i]!.components).not.toHaveProperty('company');
       expect(kids[i]!.components.withKids).toBe(term);
       expect(kids[i]!.fitScore).toBe(plain[i]!.fitScore);
     });
     expect(kids.some((s) => s.components.withKids === W.aboutKids) && kids.some((s) => s.components.withKids === 0)).toBe(true);
     const mixed = score({ moodId: 'cozy' }, { stated: stated({ watchWith: ['partner', 'kids'] }) });
-    expect(mixed.every((s, i) => s.components.withKids === (kidsOk(fixtureCandidates[i]!) ? W.aboutKids / 2 : 0))).toBe(true);
+    expect(mixed.every((s, i) => s.components.withKids === (familyFilm(fixtureCandidates[i]!) ? W.aboutKids / 2 : 0))).toBe(true);
+    // A film that only passes the kids rule, or only has a family-leaning genre, gets no lean.
+    expect(fixtureCandidates.some((c) => kidsOk(c) && !familyLeaning(c)) && fixtureCandidates.some((c) => familyLeaning(c) && !kidsOk(c))).toBe(true);
     for (const s of score({ moodId: 'cozy', company: 'kids' }, { stated: stated({ watchWith: ['kids'] }) })) expect(s.components).not.toHaveProperty('withKids');
     for (const s of score({ moodId: 'cozy', namesTopic: true }, { stated: stated({ watchWith: ['kids'] }) })) expect(s.components).not.toHaveProperty('withKids');
   });

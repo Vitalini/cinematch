@@ -154,7 +154,7 @@ export interface Components {
   statedEra?: number;
   /** The watch-company lean; present only on a solo request that names no topic, for a partner or friends answer. */
   company?: number;
-  /** The kids lean: its weight for a film that passes the kids rule, else 0; present only on a solo request that names no topic, for a viewer who watches with kids. */
+  /** The kids lean: its weight for a family film (`familyFilm`), else 0; present only on a solo request that names no topic, for a viewer who watches with kids. */
   withKids?: number;
 }
 

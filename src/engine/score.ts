@@ -2,7 +2,7 @@ import { eraOf, implicitRequest, statedPrior, type StatedPrior } from './about.t
 import { agePrior, eraAffinity, familyLeaning, kidsMoodPrior, type AgePrior } from './age.ts';
 import { MOODS, normalisePoint, targetAxes } from './moods.ts';
 import { clamp01, relativeSimilarity, type Scales, type SimilarityScale } from './scale.ts';
-import { kidsOk } from './filters.ts';
+import { familyFilm } from './filters.ts';
 import type { Axes, Candidate, Components, MoodId, RecommendInput, SeedModifier, WatchWith } from './types.ts';
 import { dot } from './vector.ts';
 import { effectiveWeights, requestFocus, tasteAlpha, type Focus, type Weights } from './weights.ts';
@@ -197,7 +197,7 @@ function statedTerms(c: Candidate, prior: StatedPrior): Pick<Components, 'stated
     terms.statedEra = era && prior.eras.includes(era) ? prior.eraWeight : 0;
   }
   if (prior.watchWith.length) terms.company = prior.companyWeight * companyLean(c, prior.watchWith);
-  if (prior.kidsWeight) terms.withKids = kidsOk(c) ? prior.kidsWeight : 0;
+  if (prior.kidsWeight) terms.withKids = familyFilm(c) ? prior.kidsWeight : 0;
   return terms;
 }
 

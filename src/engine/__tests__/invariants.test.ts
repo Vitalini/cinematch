@@ -2,14 +2,14 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
-import { buildFilters, kidsOk, passesFilters, seriesCapKey, teenOk } from '../filters.ts';
+import { buildFilters, familyFilm, kidsOk, passesFilters, seriesCapKey, teenOk } from '../filters.ts';
 import { ERA_IDS, eraOf, INTENSITIES, WATCH_WITH } from '../about.ts';
 import { minorRule } from '../age.ts';
 import { MOODS } from '../moods.ts';
 import { rank, recommend } from '../recommend.ts';
 import { MOOD_FIT_POOL } from '../mmr.ts';
 import { axisMatch, scoreCandidate, scoringContext } from '../score.ts';
-import type { Candidate, RecommendInput, RecommendResult, SeedModifier, StatedTaste } from '../types.ts';
+import type { Candidate, CandidateSource, RecommendInput, RecommendResult, SeedModifier, StatedTaste } from '../types.ts';
 import { catalogScale } from '../scale.ts';
 import { normalize } from '../vector.ts';
 import { DEFAULT_WEIGHTS, effectiveWeights, tasteAlpha } from '../weights.ts';
@@ -80,6 +80,19 @@ function fitFloor(i: RecommendInput, weights = DEFAULT_WEIGHTS): number {
   const filters = buildFilters(i, null);
   const fits = fixtureCandidates.filter((c) => passesFilters(c, filters)).map((c) => scoreCandidate(c, ctx).fitScore).sort((a, b) => b - a);
   return fits[Math.min(MOOD_FIT_POOL, fits.length) - 1] ?? -Infinity;
+}
+
+/**
+ * Whether a film fits a bare mood well: within the `MOOD_FIT_POOL` best fit scores among the
+ * eligible films or, with the kids lean, among the eligible family films.
+ */
+function fitsWell(i: RecommendInput, weights: typeof DEFAULT_WEIGHTS): (c: Candidate) => boolean {
+  const ctx = scoringContext(i, weights);
+  const filters = buildFilters(i, null);
+  const eligible = fixtureCandidates.filter((c) => passesFilters(c, filters));
+  const floor = (films: readonly Candidate[]) => films.map((c) => scoreCandidate(c, ctx).fitScore).sort((a, b) => b - a)[Math.min(MOOD_FIT_POOL, films.length) - 1] ?? -Infinity;
+  const [mood, family] = [floor(eligible), ctx.stated?.kidsWeight ? floor(eligible.filter(familyFilm)) : Infinity];
+  return (c) => scoreCandidate(c, ctx).fitScore >= mood || (familyFilm(c) && scoreCandidate(c, ctx).fitScore >= family);
 }
 
 const seedOf = (i: RecommendInput) => (i.request.seed ? (byId.get(i.request.seed.filmId) ?? null) : null);
@@ -214,16 +227,15 @@ describe('engine invariants (fixture catalog)', () => {
     fc.assert(
       fc.property(arbMoodInput, (i) => {
         const k = i.request.k ?? 5;
-        const fitScore = (id: string) => scoreCandidate(byId.get(id)!, scoringContext(i, W)).fitScore;
-        const floor = fitFloor(i, W);
-        const picks = rank(fixtureCandidates, i, W, refsOf(i)).items.map((it) => it.filmId);
+        const fits = fitsWell(i, W);
+        const picks = rank(fixtureCandidates, i, W, refsOf(i)).items.map((it) => byId.get(it.filmId)!);
         // 9. A pick the taste guarantee adds (absent without liked films) always fits well.
         const plain = new Set(rank(fixtureCandidates, i, W, { liked: [] }).items.map((it) => it.filmId));
-        for (const id of picks) if (!plain.has(id)) expect(fitScore(id)).toBeGreaterThanOrEqual(floor);
+        for (const c of picks) if (!plain.has(c.id)) expect(fits(c)).toBe(true);
         // 10. When the well-fitting films alone fill the list, every pick is one of them.
-        const fitting = fixtureCandidates.filter((c) => fitScore(c.id) >= floor);
+        const fitting = fixtureCandidates.filter(fits);
         const scales = { taste: i.profile.taste ? catalogScale(fixtureCandidates, i.profile.taste) : undefined };
-        if (rank(fitting, i, W, { ...refsOf(i), scales }).items.length >= k) for (const id of picks) expect(fitScore(id)).toBeGreaterThanOrEqual(floor);
+        if (rank(fitting, i, W, { ...refsOf(i), scales }).items.length >= k) for (const c of picks) expect(fits(c)).toBe(true);
       }),
       RUNS,
     );
@@ -391,6 +403,17 @@ describe('engine scenarios', () => {
       for (const it of r.items) expect(kidsOk(byId.get(it.filmId)!)).toBe(true);
     }
     expect((await recommend(input({ moodId: 'cozy' }, { viewer }), { source: fixtureSource() })).items.length).toBeGreaterThan(0);
+  });
+
+  it("adds the candidates of a child's own profile only when the kids lean applies", async () => {
+    const asked: boolean[] = [];
+    const counting: CandidateSource = { ...source, candidates: (q) => (asked.push(q.filters.kids), source.candidates(q)) };
+    const kids = { stated: { watchWith: ['kids'], lovedGenres: [], neverGenres: [], eras: [], intensity: null } satisfies StatedTaste };
+    await recommend(input({ moodId: 'cozy' }, kids), { source: counting });
+    expect(asked).toEqual([false, true]);
+    asked.length = 0;
+    for (const i of [input({ moodId: 'cozy' }), input({ moodId: 'cozy', namesTopic: true }, kids), input({ moodId: 'cozy', company: 'couple' }, kids)]) await recommend(i, { source: counting });
+    expect(asked).toEqual([false, false, false]);
   });
 
   it('keeps the picks of an older viewer inside the set of films that fit a bare mood well', () => {

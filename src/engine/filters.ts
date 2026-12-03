@@ -1,5 +1,5 @@
 import { activeNeverGenres, ceilingOf, implicitRequest, neverOk, withinCeiling } from './about.ts';
-import { minorRule } from './age.ts';
+import { familyLeaning, minorRule } from './age.ts';
 import type { Axes, Candidate, Filters, RecommendInput, SeedModifier } from './types.ts';
 
 /** The highest `min_age` allowed for company "kids" (PG). */
@@ -78,6 +78,13 @@ export function buildFilters(input: RecommendInput, seed?: Candidate | null): Fi
 export function kidsOk(c: Pick<Candidate, 'minAge' | 'mood'>): boolean {
   return c.minAge != null ? c.minAge <= KIDS_MAX_AGE : c.mood?.familyOk === true;
 }
+
+/**
+ * A family film: what a child's own profile gets and prefers, a film that passes the kids rule
+ * and has a family-leaning genre (`familyLeaning`, the signal of `kidsFamily`). The kids lean
+ * of the watch company targets these films.
+ */
+export const familyFilm = (c: Pick<Candidate, 'minAge' | 'mood' | 'genres'>) => kidsOk(c) && familyLeaning(c);
 
 /**
  * Teen rule at age floor `age`: a rated film from its minimum age (PG-13 from 13, R at 17, NC-17

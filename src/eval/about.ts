@@ -4,7 +4,7 @@
  *
  *   npm run eval:about                                        # the configured database
  *   npm run eval:about -- --dir data/pglite-full
- *   npm run eval:about -- --genre 0.15 --era 0.1 --company 0.05 --kids 0.2   # a tuning run inside the allowed range
+ *   npm run eval:about -- --genre 0.15 --era 0.1 --company 0.05 --kids 0.1   # a tuning run inside the allowed range
  *
  * A1 (blocking) never: no top-5 pick has an active never genre, unless it has a genre the query names.
  * A2 (blocking) explicit untouched: an explicit query's top 5 with the full answers equals the top 5
@@ -17,10 +17,13 @@
  * A7 (reported) eras: the median release year moves toward the liked eras.
  * A8 (reported) company: the watch company moves the picks its way.
  * A9 (blocking) child: every pick of a viewer under 13 passes the kids rule.
- * A10 (blocking) kids only: with Kids as the only company, at least 0.6 of the generic picks pass
- *   the kids rule.
- * A11 (blocking) kids and others: with Kids and other company, the share of generic picks that pass
- *   the kids rule is higher than for the same answers without Kids.
+ * A10 (blocking) kids only: with Kids as the only company, at least 0.6 of the generic picks are
+ *   family films (`familyFilm`: a family-leaning genre and the kids rule).
+ * A11 (blocking) kids and others: with Kids and other company, the share of family films among the
+ *   generic picks is higher than for the same answers without Kids.
+ * A12 (blocking) kids line: every pick that says "You said you watch with kids" is a family film.
+ * A13 (blocking) mood kept: with Kids, the mean requested-mood fit of the generic picks is at least
+ *   0.9 of the same answers' without Kids.
  * Explicit queries need the local language model; without it they are skipped and counted.
  */
 import { readFileSync } from 'node:fs';
@@ -30,9 +33,9 @@ import { isMain, runCli } from '../cli.ts';
 import { getEmbedder, type Embedder } from '../data/embed/model.ts';
 import { openDb } from '../db/client.ts';
 import { activeNeverGenres, ceilingOf, withinCeiling } from '../engine/about.ts';
-import { kidsOk } from '../engine/filters.ts';
+import { familyFilm, kidsOk } from '../engine/filters.ts';
 import { recommend } from '../engine/recommend.ts';
-import type { Candidate, RecommendProfile, RecommendRequest, StatedTaste } from '../engine/types.ts';
+import type { Candidate, RecommendItem, RecommendProfile, RecommendRequest, StatedTaste } from '../engine/types.ts';
 import { DEFAULT_WEIGHTS, type Weights } from '../engine/weights.ts';
 import { fromRoot } from '../paths.ts';
 import { parseText, titleResolver } from '../server/parse-text.ts';
@@ -43,9 +46,15 @@ import { loadEvalCatalog, REPORTS_DIR, writeReport, type EvalCatalog } from './r
 
 const K = 5;
 /** The range each stated-prior weight may be tuned in. */
-export const TUNING = { aboutGenre: [0.05, 0.2], aboutEra: [0.05, 0.2], aboutCompany: [0.02, 0.08], aboutKids: [0.05, 0.4] } as const;
-/** A10: the least share of generic picks that pass the kids rule when Kids is the only company. */
+export const TUNING = { aboutGenre: [0.05, 0.2], aboutEra: [0.05, 0.2], aboutCompany: [0.02, 0.08], aboutKids: [0.02, 0.4] } as const;
+/** A10: the least share of family films among the generic picks when Kids is the only company. */
 export const KIDS_ONLY_FLOOR = 0.6;
+/**
+ * A13: the least mean requested-mood fit of the generic picks with Kids, as a share of the same
+ * answers' without Kids. Measured at aboutKids 0.05 the lean costs 6% of the fit for Kids only and
+ * 2% beside a partner; from 0.15, where nearly every pick is a family film, it costs over 10%.
+ */
+export const MOOD_FIT_SHARE = 0.9;
 
 export type ProfileId = 'empty' | 'couple' | 'family' | 'noir' | 'friends' | 'parents' | 'child';
 export interface AboutProfile {
@@ -104,6 +113,7 @@ const companyValue = (metric: CompanyMetric, picks: readonly Candidate[]) =>
   metric === 'kidsOk share' ? share(picks, kidsOk) : mean(picks.flatMap((c) => (c.mood ? [metric === 'mean tone' ? c.mood.axes.tone : c.mood.axes.pace] : [])));
 
 type Count = { checked: number; passed: number };
+type Pair = { answers: number | null; withoutKids: number | null };
 export interface AboutRow {
   profile: ProfileId;
   never: Count | null;
@@ -114,8 +124,12 @@ export interface AboutRow {
   fade: { r0: number | null; r10: number | null; r40: number | null } | null;
   medianYear: { answers: number | null; empty: number | null };
   company: { metric: string; answers: number | null; without: number | null } | null;
-  /** The share of generic picks that pass the kids rule, with the answers and with Kids taken out. */
-  kids: { answers: number | null; withoutKids: number | null } | null;
+  /**
+   * With the answers and with Kids taken out: the share of family films among the generic picks
+   * and their mean requested-mood fit; and the picks that say "You said you watch with kids" with
+   * those of them that are family films.
+   */
+  kids: { family: Pair; moodFit: Pair; line: Count } | null;
   child: Count | null;
   a1: boolean | null;
   a2: boolean | null;
@@ -128,6 +142,8 @@ export interface AboutRow {
   a9: boolean | null;
   a10: boolean | null;
   a11: boolean | null;
+  a12: boolean | null;
+  a13: boolean | null;
 }
 
 export interface AboutReport {
@@ -140,7 +156,7 @@ export interface AboutReport {
 
 type Prepared = { query: AgeQuery; request: RecommendRequest };
 
-/** Runs every query for every profile and answer variant and computes A1-A11 per profile. */
+/** Runs every query for every profile and answer variant and computes A1-A13 per profile. */
 export async function runAboutEval(
   catalog: EvalCatalog,
   queries: readonly AgeQuery[],
@@ -163,8 +179,9 @@ export async function runAboutEval(
     ...(stated && { stated }),
     ...(p.birthYear && { viewer: { birthYear: p.birthYear, refYear: REF_YEAR } }),
   });
-  const top = async (p: Prepared, profile: RecommendProfile) =>
-    (await recommend({ request: p.request, profile, catalogVersion: catalog.catalogVersion }, { source: catalog.source, weights })).items.map((i) => catalog.byId.get(i.filmId)!);
+  const ranked = async (p: Prepared, profile: RecommendProfile) => (await recommend({ request: p.request, profile, catalogVersion: catalog.catalogVersion }, { source: catalog.source, weights })).items;
+  const film = (i: RecommendItem) => catalog.byId.get(i.filmId)!;
+  const top = async (p: Prepared, profile: RecommendProfile) => (await ranked(p, profile)).map(film);
   const all = (ps: readonly Prepared[], profile: RecommendProfile) => Promise.all(ps.map((p) => top(p, profile)));
   const ids = (picks: readonly Candidate[]) => picks.map((c) => c.id);
   const medianYear = (rankings: readonly Candidate[][]) => medianOfMedians(rankings.map((picks) => picks.map((c) => c.year)));
@@ -186,7 +203,7 @@ export async function runAboutEval(
       company: null,
       kids: null,
       child: null,
-      a1: null, a2: null, a3: null, a4: null, a5: null, a6: null, a7: null, a8: null, a9: null, a10: null, a11: null,
+      a1: null, a2: null, a3: null, a4: null, a5: null, a6: null, a7: null, a8: null, a9: null, a10: null, a11: null, a12: null, a13: null,
     };
     rows.push(row);
     const stated = p.stated;
@@ -221,10 +238,20 @@ export async function runAboutEval(
 
     if (stated.watchWith.includes('kids')) {
       const others = stated.watchWith.filter((w) => w !== 'kids');
-      const withoutKids = await all(generic, profileOf(p, { ...stated, watchWith: others }));
-      row.kids = { answers: share(answers.generic.flat(), kidsOk), withoutKids: share(withoutKids.flat(), kidsOk) };
-      if (others.length === 0) row.a10 = holds(row.kids.answers, KIDS_ONLY_FLOOR, (a, floor) => a >= floor);
-      else row.a11 = holds(row.kids.answers, row.kids.withoutKids, (a, w) => a > w);
+      const items = (ps: readonly Prepared[], s: StatedTaste) => Promise.all(ps.map((q) => ranked(q, profileOf(p, s)))).then((r) => r.flat());
+      const [withKids, withoutKids, explicitKids] = await Promise.all([items(generic, stated), items(generic, { ...stated, watchWith: others }), items(explicit, stated)]);
+      const pair = (measure: (picks: RecommendItem[]) => number | null): Pair => ({ answers: measure(withKids), withoutKids: measure(withoutKids) });
+      const lined = [...withKids, ...explicitKids].filter((i) => i.reasons.some((f) => f.kind === 'with_kids'));
+      const kids = {
+        family: pair((picks) => share(picks.map(film), familyFilm)),
+        moodFit: pair((picks) => mean(picks.map((i) => i.components.mood))),
+        line: { checked: lined.length, passed: lined.filter((i) => familyFilm(film(i))).length },
+      };
+      row.kids = kids;
+      if (others.length === 0) row.a10 = holds(kids.family.answers, KIDS_ONLY_FLOOR, (a, floor) => a >= floor);
+      else row.a11 = holds(kids.family.answers, kids.family.withoutKids, (a, w) => a > w);
+      row.a12 = kids.line.passed === kids.line.checked;
+      row.a13 = holds(kids.moodFit.answers, kids.moodFit.withoutKids, (a, w) => a >= MOOD_FIT_SHARE * w);
     }
 
     if (p.birthYear) {
@@ -278,9 +305,11 @@ const COLUMNS: ReadonlyArray<[string, (r: AboutRow) => string]> = [
   ['fade: 0 / 10 / 40', (r) => (r.fade ? `${num(r.fade.r0)} / ${num(r.fade.r10)} / ${num(r.fade.r40)}` : '-')],
   ['median year: answers / empty', (r) => `${year(r.medianYear.answers)} / ${year(r.medianYear.empty)}`],
   ['company: answers / without', (r) => (r.company ? `${r.company.metric} ${num(r.company.answers)} / ${num(r.company.without)}` : '-')],
-  ['kidsOk share: answers / without kids', (r) => (r.kids ? `${num(r.kids.answers)} / ${num(r.kids.withoutKids)}` : '-')],
+  ['family share: answers / without kids', (r) => (r.kids ? `${num(r.kids.family.answers)} / ${num(r.kids.family.withoutKids)}` : '-')],
+  ['mood fit: answers / without kids', (r) => (r.kids ? `${num(r.kids.moodFit.answers, 3)} / ${num(r.kids.moodFit.withoutKids, 3)}` : '-')],
+  ['kids line family', (r) => count(r.kids?.line ?? null)],
   ['child', (r) => count(r.child)],
-  ...(['a1', 'a2', 'a3', 'a4', 'a5', 'a6', 'a7', 'a8', 'a9', 'a10', 'a11'] as const).map((p): [string, (r: AboutRow) => string] => [p.toUpperCase(), (r) => verdict(r[p])]),
+  ...(['a1', 'a2', 'a3', 'a4', 'a5', 'a6', 'a7', 'a8', 'a9', 'a10', 'a11', 'a12', 'a13'] as const).map((p): [string, (r: AboutRow) => string] => [p.toUpperCase(), (r) => verdict(r[p])]),
 ];
 
 /** One line per profile: each measurement, then the verdicts. */
@@ -293,14 +322,14 @@ export function formatAboutTable(report: AboutReport): string {
   return [`aboutGenre ${w.aboutGenre}, aboutEra ${w.aboutEra}, aboutCompany ${w.aboutCompany}, aboutKids ${w.aboutKids}, aboutHalfRatings ${w.aboutHalfRatings}`, ...lines, ...diffs].join('\n');
 }
 
-const BLOCKING = ['a1', 'a2', 'a3', 'a4', 'a5', 'a6', 'a9', 'a10', 'a11'] as const;
+const BLOCKING = ['a1', 'a2', 'a3', 'a4', 'a5', 'a6', 'a9', 'a10', 'a11', 'a12', 'a13'] as const;
 
-/** The gate verdict: throws when A1-A6 or A9-A11 fails; A7 and A8 are reported. */
+/** The gate verdict: throws when A1-A6 or A9-A13 fails; A7 and A8 are reported. */
 export function checkAboutProperties(report: AboutReport): string {
   const failed = report.rows.flatMap((r) => BLOCKING.filter((p) => r[p] === false).map((p) => `${p.toUpperCase()} ${r.profile}`));
   if (failed.length) throw new Error(`about properties fail: ${failed.join(', ')}`);
   const reported = (p: 'a7' | 'a8') => `${p.toUpperCase()} ${report.rows.flatMap((r) => (r[p] == null ? [] : [`${r.profile} ${verdict(r[p])}`])).join(', ')}`;
-  return `about A1-A6, A9-A11: OK; A7, A8 (report only): ${reported('a7')}; ${reported('a8')}`;
+  return `about A1-A6, A9-A13: OK; A7, A8 (report only): ${reported('a7')}; ${reported('a8')}`;
 }
 
 async function main(): Promise<void> {
