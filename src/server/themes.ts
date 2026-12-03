@@ -3,7 +3,7 @@ import type { Db } from '../db/client.ts';
 import type { Suitability } from '../engine/age.ts';
 import type { EraId } from '../engine/types.ts';
 import type { AboutYou } from './about-answers.ts';
-import { neverSql, suitabilitySql, textArray } from './candidates.ts';
+import { suitabilitySql, textArray, withoutNeverSql } from './candidates.ts';
 import { filmEffective, moodEffective, seriesEffective } from './overrides.ts';
 import { LOVED_MIN_RATING, RATED_KINDS } from './rating.ts';
 import { DECADES, GENRE_THEME_IDS, type DecadeId, type ThemeId } from './theme-ids.ts';
@@ -90,12 +90,12 @@ export function orderThemes<T extends { id: ThemeId }>(themes: readonly T[], abo
  * The ids of a film theme's pack: visible, embedded films that pass the rule and have none of the
  * never genres, by sitelinks, then popularity, then id.
  */
-export async function themePack(db: Db, id: ThemeId, rule: Suitability, never: readonly string[] = []): Promise<string[]> {
+export async function themePack(db: Db, id: ThemeId, rule: Suitability, never?: readonly string[]): Promise<string[]> {
   const theme = filmTheme.get(id);
   if (!theme) return [];
   const res = await db.execute<{ id: string }>(sql`
     select f.id from ${filmEffective} f join film_embedding e on e.film_id = f.id left join ${moodEffective} m on m.film_id = f.id
-    where not f.hidden and ${theme.rule} and ${suitabilitySql(rule)} and ${neverSql({ neverGenres: never.length ? new Set(never) : null, namedGenres: null })}
+    where not f.hidden and ${theme.rule} and ${suitabilitySql(rule)} and ${withoutNeverSql(never)}
     order by f.sitelinks desc, f.pop_pct desc nulls last, substring(f.id from 2)::bigint
     limit ${PACK_SIZE}`);
   return res.rows.map((r) => r.id);

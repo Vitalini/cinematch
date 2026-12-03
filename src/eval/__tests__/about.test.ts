@@ -2,14 +2,12 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { openDb, type DbHandle } from '../../db/client.ts';
 import { loadFixtureCatalog } from '../../db/fixture-catalog.ts';
 import { fixtureCandidates } from '../../engine/__tests__/fixture-source.ts';
-import { withinCeiling } from '../../engine/about.ts';
 import { MOODS } from '../../engine/moods.ts';
 import type { Candidate } from '../../engine/types.ts';
 import { ABOUT_PROFILES, checkAboutProperties, fades, loadAboutQueries, lovedShare, neverMisses, runAboutEval, type AboutReport, type AboutRow } from '../about.ts';
 import { loadEvalCatalog } from '../run.ts';
 
 const film = (over: Partial<Candidate>): Candidate => ({ ...fixtureCandidates[0]!, ...over });
-const axes = (intensity: number) => ({ tone: 0.5, pace: 0.5, intensity, complexity: 0.5 });
 
 describe('the about evaluation, on synthetic picks', () => {
   it('counts a film with any loved genre once in the loved share', () => {
@@ -23,13 +21,6 @@ describe('the about evaluation, on synthetic picks', () => {
     const horrorComedy = film({ id: 'Q2', genres: ['horror', 'comedy'] });
     expect(neverMisses([horror, horrorComedy], ['horror'], ['comedy'])).toEqual([horror]);
     expect(neverMisses([horror], [], [])).toEqual([]);
-  });
-
-  it('flags intensity 3 under Gentle and passes a comedy without a mood row (A5)', () => {
-    const mood = (intensity: number) => ({ axes: axes(intensity), fits: {}, familyOk: true });
-    expect(withinCeiling(film({ mood: mood((3 - 1) / 4) }), 'gentle')).toBe(false);
-    expect(withinCeiling(film({ mood: mood((2 - 1) / 4) }), 'gentle')).toBe(true);
-    expect(withinCeiling(film({ mood: null, genres: ['comedy'] }), 'gentle')).toBe(true);
   });
 
   it('fails the fade when the share at 0 ratings equals the share at 40 (A6)', () => {

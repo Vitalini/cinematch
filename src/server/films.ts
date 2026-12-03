@@ -4,7 +4,7 @@ import type { Db } from '../db/client.ts';
 import { ERA_IDS, ERA_YEARS } from '../engine/about.ts';
 import { NO_RULE, type Suitability } from '../engine/age.ts';
 import type { AboutYou } from './about-answers.ts';
-import { neverSql, suitabilitySql, textArray } from './candidates.ts';
+import { suitabilitySql, textArray, withoutNeverSql } from './candidates.ts';
 import { filmEffective, moodEffective } from './overrides.ts';
 
 /** What a card shows about a film. Display data only: none of it feeds the ranking. */
@@ -78,9 +78,6 @@ export async function filmViews(db: Db, ids: readonly string[]): Promise<FilmVie
   return ids.flatMap((id) => byId.get(id) ?? []);
 }
 
-/** `true` when a film has none of the never genres. */
-const withoutNever = (never: readonly string[]): SQL => neverSql({ neverGenres: never.length ? new Set(never) : null, namedGenres: null });
-
 /** The era id of the effective film `f` from its year, as SQL; null for an unknown year. */
 const eraSql = sql`(case ${sql.join(
   ERA_IDS.map((id) => (ERA_YEARS[id].to != null ? sql`when f.year <= ${ERA_YEARS[id].to} then ${id}` : sql`when f.year is not null then ${id}`)),
@@ -143,7 +140,7 @@ async function popularFilms(db: Db, where: SQL, n: number): Promise<string[]> {
  * never genre and films that fail the viewer's age rule are left out.
  */
 export async function onboardingFilms(db: Db, rule: Suitability = NO_RULE, about: AboutYou | null = null, n = 30): Promise<FilmView[]> {
-  const where = sql`not f.hidden and ${suitabilitySql(rule)} and ${withoutNever(about?.neverGenres ?? [])}`;
+  const where = sql`not f.hidden and ${suitabilitySql(rule)} and ${withoutNeverSql(about?.neverGenres)}`;
   const stated = about ? await statedFilms(db, about, where, n) : [];
   const chosen = new Set(stated);
   // Enough of the popular list that it still fills the grid once the stated films are taken out.

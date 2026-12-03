@@ -104,6 +104,9 @@ export function neverSql(f: Pick<Filters, 'neverGenres' | 'namedGenres'>): SQL {
   return sql`(not (f.genre_buckets && ${textArray(f.neverGenres)})${named})`;
 }
 
+/** `true` when a film has none of the given never genres, with no genre named to lift them. */
+export const withoutNeverSql = (never: readonly string[] = []): SQL => neverSql({ neverGenres: never.length ? new Set(never) : null, namedGenres: null });
+
 /** The intensity ceiling as SQL over `f` and its effective mood row `m` (it mirrors `withinCeiling`). */
 function ceilingSql(ceiling: Ceiling): SQL {
   const byGenre =
