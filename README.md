@@ -414,7 +414,13 @@ scheduled jobs, live log streaming, edits to cast and descriptions, and mood axe
     <td align="center">TV series with seasons and watch time</td>
   </tr>
   <tr>
-    <td colspan="3" align="center"><img src=".github/assets/taste-phone.webp" width="390" alt="Taste on a phone with film ratings and theme packs"></td>
+    <td colspan="3" align="center"><img src=".github/assets/about-phone.webp" width="390" alt="The About you screen on a phone"></td>
+  </tr>
+  <tr>
+    <td colspan="3" align="center">Optional answers shape your starting point</td>
+  </tr>
+  <tr>
+    <td colspan="3" align="center"><img src=".github/assets/taste-phone.webp" width="390" alt="Taste on a phone with the starting-point summary and first films"></td>
   </tr>
   <tr>
     <td colspan="3" align="center">Rate films and explore theme packs</td>
