@@ -1,3 +1,4 @@
+import { cacheDir } from '../src/data/cache-root.ts';
 import { isMain, runCli } from '../src/cli.ts';
 import { createWikipediaClient, TITLES_PER_REQUEST } from '../src/data/wikipedia/client.ts';
 import { cleanLead } from '../src/data/wikipedia/text.ts';
@@ -22,7 +23,7 @@ export function sharedRun(text: string, source: string, n = 8): string | null {
 if (isMain(import.meta.url)) {
   runCli(async () => {
     const films = readFixture();
-    const client = createWikipediaClient({ cacheDir: 'data/cache/wikipedia' });
+    const client = createWikipediaClient({ cacheDir: cacheDir('wikipedia') });
     let checked = 0;
     let copied = 0;
     for (let i = 0; i < films.length; i += TITLES_PER_REQUEST) {

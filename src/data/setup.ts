@@ -7,9 +7,10 @@ import { derive } from './derive.ts';
 import { embedFilms } from './embed/embed.ts';
 import { fetchModel, getEmbedder } from './embed/model.ts';
 import { fmt, readStep, writeStep } from './setup-state.ts';
+import { cacheDir } from './cache-root.ts';
 import { createWikidataClient } from './wikidata/client.ts';
 import { addFilms, listHash, readList, STEP as EXTRA_STEP, WIKIDATA_CACHE } from './wikidata/extra.ts';
-import { ingest } from './wikidata/ingest.ts';
+import { checkedClosure, ingest } from './wikidata/ingest.ts';
 import { ingestSeries, SERIES_STEP } from './wikidata/series.ts';
 import { createWikipediaClient } from './wikipedia/client.ts';
 import { fetchPlots, plotClient, plotTitles, PLOT_CACHE_DIR, STEP as PLOT_STEP } from './wikipedia/plot.ts';
@@ -55,7 +56,8 @@ export const STEPS: Step[] = [
     name: 'ingest',
     data: true,
     async run({ db, target, log, prune }) {
-      const client = createWikidataClient({ cacheDir: 'data/cache/wikidata' });
+      const client = createWikidataClient({ cacheDir: WIKIDATA_CACHE });
+      await checkedClosure(client);
       const r = await ingest(db, client, { target, log, prune });
       return `${r.films} films (pool ${r.pool}), ${client.stats.requests} requests, ${client.stats.cacheHits} cached`;
     },
@@ -71,6 +73,7 @@ export const STEPS: Step[] = [
         return 'no list file: nothing to add';
       }
       const client = createWikidataClient({ cacheDir: WIKIDATA_CACHE });
+      await checkedClosure(client);
       const r = await addFilms(db, listed.films.map((f) => f.id), { pipeline: 'facts', wikidata: client, log });
       return `${r.added} films added, ${r.present} already stored, ${r.noArticle.length} without an English article, ${client.stats.requests} requests, ${client.stats.cacheHits} cached`;
     },
@@ -90,7 +93,7 @@ export const STEPS: Step[] = [
     data: true,
     async run({ db, log }) {
       // The plot step's folder by name, so the text step cannot silently miss the plots it fetched.
-      const client = createWikipediaClient({ cacheDir: 'data/cache/wikipedia', plotCacheDir: PLOT_CACHE_DIR });
+      const client = createWikipediaClient({ cacheDir: cacheDir('wikipedia'), plotCacheDir: PLOT_CACHE_DIR });
       const r = await buildText(db, client, { log });
       return `${r.films} films, ${r.full} full (${((100 * r.full) / Math.max(r.films, 1)).toFixed(1)}%), ${client.stats.requests} requests, ${client.stats.cacheHits} cached`;
     },
@@ -139,7 +142,7 @@ export const STEPS: Step[] = [
     name: SERIES_STEP,
     data: true,
     async run({ db, target, log }) {
-      const client = createWikidataClient({ cacheDir: 'data/cache/wikidata' });
+      const client = createWikidataClient({ cacheDir: WIKIDATA_CACHE });
       const r = await ingestSeries(db, client, { target, log });
       const c = r.counts;
       const pct = (k: string) => `${((100 * Number(c[k])) / Math.max(r.series, 1)).toFixed(1)}%`;

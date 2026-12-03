@@ -176,6 +176,16 @@ async function checkReviewers(client: WikidataClient): Promise<void> {
 
 const FILM_ROOTS: Array<[GenreBucket, readonly string[]]> = GENRE_BUCKETS.map((b) => [b, GENRE_ROOTS[b]]);
 
+/** A film genre closure from Wikidata has about 440 genres; far fewer means the cache holds recorded test answers. */
+export const MIN_CLOSURE_GENRES = 200;
+
+/** The film genre closure, refused when it is too small to be real; the build steps call it before they start. */
+export async function checkedClosure(client: WikidataClient): Promise<Map<string, Set<GenreBucket>>> {
+  const closure = await genreClosure(client);
+  if (closure.size < MIN_CLOSURE_GENRES) throw new Error(`the genre closure has ${closure.size} genres, fewer than ${MIN_CLOSURE_GENRES}: the Wikidata cache holds recorded test answers; use a clean cache`);
+  return closure;
+}
+
 /** Maps every genre item at or below a root to the buckets it reaches. */
 export async function genreClosure(
   client: WikidataClient,

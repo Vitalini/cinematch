@@ -19,6 +19,7 @@ import { parseArgs } from 'node:util';
 import { inArray } from 'drizzle-orm';
 import { z } from 'zod';
 import { isMain, runCli } from '../../cli.ts';
+import { cacheDir } from '../cache-root.ts';
 import { openDb, type Db } from '../../db/client.ts';
 import { film } from '../../db/schema.ts';
 import { fromRoot } from '../../paths.ts';
@@ -31,14 +32,14 @@ import { createWikipediaClient, type WikipediaClient } from '../wikipedia/client
 import { fetchPlots, PLOT_CACHE_DIR } from '../wikipedia/plot.ts';
 import { buildText } from '../wikipedia/text.ts';
 import { createWikidataClient, type Row, type WikidataClient } from './client.ts';
-import { detailRows, FIRST_YEAR, genreClosure, MAX_RUNTIME, MIN_RUNTIME, upsertFilms, yearWindows } from './ingest.ts';
+import { checkedClosure, detailRows, FIRST_YEAR, genreClosure, MAX_RUNTIME, MIN_RUNTIME, upsertFilms, yearWindows } from './ingest.ts';
 import { byQid, coreQuery, entryQuery, listQuery, parsePool, WD } from './queries.ts';
 import { addGenres, addPeople } from './series.ts';
 
 export const LIST_FILE = fromRoot('catalog', 'animated-films.json');
 export const STEP = 'extra';
 export const CHUNK = 50;
-export const WIKIDATA_CACHE = 'data/cache/wikidata';
+export const WIKIDATA_CACHE = cacheDir('wikidata');
 
 /** The rule of the id list (the plan's KTD1); films typed `film` come through the pool query. */
 export const LIST_RULE = {
@@ -230,7 +231,8 @@ async function add(values: { dir?: string; ids?: string; chunk?: string }): Prom
   const { db, close } = await openDb(values.dir ? `pglite:${values.dir}` : undefined);
   try {
     const wikidata = createWikidataClient({ cacheDir: WIKIDATA_CACHE });
-    const wikipedia = createWikipediaClient({ cacheDir: 'data/cache/wikipedia', plotCacheDir: PLOT_CACHE_DIR });
+    await checkedClosure(wikidata);
+    const wikipedia = createWikipediaClient({ cacheDir: cacheDir('wikipedia'), plotCacheDir: PLOT_CACHE_DIR });
     const r = await addFilms(db, ids, { pipeline: 'full', wikidata, wikipedia, embedder: await getEmbedder(), chunk, log: (l) => console.log(l) });
     console.log(
       `catalog:add: ${r.added} films added, ${r.present} already stored, ${r.noArticle.length} without an English article, ${r.noEnglishLabel.length} without an English label; ` +
