@@ -8,6 +8,7 @@ import { embedFilms } from './embed/embed.ts';
 import { fetchModel, getEmbedder } from './embed/model.ts';
 import { fmt, readStep, writeStep } from './setup-state.ts';
 import { createWikidataClient } from './wikidata/client.ts';
+import { addFilms, listHash, readList, STEP as EXTRA_STEP, WIKIDATA_CACHE } from './wikidata/extra.ts';
 import { ingest } from './wikidata/ingest.ts';
 import { ingestSeries, SERIES_STEP } from './wikidata/series.ts';
 import { createWikipediaClient } from './wikipedia/client.ts';
@@ -57,6 +58,21 @@ export const STEPS: Step[] = [
       const client = createWikidataClient({ cacheDir: 'data/cache/wikidata' });
       const r = await ingest(db, client, { target, log, prune });
       return `${r.films} films (pool ${r.pool}), ${client.stats.requests} requests, ${client.stats.cacheHits} cached`;
+    },
+  },
+  {
+    // The committed id list of animated and anime films, facts only; the later steps do the rest.
+    name: EXTRA_STEP,
+    data: true,
+    async run({ db, log }) {
+      const listed = readList();
+      if (!listed) {
+        await writeStep(db, EXTRA_STEP, 'done', { counts: { list: 'none' } });
+        return 'no list file: nothing to add';
+      }
+      const client = createWikidataClient({ cacheDir: WIKIDATA_CACHE });
+      const r = await addFilms(db, listed.films.map((f) => f.id), { pipeline: 'facts', wikidata: client, log });
+      return `${r.added} films added, ${r.present} already stored, ${r.noArticle.length} without an English article, ${client.stats.requests} requests, ${client.stats.cacheHits} cached`;
     },
   },
   {
@@ -156,14 +172,15 @@ function currentTagFile(): string {
 }
 
 /**
- * A finished step is skipped unless the ingest target changed or an earlier data step
- * finished after it (its input is newer than its output).
+ * A finished step is skipped unless the ingest target, the tag file or the id list changed, or an
+ * earlier data step finished after it (its input is newer than its output).
  */
-export function isFresh(step: Step, row: StepRow, earlier: StepRow[], target: number, tagFile: string = currentTagFile()): boolean {
+export function isFresh(step: Step, row: StepRow, earlier: StepRow[], target: number, tagFile: string = currentTagFile(), list: string = listHash()): boolean {
   if (row?.status !== 'done') return false;
   const counts = row.counts as Record<string, unknown> | null;
   if ((step.name === 'ingest' || step.name === SERIES_STEP) && counts?.target !== target) return false;
   if (step.name === TAGS_STEP && counts?.file !== tagFile) return false;
+  if (step.name === EXTRA_STEP && counts?.list !== list) return false;
   if (!step.data) return true;
   return earlier.every((e) => e == null || e.updatedAt <= row.updatedAt);
 }

@@ -2,7 +2,7 @@ import type { film } from '../../db/schema.ts';
 import type { WikidataClient } from './client.ts';
 import { seriesRootsByBucket, tvRootsByBucket, type GenreBucket } from './genres.ts';
 import { detailRows, genreClosure } from './ingest.ts';
-import { entryQuery, parsePool, WD } from './queries.ts';
+import { entryQuery, FILM_CLASSES, parsePool } from './queries.ts';
 import { SERIES_CLASSES } from './series-classes.ts';
 import { isSeasonArticle, parseSeriesCore, parseSeriesRelations, seriesCoreQuery, seriesRelationsQuery, seriesRow, type SeriesRow } from './series.ts';
 
@@ -23,10 +23,10 @@ export function kindQuery(qids: readonly string[]): string {
 }`;
 }
 
-/** Film when the item is a film (the class the film pool selects), series for a series class; a season first, by class or by its article title. */
+/** Film when the item is a film, an animated film or an anime film; series for a series class; a season first, by class or by its article title. */
 export function classify(classes: readonly string[], enwikiTitle: string | null): TitleClass {
   if (classes.includes(SEASON_CLASS) || isSeasonArticle(enwikiTitle)) return 'season';
-  if (classes.includes(WD.film)) return 'film';
+  if (classes.some((c) => FILM_CLASSES.includes(c))) return 'film';
   if (classes.some((c) => c in SERIES_CLASSES)) return 'series';
   return 'other';
 }

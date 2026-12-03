@@ -4,6 +4,8 @@ import type { Row } from './client.ts';
 /** Wikidata items the queries rely on. The ingest checks the reviewer labels before it starts. */
 export const WD = {
   film: 'Q11424',
+  animatedFilm: 'Q202866',
+  animeFilm: 'Q20650540',
   filmSeries: 'Q24856',
   minute: 'Q7727',
   rottenTomatoes: 'Q105584',
@@ -13,6 +15,12 @@ export const REVIEWER_LABELS: Record<string, string> = {
   [WD.rottenTomatoes]: 'Rotten Tomatoes',
   [WD.metacritic]: 'Metacritic',
 };
+
+/**
+ * Classes (P31) of a film. The pool query selects `film` only; animated and anime films join
+ * through the explicit id list (`catalog/animated-films.json`), and the admin add takes all three.
+ */
+export const FILM_CLASSES: readonly string[] = [WD.film, WD.animatedFilm, WD.animeFilm];
 
 const values = (qids: readonly string[]) => qids.map((q) => `wd:${q}`).join(' ');
 const dateTime = (year: number) => `"${year}-01-01T00:00:00Z"^^xsd:dateTime`;
@@ -29,6 +37,23 @@ export function poolQuery(fromYear: number, toYear: number): string {
   ?film wikibase:sitelinks ?sl.
   ?film p:P2047/psv:P2047 [wikibase:quantityAmount ?d; wikibase:quantityUnit wd:${WD.minute}].
 } GROUP BY ?film ?sl ?title`;
+}
+
+/**
+ * The id-list query: items typed one of `classes` and none of `exclude` (the film class, which the
+ * pool query already selects), with a release date in [fromYear, toYear), an English Wikipedia
+ * article and a duration in minutes, with their sitelinks. One row per item and class.
+ */
+export function listQuery(classes: readonly string[], exclude: readonly string[], fromYear: number, toYear: number): string {
+  return `SELECT ?film ?cls ?sl ?title (MIN(?d) AS ?dur) WHERE {
+  VALUES ?cls { ${values(classes)} }
+  ?film wdt:P31 ?cls; wdt:P577 ?date.
+  FILTER(?date >= ${dateTime(fromYear)} && ?date < ${dateTime(toYear)})
+  FILTER NOT EXISTS { VALUES ?not { ${values(exclude)} } ?film wdt:P31 ?not. }
+  ?article schema:about ?film; schema:isPartOf <https://en.wikipedia.org/>; schema:name ?title.
+  ?film wikibase:sitelinks ?sl.
+  ?film p:P2047/psv:P2047 [wikibase:quantityAmount ?d; wikibase:quantityUnit wd:${WD.minute}].
+} GROUP BY ?film ?cls ?sl ?title`;
 }
 
 /**

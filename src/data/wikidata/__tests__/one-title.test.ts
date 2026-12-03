@@ -39,6 +39,8 @@ describe('fetching one title', () => {
 
   it('classifies by class, and a season by its article title too', () => {
     expect(classify(['Q11424'], 'Die Hard')).toBe('film');
+    expect(classify(['Q202866'], 'Shrek')).toBe('film');
+    expect(classify(['Q20650540'], 'Spirited Away')).toBe('film');
     expect(classify(['Q5398426'], 'Breaking Bad')).toBe('series');
     expect(classify([SEASON_CLASS], null)).toBe('season');
     expect(classify(['Q5398426'], 'Breaking Bad (season 2)')).toBe('season');
