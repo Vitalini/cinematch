@@ -394,6 +394,11 @@ html:has(.about-bar) {
   gap: var(--space-5);
 }
 
+/* A wrapper only for `inert` while saving: its questions stay items of the form's grid. */
+.about-questions {
+  display: contents;
+}
+
 .about-pair {
   display: grid;
   gap: var(--space-5);

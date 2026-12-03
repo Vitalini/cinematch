@@ -51,7 +51,18 @@ export function FilmSearch({ label, labelShown, placeholder, action, actionLabel
       <label className={labelShown ? 'field-label' : 'field-label visually-hidden-narrow'} htmlFor={id}>
         {label}
       </label>
-      <input id={id} className="search-input" type="search" value={q} placeholder={placeholder} autoComplete="off" onChange={(e) => setQ(e.target.value)} data-testid={testIds?.input} />
+      {/* Results come as you type; Enter must not send a form around the search (About you would save and close). */}
+      <input
+        id={id}
+        className="search-input"
+        type="search"
+        value={q}
+        placeholder={placeholder}
+        autoComplete="off"
+        onChange={(e) => setQ(e.target.value)}
+        onKeyDown={(e) => e.key === 'Enter' && e.preventDefault()}
+        data-testid={testIds?.input}
+      />
       {found && (
         <ul className="search-results" aria-live="polite">
           {found.length === 0 && <li>{t.onboarding.searchEmpty}</li>}

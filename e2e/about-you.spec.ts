@@ -132,6 +132,18 @@ test('a year error waits until the field is left, and Continue with a bad year k
   expect(await profile(page)).toMatchObject({ birthYear: 1990, about: { ...EMPTY_ABOUT, lovedGenres: ['comedy'], watchWith: ['partner'] } });
 });
 
+test('Enter in the film search does not send the form', async ({ page }) => {
+  await page.goto('/onboarding');
+  const writes: string[] = [];
+  page.on('request', (r) => { if (['PATCH', 'POST'].includes(r.method())) writes.push(r.url()); });
+  await page.getByTestId('about-film-search').fill('Paddington');
+  await expect(page.getByRole('button', { name: t.aboutYou.films.addLabel('Paddington 2'), exact: true })).toBeVisible();
+  await page.getByTestId('about-film-search').press('Enter');
+  await expect(page.getByTestId('about-step')).toHaveAttribute('data-mode', 'first');
+  await expect(page.getByTestId('about-continue')).toHaveText(t.aboutYou.continue);
+  expect(writes).toEqual([]);
+});
+
 test('genres are disjoint in both directions and at most five can be loved', async ({ page }) => {
   await page.goto('/onboarding');
   await chip(page, 'about-loved', 'comedy').click();
