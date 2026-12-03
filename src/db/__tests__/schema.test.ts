@@ -1,3 +1,4 @@
+import { FORMAT_BUCKETS, type GenreBucket } from '../../data/wikidata/genres.ts';
 import { asc, cosineDistance, sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { EMBEDDING_DIM } from '../../data/embed/model.ts';
@@ -100,8 +101,8 @@ describe('fixture catalog', () => {
     expect([...perMood.values()].every((n) => n === 4)).toBe(true);
   });
 
-  it('lists the primary genre first among its buckets', () => {
-    for (const f of films) expect(f.genre_buckets[0]).toBe(f.primary_genre);
+  it('takes the first bucket that is not a format flag as the primary genre, or the flag when it is alone', () => {
+    for (const f of films) expect(f.primary_genre, f.title).toBe(f.genre_buckets.find((b) => !FORMAT_BUCKETS.includes(b as GenreBucket)) ?? f.genre_buckets[0]);
   });
 });
 

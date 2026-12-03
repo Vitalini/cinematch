@@ -33,7 +33,7 @@ import { fetchPlots, PLOT_CACHE_DIR } from '../wikipedia/plot.ts';
 import { buildText } from '../wikipedia/text.ts';
 import { createWikidataClient, type Row, type WikidataClient } from './client.ts';
 import { checkedClosure, detailRows, FIRST_YEAR, genreClosure, MAX_RUNTIME, MIN_RUNTIME, upsertFilms, yearWindows } from './ingest.ts';
-import { byQid, coreQuery, entryQuery, listQuery, parsePool, WD } from './queries.ts';
+import { ANIMATED_FILM_CLASSES, byQid, coreQuery, entryQuery, listQuery, parsePool, WD } from './queries.ts';
 import { addGenres, addPeople } from './series.ts';
 
 export const LIST_FILE = fromRoot('catalog', 'animated-films.json');
@@ -43,7 +43,7 @@ export const WIKIDATA_CACHE = cacheDir('wikidata');
 
 /** The rule of the id list (the plan's KTD1); films typed `film` come through the pool query. */
 export const LIST_RULE = {
-  classes: [WD.animatedFilm, WD.animeFilm],
+  classes: ANIMATED_FILM_CLASSES,
   excludeClasses: [WD.film],
   minSitelinks: 20,
   years: [FIRST_YEAR, 2026],

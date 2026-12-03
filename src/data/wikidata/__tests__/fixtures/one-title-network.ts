@@ -43,6 +43,8 @@ export function answer(q: string): Row[] {
   if (q.includes('wdt:P31 ?class')) return pick(CLASSES, q, 'item');
   if (q.includes('wikibase:sitelinks ?sl') && q.includes('VALUES ?film')) return pick(ENTRIES, q, 'film');
   if (q.includes('VALUES ?root')) return recorded.closure!;
+  // None of the recorded films is typed an animated or anime film.
+  if (q.includes('VALUES ?animatedClass')) return [];
   if (q.includes('?labelEn') && q.includes('VALUES ?item')) return pick([...recorded.labels!, ...EXTRA_LABELS], q, 'item');
   if (q.includes('?runtimes')) return pick(SERIES_CORE, q, 's');
   if (q.includes('BIND("voice"')) return pick(SERIES_RELATIONS, q, 's');

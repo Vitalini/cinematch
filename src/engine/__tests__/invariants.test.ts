@@ -7,7 +7,7 @@ import { ERA_IDS, eraOf, INTENSITIES, requestCompany, WATCH_WITH } from '../abou
 import { minorRule } from '../age.ts';
 import { MOODS } from '../moods.ts';
 import { rank, recommend } from '../recommend.ts';
-import { MOOD_FIT_POOL } from '../mmr.ts';
+import { MOOD_FIT_POOL, selectDiverse } from '../mmr.ts';
 import { axisMatch, scoreCandidate, scoringContext } from '../score.ts';
 import type { Candidate, CandidateSource, RecommendInput, RecommendResult, SeedModifier, StatedTaste } from '../types.ts';
 import { catalogScale } from '../scale.ts';
@@ -290,6 +290,15 @@ describe('engine invariants (fixture catalog)', () => {
 });
 
 describe('engine scenarios', () => {
+  it('caps animated films as one genre only while animation is their primary genre', () => {
+    const animated = ['My Neighbor Totoro', "Kiki's Delivery Service", 'Coco'].map((t) => fixtureFilms.find((c) => c.id === byTitle(t))!);
+    const scored = (primaryGenres: string[]) =>
+      animated.map((c, i) => ({ candidate: { ...c, primaryGenre: primaryGenres[i]!, seriesQid: null, franchiseQid: null }, components: { taste: 0.5, mood: 0.5, quality: 0.5, popularity: 0.5, novelty: 0.5 }, baseScore: 0.5, fitScore: 0.5, score: 0.5 }));
+    for (const c of animated) expect(c.genres).toContain('animation');
+    expect(selectDiverse(scored(['animation', 'animation', 'animation']), 3, DEFAULT_WEIGHTS)).toHaveLength(2);
+    expect(selectDiverse(scored(['fantasy', 'drama', 'family']), 3, DEFAULT_WEIGHTS)).toHaveLength(3);
+  });
+
   it('returns fewer than 5 rather than break the genre cap', () => {
     const allDrama = fixtureCandidates.map((c) => ({ ...c, primaryGenre: 'drama' }));
     const r = rank(allDrama, input({ moodId: 'cozy' }));

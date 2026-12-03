@@ -236,6 +236,17 @@
   {
     "method": "POST",
     "url": "https://query.wikidata.org/sparql",
+    "bodyHash": "5230a04b6b316eebf3f3ca5724968c3a1874f81de8662fb748151980722ae470",
+    "status": 200,
+    "body": {
+      "results": {
+        "bindings": []
+      }
+    }
+  },
+  {
+    "method": "POST",
+    "url": "https://query.wikidata.org/sparql",
     "bodyHash": "42bc6ebba7ddadc95af63d567dd1b2a43cf12a278d1958e2e750dd0740984800",
     "status": 200,
     "body": {

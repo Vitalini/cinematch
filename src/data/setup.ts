@@ -11,6 +11,7 @@ import { cacheDir } from './cache-root.ts';
 import { createWikidataClient } from './wikidata/client.ts';
 import { addFilms, listHash, readList, STEP as EXTRA_STEP, WIKIDATA_CACHE } from './wikidata/extra.ts';
 import { checkedClosure, ingest } from './wikidata/ingest.ts';
+import { recomputeGenres, STEP as GENRES_STEP } from './wikidata/recompute.ts';
 import { ingestSeries, SERIES_STEP } from './wikidata/series.ts';
 import { createWikipediaClient } from './wikipedia/client.ts';
 import { fetchPlots, plotClient, plotTitles, PLOT_CACHE_DIR, STEP as PLOT_STEP } from './wikipedia/plot.ts';
@@ -76,6 +77,21 @@ export const STEPS: Step[] = [
       await checkedClosure(client);
       const r = await addFilms(db, listed.films.map((f) => f.id), { pipeline: 'facts', wikidata: client, log });
       return `${r.added} films added, ${r.present} already stored, ${r.noArticle.length} without an English article, ${client.stats.requests} requests, ${client.stats.cacheHits} cached`;
+    },
+  },
+  {
+    // Genre buckets and primary genre of the animated and listed films from their stored genre ids;
+    // before the tagger and derive, which read the buckets.
+    name: GENRES_STEP,
+    data: true,
+    async run({ db }) {
+      const client = createWikidataClient({ cacheDir: WIKIDATA_CACHE });
+      await checkedClosure(client);
+      const r = await recomputeGenres(db, client, { listed: readList()?.films.map((f) => f.id) });
+      return (
+        `${r.films} films in scope, ${r.changed} changed; primary genre changed for ${r.primaryFromAnimation} films from animation and ${r.primaryFromOther} others; ` +
+        `${r.animatedClass} typed animated or anime film; ${r.movedGenres == null ? 'genre tree saved' : `${r.movedGenres} genres moved since the saved tree`}; ${client.stats.requests} requests, ${client.stats.cacheHits} cached`
+      );
     },
   },
   {

@@ -21,6 +21,8 @@ export const REVIEWER_LABELS: Record<string, string> = {
  * through the explicit id list (`catalog/animated-films.json`), and the admin add takes all three.
  */
 export const FILM_CLASSES: readonly string[] = [WD.film, WD.animatedFilm, WD.animeFilm];
+/** The film classes that make a film animated (the `animation` bucket). */
+export const ANIMATED_FILM_CLASSES: readonly string[] = [WD.animatedFilm, WD.animeFilm];
 
 const values = (qids: readonly string[]) => qids.map((q) => `wd:${q}`).join(' ');
 const dateTime = (year: number) => `"${year}-01-01T00:00:00Z"^^xsd:dateTime`;
@@ -67,6 +69,15 @@ export function entryQuery(qids: readonly string[]): string {
   ?film wikibase:sitelinks ?sl.
   OPTIONAL { ?film p:P2047/psv:P2047 [wikibase:quantityAmount ?d; wikibase:quantityUnit wd:${WD.minute}]. }
 } GROUP BY ?film ?sl ?title`;
+}
+
+/** The given items that are typed an animated or anime film. */
+export function animatedQuery(qids: readonly string[]): string {
+  return `SELECT DISTINCT ?film WHERE {
+  VALUES ?film { ${values(qids)} }
+  VALUES ?animatedClass { ${values(ANIMATED_FILM_CLASSES)} }
+  ?film wdt:P31 ?animatedClass.
+}`;
 }
 
 /** Single-valued facts per film. Aggregates keep the answer deterministic. */
