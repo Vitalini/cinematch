@@ -30,12 +30,17 @@ const MODIFIER_BOUND: Partial<Record<SeedModifier, { axis: keyof Axes; dir: 'min
 };
 
 /**
- * Axis bounds of a seed request: `lighter` needs a lighter tone than the seed, `darker` a darker
- * one and `faster` a faster pace. A seed without a mood row sets no bound.
+ * Axis bounds of a request: the text's own (`axisBounds`), then the seed's: `lighter` needs a
+ * lighter tone than the seed, `darker` a darker one and `faster` a faster pace. A seed without a
+ * mood row sets no bound. Where both bound an axis, the tighter bound holds.
  */
-export function seedAxisBounds(input: RecommendInput, seed?: Candidate | null): Pick<Filters, 'axisMin' | 'axisMax'> {
+export function requestAxisBounds(input: RecommendInput, seed?: Candidate | null): Pick<Filters, 'axisMin' | 'axisMax'> {
   const axisMin: Partial<Axes> = {};
   const axisMax: Partial<Axes> = {};
+  for (const [axis, { min, max }] of Object.entries(input.request.axisBounds ?? {}) as Array<[keyof Axes, { min?: number; max?: number }]>) {
+    if (min != null) axisMin[axis] = min;
+    if (max != null) axisMax[axis] = max;
+  }
   const modifiers = input.request.seed?.modifiers ?? [];
   if (!seed?.mood) return { axisMin, axisMax };
   for (const m of modifiers) {
@@ -52,7 +57,8 @@ export function seedAxisBounds(input: RecommendInput, seed?: Candidate | null): 
  * The hard filters of a request. Loved and liked films count as seen: they shape the taste
  * vector but are never picked. A seed adds itself to the exclusions and may tighten the runtime
  * (`shorter`), ask for films released after it (`newer`) or bound an axis (`lighter`, `darker`,
- * `faster`; see `seedAxisBounds`). A viewer under 18 adds the rule for their age, whatever the request.
+ * `faster`; see `requestAxisBounds`). The text may name a decade, bound an axis and rule a genre
+ * out. A viewer under 18 adds the rule for their age, whatever the request.
  */
 export function buildFilters(input: RecommendInput, seed?: Candidate | null): Filters {
   const { request, profile } = input;
@@ -61,22 +67,24 @@ export function buildFilters(input: RecommendInput, seed?: Candidate | null): Fi
     const limit = seed.runtimeMin - SHORTER_BY_MIN;
     maxRuntimeMin = maxRuntimeMin == null ? limit : Math.min(maxRuntimeMin, limit);
   }
-  const afterYear = seed && request.seed?.modifiers.includes('newer') && seed.year != null ? seed.year : null;
+  const newerThan = seed && request.seed?.modifiers.includes('newer') && seed.year != null ? seed.year : null;
+  const afterYear = request.years ? Math.max(request.years.from - 1, newerThan ?? -Infinity) : newerThan;
   const excludeIds = new Set([...profile.excludeIds, ...profile.likedIds]);
   if (request.seed) excludeIds.add(request.seed.filmId);
   const rule = minorRule(profile.viewer);
-  const never = profile.stated ? activeNeverGenres(profile.stated, request, seed?.genres ?? []) : [];
+  const never = new Set([...(profile.stated ? activeNeverGenres(profile.stated, request, seed?.genres ?? []) : []), ...(request.withoutGenres ?? [])]);
   return {
     maxRuntimeMin,
     afterYear,
-    ...seedAxisBounds(input, seed),
+    beforeYear: request.years ? request.years.to + 1 : null,
+    ...requestAxisBounds(input, seed),
     kids: requestCompany(request, profile.stated) === 'kids' || rule.kids,
     teenAge: rule.teenAge,
     excludeIds,
     excludeDocumentaries: !request.includeDocumentaries && seed?.documentary !== true,
     requireMood: request.moodId != null || request.seed != null || request.axisTarget != null,
     genres: request.genres?.length ? new Set(request.genres) : null,
-    neverGenres: never.length ? new Set(never) : null,
+    neverGenres: never.size ? never : null,
     ceiling: profile.stated && implicitRequest(request) ? ceilingOf(profile.stated.intensity) : null,
   };
 }
@@ -107,6 +115,7 @@ export function passesFilters(c: Candidate, f: Filters): boolean {
   if (f.excludeIds.has(c.id)) return false;
   if (f.maxRuntimeMin != null && (c.runtimeMin == null || c.runtimeMin > f.maxRuntimeMin)) return false;
   if (f.afterYear != null && (c.year == null || c.year <= f.afterYear)) return false;
+  if (f.beforeYear != null && (c.year == null || c.year >= f.beforeYear)) return false;
   if (f.kids && !familyFilm(c)) return false;
   if (f.teenAge != null && !teenOk(c, f.teenAge)) return false;
   if (f.excludeDocumentaries && c.documentary) return false;

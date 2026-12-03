@@ -10,7 +10,7 @@ import { genreLabel } from '../i18n/index.ts';
 import { llmExplain } from '../llm/explain.ts';
 import { llmParseText } from '../llm/parse-query.ts';
 import { filmViews, type FilmView } from './films.ts';
-import { parseText, titleResolver, unreadText, type ParsedText } from './parse-text.ts';
+import { parseText, titleResolver, unreadText, type AppliedWord, type DroppedPhrase, type ParsedText } from './parse-text.ts';
 import type { GenreTheme } from './about-answers.ts';
 import { loadAboutYou, statedOf } from './about-store.ts';
 import { loadProfile, viewerOf } from './profile.ts';
@@ -47,6 +47,14 @@ export interface Understood {
   genres?: string[];
   seed?: { filmId: string; title: string; modifiers: SeedModifier[] };
   axes?: Partial<Axes>;
+  /** The decade the text names: every pick is from it. */
+  era?: { from: number; to: number };
+  /** The rule words the text applies: "slow", "fast" (a pace bound), "not_dark" (a tone bound), "not_scary" (no horror). */
+  applied?: AppliedWord[];
+  /** The text has words no rule reads: the picks also rank by their meaning. */
+  semantic?: true;
+  /** The phrases the text has that were understood but set nothing, with the reason. */
+  dropped?: DroppedPhrase[];
   includeDocumentaries?: boolean;
   lesserKnown?: boolean;
   /** The text named nothing the app knows and found no clear match: the picks are empty. */
@@ -92,18 +100,18 @@ const minDefined = (a?: number, b?: number) => (a == null ? b : b == null ? a : 
  * The engine request: the form's fields, then whatever the free text adds. With the optional
  * LLM on, it parses the text first; on any failure the rules parse it.
  */
-async function engineRequest(rt: Runtime, body: RecommendBody): Promise<{ request: RecommendRequest; parsed: ParsedText['request'] | null; llmUsed: boolean }> {
+async function engineRequest(rt: Runtime, body: RecommendBody): Promise<{ request: RecommendRequest; parsed: ParsedText | null; llmUsed: boolean }> {
   const base: RecommendRequest = { company: body.company, moodId: body.moodId, maxRuntimeMin: body.maxRuntimeMin, seed: body.seed, k: body.k };
   if (!body.text) return { request: base, parsed: null, llmUsed: false };
   const deps = { embedder: await rt.embedder(), resolveTitle: titleResolver(rt.db) };
   const viaLlm = rt.llm ? await llmParseText(body.text, rt.llm, deps) : null;
-  const { request: parsed } = viaLlm ?? (await parseText(body.text, deps));
-  return { request: { ...base, ...parsed, maxRuntimeMin: minDefined(body.maxRuntimeMin, parsed.maxRuntimeMin), k: body.k }, parsed, llmUsed: viaLlm != null };
+  const parsed = viaLlm ?? (await parseText(body.text, deps));
+  return { request: { ...base, ...parsed.request, maxRuntimeMin: minDefined(body.maxRuntimeMin, parsed.request.maxRuntimeMin), k: body.k }, parsed, llmUsed: viaLlm != null };
 }
 
 /** True when free text alone makes the request and the app cannot read it (`unreadText`). */
-const unclearText = async (rt: Runtime, body: RecommendBody, parsed: ParsedText['request'] | null) =>
-  body.text != null && !body.moodId && !body.seed && parsed != null && (await unreadText(rt, body.text, parsed));
+const unclearText = async (rt: Runtime, body: RecommendBody, parsed: ParsedText | null) =>
+  body.text != null && !body.moodId && !body.seed && parsed != null && (await unreadText(rt, body.text, parsed.request));
 
 /**
  * Facts that come from what the viewer told about themselves. Their lines show on the cards but
@@ -172,6 +180,10 @@ export async function recommendForProfile(rt: Runtime, profileId: string, body: 
   if (request.genres?.length) understood.genres = request.genres;
   if (seedId && views.has(seedId)) understood.seed = { filmId: seedId, title: title(seedId), modifiers };
   if (request.axisTarget && !request.moodId) understood.axes = request.axisTarget;
+  if (request.years) understood.era = request.years;
+  if (parsed?.applied) understood.applied = parsed.applied;
+  if (parsed?.semantic) understood.semantic = true;
+  if (parsed?.dropped) understood.dropped = parsed.dropped;
   if (request.includeDocumentaries) understood.includeDocumentaries = true;
   if (request.lesserKnown) understood.lesserKnown = true;
   if (unclear) understood.unclear = true;

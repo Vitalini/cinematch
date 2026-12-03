@@ -107,6 +107,21 @@ describe('API v1', () => {
     for (const item of body.items) expect(item.film.runtimeMin).toBeLessThanOrEqual(120);
   });
 
+  it('echoes the decade, the applied words, the dropped phrases and the words ranked by meaning', async () => {
+    const ask = async (text: string) => read(await handleRecommend(rt, post('/recommend', { text })));
+    const slow = await ask('a slow 2010s film about the sea, not depressing');
+    expect(slow.understood).toMatchObject({ era: { from: 2010, to: 2019 }, applied: ['not_dark', 'slow'], semantic: true });
+    for (const item of slow.items) expect(item.film.year).toBeGreaterThanOrEqual(2010);
+    const dropped = await ask('a light but dark comedy series, newer');
+    expect(dropped.understood.dropped).toEqual([
+      { phrase: 'newer', reason: 'needs_film' },
+      { phrase: 'series', reason: 'series' },
+      { phrase: 'dark', reason: 'conflict', with: 'light' },
+    ]);
+    expect(dropped.understood).not.toHaveProperty('semantic');
+    expect((await ask('something cozy')).understood).not.toHaveProperty('applied');
+  });
+
   it('answers random letters with the could-not-understand state, and a rare real word with films', async () => {
     const unclear = await read(await handleRecommend(rt, post('/recommend', { text: 'xqzvbn flurpgrock' })));
     expect(unclear.items).toEqual([]);

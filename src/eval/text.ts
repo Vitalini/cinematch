@@ -107,13 +107,19 @@ export function readingOf(parsed: ParsedText): Reading {
   return {
     ...(r.moodId && { moodId: r.moodId }),
     ...(r.seed && { seedFilmId: r.seed.filmId }),
-    applied: [],
-    dropped: [],
+    applied: parsed.applied ?? [],
+    dropped: parsed.dropped ?? [],
+    ...(r.years && { era: r.years }),
+    ...(r.axisBounds && { axisBounds: r.axisBounds }),
     ...(r.axisTarget && { axes: r.axisTarget }),
     ...(r.maxRuntimeMin != null && { maxRuntimeMin: r.maxRuntimeMin }),
     genres: r.genres ?? [],
   };
 }
+
+/** JSON with object keys sorted, so that two readings compare by content, not by key order. */
+export const canonical = (value: unknown): string =>
+  JSON.stringify(value, (_k, v: unknown) => (v && typeof v === 'object' && !Array.isArray(v) ? Object.fromEntries(Object.entries(v).sort(([a], [b]) => a.localeCompare(b))) : v));
 
 /** A frozen parse: every request field but the query vector, and the text that was embedded. */
 export type ParseSummary = Record<string, unknown>;
@@ -124,11 +130,14 @@ export function parseSummary(parsed: ParsedText): ParseSummary {
 
 /**
  * The changes to a frozen parse that the word list makes on purpose: a pace bound on the texts
- * with "slow" or "slow-burn", and no tone target from "noir".
+ * with "slow" or "slow-burn"; "noir" sets no tone target and, being no mood cue, keeps no mood.
  */
 export const X7_ALLOWED: ReadonlyArray<{ id: string; field: string }> = [
   ...['main/q25', 'main/q26', 'main/q33', 'relevance/r02', 'about/paranoia'].map((id) => ({ id, field: 'axisBounds' })),
-  ...['about/noir', 'age/noir'].map((id) => ({ id, field: 'axisTarget.tone' })),
+  ...['about/noir', 'age/noir'].flatMap((id) => [
+    { id, field: 'axisTarget.tone' },
+    { id, field: 'moodId' },
+  ]),
 ];
 
 /** A summary without the allowed fields of one text; a dotted field drops one key of an object field. */
@@ -157,7 +166,7 @@ export function compareParses(frozen: Record<string, ParseSummary>, current: Rec
       continue;
     }
     for (const field of [...new Set([...Object.keys(a), ...Object.keys(b)])].sort()) {
-      if (JSON.stringify(a[field]) !== JSON.stringify(b[field])) out.push({ id, field });
+      if (canonical(a[field]) !== canonical(b[field])) out.push({ id, field });
     }
   }
   return out;
@@ -223,7 +232,7 @@ export function keepsBounds(c: Candidate, b: NonNullable<ReturnType<typeof label
 
 /** True when a phrase reading has every field its label expects. */
 export function phraseHolds(r: Reading, e: PhraseExpect): boolean {
-  const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
+  const same = (a: unknown, b: unknown) => canonical(a) === canonical(b);
   if (e.applied && !same([...r.applied].sort(), [...e.applied].sort())) return false;
   if (e.dropped && (r.dropped.length !== e.dropped.length || e.dropped.some((d, i) => Object.entries(d).some(([k, v]) => r.dropped[i]![k as keyof Reading['dropped'][number]] !== v)))) return false;
   if (e.era && !same(r.era, e.era)) return false;

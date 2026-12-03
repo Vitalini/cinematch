@@ -13,10 +13,27 @@ export const TITLE_MIN_SIMILARITY = 0.4;
 /** The nearest mood is used only when it beats the second-best by this cosine margin. */
 export const MOOD_MARGIN = 0.02;
 
+/** A rule word the request applies, shown back in Understood. */
+export type AppliedWord = 'slow' | 'fast' | 'not_dark' | 'not_scary';
+/** Why a phrase the rules understood sets nothing. */
+export type DropReason = 'needs_film' | 'conflict' | 'not_supported' | 'series' | 'no_title';
+/** A phrase the rules understood and left out; `with` names the earlier word a conflicting one loses to. */
+export interface DroppedPhrase {
+  phrase: string;
+  reason: DropReason;
+  with?: string;
+}
+
 export interface ParsedText {
   request: Partial<Omit<RecommendRequest, 'k'>>;
   /** Text left after the rules, embedded into `queryVector` when it carries content. */
   rest: string;
+  /** The rule words the request applies, in reading order; absent when none. */
+  applied?: AppliedWord[];
+  /** The phrases the rules understood and left out; absent when none. */
+  dropped?: DroppedPhrase[];
+  /** The embedded text has words no rule reads: the picks also rank by their meaning. */
+  semantic?: true;
 }
 
 export interface ParseDeps {
@@ -47,7 +64,7 @@ const TEXT_GENRES: Array<[RegExp, string]> = [
   [/\bdocumentar(y|ies)\b/i, 'documentary'],
   [/\bheist\b|\bcrime\b|\bgangsters?\b/i, 'crime'],
   [/\bcourtroom\b|\btrial\b|\bdrama\b/i, 'drama'],
-  [/\bspace\b|\bsci-?fi\b|\bscience fiction\b/i, 'science_fiction'],
+  [/\bspace\b|\bsci[- ]?fi\b|\bscience fiction\b/i, 'science_fiction'],
   [/\bfunny\b|\bcomed(y|ies)\b/i, 'comedy'],
   [/\broman(ce|tic)\b/i, 'romance'],
   [/\bthrillers?\b/i, 'thriller'],
@@ -136,10 +153,32 @@ const FILLER = new Set(['a', 'an', 'the', 'film', 'movie', 'something', 'me', 'i
 
 const cut = (text: string, match: RegExpMatchArray) => (text.slice(0, match.index) + ' ' + text.slice(match.index! + match[0].length)).replace(/\s+/g, ' ').trim();
 
-/** Applies the rules for runtime, company, seed and modifiers; returns the rest of the text. */
+const DECADE_WORDS: Record<string, number> = { thirties: 1930, forties: 1940, fifties: 1950, sixties: 1960, seventies: 1970, eighties: 1980, nineties: 1990 };
+/** A decade: "1970s" (1920s to 2020s), "'70s" ('20s to '90s), "70s" (30s to 90s, 00s, 10s) or "seventies". */
+const ERA_RE = /(?<![\w'’])(?:(19[2-9]0|20[0-2]0)s|['’]([2-9]0)s|['’]?(00|10|[3-9]0)s|(thirties|forties|fifties|sixties|seventies|eighties|nineties))\b/i;
+
+/** The years of the decade a text names, or null. Two-digit decades are the 1900s, except 00s and 10s. */
+export function readEra(text: string): { from: number; to: number } | null {
+  const m = text.match(ERA_RE);
+  if (!m) return null;
+  const two = m[2] ?? m[3];
+  const from = m[1] ? Number(m[1]) : two ? (two === '00' || two === '10' ? 2000 : 1900) + Number(two) : DECADE_WORDS[m[4]!.toLowerCase()]!;
+  return { from, to: from + 9 };
+}
+
+const SERIES_RE = /\b(?:tv series|tv shows?|miniseries|series)\b/gi;
+const SHORTER_RE = /\bshorter\b/i;
+const NEWER_RE = /\bnewer\b/i;
+
+/**
+ * Applies the rules for runtime, company, era, seed and modifiers; returns the rest of the text.
+ * Without a seed, "shorter" asks for a short film and "newer" has nothing to compare with.
+ * Series words are read and left out: picks are films.
+ */
 export async function parseRules(text: string, resolveTitle: ParseDeps['resolveTitle']): Promise<ParsedText> {
   let rest = text.trim();
   const out: ParsedText['request'] = {};
+  const dropped: DroppedPhrase[] = [];
 
   const rt = rest.match(RUNTIME_RE);
   if (rt) {
@@ -165,6 +204,8 @@ export async function parseRules(text: string, resolveTitle: ParseDeps['resolveT
 
   if (DOCUMENTARY_RE.test(rest)) out.includeDocumentaries = true;
   if (LESSER_KNOWN_RE.test(rest)) out.lesserKnown = true;
+  const era = readEra(rest);
+  if (era) out.years = era;
 
   const seed = parseSeed(rest);
   if (seed) {
@@ -177,7 +218,14 @@ export async function parseRules(text: string, resolveTitle: ParseDeps['resolveT
     }
   }
 
-  return { request: out, rest };
+  if (!out.seed) {
+    if (SHORTER_RE.test(rest)) out.maxRuntimeMin ??= SHORT_MIN;
+    const newer = rest.match(NEWER_RE);
+    if (newer) dropped.push({ phrase: newer[0], reason: 'needs_film' });
+  }
+  for (const phrase of new Set([...rest.matchAll(SERIES_RE)].map((m) => m[0]))) dropped.push({ phrase, reason: 'series' });
+
+  return { request: out, rest, ...(dropped.length ? { dropped } : {}) };
 }
 
 /** The words of a text that are not filler, lower-cased. Accented letters stay inside their word ("Amélie"). */
@@ -242,32 +290,90 @@ export function nearestMood(queryVector: Float32Array, moods: ReadonlyArray<{ id
 const LOW = 0;
 const HIGH = 1;
 /**
- * Common words for how a film feels, mapped onto the axes. Mapping terms through the embedding
- * read "gritty war" as fast and "a clever twist" as fast and easy, so the axes come from these
- * words only.
+ * Common words for how a film feels, mapped onto the axes, and the rule word some of them apply.
+ * Mapping terms through the embedding read "gritty war" as fast and "a clever twist" as fast and
+ * easy, so the axes come from these words only. Without a seed, "lighter", "darker" and "faster"
+ * read as "light", "dark" and "fast" (with a seed they are its modifiers and leave the text).
  */
-const AXIS_WORDS: Array<[RegExp, Partial<Axes>]> = [
-  [/\b(?:gritty|grim|bleak|brutal|dark|noir|grimy|sinister|disturbing|depressing|violent)\b/i, { tone: HIGH }],
+const AXIS_WORDS: Array<[RegExp, Partial<Axes>, AppliedWord?]> = [
+  [/\b(?:gritty|grim|bleak|brutal|dark|darker|grimy|sinister|disturbing|depressing|violent)\b/i, { tone: HIGH }],
   [/\b(?:sad|heartbreaking|tragic|tear-?jerker|melancholy|melancholic|weepy)\b/i, { tone: 0.75, intensity: HIGH }],
-  [/\b(?:light|light-?hearted|upbeat|cheerful|happy|sunny|silly|goofy|wholesome|uplifting)\b/i, { tone: LOW }],
-  [/\bslow(?!-burn)\b|\b(?:quiet|contemplative|meditative|unhurried)\b/i, { pace: LOW }],
-  [/\bslow-burn\b/i, { pace: 0.25 }],
-  [/\b(?:fast|fast-paced|action-packed|frantic|energetic|non-?stop|high-octane)\b/i, { pace: HIGH }],
+  [/\b(?:light|lighter|light-?hearted|upbeat|cheerful|happy|sunny|silly|goofy|wholesome|uplifting)\b/i, { tone: LOW }],
+  [/\bslow(?!-burn)\b/i, { pace: LOW }, 'slow'],
+  [/\b(?:quiet|contemplative|meditative|unhurried)\b/i, { pace: LOW }],
+  [/\bslow-burn\b/i, { pace: 0.25 }, 'slow'],
+  [/\bfast[- ]paced\b/i, { pace: HIGH }, 'fast'],
+  [/\b(?:fast(?![- ]paced)|faster|action-packed|frantic|energetic|non-?stop|high-octane)\b/i, { pace: HIGH }],
   [/\b(?:intense|harrowing|gripping|heavy|devastating|draining)\b/i, { intensity: HIGH }],
   [/\btired\b|\b(?:relaxing|chill|easy|low-?key|breezy|lazy|undemanding|mindless)\b/i, { intensity: LOW, complexity: LOW }],
   [/\bmakes? (?:me|you|us) think\b|\b(?:thought-?provoking|cerebral|complex|clever|twist(?:s|y)?|mind-?bending|puzzling|philosophical|smart)\b/i, { complexity: HIGH }],
   [/\b(?:simple|straightforward|predictable|easy to follow)\b/i, { complexity: LOW }],
 ];
+const AXIS_WORDS_ALL = AXIS_WORDS.map(([re, axes, applies]) => ({ re: new RegExp(re.source, 'gi'), axes, applies }));
 
-/** The axes named by the feel words of a text. When two rules set one axis, the rule listed first wins, whatever the word order. */
-export function wordAxes(text: string): Partial<Axes> | null {
-  const out: Partial<Axes> = {};
-  for (const [re, axes] of AXIS_WORDS) {
-    if (!re.test(text)) continue;
-    for (const [k, v] of Object.entries(axes) as Array<[keyof Axes, number]>) out[k] ??= v;
+/**
+ * The feel words of a text in text order. Each sets the axes no earlier word set; a word that
+ * would set an axis on the other side of 0.5 from an earlier word ("a light but dark comedy")
+ * sets nothing and is dropped as a conflict with that word.
+ */
+export function readFeel(text: string): { axes: Partial<Axes> | null; applied: AppliedWord[]; dropped: DroppedPhrase[] } {
+  const found = AXIS_WORDS_ALL.flatMap((w) => [...text.matchAll(w.re)].map((m) => ({ ...w, phrase: m[0], at: m.index }))).sort((a, b) => a.at - b.at);
+  const axes: Partial<Axes> = {};
+  const setBy: Partial<Record<keyof Axes, string>> = {};
+  const applied: AppliedWord[] = [];
+  const dropped: DroppedPhrase[] = [];
+  for (const w of found) {
+    const entries = Object.entries(w.axes) as Array<[keyof Axes, number]>;
+    const clash = entries.find(([k, v]) => axes[k] != null && axes[k] < 0.5 !== v < 0.5);
+    if (clash) {
+      dropped.push({ phrase: w.phrase, reason: 'conflict', with: setBy[clash[0]]! });
+      continue;
+    }
+    for (const [k, v] of entries) {
+      if (axes[k] != null) continue;
+      axes[k] = v;
+      setBy[k] = w.phrase;
+    }
+    if (w.applies && !applied.includes(w.applies)) applied.push(w.applies);
   }
-  return Object.keys(out).length ? out : null;
+  return { axes: Object.keys(axes).length ? axes : null, applied, dropped };
 }
+
+/** The axes named by the feel words of a text (`readFeel`). */
+export const wordAxes = (text: string): Partial<Axes> | null => readFeel(text).axes;
+
+/** "not", "no", "nothing", "without" or "never", then at most one of "a", "an", "too", "very", "overly", "so". */
+const NEG = String.raw`\b(?:not|no|nothing|without|never)(?:\s+(?:a|an|too|very|overly|so))?\s+`;
+/** Negated words that the rules apply: "not depressing" bounds the tone, "no horror" leaves horror out. */
+const NEGATED: Array<[RegExp, AppliedWord]> = [
+  [new RegExp(`${NEG}(?:depressing|sad|bleak|dark|grim|gloomy)\\b`, 'gi'), 'not_dark'],
+  [new RegExp(`${NEG}(?:scary|creepy|spooky|frightening|horror)\\b`, 'gi'), 'not_scary'],
+];
+/** Any other negated feel or genre word: understood, not applied. */
+const NEGATED_UNSUPPORTED = new RegExp(`${NEG}(?:${[...AXIS_WORDS.map(([re]) => re), ...TEXT_GENRES.map(([re]) => re), ...NAMED_ONLY.map(([re]) => re)].map((re) => re.source).join('|')})`, 'gi');
+
+const tidy = (text: string) => text.replace(/\s+/g, ' ').replace(/^[\s,;]+|[\s,;]+$/g, '');
+
+/**
+ * Reads and removes the negations of a text: the words after them set no axis, genre or mood,
+ * and the embedded text drops them (embeddings do not read "not").
+ */
+export function readNegations(text: string): { text: string; applied: AppliedWord[]; dropped: DroppedPhrase[] } {
+  const applied: AppliedWord[] = [];
+  let left = text;
+  for (const [re, word] of NEGATED) {
+    left = left.replace(re, () => {
+      if (!applied.includes(word)) applied.push(word);
+      return ' ';
+    });
+  }
+  const dropped = [...left.matchAll(NEGATED_UNSUPPORTED)].map((m): DroppedPhrase => ({ phrase: m[0], reason: 'not_supported' }));
+  return { text: tidy(left.replace(NEGATED_UNSUPPORTED, ' ')), applied, dropped };
+}
+
+/** An axis limit, at level 3 of the 1-5 scale: "slow" keeps pace at most this, "fast-paced" at least. */
+export const TEXT_AXIS_BOUND = 0.5;
+const APPLIED_BOUNDS: Partial<Record<AppliedWord, [keyof Axes, 'min' | 'max']>> = { slow: ['pace', 'max'], fast: ['pace', 'min'], not_dark: ['tone', 'max'] };
 
 /** Words that only say how a film should feel: the words of the mood names that name no genre, common synonyms and the words around them. */
 const MOOD_WORDS = new Set([
@@ -294,28 +400,74 @@ export function readTopic(text: string, request: ParsedText['request']): void {
   if (named.length) request.namedGenres = named;
 }
 
+/** Words that ask for a mood. A text needs one of them, a feel word or a genre of the mood to keep a nearest mood. */
+const MOOD_CUE_RE =
+  /\b(?:cozy|cosy|laugh|adrenaline|edge|scary|scare|think|cry|dark|gritty|epic|calm|beautiful|fun|warm|heartwarming|sweet|gentle|tense|suspenseful|exciting|thrilling|creepy|spooky|moving|touching|emotional|inspiring|feel[- ]good)\b/i;
+
+/** Every phrase some rule reads, and the words that ask for nothing: what is left is ranked by meaning. */
+const RULE_PHRASES = [...NO_TOPIC_PHRASES, ERA_RE, SERIES_RE, MODIFIER_RE, DOCUMENTARY_RE, MOOD_CUE_RE, ...TEXT_GENRES.map(([re]) => re), ...NAMED_ONLY.map(([re]) => re)].map(
+  (re) => new RegExp(re.source, 'gi'),
+);
+const OTHER_FILLER = new Set(['films', 'movies', 'by', 'from', 'directed', 'about']);
+
+/** The words of a text that no rule reads and that are not filler, lower-cased. */
+export function otherWords(text: string): string[] {
+  const left = RULE_PHRASES.reduce((t, re) => t.replace(re, ' '), text);
+  return contentWords(left).filter((w) => !CONNECTIVES.has(w) && !MOOD_WORDS.has(w) && !OTHER_FILLER.has(w));
+}
+
 /**
  * Free text to request fields: rules first, then the rest embedded with the query prefix.
- * Genre words ("courtroom", "sports", "space") become a genre filter and a topical term. A
- * mood is kept next to them only when it stands for one of those genres, so a topic never
- * borrows an unrelated mood. Feel words ("gritty", "sad", "slow", "makes me think", "tired")
- * set the axes they name, next to a mood when there is one. Text with neither is ranked by its
- * content alone.
+ * Genre words ("courtroom", "sports", "space") become a genre filter and a topical term. The
+ * nearest mood is kept only when it wins by `MOOD_MARGIN`, the request has no seed, and it
+ * stands for a named genre or, with no genre named, the text has a mood cue or a feel word: so a
+ * topic never borrows an unrelated mood. Feel words ("gritty", "sad", "slow", "makes me think",
+ * "tired") set the axes they name, next to a mood when there is one; "slow", "fast-paced" and
+ * "not depressing" also bound an axis, and the target stays inside the bound.
  */
 export async function parseText(text: string, deps: ParseDeps): Promise<ParsedText> {
-  const out = await parseRules(text, deps.resolveTitle);
-  readTopic(text, out.request);
-  if (!hasContent(out.rest)) return out;
-  const [queryVector] = await deps.embedder.embed([QUERY_PREFIX + out.rest]);
-  out.request.queryVector = queryVector!;
-  const genres = textGenres(out.rest).filter((g) => g !== 'documentary');
-  if (genres.length) out.request.genres = genres;
-  const moodId = nearestMood(queryVector!, await moodVectors(deps.embedder));
-  const topical = genres.length > 0 || out.request.includeDocumentaries === true;
-  if (moodId && (!topical || MOOD_GENRES[moodId].some((g) => genres.includes(g)))) out.request.moodId = moodId;
-  const axisTarget = wordAxes(out.rest);
-  if (axisTarget) out.request.axisTarget = axisTarget;
+  const negations = readNegations(text);
+  const out = await parseRules(negations.text, deps.resolveTitle);
+  readTopic(negations.text, out.request);
+  const applied = [...negations.applied];
+  const dropped = [...negations.dropped, ...(out.dropped ?? [])];
+  if (applied.includes('not_scary')) out.request.withoutGenres = ['horror'];
+  if (hasContent(out.rest)) {
+    const [queryVector] = await deps.embedder.embed([QUERY_PREFIX + out.rest]);
+    out.request.queryVector = queryVector!;
+    const genres = textGenres(out.rest).filter((g) => g !== 'documentary');
+    if (genres.length) out.request.genres = genres;
+    const feel = readFeel(out.rest);
+    applied.push(...feel.applied);
+    dropped.push(...feel.dropped);
+    if (feel.axes) out.request.axisTarget = feel.axes;
+    const moodId = out.request.seed ? null : nearestMood(queryVector!, await moodVectors(deps.embedder));
+    const topical = genres.length > 0 || out.request.includeDocumentaries === true;
+    const cued = topical ? moodId != null && MOOD_GENRES[moodId].some((g) => genres.includes(g)) : MOOD_CUE_RE.test(out.rest) || feel.axes != null;
+    if (moodId && cued) out.request.moodId = moodId;
+    if (otherWords(out.rest).length) out.semantic = true;
+  }
+  boundAxes(out.request, applied);
+  if (applied.length) out.applied = applied;
+  if (dropped.length) out.dropped = dropped;
+  else delete out.dropped;
   return out;
+}
+
+/** Sets the axis bounds of the applied words and keeps the axis target inside them. */
+function boundAxes(request: ParsedText['request'], applied: readonly AppliedWord[]): void {
+  const bounds: NonNullable<RecommendRequest['axisBounds']> = {};
+  for (const word of applied) {
+    const bound = APPLIED_BOUNDS[word];
+    if (bound) (bounds[bound[0]] ??= {})[bound[1]] = TEXT_AXIS_BOUND;
+  }
+  if (Object.keys(bounds).length === 0) return;
+  request.axisBounds = bounds;
+  const target = request.axisTarget;
+  if (!target) return;
+  for (const [axis, { min = 0, max = 1 }] of Object.entries(bounds) as Array<[keyof Axes, { min?: number; max?: number }]>) {
+    if (target[axis] != null) target[axis] = Math.min(max, Math.max(min, target[axis]));
+  }
 }
 
 /** Title lookup by trigram similarity; the best match wins, then the better-known film. */

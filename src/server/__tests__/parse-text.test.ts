@@ -1,0 +1,161 @@
+import { describe, expect, it } from 'vitest';
+import { EMBEDDING_DIM, QUERY_PREFIX, type Embedder } from '../../data/embed/model.ts';
+import { MOODS } from '../../engine/moods.ts';
+import type { MoodId } from '../../engine/types.ts';
+import { otherWords, parseText, readEra, readFeel, readNegations, TEXT_AXIS_BOUND } from '../parse-text.ts';
+
+/**
+ * Embeds each mood prompt to its own unit vector and every other text to the vector of `asked`,
+ * so the nearest mood of any text is `asked` by a clear margin.
+ */
+const moodEmbedder = (asked: MoodId): Embedder => ({
+  model: 'stub',
+  dim: EMBEDDING_DIM,
+  async embed(texts) {
+    return texts.map((t) => {
+      const prompt = MOODS.findIndex((m) => m.prompts.some((p) => t === QUERY_PREFIX + p));
+      const v = new Float32Array(EMBEDDING_DIM);
+      v[prompt >= 0 ? prompt : MOODS.findIndex((m) => m.id === asked)] = 1;
+      return v;
+    });
+  },
+});
+const noTitle = async () => null;
+const parse = (text: string, asked: MoodId = 'cozy') => parseText(text, { embedder: moodEmbedder(asked), resolveTitle: noTitle });
+
+describe('the word list', () => {
+  it('bounds the pace on "slow", "slow-burn" and "fast-paced", next to the pace target', async () => {
+    expect(await parse('a slow-burn thriller')).toMatchObject({ applied: ['slow'], request: { axisBounds: { pace: { max: TEXT_AXIS_BOUND } }, axisTarget: { pace: 0.25 } } });
+    expect(await parse('something slow')).toMatchObject({ applied: ['slow'], request: { axisBounds: { pace: { max: 0.5 } }, axisTarget: { pace: 0 } } });
+    expect(await parse('a slow burn')).toMatchObject({ applied: ['slow'], request: { axisTarget: { pace: 0 } } });
+    expect(await parse('a fast-paced film')).toMatchObject({ applied: ['fast'], request: { axisBounds: { pace: { min: 0.5 } }, axisTarget: { pace: 1 } } });
+    expect(await parse('a fast paced film')).toMatchObject({ applied: ['fast'] });
+    expect((await parse('something fast')).applied).toBeUndefined();
+    expect((await parse('a quiet film')).request.axisBounds).toBeUndefined();
+  });
+
+  it('reads "short" and, without a seed, "shorter" as a short film', async () => {
+    expect((await parse('something short')).request.maxRuntimeMin).toBe(100);
+    expect((await parse('something shorter')).request.maxRuntimeMin).toBe(100);
+    expect((await parse('something shorter, under 90 minutes')).request.maxRuntimeMin).toBe(90);
+  });
+
+  it('reads "lighter", "darker" and "faster" without a seed as feel words, and drops "newer"', async () => {
+    expect(await parse('something lighter')).toMatchObject({ request: { axisTarget: { tone: 0 } } });
+    expect((await parse('something lighter')).applied).toBeUndefined();
+    expect((await parse('something darker')).request.axisTarget).toEqual({ tone: 1 });
+    expect((await parse('something faster')).request.axisTarget).toEqual({ pace: 1 });
+    expect((await parse('something newer')).dropped).toEqual([{ phrase: 'newer', reason: 'needs_film' }]);
+  });
+
+  it('bounds the tone on a negated dark word: the word sets no target and is no mood cue', async () => {
+    const r = await parse('rainy Sunday, melancholic, not depressing');
+    expect(r.applied).toEqual(['not_dark']);
+    expect(r.request.axisBounds).toEqual({ tone: { max: 0.5 } });
+    expect(r.request.axisTarget!.tone).toBeLessThanOrEqual(0.5);
+    expect(r.rest).toBe('rainy Sunday, melancholic');
+    expect(await parse('nothing too dark')).toMatchObject({ applied: ['not_dark'], rest: '' });
+    for (const text of ['not sad', 'no bleak films', 'never grim', 'not so gloomy', 'without a dark ending']) expect((await parse(text)).applied, text).toEqual(['not_dark']);
+    expect((await parse('nothing too dark', 'dark_gritty')).request.moodId).toBeUndefined();
+  });
+
+  it('leaves horror out on a negated scary word, and the word names no genre', async () => {
+    for (const text of ['not scary', 'no horror please', 'nothing too creepy', 'without anything frightening', 'never spooky']) {
+      const r = await parse(text, 'scary');
+      if (text.includes('anything')) {
+        expect(r.applied, text).toBeUndefined();
+        continue;
+      }
+      expect(r.applied, text).toEqual(['not_scary']);
+      expect(r.request.withoutGenres, text).toEqual(['horror']);
+      expect(r.request.genres, text).toBeUndefined();
+      expect(r.request.namedGenres, text).toBeUndefined();
+      expect(r.request.moodId, text).toBeUndefined();
+    }
+  });
+
+  it('drops any other negated feel or genre word as not supported', async () => {
+    expect(await parse('not violent')).toMatchObject({ dropped: [{ phrase: 'not violent', reason: 'not_supported' }], rest: '' });
+    const comedy = await parse('not a comedy');
+    expect(comedy.dropped).toEqual([{ phrase: 'not a comedy', reason: 'not_supported' }]);
+    expect(comedy.request.genres).toBeUndefined();
+    expect(comedy.request.namedGenres).toBeUndefined();
+    expect(readNegations('a thriller, not too slow').dropped).toEqual([{ phrase: 'not too slow', reason: 'not_supported' }]);
+    expect(readNegations('not tonight').dropped).toEqual([]);
+  });
+
+  it('keeps the earlier of two feel words that pull one axis apart, and drops the later one', async () => {
+    const r = await parse('a light but dark comedy');
+    expect(r.request.axisTarget).toEqual({ tone: 0 });
+    expect(r.dropped).toEqual([{ phrase: 'dark', reason: 'conflict', with: 'light' }]);
+    expect(readFeel('a dark but light film')).toMatchObject({ axes: { tone: 1 }, dropped: [{ phrase: 'light', with: 'dark' }] });
+    expect(readFeel('slow, then fast-paced')).toMatchObject({ axes: { pace: 0 }, applied: ['slow'], dropped: [{ phrase: 'fast-paced', with: 'slow' }] });
+    expect(readFeel('sad and dark')).toEqual({ axes: { tone: 0.75, intensity: 1 }, applied: [], dropped: [] });
+  });
+
+  it('drops series words: picks are films', async () => {
+    expect((await parse('a crime series')).dropped).toEqual([{ phrase: 'series', reason: 'series' }]);
+    expect((await parse('a good tv show')).dropped).toEqual([{ phrase: 'tv show', reason: 'series' }]);
+    expect((await parse('a british miniseries')).dropped).toEqual([{ phrase: 'miniseries', reason: 'series' }]);
+  });
+
+  it('reads a decade as years', async () => {
+    const cases: Array<[string, number]> = [
+      ['a 1970s thriller', 1970],
+      ['something from the 80s', 1980],
+      ["a '60s musical", 1960],
+      ['nineties comedy', 1990],
+      ['a 2000s drama', 2000],
+      ['an 00s comedy', 2000],
+      ['10s indie', 2010],
+      ['the 2020s', 2020],
+      ['the 1920s', 1920],
+    ];
+    for (const [text, from] of cases) expect((await parse(text)).request.years, text).toEqual({ from, to: from + 9 });
+    for (const text of ['in my 20s', '1980', 'the 1980s1', 'twenties', 'top 10']) expect(readEra(text), text).toBeNull();
+  });
+
+  it('reads "noir" as a topic, not a dark tone, and "sci fi" as science fiction', async () => {
+    const noir = await parse('noir', 'dark_gritty');
+    expect(noir.request.axisTarget).toBeUndefined();
+    expect(noir.request.moodId).toBeUndefined();
+    expect(noir.request.namesTopic).toBe(true);
+    for (const text of ['sci fi movie', 'a sci-fi film', 'scifi']) expect((await parse(text)).request.genres, text).toEqual(['science_fiction']);
+  });
+});
+
+describe('the mood rule', () => {
+  it('keeps the nearest mood on a mood cue or a feel word', async () => {
+    expect((await parse('something cozy')).request.moodId).toBe('cozy');
+    expect((await parse('make me laugh', 'funny')).request.moodId).toBe('funny');
+    expect((await parse('a feel-good film', 'feel_good')).request.moodId).toBe('feel_good');
+    expect((await parse('slow and quiet', 'calm_beautiful')).request.moodId).toBe('calm_beautiful');
+  });
+
+  it('keeps no mood for a text with no cue and no genre', async () => {
+    for (const text of ['Kubrick', 'Iranian new wave', 'dinosaurs', 'a black-and-white film noir']) expect((await parse(text, 'epic')).request.moodId, text).toBeUndefined();
+  });
+
+  it('keeps a mood next to named genres only when it stands for one of them', async () => {
+    expect((await parse('a crime film', 'dark_gritty')).request.moodId).toBe('dark_gritty');
+    expect((await parse('a gritty war movie', 'dark_gritty')).request.moodId).toBeUndefined();
+  });
+
+  it('keeps no mood on a seed request', async () => {
+    const seeded = await parseText('like Arrival but set in space', { embedder: moodEmbedder('mind_bending'), resolveTitle: async (t) => (t === 'Arrival' ? 'Q1' : null) });
+    expect(seeded.request.seed).toEqual({ filmId: 'Q1', modifiers: [] });
+    expect(seeded.request.genres).toEqual(['science_fiction']);
+    expect(seeded.request.moodId).toBeUndefined();
+  });
+});
+
+describe('the words ranked by meaning', () => {
+  it('marks a text whose words no rule reads', async () => {
+    expect((await parse('a film about a lighthouse keeper')).semantic).toBe(true);
+    expect((await parse('Iranian new wave')).semantic).toBe(true);
+    for (const text of ['a dark, slow, complex film', 'a heist film with a clever twist', 'something cozy', 'a 1970s thriller', 'a crime series']) {
+      expect((await parse(text)).semantic, text).toBeUndefined();
+    }
+    expect(otherWords('films by Andrei Tarkovsky')).toEqual(['andrei', 'tarkovsky']);
+  });
+});

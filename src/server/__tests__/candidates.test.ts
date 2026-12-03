@@ -53,6 +53,10 @@ const requests: Array<[string, RecommendInput]> = [
   ['never horror and romance, horror named', input({ genres: ['horror'], namedGenres: ['horror'] }, { stated: { ...NO_ANSWERS, neverGenres: ['horror', 'romance', 'thriller'] } })],
   ['gentle', input({ moodId: 'adrenaline' }, { stated: { ...NO_ANSWERS, intensity: 'gentle' } })],
   ['some tension', input({}, { stated: { ...NO_ANSWERS, intensity: 'some_tension' } })],
+  ['the 2010s', input({ years: { from: 2010, to: 2019 } })],
+  ['not scary, horror named', input({ withoutGenres: ['horror'], namedGenres: ['horror'] })],
+  ['slow and not dark', input({ axisBounds: { pace: { max: 0.5 }, tone: { max: 0.5 } } })],
+  ['fast-paced', input({ axisBounds: { pace: { min: 0.5 } } })],
 ];
 
 describe('candidate source: SQL and engine filters agree on the fixture DB', () => {

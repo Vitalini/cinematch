@@ -29,6 +29,15 @@ export interface RecommendRequest {
    * set by the server. Only the axes the text speaks to are present.
    */
   axisTarget?: Partial<Axes>;
+  /**
+   * Axis limits the free text sets ("slow": pace at most 0.5; "not depressing": tone at most
+   * 0.5), set by the server. A film needs a mood row inside them.
+   */
+  axisBounds?: Partial<Record<keyof Axes, { min?: number; max?: number }>>;
+  /** The decade the free text names ("a 1970s thriller"): films released from `from` to `to`. */
+  years?: { from: number; to: number };
+  /** Genre buckets the free text rules out ("not scary": horror). A film with one fails; nothing lifts them. */
+  withoutGenres?: string[];
   maxRuntimeMin?: number;
   /** Who watches, when the request names it; without it the "About you" answers preset it (`requestCompany`). */
   company?: Company;
@@ -177,11 +186,13 @@ export interface RecommendResult {
 /** Hard filters, shared by the engine and the SQL candidate query. */
 export interface Filters {
   maxRuntimeMin: number | null;
-  /** Films must be released after this year (the `newer` modifier), or null. */
+  /** Films must be released after this year (the `newer` modifier or a named decade), or null. */
   afterYear: number | null;
-  /** Lowest axis values a film may have (`darker`, `faster`): strictly past the seed. Needs a mood row. */
+  /** Films must be released before this year (a named decade), or null. */
+  beforeYear: number | null;
+  /** Lowest axis values a film may have: `darker` and `faster` strictly past the seed, "fast-paced" text. Needs a mood row. */
   axisMin: Partial<Axes>;
-  /** Highest axis values a film may have (`lighter`): strictly below the seed. Needs a mood row. */
+  /** Highest axis values a film may have: `lighter` strictly below the seed, "slow" and "not depressing" text. Needs a mood row. */
   axisMax: Partial<Axes>;
   /** Company "kids", or a viewer under 13. */
   kids: boolean;
@@ -195,7 +206,7 @@ export interface Filters {
   requireMood: boolean;
   /** Genre buckets a film needs at least one of, or null for any genre. */
   genres: ReadonlySet<string> | null;
-  /** The viewer's never genres the request does not lift, or null for none: a film with one fails. */
+  /** The viewer's never genres the request does not lift and the genres its text rules out, or null for none: a film with one fails. */
   neverGenres: ReadonlySet<string> | null;
   /** The viewer's intensity ceiling, on a request that names no topic; else null. */
   ceiling: Ceiling | null;

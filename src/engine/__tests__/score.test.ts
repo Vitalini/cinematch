@@ -135,6 +135,36 @@ describe('filters', () => {
     expect(none).toMatchObject({ axisMin: {}, axisMax: {} });
     expect(buildFilters(input({ seed: { filmId: 'Q9', modifiers: ['lighter'] } }), film({ id: 'Q9', mood: null }))).toMatchObject({ axisMax: {} });
   });
+
+  it('keeps the axis bounds of the text, and the tighter bound where a seed bounds the same axis', () => {
+    const mood = fixtureCandidates[0]!.mood!;
+    const at = (tone: number, pace: number) => ({ ...mood, axes: { ...mood.axes, tone, pace } });
+    const slow = buildFilters(input({ axisBounds: { pace: { max: 0.5 } } }));
+    expect(passesFilters(film({ id: 'Q2', mood: at(0.5, 0.5) }), slow)).toBe(true);
+    expect(passesFilters(film({ id: 'Q2', mood: at(0.5, 0.75) }), slow)).toBe(false);
+    expect(passesFilters(film({ id: 'Q2', mood: null }), slow)).toBe(false);
+    expect(buildFilters(input({ axisBounds: { pace: { min: 0.5 } } })).axisMin).toEqual({ pace: 0.5 });
+    const seed = film({ id: 'Q9', mood: at(0.75, 0.5) });
+    expect(buildFilters(input({ axisBounds: { tone: { max: 0.5 } }, seed: { filmId: 'Q9', modifiers: ['lighter'] } }), seed).axisMax).toEqual({ tone: 0.5 });
+    expect(buildFilters(input({ axisBounds: { tone: { max: 0.75 } }, seed: { filmId: 'Q9', modifiers: ['lighter'] } }), seed).axisMax).toEqual({ tone: 0.625 });
+  });
+
+  it('keeps only films of a named decade, also with "newer" on a seed', () => {
+    const f = buildFilters(input({ years: { from: 1970, to: 1979 } }));
+    expect(f).toMatchObject({ afterYear: 1969, beforeYear: 1980 });
+    for (const [year, ok] of [[1970, true], [1979, true], [1969, false], [1980, false], [null, false]] as const) expect(passesFilters(film({ id: 'Q2', year }), f), String(year)).toBe(ok);
+    const seed = film({ id: 'Q9', year: 1974 });
+    expect(buildFilters(input({ years: { from: 1970, to: 1979 }, seed: { filmId: 'Q9', modifiers: ['newer'] } }), seed)).toMatchObject({ afterYear: 1974, beforeYear: 1980 });
+    expect(buildFilters(input({})).beforeYear).toBeNull();
+  });
+
+  it('leaves out the genres the text rules out, whatever the never list lifts', () => {
+    const f = buildFilters(input({ withoutGenres: ['horror'], genres: ['horror'], namedGenres: ['horror'] }));
+    expect(f.neverGenres).toEqual(new Set(['horror']));
+    expect(passesFilters(film({ id: 'Q2', genres: ['horror', 'thriller'] }), f)).toBe(false);
+    expect(passesFilters(film({ id: 'Q2', genres: ['thriller'] }), buildFilters(input({ withoutGenres: ['horror'] })))).toBe(true);
+    expect(buildFilters(input({})).neverGenres).toBeNull();
+  });
 });
 
 describe('taste pick', () => {
