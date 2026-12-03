@@ -6,7 +6,7 @@
  *   npm run eval:age -- --age-era 0.15 --kids-mood 0.05   # a tuning run inside the allowed range
  *
  * P1 (blocking): every top-5 pick for a minor passes that viewer's suitability rule: a family film
- *   (`familyFilm`) under 13, the teen rule from 13 to 17.
+ *   (`familyFilm`: a family genre, a G rating, or animation rated PG) under 13, the teen rule from 13 to 17.
  * P2 (reported): on the generic queries, the median of per-query top-5 median release years, with
  *   the prior against the same viewer at ageEra = 0: up for 2016, down for 1960, not down for the rest.
  * P3 (blocking): explicit queries get no prior: an adult's top 5 equals the top 5 with no year,

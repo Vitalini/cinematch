@@ -1,10 +1,10 @@
-import { inArray, sql } from 'drizzle-orm';
+import { eq, inArray, sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { derive } from '../../data/derive.ts';
 import { EMBEDDING_DIM, type Embedder } from '../../data/embed/model.ts';
 import { openDb, type DbHandle } from '../../db/client.ts';
 import { loadFixture } from '../../db/load-fixture.ts';
-import { filmMood, profile, reaction } from '../../db/schema.ts';
+import { film, filmMood, profile, reaction } from '../../db/schema.ts';
 import { byTitle, fixtureCandidates, fixtureTags, fixtureVector, input } from '../../engine/__tests__/fixture-source.ts';
 import { buildFilters, familyFilm, passesFilters } from '../../engine/filters.ts';
 import { createMemorySource } from '../../engine/memory-source.ts';
@@ -80,6 +80,24 @@ describe('candidate source: SQL and engine filters agree on the fixture DB', () 
     const expected = fixtureCandidates.filter(familyFilm).map((c) => c.id).sort();
     expect(expected).toHaveLength(5);
     expect(ids(await pg.candidates({ vector: null, target: null, moodId: null, filters, limit: 1000 })).sort()).toEqual(expected);
+  });
+
+  it('admits an animated film without a family bucket only when rated G or PG, in SQL as the engine does', async () => {
+    const filters = buildFilters(input({ company: 'kids' }));
+    // Mild fixture films without horror or war, turned into animated films without a family bucket at G, PG, PG-13 and unrated.
+    const mild = fixtureCandidates.filter((c) => c.mood && familyFilm({ ...c, genres: ['family'], minAge: null })).slice(0, 4);
+    expect(mild).toHaveLength(4);
+    const changed = mild.map((c, i) => ({ ...c, genres: ['animation', 'fantasy'], minAge: [0, 8, 13, null][i]! }));
+    const saved = await h.db.select({ id: film.id, genreBuckets: film.genreBuckets, minAge: film.minAge }).from(film).where(inArray(film.id, ids(mild)));
+    try {
+      for (const c of changed) await h.db.update(film).set({ genreBuckets: c.genres, minAge: c.minAge }).where(eq(film.id, c.id));
+      const all = fixtureCandidates.map((c) => changed.find((x) => x.id === c.id) ?? c);
+      const expected = all.filter(familyFilm).map((c) => c.id).sort();
+      expect(changed.filter(familyFilm).map((c) => c.minAge)).toEqual([0, 8]);
+      expect(ids(await pg.candidates({ vector: null, target: null, moodId: null, filters, limit: 1000 })).sort()).toEqual(expected);
+    } finally {
+      for (const r of saved) await h.db.update(film).set({ genreBuckets: r.genreBuckets, minAge: r.minAge }).where(eq(film.id, r.id));
+    }
   });
 
   it('judges a film without a mood row by its genres under the ceiling, in SQL as the engine does', async () => {

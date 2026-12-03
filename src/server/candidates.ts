@@ -3,7 +3,7 @@ import type { Db } from '../db/client.ts';
 import type { CriticScore, MoodFit } from '../db/schema.ts';
 import { INTENSE_GENRES, INTENSITY_MAX } from '../engine/about.ts';
 import { FAMILY_GENRES, type Suitability } from '../engine/age.ts';
-import { FAMILY_AXIS_BELOW, G_MIN_AGE, KIDS_MAX_AGE, MADE_FOR_FAMILY_GENRES, NOT_FOR_CHILDREN_GENRES, TEEN_MAX_INTENSITY } from '../engine/filters.ts';
+import { ANIMATION_FORMAT, FAMILY_AXIS_BELOW, FAMILY_GENRE, G_MIN_AGE, KIDS_MAX_AGE, NOT_FOR_CHILDREN_GENRES, TEEN_MAX_INTENSITY } from '../engine/filters.ts';
 import { createMemorySource } from '../engine/memory-source.ts';
 import { AXES, normalisePoint, targetAxes } from '../engine/moods.ts';
 import { SCALE_QUANTILES, scaleFrom, SELF_COS, type SimilarityScale } from '../engine/scale.ts';
@@ -91,7 +91,7 @@ export function toCandidate(r: FilmRow): Candidate {
 }
 
 /** A film made for children or families as SQL over `f` and its effective mood row `m` (it mirrors `familyFilm`). */
-const FAMILY_FILM_SQL = sql`(f.genre_buckets && ${textArray(MADE_FOR_FAMILY_GENRES)} or f.min_age = ${G_MIN_AGE})
+const FAMILY_FILM_SQL = sql`(${FAMILY_GENRE} = any(f.genre_buckets) or f.min_age = ${G_MIN_AGE} or (${ANIMATION_FORMAT} = any(f.genre_buckets) and f.min_age = ${KIDS_MAX_AGE}))
   and (f.min_age is null or f.min_age <= ${KIDS_MAX_AGE})
   and m.film_id is not null and (m.tone - 1) / 4.0 < ${FAMILY_AXIS_BELOW} and (m.intensity - 1) / 4.0 < ${FAMILY_AXIS_BELOW}
   and not (f.genre_buckets && ${textArray(NOT_FOR_CHILDREN_GENRES)})`;

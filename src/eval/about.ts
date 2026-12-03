@@ -17,7 +17,8 @@
  * A7 (reported) eras: the median release year moves toward the liked eras.
  * A8 (reported) company: the watch company moves the picks its way.
  * A9 (blocking) child: every pick of a viewer under 13 is a family film (`familyFilm`: made for
- *   children or families).
+ *   children or families: a family genre, a G rating, or animation rated PG; animation alone, unrated
+ *   or rated above PG, is not enough).
  * A10 (blocking) kids only: with Kids as the only company, at least 0.6 of the generic picks are
  *   family films (the preset kids filter makes them all family films), and with "solo" named no
  *   pick, generic or explicit, has the kids lean or its line.

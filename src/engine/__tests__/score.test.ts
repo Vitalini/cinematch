@@ -73,12 +73,18 @@ describe('weights', () => {
 const film = (over: Partial<Candidate>): Candidate => ({ ...fixtureCandidates[0]!, ...over });
 
 describe('filters', () => {
-  it('counts a film as made for children or families only with a family genre or a G rating, a mild mood row and no rating above PG', () => {
+  it('counts a film as made for children or families only with a family genre, a G rating or animation rated PG, a mild mood row and no rating above PG', () => {
     /** A film with genre buckets, a minimum age and tone and intensity levels of 1-5, or no mood row. */
     const at = (genres: string[], minAge: number | null, tone: number, intensity: number) =>
       film({ genres, minAge, mood: { axes: { tone: normaliseAxis(tone), pace: 0.5, intensity: normaliseAxis(intensity), complexity: 0.5 }, fits: {}, familyOk: true, family: null, ageMin: null, known: null } });
     expect(familyFilm(at(['family', 'comedy'], 8, 3, 2))).toBe(true);
     expect(familyFilm(at(['animation'], 13, 2, 2))).toBe(false);
+    // Animation is a format: unrated or rated R it admits nothing on its own; rated PG, or with a family bucket, it does.
+    expect(familyFilm(at(['animation', 'fantasy'], null, 2, 2))).toBe(false);
+    expect(familyFilm(at(['animation', 'fantasy'], 17, 2, 2))).toBe(false);
+    expect(familyFilm(at(['animation', 'fantasy'], 8, 2, 2))).toBe(true);
+    expect(familyFilm(at(['animation', 'family'], null, 2, 2))).toBe(true);
+    expect(familyFilm(at(['comedy'], 0, 2, 2))).toBe(true);
     expect(familyFilm(at(['drama'], 0, 3, 3))).toBe(true);
     expect(familyFilm(at(['family', 'horror'], 8, 2, 2))).toBe(false);
     expect(familyFilm(at(['animation', 'war'], null, 2, 2))).toBe(false);

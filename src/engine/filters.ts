@@ -6,8 +6,10 @@ import type { Axes, Candidate, Filters, RecommendInput, SeedModifier } from './t
 export const KIDS_MAX_AGE = 8;
 /** The `min_age` of a film rated G. */
 export const G_MIN_AGE = 0;
-/** Genre buckets of films made for children or families. */
-export const MADE_FOR_FAMILY_GENRES: readonly string[] = ['family', 'animation'];
+/** The genre bucket of films made for children or families. */
+export const FAMILY_GENRE = 'family';
+/** The format flag that counts as made for families only next to a family bucket or a G or PG rating. */
+export const ANIMATION_FORMAT = 'animation';
 /** Genre buckets a film for children never has. */
 export const NOT_FOR_CHILDREN_GENRES: readonly string[] = ['horror', 'war'];
 /** A film for children stays below this normalised tone and intensity: level 4 on the 1-5 scale. */
@@ -91,12 +93,13 @@ export function buildFilters(input: RecommendInput, seed?: Candidate | null): Fi
 }
 
 /**
- * A film made for children or families: a family or animation genre, or rated G; never horror or
- * war, never rated above PG, and a mood row with tone and intensity below level 4. Company "kids",
- * a viewer under 13 and the kids lean of the watch company all read this one signal.
+ * A film made for children or families: a family genre, or rated G, or animated and rated PG
+ * (animation is a format, so it never admits an unrated film or one rated above PG on its own);
+ * never horror or war, never rated above PG, and a mood row with tone and intensity below level 4.
+ * Company "kids", a viewer under 13 and the kids lean of the watch company all read this one signal.
  */
 export function familyFilm(c: Pick<Candidate, 'minAge' | 'mood' | 'genres'>): boolean {
-  const madeForFamilies = c.genres.some((g) => MADE_FOR_FAMILY_GENRES.includes(g)) || c.minAge === G_MIN_AGE;
+  const madeForFamilies = c.genres.includes(FAMILY_GENRE) || c.minAge === G_MIN_AGE || (c.genres.includes(ANIMATION_FORMAT) && c.minAge === KIDS_MAX_AGE);
   const rated = c.minAge == null || c.minAge <= KIDS_MAX_AGE;
   const mild = c.mood != null && c.mood.axes.tone < FAMILY_AXIS_BELOW && c.mood.axes.intensity < FAMILY_AXIS_BELOW;
   return madeForFamilies && rated && mild && !c.genres.some((g) => NOT_FOR_CHILDREN_GENRES.includes(g));
