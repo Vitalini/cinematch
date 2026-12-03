@@ -430,6 +430,67 @@ describe('"About you" answers', () => {
     expect(anyone.understood).not.toHaveProperty('ceiling');
   });
 
+  describe('the Taste grid', () => {
+    const film = (id: string) => fixtureCandidates.find((c) => c.id === id)!;
+    const grid = async (about: unknown, birthYear?: number) => {
+      const cookie = await fresh();
+      await handleProfilePatch(rt, patch({ about, ...(birthYear ? { birthYear } : {}) }, cookie));
+      return { cookie, ids: (await read(await handleOnboardingGet(rt, get('/onboarding', cookie)))).films.map((f: { id: string }) => f.id) as string[] };
+    };
+    const none = { watchWith: [], lovedGenres: [], neverGenres: [], eras: [], intensity: null };
+    const today = async () => (await grid(null)).ids;
+
+    it('starts with the loved genre, as many as the catalog holds, then today\'s order', async () => {
+      const comedies = fixtureCandidates.filter((c) => c.genres.includes('comedy')).length;
+      const { ids } = await grid({ ...none, lovedGenres: ['comedy'] });
+      expect(ids).toHaveLength(30);
+      expect(ids.slice(0, comedies).every((id) => film(id).genres.includes('comedy'))).toBe(true);
+      const rest = (await today()).filter((id) => !film(id).genres.includes('comedy'));
+      const k = Math.min(30 - comedies, rest.length);
+      expect(ids.slice(comedies, comedies + k)).toEqual(rest.slice(0, k));
+    });
+
+    it('starts with films that have both a loved genre and a liked era', async () => {
+      const { ids } = await grid({ ...none, lovedGenres: ['drama'], eras: ['1990s_2000s'] });
+      const both = fixtureCandidates.filter((c) => c.genres.includes('drama') && c.year! >= 1990 && c.year! <= 2009).length;
+      expect(both).toBeGreaterThan(0);
+      for (const id of ids.slice(0, both)) {
+        expect(film(id).genres).toContain('drama');
+        expect(film(id).year).toBeGreaterThanOrEqual(1990);
+        expect(film(id).year).toBeLessThanOrEqual(2009);
+      }
+    });
+
+    it('leaves never-genre films out, except films the viewer rated', async () => {
+      const { cookie, ids } = await grid({ ...none, neverGenres: ['drama'] });
+      expect(ids.length).toBeGreaterThan(0);
+      expect(ids.some((id) => film(id).genres.includes('drama'))).toBe(false);
+      const rated = fixtureCandidates.find((c) => c.genres.includes('drama'))!.id;
+      await handleReactionPost(rt, post('/reactions', { filmId: rated, kind: 'love' }, cookie));
+      const after = (await read(await handleOnboardingGet(rt, get('/onboarding', cookie)))).films.map((f: { id: string }) => f.id);
+      expect(after.filter((id: string) => film(id).genres.includes('drama'))).toEqual([rated]);
+    });
+
+    it("keeps a child's grid to films that pass the kids rule", async () => {
+      const { ids } = await grid({ ...none, lovedGenres: ['crime'] }, new Date().getUTCFullYear() - 9);
+      expect(ids.length).toBeGreaterThan(0);
+      for (const id of ids) expect(kidsOk(film(id))).toBe(true);
+    });
+
+    it("gives today's grid to answers with no genre or era", async () => {
+      expect((await grid({ ...none, watchWith: ['kids'], intensity: 'gentle' })).ids).toEqual(await today());
+    });
+
+    it('offers no pack for a never genre', async () => {
+      const { cookie } = await grid({ ...none, neverGenres: ['thriller'] });
+      const res = await handleOnboardingGet(rt, get('/onboarding?pack=thriller', cookie));
+      expect(res.status).toBe(404);
+      expect((await read(res)).error.code).toBe('no_pack');
+      const { themes } = await read(await handleOnboardingGet(rt, get('/onboarding', cookie)));
+      expect(themes.map((th: { id: string }) => th.id)).not.toContain('thriller');
+    });
+  });
+
   it('refuses each invalid answer with the path of the field', async () => {
     const cookie = await fresh();
     const cases: Array<[unknown, string, string?]> = [

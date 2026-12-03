@@ -1,8 +1,10 @@
-import { sql } from 'drizzle-orm';
+import { sql, type SQL } from 'drizzle-orm';
 import { posterUrl, TMDB_MAX_AGE_DAYS } from '../data/tmdb/client.ts';
 import type { Db } from '../db/client.ts';
+import { ERA_IDS, ERA_YEARS } from '../engine/about.ts';
 import { NO_RULE, type Suitability } from '../engine/age.ts';
-import { suitabilitySql, textArray } from './candidates.ts';
+import type { AboutYou } from './about-answers.ts';
+import { neverSql, suitabilitySql, textArray } from './candidates.ts';
 import { filmEffective, moodEffective } from './overrides.ts';
 
 /** What a card shows about a film. Display data only: none of it feeds the ranking. */
@@ -76,29 +78,77 @@ export async function filmViews(db: Db, ids: readonly string[]): Promise<FilmVie
   return ids.flatMap((id) => byId.get(id) ?? []);
 }
 
+/** `true` when a film has none of the never genres. */
+const withoutNever = (never: readonly string[]): SQL => neverSql({ neverGenres: never.length ? new Set(never) : null, namedGenres: null });
+
+/** The era id of the effective film `f` from its year, as SQL; null for an unknown year. */
+const eraSql = sql`(case ${sql.join(
+  ERA_IDS.map((id) => (ERA_YEARS[id].to != null ? sql`when f.year <= ${ERA_YEARS[id].to} then ${id}` : sql`when f.year is not null then ${id}`)),
+  sql` `,
+)} end)`;
+
+/**
+ * Films from the loved genres and liked eras, up to `n`: first the films with both (when both are
+ * given), then those with either. Inside a tier the loved genres take turns in the viewer's order
+ * (the eras do when no genre is loved), each by popularity. Documentaries only when loved.
+ */
+async function statedFilms(db: Db, about: AboutYou, where: SQL, n: number): Promise<string[]> {
+  const { lovedGenres, eras } = about;
+  if (lovedGenres.length + eras.length === 0) return [];
+  const lovedPos = lovedGenres.length ? sql`(select min(array_position(${textArray(lovedGenres)}, g)) from unnest(f.genre_buckets) g)` : sql`null::int`;
+  const eraPos = eras.length ? sql`array_position(${textArray(eras)}, ${eraSql})` : sql`null::int`;
+  const tier = lovedGenres.length && eras.length ? sql`case when ${lovedPos} is not null and ${eraPos} is not null then 0 else 1 end` : sql`0`;
+  const documentaries = lovedGenres.includes('documentary') ? sql`true` : sql`not ('documentary' = any(f.genre_buckets))`;
+  const res = await db.execute<{ id: string }>(sql`
+    select id from (
+      select f.id, f.pop_pct, f.sitelinks, ${tier} as tier, ${lovedPos} as loved_pos, ${eraPos} as era_pos,
+        row_number() over (
+          partition by ${tier}, ${lovedPos}, case when ${lovedPos} is null then ${eraPos} end
+          order by f.pop_pct desc nulls last, f.sitelinks desc, substring(f.id from 2)::bigint
+        ) as rn
+      from ${filmEffective} f join film_embedding e on e.film_id = f.id left join ${moodEffective} m on m.film_id = f.id
+      where ${where} and ${documentaries} and (${lovedPos} is not null or ${eraPos} is not null)
+    ) ranked
+    order by tier, rn, loved_pos nulls last, era_pos, pop_pct desc nulls last, sitelinks desc, substring(id from 2)::bigint
+    limit ${n}`);
+  return res.rows.map((r) => r.id);
+}
+
 /**
  * Films to rate on the first visit: the best-known film whose strongest mood is each of the
- * twelve moods, then the best-known films overall up to `n`. Documentaries, hidden films and films
- * that fail the viewer's age rule are left out.
+ * twelve moods, then the best-known films overall up to `n`. Documentaries are left out.
  */
-export async function onboardingFilms(db: Db, rule: Suitability = NO_RULE, n = 30): Promise<FilmView[]> {
-  const suitable = suitabilitySql(rule);
+async function popularFilms(db: Db, where: SQL, n: number): Promise<string[]> {
   const perMood = await db.execute<{ id: string }>(sql`
     select id from (
       select f.id, f.pop_pct, f.sitelinks,
         row_number() over (partition by m.moods->0->>'id' order by f.pop_pct desc nulls last, f.sitelinks desc, substring(f.id from 2)::bigint) as rn
       from ${filmEffective} f join ${moodEffective} m on m.film_id = f.id join film_embedding e on e.film_id = f.id
-      where jsonb_array_length(m.moods) > 0 and not ('documentary' = any(f.genre_buckets)) and not f.hidden and ${suitable}
+      where jsonb_array_length(m.moods) > 0 and not ('documentary' = any(f.genre_buckets)) and ${where}
     ) ranked
     where rn = 1
     order by pop_pct desc nulls last, sitelinks desc, substring(id from 2)::bigint`);
   const ids = perMood.rows.map((r) => r.id).slice(0, n);
   const rest = await db.execute<{ id: string }>(sql`
     select f.id from ${filmEffective} f join film_embedding e on e.film_id = f.id left join ${moodEffective} m on m.film_id = f.id
-    where not ('documentary' = any(f.genre_buckets)) and not f.hidden and f.id <> all(${textArray(ids)}) and ${suitable}
+    where not ('documentary' = any(f.genre_buckets)) and f.id <> all(${textArray(ids)}) and ${where}
     order by f.pop_pct desc nulls last, f.sitelinks desc, substring(f.id from 2)::bigint
     limit ${Math.max(0, n - ids.length)}`);
-  return filmViews(db, [...ids, ...rest.rows.map((r) => r.id)]);
+  return [...ids, ...rest.rows.map((r) => r.id)];
+}
+
+/**
+ * Films to rate on the Taste screen, up to `n`. With loved genres or liked eras, their films come
+ * first (`statedFilms`); the popular list fills the rest in its own order. Hidden films, films of a
+ * never genre and films that fail the viewer's age rule are left out.
+ */
+export async function onboardingFilms(db: Db, rule: Suitability = NO_RULE, about: AboutYou | null = null, n = 30): Promise<FilmView[]> {
+  const where = sql`not f.hidden and ${suitabilitySql(rule)} and ${withoutNever(about?.neverGenres ?? [])}`;
+  const stated = about ? await statedFilms(db, about, where, n) : [];
+  const chosen = new Set(stated);
+  // Enough of the popular list that it still fills the grid once the stated films are taken out.
+  const popular = (await popularFilms(db, where, n + stated.length)).filter((id) => !chosen.has(id));
+  return filmViews(db, [...stated, ...popular].slice(0, n));
 }
 
 /** True when any TMDB display data is stored, so the TMDB notice must show. */

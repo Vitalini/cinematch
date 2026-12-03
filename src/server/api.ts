@@ -13,7 +13,7 @@ import { getRuntime, type Runtime } from './runtime.ts';
 import { MAX_QUERY, queryIndex, type Hit } from './search.ts';
 import { removeWatch, seriesStates, seriesViews, setWatch, UNSEEN_SERIES, unwatchBody, watchBody, watchedSeries, type SeriesState, type SeriesView } from './series.ts';
 import { loadStats } from './stats.ts';
-import { badgeProgress, isThemeId, themeOffers, themePack, visibleThemes } from './themes.ts';
+import { badgeProgress, isThemeId, orderThemes, themeOffers, themePack, visibleThemes } from './themes.ts';
 import { clearCookieHeader, COOKIE_NAME, readCookie, resolveSession, verifyProfileId, type Session } from './session.ts';
 
 /** Rated films a profile needs before onboarding counts as done. */
@@ -128,7 +128,10 @@ export async function handleTitleSearch(rt: Runtime, req: Request): Promise<Resp
   return json({ query, results: await searchTitles(rt, session.profileId, query, limit.data) }, 200, session);
 }
 
-/** `GET /api/v1/onboarding`: films to rate, with the profile's ratings so far from any screen. */
+/**
+ * `GET /api/v1/onboarding`: films to rate, with the profile's ratings so far from any screen, its year
+ * of birth and its "About you" answers. The films, the theme order and the packs follow the answers.
+ */
 export async function handleOnboardingGet(rt: Runtime, req: Request): Promise<Response> {
   const pack = new URL(req.url).searchParams.get('pack');
   if (pack != null && !isThemeId(pack)) return fail(400, 'unknown_theme', `Unknown theme: ${pack}`);
@@ -136,14 +139,14 @@ export async function handleOnboardingGet(rt: Runtime, req: Request): Promise<Re
   const [ratings, { birthYear, about }] = await Promise.all([ratingsOf(rt, session.profileId), loadAboutYou(rt.db, session.profileId)]);
   const rule = minorRule(viewerOf(birthYear));
   const [catalog, forViewer] = await Promise.all([rt.themeCounts(NO_RULE), rt.themeCounts(rule)]);
-  const themes = themeOffers(catalog, forViewer);
+  const themes = orderThemes(themeOffers(catalog, forViewer), about);
   if (pack != null) {
     if (!themes.some((th) => th.id === pack && th.pack)) return fail(404, 'no_pack', `The theme ${pack} has no pack for this profile.`, session);
-    const ids = await themePack(rt.db, pack, rule);
+    const ids = await themePack(rt.db, pack, rule, about?.neverGenres);
     const inPack = new Set(ids);
     return json({ films: await filmViews(rt.db, ids), ratings: ratings.filter((r) => inPack.has(r.filmId)) }, 200, session);
   }
-  const films = await onboardingFilms(rt.db, rule);
+  const films = await onboardingFilms(rt.db, rule, about);
   const shown = new Set(films.map((f) => f.id));
   const extra = await filmViews(rt.db, ratings.map((m) => m.filmId).filter((id) => !shown.has(id)));
   return json({ films: [...films, ...extra], ratings, minMarks: ONBOARDING_MIN_MARKS, birthYear, about, themes }, 200, session);
