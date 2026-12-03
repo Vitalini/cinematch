@@ -264,7 +264,8 @@ export async function runAboutEval(
       kidsChip,
       companyOnce,
       a1: null, a2: null, a3: null, a4: null, a5: null, a6: null, a7: null, a8: null, a9: null, a10: null, a11: null, a12: null, a13: null,
-      a14: kidsChip.passed === kidsChip.checked,
+      // A property that checked no pick holds nothing: an empty answer fails it.
+      a14: kidsChip.checked > 0 && kidsChip.passed === kidsChip.checked,
       a15: companyOnce.equal === companyOnce.total && companyOnce.kidsChipNoLean.passed === companyOnce.kidsChipNoLean.checked,
       a16: nextPage.repeated === 0 && [nextPage.never, nextPage.ceiling, nextPage.child, nextPage.kidsChip].every((c) => c == null || c.passed === c.checked),
       nextPage,

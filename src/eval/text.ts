@@ -357,7 +357,8 @@ export async function runTextEval(catalog: EvalCatalog, db: Db, deps: ParseDeps,
     cinephile.push({ text, reading: { ...readingOf(parsed), ...(parsed.semantic && { semantic: true as const }), ...(unclear && { unclear: true as const }) }, top });
   }
 
-  const all = (c: Count) => c.passed === c.checked;
+  // A count with nothing checked holds nothing: an empty answer fails the property.
+  const all = (c: Count) => c.checked > 0 && c.passed === c.checked;
   return {
     catalogVersion: catalog.catalogVersion,
     people,
