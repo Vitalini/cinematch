@@ -9,6 +9,10 @@ no releases yet.
 
 ### Added
 
+- Typed requests read people, titles, series, eras, pace and negation words, and show dropped words or unread text.
+- Five more pages through picks without repeats, with a restart and an end note.
+- Added with Undo confirms a film selection in About you and Taste without leaving the form.
+
 - About you: seven optional questions, up to three favourite films saved as Loved it, and a
   starting-point sentence with Edit on Taste and Stats. Existing profiles see an invitation.
 - Never-genre filters, an optional intensity ceiling, and loved-genre and era priors that fade
@@ -52,6 +56,9 @@ no releases yet.
 
 ### Changed
 
+- With kids is a hard family filter; the under-13 rule and Kids lean use the same family signal.
+- A single About-you company answer presets the Watching chip; changing it does not change the profile.
+
 - The year step is now part of About you. The Taste year field moved into the form; History
   keeps its year field. Taste films and theme order follow the answers.
 - The profile API reads and updates `about`; onboarding returns it with the year. Admin profile
@@ -82,6 +89,9 @@ no releases yet.
   refused, GET included.
 
 ### Fixed
+
+- Never genres are strict: naming one genre lifts only that genre, not other never genres on the same film.
+- Search says when it shows closest titles instead of an exact or prefix match.
 
 - The first-visit buttons on Tonight no longer move when the web fonts arrive after the first
   paint: the Latin fonts start loading before it.

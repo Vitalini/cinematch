@@ -73,7 +73,7 @@ flowchart TD
 
 | Stage | What happens | Code |
 |---|---|---|
-| Parse | Rules read the runtime ("under 2 hours"), the company, "like *film*" and words like "documentary". What is left is embedded locally and matched to the nearest mood only when it clearly beats the second best. | `src/server/parse-text.ts` |
+| Parse | Rules read the runtime ("under 2 hours"), the company, "like *film*" and words like "documentary". Remaining words match by meaning; a mood needs both a clear lead and a matching cue or genre. | `src/server/parse-text.ts` |
 | Candidate filter | Hard filters as SQL: runtime limit, company and viewer-age suitability, no films you saw, hid or disliked. | `src/server/candidates.ts`, `src/engine/filters.ts` |
 | Semantic vectors | Every film's text (title, description, genres, directors, plot) is a 768-dimension vector from `bge-base-en-v1.5`, computed on your machine at setup. Retrieval uses pgvector inside PGlite. | `src/data/embed/`, `src/server/candidates.ts` |
 | Mood fit | Each film has four mood axes (tone, pace, intensity, complexity) from a zero-shot tagger, and a fit to each of the 12 moods: half genre match, half embedding percentile. | `src/data/axes/`, `src/engine/moods.ts` |
@@ -87,7 +87,7 @@ candidates and the engine together for the API.
 
 **The age layer is optional.** With no year of birth, rankings and scores are unchanged.
 For minors, suitability rules apply to every request, the default Taste grid and theme packs.
-Below 13 the existing kids rule applies; from 13 to 17, known age ratings take priority over a
+Below 13 the family signal below applies; from 13 to 17, known age ratings take priority over a
 low-intensity, non-horror proxy for unrated films. Age uses the current UTC year minus the birth
 year minus one, so it does not assume a birthday has passed. Generic mood requests get a mild
 boost for films from ages 8–30 and a penalty for much older films. Children also get a small
@@ -112,20 +112,33 @@ marks, not neutral OK ratings. Stated eras replace the age-derived era term; the
 suitability rules remain. Taste starts with loved genres and eras, then fills from the usual list;
 loved themes come first. Up to three favourite films become ordinary Loved it ratings.
 
-Watch company adds a lean on generic requests with the default solo company. Partner leans
-toward gentler tone and Friends toward pace, with weight 0.04; Alone adds no lean. Kids leans
-toward family films: films that pass the kids rule and have a family-leaning genre. The 30 family
-films that fit the mood best join the mood's 30 best fits, and every family film gets 0.05, or
-0.025 when other company is chosen too: the mood still orders each group, and the lean chooses
-between them. A pick it brought in says "You said you watch with kids". Neither lean fades. Kids
-stays a soft lean: it does not enable the hard kids filter or change Tonight's company selection.
-The optional year still controls the age rules described above.
+**Never genres are strict.** Naming a genre lifts only that genre's never filter; a seed lifts
+only its own genres. A film with any other active never genre still fails. A named topic disables
+the ceiling and stated score terms, but the viewer's age rules always hold. A stated reason
+appears only when the loved-genre or era term brought the film into the picks.
 
-**An explicit request wins.** A named topic disables the ceiling and stated score terms. A named
-genre lifts its never filter and keeps films of that genre even if they also have another never
-genre. A seed film lifts its own genres. Other never genres still apply, and the viewer's age
-rules always hold. Without answers, scores and picks are unchanged. A stated reason appears
-only when the loved-genre or era term brought the film into the picks.
+**With kids is a hard family filter.** It uses the same signal as the under-13 rule and the
+About-you Kids lean: a mood row, a family or animation genre bucket or a G rating, no horror or
+war, no known rating above PG, and tone and intensity below level 4. The full catalog has 381
+films with this signal. Fewer matches mean fewer picks, not relaxed limits.
+
+A single About-you company answer presets Tonight's Watching chip: Kids selects With kids,
+Partner selects As a couple, and Alone or Friends selects Solo. Several answers leave Solo.
+Changing the chip affects this visit only. With kids applies the filter without a second lean;
+As a couple applies only the stated partner lean. An explicit Solo removes every company lean.
+Without an explicit company and with a Solo preset, the stated partner and friends leans remain,
+and Kids among several answers adds half of `aboutKids` (0.08). A kids reason line appears only
+on a family film that the lean brought into the picks, never for the With-kids filter alone.
+
+**Typed requests show what was read.** People, film titles, series, eras, pace and negation words
+appear in Understood, with notes for dropped phrases. Series get a search link, not film picks.
+Unread text is quoted with a search link; a near title offers a correction instead of silently
+choosing a film. Title chips include the year. Other words can match by meaning.
+
+**Five more gives the next page.** A full page offers five more films with the same limits and
+no title repeated from earlier pages. Asking the same request again also advances when Five more
+is available. Back to the first five restarts the request; rejected films stay out. When no film
+remains, the page says so and offers a restart.
 
 **No LLM at run time.** The default path uses rules, local embeddings and templates. Two optional
 layers exist and are **off by default**: an LLM that parses free text and rewords reasons, and
@@ -138,9 +151,13 @@ Precision@5 on three golden sets, against two baselines, on the 12,000-film cata
 
 | Set | Queries | CineMatch | Genre-only baseline | Most-popular baseline |
 |---|---:|---:|---:|---:|
-| Main set | 48 | **0.642** | 0.504 | 0.200 |
+| Main set | 48 | **0.650** | 0.525 | 0.204 |
 | Relevance set (blind) | 20 | **0.560** | 0.280 | 0.110 |
 | Mood set (blind) | 24 | **0.433** | 0.375 | 0.125 |
+
+Main judged coverage is 0.966. The family filter changed the kids requests; relevance and mood
+scores did not move. Measurements are recorded in the
+[trust plan](.docs/plans/2026-12-03-trust-picks-plan.md#api-and-engine-as-built-part-a).
 
 Reproduce on your own catalog:
 
@@ -161,50 +178,51 @@ How to read it:
 
 ### Age prior
 
-Measured on the 12,000-film copy with `ageEra = 0.1`, `kidsMood = 0.05` and `kidsFamily = 0.25`,
-as recorded in the [taste plan](.docs/plans/2026-11-29-taste-ratings-badges-age-plan.md#deviations).
-The rules and queries were fixed before the picks were inspected.
-
-| Birth year | Suitability | Family-leaning top 5 | Median release year: prior | Era weight 0, same viewer | No birth year | Explicit-request equality |
-|---|---:|---:|---:|---:|---:|---:|
-| 2016 | 100% (75/75) | 100% (60/60) | 1995 | 1978.5 | 1987 | 3/3 |
-| 2011 | 100% (75/75) | — | 2004.5 | 1987.5 | 1987 | 3/3 |
-| 2008 | 100% (75/75) | — | 2007 | 1992 | 1987 | 3/3 |
-| 1990 | — | — | 2005 | 1987 | 1987 | 3/3 |
-| 1960 | — | — | 1982 | 1987 | 1987 | 3/3 |
-
-Suitability means passing the app's rule, not a human assessment of each film. The family-leaning
-column counts a child's top-5 picks on the generic queries whose top 30 holds at least five
-family-leaning films; each of those picks must have a family-leaning genre. The same-viewer
-comparison holds the suitability filter constant and turns off only the era term. Explicit
-requests keep the same ranking with and without the priors. Reproduce with
-`npm run eval:age -- --dir <catalog-copy>`; the report is `eval/reports/age.json`.
+The current checks pass P1 (suitability), P3 (explicit-request equality) and P4 (family-leaning
+child picks); these block the full gate. P2 reports the release-year shift and remains report-only.
+Suitability means passing the app's rule, not a human assessment of each film. The child rule now
+uses the strict family signal; the teen rule is unchanged. The report is `eval/reports/age.json`.
 
 ### About you
 
-Measured on the same 12,000-film catalog with `aboutGenre = 0.1`, `aboutEra = 0.1`,
-`aboutCompany = 0.04`, `aboutKids = 0.05` and `aboutHalfRatings = 10`. The rules and numbers are recorded in the
-[About you plan](.docs/plans/2026-12-02-about-you-plan.md#api-and-engine-as-built-part-a).
+The [trust plan](.docs/plans/2026-12-03-trust-picks-plan.md#api-and-engine-as-built-part-a)
+records the current checks with `aboutKids = 0.08`. A1–A6 and A9–A16 pass and block the full gate;
+A7 (era shift) and A8 (company lean) are report-only. A10 checks the Kids-only preset's family
+share of 1.00 and that explicit Solo adds no kids lean. A12 allows the kids reason only on family
+films. A15 checks that company counts once; A16 checks that the next page repeats no film and
+keeps the limits.
 
-| Profile | Never pass | Explicit unchanged | Loved share: answers / empty | Ceiling pass | Loved share at 0 / 10 / 40 | Family-film share: answers / without Kids | Mood fit: answers / without Kids |
-|---|---:|---:|---:|---:|---:|---:|---:|
-| Empty | — | — | — | — | — | — | — |
-| Couple | 93/93 | 7/7 | 0.78 / 0.52 | 60/60 | 0.78 / 0.77 / 0.68 | — | — |
-| Family | 93/93 | 7/7 | 0.68 / 0.05 | 60/60 | 0.68 / 0.55 / 0.35 | 0.70 / 0.13 | 0.795 / 0.847 |
-| Noir | 93/93 | 7/7 | 1.00 / 0.83 | — | 1.00 / 1.00 / 0.93 | — | — |
-| Friends | 93/93 | 7/7 | 0.50 / 0.30 | — | 0.50 / 0.47 / 0.38 | — | — |
-| Parents | — | 7/7 | — | — | — | 0.27 / 0.00 | 0.885 / 0.905 |
-| Child | — | 7/7 | — | — | — | — | — |
+A13 checks the soft lean: Parents' mood fit is 0.886 with answers and 0.905 without, a ratio of
+0.979 against the 0.9 floor. The Kids-only hard filter's mood fit, 0.721 / 0.847, is report-only.
+Golden scores are 0.650 / 0.560 / 0.433. The identity snapshots stay unchanged; kids rows are
+checked by property, and every other row still matches its snapshot.
 
-Never and ceiling columns count picks that pass the rule, not human suitability assessments.
-The child passes the age rule on 95/95 picks. Family watches only with kids; Parents are the
-Couple answers with kids added. A1–A6 and A9–A13 pass and block the full gate: A10 needs at least
-0.60 of the generic picks to be family films when Kids is the only company, A11 needs Kids beside
-other company to raise that share, A12 allows the kids line only on family films (34/34 and
-15/15), and A13 keeps the mean mood fit with Kids at 0.9 or more of the fit without Kids. A7 (era
-shift) and A8 (company lean) are report-only. Empty answers keep the golden scores at
-0.642 / 0.560 / 0.433. Reproduce with `npm run eval:about -- --dir <catalog-copy>`;
-the report is `eval/reports/about.json`.
+### Typed requests
+
+`eval:text` uses fixed labels. X1–X7 block `npm run eval:gate`; X8 reports the cinephile requests.
+These are measured readings, not a claim that every request is understood.
+
+| Check | Result |
+|---|---|
+| X1 people | Surnames 24/24, full names 4/4, no person 23/23 |
+| X2 titles | Right 33/36, wrong 0, series as film 0, false seeds 1/23, misses 3, did you mean 1/3 |
+| X3 moods | Right 18/42, wrong 0, dropped though acceptable 4, rightly none 20 |
+| X4 phrases | 19/19 |
+| X5 bounds | 55/55 picks of 11 bound cases |
+| X6 unread | Unread probes stay unread; golden read 18/18, mood texts read 22/22 |
+| X7 frozen | 35/35 unchanged |
+
+The allowed false seed is Moana, an exact title homonym. Arival, Casablanka and Inceptoin are
+missed titles; only Arival gets a correction. Inside Out and "nothing too long" also get a close
+film suggestion, but no picks until the person accepts it.
+
+Reproduce the rule checks on a catalog copy:
+
+```bash
+npm run eval:age -- --dir <catalog-copy>   # age P1, P3 and P4: OK; P2 report only
+npm run eval:about -- --dir <catalog-copy> # about A1-A6, A9-A16: OK; A7, A8 report only
+npm run eval:text -- --dir <catalog-copy>  # text X1-X7: OK
+```
 
 ## Quick start
 
@@ -519,8 +537,8 @@ fixture catalog unchanged. Rebuild them offline with
 - **Age is not a parental control.** The year is self-reported and editable, with no lock or PIN.
   Search, title pages and History are not age-filtered. Series do not enter the picks.
 - **Suitability data are incomplete.** MPA ratings cover 30.5% of the measured film catalog,
-  mainly recent US films. The kids rule passes 914 films. Among MPA-rated films that pass the
-  teen proxy alone, 42% are R or NC-17: the proxy is weak. Known ratings always take priority.
+  mainly recent US films. The strict family pool has 381 films and is small for dark moods.
+  Among MPA-rated films that pass the teen proxy alone, 42% are R or NC-17: the proxy is weak. Known ratings always take priority.
 - **About you answers are recommendation inputs, not a parental control.** Never genres and
   intensity do not filter search, title pages, History or My list.
 - **The About you answers and year of birth stay on this machine**, in the local profile row.
@@ -537,6 +555,7 @@ fixture catalog unchanged. Rebuild them offline with
 - **Few animated films.** The catalog takes Wikidata items typed "film"; most animated features
   are typed "animated film" or "anime film" instead, so the catalog holds only 79 of them.
   Adding those classes is blocked on more golden labels.
+- **Alternate titles are not read yet**, such as "Le Salaire de la peur".
 - **Series are not in the picks.** They appear in search, History and Stats only.
 - **Episode runtime is estimated for about half of the series**: Wikidata has no runtime for
   about 46% of them, so the app uses a genre default and labels the time "about".
