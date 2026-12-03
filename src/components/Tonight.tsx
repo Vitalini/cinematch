@@ -45,7 +45,7 @@ export function Tonight() {
   const modelReady = useRef(false);
   const resultsRef = useRef<HTMLHeadingElement>(null);
 
-  const loadSummary = () =>
+  const loadProfile = () =>
     tonightProfile().then((p) => {
       setLive(p.summary);
       return p.preset;
@@ -53,7 +53,7 @@ export function Tonight() {
 
   useEffect(() => {
     // Only the first answer sets the chip, and only while it is not chosen yet.
-    loadSummary()
+    loadProfile()
       .then((p) => {
         setPreset(p);
         setCompany((c) => c ?? p.company);
@@ -70,7 +70,7 @@ export function Tonight() {
   /** Reactions change the taste profile, so the "tuned by" count reloads after each refresh. */
   const refreshAll = async (change?: ChainChange) => {
     const ok = await refresh(change);
-    loadSummary().catch(() => {});
+    loadProfile().catch(() => {});
     return ok;
   };
 

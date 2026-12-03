@@ -128,15 +128,11 @@ export function SearchResults({ initialQuery, initialResults, initialClosest }: 
               <p>{t.search.empty(load.query)}</p>
             </div>
           )}
-          {load.status === 'done' &&
-            load.results.length > 0 &&
-            (load.closest ? (
-              <p className="note search-count" data-testid="search-closest">
-                {t.search.closest(load.query)}
-              </p>
-            ) : (
-              <p className="note search-count">{t.search.count(load.results.length, load.query)}</p>
-            ))}
+          {load.status === 'done' && load.results.length > 0 && (
+            <p className="note search-count" data-testid={load.closest ? 'search-closest' : undefined}>
+              {load.closest ? t.search.closest(load.query) : t.search.count(load.results.length, load.query)}
+            </p>
+          )}
         </div>
         {load.status === 'error' && (
           <div className="state state-error" role="alert">

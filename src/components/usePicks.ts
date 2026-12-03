@@ -60,22 +60,21 @@ export function usePicks() {
     }
   }, []);
 
-  /** Asks for a request: the next page when it is the one on screen and more can come, else its first page. */
-  const run = useCallback(
-    (body: RecommendRequestBody, opts: { slowModel?: boolean } = {}): Promise<boolean> => {
-      const key = requestKey(body);
-      const prev = last.current?.chain.key === key ? last.current : null;
-      if (prev?.more) return load(body, prev.chain, prev.chain.pages.length, { refresh: true });
-      return load(body, newChain(key, prev?.chain.rejected), 0, opts);
-    },
-    [load],
-  );
-
   /** "Five more": the next page of the request on screen. */
   const more = useCallback(() => {
     const prev = last.current;
     return prev?.more ? load(prev.body, prev.chain, prev.chain.pages.length, { refresh: true }) : Promise.resolve(false);
   }, [load]);
+
+  /** Asks for a request: the next page when it is the one on screen and more can come, else its first page. */
+  const run = useCallback(
+    (body: RecommendRequestBody, opts: { slowModel?: boolean } = {}): Promise<boolean> => {
+      const key = requestKey(body);
+      const prev = last.current?.chain.key === key ? last.current : null;
+      return prev?.more ? more() : load(body, newChain(key, prev?.chain.rejected), 0, opts);
+    },
+    [load, more],
+  );
 
   /** "Back to the first five": the request's first page again; rejected films stay out. */
   const restart = useCallback(() => {

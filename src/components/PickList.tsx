@@ -2,7 +2,7 @@
 
 import { Bookmark, BookmarkCheck, CircleAlert, Clapperboard, EyeOff, SearchX, ThumbsDown } from 'lucide-react';
 import Link from 'next/link';
-import { useCallback, useEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { t } from '../i18n/index.ts';
 import type { FilmView } from '../server/films.ts';
 import type { Understood } from '../server/recommend-service.ts';
@@ -67,7 +67,10 @@ export function PickList({
   const [toast, setToast] = useState<ToastMessage | null>(null);
   const closeToast = useCallback(() => setToast(null), []);
   /** The top of the new page, focused once a page asked for here arrives. */
-  const top = useRef<HTMLElement>(null);
+  const top = useRef<HTMLElement | null>(null);
+  const setTop = useCallback((el: HTMLElement | null) => {
+    top.current = el;
+  }, []);
   const paged = useRef(false);
 
   // A new pick list brings its own cards; cards hidden from the old one are not in it.
@@ -75,9 +78,11 @@ export function PickList({
   const ratings = useRatings({ say: setToast, onSaved: onRated, requestId: data?.requestId });
   useEffect(() => {
     setGone(new Set());
-    if (data) setListed(new Set(data.items.filter((i) => i.onList).map((i) => i.film.id)));
-    if (data && paged.current) {
-      paged.current = false;
+    const focus = paged.current;
+    paged.current = false;
+    if (!data) return;
+    setListed(new Set(data.items.filter((i) => i.onList).map((i) => i.film.id)));
+    if (focus) {
       top.current?.focus({ preventScroll: true });
       top.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
     }
@@ -135,7 +140,7 @@ export function PickList({
   return (
     <>
       <div aria-live="polite">
-        <Picks view={view} idle={idle} top={top} onRetry={() => void onRefresh()} onMore={page(onMore)} onRestart={page(onRestart)} onDidYouMean={onDidYouMean}>
+        <Picks view={view} idle={idle} top={setTop} onRetry={() => void onRefresh()} onMore={page(onMore)} onRestart={page(onRestart)} onDidYouMean={onDidYouMean}>
           {(film) => {
             if (gone.has(film.id)) return null;
             const isBusy = busy === film.id;
@@ -180,7 +185,7 @@ function Picks({
 }: {
   view: PicksView;
   idle: string;
-  top: RefObject<HTMLElement | null>;
+  top(el: HTMLElement | null): void;
   onRetry(): void;
   onMore(): void;
   onRestart(): void;
@@ -220,14 +225,14 @@ function Picks({
         </div>
       );
     case 'done': {
-      const { data, page, refreshing } = view;
+      const { request, data, page, more, refreshing } = view;
       const { items, understood } = data;
-      if (items.length === 0 && page === 1) return <NoPicks understood={understood} text={view.request.text} onDidYouMean={onDidYouMean} />;
+      if (items.length === 0 && page === 1) return <NoPicks understood={understood} text={request.text} onDidYouMean={onDidYouMean} />;
       if (items.length === 0)
         return (
           <div className="state">
             <SearchX className="state-icon" aria-hidden="true" />
-            <p ref={top as RefObject<HTMLParagraphElement | null>} tabIndex={-1} data-testid="no-more">
+            <p ref={top} tabIndex={-1} data-testid="no-more">
               {t.tonight.noMore}
             </p>
             <button type="button" className="button button-ghost" onClick={onRestart} data-testid="picks-restart">
@@ -250,7 +255,7 @@ function Picks({
             </div>
           )}
           {!refreshing && page === 1 && items.length < PICKS_K && <p className="note">{t.tonight.fewer(items.length)}</p>}
-          <ol className="card-list" aria-label={t.tonight.resultsTitle} ref={top as RefObject<HTMLOListElement | null>} tabIndex={-1}>
+          <ol className="card-list" aria-label={t.tonight.resultsTitle} ref={top} tabIndex={-1}>
             {items.map((item, i) => {
               const below = actions(item.film);
               return below === null ? null : (
@@ -262,7 +267,7 @@ function Picks({
               );
             })}
           </ol>
-          {view.more && (
+          {more && (
             <button type="button" className="button button-ghost picks-more" aria-disabled={refreshing} onClick={refreshing ? undefined : onMore} data-testid="more-picks">
               {t.tonight.more}
             </button>
