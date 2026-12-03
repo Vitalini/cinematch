@@ -4,7 +4,7 @@ import type { Db } from '../db/client.ts';
 import { MOOD_GENRES, MOODS } from '../engine/moods.ts';
 import type { Axes, CandidateSource, Company, MoodId, RecommendRequest, SeedModifier } from '../engine/types.ts';
 import { dot, meanUnit } from '../engine/vector.ts';
-import type { TextNames } from './text-names.ts';
+import type { TextNames, TitleHit } from './text-names.ts';
 import { GENRE_THEME_IDS, type GenreTheme } from './theme-ids.ts';
 
 /** "short" with no number means at most this many minutes. */
@@ -12,10 +12,12 @@ export const SHORT_MIN = 100;
 /** The nearest mood is used only when it beats the second-best by this cosine margin. */
 export const MOOD_MARGIN = 0.02;
 
-/** A rule word the request applies, shown back in Understood. */
-export type AppliedWord = 'slow' | 'fast' | 'not_dark' | 'not_scary';
+/** The rule words a request can apply, shown back in Understood. */
+export const APPLIED_WORDS = ['slow', 'fast', 'not_dark', 'not_scary'] as const;
+export type AppliedWord = (typeof APPLIED_WORDS)[number];
 /** Why a phrase the rules understood sets nothing. */
-export type DropReason = 'needs_film' | 'conflict' | 'not_supported' | 'series' | 'no_title';
+export const DROP_REASONS = ['needs_film', 'conflict', 'not_supported', 'series', 'no_title'] as const;
+export type DropReason = (typeof DROP_REASONS)[number];
 /** A phrase the rules understood and left out; `with` names the earlier word a conflicting one loses to. */
 export interface DroppedPhrase {
   phrase: string;
@@ -108,11 +110,12 @@ const CLAUSE_RE = /\s+(?:but|and|with|under|less|for|in|that|which|only|please)\
 const JOINERS = ['but', 'and', 'or', 'yet', 'though', 'still', 'also', 'just', 'only'];
 const CONNECTIVES = new Set([...JOINERS, 'a', 'an', 'the', 'bit', 'little', 'slightly', 'somewhat', 'much', 'more', 'lot', 'way', 'even', 'than', 'it', 'one']);
 const words = (text: string) => text.split(/\s+/).filter((w) => w !== '');
-const dropConnectives = (text: string) =>
+const NONE: ReadonlySet<string> = new Set();
+const dropConnectives = (text: string, also = NONE) =>
   words(text)
     .filter((w) => {
       const bare = w.toLowerCase().replace(/[^a-z]/g, '');
-      return bare !== '' && !CONNECTIVES.has(bare) && !FILLER.has(bare);
+      return bare !== '' && !CONNECTIVES.has(bare) && !FILLER.has(bare) && !also.has(bare);
     })
     .join(' ');
 /** Drops joining words from the end of a title candidate: "Arrival but" gives "Arrival". */
@@ -172,6 +175,18 @@ export function readEra(text: string): { from: number; to: number } | null {
 }
 
 const SERIES_RE = /\b(?:tv series|tv shows?|miniseries|series)\b/gi;
+
+/** The first phrase, longest first, that `look` finds a title for. */
+function firstHit(phrases: readonly string[], look: (phrase: string) => TitleHit | null): { phrase: string; hit: TitleHit } | null {
+  for (const phrase of phrases) {
+    const hit = look(phrase);
+    if (hit) return { phrase, hit };
+  }
+  return null;
+}
+
+/** A seed phrase that reads as a title the catalog lacks: a capitalised word, and no genre, feel or mood word. */
+const looksLikeTitle = (phrase: string) => /\p{Lu}/u.test(phrase) && namedGenres(phrase).length === 0 && !wordAxes(phrase) && !MOOD_CUE_RE.test(phrase);
 const SHORTER_RE = /\bshorter\b/i;
 const NEWER_RE = /\bnewer\b/i;
 
@@ -215,18 +230,14 @@ export function parseRules(text: string, names: TextNames): ParsedText {
 
   const seed = parseSeed(rest);
   if (seed) {
-    const found = seed.titles.map((phrase) => ({ phrase, hit: names.title(phrase) })).find((t) => t.hit);
-    if (found) {
-      const { phrase, hit } = found;
-      if (hit!.kind === 'film') out.seed = { filmId: hit!.id, modifiers: seed.modifiers };
-      else answer.series = { id: hit!.id, title: hit!.title };
-      rest = seed.rest(phrase);
-    } else {
-      const close = seed.titles.map((phrase) => ({ phrase, hit: names.closeTitle(phrase) })).find((t) => t.hit);
-      const phrase = seed.titles.at(-1)!;
-      if (close) answer.didYouMean = { phrase: close.phrase, filmId: close.hit!.id, title: close.hit!.title };
-      else if (/\p{Lu}/u.test(phrase) && namedGenres(phrase).length === 0 && !wordAxes(phrase) && !MOOD_CUE_RE.test(phrase)) dropped.push({ phrase, reason: 'no_title' });
-    }
+    const found = firstHit(seed.titles, (t) => names.title(t));
+    const close = found ? null : firstHit(seed.titles, (t) => names.closeTitle(t));
+    const unknown = seed.titles.at(-1)!;
+    if (found?.hit.kind === 'film') out.seed = { filmId: found.hit.id, modifiers: seed.modifiers };
+    else if (found) answer.series = { id: found.hit.id, title: found.hit.title };
+    else if (close) answer.didYouMean = { phrase: close.phrase, filmId: close.hit.id, title: close.hit.title };
+    else if (looksLikeTitle(unknown)) dropped.push({ phrase: unknown, reason: 'no_title' });
+    if (found) rest = seed.rest(found.phrase);
   }
 
   if (!out.seed) {
@@ -320,7 +331,7 @@ const AXIS_WORDS: Array<[RegExp, Partial<Axes>, AppliedWord?]> = [
   [/\bmakes? (?:me|you|us) think\b|\b(?:thought-?provoking|cerebral|complex|clever|twist(?:s|y)?|mind-?bending|puzzling|philosophical|smart)\b/i, { complexity: HIGH }],
   [/\b(?:simple|straightforward|predictable|easy to follow)\b/i, { complexity: LOW }],
 ];
-const AXIS_WORDS_ALL = AXIS_WORDS.map(([re, axes, applies]) => ({ re: new RegExp(re.source, 'gi'), axes, applies }));
+const AXIS_WORD_MATCHERS = AXIS_WORDS.map(([re, axes, applies]) => ({ re: new RegExp(re.source, 'gi'), axes, applies }));
 
 /**
  * The feel words of a text in text order. Each sets the axes no earlier word set; a word that
@@ -328,7 +339,7 @@ const AXIS_WORDS_ALL = AXIS_WORDS.map(([re, axes, applies]) => ({ re: new RegExp
  * sets nothing and is dropped as a conflict with that word.
  */
 export function readFeel(text: string): { axes: Partial<Axes> | null; applied: AppliedWord[]; dropped: DroppedPhrase[] } {
-  const found = AXIS_WORDS_ALL.flatMap((w) => [...text.matchAll(w.re)].map((m) => ({ ...w, phrase: m[0], at: m.index }))).sort((a, b) => a.at - b.at);
+  const found = AXIS_WORD_MATCHERS.flatMap((w) => [...text.matchAll(w.re)].map((m) => ({ ...w, phrase: m[0], at: m.index }))).sort((a, b) => a.at - b.at);
   const axes: Partial<Axes> = {};
   const setBy: Partial<Record<keyof Axes, string>> = {};
   const applied: AppliedWord[] = [];
@@ -437,7 +448,7 @@ function readPerson(out: ParsedText, names: TextNames): void {
   out.request.onlyIds = person.filmIds;
   out.person = { id: person.id, name: person.name, role: person.role };
   const left = `${out.rest.slice(0, person.start)} ${out.rest.slice(person.end)}`;
-  out.rest = dropConnectives(words(left).filter((w) => !OTHER_FILLER.has(w.toLowerCase().replace(/[^a-z]/g, ''))).join(' '));
+  out.rest = dropConnectives(left, OTHER_FILLER);
 }
 
 /**

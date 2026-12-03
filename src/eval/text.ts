@@ -32,7 +32,7 @@ import { AXES, MOOD_IDS } from '../engine/moods.ts';
 import { recommend } from '../engine/recommend.ts';
 import type { Axes, Candidate, MoodId, RecommendRequest } from '../engine/types.ts';
 import { fromRoot } from '../paths.ts';
-import { parseText, unreadText, type ParseDeps, type ParsedText } from '../server/parse-text.ts';
+import { APPLIED_WORDS, DROP_REASONS, parseText, unreadText, type AppliedWord, type DroppedPhrase, type ParseDeps, type ParsedText } from '../server/parse-text.ts';
 import { loadTextNames } from '../server/text-names.ts';
 import { normalizeTitle } from '../server/search.ts';
 import { buildProfile } from '../server/profile.ts';
@@ -46,8 +46,6 @@ export const FROZEN_FILE = resolve(TEXT_DIR, 'golden-parse.json');
 const K = 5;
 
 const axis = z.enum(AXES as unknown as [keyof Axes, ...Array<keyof Axes>]);
-const APPLIED = ['slow', 'fast', 'not_dark', 'not_scary'] as const;
-const DROPPED = ['needs_film', 'conflict', 'not_supported', 'series', 'no_title'] as const;
 const LABEL_SCHEMAS = {
   people: z.object({ text: z.string().min(1), expect: z.object({ name: z.string().min(1), role: z.enum(['director', 'actor']) }).strict().nullable() }).strict(),
   titles: z
@@ -62,8 +60,8 @@ const LABEL_SCHEMAS = {
       text: z.string().min(1),
       expect: z
         .object({
-          applied: z.array(z.enum(APPLIED)).optional(),
-          dropped: z.array(z.object({ phrase: z.string().optional(), reason: z.enum(DROPPED), with: z.string().optional() }).strict()).optional(),
+          applied: z.array(z.enum(APPLIED_WORDS)).optional(),
+          dropped: z.array(z.object({ phrase: z.string().optional(), reason: z.enum(DROP_REASONS), with: z.string().optional() }).strict()).optional(),
           era: z.object({ from: z.number().int(), to: z.number().int() }).strict().optional(),
           axisBounds: z.partialRecord(axis, z.object({ min: z.number().optional(), max: z.number().optional() }).strict()).optional(),
           axes: z.partialRecord(axis, z.number()).optional(),
@@ -95,8 +93,8 @@ export interface Reading {
   seedFilmId?: string;
   series?: { id: string; title: string };
   didYouMean?: { filmId: string; title: string };
-  applied: string[];
-  dropped: Array<{ phrase: string; reason: string; with?: string }>;
+  applied: AppliedWord[];
+  dropped: DroppedPhrase[];
   era?: { from: number; to: number };
   axisBounds?: Partial<Record<keyof Axes, { min?: number; max?: number }>>;
   axes?: Partial<Axes>;
