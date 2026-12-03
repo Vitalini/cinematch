@@ -34,13 +34,13 @@
 {"phrase":"Game of Thrones","expect":{"series":true}}
 {"phrase":"Mad Men","expect":{"series":true}}
 {"phrase":"Chernobyl","expect":{"series":true}}
-{"phrase":"Toy Story","expect":{"none":true}}
-{"phrase":"Shrek","expect":{"none":true}}
-{"phrase":"Finding Nemo","expect":{"none":true}}
-{"phrase":"Spirited Away","expect":{"none":true}}
-{"phrase":"Coco","expect":{"none":true}}
-{"phrase":"Moana","expect":{"none":true}}
-{"phrase":"Inside Out","expect":{"none":true}}
+{"phrase":"Toy Story","expect":{"film":"Toy Story","id":"Q171048","year":1995}}
+{"phrase":"Shrek","expect":{"film":"Shrek","id":"Q483815","year":2001}}
+{"phrase":"Finding Nemo","expect":{"film":"Finding Nemo","id":"Q132863","year":2003}}
+{"phrase":"Spirited Away","expect":{"film":"Spirited Away","id":"Q155653","year":2001}}
+{"phrase":"Coco","expect":{"film":"Coco","id":"Q5815826","year":2017}}
+{"phrase":"Moana","expect":{"film":"Moana","id":"Q18647981","year":2016}}
+{"phrase":"Inside Out","expect":{"film":"Inside Out","id":"Q6144664","year":2015}}
 {"phrase":"something funny","expect":{"none":true}}
 {"phrase":"a comedy","expect":{"none":true}}
 {"phrase":"a slow burn","expect":{"none":true}}

@@ -19,6 +19,16 @@ describe('the text labels', () => {
     expect(() => parseTextLabels('people', '{"text":"Kubrick","expect":null}\n{"text":"Ozu"')).toThrow(/eval\/text\/people\.jsonl:2/);
     expect(() => parseTextLabels('moods', '{"text":"cozy","ok":["sleepy"]}')).toThrow(/moods\.jsonl:1/);
     expect(() => parseTextLabels('titles', '{"phrase":"Alien","expect":{"film":"Alien"},"extra":1}')).toThrow(/titles\.jsonl:1/);
+    expect(() => parseTextLabels('titles', '{"phrase":"Moana","expect":{"film":"Moana","id":"tt1"}}')).toThrow(/titles\.jsonl:1/);
+  });
+
+  it('holds 35 film titles, 8 series and 16 phrases that are no title; seven films are named by id and year', () => {
+    const titles = loadTextLabels().titles;
+    expect(titles.filter((l) => 'film' in l.expect)).toHaveLength(35);
+    expect(titles.filter((l) => 'series' in l.expect)).toHaveLength(8);
+    expect(titles.filter((l) => 'none' in l.expect)).toHaveLength(16);
+    expect(titles.find((l) => l.phrase === 'Moana')!.expect).toEqual({ film: 'Moana', id: 'Q18647981', year: 2016 });
+    expect(titles.filter((l) => 'film' in l.expect && l.expect.id != null).map((l) => l.phrase)).toEqual(['Toy Story', 'Shrek', 'Finding Nemo', 'Spirited Away', 'Coco', 'Moana', 'Inside Out']);
   });
 });
 
