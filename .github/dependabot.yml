@@ -10,6 +10,9 @@ updates:
       # PGlite 0.6 (PostgreSQL 19) cannot open data folders written by 0.5.x; patch bumps stay.
       - dependency-name: "@electric-sql/pglite"
         update-types: ["version-update:semver-minor", "version-update:semver-major"]
+      # pglite-pgvector pins one exact PGlite version; 0.1.x needs PGlite 0.6.
+      - dependency-name: "@electric-sql/pglite-pgvector"
+        update-types: ["version-update:semver-minor", "version-update:semver-major"]
     groups:
       npm-minor-and-patch:
         update-types: [minor, patch]
