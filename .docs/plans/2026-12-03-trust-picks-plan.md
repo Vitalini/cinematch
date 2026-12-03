@@ -597,3 +597,77 @@ Part A adds no user text: the server returns codes, and `src/i18n/en.ts` is unch
 12. An empty `exclude` array is ignored.
 
 Labels: none is plainly wrong. "Moana" (titles, expected no title) is debatable: the catalogue has the 1926 film, and it is the one allowed false seed.
+
+---
+
+## UI as built (part B)
+
+U10-U12 on top of part A. No API field added; no file under `src/engine`, `src/server`, `src/eval`, `src/llm`, `src/db`, `src/data`, `eval/`, `drizzle/` or `fixtures/` changed (`git diff --stat e5ea151..HEAD -- <those folders>` is empty). Unit tests 688 → 715. The U13 specs build on this section.
+
+### Components
+
+| File | Change |
+|---|---|
+| `src/components/Tonight.tsx` | The Watching chip starts unchecked and takes the preset when `GET /api/v1/profile` answers, unless it was chosen first. A request sends `company` only when the chip differs from the preset. The text field is held here, so "Did you mean" can put the title in it. |
+| `src/components/tonight-request.ts` (new) | `presetOf`, `tonightProfile` (reads the profile, keeps only the two summary counts in local storage), `companyField`, `withTitle` (replaces the phrase, case- and space-tolerant). |
+| `src/components/UnderstoodChips.tsx` | One chip list with test ids: seed with year, person, era, applied words, meaning match, plus the existing suitability, without and ceiling. Dropped phrases are a list of notes under the chips. |
+| `src/components/PickList.tsx` | Empty answers: series notice with a search link, "Did you mean" button, unread text with a search link, or the old empty line. Five more under a full page; a later page shows its range and "Back to the first five"; a later page with nothing shows the end note. After Five more or Back, the focus moves to the new list (or the end note) and it scrolls to the top. "Not this" rejects the film in the chain; its Undo restores it. |
+| `src/components/usePicks.ts` | Holds the chain: `run` (the same request again is Five more when offered, else page 1), `more`, `restart`, `refresh(change)`, `clear`. The done view carries `request`, `page` and `more`. |
+| `src/components/pick-chain.ts` (new) | `PICKS_K` (moved from `PickList.tsx`), `MAX_EXCLUDE` (equal to the API's, tested), `requestKey`, `newChain`, `excludeFor`, `withPage`, `withRejected`, `canAskMore`. |
+| `src/components/SimilarFilms.tsx` | Five more and Back; the closest line above the suggestions. |
+| `src/components/SearchResults.tsx`, `src/app/(pages)/search/page.tsx` | The closest line replaces the count line; the page passes `initialClosest` from `onlyClosest`. |
+| `src/components/FilmSearch.tsx` | Closest line; `AddedStatus` (a persistent `role="status"` region) with Undo through the new required `onUndo` prop; Undo puts the focus back in the field. |
+| `src/components/AboutYou.tsx`, `src/components/Onboarding.tsx` | `onUndo` removes the film from the form, or from the grid (its ratings stay saved). |
+| `src/components/RadioGroup.tsx` | Optional `note` under the row, linked with `aria-describedby`. |
+| `src/components/FreeTextInput.tsx` | Controlled: `text` and `onChange` come from the page. |
+| CSS | `.dropped-list` (controls.css), `.picks-page`, `.picks-more` (cards.css), `.search-closest`, `.film-search-status` (screens.css). |
+
+### Test ids
+
+| Id | Element | State it marks |
+|---|---|---|
+| `company-preset` | text in the Watching group's note | the chip equals a preset that one single company answer set |
+| `understood-person` | chip | "Director: <name>" or "Actor: <name>" |
+| `understood-era` | chip | "The <decade>s" |
+| `understood-applied` | chip, one per word, `data-value` = `slow` \| `fast` \| `not_dark` \| `not_scary` | "Slow pace", "Fast pace", "Not dark or depressing", "Not scary" |
+| `understood-semantic` | chip | "Other words matched by meaning" |
+| `understood-dropped` | note under the chips, one per phrase, `data-reason` = the drop reason | a phrase read and left out |
+| `series-notice` | paragraph | "like <series>": no picks |
+| `series-search` | link to `/search?q=<title>` | with `series-notice` |
+| `did-you-mean` | button "Did you mean <title> (<year>)?" | a title spelled close to a film; a click puts the title in the field and asks again |
+| `unclear` | paragraph with the quoted text (was on the state box) | unread text: no picks |
+| `unclear-search` | link to `/search?q=<text>` | with `unclear` |
+| `empty` | paragraph (was on the state box) | page 1 with no film and no notice |
+| `more-picks` | button "Five more" under the cards | the page was full and the chain is under 100 ids; `aria-disabled` while the list is rebuilt |
+| `picks-page` | paragraph "Picks 6–10 for this request" | page 2 and later |
+| `picks-restart` | "Back to the first five": a link-style button beside `picks-page`, or a button under `no-more` | page 2 and later |
+| `no-more` | paragraph | a later page with no film left |
+| `search-closest` | the status line on `/search` | `closest: true` |
+| `similar-closest` | note above the Similar suggestions | `closest: true` |
+| `film-search-closest` | note above the film search results (About you and Taste) | `closest: true` |
+| `film-search-added` | paragraph "Added <title> (<year>)." inside the `role="status"` region under the field | after Add; gone after Undo |
+| `film-search-undo` | button "Undo", accessible name "Undo adding <title>" | with `film-search-added` |
+
+Unchanged ids now built by the same chip list: `understood-suitability`, `understood-without`, `understood-ceiling`.
+
+### Copy keys (`src/i18n/en.ts`)
+
+`company.preset`; `understood.like(title, year)` (was `like(title)`), `understood.director`, `understood.actor`, `understood.era`, `understood.applied.*`, `understood.semantic`, `understood.dropped.*(phrase, other)`; `tonight.unclear(text)` (was a string), `tonight.unclearSearch`, `tonight.series`, `tonight.seriesSearch`, `tonight.didYouMean(title, year)`, `tonight.more`, `tonight.page(from, to)`, `tonight.restart`, `tonight.noMore`; `search.closest(q)`; `filmSearch.added(title, year)`, `filmSearch.undo(title)`. A null year drops the brackets.
+
+### Deviations from U10-U12
+
+1. No wait for the profile. A request before the preset arrives sends no `company`, and the server applies the same preset (Company default rule), so waiting gives nothing. The chip shows no selection until then.
+2. The note also shows for a Friends-only or Alone-only profile (Solo, set by one answer).
+3. Component tests: vitest runs in node with no DOM library and no dependency may be added. Behaviour is tested through the pure helpers and static renders. "Switching to Solo sends `company: 'solo'`" is `companyField`; "no PATCH" and "no new key in local storage" are `tonightProfile` with stubbed `fetch` and `localStorage` (one GET; only the summary key is added; no year or answer in it). The click flows were checked in a browser (below); the U13 specs cover them.
+4. `film-search-added` carries the test id on the text; `role="status"` is on its persistent wrapper, so the first add is announced and the text matches the copy exactly.
+5. Dropped phrases are notes under the chips, not chips (they are sentences).
+6. Copy says "catalog", not "catalogue", as the rest of the UI does (`understood.dropped.no_title`, `tonight.unclearSearch`).
+7. On `/search` the closest line replaces the count line.
+8. Five more and Back keep the cards on screen while loading (the `refreshing` state), then move the focus as above. The same request again is Five more only when Five more is offered; otherwise it starts again at page 1.
+9. Films rejected with "Not this" stay out after "Back to the first five".
+10. A later page with fewer than five films shows no "Only N films fit" line (it would be false); the card numbers continue (06-10), and "First pick" shows on page 1 only.
+11. A page refreshed late in a long chain sends at most 100 ids, the oldest dropped, so the API never answers 400.
+
+### Visual check
+
+Production build on port 4321, a throwaway copy of `data/pglite-full`; 24 screenshots in `data/design-shots/trust-b/` (git-ignored), 390 px and 1280 px: preset note (Kids-only), page 1 and page 2 of Cozy with kids, Understood with era, applied and dropped, a person request, series, "Did you mean" (the field reads "like Arrival" after the click), unread text, `/search?q=Arival`, the Similar picker, About you Added with Undo. No sideways scroll on any screen; every new control is at least 44 px; Undo leaves the form open with the focus in the field.
