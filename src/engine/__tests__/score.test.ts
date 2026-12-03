@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { ageFloor, eraAffinity, familyLeaning, kidsMoodPrior } from '../age.ts';
-import { buildFilters, familyFilm, kidsOk, passesFilters } from '../filters.ts';
+import { buildFilters, familyFilm, passesFilters } from '../filters.ts';
 import { keepTastePick, MOOD_FIT_POOL, moodFitSets, TASTE_PICK_MIN_LIKED, wellFitting } from '../mmr.ts';
+import { normaliseAxis } from '../moods.ts';
 import { rank, seedNeighbourhoods } from '../recommend.ts';
 import { closestLiked } from '../reasons.ts';
 import { axisMatch, moodTarget, requestTarget, scoreCandidate, type Scored, scoringContext, TOPIC_SHARE } from '../score.ts';
@@ -72,13 +73,20 @@ describe('weights', () => {
 const film = (over: Partial<Candidate>): Candidate => ({ ...fixtureCandidates[0]!, ...over });
 
 describe('filters', () => {
-  it('lets an unrated film through for kids only when it is tagged family-friendly', () => {
-    const mood = fixtureCandidates[0]!.mood!;
-    expect(kidsOk(film({ minAge: null, mood: { ...mood, familyOk: true } }))).toBe(true);
-    expect(kidsOk(film({ minAge: null, mood: { ...mood, familyOk: false } }))).toBe(false);
-    expect(kidsOk(film({ minAge: null, mood: null }))).toBe(false);
-    expect(kidsOk(film({ minAge: 8 }))).toBe(true);
-    expect(kidsOk(film({ minAge: 13, mood: { ...mood, familyOk: true } }))).toBe(false);
+  it('counts a film as made for children or families only with a family genre or a G rating, a mild mood row and no rating above PG', () => {
+    /** A film with genre buckets, a minimum age and tone and intensity levels of 1-5, or no mood row. */
+    const at = (genres: string[], minAge: number | null, tone: number, intensity: number) =>
+      film({ genres, minAge, mood: { axes: { tone: normaliseAxis(tone), pace: 0.5, intensity: normaliseAxis(intensity), complexity: 0.5 }, fits: {}, familyOk: true } });
+    expect(familyFilm(at(['family', 'comedy'], 8, 3, 2))).toBe(true);
+    expect(familyFilm(at(['animation'], 13, 2, 2))).toBe(false);
+    expect(familyFilm(at(['drama'], 0, 3, 3))).toBe(true);
+    expect(familyFilm(at(['family', 'horror'], 8, 2, 2))).toBe(false);
+    expect(familyFilm(at(['animation', 'war'], null, 2, 2))).toBe(false);
+    expect(familyFilm(at(['family'], null, 4, 2))).toBe(false);
+    expect(familyFilm(at(['family'], null, 3, 4))).toBe(false);
+    expect(familyFilm(at(['family'], null, 3, 3))).toBe(true);
+    expect(familyFilm(at(['comedy', 'adventure'], 8, 1, 1))).toBe(false);
+    expect(familyFilm({ ...at(['family'], 8, 2, 2), mood: null })).toBe(false);
   });
 
   it('applies runtime, exclusions and the mood-row requirement', () => {
@@ -500,8 +508,8 @@ describe('stated taste', () => {
     expect(kids.some((s) => s.components.withKids === W.aboutKids) && kids.some((s) => s.components.withKids === 0)).toBe(true);
     const mixed = score({ moodId: 'cozy' }, { stated: stated({ watchWith: ['partner', 'kids'] }) });
     expect(mixed.every((s, i) => s.components.withKids === (familyFilm(fixtureCandidates[i]!) ? W.aboutKids / 2 : 0))).toBe(true);
-    // A film that only passes the kids rule, or only has a family-leaning genre, gets no lean.
-    expect(fixtureCandidates.some((c) => kidsOk(c) && !familyLeaning(c)) && fixtureCandidates.some((c) => familyLeaning(c) && !kidsOk(c))).toBe(true);
+    // A film with a family-leaning genre but without the family signal gets no lean.
+    expect(fixtureCandidates.some((c) => familyLeaning(c) && !familyFilm(c))).toBe(true);
     for (const s of score({ moodId: 'cozy', company: 'kids' }, { stated: stated({ watchWith: ['kids'] }) })) expect(s.components).not.toHaveProperty('withKids');
     for (const s of score({ moodId: 'cozy', namesTopic: true }, { stated: stated({ watchWith: ['kids'] }) })) expect(s.components).not.toHaveProperty('withKids');
   });

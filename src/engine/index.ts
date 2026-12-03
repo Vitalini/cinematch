@@ -1,4 +1,4 @@
-export { buildFilters, kidsOk, passesFilters, seriesCapKey } from './filters.ts';
+export { buildFilters, familyFilm, passesFilters, seriesCapKey } from './filters.ts';
 export { createMemorySource, selectCandidates } from './memory-source.ts';
 export { selectDiverse } from './mmr.ts';
 export { MOODS, normaliseAxis } from './moods.ts';

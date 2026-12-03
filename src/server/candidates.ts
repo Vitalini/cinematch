@@ -3,7 +3,7 @@ import type { Db } from '../db/client.ts';
 import type { CriticScore, MoodFit } from '../db/schema.ts';
 import { INTENSE_GENRES, INTENSITY_MAX } from '../engine/about.ts';
 import { FAMILY_GENRES, type Suitability } from '../engine/age.ts';
-import { KIDS_MAX_AGE, TEEN_MAX_INTENSITY } from '../engine/filters.ts';
+import { FAMILY_AXIS_BELOW, G_MIN_AGE, KIDS_MAX_AGE, MADE_FOR_FAMILY_GENRES, NOT_FOR_CHILDREN_GENRES, TEEN_MAX_INTENSITY } from '../engine/filters.ts';
 import { createMemorySource } from '../engine/memory-source.ts';
 import { AXES, normalisePoint, targetAxes } from '../engine/moods.ts';
 import { SCALE_QUANTILES, scaleFrom, SELF_COS } from '../engine/scale.ts';
@@ -83,13 +83,19 @@ export function toCandidate(r: FilmRow): Candidate {
   };
 }
 
+/** A film made for children or families as SQL over `f` and its effective mood row `m` (it mirrors `familyFilm`). */
+const FAMILY_FILM_SQL = sql`(f.genre_buckets && ${textArray(MADE_FOR_FAMILY_GENRES)} or f.min_age = ${G_MIN_AGE})
+  and (f.min_age is null or f.min_age <= ${KIDS_MAX_AGE})
+  and m.film_id is not null and (m.tone - 1) / 4.0 < ${FAMILY_AXIS_BELOW} and (m.intensity - 1) / 4.0 < ${FAMILY_AXIS_BELOW}
+  and not (f.genre_buckets && ${textArray(NOT_FOR_CHILDREN_GENRES)})`;
+
 /**
  * The kids and teen rules as SQL over `f` (the effective film) and `m` (its effective mood row), as
- * `kidsOk` and `teenOk` read them. The candidate query, the Taste grid and the theme packs share it.
+ * `familyFilm` and `teenOk` read them. The candidate query, the Taste grid and the theme packs share it.
  */
 export function suitabilitySql(rule: Suitability): SQL {
   const parts: SQL[] = [sql`true`];
-  if (rule.kids) parts.push(sql`(f.min_age <= ${KIDS_MAX_AGE} or (f.min_age is null and m.family_ok is true))`);
+  if (rule.kids) parts.push(sql`(${FAMILY_FILM_SQL})`);
   if (rule.teenAge != null) {
     const mild = sql`m.film_id is not null and (m.intensity - 1) / 4.0 <= ${TEEN_MAX_INTENSITY} and not ('horror' = any(f.genre_buckets))`;
     parts.push(sql`(f.min_age <= ${rule.teenAge} or (f.min_age is null and ${mild}))`);

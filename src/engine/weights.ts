@@ -89,7 +89,7 @@ export const DEFAULT_WEIGHTS: Weights = Object.freeze({
   aboutGenre: 0.1,
   aboutEra: 0.1,
   aboutCompany: 0.04,
-  aboutKids: 0.05,
+  aboutKids: 0.08,
   aboutHalfRatings: 10,
 });
 

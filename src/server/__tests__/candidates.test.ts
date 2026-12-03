@@ -6,7 +6,7 @@ import { openDb, type DbHandle } from '../../db/client.ts';
 import { loadFixture } from '../../db/load-fixture.ts';
 import { filmMood, profile, reaction } from '../../db/schema.ts';
 import { byTitle, fixtureCandidates, fixtureTags, fixtureVector, input } from '../../engine/__tests__/fixture-source.ts';
-import { buildFilters, passesFilters } from '../../engine/filters.ts';
+import { buildFilters, familyFilm, passesFilters } from '../../engine/filters.ts';
 import { createMemorySource } from '../../engine/memory-source.ts';
 import { recommend } from '../../engine/recommend.ts';
 import type { CandidateQuery, CandidateSource, RecommendInput, StatedTaste } from '../../engine/types.ts';
@@ -67,6 +67,13 @@ describe('candidate source: SQL and engine filters agree on the fixture DB', () 
       if (req.profile.viewer) expect(expected.length).toBeLessThan(fixtureCandidates.length);
     });
   }
+
+  it('finds the same family films in SQL as the family signal', async () => {
+    const filters = buildFilters(input({ company: 'kids' }));
+    const expected = fixtureCandidates.filter(familyFilm).map((c) => c.id).sort();
+    expect(expected).toHaveLength(5);
+    expect(ids(await pg.candidates({ vector: null, target: null, moodId: null, filters, limit: 1000 })).sort()).toEqual(expected);
+  });
 
   it('judges a film without a mood row by its genres under the ceiling, in SQL as the engine does', async () => {
     const bare = new Set(fixtureCandidates.filter((_, i) => i % 2 === 0).map((c) => c.id));

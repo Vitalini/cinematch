@@ -1,13 +1,15 @@
-import { describe, expect, it } from 'vitest';
+import { describe, it } from 'vitest';
 import { MOODS } from '../moods.ts';
 import { recommend } from '../recommend.ts';
-import type { RecommendInput, RecommendProfile, RecommendResult, SeedModifier, Viewer } from '../types.ts';
+import type { RecommendInput, RecommendProfile, SeedModifier, Viewer } from '../types.ts';
 import { normalize } from '../vector.ts';
 import { byTitle, fixtureSource, fixtureVector, input } from './fixture-source.ts';
+import { expectSnapshotRows } from './snapshot-rows.ts';
 
 /**
  * Without "About you" answers the engine answers exactly as before they existed, for viewers with
- * a year of birth too. The snapshot was written once on the engine before that change and is never edited.
+ * a year of birth too. The snapshot was written once on the engine before that change and is never
+ * edited; rows the kids rule acts on are checked by property (`expectSnapshotRows`).
  */
 const loved = ['Arrival', 'Paddington 2', 'Memento'].map(byTitle);
 const taste = normalize(loved.reduce((sum, id) => sum.map((x, i) => x + fixtureVector(id)[i]!), new Float32Array(fixtureVector(loved[0]!).length)));
@@ -31,18 +33,15 @@ function requests(viewer: Viewer): Array<[string, RecommendInput]> {
   ];
 }
 
-/** The whole result except the engine version and the weights, which may change. */
-const comparable = ({ engineVersion: _version, weights: _weights, ...rest }: RecommendResult) => rest;
-
 describe('no "About you" answers', () => {
   it('gives the same picks, scores, components and reasons as the engine before the answers existed', async () => {
     const source = fixtureSource();
-    const results: Record<string, unknown> = {};
+    const rows = [];
     for (const birthYear of [1990, 2016]) {
       for (const [name, req] of requests({ birthYear, refYear: 2026 })) {
-        results[`born ${birthYear}: ${name}`] = comparable(await recommend(req, { source }));
+        rows.push({ name: `born ${birthYear}: ${name}`, input: req, result: await recommend(req, { source }) });
       }
     }
-    await expect(`${JSON.stringify(results, null, 1)}\n`).toMatchFileSnapshot('./fixtures/no-about-snapshot.json');
+    expectSnapshotRows(new URL('./fixtures/no-about-snapshot.json', import.meta.url), rows);
   });
 });

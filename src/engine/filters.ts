@@ -1,9 +1,17 @@
 import { activeNeverGenres, ceilingOf, implicitRequest, neverOk, withinCeiling } from './about.ts';
-import { familyLeaning, minorRule } from './age.ts';
+import { minorRule } from './age.ts';
 import type { Axes, Candidate, Filters, RecommendInput, SeedModifier } from './types.ts';
 
-/** The highest `min_age` allowed for company "kids" (PG). */
+/** The highest `min_age` of a film for children (PG). */
 export const KIDS_MAX_AGE = 8;
+/** The `min_age` of a film rated G. */
+export const G_MIN_AGE = 0;
+/** Genre buckets of films made for children or families. */
+export const MADE_FOR_FAMILY_GENRES: readonly string[] = ['family', 'animation'];
+/** Genre buckets a film for children never has. */
+export const NOT_FOR_CHILDREN_GENRES: readonly string[] = ['horror', 'war'];
+/** A film for children stays below this normalised tone and intensity: level 4 on the 1-5 scale. */
+export const FAMILY_AXIS_BELOW = 0.75;
 /** The highest normalised intensity an unrated film may have under the teen rule: 3 on the 1-5 scale. */
 export const TEEN_MAX_INTENSITY = 0.5;
 /** The `shorter` modifier asks for at least this many minutes less than the seed. */
@@ -73,17 +81,17 @@ export function buildFilters(input: RecommendInput, seed?: Candidate | null): Fi
   };
 }
 
-/** Kids: rated PG or lower, or unrated and tagged family-friendly. */
-export function kidsOk(c: Pick<Candidate, 'minAge' | 'mood'>): boolean {
-  return c.minAge != null ? c.minAge <= KIDS_MAX_AGE : c.mood?.familyOk === true;
-}
-
 /**
- * A family film: what a child's own profile gets and prefers, a film that passes the kids rule
- * and has a family-leaning genre (`familyLeaning`, the signal of `kidsFamily`). The kids lean
- * of the watch company targets these films.
+ * A film made for children or families: a family or animation genre, or rated G; never horror or
+ * war, never rated above PG, and a mood row with tone and intensity below level 4. Company "kids",
+ * a viewer under 13 and the kids lean of the watch company all read this one signal.
  */
-export const familyFilm = (c: Pick<Candidate, 'minAge' | 'mood' | 'genres'>) => kidsOk(c) && familyLeaning(c);
+export function familyFilm(c: Pick<Candidate, 'minAge' | 'mood' | 'genres'>): boolean {
+  const madeForFamilies = c.genres.some((g) => MADE_FOR_FAMILY_GENRES.includes(g)) || c.minAge === G_MIN_AGE;
+  const rated = c.minAge == null || c.minAge <= KIDS_MAX_AGE;
+  const mild = c.mood != null && c.mood.axes.tone < FAMILY_AXIS_BELOW && c.mood.axes.intensity < FAMILY_AXIS_BELOW;
+  return madeForFamilies && rated && mild && !c.genres.some((g) => NOT_FOR_CHILDREN_GENRES.includes(g));
+}
 
 /**
  * Teen rule at age floor `age`: a rated film from its minimum age (PG-13 from 13, R at 17, NC-17
@@ -99,7 +107,7 @@ export function passesFilters(c: Candidate, f: Filters): boolean {
   if (f.excludeIds.has(c.id)) return false;
   if (f.maxRuntimeMin != null && (c.runtimeMin == null || c.runtimeMin > f.maxRuntimeMin)) return false;
   if (f.afterYear != null && (c.year == null || c.year <= f.afterYear)) return false;
-  if (f.kids && !kidsOk(c)) return false;
+  if (f.kids && !familyFilm(c)) return false;
   if (f.teenAge != null && !teenOk(c, f.teenAge)) return false;
   if (f.excludeDocumentaries && c.documentary) return false;
   if (f.requireMood && c.mood == null) return false;

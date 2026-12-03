@@ -16,14 +16,17 @@
  * A6 (blocking) fade: the loved share at 0 ratings is higher than at 40.
  * A7 (reported) eras: the median release year moves toward the liked eras.
  * A8 (reported) company: the watch company moves the picks its way.
- * A9 (blocking) child: every pick of a viewer under 13 passes the kids rule.
+ * A9 (blocking) child: every pick of a viewer under 13 is a family film (`familyFilm`: made for
+ *   children or families).
  * A10 (blocking) kids only: with Kids as the only company, at least 0.6 of the generic picks are
- *   family films (`familyFilm`: a family-leaning genre and the kids rule).
+ *   family films.
  * A11 (blocking) kids and others: with Kids and other company, the share of family films among the
  *   generic picks is higher than for the same answers without Kids.
  * A12 (blocking) kids line: every pick that says "You said you watch with kids" is a family film.
  * A13 (blocking) mood kept: with Kids, the mean requested-mood fit of the generic picks is at least
  *   0.9 of the same answers' without Kids.
+ * A14 (blocking) with-kids chip: with company "kids", every top-5 pick of every profile, the empty
+ *   one included, on the generic and the explicit queries, is a family film.
  * Explicit queries need the local language model; without it they are skipped and counted.
  */
 import { readFileSync } from 'node:fs';
@@ -33,7 +36,7 @@ import { isMain, runCli } from '../cli.ts';
 import { getEmbedder, type Embedder } from '../data/embed/model.ts';
 import { openDb } from '../db/client.ts';
 import { activeNeverGenres, ceilingOf, withinCeiling } from '../engine/about.ts';
-import { familyFilm, kidsOk } from '../engine/filters.ts';
+import { familyFilm } from '../engine/filters.ts';
 import { recommend } from '../engine/recommend.ts';
 import type { Candidate, RecommendItem, RecommendProfile, RecommendRequest, StatedTaste } from '../engine/types.ts';
 import { DEFAULT_WEIGHTS, type Weights } from '../engine/weights.ts';
@@ -51,8 +54,9 @@ export const TUNING = { aboutGenre: [0.05, 0.2], aboutEra: [0.05, 0.2], aboutCom
 export const KIDS_ONLY_FLOOR = 0.6;
 /**
  * A13: the least mean requested-mood fit of the generic picks with Kids, as a share of the same
- * answers' without Kids. Measured at aboutKids 0.05 the lean costs 6% of the fit for Kids only and
- * 2% beside a partner; from 0.15, where nearly every pick is a family film, it costs over 10%.
+ * answers' without Kids. Measured on the family signal at aboutKids 0.08 the lean costs 9% of the
+ * fit for Kids only and 2% beside a partner; from 0.15, where nearly every pick is a family film,
+ * it costs over 12%.
  */
 export const MOOD_FIT_SHARE = 0.9;
 
@@ -83,9 +87,9 @@ export const NAMING: Partial<Record<ProfileId, readonly string[]>> = { couple: [
 /** A7: where the liked eras should move the median release year, against the empty profile. */
 export const ERA_DIRECTION: Partial<Record<ProfileId, 'lower' | 'higher' | 'closer to 2000'>> = { noir: 'lower', family: 'higher', couple: 'closer to 2000' };
 /** A8: the measure the watch company should move, against the same answers without it. */
-type CompanyMetric = 'kidsOk share' | 'mean tone' | 'mean pace';
+type CompanyMetric = 'family share' | 'mean tone' | 'mean pace';
 export const COMPANY_METRIC: Partial<Record<ProfileId, { metric: CompanyMetric; up: boolean }>> = {
-  family: { metric: 'kidsOk share', up: true },
+  family: { metric: 'family share', up: true },
   couple: { metric: 'mean tone', up: false },
   friends: { metric: 'mean pace', up: true },
 };
@@ -109,7 +113,7 @@ const holds = (a: number | null, b: number | null, test: (a: number, b: number) 
 export const fades = (fade: { r0: number | null; r40: number | null }) => holds(fade.r0, fade.r40, (r0, r40) => r0 > r40);
 
 const companyValue = (metric: CompanyMetric, picks: readonly Candidate[]) =>
-  metric === 'kidsOk share' ? share(picks, kidsOk) : mean(picks.flatMap((c) => (c.mood ? [metric === 'mean tone' ? c.mood.axes.tone : c.mood.axes.pace] : [])));
+  metric === 'family share' ? share(picks, familyFilm) : mean(picks.flatMap((c) => (c.mood ? [metric === 'mean tone' ? c.mood.axes.tone : c.mood.axes.pace] : [])));
 
 type Count = { checked: number; passed: number };
 type Pair = { answers: number | null; withoutKids: number | null };
@@ -130,6 +134,8 @@ export interface AboutRow {
    */
   kids: { family: Pair; moodFit: Pair; line: Count } | null;
   child: Count | null;
+  /** Top-5 picks with company "kids", generic and explicit, and those of them that are family films. */
+  kidsChip: Count;
   a1: boolean | null;
   a2: boolean | null;
   a3: boolean | null;
@@ -143,6 +149,7 @@ export interface AboutRow {
   a11: boolean | null;
   a12: boolean | null;
   a13: boolean | null;
+  a14: boolean | null;
 }
 
 export interface AboutReport {
@@ -155,7 +162,7 @@ export interface AboutReport {
 
 type Prepared = { query: AgeQuery; request: RecommendRequest };
 
-/** Runs every query for every profile and answer variant and computes A1-A13 per profile. */
+/** Runs every query for every profile and answer variant and computes A1-A14 per profile. */
 export async function runAboutEval(
   catalog: EvalCatalog,
   queries: readonly AgeQuery[],
@@ -182,6 +189,7 @@ export async function runAboutEval(
   const film = (i: RecommendItem) => catalog.byId.get(i.filmId)!;
   const top = async (p: Prepared, profile: RecommendProfile) => (await ranked(p, profile)).map(film);
   const all = (ps: readonly Prepared[], profile: RecommendProfile) => Promise.all(ps.map((p) => top(p, profile)));
+  const withKidsChip = prepared.map((p) => ({ ...p, request: { ...p.request, company: 'kids' as const } }));
   const ids = (picks: readonly Candidate[]) => picks.map((c) => c.id);
   const medianYear = (rankings: readonly Candidate[][]) => medianOfMedians(rankings.map((picks) => picks.map((c) => c.year)));
 
@@ -190,6 +198,8 @@ export async function runAboutEval(
   const rows: AboutRow[] = [];
   for (const p of ABOUT_PROFILES) {
     const answers = p === emptyProfile ? empty : { generic: await all(generic, profileOf(p)), explicit: await all(explicit, profileOf(p)) };
+    const chipPicks = (await all(withKidsChip, profileOf(p))).flat();
+    const kidsChip = { checked: chipPicks.length, passed: chipPicks.filter(familyFilm).length };
     const row: AboutRow = {
       profile: p.id,
       never: null,
@@ -202,7 +212,9 @@ export async function runAboutEval(
       company: null,
       kids: null,
       child: null,
+      kidsChip,
       a1: null, a2: null, a3: null, a4: null, a5: null, a6: null, a7: null, a8: null, a9: null, a10: null, a11: null, a12: null, a13: null,
+      a14: kidsChip.passed === kidsChip.checked,
     };
     rows.push(row);
     const stated = p.stated;
@@ -255,7 +267,7 @@ export async function runAboutEval(
 
     if (p.birthYear) {
       const picks = [...answers.generic, ...answers.explicit].flat();
-      row.child = { checked: picks.length, passed: picks.filter(kidsOk).length };
+      row.child = { checked: picks.length, passed: picks.filter(familyFilm).length };
       row.a9 = row.child.passed === row.child.checked;
     }
 
@@ -307,7 +319,8 @@ const COLUMNS: ReadonlyArray<[string, (r: AboutRow) => string]> = [
   ['mood fit: answers / without kids', (r) => (r.kids ? `${num(r.kids.moodFit.answers, 3)} / ${num(r.kids.moodFit.withoutKids, 3)}` : '-')],
   ['kids line family', (r) => count(r.kids?.line ?? null)],
   ['child', (r) => count(r.child)],
-  ...(['a1', 'a2', 'a3', 'a4', 'a5', 'a6', 'a7', 'a8', 'a9', 'a10', 'a11', 'a12', 'a13'] as const).map((p): [string, (r: AboutRow) => string] => [p.toUpperCase(), (r) => verdict(r[p])]),
+  ['kids chip family', (r) => count(r.kidsChip)],
+  ...(['a1', 'a2', 'a3', 'a4', 'a5', 'a6', 'a7', 'a8', 'a9', 'a10', 'a11', 'a12', 'a13', 'a14'] as const).map((p): [string, (r: AboutRow) => string] => [p.toUpperCase(), (r) => verdict(r[p])]),
 ];
 
 /** One line per profile: each measurement, then the verdicts. */
@@ -320,14 +333,14 @@ export function formatAboutTable(report: AboutReport): string {
   return [`aboutGenre ${w.aboutGenre}, aboutEra ${w.aboutEra}, aboutCompany ${w.aboutCompany}, aboutKids ${w.aboutKids}, aboutHalfRatings ${w.aboutHalfRatings}`, ...lines, ...diffs].join('\n');
 }
 
-const BLOCKING = ['a1', 'a2', 'a3', 'a4', 'a5', 'a6', 'a9', 'a10', 'a11', 'a12', 'a13'] as const;
+const BLOCKING = ['a1', 'a2', 'a3', 'a4', 'a5', 'a6', 'a9', 'a10', 'a11', 'a12', 'a13', 'a14'] as const;
 
-/** The gate verdict: throws when A1-A6 or A9-A13 fails; A7 and A8 are reported. */
+/** The gate verdict: throws when A1-A6 or A9-A14 fails; A7 and A8 are reported. */
 export function checkAboutProperties(report: AboutReport): string {
   const failed = report.rows.flatMap((r) => BLOCKING.filter((p) => r[p] === false).map((p) => `${p.toUpperCase()} ${r.profile}`));
   if (failed.length) throw new Error(`about properties fail: ${failed.join(', ')}`);
   const reported = (p: 'a7' | 'a8') => `${p.toUpperCase()} ${report.rows.flatMap((r) => (r[p] == null ? [] : [`${r.profile} ${verdict(r[p])}`])).join(', ')}`;
-  return `about A1-A6, A9-A13: OK; A7, A8 (report only): ${reported('a7')}; ${reported('a8')}`;
+  return `about A1-A6, A9-A14: OK; A7, A8 (report only): ${reported('a7')}; ${reported('a8')}`;
 }
 
 async function main(): Promise<void> {

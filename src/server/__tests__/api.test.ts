@@ -5,7 +5,7 @@ import { openDb, type DbHandle } from '../../db/client.ts';
 import { loadFixtureCatalog } from '../../db/fixture-catalog.ts';
 import { profile, recommendationLog } from '../../db/schema.ts';
 import { byTitle, fixtureCandidates } from '../../engine/__tests__/fixture-source.ts';
-import { kidsOk } from '../../engine/filters.ts';
+import { familyFilm } from '../../engine/filters.ts';
 import { readFixtureSeries } from '../../db/load-fixture.ts';
 import { handleBadges, handleHealth, handleLists, handleOnboardingGet, handleOnboardingPost, handleProfile, handleProfileDelete, handleProfilePatch, handleReactionPost, handleRecommend, handleSearch, handleSeriesWatchDelete, handleSeriesWatchPut, handleStats, handleTitleSearch } from '../api.ts';
 import { createPgSource } from '../candidates.ts';
@@ -333,7 +333,7 @@ describe('year of birth', () => {
     await handleProfilePatch(rt, patch({ birthYear: new Date().getUTCFullYear() - 9 }, cookie));
     const { films } = await read(await handleOnboardingGet(rt, get('/onboarding', cookie)));
     expect(films.length).toBeGreaterThan(0);
-    for (const f of films) expect(kidsOk(fixtureCandidates.find((c) => c.id === f.id)!)).toBe(true);
+    for (const f of films) expect(familyFilm(fixtureCandidates.find((c) => c.id === f.id)!)).toBe(true);
   });
 
   it('says when an age rule filters the picks: family-safe under 13, teen-safe from 13 to 17, nothing for an adult', async () => {
@@ -490,7 +490,7 @@ describe('"About you" answers', () => {
     it("keeps a child's grid to films that pass the kids rule", async () => {
       const { ids } = await grid({ ...none, lovedGenres: ['crime'] }, new Date().getUTCFullYear() - 9);
       expect(ids.length).toBeGreaterThan(0);
-      for (const id of ids) expect(kidsOk(film(id))).toBe(true);
+      for (const id of ids) expect(familyFilm(film(id))).toBe(true);
     });
 
     it("gives today's grid to answers with no genre or era", async () => {
