@@ -98,6 +98,40 @@ test('the form has its own page head; the Taste head comes back with the grid an
   await expect(h1).toBeFocused();
 });
 
+test('a year error waits until the field is left, and Continue with a bad year keeps the form and the answers', async ({ page }) => {
+  await page.goto('/onboarding');
+  const input = page.getByTestId('about-year-input');
+  const error = page.getByTestId('about-year-error');
+  const writes: string[] = [];
+  page.on('request', (r) => { if (['PATCH', 'POST'].includes(r.method())) writes.push(r.url()); });
+  await chip(page, 'about-loved', 'comedy').click();
+  await input.click();
+  await input.pressSequentially('19');
+  await expect(error).toHaveCount(0);
+  await expect(input).toHaveAttribute('aria-invalid', 'false');
+  // Leaving the field shows the error beside it; the tap on the next question still lands.
+  await chip(page, 'about-watch', 'partner').click();
+  await expect(error).toHaveText(t.age.errors.digits);
+  await expect(input).toHaveAttribute('aria-invalid', 'true');
+  await expect(chip(page, 'about-watch', 'partner')).toHaveAttribute('aria-pressed', 'true');
+  // Typing again hides it until the field is left or the form is sent.
+  await input.click();
+  await input.pressSequentially('9');
+  await expect(error).toHaveCount(0);
+  await page.getByTestId('about-continue').click();
+  await expect(error).toHaveText(t.age.errors.digits);
+  await expect(input).toBeFocused();
+  await expect(page.getByTestId('about-step')).toHaveAttribute('data-mode', 'first');
+  await expect(input).toHaveValue('199');
+  await expect(chip(page, 'about-loved', 'comedy')).toHaveAttribute('aria-pressed', 'true');
+  await expect(chip(page, 'about-watch', 'partner')).toHaveAttribute('aria-pressed', 'true');
+  expect(writes).toEqual([]);
+  await input.pressSequentially('0');
+  await expect(error).toHaveCount(0);
+  await save(page);
+  expect(await profile(page)).toMatchObject({ birthYear: 1990, about: { ...EMPTY_ABOUT, lovedGenres: ['comedy'], watchWith: ['partner'] } });
+});
+
 test('genres are disjoint in both directions and at most five can be loved', async ({ page }) => {
   await page.goto('/onboarding');
   await chip(page, 'about-loved', 'comedy').click();

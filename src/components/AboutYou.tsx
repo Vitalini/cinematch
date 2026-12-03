@@ -32,7 +32,8 @@ const toggled = <T,>(list: readonly T[], value: T): T[] => (list.includes(value)
  * stored answers. Continue and Save are never off: they save what was answered with one PATCH,
  * then each chosen film as a "Loved it" rating, one at a time. A failure keeps every answer on
  * screen, and the films not saved yet, so the next tap repeats the rest. Continue, Save and Skip
- * mark the step as answered in this browser; the answers themselves stay on the server.
+ * mark the step as answered in this browser; the answers themselves stay on the server. A year
+ * error shows only once the field is left or the form is sent, never while typing.
  */
 export function AboutYou({ initial, mode, onDone }: { initial: { birthYear: number | null; about: Answers | null }; mode: 'first' | 'edit'; onDone(result: AboutYouResult): void }) {
   const id = useId();
@@ -52,17 +53,22 @@ export function AboutYou({ initial, mode, onDone }: { initial: { birthYear: numb
   const { lovedGenres: loved, neverGenres: never } = answers;
   const set = <K extends keyof Answers>(key: K, value: Answers[K]) => setAnswers((a) => ({ ...a, [key]: value }));
   const saving = status === 'saving';
+  /** Why the typed year cannot be saved; an empty field is a valid "no year". */
+  const checkYear = () => {
+    const typed = year.trim();
+    return typed ? birthYearError(typed, new Date().getUTCFullYear()) : null;
+  };
 
   const save = async (e: FormEvent) => {
     e.preventDefault();
     if (saving) return;
-    const typed = year.trim();
-    const error = typed ? birthYearError(typed, new Date().getUTCFullYear()) : null;
+    const error = checkYear();
     if (error) {
       setYearError(error);
       yearInput.current?.focus();
       return;
     }
+    const typed = year.trim();
     setStatus('saving');
     try {
       rememberSummary(await api<Summary>('/api/v1/profile', { method: 'PATCH', body: { birthYear: typed ? Number(typed) : null, about: answers } }));
@@ -120,6 +126,7 @@ export function AboutYou({ initial, mode, onDone }: { initial: { birthYear: numb
                 setYear(e.target.value);
                 setYearError(null);
               }}
+              onBlur={() => setYearError(checkYear())}
               data-testid="about-year-input"
             />
             {yearError && (
