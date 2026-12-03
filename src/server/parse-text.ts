@@ -67,7 +67,7 @@ const TEXT_GENRES: Array<[RegExp, string]> = [
   [/\bhorror\b/i, 'horror'],
   [/\bwar\b|\bsoldiers?\b/i, 'war'],
   [/\bsports?\b/i, 'sport'],
-  [/\bmusic(al)?\b/i, 'music'],
+  [/\bmusic(?:al)?s?\b/i, 'music'],
   [/\bdocumentar(y|ies)\b/i, 'documentary'],
   [/\bheist\b|\bcrime\b|\bgangsters?\b/i, 'crime'],
   [/\bcourtroom\b|\btrial\b|\bdrama\b/i, 'drama'],
@@ -398,16 +398,34 @@ const NEGATED: Array<[RegExp, AppliedWord]> = [
   [new RegExp(`${NEG}(?:depressing|sad|bleak|dark|grim|gloomy)\\b`, 'gi'), 'not_dark'],
   [new RegExp(`${NEG}(?:scary|creepy|spooky|frightening|horror)\\b`, 'gi'), 'not_scary'],
 ];
-/** Any other negated feel or genre word: understood, not applied. */
-const NEGATED_UNSUPPORTED = new RegExp(`${NEG}(?:${[...AXIS_WORDS.map(([re]) => re), ...TEXT_GENRES.map(([re]) => re), ...NAMED_ONLY.map(([re]) => re)].map((re) => re.source).join('|')})`, 'gi');
+/** Any other negated feel word: understood, not applied. */
+const NEGATED_UNSUPPORTED = new RegExp(`${NEG}(?:${AXIS_WORDS.map(([re]) => re.source).join('|')})`, 'gi');
+/** "romcom", "rom-com", "romantic comedy" and their plurals: not wanting one leaves romance out and comedy in. */
+const ROMCOM = String.raw`(?:rom[- ]?coms?|romantic\s+comed(?:y|ies))\b`;
+/** Negated genre words ("not a western", "no musicals"): the request leaves that genre out, and the word names nothing. */
+const NEGATED_GENRES: ReadonlyArray<[RegExp, string]> = [
+  [new RegExp(`${NEG}${ROMCOM}`, 'gi'), 'romance'],
+  ...[...TEXT_GENRES, ...NAMED_ONLY].map(([re, genre]): [RegExp, string] => [new RegExp(`${NEG}(?:${re.source})`, 'gi'), genre]),
+];
 
-const tidy = (text: string) => text.replace(/\s+/g, ' ').replace(/^[\s,;]+|[\s,;]+$/g, '');
+/** What the negations of a text say: the text without them, the rule words they apply, the phrases left out and the genres they rule out. */
+export interface Negations {
+  text: string;
+  applied: AppliedWord[];
+  dropped: DroppedPhrase[];
+  /** Each negated genre with its phrase, in the order of `NEGATED_GENRES`. */
+  genres: Array<{ genre: string; phrase: string }>;
+}
+
+/** Spaces and the commas a removed phrase leaves behind: "funny, , short" is "funny, short". */
+const tidy = (text: string) => text.replace(/\s+/g, ' ').replace(/\s*[,;](?:\s*[,;])+/g, ',').replace(/^[\s,;]+|[\s,;]+$/g, '');
 
 /**
  * Reads and removes the negations of a text: the words after them set no axis, genre or mood,
- * and the embedded text drops them (embeddings do not read "not").
+ * and the embedded text drops them (embeddings do not read "not"). A negated dark or scary word
+ * applies a rule, a negated genre rules the genre out, and any other negated feel word is dropped.
  */
-export function readNegations(text: string): { text: string; applied: AppliedWord[]; dropped: DroppedPhrase[] } {
+export function readNegations(text: string): Negations {
   const applied: AppliedWord[] = [];
   let left = text;
   for (const [re, word] of NEGATED) {
@@ -416,8 +434,32 @@ export function readNegations(text: string): { text: string; applied: AppliedWor
       return ' ';
     });
   }
-  const dropped = [...left.matchAll(NEGATED_UNSUPPORTED)].map((m): DroppedPhrase => ({ phrase: m[0], reason: 'not_supported' }));
-  return { text: tidy(left.replace(NEGATED_UNSUPPORTED, ' ')), applied, dropped };
+  const dropped = [...left.matchAll(NEGATED_UNSUPPORTED)].map((m): DroppedPhrase => ({ phrase: m[0].trim(), reason: 'not_supported' }));
+  left = left.replace(NEGATED_UNSUPPORTED, ' ');
+  const genres: Negations['genres'] = [];
+  for (const [re, genre] of NEGATED_GENRES) {
+    left = left.replace(re, (phrase) => {
+      genres.push({ genre, phrase: phrase.trim() });
+      return ' ';
+    });
+  }
+  return { text: tidy(left), applied, dropped, genres };
+}
+
+/**
+ * The genres a request leaves out: horror on a negated scary word, and each negated genre unless
+ * `text` (what the request asks for) names the same genre. Then the ask wins and the negation is
+ * dropped as a conflict with that word: "a funny film, not a comedy" stays a comedy.
+ */
+export function leftOutGenres(negations: Negations, text: string): { without: string[]; dropped: DroppedPhrase[] } {
+  const without = new Set<string>(negations.applied.includes('not_scary') ? ['horror'] : []);
+  const dropped: DroppedPhrase[] = [];
+  for (const { genre, phrase } of negations.genres) {
+    const asked = TEXT_GENRES.find(([re, g]) => g === genre && re.test(text));
+    if (asked) dropped.push({ phrase, reason: 'conflict', with: text.match(asked[0])![0] });
+    else without.add(genre);
+  }
+  return { without: [...without].sort(), dropped };
 }
 
 /** An axis limit, at level 3 of the 1-5 scale: "slow" keeps pace at most this, "fast-paced" at least. */
@@ -500,7 +542,6 @@ export async function parseText(text: string, deps: ParseDeps): Promise<ParsedTe
   }
   const applied = [...negations.applied];
   const dropped = [...negations.dropped, ...(out.dropped ?? [])];
-  if (applied.includes('not_scary')) out.request.withoutGenres = ['horror'];
   if (hasContent(out.rest)) {
     const [queryVector] = await deps.embedder.embed([QUERY_PREFIX + out.rest]);
     out.request.queryVector = queryVector!;
@@ -518,6 +559,9 @@ export async function parseText(text: string, deps: ParseDeps): Promise<ParsedTe
     if (moodId && cued) out.request.moodId = moodId;
     if (otherWords(out.rest).length) out.semantic = true;
   }
+  const left = leftOutGenres(negations, out.rest);
+  if (left.without.length) out.request.withoutGenres = left.without;
+  dropped.push(...left.dropped);
   boundAxes(out.request, applied);
   if (applied.length) out.applied = applied;
   if (dropped.length) out.dropped = dropped;

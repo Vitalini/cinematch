@@ -71,12 +71,15 @@ describe('LLM text parser', () => {
     expect(parsed!.request.moodId).toBe('cozy');
   });
 
-  it('reads a negated genre as the rules do: it lifts no never genre and "no horror" rules horror out', async () => {
+  it('reads a negated genre as the rules do: it lifts no never genre, filters nothing and leaves the genre out', async () => {
     const { llm } = llmWith([Response.json(toolReply(PARSE_TOOL.name, { genres: ['thriller', 'crime'], descriptive: 'a crime story, not a thriller' }))]);
     const parsed = await llmParseText('a crime story, not a thriller, no horror please', llm, await deps());
     expect(parsed!.request.namedGenres).toEqual(['crime']);
     expect(parsed!.request.genres).toEqual(['crime']);
-    expect(parsed!.request.withoutGenres).toEqual(['horror']);
+    expect(parsed!.request.withoutGenres).toEqual(['horror', 'thriller']);
+    const romcom = llmWith([Response.json(toolReply(PARSE_TOOL.name, { genres: ['comedy', 'romance'], descriptive: 'something funny' }))]);
+    const funny = await llmParseText('something funny, not a romcom', romcom.llm, await deps());
+    expect(funny!.request).toMatchObject({ namedGenres: ['comedy'], genres: ['comedy'], withoutGenres: ['romance'] });
   });
 
   it('returns null on a malformed answer', async () => {

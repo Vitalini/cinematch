@@ -8,6 +8,9 @@ interface Chip {
   value?: string;
 }
 
+/** A left-out genre by its theme name when it has one (the never genres), else by its genre name ("Western"). */
+const withoutLabel = (genre: string) => (t.themes as Partial<Record<string, { label: string }>>)[genre]?.label ?? genreLabel(genre);
+
 function understoodChips(u: Understood): Chip[] {
   const chips: Chip[] = [];
   const add = (text: string, testId?: string, value?: string) => chips.push({ text, testId, value });
@@ -29,7 +32,7 @@ function understoodChips(u: Understood): Chip[] {
   // An answer with no picks by design matched nothing by meaning.
   if (u.semantic && !u.unclear && !u.series && !u.didYouMean) add(t.understood.semantic, 'understood-semantic');
   if (u.suitability) add(t.understood.suitability[u.suitability], 'understood-suitability');
-  if (u.without) add(t.understood.without(joinWords(u.without.map((g) => t.themes[g].label))), 'understood-without');
+  if (u.without) add(t.understood.without(joinWords(u.without.map(withoutLabel))), 'understood-without');
   if (u.ceiling) add(t.understood.ceiling[u.ceiling], 'understood-ceiling');
   return chips;
 }

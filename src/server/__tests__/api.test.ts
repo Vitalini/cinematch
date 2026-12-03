@@ -532,6 +532,27 @@ describe('"About you" answers', () => {
     expect((await read(await handleRecommend(rt, post('/recommend', { moodId: 'cozy' })))).understood.company).toBe('solo');
   });
 
+  it('leaves the genres a typed request negates out of its picks, and says so with the never genres', async () => {
+    const ask = async (body: object, cookie?: string) => read(await handleRecommend(rt, post('/recommend', body, cookie)));
+    const genresOf = (r: { items: Array<{ film: { genres: string[] } }> }) => r.items.flatMap((i) => i.film.genres);
+    const funny = await ask({ text: 'something funny, not a romcom, under 100 minutes' });
+    expect(funny.understood).toMatchObject({ genres: ['comedy'], without: ['romance'], maxRuntimeMin: 100 });
+    expect(funny.items.length).toBeGreaterThan(0);
+    expect(genresOf(funny)).not.toContain('romance');
+    const thriller = await ask({ text: 'a thriller, no horror' });
+    // "Not scary" already says horror: the without list does not repeat it.
+    expect(thriller.understood).toMatchObject({ genres: ['thriller'], applied: ['not_scary'] });
+    expect(thriller.understood).not.toHaveProperty('without');
+    expect(genresOf(thriller)).not.toContain('horror');
+    const comedy = await ask({ text: 'not a comedy' });
+    expect(comedy.understood).toMatchObject({ without: ['comedy'] });
+    expect(comedy.understood).not.toHaveProperty('dropped');
+    expect(genresOf(comedy)).not.toContain('comedy');
+    const cookie = await fresh();
+    await handleProfilePatch(rt, patch({ about: { watchWith: [], lovedGenres: [], neverGenres: ['horror'], eras: [], intensity: null } }, cookie));
+    expect((await ask({ text: 'not a western' }, cookie)).understood.without).toEqual(['horror', 'western']);
+  });
+
   it('says which never genres and which ceiling apply to a request, and none that the request lifts', async () => {
     const cookie = await fresh();
     await handleProfilePatch(rt, patch({ about: { watchWith: [], lovedGenres: [], neverGenres: ['horror'], eras: [], intensity: 'gentle' } }, cookie));

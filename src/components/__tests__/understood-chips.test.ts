@@ -14,6 +14,11 @@ describe('understood chips', () => {
     expect(html).toContain(`data-testid="understood-ceiling">${t.understood.ceiling.gentle}<`);
   });
 
+  it('names a genre the request leaves out by its genre name when it is no theme', () => {
+    const html = render({ company: 'solo', without: ['horror', 'western'] });
+    expect(html).toContain(`data-testid="understood-without">${t.understood.without(`${t.themes.horror.label} and ${t.genres.western}`)}<`);
+  });
+
   it('shows neither without answers that apply', () => {
     const html = render({ company: 'solo', moodId: 'scary' });
     expect(html).not.toContain('understood-without');

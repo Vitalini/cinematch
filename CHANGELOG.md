@@ -10,6 +10,7 @@ no releases yet.
 ### Added
 
 - Typed requests read people, titles, series, eras, pace and negation words, and show dropped words or unread text.
+  A negated genre leaves that genre out of the picks.
 - Five more pages through picks without repeats, with a restart and an end note.
 - Added with Undo confirms a film selection in About you and Taste without leaving the form.
 

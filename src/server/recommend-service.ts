@@ -12,7 +12,6 @@ import { llmParseText } from '../llm/parse-query.ts';
 import { filmViews, type FilmView } from './films.ts';
 import { textNames } from './text-names.ts';
 import { parseText, unreadText, type AppliedWord, type DroppedPhrase, type ParsedText } from './parse-text.ts';
-import type { GenreTheme } from './about-answers.ts';
 import { loadAboutYou, statedOf } from './about-store.ts';
 import { loadProfile, viewerOf } from './profile.ts';
 import { latestReactions } from './reactions.ts';
@@ -75,8 +74,8 @@ export interface Understood {
   unclear?: true;
   /** The viewer's age rule filters the picks: the kids rule under 13, the teen rule from 13 to 17. */
   suitability?: 'family' | 'teen';
-  /** The viewer's never genres that this request does not lift: no pick has one. */
-  without?: GenreTheme[];
+  /** Genre buckets no pick has: the viewer's never genres this request does not lift, then those its text rules out ("not a western"). */
+  without?: string[];
   /** The viewer's intensity ceiling, on a request that names no topic. */
   ceiling?: Ceiling;
 }
@@ -213,9 +212,12 @@ export async function recommendForProfile(rt: Runtime, profileId: string, body: 
   const rule = minorRule(viewer);
   if (rule.kids) understood.suitability = 'family';
   else if (rule.teenAge != null) understood.suitability = 'teen';
+  // The never genres this request keeps, then the genres its text leaves out ("Not scary" already says horror).
+  const never = stated ? activeNeverGenres(stated, request, (seedId && views.get(seedId)?.genres) || []) : [];
+  const leftOut = (request.withoutGenres ?? []).filter((g) => !(g === 'horror' && parsed?.applied?.includes('not_scary')));
+  const without = [...new Set([...never, ...leftOut])];
+  if (without.length) understood.without = without;
   if (stated) {
-    const without = activeNeverGenres(stated, request, (seedId && views.get(seedId)?.genres) || []);
-    if (without.length) understood.without = without as GenreTheme[];
     const ceiling = implicitRequest(request) ? ceilingOf(stated.intensity) : null;
     if (ceiling) understood.ceiling = ceiling;
   }

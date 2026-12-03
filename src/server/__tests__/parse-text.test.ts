@@ -75,14 +75,48 @@ describe('the word list', () => {
     }
   });
 
-  it('drops any other negated feel or genre word as not supported', async () => {
+  it('drops any other negated feel word as not supported', async () => {
     expect(await parse('not violent')).toMatchObject({ dropped: [{ phrase: 'not violent', reason: 'not_supported' }], rest: '' });
-    const comedy = await parse('not a comedy');
-    expect(comedy.dropped).toEqual([{ phrase: 'not a comedy', reason: 'not_supported' }]);
-    expect(comedy.request.genres).toBeUndefined();
-    expect(comedy.request.namedGenres).toBeUndefined();
     expect(readNegations('a thriller, not too slow').dropped).toEqual([{ phrase: 'not too slow', reason: 'not_supported' }]);
     expect(readNegations('not tonight').dropped).toEqual([]);
+    expect(readNegations('not tonight').genres).toEqual([]);
+  });
+
+  it('leaves a negated genre out of the request: the word names no genre and filters nothing', async () => {
+    const cases: Array<[string, string[]]> = [
+      ['no horror', ['horror']],
+      ['not a horror film', ['horror']],
+      ['not a western', ['western']],
+      ['without musicals', ['music']],
+      ['no musicals', ['music']],
+      ['no romance', ['romance']],
+      ['nothing romantic', ['romance']],
+      ['not a comedy', ['comedy']],
+      ['not a romcom', ['romance']],
+      ['no romcoms', ['romance']],
+      ['no rom-coms', ['romance']],
+      ['not a romantic comedy', ['romance']],
+    ];
+    for (const [text, without] of cases) {
+      const r = await parse(text);
+      expect(r.request.withoutGenres, text).toEqual(without);
+      expect(r.request.genres, text).toBeUndefined();
+      expect(r.request.namedGenres, text).toBeUndefined();
+      expect(r.dropped, text).toBeUndefined();
+    }
+  });
+
+  it('keeps the genres a text asks for next to the ones it leaves out', async () => {
+    const funny = await parse('something funny, not a romcom, under 100 minutes', 'funny');
+    expect(funny.request).toMatchObject({ genres: ['comedy'], namedGenres: ['comedy'], withoutGenres: ['romance'], maxRuntimeMin: 100 });
+    expect(funny.rest).toBe('something funny,');
+    expect((await parse('a comedy, not a romantic comedy')).request).toMatchObject({ genres: ['comedy'], withoutGenres: ['romance'] });
+    expect((await parse('a thriller, no horror')).request).toMatchObject({ genres: ['thriller'], withoutGenres: ['horror'] });
+    // The same genre asked and negated: the ask wins, and the negation is a conflict with it.
+    const both = await parse('a funny film, not a comedy');
+    expect(both.request.genres).toEqual(['comedy']);
+    expect(both.request.withoutGenres).toBeUndefined();
+    expect(both.dropped).toEqual([{ phrase: 'not a comedy', reason: 'conflict', with: 'funny' }]);
   });
 
   it('keeps the earlier of two feel words that pull one axis apart, and drops the later one', async () => {

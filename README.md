@@ -133,7 +133,8 @@ on a family film that the lean brought into the picks, never for the With-kids f
 **Typed requests show what was read.** People, film titles, series, eras, pace and negation words
 appear in Understood, with notes for dropped phrases. Series get a search link, not film picks.
 Unread text is quoted with a search link; a near title offers a correction instead of silently
-choosing a film. Title chips include the year. Other words can match by meaning.
+choosing a film. Title chips include the year. Other words can match by meaning. A negated genre
+("not a western", "no romcoms") leaves that genre out of the picks; Understood shows it as Without.
 
 **Five more gives the next page.** A full page offers five more films with the same limits and
 no title repeated from earlier pages. Asking the same request again also advances when Five more
@@ -207,8 +208,8 @@ These are measured readings, not a claim that every request is understood.
 | X1 people | Surnames 24/24, full names 4/4, no person 23/23 |
 | X2 titles | Right 33/36, wrong 0, series as film 0, false seeds 1/23, misses 3, did you mean 1/3 |
 | X3 moods | Right 18/42, wrong 0, dropped though acceptable 4, rightly none 20 |
-| X4 phrases | 19/19 |
-| X5 bounds | 55/55 picks of 11 bound cases |
+| X4 phrases | 24/24 |
+| X5 bounds | 85/85 picks of 17 bound cases |
 | X6 unread | Unread probes stay unread; golden read 18/18, mood texts read 22/22 |
 | X7 frozen | 35/35 unchanged |
 

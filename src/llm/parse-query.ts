@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { QUERY_PREFIX } from '../data/embed/model.ts';
 import { MOOD_GENRES, MOOD_IDS, MOODS } from '../engine/moods.ts';
 import type { SeedModifier } from '../engine/types.ts';
-import { hasContent, readNegations, readTopic, TEXT_GENRE_BUCKETS, textGenres, wordAxes, type ParseDeps, type ParsedText } from '../server/parse-text.ts';
+import { hasContent, leftOutGenres, readNegations, readTopic, TEXT_GENRE_BUCKETS, wordAxes, type ParseDeps, type ParsedText } from '../server/parse-text.ts';
 import type { Llm } from './client.ts';
 
 const MODIFIERS = ['lighter', 'darker', 'shorter', 'faster', 'newer'] as const satisfies readonly SeedModifier[];
@@ -61,11 +61,13 @@ export async function llmParseText(text: string, llm: Llm, deps: ParseDeps): Pro
   const q = await llm.callTool({ system: PARSE_SYSTEM, user: text, tool: PARSE_TOOL, schema: parsedQuerySchema, maxTokens: 1024 });
   if (!q) return null;
   const out: ParsedText['request'] = {};
-  // As in the rules, a negated genre ("no horror", "not a thriller") names nothing, so it lifts no never genre.
+  // As in the rules, a negated genre ("no horror", "not a thriller") names nothing, so it lifts no never
+  // genre; it leaves the genre out of this request, and out of the model's genres.
   const negations = readNegations(text);
   readTopic(negations.text, out);
-  if (negations.applied.includes('not_scary')) out.withoutGenres = ['horror'];
-  const ruledOut = new Set([...negations.dropped.flatMap((d) => textGenres(d.phrase)), ...(out.withoutGenres ?? [])]);
+  const left = leftOutGenres(negations, negations.text);
+  if (left.without.length) out.withoutGenres = left.without;
+  const ruledOut = new Set(left.without);
   if (q.maxRuntimeMin != null) out.maxRuntimeMin = q.maxRuntimeMin;
   if (q.company) out.company = q.company;
   if (q.includeDocumentaries) out.includeDocumentaries = true;
