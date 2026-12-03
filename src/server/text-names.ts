@@ -31,7 +31,7 @@ export interface TextNames {
   title(phrase: string): TitleHit | null;
   /** The film whose title is closest in spelling, at a trigram similarity of at least `CLOSE_TITLE_MIN_SIMILARITY`. */
   closeTitle(phrase: string): TitleHit | null;
-  /** The person a 2-4-word span of `text` names in full, else the owner of the one `leftover` word as a surname (capitalised, alone or after "by"). */
+  /** The person a 2-4-word span of `text` names in full, else the owner of the one `leftover` word as a surname, when the text writes it as a name. */
   person(text: string, leftover: readonly string[]): PersonHit | null;
 }
 
@@ -60,6 +60,38 @@ const roleFilms = (p: Person) => (p.directed.length ? p.directed : p.cast);
 const byRoleFame = (a: Person, b: Person) => fame(roleFilms(b)) - fame(roleFilms(a));
 const push = <T>(map: Map<string, T[]>, key: string, value: T) => (map.get(key) ?? map.set(key, []).get(key)!).push(value);
 const TOKEN_RE = /[\p{L}\p{N}]+(?:['’][\p{L}\p{N}]+)*/gu;
+/** A word's key without a possessive "'s": "Kurosawa's" is "kurosawa". */
+const keyOf = (word: string) => normalizeTitle(word.replace(/['’]s$/iu, ''));
+
+/** Words after which a surname names a person: "films by Lynch", "directed by Lean", "a western from Ford". */
+const BY_WORDS: ReadonlySet<string> = new Set(['by', 'from']);
+/** Words that, right after a surname, make it a person: "kubrick films", "a hitchcock movie". */
+const FILM_NOUNS: ReadonlySet<string> = new Set(['film', 'films', 'movie', 'movies', 'picture', 'pictures']);
+/**
+ * Everyday English words that are also the surname of a catalogue director or actor. Such a word
+ * names a person only after "by" or "from", or as the whole request: "a film about a king", "king
+ * movies" and "Black comedy" name no one; "films by King" and "Lean" do.
+ */
+export const COMMON_WORDS: ReadonlySet<string> = new Set(
+  [
+    'akin alley archer arias aster auger august bacon bale balk ball banks bay bean beaver bell binder birch bird',
+    'black blunt bond bouquet bower branch brass brewer bridges bright brown bullock burrows bush butler buttons',
+    'cage campion candy cannon carpenter carver castle cedar chalk chancellor chandler chase chestnut church close',
+    'combs common cook cooper core coyote craven crew crews crisp cruise crystal cube curry daily dale dance day',
+    'diesel doll down duke dye eve fat field fisher fix flea fleck fleet flower flowers ford foreman foster fox',
+    'frank friend frost fry garland glass good gosling gourmet guest hammer hanks harden hardy hawks hedges hicks',
+    'hinds holly hood hooks hopper horn huff hung hunt idle irons ivory jade judge justice keen king knight lake',
+    'lane laurel law lean ledger lever list little lively loaf lord main man march marsh marvel mason mate mature',
+    'may meek megaton merchant messing milestone miller mills miner monk pace peck pepper phoenix pike pill pine',
+    'pink place plaza plummer pointer pop post power price prince punch rains rash revere ring roach rock root rose',
+    'rush saint salmon sands savage sawyer sellers sharp shields shire shoemaker silver singer singleton six slater',
+    'smith soles speck stack stamp steers stern stiles stone story strong swank swift teller temple thatcher tone',
+    'torn trump tucker underwood union urban usher waits walker waltz wan ward warden warren watts weathers weaver',
+    'weaving weld wells whale white wilder winner winters wisdom wise woo wood woods yam yen young zombie',
+  ]
+    .join(' ')
+    .split(' '),
+);
 
 const cache = new WeakMap<SearchIndex, TextNames>();
 
@@ -114,7 +146,7 @@ export function textNames(index: SearchIndex): TextNames {
       return best && titleHit(best.e);
     },
     person(text, leftover) {
-      const tokens = [...text.matchAll(TOKEN_RE)].map((m) => ({ raw: m[0], key: normalizeTitle(m[0]), start: m.index, end: m.index + m[0].length }));
+      const tokens = [...text.matchAll(TOKEN_RE)].map((m) => ({ raw: m[0], key: keyOf(m[0]), start: m.index, end: m.index + m[0].length }));
       for (const n of NAME_SPANS) {
         for (let i = 0; i + n <= tokens.length; i++) {
           const span = tokens.slice(i, i + n);
@@ -122,17 +154,22 @@ export function textNames(index: SearchIndex): TextNames {
           if (p) return hit(p, span[0]!.start, span.at(-1)!.end);
         }
       }
-      const surname = leftover.length === 1 ? normalizeTitle(leftover[0]!) : '';
+      const surname = leftover.length === 1 ? keyOf(leftover[0]!) : '';
       if (surname.length < SURNAME_MIN_CHARS) return null;
       const owners = bySurname.get(surname) ?? [];
       const directors = owners.filter((p) => p.directed.length >= SURNAME_DIRECTOR_MIN_FILMS).map((p) => ({ p, fame: fame(p.directed) }));
       const pool = (directors.length ? directors : owners.filter((p) => p.cast.length >= SURNAME_ACTOR_MIN_FILMS).map((p) => ({ p, fame: fame(p.cast) }))).sort((a, b) => b.fame - a.fame);
       const at = tokens.findIndex((t) => t.key === surname);
       const token = tokens[at];
-      // A lower-case word is a surname only alone or after "by": "a film about a king" and "something wise" name no director.
-      const named = token != null && (/^\p{Lu}/u.test(token.raw) || tokens.length === 1 || tokens[at - 1]?.key === 'by');
-      if (!pool[0] || !named || (pool[1] && pool[0].fame < SURNAME_MIN_LEAD * pool[1].fame)) return null;
-      return hit(pool[0].p, token!.start, token!.end);
+      if (!pool[0] || !token || (pool[1] && pool[0].fame < SURNAME_MIN_LEAD * pool[1].fame)) return null;
+      // The word must be written as a name. A whole request or "by" / "from" before it is enough for any
+      // word. A word that is no everyday English word also counts with a capital ("Hitchcock thriller")
+      // or a film noun after it ("kubrick films", "kurosawa's films"). An everyday word gets neither:
+      // a first word carries a capital in any request ("Black comedy").
+      const named = tokens.length === 1 || BY_WORDS.has(tokens[at - 1]?.key ?? '');
+      const asName = !COMMON_WORDS.has(surname) && (/^\p{Lu}/u.test(token.raw) || FILM_NOUNS.has(tokens[at + 1]?.key ?? ''));
+      if (!named && !asName) return null;
+      return hit(pool[0].p, token.start, token.end);
     },
   };
   cache.set(index, names);

@@ -457,7 +457,7 @@ const MOOD_CUE_RE =
 const RULE_PHRASES = [...NO_TOPIC_PHRASES, ERA_RE, SERIES_RE, MODIFIER_RE, DOCUMENTARY_RE, MOOD_CUE_RE, ...TEXT_GENRES.map(([re]) => re), ...NAMED_ONLY.map(([re]) => re)].map(
   (re) => new RegExp(re.source, 'gi'),
 );
-const OTHER_FILLER = new Set(['films', 'movies', 'by', 'from', 'directed', 'about']);
+const OTHER_FILLER = new Set(['films', 'movies', 'picture', 'pictures', 'by', 'from', 'directed', 'about']);
 
 /** The words of a text that no rule reads and that are not filler, lower-cased. */
 export function otherWords(text: string): string[] {

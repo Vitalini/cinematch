@@ -3,7 +3,7 @@ import { EMBEDDING_DIM, QUERY_PREFIX, type Embedder } from '../../data/embed/mod
 import { MOODS } from '../../engine/moods.ts';
 import type { MoodId } from '../../engine/types.ts';
 import { otherWords, parseText, readEra, readFeel, readNegations, TEXT_AXIS_BOUND } from '../parse-text.ts';
-import { buildIndex, type TitleRow } from '../search.ts';
+import { buildIndex, type CreditRow, type TitleRow } from '../search.ts';
 import { NO_NAMES, textNames } from '../text-names.ts';
 
 /**
@@ -186,5 +186,46 @@ describe('the seed phrase', () => {
   it('names no genre with a word of the seed title: it lifts no never genre', async () => {
     expect((await parseTitled('like Space Jam')).request.namedGenres).toBeUndefined();
     expect((await parseTitled('a space comedy like Space Jam')).request.namedGenres).toEqual(['comedy', 'science_fiction']);
+  });
+});
+
+describe('the surname rule on typed requests', () => {
+  const people = ['Stanley Kubrick', 'Quentin Tarantino', 'Christopher Nolan', 'Alfred Hitchcock', 'Akira Kurosawa', 'Yasujirō Ozu', 'Henry King', 'Robert Wise', 'Oliver Stone', 'Shane Black', 'David Lean'];
+  const titles: TitleRow[] = people.flatMap((_, p) => [0, 1, 2].map((i) => ({ id: `Q${1000 + p * 10 + i}`, kind: 'film' as const, title: `Film ${p} ${i}`, sitelinks: 10, embedded: true, hidden: false })));
+  const credits: CreditRow[] = titles.map((t, i) => ({ personId: `Q${500 + Math.floor(i / 3)}`, name: people[Math.floor(i / 3)]!, filmId: t.id, role: 'director' }));
+  const names = textNames(buildIndex(titles, credits));
+  const personOf = async (text: string) => (await parseText(text, { embedder: moodEmbedder('cozy'), names })).person?.name ?? null;
+
+  it('reads a lower-case surname followed by a film noun', async () => {
+    const cases: Array<[string, string]> = [
+      ['kubrick films', 'Stanley Kubrick'],
+      ['tarantino movies', 'Quentin Tarantino'],
+      ['nolan film', 'Christopher Nolan'],
+      ['a hitchcock movie', 'Alfred Hitchcock'],
+      ["kurosawa's films", 'Akira Kurosawa'],
+      ['kubrick pictures', 'Stanley Kubrick'],
+    ];
+    for (const [text, name] of cases) expect(await personOf(text), text).toBe(name);
+  });
+
+  it('reads an everyday word as a surname only after "by" or "from", in a full name or as the whole request', async () => {
+    for (const text of ['a film about a king', 'something wise', 'king movies', 'a film about a stone', 'Black comedy', 'Stone cold thriller', 'King of the hill type film', 'Wise old mentor story']) {
+      expect(await personOf(text), text).toBeNull();
+    }
+    expect(await personOf('by king')).toBe('Henry King');
+    expect(await personOf('directed by king')).toBe('Henry King');
+    expect(await personOf('a western from king')).toBe('Henry King');
+    expect(await personOf('Henry King')).toBe('Henry King');
+    expect(await personOf('Lean')).toBe('David Lean');
+    expect(await personOf('Black')).toBe('Shane Black');
+  });
+
+  it('reads a surname alone, or a capitalised one that is no everyday word', async () => {
+    expect(await personOf('Kubrick')).toBe('Stanley Kubrick');
+    expect(await personOf('Ozu')).toBe('Yasujirō Ozu');
+    expect(await personOf('kubrick')).toBe('Stanley Kubrick');
+    expect(await personOf('Hitchcock thriller')).toBe('Alfred Hitchcock');
+    expect(await personOf('a Kubrick film')).toBe('Stanley Kubrick');
+    expect(await personOf('a tarantino western')).toBeNull();
   });
 });
