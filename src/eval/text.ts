@@ -67,6 +67,8 @@ const LABEL_SCHEMAS = {
           axes: z.partialRecord(axis, z.number()).optional(),
           maxRuntimeMin: z.number().int().optional(),
           genres: z.array(z.string()).optional(),
+          /** The genre buckets the request leaves out ("not a western"), in any order. */
+          without: z.array(z.string()).optional(),
         })
         .strict(),
     })
@@ -100,6 +102,8 @@ export interface Reading {
   axes?: Partial<Axes>;
   maxRuntimeMin?: number;
   genres: string[];
+  /** The genre buckets the request leaves out (`withoutGenres`). */
+  without: string[];
 }
 
 export function readingOf(parsed: ParsedText): Reading {
@@ -117,6 +121,7 @@ export function readingOf(parsed: ParsedText): Reading {
     ...(r.axisTarget && { axes: r.axisTarget }),
     ...(r.maxRuntimeMin != null && { maxRuntimeMin: r.maxRuntimeMin }),
     genres: r.genres ?? [],
+    without: r.withoutGenres ?? [],
   };
 }
 
@@ -210,8 +215,8 @@ export const textDeps = async (db: Db, embedder: Embedder): Promise<ParseDeps> =
 const fold = (s: string) => normalizeTitle(s);
 type Count = { checked: number; passed: number };
 
-/** The bounds a phrase case asks for, from its label: its axis bounds and era, and those its applied words imply. */
-export function labelBounds(e: PhraseExpect): { axisBounds: NonNullable<PhraseExpect['axisBounds']>; era?: { from: number; to: number }; noHorror: boolean } | null {
+/** The bounds a phrase case asks for, from its label: its axis bounds, era and left-out genres, and those its applied words imply. */
+export function labelBounds(e: PhraseExpect): { axisBounds: NonNullable<PhraseExpect['axisBounds']>; era?: { from: number; to: number }; without: string[] } | null {
   const axisBounds = structuredClone(e.axisBounds ?? {});
   const bound = (a: keyof Axes, side: 'min' | 'max') => ((axisBounds[a] ??= {})[side] = 0.5);
   for (const word of e.applied ?? []) {
@@ -219,12 +224,12 @@ export function labelBounds(e: PhraseExpect): { axisBounds: NonNullable<PhraseEx
     if (word === 'fast') bound('pace', 'min');
     if (word === 'not_dark') bound('tone', 'max');
   }
-  const noHorror = e.applied?.includes('not_scary') ?? false;
-  return Object.keys(axisBounds).length || e.era || noHorror ? { axisBounds, ...(e.era && { era: e.era }), noHorror } : null;
+  const without = [...new Set([...(e.applied?.includes('not_scary') ? ['horror'] : []), ...(e.without ?? [])])];
+  return Object.keys(axisBounds).length || e.era || without.length ? { axisBounds, ...(e.era && { era: e.era }), without } : null;
 }
 
 export function keepsBounds(c: Candidate, b: NonNullable<ReturnType<typeof labelBounds>>): boolean {
-  if (b.noHorror && c.genres.includes('horror')) return false;
+  if (c.genres.some((g) => b.without.includes(g))) return false;
   if (b.era && (c.year == null || c.year < b.era.from || c.year > b.era.to)) return false;
   for (const [a, { min, max } = {}] of Object.entries(b.axisBounds) as Array<[keyof Axes, { min?: number; max?: number } | undefined]>) {
     const v = c.mood?.axes[a];
@@ -243,6 +248,7 @@ export function phraseHolds(r: Reading, e: PhraseExpect): boolean {
   if (e.axes && !same(r.axes ?? {}, e.axes)) return false;
   if (e.maxRuntimeMin != null && r.maxRuntimeMin !== e.maxRuntimeMin) return false;
   if (e.genres && !same(r.genres, e.genres)) return false;
+  if (e.without && !same([...r.without].sort(), [...e.without].sort())) return false;
   return true;
 }
 

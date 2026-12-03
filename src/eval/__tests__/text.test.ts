@@ -4,7 +4,7 @@ import type { Candidate } from '../../engine/types.ts';
 import { compareParses, keepsBounds, labelBounds, loadTextLabels, parseTextLabels, phraseHolds, type Reading } from '../text.ts';
 
 const film = (over: Partial<Candidate>): Candidate => ({ ...fixtureCandidates[0]!, ...over });
-const reading = (over: Partial<Reading> = {}): Reading => ({ applied: [], dropped: [], genres: [], ...over });
+const reading = (over: Partial<Reading> = {}): Reading => ({ applied: [], dropped: [], genres: [], without: [], ...over });
 
 describe('the text labels', () => {
   it('loads the committed label files', () => {
@@ -63,11 +63,19 @@ describe('the phrase checks', () => {
     expect(phraseHolds(r, { dropped: [{ phrase: 'dark', reason: 'conflict', with: 'light' }] })).toBe(true);
     expect(phraseHolds(r, { dropped: [{ reason: 'not_supported' }] })).toBe(false);
     expect(phraseHolds(reading(), { dropped: [{ reason: 'conflict' }] })).toBe(false);
+    expect(phraseHolds(reading(), { dropped: [] })).toBe(true);
+  });
+
+  it('matches the left-out genres as a set', () => {
+    const r = reading({ genres: ['comedy'], without: ['romance', 'horror'] });
+    expect(phraseHolds(r, { without: ['horror', 'romance'] })).toBe(true);
+    expect(phraseHolds(r, { without: ['romance'] })).toBe(false);
+    expect(phraseHolds(reading(), { without: ['romance'] })).toBe(false);
   });
 
   it('turns applied words and an era into bounds and checks a pick against them', () => {
     const b = labelBounds({ applied: ['slow', 'not_scary'], era: { from: 1970, to: 1979 } })!;
-    expect(b).toEqual({ axisBounds: { pace: { max: 0.5 } }, era: { from: 1970, to: 1979 }, noHorror: true });
+    expect(b).toEqual({ axisBounds: { pace: { max: 0.5 } }, era: { from: 1970, to: 1979 }, without: ['horror'] });
     const axes = { ...fixtureCandidates[0]!.mood!.axes, pace: 0.3 };
     const fits = film({ year: 1974, genres: ['thriller'], mood: { ...fixtureCandidates[0]!.mood!, axes } });
     expect(keepsBounds(fits, b)).toBe(true);
@@ -75,5 +83,8 @@ describe('the phrase checks', () => {
     expect(keepsBounds({ ...fits, genres: ['horror'] }, b)).toBe(false);
     expect(keepsBounds({ ...fits, mood: { ...fits.mood!, axes: { ...axes, pace: 0.7 } } }, b)).toBe(false);
     expect(labelBounds({ genres: ['comedy'] })).toBeNull();
+    const western = labelBounds({ without: ['western'] })!;
+    expect(keepsBounds(fits, western)).toBe(true);
+    expect(keepsBounds({ ...fits, genres: ['western', 'drama'] }, western)).toBe(false);
   });
 });
