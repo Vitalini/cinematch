@@ -596,6 +596,7 @@ Part A adds no user text: the server returns codes, and `src/i18n/en.ts` is unch
 11. Negations are read first, before runtime and company (KTD5 lists them after), so a negated word reaches no other reader.
 12. An empty `exclude` array is ignored.
 13. KTD8 surname evidence (review): the one leftover word must be written as a name. Any word counts as the whole request or after "by" / "from"; a word outside `COMMON_WORDS` (`src/server/text-names.ts`, everyday English words that are catalogue surnames) also counts with a capital or a following film noun ("kubrick films", "kurosawa's films"). So "a film about a king", "king movies" and "Black comedy" name no one, while "by king", "Lean" and "Black" alone do.
+14. `understood.semantic` is left out of an answer with no picks by design (series, "Did you mean", unread text): no words were matched by meaning there. The chip list hides it on such an answer too (review).
 
 Labels: none is plainly wrong. "Moana" (titles, expected no title) is debatable: the catalogue has the 1926 film, and it is the one allowed false seed.
 

@@ -36,6 +36,12 @@ describe('understood chips', () => {
     expect(render({ company: 'solo', seed: { filmId: 'Q2', title: 'Arrival', year: null, modifiers: [] } })).toContain('>Like Arrival<');
   });
 
+  it('shows no meaning match on an answer with no picks by design', () => {
+    expect(render({ company: 'solo', unclear: true, semantic: true })).not.toContain('understood-semantic');
+    expect(render({ company: 'solo', series: { id: 'Q1', title: 'Breaking Bad' }, semantic: true })).not.toContain('understood-semantic');
+    expect(render({ company: 'solo', didYouMean: { phrase: 'Arival', filmId: 'Q2', title: 'Arrival', year: 2016 }, semantic: true })).not.toContain('understood-semantic');
+  });
+
   it('shows one item per applied word, with the word as its value', () => {
     const html = render({ company: 'solo', applied: ['slow', 'not_scary'] });
     expect(html).toContain('data-testid="understood-applied" data-value="slow">Slow pace<');

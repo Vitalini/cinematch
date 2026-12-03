@@ -204,7 +204,8 @@ export async function recommendForProfile(rt: Runtime, profileId: string, body: 
   if (request.axisTarget && !request.moodId) understood.axes = request.axisTarget;
   if (request.years) understood.era = request.years;
   if (parsed?.applied) understood.applied = parsed.applied;
-  if (parsed?.semantic) understood.semantic = true;
+  // Only ranked picks can be matched by meaning: a series, a "Did you mean" or unread text has none.
+  if (parsed?.semantic && !named && !unclear) understood.semantic = true;
   if (parsed?.dropped) understood.dropped = parsed.dropped;
   if (request.includeDocumentaries) understood.includeDocumentaries = true;
   if (request.lesserKnown) understood.lesserKnown = true;

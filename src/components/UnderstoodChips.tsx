@@ -26,7 +26,8 @@ function understoodChips(u: Understood): Chip[] {
   add(t.company[u.company]);
   if (u.includeDocumentaries) add(t.understood.documentaries);
   if (u.lesserKnown) add(t.understood.lesserKnown);
-  if (u.semantic) add(t.understood.semantic, 'understood-semantic');
+  // An answer with no picks by design matched nothing by meaning.
+  if (u.semantic && !u.unclear && !u.series && !u.didYouMean) add(t.understood.semantic, 'understood-semantic');
   if (u.suitability) add(t.understood.suitability[u.suitability], 'understood-suitability');
   if (u.without) add(t.understood.without(joinWords(u.without.map((g) => t.themes[g].label))), 'understood-without');
   if (u.ceiling) add(t.understood.ceiling[u.ceiling], 'understood-ceiling');

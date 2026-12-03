@@ -161,6 +161,7 @@ describe('API v1', () => {
     expect(close.items).toEqual([]);
     const unread = await ask('asdfgh');
     expect(unread.understood.unclear).toBe(true);
+    expect(unread.understood.semantic).toBeUndefined();
     expect(unread.items).toEqual([]);
     expect((await ask('like Zzyzx Road Story')).understood.dropped).toEqual([{ phrase: 'Zzyzx Road Story', reason: 'no_title' }]);
   });
