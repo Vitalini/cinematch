@@ -1,6 +1,7 @@
 import { parseArgs } from 'node:util';
 import { isMain, runCli } from '../cli.ts';
 import { openDb, type Db } from '../db/client.ts';
+import { applyTags, fileHash, parseTagFile, readTagFile, STEP as TAGS_STEP } from './axes/tagfile.ts';
 import { tagCatalog } from './axes/zero-shot.ts';
 import { derive } from './derive.ts';
 import { embedFilms } from './embed/embed.ts';
@@ -21,6 +22,10 @@ interface StepContext {
   log: (line: string) => void;
   /** Lets the `axes` step replace Haiku tags with zero-shot ones. */
   overwriteHaiku: boolean;
+  /** Lets the `axes` step replace rows from the tag file with zero-shot ones. */
+  overwriteTags: boolean;
+  /** Skips the `tags` step: every film keeps its zero-shot tags. */
+  noTags: boolean;
   /** Lets the `ingest` step remove stored films outside its selection. */
   prune: boolean;
   /** Makes the `axes` step tag only films without tags. */
@@ -85,9 +90,24 @@ export const STEPS: Step[] = [
   {
     name: 'axes',
     data: true,
-    async run({ db, log, overwriteHaiku, untaggedOnly }) {
-      const r = await tagCatalog(db, await getEmbedder(), { log, overwriteHaiku, untaggedOnly });
+    async run({ db, log, overwriteHaiku, overwriteTags, untaggedOnly }) {
+      const r = await tagCatalog(db, await getEmbedder(), { log, overwriteHaiku, overwriteTags, untaggedOnly });
       return `${r.films} films tagged`;
+    },
+  },
+  {
+    // The committed tag file over the zero-shot rows; films without a row keep theirs.
+    name: TAGS_STEP,
+    data: true,
+    async run({ db, noTags }) {
+      const text = readTagFile();
+      if (noTags || text == null) {
+        await writeStep(db, TAGS_STEP, 'done', { counts: { file: 'none', applied: 0 } });
+        return noTags ? 'skipped (--no-tags): every film keeps its zero-shot tags' : 'no tag file: every film keeps its zero-shot tags';
+      }
+      const r = await applyTags(db, parseTagFile(text));
+      await writeStep(db, TAGS_STEP, 'done', { counts: { file: fileHash(text), applied: r.applied, without_row: r.withoutRow, not_in_catalog: r.notInCatalog } });
+      return `${r.applied} rows applied, ${r.withoutRow} catalogue films without a row (zero-shot kept), ${r.notInCatalog} rows for films not in the catalogue`;
     },
   },
   {
@@ -129,13 +149,21 @@ export function selectSteps(opts: { only?: string; from?: string }): Step[] {
 
 type StepRow = Awaited<ReturnType<typeof readStep>>;
 
+/** What the `tags` step would apply now: the tag file's hash, or `none`. */
+function currentTagFile(): string {
+  const text = readTagFile();
+  return text == null ? 'none' : fileHash(text);
+}
+
 /**
  * A finished step is skipped unless the ingest target changed or an earlier data step
  * finished after it (its input is newer than its output).
  */
-export function isFresh(step: Step, row: StepRow, earlier: StepRow[], target: number): boolean {
+export function isFresh(step: Step, row: StepRow, earlier: StepRow[], target: number, tagFile: string = currentTagFile()): boolean {
   if (row?.status !== 'done') return false;
-  if ((step.name === 'ingest' || step.name === SERIES_STEP) && (row.counts as Record<string, unknown> | null)?.target !== target) return false;
+  const counts = row.counts as Record<string, unknown> | null;
+  if ((step.name === 'ingest' || step.name === SERIES_STEP) && counts?.target !== target) return false;
+  if (step.name === TAGS_STEP && counts?.file !== tagFile) return false;
   if (!step.data) return true;
   return earlier.every((e) => e == null || e.updatedAt <= row.updatedAt);
 }
@@ -150,6 +178,8 @@ async function main() {
       status: { type: 'boolean', default: false },
       force: { type: 'boolean', default: false },
       'overwrite-haiku': { type: 'boolean', default: false },
+      'overwrite-tags': { type: 'boolean', default: false },
+      'no-tags': { type: 'boolean', default: false },
       prune: { type: 'boolean', default: false },
       'untagged-only': { type: 'boolean', default: false },
     },
@@ -177,7 +207,16 @@ async function main() {
         } else {
           const t0 = Date.now();
           try {
-            const summary = await step.run({ db, target, log: (l) => console.log(l), overwriteHaiku: values['overwrite-haiku'], prune: values.prune, untaggedOnly: values['untagged-only'] });
+            const summary = await step.run({
+              db,
+              target,
+              log: (l) => console.log(l),
+              overwriteHaiku: values['overwrite-haiku'],
+              overwriteTags: values['overwrite-tags'],
+              noTags: values['no-tags'],
+              prune: values.prune,
+              untaggedOnly: values['untagged-only'],
+            });
             console.log(`${step.name}: done in ${fmt((Date.now() - t0) / 1000)}, ${summary}`);
           } catch (err) {
             await writeStep(db, step.name, 'failed');

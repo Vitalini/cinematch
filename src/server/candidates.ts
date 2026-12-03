@@ -37,13 +37,16 @@ type FilmRow = {
   moods: MoodFit[] | null;
   mood_fits: Record<string, number> | null;
   family_ok: boolean | null;
+  family: boolean | null;
+  tag_min_age: number | null;
+  known: boolean | null;
   hidden?: boolean;
 };
 
 /** Columns of one candidate. Reads only `film`, `film_embedding`, `film_mood` and the overrides, never the TMDB display table. */
 const COLUMNS = sql.raw(`f.id, e.embedding::text as v, f.runtime_min, f.year, f.min_age, f.series_qid, f.franchise_qid, f.primary_genre, f.genre_buckets,
   'documentary' = any(f.genre_buckets) as documentary, f.quality_pct, f.pop_pct, f.award_wins, f.critic_scores, m.film_id is not null as has_mood,
-  m.tone, m.pace, m.intensity, m.complexity, m.moods, m.mood_fits, m.family_ok`);
+  m.tone, m.pace, m.intensity, m.complexity, m.moods, m.mood_fits, m.family_ok, m.family, m.tag_min_age, m.known`);
 const RAW_FROM = sql.raw('film f join film_embedding e on e.film_id = f.id left join film_mood m on m.film_id = f.id');
 /** The same join with the admin edits applied; `f.hidden` marks a hidden film. */
 const FROM = sql`${filmEffective} f join film_embedding e on e.film_id = f.id left join ${moodEffective} m on m.film_id = f.id`;
@@ -79,6 +82,9 @@ export function toCandidate(r: FilmRow): Candidate {
           // Continuous fits to every mood once `derive` has run; the stored top 3 before that.
           fits: r.mood_fits ?? Object.fromEntries((r.moods ?? []).map((m) => [m.id, m.fit])),
           familyOk: r.family_ok === true,
+          family: r.family ?? null,
+          ageMin: r.tag_min_age ?? null,
+          known: r.known ?? null,
         }
       : null,
   };

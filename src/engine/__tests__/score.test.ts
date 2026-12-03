@@ -76,7 +76,7 @@ describe('filters', () => {
   it('counts a film as made for children or families only with a family genre or a G rating, a mild mood row and no rating above PG', () => {
     /** A film with genre buckets, a minimum age and tone and intensity levels of 1-5, or no mood row. */
     const at = (genres: string[], minAge: number | null, tone: number, intensity: number) =>
-      film({ genres, minAge, mood: { axes: { tone: normaliseAxis(tone), pace: 0.5, intensity: normaliseAxis(intensity), complexity: 0.5 }, fits: {}, familyOk: true } });
+      film({ genres, minAge, mood: { axes: { tone: normaliseAxis(tone), pace: 0.5, intensity: normaliseAxis(intensity), complexity: 0.5 }, fits: {}, familyOk: true, family: null, ageMin: null, known: null } });
     expect(familyFilm(at(['family', 'comedy'], 8, 3, 2))).toBe(true);
     expect(familyFilm(at(['animation'], 13, 2, 2))).toBe(false);
     expect(familyFilm(at(['drama'], 0, 3, 3))).toBe(true);

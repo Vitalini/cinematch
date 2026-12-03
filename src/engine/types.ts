@@ -129,8 +129,13 @@ export interface Candidate {
   awardWins: number;
   /** Mean critic score in [0, 1], when the film has any. */
   criticScore: number | null;
-  /** Null when the film has no `film_mood` row. `fits` holds a continuous fit to every mood once `derive` has run. */
-  mood: { axes: Axes; fits: Partial<Record<MoodId, number>>; familyOk: boolean } | null;
+  /**
+   * Null when the film has no `film_mood` row. `fits` holds a continuous fit to every mood once
+   * `derive` has run. `family` (made for families), `ageMin` (the estimated minimum age) and
+   * `known` (judged from memory, not from the text alone) come from the tag file; they are null on
+   * zero-shot rows, so "tagged" means `family != null`.
+   */
+  mood: { axes: Axes; fits: Partial<Record<MoodId, number>>; familyOk: boolean; family: boolean | null; ageMin: number | null; known: boolean | null } | null;
 }
 
 export type ReasonFact =

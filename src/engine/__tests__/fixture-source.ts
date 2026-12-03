@@ -40,7 +40,7 @@ const taggedCandidates: Candidate[] = fixtureFilms.map((f, i) => {
     popPct: signals[i]!.popPct,
     awardWins: 0,
     criticScore: null,
-    mood: { axes: normalisePoint(tag.axes), fits: Object.fromEntries(tag.moods.map((m) => [m.id, m.fit])), familyOk: tag.family_ok },
+    mood: { axes: normalisePoint(tag.axes), fits: Object.fromEntries(tag.moods.map((m) => [m.id, m.fit])), familyOk: tag.family_ok, family: null, ageMin: null, known: null },
   };
 });
 

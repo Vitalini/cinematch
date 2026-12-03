@@ -2,7 +2,7 @@ import { and, eq, sql, type SQL } from 'drizzle-orm';
 import { z } from 'zod';
 import { GENRE_BUCKETS } from '../../data/wikidata/genres.ts';
 import type { Db } from '../../db/client.ts';
-import { adminTitle, film, filmMood, TITLE_KINDS, tvSeries, type TitleKind } from '../../db/schema.ts';
+import { adminTitle, film, filmMood, TITLE_KINDS, tvSeries, type TagMethod, type TitleKind } from '../../db/schema.ts';
 import { textArray } from '../candidates.ts';
 import { filmEffective, moodEffective, readOverride, resetOverride, seriesEffective, writeOverride, type OverrideFields } from '../overrides.ts';
 import type { Runtime } from '../runtime.ts';
@@ -44,6 +44,8 @@ export interface TitleRowView {
   hasPlot: boolean | null;
   hasAxes: boolean | null;
   hasVector: boolean | null;
+  /** How the film's mood axes were made: zero-shot quintiles, the optional API tagger or the tag file; null for a series or a film without axes. */
+  axesMethod: TagMethod | null;
   editedAt: string | null;
 }
 
@@ -61,6 +63,7 @@ type Row = {
   has_plot: boolean | null;
   has_axes: boolean | null;
   has_vector: boolean | null;
+  axes_method: TagMethod | null;
   edited_at: string | null;
 };
 
@@ -68,13 +71,13 @@ type Row = {
 const TITLES = sql`(
   select 'film' as kind, f.id, f.title, f.year, f.runtime_min, f.genre_buckets, f.sitelinks as popularity, f.hidden, f.edited,
     a.title_id is not null as added, coalesce(t.text_quality = 'full', false) as has_plot, m.film_id is not null as has_axes,
-    e.film_id is not null as has_vector, o.updated_at as edited_at
+    e.film_id is not null as has_vector, m.method as axes_method, o.updated_at as edited_at
   from ${filmEffective} f left join film_text t on t.film_id = f.id left join film_mood m on m.film_id = f.id
     left join film_embedding e on e.film_id = f.id
     left join title_override o on o.kind = 'film' and o.title_id = f.id left join admin_title a on a.kind = 'film' and a.title_id = f.id
   union all
   select 'series', s.id, s.title, s.start_year, s.episode_runtime_min, s.genre_buckets, s.sitelinks, s.hidden, s.edited,
-    a.title_id is not null, null, null, null, o.updated_at
+    a.title_id is not null, null, null, null, null, o.updated_at
   from ${seriesEffective} s
     left join title_override o on o.kind = 'series' and o.title_id = s.id left join admin_title a on a.kind = 'series' and a.title_id = s.id
 ) x`;
@@ -101,6 +104,7 @@ const toView = (r: Row): TitleRowView => ({
   hasPlot: r.has_plot,
   hasAxes: r.has_axes,
   hasVector: r.has_vector,
+  axesMethod: r.axes_method,
   editedAt: r.edited_at == null ? null : new Date(r.edited_at).toISOString(),
 });
 

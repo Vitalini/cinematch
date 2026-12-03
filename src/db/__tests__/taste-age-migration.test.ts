@@ -34,12 +34,13 @@ const fails = (q: ReturnType<typeof sql>) => expect(db.execute(q)).rejects.toThr
 let before: { rows: Awaited<ReturnType<typeof rows>>; kept: number[]; keptSum: string | null; profiles: Awaited<ReturnType<typeof loadProfile>>[]; listed: boolean };
 
 beforeAll(async () => {
-  // A migrations folder that stops at 0003, so the cases are seeded on the schema before this change.
+  // A migrations folder without 0004, so the cases are seeded on the schema without this change;
+  // the later migrations only add columns the profile code reads.
   tmp = mkdtempSync(join(tmpdir(), 'cm-mig-'));
   cpSync(fromRoot('drizzle'), tmp, { recursive: true });
   const journalPath = join(tmp, 'meta', '_journal.json');
   const journal = JSON.parse(readFileSync(journalPath, 'utf8')) as { entries: Array<{ tag: string }> };
-  journal.entries = journal.entries.filter((e) => Number(e.tag.slice(0, 4)) <= 3);
+  journal.entries = journal.entries.filter((e) => e.tag !== '0004_taste_age');
   writeFileSync(journalPath, JSON.stringify(journal));
 
   client = new PGlite({ extensions: { vector, pg_trgm } });

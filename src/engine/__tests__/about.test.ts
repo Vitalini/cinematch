@@ -9,7 +9,7 @@ const NONE: StatedTaste = { watchWith: [], lovedGenres: [], neverGenres: [], era
 /** A film at an intensity level of 1-5, or without a mood row. */
 const film = (genres: string[], level: number | null): Pick<Candidate, 'mood' | 'genres'> => ({
   genres,
-  mood: level == null ? null : { axes: { tone: 0.5, pace: 0.5, intensity: normaliseAxis(level), complexity: 0.5 }, fits: {}, familyOk: false },
+  mood: level == null ? null : { axes: { tone: 0.5, pace: 0.5, intensity: normaliseAxis(level), complexity: 0.5 }, fits: {}, familyOk: false, family: null, ageMin: null, known: null },
 });
 /** A request that names no company unless `r` does. */
 const request = (r: Partial<RecommendRequest>): RecommendRequest => ({ ...r });
@@ -140,7 +140,7 @@ describe('the company preset', () => {
 
 describe('the watch-company lean', () => {
   const axes = (tone: number, pace: number) => ({ tone, pace, intensity: 0.5, complexity: 0.5 });
-  const at = (tone: number, pace: number): Pick<Candidate, 'mood'> => ({ mood: { axes: axes(tone, pace), fits: {}, familyOk: false } });
+  const at = (tone: number, pace: number): Pick<Candidate, 'mood'> => ({ mood: { axes: axes(tone, pace), fits: {}, familyOk: false, family: null, ageMin: null, known: null } });
 
   it('lifts lighter films for a partner and livelier ones for friends; alone and kids add none here', () => {
     expect([at(0, 0.5), at(1, 0.5)].map((c) => companyLean(c, ['partner']))).toEqual([0.5, -0.5]);
