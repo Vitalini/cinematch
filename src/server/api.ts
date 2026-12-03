@@ -10,7 +10,7 @@ import { addReaction, latestReactions, profileLists, reactionBody, rebuildTaste,
 import { recommendBody, recommendForProfile } from './recommend-service.ts';
 import { gated } from './gate.ts';
 import { getRuntime, type Runtime } from './runtime.ts';
-import { MAX_QUERY, queryIndex, type Hit } from './search.ts';
+import { MAX_QUERY, onlyClosest, queryIndex, type Hit } from './search.ts';
 import { removeWatch, seriesStates, seriesViews, setWatch, UNSEEN_SERIES, unwatchBody, watchBody, watchedSeries, type SeriesState, type SeriesView } from './series.ts';
 import { loadStats } from './stats.ts';
 import { badgeProgress, isThemeId, orderThemes, themeOffers, themePack, visibleThemes } from './themes.ts';
@@ -83,10 +83,13 @@ export async function handleRecommend(rt: Runtime, req: Request): Promise<Respon
 export const cleanQuery = (q: string | null | undefined) => (q ?? '').trim().slice(0, MAX_QUERY);
 const queryOf = (url: URL) => cleanQuery(url.searchParams.get('q'));
 
-/** `GET /api/v1/films/search?q=`: up to eight films with an embedding by title, for the onboarding and seed pickers. */
+/**
+ * `GET /api/v1/films/search?q=`: up to eight films with an embedding by title, for the onboarding and
+ * seed pickers; `closest` is true when no film is the query or starts with it (`onlyClosest`).
+ */
 export async function handleSearch(rt: Runtime, req: Request): Promise<Response> {
   const hits = queryIndex(await rt.searchIndex(), queryOf(new URL(req.url)), { limit: 8, embeddedOnly: true });
-  return json({ films: await filmViews(rt.db, hits.map((h) => h.id)) });
+  return json({ films: await filmViews(rt.db, hits.map((h) => h.id)), closest: onlyClosest(hits) });
 }
 
 type HitFields = Omit<Hit, 'id' | 'kind'>;
@@ -118,14 +121,18 @@ export async function searchTitles(rt: Runtime, profileId: string | null, query:
 
 const searchLimit = z.coerce.number().int().min(1).max(30).default(SEARCH_LIMIT);
 
-/** `GET /api/v1/search?q=&limit=`: titles and the films of matching people, with the profile's state of each. */
+/**
+ * `GET /api/v1/search?q=&limit=`: titles and the films of matching people, with the profile's state of
+ * each; `closest` is true when no title is the query or starts with it (`onlyClosest`).
+ */
 export async function handleTitleSearch(rt: Runtime, req: Request): Promise<Response> {
   const url = new URL(req.url);
   const limit = searchLimit.safeParse(url.searchParams.get('limit') ?? undefined);
   if (!limit.success) return fail(400, 'invalid_request', 'limit must be an integer from 1 to 30.');
   const query = queryOf(url);
   const session = await resolveSession(rt.db, req, rt.cookieSecret);
-  return json({ query, results: await searchTitles(rt, session.profileId, query, limit.data) }, 200, session);
+  const results = await searchTitles(rt, session.profileId, query, limit.data);
+  return json({ query, results, closest: onlyClosest(results) }, 200, session);
 }
 
 /**

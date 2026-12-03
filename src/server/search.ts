@@ -225,6 +225,13 @@ export function queryIndex(index: SearchIndex, q: string, opts: QueryOptions): H
   return hits;
 }
 
+/**
+ * True when the hits hold titles and none of them is the query or starts with it: they are only
+ * the closest titles, and the screen says so ("No film called …"). Person hits alone are not.
+ */
+export const onlyClosest = (hits: ReadonlyArray<Pick<Hit, 'match'>>): boolean =>
+  hits.some((h) => h.match !== 'person') && !hits.some((h) => h.match === 'exact' || h.match === 'prefix');
+
 /** Reads every film, every series and every credited person from the catalog and builds the index. */
 export async function loadIndex(db: Db): Promise<SearchIndex> {
   const [titles, credits] = await Promise.all([

@@ -216,7 +216,7 @@ describe('API v1', () => {
     // At most eight films, only films with an embedding, and no films found through a person.
     const wide = await read(await handleSearch(rt, get('/films/search?q=the')));
     expect(wide.films).toHaveLength(8);
-    expect(Object.keys(wide)).toEqual(['films']);
+    expect(Object.keys(wide)).toEqual(['films', 'closest']);
     const embedded = new Set((await h.db.execute<{ id: string }>(sql`select film_id as id from film_embedding`)).rows.map((r) => r.id));
     for (const f of wide.films) expect(embedded.has(f.id)).toBe(true);
     expect((await read(await handleSearch(rt, get('/films/search?q=villeneuve')))).films).toEqual([]);
@@ -255,8 +255,26 @@ describe('title search', () => {
       expect((await read(res)).error.code).toBe('invalid_request');
     }
     expect((await read(await handleTitleSearch(rt, get('/search?q=the&limit=3')))).results).toHaveLength(3);
-    expect(await read(await handleTitleSearch(rt, get('/search?q=a')))).toEqual({ query: 'a', results: [] });
+    expect(await read(await handleTitleSearch(rt, get('/search?q=a')))).toEqual({ query: 'a', results: [], closest: false });
     expect((await read(await handleTitleSearch(rt, get('/search?q=zzqx')))).results).toEqual([]);
+  });
+
+  it('says when the hits are only the closest titles, on both endpoints', async () => {
+    const films = async (q: string) => read(await handleSearch(rt, get(`/films/search?q=${encodeURIComponent(q)}`)));
+    const found = async (q: string) => read(await handleTitleSearch(rt, get(`/search?q=${encodeURIComponent(q)}`)));
+    const exact = await films('arrival');
+    expect(exact.films[0].title).toBe('Arrival');
+    expect(exact.closest).toBe(false);
+    const typo = await films('Arival');
+    expect(typo.closest).toBe(true);
+    expect(typo.films.map((f: { title: string }) => f.title)).toContain('Arrival');
+    expect((await found('arrival')).closest).toBe(false);
+    expect((await found('arriv')).closest).toBe(false);
+    expect((await found('Arival')).closest).toBe(true);
+    // A person's films alone, and no hit at all, are not "closest titles".
+    expect(await found('villeneuve')).toMatchObject({ closest: false });
+    expect(await found('zzqx')).toMatchObject({ results: [], closest: false });
+    expect((await films('zzqx')).closest).toBe(false);
   });
 });
 
