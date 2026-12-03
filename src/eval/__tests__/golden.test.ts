@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { assertCoverage, goldenPrecision, indexLabels, judgedCoverage, parseLabels, parseQueries } from '../golden.ts';
 import { mergeLabels } from '../label-cli.ts';
-import { shuffled } from '../metrics.ts';
+import { shuffle } from '../prng.ts';
 
 const query = (id: string, extra: object = {}) => JSON.stringify({ id, kind: 'mood', text: 'cozy', request: { moodId: 'cozy', company: 'solo' }, profile: 'none', ...extra });
 const label = (q: string, f: string, l: 'fit' | 'miss' = 'fit') => ({ query_id: q, film_id: f, label: l, provisional: true });
@@ -59,8 +59,8 @@ describe('labelling helpers', () => {
 
   it('shuffles reproducibly', () => {
     const xs = Array.from({ length: 20 }, (_, i) => i);
-    expect(shuffled(xs, 7)).toEqual(shuffled(xs, 7));
-    expect(shuffled(xs, 7)).not.toEqual(xs);
-    expect([...shuffled(xs, 7)].sort((a, b) => a - b)).toEqual(xs);
+    expect(shuffle(xs, 7)).toEqual(shuffle(xs, 7));
+    expect(shuffle(xs, 7)).not.toEqual(xs);
+    expect([...shuffle(xs, 7)].sort((a, b) => a - b)).toEqual(xs);
   });
 });

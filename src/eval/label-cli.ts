@@ -14,7 +14,7 @@ import { z } from 'zod';
 import { isMain, runCli } from '../cli.ts';
 import { openDb } from '../db/client.ts';
 import { GOLDEN_DIR, LABELS_FILE, labelSchema, loadGolden, parseJsonl, type GoldenLabel } from './golden.ts';
-import { shuffled } from './metrics.ts';
+import { shuffle } from './prng.ts';
 import { openGoldenRun, runSystems, SYSTEMS } from './run.ts';
 import { fromRoot } from '../paths.ts';
 
@@ -38,7 +38,7 @@ async function autoPool(): Promise<void> {
     const lines: string[] = [];
     for (const p of prepared) {
       const pooled = [...new Set(SYSTEMS.flatMap((s) => rankings[s].get(p.query.id) ?? []))].filter((id) => !labels.get(p.query.id)?.has(id));
-      for (const id of shuffled(pooled.sort(), Number(p.query.id.slice(1)))) {
+      for (const id of shuffle(pooled.sort(), Number(p.query.id.slice(1)))) {
         const f = catalog.info.get(id)!;
         lines.push(JSON.stringify({ query_id: p.query.id, query: p.query.text, film_id: id, title: f.title, year: f.year, runtime: f.runtimeMin, genres: f.buckets, description: f.description, lead: f.lead }));
       }

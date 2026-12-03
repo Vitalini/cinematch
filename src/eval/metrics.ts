@@ -1,4 +1,5 @@
 /** Binary ranking metrics and a seeded bootstrap. */
+import { mulberry32 } from './prng.ts';
 
 export function precisionAtK(ranked: readonly string[], relevant: ReadonlySet<string>, k: number): number {
   return ranked.slice(0, k).filter((id) => relevant.has(id)).length / k;
@@ -21,36 +22,13 @@ export function ndcgAtK(ranked: readonly string[], relevant: ReadonlySet<string>
   return ideal === 0 ? 0 : dcg / ideal;
 }
 
-/** A small seeded PRNG (mulberry32), so reports and pools are reproducible. */
-export function seededRandom(seed: number): () => number {
-  let a = seed >>> 0;
-  return () => {
-    a = (a + 0x6d2b79f5) >>> 0;
-    let t = a;
-    t = Math.imul(t ^ (t >>> 15), t | 1);
-    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
-
-/** Fisher-Yates with a seeded generator. */
-export function shuffled<T>(items: readonly T[], seed: number): T[] {
-  const out = [...items];
-  const rand = seededRandom(seed);
-  for (let i = out.length - 1; i > 0; i--) {
-    const j = Math.floor(rand() * (i + 1));
-    [out[i], out[j]] = [out[j]!, out[i]!];
-  }
-  return out;
-}
-
 export const mean = (xs: readonly number[]) => (xs.length ? xs.reduce((s, x) => s + x, 0) / xs.length : 0);
 
 /** The mean with a percentile bootstrap interval (95% by default). */
 export function bootstrap(values: readonly number[], opts: { iterations?: number; seed?: number; level?: number } = {}): { mean: number; lo: number; hi: number } {
   const { iterations = 1000, seed = 1, level = 0.95 } = opts;
   if (values.length === 0) return { mean: 0, lo: 0, hi: 0 };
-  const rand = seededRandom(seed);
+  const rand = mulberry32(seed);
   const means: number[] = [];
   for (let i = 0; i < iterations; i++) {
     let s = 0;

@@ -65,6 +65,7 @@
     "eval:age": "tsx src/eval/age.ts",
     "eval:about": "tsx src/eval/about.ts",
     "eval:text": "tsx src/eval/text.ts",
+    "eval:arms": "tsx src/eval/arms.ts",
     "tmdb:enrich": "tsx src/data/tmdb/enrich.ts",
     "tmdb:purge": "tsx src/data/tmdb/purge.ts",
     "llm:try": "tsx src/llm/try.ts",
