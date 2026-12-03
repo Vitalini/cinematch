@@ -56,6 +56,20 @@ export interface Viewer {
   refYear: number;
 }
 
+export type WatchWith = 'alone' | 'partner' | 'kids' | 'friends';
+export type EraId = 'classics' | '1970s_80s' | '1990s_2000s' | '2010s_now';
+export type Intensity = 'gentle' | 'some_tension' | 'anything';
+
+/** What the viewer said about themselves ("About you"), with genres as genre buckets. */
+export interface StatedTaste {
+  watchWith: readonly WatchWith[];
+  /** In the viewer's order. */
+  lovedGenres: readonly string[];
+  neverGenres: readonly string[];
+  eras: readonly EraId[];
+  intensity: Intensity | null;
+}
+
 export interface RecommendProfile {
   taste: Float32Array | null;
   ratedCount: number;
@@ -65,6 +79,8 @@ export interface RecommendProfile {
   likedIds: ReadonlySet<string>;
   /** Left undefined, never null, when the profile has no year of birth: the input and the picks stay as they were. */
   viewer?: Viewer;
+  /** Left undefined, never null, when the profile has no "About you" answers: the input and the picks stay as they were. */
+  stated?: StatedTaste;
 }
 
 export interface RecommendInput {

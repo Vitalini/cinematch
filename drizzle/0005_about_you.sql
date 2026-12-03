@@ -1,0 +1,2 @@
+ALTER TABLE "profile" ADD COLUMN "about" jsonb;--> statement-breakpoint
+ALTER TABLE "profile" ADD CONSTRAINT "profile_about_object" CHECK ("profile"."about" is null or jsonb_typeof("profile"."about") = 'object');

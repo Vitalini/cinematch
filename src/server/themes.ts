@@ -4,6 +4,9 @@ import type { Suitability } from '../engine/age.ts';
 import { suitabilitySql, textArray } from './candidates.ts';
 import { filmEffective, moodEffective, seriesEffective } from './overrides.ts';
 import { LOVED_MIN_RATING, RATED_KINDS } from './rating.ts';
+import { DECADES, GENRE_THEME_IDS, type DecadeId, type ThemeId } from './theme-ids.ts';
+
+export type { ThemeId } from './theme-ids.ts';
 
 /**
  * Themes: rules over catalog facts, each with a pack of its best-known films and two badges
@@ -17,14 +20,9 @@ export const PACK_SIZE = 24;
 /** Titles a badge needs. */
 export const BADGE_GOAL = 10;
 
-const GENRES = ['action', 'comedy', 'drama', 'science_fiction', 'horror', 'thriller', 'romance', 'animation', 'documentary', 'crime', 'fantasy'] as const;
-const DECADES = [1970, 1980, 1990, 2000, 2010, 2020] as const;
-type DecadeId = `${(typeof DECADES)[number]}s`;
-export type ThemeId = (typeof GENRES)[number] | 'classics' | DecadeId | 'franchise' | 'series';
-
 /** The film themes, as conditions on the effective film row `f`. Each has a pack. */
 const FILM_THEMES: ReadonlyArray<{ id: ThemeId; rule: SQL }> = [
-  ...GENRES.map((g) => ({ id: g, rule: sql`${g} = any(f.genre_buckets)` })),
+  ...GENRE_THEME_IDS.map((g) => ({ id: g, rule: sql`${g} = any(f.genre_buckets)` })),
   { id: 'classics', rule: sql`f.year < 1970` },
   ...DECADES.map((d) => ({ id: `${d}s` as DecadeId, rule: sql`f.year between ${d} and ${d + 9}` })),
   { id: 'franchise', rule: sql`(f.series_qid is not null or f.franchise_qid is not null)` },

@@ -19,6 +19,7 @@ import {
   vector,
 } from 'drizzle-orm/pg-core';
 import { EMBEDDING_DIM } from '../data/embed/model.ts';
+import type { AboutYou } from '../server/about-answers.ts';
 
 export type CriticScore = { source: 'rotten_tomatoes' | 'metacritic'; value: number };
 export type TextQuality = 'full' | 'thin' | 'none';
@@ -151,10 +152,13 @@ export const profile = pgTable(
     label: text('label'),
     /** An optional year of birth (never a date): suitability rules for minors and an era prior. It never leaves this table. */
     birthYear: smallint('birth_year'),
+    /** The optional "About you" answers, or null; checked by `aboutSchema`. Like the year, they never leave this table. */
+    about: jsonb('about').$type<AboutYou>(),
   },
   (t) => [
     check('profile_label_length', sql`${t.label} is null or char_length(${t.label}) between 1 and 60`),
     check('profile_birth_year_range', sql`${t.birthYear} is null or ${t.birthYear} between 1900 and 2100`),
+    check('profile_about_object', sql`${t.about} is null or jsonb_typeof(${t.about}) = 'object'`),
   ],
 );
 
