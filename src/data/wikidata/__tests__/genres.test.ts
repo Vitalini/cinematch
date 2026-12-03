@@ -15,7 +15,7 @@ const ANIMATED = 'Q202866';
 const COMPUTER_ANIMATED = 'Q1520000';
 
 /** The closure rows of a few genres (plus `extra`), and which items are typed an animated film. */
-function client(animated: string[] = [], extra: Row[] = []): WikidataClient & { queries: string[] } {
+function client(animated: string[] = [], extra: Row[] = [], relations: Row[] = []): WikidataClient & { queries: string[] } {
   const queries: string[] = [];
   const closure: Row[] = [
     ...extra,
@@ -32,7 +32,9 @@ function client(animated: string[] = [], extra: Row[] = []): WikidataClient & { 
     async query(q) {
       queries.push(q);
       if (q.includes('VALUES ?root')) return closure;
-      if (q.includes('VALUES ?animatedClass')) return animated.filter((id) => q.includes(`wd:${id} `) || q.includes(`wd:${id} }`)).map((film) => ({ film }));
+      const asked = (id: string) => q.includes(`wd:${id} `) || q.includes(`wd:${id} }`);
+      if (q.includes('VALUES ?animatedClass')) return animated.filter(asked).map((film) => ({ film }));
+      if (q.includes('wdt:P179')) return relations.filter((r) => asked(r.film!));
       throw new Error(`unexpected query: ${q.slice(0, 80)}`);
     },
   };
@@ -72,7 +74,7 @@ describe('the genres step', () => {
       ]);
       const stub = client(['Q2', 'Q4', 'Q5']);
       const r = await recomputeGenres(h.db, stub, { listed: ['Q2', 'Q900000009'], now: new Date('2026-12-03T00:00:00Z') });
-      expect(r).toEqual({ films: 3, changed: 2, primaryFromAnimation: 1, primaryFromOther: 0, animatedClass: 2, movedGenres: null });
+      expect(r).toEqual({ films: 3, changed: 2, primaryFromAnimation: 1, primaryFromOther: 0, animatedClass: 2, movedGenres: null, canonSeries: 0, realSeries: 0 });
       const after = await h.db.select({ id: film.id, b: film.genreBuckets, p: film.primaryGenre }).from(film).orderBy(asc(film.id));
       expect(after).toEqual([
         { id: 'Q1', b: ['action', 'adventure'], p: 'action' },
@@ -89,6 +91,31 @@ describe('the genres step', () => {
 
       const later = await recomputeGenres(h.db, client(['Q2', 'Q5'], [{ genre: 'Q3327002', root: 'Q17013749' }]));
       expect(later).toMatchObject({ changed: 0, movedGenres: 1 });
+    } finally {
+      await h.close();
+    }
+  }, 60_000);
+
+  it('replaces a studio-canon series with the real series, or clears it, on every film', async () => {
+    const h = await openDb('memory:');
+    try {
+      const DISNEY = 'Q56070713';
+      await h.db.insert(film).values([
+        { id: 'Q172284', title: 'Lady and the Tramp', genreQids: [COMEDY], genreBuckets: ['comedy'], primaryGenre: 'comedy', seriesQid: DISNEY },
+        { id: 'Q246283', title: 'Frozen', genreQids: [COMEDY], genreBuckets: ['animation', 'comedy'], primaryGenre: 'comedy', seriesQid: DISNEY },
+        { id: 'Q3', title: 'Q3', genreQids: [COMEDY], genreBuckets: ['comedy'], primaryGenre: 'comedy', seriesQid: 'Q190214' },
+      ]);
+      const series = (f: string, value: string): Row => ({ film: f, kind: 'series', value });
+      const stub = client(['Q246283'], [], [series('Q172284', DISNEY), series('Q172284', 'Q123289855'), series('Q246283', DISNEY)]);
+      const r = await recomputeGenres(h.db, stub);
+      expect(r).toMatchObject({ changed: 0, canonSeries: 2, realSeries: 1 });
+      const after = await h.db.select({ id: film.id, s: film.seriesQid }).from(film).orderBy(asc(film.id));
+      expect(after).toEqual([
+        { id: 'Q172284', s: 'Q123289855' },
+        { id: 'Q246283', s: null },
+        { id: 'Q3', s: 'Q190214' },
+      ]);
+      expect(stub.queries.some((q) => q.includes('wdt:P179') && q.includes('wd:Q3 '))).toBe(false);
     } finally {
       await h.close();
     }

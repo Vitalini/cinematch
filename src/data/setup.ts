@@ -90,7 +90,8 @@ export const STEPS: Step[] = [
       const r = await recomputeGenres(db, client, { listed: readList()?.films.map((f) => f.id) });
       return (
         `${r.films} films in scope, ${r.changed} changed; primary genre changed for ${r.primaryFromAnimation} films from animation and ${r.primaryFromOther} others; ` +
-        `${r.animatedClass} typed animated or anime film; ${r.movedGenres == null ? 'genre tree saved' : `${r.movedGenres} genres moved since the saved tree`}; ${client.stats.requests} requests, ${client.stats.cacheHits} cached`
+        `${r.animatedClass} typed animated or anime film; ${r.movedGenres == null ? 'genre tree saved' : `${r.movedGenres} genres moved since the saved tree`}; ` +
+        `${r.canonSeries} studio-canon series cleared, ${r.realSeries} of them with a real series kept; ${client.stats.requests} requests, ${client.stats.cacheHits} cached`
       );
     },
   },

@@ -50,6 +50,15 @@ describe('parsers on recorded WDQS responses', () => {
     expect(rel.get('Q20382729')!.seriesQid).toBeNull();
   });
 
+  it('never takes a studio canon as the series, and keeps a real series next to one', () => {
+    const series = (film: string, ...values: string[]): Row[] => values.map((value) => ({ film, kind: 'series', value }));
+    // Lady and the Tramp: the Disney canon and its own series; Frozen (2013): the canon only.
+    const r = parseRelations([...series('Q172284', 'Q56070713', 'Q123289855'), ...series('Q246283', 'Q56070713'), ...series('Q2', 'Q104830727', 'Q26196748')]);
+    expect(r.get('Q172284')!.seriesQid).toBe('Q123289855');
+    expect(r.get('Q246283')!.seriesQid).toBeNull();
+    expect(r.get('Q2')!.seriesQid).toBeNull();
+  });
+
   it('counts awards and picks one headline score per reviewer', () => {
     expect(parseAwards(recorded.awards!).get('Q127367')).toEqual({ wins: 6, noms: 14 });
     expect(parseReviews(recorded.reviews!).get('Q105598')).toEqual([

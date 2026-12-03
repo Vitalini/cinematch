@@ -23,6 +23,11 @@ export const REVIEWER_LABELS: Record<string, string> = {
 export const FILM_CLASSES: readonly string[] = [WD.film, WD.animatedFilm, WD.animeFilm];
 /** The film classes that make a film animated (the `animation` bucket). */
 export const ANIMATED_FILM_CLASSES: readonly string[] = [WD.animatedFilm, WD.animeFilm];
+/**
+ * Studio canons typed film series on Wikidata (Walt Disney Animation Studios, DreamWorks Animation and
+ * Studio Ghibli feature films). They are not a series: the series cap falls back to the franchise.
+ */
+export const NOT_A_SERIES: readonly string[] = ['Q56070713', 'Q26196748', 'Q104830727'];
 
 const values = (qids: readonly string[]) => qids.map((q) => `wd:${q}`).join(' ');
 const dateTime = (year: number) => `"${year}-01-01T00:00:00Z"^^xsd:dateTime`;
@@ -259,7 +264,7 @@ export function parseRelations(rows: Row[]): Map<string, Relations> {
       genreQids: [...a.genre].sort(byQid),
       directorQids: [...a.director].sort(byQid),
       castQids: cast.slice(0, MAX_CAST),
-      seriesQid: [...a.series].sort(byQid)[0] ?? null,
+      seriesQid: [...a.series].filter((q) => !NOT_A_SERIES.includes(q)).sort(byQid)[0] ?? null,
       franchiseQid: [...a.franchise].sort(byQid)[0] ?? null,
     });
   }

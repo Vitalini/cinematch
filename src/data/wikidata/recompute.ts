@@ -4,16 +4,17 @@
  * genre rules needs no re-ingest. Scope: films that carry the `animation` bucket and the given
  * listed films (the id list); every other film keeps the buckets of its build. The step saves the
  * closure it used, with the date, in its step record and counts the genres that moved since the
- * closure saved by the last run.
+ * closure saved by the last run. Every film whose stored series is a studio canon (`NOT_A_SERIES`)
+ * gets its smallest real series id from Wikidata, or none.
  */
-import { eq, sql } from 'drizzle-orm';
+import { eq, inArray, sql } from 'drizzle-orm';
 import type { Db } from '../../db/client.ts';
 import { film } from '../../db/schema.ts';
 import { readStep, writeStep } from '../setup-state.ts';
 import type { WikidataClient } from './client.ts';
 import { filmGenres, type GenreBucket } from './genres.ts';
 import { chunks, genreClosure } from './ingest.ts';
-import { animatedQuery } from './queries.ts';
+import { animatedQuery, NOT_A_SERIES, parseRelations, relationsQuery } from './queries.ts';
 
 export const STEP = 'genres';
 
@@ -34,6 +35,9 @@ export interface GenresResult {
   animatedClass: number;
   /** Genres whose buckets differ from the closure the last run saved; null on a first run. */
   movedGenres: number | null;
+  /** Films whose stored series was a studio canon, and how many of them got a real series id. */
+  canonSeries: number;
+  realSeries: number;
 }
 
 const saveClosure = (closure: ReadonlyMap<string, ReadonlySet<GenreBucket>>, date: string): SavedClosure => ({
@@ -59,13 +63,33 @@ export async function recomputeGenres(db: Db, client: WikidataClient, opts: { li
   const animated = new Set<string>();
   for (const part of chunks(films.map((f) => f.id))) for (const r of await client.query(animatedQuery(part))) animated.add(r.film!);
 
-  const r: GenresResult = { films: films.length, changed: 0, primaryFromAnimation: 0, primaryFromOther: 0, animatedClass: animated.size, movedGenres: previous ? movedGenres(previous, saved) : null };
+  const r: GenresResult = {
+    films: films.length,
+    changed: 0,
+    primaryFromAnimation: 0,
+    primaryFromOther: 0,
+    animatedClass: animated.size,
+    movedGenres: previous ? movedGenres(previous, saved) : null,
+    canonSeries: 0,
+    realSeries: 0,
+  };
   for (const f of films) {
     const next = filmGenres(f.genreQids, closure, animated.has(f.id));
     if (next.genreBuckets.join() === f.genreBuckets.join() && next.primaryGenre === f.primaryGenre) continue;
     await db.update(film).set(next).where(eq(film.id, f.id));
     r.changed++;
     if (next.primaryGenre !== f.primaryGenre) r[f.primaryGenre === 'animation' ? 'primaryFromAnimation' : 'primaryFromOther']++;
+  }
+
+  const canon = await db.select({ id: film.id }).from(film).where(inArray(film.seriesQid, [...NOT_A_SERIES]));
+  for (const part of chunks(canon.map((f) => f.id))) {
+    const relations = parseRelations(await client.query(relationsQuery(part)));
+    for (const id of part) {
+      const seriesQid = relations.get(id)?.seriesQid ?? null;
+      await db.update(film).set({ seriesQid }).where(eq(film.id, id));
+      r.canonSeries++;
+      if (seriesQid) r.realSeries++;
+    }
   }
   await writeStep(db, STEP, 'done', {
     cursor: { closure: saved },
@@ -78,6 +102,8 @@ export async function recomputeGenres(db: Db, client: WikidataClient, opts: { li
       closure_genres: closure.size,
       closure_date: saved.date,
       moved_genres: r.movedGenres ?? 'first run',
+      canon_series: r.canonSeries,
+      real_series: r.realSeries,
     },
   });
   return r;
