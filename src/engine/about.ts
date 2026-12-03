@@ -1,6 +1,6 @@
-import { familyLeaning } from './age.ts';
+import { familyLeaning, priorShrink } from './age.ts';
 import type { Candidate, Ceiling, EraId, Filters, Intensity, RecommendRequest, StatedTaste, WatchWith } from './types.ts';
-import { requestFocus } from './weights.ts';
+import { requestFocus, type Weights } from './weights.ts';
 
 /**
  * The "About you" answers as the engine reads them. Pure and free of server code, so the client
@@ -63,4 +63,33 @@ export function withinCeiling(c: Pick<Candidate, 'mood' | 'genres'>, ceiling: Ce
   if (c.mood) return c.mood.axes.intensity <= INTENSITY_MAX[ceiling];
   if (ceiling === 'some_tension') return !c.genres.includes('horror');
   return familyLeaning(c) && !c.genres.some((g) => INTENSE_GENRES.includes(g));
+}
+
+/** The stated priors of one request: the score terms the answers add, each already faded by the ratings. */
+export interface StatedPrior {
+  /** In the viewer's order; empty for no loved-genre term. */
+  lovedGenres: readonly string[];
+  /** `aboutGenre × shrink`. */
+  genreWeight: number;
+  /** Empty for no liked-era term. */
+  eras: readonly EraId[];
+  /** `aboutEra × shrink`. */
+  eraWeight: number;
+  /** The watch company, or empty when the lean does not apply. */
+  watchWith: readonly WatchWith[];
+  /** `aboutCompany`, not faded: who watches is context, not taste. */
+  companyWeight: number;
+}
+
+/**
+ * The stated priors of a request that names no topic, fading as ratings arrive (`aboutHalfRatings`
+ * films halve them); null when no answer adds a term, so the score stays as it was. The company
+ * lean applies only to a solo request: a request for a couple or kids already says who watches.
+ */
+export function statedPrior(stated: StatedTaste, request: RecommendRequest, ratedCount: number, weights: Pick<Weights, 'aboutGenre' | 'aboutEra' | 'aboutCompany' | 'aboutHalfRatings'>): StatedPrior | null {
+  if (!implicitRequest(request)) return null;
+  const watchWith = request.company === 'solo' && stated.watchWith.some((w) => w !== 'alone') ? stated.watchWith : [];
+  if (stated.lovedGenres.length + stated.eras.length + watchWith.length === 0) return null;
+  const shrink = priorShrink(ratedCount, weights.aboutHalfRatings);
+  return { lovedGenres: stated.lovedGenres, genreWeight: weights.aboutGenre * shrink, eras: stated.eras, eraWeight: weights.aboutEra * shrink, watchWith, companyWeight: weights.aboutCompany };
 }

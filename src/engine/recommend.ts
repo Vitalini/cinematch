@@ -45,13 +45,22 @@ export function rank(candidates: readonly Candidate[], input: RecommendInput, we
   const eligible = [...unique.values()].filter((c) => passesFilters(c, filters));
   const known = { ...refs, liked, scales };
   const { picked, ctx } = pick(eligible, input, weights, known);
-  const withoutEra = ctx.age && ctx.age.eraWeight > 0 ? new Set(pick(eligible, input, { ...weights, ageEra: 0 }, known).picked.map((s) => s.candidate.id)) : null;
+  // A prior term decided a pick when the ranking without that term leaves the pick out.
+  const without = (applies: boolean | null | undefined, w: Partial<Weights>) => (applies ? new Set(pick(eligible, input, { ...weights, ...w }, known).picked.map((s) => s.candidate.id)) : null);
+  const withoutEra = without(ctx.age && ctx.age.eraWeight > 0, { ageEra: 0 });
+  const withoutGenre = without(ctx.stated && ctx.stated.lovedGenres.length > 0 && ctx.stated.genreWeight > 0, { aboutGenre: 0 });
+  const withoutStatedEra = without(ctx.stated && ctx.stated.eras.length > 0 && ctx.stated.eraWeight > 0, { aboutEra: 0 });
+  const missing = (set: Set<string> | null, id: string) => set != null && !set.has(id);
   return {
     items: picked.map((s) => ({
       filmId: s.candidate.id,
       score: s.score,
       components: s.components,
-      reasons: reasonFacts(s, input, ctx, filters, known, withoutEra != null && !withoutEra.has(s.candidate.id)),
+      reasons: reasonFacts(s, input, ctx, filters, known, {
+        era: missing(withoutEra, s.candidate.id),
+        lovedGenre: missing(withoutGenre, s.candidate.id),
+        likedEra: missing(withoutStatedEra, s.candidate.id),
+      }),
     })),
     engineVersion: ENGINE_VERSION,
     weights,

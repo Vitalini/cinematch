@@ -413,6 +413,23 @@ describe('"About you" answers', () => {
     expect((await h.db.select({ about: profile.about }).from(profile).where(eq(profile.id, id)))[0]!.about).toBeNull();
   });
 
+  it('says which never genres and which ceiling apply to a request, and none that the request lifts', async () => {
+    const cookie = await fresh();
+    await handleProfilePatch(rt, patch({ about: { watchWith: [], lovedGenres: [], neverGenres: ['horror'], eras: [], intensity: 'gentle' } }, cookie));
+    const ask = async (body: unknown) => (await read(await handleRecommend(rt, post('/recommend', body, cookie)))).understood;
+    expect(await ask({ moodId: 'cozy' })).toMatchObject({ without: ['horror'], ceiling: 'gentle' });
+    const named = await ask({ text: 'a horror film' });
+    expect(named).not.toHaveProperty('without');
+    expect(named).not.toHaveProperty('ceiling');
+    const seeded = await ask({ seed: { filmId: byTitle('Die Hard') } });
+    expect(seeded).toMatchObject({ without: ['horror'] });
+    expect(seeded).not.toHaveProperty('ceiling');
+    expect(await ask({ seed: { filmId: byTitle('The Shining') } })).not.toHaveProperty('without');
+    const anyone = await read(await handleRecommend(rt, post('/recommend', { moodId: 'cozy' })));
+    expect(anyone.understood).not.toHaveProperty('without');
+    expect(anyone.understood).not.toHaveProperty('ceiling');
+  });
+
   it('refuses each invalid answer with the path of the field', async () => {
     const cookie = await fresh();
     const cases: Array<[unknown, string, string?]> = [

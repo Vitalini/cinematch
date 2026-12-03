@@ -128,7 +128,11 @@ export type ReasonFact =
   | { kind: 'runtime_fit'; minutes: number; limit: number }
   | { kind: 'hidden_gem'; popPct: number }
   /** The era prior brought this pick in: it is not in the ranking without that term. */
-  | { kind: 'era_fit' };
+  | { kind: 'era_fit' }
+  /** A genre the viewer said they love brought this pick in: it is not in the ranking without that term. */
+  | { kind: 'loved_genre'; genre: string }
+  /** An era the viewer said they like brought this pick in: it is not in the ranking without that term. */
+  | { kind: 'liked_era'; era: EraId };
 
 export interface Components {
   taste: number;
@@ -142,6 +146,12 @@ export interface Components {
   kidsMood?: number;
   /** The family term: minus `kidsFamily` for a film with no family-leaning genre, else 0; present only with `kidsMood`. */
   kidsFamily?: number;
+  /** The loved-genre term; present only when the viewer loves a genre and the request names no topic. */
+  statedGenre?: number;
+  /** The liked-era term; present only when the viewer likes an era and the request names no topic. */
+  statedEra?: number;
+  /** The watch-company lean; present only on a solo request that names no topic, for answers other than "alone". */
+  company?: number;
 }
 
 export interface RecommendItem {

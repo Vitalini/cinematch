@@ -35,6 +35,16 @@ export function UnderstoodChips({ understood }: { understood: Understood }) {
           {t.understood.suitability[understood.suitability]}
         </li>
       )}
+      {understood.without && (
+        <li className="chip" data-testid="understood-without">
+          {t.understood.without(joinWords(understood.without.map((g) => t.themes[g].label)))}
+        </li>
+      )}
+      {understood.ceiling && (
+        <li className="chip" data-testid="understood-ceiling">
+          {t.understood.ceiling[understood.ceiling]}
+        </li>
+      )}
     </ul>
   );
 }

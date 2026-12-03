@@ -3,6 +3,7 @@ import { join } from 'node:path';
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import { buildFilters, kidsOk, passesFilters, seriesCapKey, teenOk } from '../filters.ts';
+import { ERA_IDS, eraOf, INTENSITIES, WATCH_WITH } from '../about.ts';
 import { minorRule } from '../age.ts';
 import { MOODS } from '../moods.ts';
 import { rank, recommend } from '../recommend.ts';
@@ -27,6 +28,17 @@ const vectorOf = fc.subarray(ids, { minLength: 1, maxLength: 3 }).map((sel) => {
   return normalize(sum);
 });
 const idSet = fc.subarray(ids, { maxLength: 12 }).map((a) => new Set(a));
+const GENRE_THEMES = ['action', 'comedy', 'drama', 'science_fiction', 'horror', 'thriller', 'romance', 'animation', 'documentary', 'crime', 'fantasy'];
+/** Valid "About you" answers: at most five loved genres in any order, never genres apart from them. */
+const arbStated: fc.Arbitrary<StatedTaste> = fc
+  .record({
+    watchWith: fc.subarray([...WATCH_WITH]),
+    genres: fc.shuffledSubarray(GENRE_THEMES, { maxLength: 8 }),
+    lovedCount: fc.integer({ min: 0, max: 5 }),
+    eras: fc.subarray([...ERA_IDS]),
+    intensity: fc.constantFrom(null, ...INTENSITIES),
+  })
+  .map(({ genres, lovedCount, ...rest }) => ({ ...rest, lovedGenres: genres.slice(0, lovedCount), neverGenres: genres.slice(lovedCount) }));
 
 const arbInput: fc.Arbitrary<RecommendInput> = fc
   .record({
@@ -52,8 +64,10 @@ const arbInput: fc.Arbitrary<RecommendInput> = fc
     notThisIds: idSet,
     likedIds: idSet,
     viewer: fc.option(fc.record({ birthYear: fc.constantFrom(2016, 2013, 2012, 2010, 2008, 1990, 1960), refYear: fc.constant(2026) }), { nil: undefined }),
+    stated: fc.option(arbStated, { nil: undefined }),
+    namedGenres: fc.option(fc.subarray(GENRE_THEMES, { minLength: 1, maxLength: 2 }), { nil: undefined, freq: 4 }),
   })
-  .map(({ taste, ratedCount, excludeIds, notThisIds, likedIds, viewer, ...request }) => input(request, { taste, ratedCount, excludeIds, notThisIds, likedIds, viewer }));
+  .map(({ taste, ratedCount, excludeIds, notThisIds, likedIds, viewer, stated, ...request }) => input(request, { taste, ratedCount, excludeIds, notThisIds, likedIds, viewer, stated }));
 
 /** A bare mood-button request: a mood, no text, no seed, no genre. */
 const arbMoodInput: fc.Arbitrary<RecommendInput> = fc
@@ -127,13 +141,17 @@ function checkResult(r: RecommendResult, i: RecommendInput): void {
   }
   expect(new Set(r.items.map((it) => it.filmId)).size).toBe(r.items.length);
   for (const it of r.items) {
-    const { era = 0, kidsMood = 0, kidsFamily = 0, ...base } = it.components;
+    const { era = 0, kidsMood = 0, kidsFamily = 0, statedGenre = 0, statedEra = 0, company = 0, ...base } = it.components;
     for (const v of Object.values(base)) expect(v >= 0 && v <= 1).toBe(true);
     if (!i.profile.viewer) expect(it.components).not.toHaveProperty('era');
+    if (!i.profile.stated) for (const k of ['statedGenre', 'statedEra', 'company']) expect(it.components).not.toHaveProperty(k);
     expect(Math.abs(era)).toBeLessThanOrEqual(DEFAULT_WEIGHTS.ageEra);
     expect(Math.abs(kidsMood)).toBeLessThanOrEqual(DEFAULT_WEIGHTS.kidsMood / 2);
     expect([0, -DEFAULT_WEIGHTS.kidsFamily]).toContain(kidsFamily);
-    const pre = it.score - era - kidsMood - kidsFamily + (i.profile.notThisIds.has(it.filmId) ? DEFAULT_WEIGHTS.notThisPenalty : 0);
+    expect(statedGenre >= 0 && statedGenre <= DEFAULT_WEIGHTS.aboutGenre).toBe(true);
+    expect(statedEra >= 0 && statedEra <= DEFAULT_WEIGHTS.aboutEra).toBe(true);
+    expect(Math.abs(company)).toBeLessThanOrEqual(DEFAULT_WEIGHTS.aboutCompany / 2);
+    const pre = it.score - era - kidsMood - kidsFamily - statedGenre - statedEra - company + (i.profile.notThisIds.has(it.filmId) ? DEFAULT_WEIGHTS.notThisPenalty : 0);
     expect(pre).toBeGreaterThanOrEqual(-1e-6);
     expect(pre).toBeLessThanOrEqual(1 + 1e-6);
   }
@@ -225,6 +243,27 @@ describe('engine invariants (fixture catalog)', () => {
     );
   });
 
+  it('12: a pick says a stated genre or era decided it only when the ranking without that term leaves it out and its term is positive', () => {
+    fc.assert(
+      fc.property(arbInput, (i) => {
+        const r = rank(fixtureCandidates, i, DEFAULT_WEIGHTS, refsOf(i));
+        const without = (w: Partial<typeof DEFAULT_WEIGHTS>) => new Set(rank(fixtureCandidates, i, { ...DEFAULT_WEIGHTS, ...w }, refsOf(i)).items.map((it) => it.filmId));
+        const [noGenre, noEra] = [without({ aboutGenre: 0 }), without({ aboutEra: 0 })];
+        for (const it of r.items) {
+          const film = byId.get(it.filmId)!;
+          const genre = it.reasons.find((f) => f.kind === 'loved_genre');
+          const era = it.reasons.find((f) => f.kind === 'liked_era');
+          expect(genre != null).toBe(!noGenre.has(it.filmId) && (it.components.statedGenre ?? 0) > 0);
+          expect(era != null).toBe(!noEra.has(it.filmId) && (it.components.statedEra ?? 0) > 0);
+          if (genre) expect(genre).toEqual({ kind: 'loved_genre', genre: i.profile.stated!.lovedGenres.find((g) => film.genres.includes(g)) });
+          if (era) expect(era).toEqual({ kind: 'liked_era', era: eraOf(film.year) });
+          if (genre && era) expect(it.reasons.indexOf(genre)).toBeLessThan(it.reasons.indexOf(era));
+        }
+      }),
+      RUNS,
+    );
+  });
+
   it('8: engine modules import only each other and node:crypto', () => {
     const dir = join(import.meta.dirname, '..');
     for (const file of readdirSync(dir).filter((f) => f.endsWith('.ts'))) {
@@ -282,7 +321,7 @@ describe('engine scenarios', () => {
     const r = await recommend(i, { source });
     expect(r.items.length).toBe(5);
     expect(r.items.some((it) => it.reasons.some((f) => f.kind === 'similar_to_liked' && f.filmIds.includes(liked)))).toBe(true);
-    expect(r).toMatchObject({ engineVersion: 'engine-3', catalogVersion: 'fixture-1', weights: DEFAULT_WEIGHTS });
+    expect(r).toMatchObject({ engineVersion: 'engine-4', catalogVersion: 'fixture-1', weights: DEFAULT_WEIGHTS });
     expect(r.inputHash).toMatch(/^[0-9a-f]{64}$/);
     expect((await recommend(i, { source })).inputHash).toBe(r.inputHash);
     expect((await recommend({ ...i, request: { ...i.request, k: 4 } }, { source })).inputHash).not.toBe(r.inputHash);

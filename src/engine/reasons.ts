@@ -1,3 +1,4 @@
+import { eraOf } from './about.ts';
 import { compareQids } from './filters.ts';
 import type { Scales, SimilarityScale } from './scale.ts';
 import { axisMatch, type Scored, type ScoringContext } from './score.ts';
@@ -40,11 +41,19 @@ export const HIDDEN_GEM_MIN_QUALITY_PCT = 0.6;
 
 const round2 = (x: number) => Math.round(x * 100) / 100;
 
+/** The prior terms without which the ranking leaves a pick out. */
+export interface DecidedBy {
+  era?: boolean;
+  lovedGenre?: boolean;
+  likedEra?: boolean;
+}
+
 /**
- * Typed facts behind a pick, in a fixed order. Templates turn them into words later. `eraOnly`:
- * the ranking without the era term leaves this pick out; with a positive era term the era fact goes last.
+ * Typed facts behind a pick, in a fixed order. Templates turn them into words later. A prior term
+ * that decided the pick (`decided`) and is positive for it adds its fact at the end: the loved
+ * genre, then the liked era, then the era of the viewer's formative years.
  */
-export function reasonFacts(s: Scored, input: RecommendInput, ctx: ScoringContext, filters: Filters, refs: RankContext, eraOnly = false): ReasonFact[] {
+export function reasonFacts(s: Scored, input: RecommendInput, ctx: ScoringContext, filters: Filters, refs: RankContext, decided: DecidedBy = {}): ReasonFact[] {
   const c: Candidate = s.candidate;
   const { request, profile } = input;
   const out: ReasonFact[] = [];
@@ -79,6 +88,10 @@ export function reasonFacts(s: Scored, input: RecommendInput, ctx: ScoringContex
     out.push({ kind: 'hidden_gem', popPct: round2(c.popPct) });
   }
 
-  if (eraOnly && (s.components.era ?? 0) > 0) out.push({ kind: 'era_fit' });
+  const lovedGenre = ctx.stated?.lovedGenres.find((g) => c.genres.includes(g));
+  if (decided.lovedGenre && lovedGenre && (s.components.statedGenre ?? 0) > 0) out.push({ kind: 'loved_genre', genre: lovedGenre });
+  const era = eraOf(c.year);
+  if (decided.likedEra && era && (s.components.statedEra ?? 0) > 0) out.push({ kind: 'liked_era', era });
+  if (decided.era && (s.components.era ?? 0) > 0) out.push({ kind: 'era_fit' });
   return out;
 }

@@ -81,6 +81,10 @@ function describeFact(f: ReasonFact, title: (id: string) => string): string {
       return `lesser-known (pop pct ${f.popPct})`;
     case 'era_fit':
       return 'brought in by the era prior';
+    case 'loved_genre':
+      return `brought in by the loved genre ${f.genre}`;
+    case 'liked_era':
+      return `brought in by the liked era ${f.era}`;
   }
 }
 

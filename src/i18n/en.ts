@@ -1,4 +1,4 @@
-import type { Company, MoodId, SeedModifier } from '../engine/types.ts';
+import type { Ceiling, Company, EraId, MoodId, SeedModifier } from '../engine/types.ts';
 import type { ThemeId } from '../server/themes.ts';
 
 /** A count of films and series together: "1 title", "12 titles". */
@@ -295,6 +295,8 @@ export const en = {
     lesserKnown: 'Lesser-known films',
     axes: (words: string) => `Feel: ${words}`,
     suitability: { family: 'Family-safe', teen: 'Teen-safe' },
+    without: (labels: string) => `Without ${labels}`,
+    ceiling: { gentle: 'Gentle only', some_tension: 'Some tension at most' } satisfies Record<Ceiling, string>,
   },
   modifiers: { lighter: 'lighter', darker: 'darker', shorter: 'shorter', faster: 'faster', newer: 'newer' } satisfies Record<SeedModifier, string>,
   axes: {
@@ -316,6 +318,8 @@ export const en = {
     runtimeFit: (minutes: number, limit: number) => `${minutes} min, inside your ${limit}-minute limit`,
     hiddenGem: 'A lesser-known pick',
     eraFit: 'From the years your taste in films took shape',
+    lovedGenre: (what: string) => `You said you love ${what}`,
+    likedEra: (phrase: string) => `You said you like ${phrase}`,
     fallback: 'A strong all-round match for tonight',
     and: ' and ',
     list: ', ',
@@ -407,6 +411,14 @@ export const en = {
     won: (names: string) => `Badge earned: ${names}!`,
     showAll: (n: number) => `Show all ${n}`,
     showFewer: 'Show fewer',
+  },
+  aboutYou: {
+    eras: {
+      classics: { label: 'Classics (before 1970)', phrase: 'classics from before 1970' },
+      '1970s_80s': { label: '1970s–80s', phrase: 'the 1970s and 80s' },
+      '1990s_2000s': { label: '1990s–2000s', phrase: 'the 1990s and 2000s' },
+      '2010s_now': { label: '2010s–now', phrase: 'films from 2010 on' },
+    } satisfies Record<EraId, { label: string; phrase: string }>,
   },
   about: {
     title: 'About CineMatch',

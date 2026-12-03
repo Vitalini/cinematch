@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { activeNeverGenres, eraOf, implicitRequest, withinCeiling } from '../about.ts';
+import { activeNeverGenres, eraOf, implicitRequest, statedPrior, withinCeiling } from '../about.ts';
 import { normaliseAxis } from '../moods.ts';
+import { companyLean } from '../score.ts';
 import type { Candidate, RecommendRequest, StatedTaste } from '../types.ts';
+import { DEFAULT_WEIGHTS } from '../weights.ts';
 
 const NONE: StatedTaste = { watchWith: [], lovedGenres: [], neverGenres: [], eras: [], intensity: null };
 /** A film at an intensity level of 1-5, or without a mood row. */
@@ -53,5 +55,43 @@ describe('never genres', () => {
     const r = request({ namedGenres: ['horror'], genres: ['thriller'] });
     expect(activeNeverGenres(stated, r, ['romance', 'drama'])).toEqual(['comedy']);
     expect(activeNeverGenres(stated, request({}), [])).toEqual(stated.neverGenres);
+  });
+});
+
+describe('stated priors', () => {
+  const loved = { ...NONE, lovedGenres: ['comedy'] };
+  const weightAt = (ratedCount: number) => statedPrior(loved, request({ moodId: 'cozy' }), ratedCount, { ...DEFAULT_WEIGHTS, aboutGenre: 1 })!.genreWeight;
+
+  it('fade as ratings arrive: whole at none, half at ten, a quarter at thirty', () => {
+    expect([0, 10, 30].map(weightAt)).toEqual([1, 0.5, 0.25]);
+    for (let n = 0; n < 60; n++) expect(weightAt(n + 1)).toBeLessThan(weightAt(n));
+  });
+
+  it('apply to implicit requests with an answer that acts', () => {
+    expect(statedPrior(loved, request({ seed: { filmId: 'Q1', modifiers: [] } }), 0, DEFAULT_WEIGHTS)).toBeNull();
+    expect(statedPrior({ ...NONE, watchWith: ['alone'], intensity: 'anything' }, request({ moodId: 'cozy' }), 0, DEFAULT_WEIGHTS)).toBeNull();
+    expect(statedPrior({ ...NONE, watchWith: ['kids'] }, request({ moodId: 'cozy', company: 'couple' }), 0, DEFAULT_WEIGHTS)).toBeNull();
+  });
+});
+
+describe('the watch-company lean', () => {
+  const axes = (tone: number, pace: number) => ({ tone, pace, intensity: 0.5, complexity: 0.5 });
+  const at = (tone: number, pace: number, minAge: number | null = 17): Pick<Candidate, 'mood' | 'minAge'> => ({ minAge, mood: { axes: axes(tone, pace), fits: {}, familyOk: false } });
+
+  it('lifts lighter films for a partner, livelier ones for friends and suitable ones for kids', () => {
+    expect([at(0, 0.5), at(1, 0.5)].map((c) => companyLean(c, ['partner']))).toEqual([0.5, -0.5]);
+    expect([at(0.5, 0), at(0.5, 1)].map((c) => companyLean(c, ['friends']))).toEqual([-0.5, 0.5]);
+    expect([at(0.5, 0.5, 8), at(0.5, 0.5, 17)].map((c) => companyLean(c, ['kids']))).toEqual([0.5, -0.5]);
+    expect(companyLean(at(0, 1, 17), ['alone'])).toBe(0);
+  });
+
+  it('takes the mean over the answers, alone counting as no lean', () => {
+    expect(companyLean(at(0, 0.5, 17), ['partner', 'kids'])).toBe(0);
+    expect(companyLean(at(0, 0.5, 8), ['partner', 'kids'])).toBe(0.5);
+    expect(companyLean(at(0.5, 0.5, 8), ['alone', 'kids'])).toBe(0.25);
+  });
+
+  it('gives no tone or pace lean to a film without a mood row', () => {
+    expect(companyLean({ minAge: 17, mood: null }, ['partner', 'friends'])).toBe(0);
   });
 });

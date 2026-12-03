@@ -4,8 +4,11 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { EMBEDDING_DIM, type Embedder } from '../../data/embed/model.ts';
 import { openDb, type DbHandle } from '../../db/client.ts';
 import { loadFixtureCatalog } from '../../db/fixture-catalog.ts';
-import { profile } from '../../db/schema.ts';
+import { profile, recommendationLog } from '../../db/schema.ts';
 import { byTitle } from '../../engine/__tests__/fixture-source.ts';
+import { t } from '../../i18n/index.ts';
+import type { Llm } from '../../llm/client.ts';
+import { PARSE_TOOL } from '../../llm/parse-query.ts';
 import type { AboutYou } from '../about-answers.ts';
 import { exportMarks, importMarks } from '../admin/marks-io.ts';
 import { handleOnboardingGet, handleProfile, handleProfilePatch, handleReactionPost, handleRecommend, route } from '../api.ts';
@@ -67,6 +70,34 @@ describe('the "About you" answers stay in the profile row', () => {
     expect(JSON.stringify(file)).not.toMatch(/about/i);
     const { profileId: copy } = await importMarks(h.db, null, file);
     expect((await h.db.select({ about: profile.about }).from(profile).where(eq(profile.id, copy)))[0]!.about).toBeNull();
+  });
+
+  it('never writes them to the request log', async () => {
+    const { requestId } = await (await handleRecommend(rt, send('POST', '/recommend', { moodId: 'cozy' }))).json();
+    const [log] = await h.db.select().from(recommendationLog).where(eq(recommendationLog.id, requestId));
+    for (const key of ['stated', 'about', 'watchWith', 'lovedGenres', 'neverGenres', 'eras', 'intensity']) expect(log!.request).not.toHaveProperty(key);
+    expect(JSON.stringify(log!.request)).not.toMatch(VALUES);
+  });
+
+  it('keeps the stated reason lines from the optional LLM, which reads only the typed text', async () => {
+    const tools: Array<{ tool: string; user: string }> = [];
+    const llm: Llm = { model: 'stub', stats: { calls: 0, fallbacks: 0 }, callTool: async (call) => (tools.push({ tool: call.tool.name, user: call.user }), null) };
+    const withLlm = await createRuntime({ db: h.db, source: rt.source, cookieSecret: rt.cookieSecret, loadEmbedder: async () => stubEmbedder, llm });
+    const stated = [t.reasons.lovedGenre(t.themes.comedy.what), t.reasons.lovedGenre(t.themes.romance.what), t.reasons.likedEra(t.aboutYou.eras['1990s_2000s'].phrase)];
+    let shown = 0;
+    for (const moodId of ['cozy', 'funny', 'romantic', 'feel_good', 'moving', 'calm_beautiful']) {
+      const { items } = await (await handleRecommend(withLlm, send('POST', '/recommend', { moodId }))).json();
+      shown += items.filter((i: { reasons: string[] }) => i.reasons.some((r) => stated.includes(r))).length;
+    }
+    const text = 'something funny';
+    await handleRecommend(withLlm, send('POST', '/recommend', { text }));
+    expect(shown).toBeGreaterThan(0);
+    expect(tools.length).toBeGreaterThan(0);
+    for (const { tool, user } of tools) {
+      for (const line of stated) expect(user).not.toContain(line);
+      if (tool === PARSE_TOOL.name) expect(user).toBe(text);
+    }
+    expect(tools.some((c) => c.tool === PARSE_TOOL.name)).toBe(true);
   });
 
   it('answers every route that reads them with no-store', async () => {

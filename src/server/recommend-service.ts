@@ -1,16 +1,18 @@
 import { z } from 'zod';
 import { recommendationLog } from '../db/schema.ts';
+import { activeNeverGenres, ceilingOf, implicitRequest } from '../engine/about.ts';
 import { minorRule } from '../engine/age.ts';
 import { MOOD_IDS } from '../engine/moods.ts';
 import { DEFAULT_K, recommend } from '../engine/recommend.ts';
 import { DEFAULT_WEIGHTS, ENGINE_VERSION } from '../engine/weights.ts';
-import type { Axes, Company, MoodId, ReasonFact, RecommendRequest, SeedModifier } from '../engine/types.ts';
+import type { Axes, Ceiling, Company, MoodId, ReasonFact, RecommendRequest, SeedModifier } from '../engine/types.ts';
 import { genreLabel } from '../i18n/index.ts';
 import { llmExplain } from '../llm/explain.ts';
 import { llmParseText } from '../llm/parse-query.ts';
 import { filmViews, type FilmView } from './films.ts';
 import { catalogKnowsAWord, contentWords, nothingRead, parseText, titleResolver, UNKNOWN_TEXT_MIN_LEAD, type ParsedText } from './parse-text.ts';
-import { loadAboutYou } from './about-store.ts';
+import type { GenreTheme } from './about-answers.ts';
+import { loadAboutYou, statedOf } from './about-store.ts';
 import { loadProfile, viewerOf } from './profile.ts';
 import { latestReactions } from './reactions.ts';
 import { renderReasons } from './reason-templates.ts';
@@ -47,6 +49,10 @@ export interface Understood {
   unclear?: true;
   /** The viewer's age rule filters the picks: the kids rule under 13, the teen rule from 13 to 17. */
   suitability?: 'family' | 'teen';
+  /** The viewer's never genres that this request does not lift: no pick has one unless the request names it. */
+  without?: GenreTheme[];
+  /** The viewer's intensity ceiling, on a request that names no topic. */
+  ceiling?: Ceiling;
 }
 
 export interface Pick {
@@ -105,14 +111,23 @@ async function unclearText(rt: Runtime, body: RecommendBody, parsed: ParsedText[
 }
 
 /**
- * Runs the engine for one profile, renders the reasons and logs the call. The year of birth is
- * read here for each call and reaches only the engine: never the log, the response or the LLM.
+ * Facts that come from what the viewer told about themselves. Their lines show on the cards but
+ * never reach the optional LLM, and a pick that one of them leads is not reworded.
+ */
+const PRIVATE_FACTS: ReadonlySet<ReasonFact['kind']> = new Set(['era_fit', 'loved_genre', 'liked_era']);
+const isPrivate = (f: ReasonFact | undefined) => f != null && PRIVATE_FACTS.has(f.kind);
+
+/**
+ * Runs the engine for one profile, renders the reasons and logs the call. The year of birth and
+ * the "About you" answers are read here for each call and reach only the engine and the
+ * response's reason lines and chips: never the log or the LLM.
  */
 export async function recommendForProfile(rt: Runtime, profileId: string, body: RecommendBody): Promise<RecommendResponse> {
   const { request, parsed, llmUsed: parsedByLlm } = await engineRequest(rt, body);
-  const [stored, { birthYear }] = await Promise.all([loadProfile(rt.db, profileId), loadAboutYou(rt.db, profileId)]);
+  const [stored, { birthYear, about }] = await Promise.all([loadProfile(rt.db, profileId), loadAboutYou(rt.db, profileId)]);
   const viewer = viewerOf(birthYear);
-  const profile = viewer ? { ...stored, viewer } : stored;
+  const stated = statedOf(about);
+  const profile = { ...stored, ...(viewer && { viewer }), ...(stated && { stated }) };
   const unclear = await unclearText(rt, body, parsed);
   const result = unclear
     ? { items: [], engineVersion: ENGINE_VERSION, weights: DEFAULT_WEIGHTS, catalogVersion: rt.catalogVersion }
@@ -134,9 +149,9 @@ export async function recommendForProfile(rt: Runtime, profileId: string, body: 
   });
   const items = rendered.map((r) => r.pick);
   // With the optional LLM on, the first reason line is reworded when the reworded line passes the fact check.
-  const withoutEra = (facts: readonly ReasonFact[]) => facts.filter((f) => f.kind !== 'era_fit');
-  const rewordable = rendered.filter((r) => r.facts[0]?.kind !== 'era_fit');
-  const reworded = rt.llm ? await llmExplain(rewordable.map((r) => ({ ...pickFacts(r.pick), reasons: renderReasons(withoutEra(r.facts), ctx) })), rt.llm) : null;
+  const rewordable = rendered.filter((r) => !isPrivate(r.facts[0]));
+  const shared = (facts: readonly ReasonFact[]) => renderReasons(facts.filter((f) => !isPrivate(f)), ctx);
+  const reworded = rt.llm ? await llmExplain(rewordable.map((r) => ({ ...pickFacts(r.pick), reasons: shared(r.facts) })), rt.llm) : null;
   for (const { pick } of rewordable) {
     const why = reworded?.get(pick.film.id);
     if (why) pick.reasons = [why, ...pick.reasons.slice(1)];
@@ -168,6 +183,12 @@ export async function recommendForProfile(rt: Runtime, profileId: string, body: 
   const rule = minorRule(viewer);
   if (rule.kids) understood.suitability = 'family';
   else if (rule.teenAge != null) understood.suitability = 'teen';
+  if (stated) {
+    const without = activeNeverGenres(stated, request, (seedId && views.get(seedId)?.genres) || []);
+    if (without.length) understood.without = without as GenreTheme[];
+    const ceiling = implicitRequest(request) ? ceilingOf(stated.intensity) : null;
+    if (ceiling) understood.ceiling = ceiling;
+  }
 
   return {
     requestId: log!.id,

@@ -1,7 +1,7 @@
 import { targetAxes } from './moods.ts';
 import type { Components, RecommendRequest } from './types.ts';
 
-export const ENGINE_VERSION = 'engine-3';
+export const ENGINE_VERSION = 'engine-4';
 
 export interface Weights {
   /** Base component weights; they sum to 1. */
@@ -49,6 +49,14 @@ export interface Weights {
   kidsFamily: number;
   /** Films that shape the taste at which the era and kids-mood priors fall to half. */
   ageHalfRatings: number;
+  /** Added to the score of a film with a genre the viewer said they love, on a request that names no topic. Never to the fit. */
+  aboutGenre: number;
+  /** Added to the score of a film from an era the viewer said they like, on a request that names no topic. It replaces the age era term. */
+  aboutEra: number;
+  /** Weight of the lean toward films for the people the viewer usually watches with, on a solo request that names no topic. It does not fade. */
+  aboutCompany: number;
+  /** Films that shape the taste at which the loved-genre and liked-era terms fall to half. */
+  aboutHalfRatings: number;
 }
 
 export const DEFAULT_WEIGHTS: Weights = Object.freeze({
@@ -71,6 +79,10 @@ export const DEFAULT_WEIGHTS: Weights = Object.freeze({
   kidsMood: 0.05,
   kidsFamily: 0.25,
   ageHalfRatings: 10,
+  aboutGenre: 0.1,
+  aboutEra: 0.1,
+  aboutCompany: 0.04,
+  aboutHalfRatings: 10,
 });
 
 /**
