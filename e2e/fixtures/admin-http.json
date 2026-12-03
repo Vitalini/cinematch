@@ -827,6 +827,38 @@
   {
     "method": "POST",
     "url": "https://query.wikidata.org/sparql",
+    "bodyHash": "85a6b24cbc184c1c6a1136cef1d8a7307724894bed22b1ae4c2c135b89bf3346",
+    "status": 200,
+    "body": {
+      "results": {
+        "bindings": [
+          {
+            "film": {
+              "type": "literal",
+              "value": "Q900000601"
+            },
+            "value": {
+              "type": "literal",
+              "value": "Die Hard Fixture"
+            }
+          },
+          {
+            "film": {
+              "type": "literal",
+              "value": "Q900000601"
+            },
+            "value": {
+              "type": "literal",
+              "value": "Stirb langsam"
+            }
+          }
+        ]
+      }
+    }
+  },
+  {
+    "method": "POST",
+    "url": "https://query.wikidata.org/sparql",
     "bodyHash": "f3018a82fba8343875be0345985e1187a78396ba97ecc3c386aa5a06cd794f60",
     "status": 200,
     "body": {

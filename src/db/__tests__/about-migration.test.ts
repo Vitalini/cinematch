@@ -29,12 +29,13 @@ const checksum = async () =>
 let before: string;
 
 beforeAll(async () => {
-  // A migrations folder that stops at 0004, so the profiles are seeded on the schema before this change.
+  // A migrations folder without 0005, so the profiles are seeded on the schema without this change;
+  // the later migrations only add columns the fixture loader writes.
   tmp = mkdtempSync(join(tmpdir(), 'cm-mig-'));
   cpSync(fromRoot('drizzle'), tmp, { recursive: true });
   const journalPath = join(tmp, 'meta', '_journal.json');
   const journal = JSON.parse(readFileSync(journalPath, 'utf8')) as { entries: Array<{ tag: string }> };
-  journal.entries = journal.entries.filter((e) => Number(e.tag.slice(0, 4)) <= 4);
+  journal.entries = journal.entries.filter((e) => e.tag !== '0005_about_you');
   writeFileSync(journalPath, JSON.stringify(journal));
 
   client = new PGlite({ extensions: { vector, pg_trgm } });

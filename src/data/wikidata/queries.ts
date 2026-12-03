@@ -85,6 +85,14 @@ export function animatedQuery(qids: readonly string[]): string {
 }`;
 }
 
+/** Original titles (P1476) and the labels in the film's original language (P364, its code P424). */
+export function altTitlesQuery(qids: readonly string[]): string {
+  return `SELECT ?film ?value WHERE {
+  VALUES ?film { ${values(qids)} }
+  { ?film wdt:P1476 ?value. } UNION { ?film wdt:P364 ?lang. ?lang wdt:P424 ?code. ?film rdfs:label ?value. FILTER(LANG(?value) = ?code) }
+}`;
+}
+
 /** Single-valued facts per film. Aggregates keep the answer deterministic. */
 export function coreQuery(qids: readonly string[]): string {
   return `SELECT ?film (MIN(?le) AS ?labelEn) (MIN(?lm) AS ?labelMul) (MIN(?de) AS ?description)

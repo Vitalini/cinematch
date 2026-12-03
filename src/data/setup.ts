@@ -8,6 +8,7 @@ import { embedFilms } from './embed/embed.ts';
 import { fetchModel, getEmbedder } from './embed/model.ts';
 import { fmt, readStep, writeStep } from './setup-state.ts';
 import { cacheDir } from './cache-root.ts';
+import { storeAltTitles, STEP as ALT_TITLES_STEP } from './wikidata/alt-titles.ts';
 import { createWikidataClient } from './wikidata/client.ts';
 import { addFilms, listHash, readList, STEP as EXTRA_STEP, WIKIDATA_CACHE } from './wikidata/extra.ts';
 import { checkedClosure, ingest } from './wikidata/ingest.ts';
@@ -77,6 +78,16 @@ export const STEPS: Step[] = [
       await checkedClosure(client);
       const r = await addFilms(db, listed.films.map((f) => f.id), { pipeline: 'facts', wikidata: client, log });
       return `${r.added} films added, ${r.present} already stored, ${r.noArticle.length} without an English article, ${client.stats.requests} requests, ${client.stats.cacheHits} cached`;
+    },
+  },
+  {
+    // Original titles and original-language labels of the films that have none stored yet; search does not read them.
+    name: ALT_TITLES_STEP,
+    data: true,
+    async run({ db, log }) {
+      const client = createWikidataClient({ cacheDir: WIKIDATA_CACHE });
+      const r = await storeAltTitles(db, client, { log });
+      return `${r.films} films, ${r.withKeys} with alternate keys (${r.keys} keys), ${client.stats.requests} requests, ${client.stats.cacheHits} cached`;
     },
   },
   {

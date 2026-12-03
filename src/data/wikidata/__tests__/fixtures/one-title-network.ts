@@ -31,6 +31,10 @@ const SERIES_RELATIONS: Row[] = [
   { s: SERIES, kind: 'genre', value: 'Q1366112' },
   { s: SERIES, kind: 'cast', value: 'Q23547', ord: '1' },
 ];
+const ALT_TITLES: Row[] = [
+  { film: FILM, value: 'Die Hard' },
+  { film: FILM, value: 'Stirb langsam' },
+];
 const EXTRA_LABELS: Row[] = [
   { item: 'Q23547', labelEn: 'Bryan Cranston' },
   { item: 'Q1366112', labelEn: 'drama television series' },
@@ -45,6 +49,7 @@ export function answer(q: string): Row[] {
   if (q.includes('VALUES ?root')) return recorded.closure!;
   // None of the recorded films is typed an animated or anime film.
   if (q.includes('VALUES ?animatedClass')) return [];
+  if (q.includes('wdt:P1476')) return pick(ALT_TITLES, q, 'film');
   if (q.includes('?labelEn') && q.includes('VALUES ?item')) return pick([...recorded.labels!, ...EXTRA_LABELS], q, 'item');
   if (q.includes('?runtimes')) return pick(SERIES_CORE, q, 's');
   if (q.includes('BIND("voice"')) return pick(SERIES_RELATIONS, q, 's');

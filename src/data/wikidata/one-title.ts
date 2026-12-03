@@ -1,4 +1,5 @@
 import type { film } from '../../db/schema.ts';
+import { fetchAltKeys } from './alt-titles.ts';
 import type { WikidataClient } from './client.ts';
 import { seriesRootsByBucket, tvRootsByBucket, type GenreBucket } from './genres.ts';
 import { detailRows, genreClosure } from './ingest.ts';
@@ -62,7 +63,10 @@ export async function fetchTitle(facts: WikidataClient, cached: WikidataClient, 
   if (out.kind === 'film') {
     out.closure = await genreClosure(cached);
     const [row] = await detailRows(facts, [entry], out.closure, now, catalogVersion);
-    if (row) out.film = { ...row, runtimeMin: Number.isFinite(entry.runtimeMin) ? entry.runtimeMin : null };
+    if (row) {
+      const altKeys = (await fetchAltKeys(facts, [{ id: qid, title: row.title }])).get(qid)!;
+      out.film = { ...row, runtimeMin: Number.isFinite(entry.runtimeMin) ? entry.runtimeMin : null, altKeys };
+    }
   } else if (out.kind === 'series') {
     const core = parseSeriesCore(await facts.query(seriesCoreQuery([qid]))).get(qid);
     const rel = parseSeriesRelations(await facts.query(seriesRelationsQuery([qid]))).get(qid);

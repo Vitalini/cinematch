@@ -62,6 +62,8 @@ export const film = pgTable(
     wdRevid: bigint('wd_revid', { mode: 'number' }),
     fetchedAt: timestamp('fetched_at', { withTimezone: true }),
     catalogVersion: text('catalog_version'),
+    /** Folded original titles and original-language labels that differ from the title's key; null until the `alt-titles` step ran. */
+    altKeys: text('alt_keys').array(),
   },
   (t) => [
     index('film_runtime_idx').on(t.runtimeMin),
