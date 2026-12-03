@@ -7,11 +7,12 @@ import { t } from '../i18n/index.ts';
 import { api } from './api-client.ts';
 import { FreeTextInput } from './FreeTextInput.tsx';
 import { MoodPicker } from './MoodPicker.tsx';
-import { PickList, PICKS_K } from './PickList.tsx';
+import { PickList, PICKS_K, type DidYouMean } from './PickList.tsx';
 import { RadioGroup } from './RadioGroup.tsx';
+import { companyField, tonightProfile, withTitle, type Preset } from './tonight-request.ts';
 import { UnderstoodChips } from './UnderstoodChips.tsx';
 import { usePicks } from './usePicks.ts';
-import { dismissFirstRun, parseSummary, rememberSummary, storedSummary, TASTE_NOTE_SCRIPT, type Summary } from './visitor.ts';
+import { dismissFirstRun, parseSummary, storedSummary, TASTE_NOTE_SCRIPT, type Summary } from './visitor.ts';
 
 type Query = { kind: 'mood'; moodId: MoodId } | { kind: 'text'; text: string };
 
@@ -20,10 +21,17 @@ type Runtime = (typeof RUNTIMES)[number];
 const COMPANIES: Company[] = ['solo', 'couple', 'kids'];
 const noSubscribe = () => () => {};
 
-/** Tonight's picks: mood buttons, free text, runtime limit and company, then five cards. */
+/**
+ * Tonight's picks: mood buttons, free text, runtime limit and company, then five cards. The About
+ * you company answer presets the Watching chip; a chip chosen here lasts until the page is left and
+ * is never saved.
+ */
 export function Tonight() {
   const [runtime, setRuntime] = useState<Runtime>('any');
-  const [company, setCompany] = useState<Company>('solo');
+  /** Null until the preset arrives or the chip is chosen. */
+  const [company, setCompany] = useState<Company | null>(null);
+  const [preset, setPreset] = useState<Preset | null>(null);
+  const [text, setText] = useState('');
   const [query, setQuery] = useState<Query | null>(null);
   const { view, run: request, refresh } = usePicks();
   const [live, setLive] = useState<Summary | null>(null);
@@ -36,18 +44,20 @@ export function Tonight() {
   const modelReady = useRef(false);
   const resultsRef = useRef<HTMLHeadingElement>(null);
 
-  const loadSummary = () => {
-    api<{ marked: number; tasteFilms: number }>('/api/v1/profile')
-      .then((p) => {
-        const next = { marked: p.marked, tasteFilms: p.tasteFilms };
-        setLive(next);
-        rememberSummary(next);
-      })
-      .catch(() => {});
-  };
+  const loadSummary = () =>
+    tonightProfile().then((p) => {
+      setLive(p.summary);
+      return p.preset;
+    });
 
   useEffect(() => {
-    loadSummary();
+    // Only the first answer sets the chip, and only while it is not chosen yet.
+    loadSummary()
+      .then((p) => {
+        setPreset(p);
+        setCompany((c) => c ?? p.company);
+      })
+      .catch(() => {});
     // Asking for health also starts loading the language model on the server.
     api<{ model: string }>('/api/v1/health')
       .then((h) => {
@@ -59,12 +69,12 @@ export function Tonight() {
   /** Reactions change the taste profile, so the "tuned by" count reloads after each refresh. */
   const refreshAll = async () => {
     const ok = await refresh();
-    loadSummary();
+    loadSummary().catch(() => {});
     return ok;
   };
 
-  const run = async (q: Query, rt: Runtime, co: Company) => {
-    const body = { ...(q.kind === 'mood' ? { moodId: q.moodId } : { text: q.text }), company: co, k: PICKS_K, ...(rt !== 'any' ? { maxRuntimeMin: Number(rt) } : {}) };
+  const run = async (q: Query, rt: Runtime, co: Company | null) => {
+    const body = { ...(q.kind === 'mood' ? { moodId: q.moodId } : { text: q.text }), ...companyField(co, preset?.company ?? null), k: PICKS_K, ...(rt !== 'any' ? { maxRuntimeMin: Number(rt) } : {}) };
     const ok = await request(body, { slowModel: q.kind === 'text' && !modelReady.current });
     if (ok && q.kind === 'text') modelReady.current = true;
   };
@@ -83,6 +93,14 @@ export function Tonight() {
     setCompany(v);
     if (query) void run(query, runtime, v);
   };
+  /** "Did you mean": the request again, with the title in place of the phrase the catalog lacks. */
+  const askTitle = (d: DidYouMean) => {
+    if (query?.kind !== 'text') return;
+    const next = withTitle(query.text, d.phrase, d.title);
+    setText(next);
+    ask({ kind: 'text', text: next });
+  };
+  const presetShown = preset?.fromAnswer === true && company === preset.company;
 
   return (
     <>
@@ -126,9 +144,15 @@ export function Tonight() {
       <div className="tonight">
         <div className="controls panel">
           <MoodPicker value={query?.kind === 'mood' ? query.moodId : null} onPick={(moodId) => ask({ kind: 'mood', moodId })} />
-          <FreeTextInput onSubmit={(text) => ask({ kind: 'text', text })} />
+          <FreeTextInput text={text} onChange={setText} onSubmit={(typed) => ask({ kind: 'text', text: typed })} />
           <RadioGroup legend={t.runtime.legend} value={runtime} onChange={changeRuntime} options={RUNTIMES.map((r) => ({ value: r, label: r === 'any' ? t.runtime.any : t.runtime.upTo(Number(r)) }))} />
-          <RadioGroup legend={t.company.legend} value={company} onChange={changeCompany} options={COMPANIES.map((c) => ({ value: c, label: t.company[c] }))} />
+          <RadioGroup
+            legend={t.company.legend}
+            value={company}
+            onChange={changeCompany}
+            options={COMPANIES.map((c) => ({ value: c, label: t.company[c] }))}
+            note={presetShown && <span data-testid="company-preset">{t.company.preset}</span>}
+          />
         </div>
 
         <section className="results" aria-labelledby="results-title" aria-busy={view.status === 'loading'}>
@@ -138,7 +162,7 @@ export function Tonight() {
             </h2>
             {view.status === 'done' && <UnderstoodChips understood={view.data.understood} />}
           </div>
-          <PickList view={view} idle={t.tonight.idle} onRefresh={refreshAll} onRated={setLive} />
+          <PickList view={view} idle={t.tonight.idle} onRefresh={refreshAll} onRated={setLive} onDidYouMean={askTitle} />
         </section>
       </div>
     </>

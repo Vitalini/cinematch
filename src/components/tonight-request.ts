@@ -1,0 +1,42 @@
+import { presetCompany } from '../engine/about.ts';
+import type { Company } from '../engine/types.ts';
+import type { AboutYou } from '../server/about-answers.ts';
+import { api } from './api-client.ts';
+import { rememberSummary, type Summary } from './visitor.ts';
+
+/** The Watching chip the About you company answer sets, and whether one single answer set it (Tonight then says so). */
+export interface Preset {
+  company: Company;
+  fromAnswer: boolean;
+}
+
+export function presetOf(about: Pick<AboutYou, 'watchWith'> | null): Preset {
+  const watchWith = about?.watchWith ?? [];
+  return { company: presetCompany(watchWith), fromAnswer: watchWith.length === 1 };
+}
+
+/**
+ * The profile as Tonight needs it: the two counts of the summary, kept for the next first paint,
+ * and the preset chip. The answers and the year of birth stay in this call; nothing else is kept.
+ */
+export async function tonightProfile(): Promise<{ summary: Summary; preset: Preset }> {
+  const p = await api<Summary & { about: Pick<AboutYou, 'watchWith'> | null }>('/api/v1/profile');
+  const summary = { marked: p.marked, tasteFilms: p.tasteFilms };
+  rememberSummary(summary);
+  return { summary, preset: presetOf(p.about) };
+}
+
+/**
+ * The company of a request, sent only when the chip differs from the preset: a named company sets
+ * the answers' leans aside. A chip not chosen yet (null) sends nothing, and the server applies the
+ * same preset; a chosen chip before the preset is known is sent.
+ */
+export const companyField = (chip: Company | null, preset: Company | null): { company?: Company } => (chip == null || chip === preset ? {} : { company: chip });
+
+const escapeRegExp = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+/** The request with the phrase the catalog lacks replaced by the title it is spelled close to: "like Arival" → "like Arrival". */
+export function withTitle(text: string, phrase: string, title: string): string {
+  const words = phrase.trim().split(/\s+/).map(escapeRegExp);
+  return text.replace(new RegExp(words.join('\\s+'), 'i'), () => title);
+}

@@ -1,8 +1,11 @@
 import type { Ceiling, Company, EraId, Intensity, MoodId, SeedModifier, WatchWith } from '../engine/types.ts';
+import type { AppliedWord, DropReason } from '../server/parse-text.ts';
 import type { ThemeId } from '../server/themes.ts';
 
 /** A count of films and series together: "1 title", "12 titles". */
 const titles = (n: number) => `${n.toLocaleString('en')} ${n === 1 ? 'title' : 'titles'}`;
+/** A film title with its year when the catalog has one: "Arrival (2016)". */
+const withYear = (title: string, year: number | null) => (year == null ? title : `${title} (${year})`);
 
 /** Every string the UI shows. Templates take their values as arguments. */
 export const en = {
@@ -47,6 +50,7 @@ export const en = {
     directedBy: (name: string) => `Directed by ${name}`,
     with: (name: string) => `With ${name}`,
     titleMatch: 'Title match',
+    closest: (q: string) => `No film called “${q}”. Closest titles:`,
   },
   series: {
     kind: 'Series',
@@ -148,7 +152,8 @@ export const en = {
     solo: 'Solo',
     couple: 'As a couple',
     kids: 'With kids',
-  } satisfies Record<Company | 'legend', string>,
+    preset: 'Set from your About you answers',
+  } satisfies Record<Company | 'legend' | 'preset', string>,
   runtime: {
     legend: 'Runtime',
     any: 'Any length',
@@ -190,7 +195,11 @@ export const en = {
     loading: 'Picking five films…',
     loadingModel: 'Reading your request. The first one after a restart loads the language model and can take a few seconds.',
     empty: 'No film fits all of that. Try a longer runtime, another company or fewer words.',
-    unclear: 'Could not understand that request. Try a mood, a genre, a topic such as “a heist on a train”, or “like Arrival”.',
+    unclear: (text: string) => `I could not read “${text}”. Pick a mood or try a genre, a director or a film title.`,
+    unclearSearch: 'Search the catalog',
+    series: (title: string) => `“${title}” is a series. Picks cover films only.`,
+    seriesSearch: (title: string) => `Find ${title} in search`,
+    didYouMean: (title: string, year: number | null) => `Did you mean ${withYear(title, year)}?`,
     errorTitle: 'Something went wrong',
     retry: 'Try again',
     fewer: (n: number) => `Only ${n} ${n === 1 ? 'film fits' : 'films fit'} every limit you set.`,
@@ -290,13 +299,26 @@ export const en = {
     mood: (label: string) => `Mood: ${label}`,
     runtime: (min: number) => `Up to ${min} min`,
     genres: (labels: string) => `Genre: ${labels}`,
-    like: (title: string) => `Like ${title}`,
+    like: (title: string, year: number | null) => `Like ${withYear(title, year)}`,
+    director: (name: string) => `Director: ${name}`,
+    actor: (name: string) => `Actor: ${name}`,
+    era: (from: number) => `The ${from}s`,
+    applied: { slow: 'Slow pace', fast: 'Fast pace', not_dark: 'Not dark or depressing', not_scary: 'Not scary' } satisfies Record<AppliedWord, string>,
+    semantic: 'Other words matched by meaning',
     documentaries: 'Documentaries included',
     lesserKnown: 'Lesser-known films',
     axes: (words: string) => `Feel: ${words}`,
     suitability: { family: 'Family-safe', teen: 'Teen-safe' },
     without: (labels: string) => `Without ${labels}`,
     ceiling: { gentle: 'Gentle only', some_tension: 'Some tension at most' } satisfies Record<Ceiling, string>,
+    /** A phrase that was read and left out, with the reason; `other` is the earlier word a conflicting one loses to. */
+    dropped: {
+      needs_film: (p: string) => `“${p}” needs a film to compare with, such as “like Arrival but ${p}”`,
+      conflict: (p: string, other: string) => `“${p}” conflicts with “${other}” and was left out`,
+      not_supported: (p: string) => `“${p}” cannot be applied yet`,
+      series: (p: string) => `Series are not recommended, so “${p}” was left out`,
+      no_title: (p: string) => `No film called “${p}” in the catalog`,
+    } satisfies Record<DropReason, (phrase: string, other: string) => string>,
   },
   modifiers: { lighter: 'lighter', darker: 'darker', shorter: 'shorter', faster: 'faster', newer: 'newer' } satisfies Record<SeedModifier, string>,
   axes: {

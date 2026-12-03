@@ -1,9 +1,11 @@
 'use client';
 
 import { Bookmark, BookmarkCheck, CircleAlert, Clapperboard, EyeOff, SearchX, ThumbsDown } from 'lucide-react';
+import Link from 'next/link';
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { t } from '../i18n/index.ts';
 import type { FilmView } from '../server/films.ts';
+import type { Understood } from '../server/recommend-service.ts';
 import { LIST_OF, removeFromList, sendReaction, type CardReaction } from './feedback-client.ts';
 import { FilmCard, FilmCardSkeleton } from './FilmCard.tsx';
 import { RatingChoice } from './RatingChoice.tsx';
@@ -13,6 +15,10 @@ import { useRatings } from './useRatings.ts';
 import type { Summary } from './visitor.ts';
 
 export const PICKS_K = 5;
+
+export type DidYouMean = NonNullable<Understood['didYouMean']>;
+
+const searchHref = (q: string) => `/search?q=${encodeURIComponent(q)}`;
 
 export type PickReaction = Exclude<CardReaction, 'seen' | 'love' | 'dislike'>;
 
@@ -33,9 +39,22 @@ export function savedText(kind: PickReaction, title: string, onPicks = true): st
  * engine may pick, so they rebuild the list through `onRefresh`. A rating saves at once and the
  * card stays, so the rating can be changed or cleared; the next request leaves the film out.
  * `onRated` gets the profile summary after each rating. A hidden card leaves at once, and every
- * reaction can be undone from the status line.
+ * reaction can be undone from the status line. A request answered with no picks says why: a series,
+ * a title spelled close to a film (`onDidYouMean` asks again with it), text that could not be read.
  */
-export function PickList({ view, idle, onRefresh, onRated }: { view: PicksView; idle: string; onRefresh(): Promise<boolean>; onRated?(s: Summary): void }) {
+export function PickList({
+  view,
+  idle,
+  onRefresh,
+  onRated,
+  onDidYouMean,
+}: {
+  view: PicksView;
+  idle: string;
+  onRefresh(): Promise<boolean>;
+  onRated?(s: Summary): void;
+  onDidYouMean?(d: DidYouMean): void;
+}) {
   const [listed, setListed] = useState<ReadonlySet<string>>(new Set());
   const [gone, setGone] = useState<ReadonlySet<string>>(new Set());
   const [busy, setBusy] = useState<string | null>(null);
@@ -98,7 +117,7 @@ export function PickList({ view, idle, onRefresh, onRated }: { view: PicksView; 
   return (
     <>
       <div aria-live="polite">
-        <Picks view={view} idle={idle} onRetry={() => void onRefresh()}>
+        <Picks view={view} idle={idle} onRetry={() => void onRefresh()} onDidYouMean={onDidYouMean}>
           {(film) => {
             if (gone.has(film.id)) return null;
             const isBusy = busy === film.id;
@@ -128,7 +147,19 @@ export function PickList({ view, idle, onRefresh, onRated }: { view: PicksView; 
 }
 
 /** The states of a pick list, with `actions` rendered under each card. Hidden cards render nothing. */
-function Picks({ view, idle, onRetry, children: actions }: { view: PicksView; idle: string; onRetry(): void; children(film: FilmView): ReactNode }) {
+function Picks({
+  view,
+  idle,
+  onRetry,
+  onDidYouMean,
+  children: actions,
+}: {
+  view: PicksView;
+  idle: string;
+  onRetry(): void;
+  onDidYouMean?(d: DidYouMean): void;
+  children(film: FilmView): ReactNode;
+}) {
   switch (view.status) {
     case 'idle':
       return (
@@ -163,13 +194,7 @@ function Picks({ view, idle, onRetry, children: actions }: { view: PicksView; id
       );
     case 'done': {
       const { items, understood } = view.data;
-      if (items.length === 0)
-        return (
-          <div className="state" data-testid={understood.unclear ? 'unclear' : 'empty'}>
-            <SearchX className="state-icon" aria-hidden="true" />
-            <p>{understood.unclear ? t.tonight.unclear : t.tonight.empty}</p>
-          </div>
-        );
+      if (items.length === 0) return <NoPicks understood={understood} text={view.request.text} onDidYouMean={onDidYouMean} />;
       return (
         <div className={view.refreshing ? 'results is-refreshing' : 'results'} aria-busy={view.refreshing}>
           {view.refreshing && <p className="note">{t.actions.refreshing}</p>}
@@ -190,4 +215,39 @@ function Picks({ view, idle, onRetry, children: actions }: { view: PicksView; id
       );
     }
   }
+}
+
+/**
+ * Why a request has no picks. A series, a close title and unread text are answered with no picks on
+ * purpose, so default picks never pass for an answer; anything else fits no film.
+ */
+function NoPicks({ understood, text, onDidYouMean }: { understood: Understood; text?: string; onDidYouMean?(d: DidYouMean): void }) {
+  const { series, didYouMean } = understood;
+  const unclear = understood.unclear && text;
+  return (
+    <div className="state">
+      <SearchX className="state-icon" aria-hidden="true" />
+      {series ? (
+        <>
+          <p data-testid="series-notice">{t.tonight.series(series.title)}</p>
+          <Link className="button button-ghost" href={searchHref(series.title)} data-testid="series-search">
+            {t.tonight.seriesSearch(series.title)}
+          </Link>
+        </>
+      ) : didYouMean && onDidYouMean ? (
+        <button type="button" className="button" onClick={() => onDidYouMean(didYouMean)} data-testid="did-you-mean">
+          {t.tonight.didYouMean(didYouMean.title, didYouMean.year)}
+        </button>
+      ) : unclear ? (
+        <>
+          <p data-testid="unclear">{t.tonight.unclear(unclear)}</p>
+          <Link className="button button-ghost" href={searchHref(unclear)} data-testid="unclear-search">
+            {t.tonight.unclearSearch}
+          </Link>
+        </>
+      ) : (
+        <p data-testid="empty">{t.tonight.empty}</p>
+      )}
+    </div>
+  );
 }

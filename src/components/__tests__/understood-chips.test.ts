@@ -19,4 +19,43 @@ describe('understood chips', () => {
     expect(html).not.toContain('understood-without');
     expect(html).not.toContain('understood-ceiling');
   });
+
+  it('names the person, the seed with its year, the decade and the meaning match', () => {
+    const html = render({
+      company: 'solo',
+      person: { id: 'Q1', name: 'Denis Villeneuve', role: 'director' },
+      seed: { filmId: 'Q2', title: 'Arrival', year: 2016, modifiers: [] },
+      era: { from: 1980, to: 1989 },
+      semantic: true,
+    });
+    expect(html).toContain('data-testid="understood-person">Director: Denis Villeneuve<');
+    expect(html).toContain('>Like Arrival (2016)<');
+    expect(html).toContain('data-testid="understood-era">The 1980s<');
+    expect(html).toContain(`data-testid="understood-semantic">${t.understood.semantic}<`);
+    expect(render({ company: 'solo', person: { id: 'Q3', name: 'Tilda Swinton', role: 'actor' } })).toContain('data-testid="understood-person">Actor: Tilda Swinton<');
+    expect(render({ company: 'solo', seed: { filmId: 'Q2', title: 'Arrival', year: null, modifiers: [] } })).toContain('>Like Arrival<');
+  });
+
+  it('shows one item per applied word, with the word as its value', () => {
+    const html = render({ company: 'solo', applied: ['slow', 'not_scary'] });
+    expect(html).toContain('data-testid="understood-applied" data-value="slow">Slow pace<');
+    expect(html).toContain('data-testid="understood-applied" data-value="not_scary">Not scary<');
+    expect(html.match(/understood-applied/g)).toHaveLength(2);
+  });
+
+  it('lists each phrase left out with its reason, outside the chips', () => {
+    const html = render({
+      company: 'solo',
+      dropped: [
+        { phrase: 'newer', reason: 'needs_film' },
+        { phrase: 'dark', reason: 'conflict', with: 'light' },
+        { phrase: 'Le Salaire', reason: 'no_title' },
+      ],
+    });
+    expect(html).toContain('data-testid="understood-dropped" data-reason="needs_film">“newer” needs a film to compare with, such as “like Arrival but newer”<');
+    expect(html).toContain('data-reason="conflict">“dark” conflicts with “light” and was left out<');
+    expect(html).toContain('data-reason="no_title">No film called “Le Salaire” in the catalog<');
+    expect(html.indexOf('understood-dropped')).toBeGreaterThan(html.indexOf('</ul>'));
+    expect(render({ company: 'solo' })).not.toContain('understood-dropped');
+  });
 });

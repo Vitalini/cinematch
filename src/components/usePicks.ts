@@ -10,8 +10,8 @@ export type RecommendRequestBody = Partial<RecommendBody>;
 export type PicksView =
   | { status: 'idle' }
   | { status: 'loading'; slowModel: boolean }
-  /** `refreshing`: the cards stay on screen while a reaction rebuilds them. */
-  | { status: 'done'; data: RecommendResponse; refreshing: boolean }
+  /** `request`: the body `data` answers. `refreshing`: the cards stay on screen while a reaction rebuilds them. */
+  | { status: 'done'; request: RecommendRequestBody; data: RecommendResponse; refreshing: boolean }
   | { status: 'error'; message: string };
 
 /**
@@ -31,7 +31,7 @@ export function usePicks() {
     setView((v) => (opts.refresh && v.status === 'done' ? { ...v, refreshing: true } : { status: 'loading', slowModel: opts.slowModel === true }));
     try {
       const data = await api<RecommendResponse>('/api/v1/recommend', { method: 'POST', body, signal: ctrl.signal });
-      setView({ status: 'done', data, refreshing: false });
+      setView({ status: 'done', request: body, data, refreshing: false });
       return true;
     } catch (err) {
       if (isAbort(err)) return false;
