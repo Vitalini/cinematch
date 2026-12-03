@@ -10,7 +10,7 @@ import { genreLabel } from '../i18n/index.ts';
 import { llmExplain } from '../llm/explain.ts';
 import { llmParseText } from '../llm/parse-query.ts';
 import { filmViews, type FilmView } from './films.ts';
-import { catalogKnowsAWord, contentWords, nothingRead, parseText, titleResolver, UNKNOWN_TEXT_MIN_LEAD, type ParsedText } from './parse-text.ts';
+import { parseText, titleResolver, unreadText, type ParsedText } from './parse-text.ts';
 import type { GenreTheme } from './about-answers.ts';
 import { loadAboutYou, statedOf } from './about-store.ts';
 import { loadProfile, viewerOf } from './profile.ts';
@@ -101,18 +101,9 @@ async function engineRequest(rt: Runtime, body: RecommendBody): Promise<{ reques
   return { request: { ...base, ...parsed, maxRuntimeMin: minDefined(body.maxRuntimeMin, parsed.maxRuntimeMin), k: body.k }, parsed, llmUsed: viaLlm != null };
 }
 
-/**
- * True when free text alone makes the request and the app cannot read it: the parser found no
- * word it knows, the best film stands less than `UNKNOWN_TEXT_MIN_LEAD` above the catalog
- * median, and no word of the text occurs in any film's text. Random letters land here; a rare
- * but real topic has a known word or a clear match and still gets films.
- */
-async function unclearText(rt: Runtime, body: RecommendBody, parsed: ParsedText['request'] | null): Promise<boolean> {
-  if (!body.text || body.moodId || body.seed || !parsed?.queryVector || !nothingRead(parsed)) return false;
-  const [scale] = await rt.source.similarityScales([{ vector: parsed.queryVector, film: false }]);
-  if (scale && scale.max - scale.p50 >= UNKNOWN_TEXT_MIN_LEAD) return false;
-  return !(await catalogKnowsAWord(rt.db, contentWords(body.text)));
-}
+/** True when free text alone makes the request and the app cannot read it (`unreadText`). */
+const unclearText = async (rt: Runtime, body: RecommendBody, parsed: ParsedText['request'] | null) =>
+  body.text != null && !body.moodId && !body.seed && parsed != null && (await unreadText(rt, body.text, parsed));
 
 /**
  * Facts that come from what the viewer told about themselves. Their lines show on the cards but

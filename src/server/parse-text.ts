@@ -2,7 +2,7 @@ import { sql } from 'drizzle-orm';
 import { QUERY_PREFIX, type Embedder } from '../data/embed/model.ts';
 import type { Db } from '../db/client.ts';
 import { MOOD_GENRES, MOODS } from '../engine/moods.ts';
-import type { Axes, Company, MoodId, RecommendRequest, SeedModifier } from '../engine/types.ts';
+import type { Axes, CandidateSource, Company, MoodId, RecommendRequest, SeedModifier } from '../engine/types.ts';
 import { dot, meanUnit } from '../engine/vector.ts';
 import { GENRE_THEME_IDS, type GenreTheme } from './theme-ids.ts';
 
@@ -205,6 +205,19 @@ export async function catalogKnowsAWord(db: Db, words: readonly string[]): Promi
   if (safe.length === 0) return false;
   const res = await db.execute<{ known: boolean }>(sql`select exists(select 1 from film_text where text_en ~* ${`\\m(${safe.join('|')})\\M`}) as known`);
   return res.rows[0]?.known === true;
+}
+
+/**
+ * True when the app cannot read a typed text: the parser found no word it knows, the best film
+ * stands less than `UNKNOWN_TEXT_MIN_LEAD` above the catalog median, and no word of the text
+ * occurs in any film's text. Random letters land here; a rare but real topic has a known word or a
+ * clear match and still gets films.
+ */
+export async function unreadText(deps: { source: CandidateSource; db: Db }, text: string, parsed: ParsedText['request']): Promise<boolean> {
+  if (!parsed.queryVector || !nothingRead(parsed)) return false;
+  const [scale] = await deps.source.similarityScales([{ vector: parsed.queryVector, film: false }]);
+  if (scale && scale.max - scale.p50 >= UNKNOWN_TEXT_MIN_LEAD) return false;
+  return !(await catalogKnowsAWord(deps.db, contentWords(text)));
 }
 
 const moodVectorCache = new WeakMap<Embedder, Promise<Array<{ id: MoodId; v: Float32Array }>>>();

@@ -64,6 +64,7 @@
     "eval:gate": "tsx src/eval/gate.ts",
     "eval:age": "tsx src/eval/age.ts",
     "eval:about": "tsx src/eval/about.ts",
+    "eval:text": "tsx src/eval/text.ts",
     "tmdb:enrich": "tsx src/data/tmdb/enrich.ts",
     "tmdb:purge": "tsx src/data/tmdb/purge.ts",
     "llm:try": "tsx src/llm/try.ts",
