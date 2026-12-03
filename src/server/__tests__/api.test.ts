@@ -139,6 +139,7 @@ describe('API v1', () => {
     expect((await handleRecommend(rt, post('/recommend', { moodId: 'tense', exclude: tooMany }))).status).toBe(400);
     expect((await handleRecommend(rt, post('/recommend', { moodId: 'tense', exclude: tooMany.slice(0, 100) }))).status).toBe(200);
     expect((await handleRecommend(rt, post('/recommend', { moodId: 'tense', exclude: ['tt0111161'] }))).status).toBe(400);
+    expect((await handleRecommend(rt, post('/recommend', { moodId: 'tense', exclude: [`Q${'9'.repeat(40)}`] }))).status).toBe(400);
   });
 
   it('answers a person, a seed, a series, a close spelling and unread text honestly', async () => {

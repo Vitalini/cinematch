@@ -19,7 +19,8 @@ import { latestReactions } from './reactions.ts';
 import { renderReasons } from './reason-templates.ts';
 import type { Runtime } from './runtime.ts';
 
-const qid = z.string().regex(/^Q\d+$/, 'expected a Wikidata QID');
+/** A Wikidata QID; the length cap keeps a long digit string out of the regex and the query. */
+const qid = z.string().max(16).regex(/^Q\d+$/, 'expected a Wikidata QID');
 export const MODIFIERS = ['lighter', 'darker', 'shorter', 'faster', 'newer'] as const satisfies readonly SeedModifier[];
 export const COMPANIES = ['solo', 'couple', 'kids'] as const satisfies readonly Company[];
 
