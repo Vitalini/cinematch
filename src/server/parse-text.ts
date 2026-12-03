@@ -100,7 +100,8 @@ export function namedGenres(text: string): GenreTheme[] {
 }
 
 const MODIFIER_RE = /\b(lighter|darker|shorter|faster|newer)\b/gi;
-const SEED_RE = /\b(?:like|similar to)\s+([^,.;!?]+)/i;
+/** "like <title>" or "similar to <title>"; "like" as a verb ("I'd like", "I feel like") starts no seed. */
+const SEED_RE = /(?<!(?:\b(?:i|we|you|would|feel|feels|feeling)|['’]d)\s+)\b(?:like|similar to)\s+([^,.;!?]+)/i;
 /** Words that may start a new clause after a title. */
 const CLAUSE_RE = /\s+(?:but|and|with|under|less|for|in|that|which|only|please)\b.*$/i;
 /**
@@ -134,6 +135,12 @@ interface SeedPhrase {
 }
 
 /**
+ * A phrase after "like" that may be a title: a capital letter, or a word no rule reads. "like a
+ * western" or "like a cozy film" asks for a genre or a mood, not a film called "Western".
+ */
+const mayBeTitle = (phrase: string) => /\p{Lu}/u.test(phrase) || otherWords(phrase).length > 0;
+
+/**
  * Finds "like <title>" or "similar to <title>". Modifiers anywhere in the text belong to the
  * seed and are taken out before the title is read, so "Arrival but lighter" cannot swallow
  * "lighter" into the title.
@@ -146,8 +153,10 @@ function parseSeed(text: string): SeedPhrase | null {
   if (!seed) return null;
   const full = trimTitle(seed[1]!.trim());
   const clipped = trimTitle(full.replace(CLAUSE_RE, '').trim());
+  const titles = [full, clipped].filter((t, i, all) => t && all.indexOf(t) === i && mayBeTitle(t));
+  if (titles.length === 0) return null;
   return {
-    titles: [full, clipped].filter((t, i, all) => t && all.indexOf(t) === i),
+    titles,
     modifiers,
     rest(title) {
       const tail = seed[1]!.trim().slice(title.length);
@@ -162,8 +171,11 @@ const FILLER = new Set(['a', 'an', 'the', 'film', 'movie', 'something', 'me', 'i
 const cut = (text: string, match: RegExpMatchArray) => (text.slice(0, match.index) + ' ' + text.slice(match.index! + match[0].length)).replace(/\s+/g, ' ').trim();
 
 const DECADE_WORDS: Record<string, number> = { thirties: 1930, forties: 1940, fifties: 1950, sixties: 1960, seventies: 1970, eighties: 1980, nineties: 1990 };
-/** A decade: "1970s" (1920s to 2020s), "'70s" ('20s to '90s), "70s" (30s to 90s, 00s, 10s) or "seventies". */
-const ERA_RE = /(?<![\w'’])(?:(19[2-9]0|20[0-2]0)s|['’]([2-9]0)s|['’]?(00|10|[3-9]0)s|(thirties|forties|fifties|sixties|seventies|eighties|nineties))\b/i;
+/**
+ * A decade: "1970s" (1920s to 2020s), "'70s" ('20s to '90s), "70s" (30s to 90s, 00s, 10s) or
+ * "seventies". After "her", "his", "my" and the like it is an age ("a woman in her 30s"), not a decade.
+ */
+const ERA_RE = /(?<!\b(?:her|his|my|their|your|our)\s+)(?<![\w'’])(?:(19[2-9]0|20[0-2]0)s|['’]([2-9]0)s|['’]?(00|10|[3-9]0)s|(thirties|forties|fifties|sixties|seventies|eighties|nineties))\b/i;
 
 /** The years of the decade a text names, or null. Two-digit decades are the 1900s, except 00s and 10s. */
 export function readEra(text: string): { from: number; to: number } | null {
@@ -185,6 +197,16 @@ function firstHit(phrases: readonly string[], look: (phrase: string) => TitleHit
   return null;
 }
 
+const escapeRegExp = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+/** Where the catalog title of the text's seed phrase stands in the text, or null. */
+function titleSpan(text: string, names: TextNames): [number, number] | null {
+  const seed = parseSeed(text);
+  const found = seed && firstHit(seed.titles, (t) => names.title(t));
+  const m = found && text.match(new RegExp(words(found.phrase).map(escapeRegExp).join('\\s+'), 'i'));
+  return m ? [m.index!, m.index! + m[0].length] : null;
+}
+
 /** A seed phrase that reads as a title the catalog lacks: a capitalised word, and no genre, feel or mood word. */
 const looksLikeTitle = (phrase: string) => /\p{Lu}/u.test(phrase) && namedGenres(phrase).length === 0 && !wordAxes(phrase) && !MOOD_CUE_RE.test(phrase);
 const SHORTER_RE = /\bshorter\b/i;
@@ -201,21 +223,26 @@ export function parseRules(text: string, names: TextNames): ParsedText {
   const answer: Pick<ParsedText, 'series' | 'didYouMean'> = {};
   const dropped: DroppedPhrase[] = [];
 
-  const rt = rest.match(RUNTIME_RE);
+  // A rule word inside a catalog title ("like The Big Short", "like Home Alone", "like The Family Man") is part of the title.
+  let title = titleSpan(rest, names);
+  const outside = (re: RegExp) => [...rest.matchAll(new RegExp(re.source, 'gi'))].find((m) => !title || m.index + m[0].length <= title[0] || m.index >= title[1]);
+
+  const rt = outside(RUNTIME_RE);
   if (rt) {
     const n = Number(rt[1]) || WORD_NUMBERS[rt[1]!.toLowerCase()]!;
     out.maxRuntimeMin = Math.round(/^h/i.test(rt[2]!) ? n * 60 : n);
     rest = cut(rest, rt);
   } else {
-    const short = rest.match(SHORT_RE);
+    const short = outside(SHORT_RE);
     if (short) {
       out.maxRuntimeMin = SHORT_MIN;
       rest = cut(rest, short);
     }
   }
+  if (out.maxRuntimeMin != null && title) title = titleSpan(rest, names);
 
   for (const [company, re] of COMPANY_RULES) {
-    const m = rest.match(re);
+    const m = outside(re);
     if (m) {
       out.company = company;
       rest = cut(rest, m);
@@ -465,6 +492,12 @@ export async function parseText(text: string, deps: ParseDeps): Promise<ParsedTe
   const out = parseRules(negations.text, deps.names);
   readTopic(negations.text, out.request);
   if (!out.series && !out.didYouMean) readPerson(out, deps.names);
+  // A genre word inside the seed's title or the person's name ("like Space Jam") names no genre: it lifts no never genre.
+  if (out.request.seed || out.person) {
+    const named = namedGenres(out.rest);
+    if (named.length) out.request.namedGenres = named;
+    else delete out.request.namedGenres;
+  }
   const applied = [...negations.applied];
   const dropped = [...negations.dropped, ...(out.dropped ?? [])];
   if (applied.includes('not_scary')) out.request.withoutGenres = ['horror'];

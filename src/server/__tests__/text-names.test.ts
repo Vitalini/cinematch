@@ -90,6 +90,13 @@ describe('the person rule', () => {
     expect(names.person('Wai', ['wai'])).toBeNull();
   });
 
+  it('reads a lower-case surname only alone or after "by"', () => {
+    expect(names.person('villeneuve', ['villeneuve'])?.id).toBe('Q1');
+    expect(names.person('films by villeneuve', ['villeneuve'])?.id).toBe('Q1');
+    expect(names.person('a film about a villeneuve', ['villeneuve'])).toBeNull();
+    expect(names.person('something villeneuve', ['villeneuve'])).toBeNull();
+  });
+
   it('falls back to an actor in eight films when no director has the surname', () => {
     expect(names.person('Actor', ['actor'])).toMatchObject({ id: 'Q4', role: 'actor' });
     expect(names.person('Cast', ['cast'])).toBeNull();

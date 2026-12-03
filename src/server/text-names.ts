@@ -4,8 +4,8 @@ import { bareOf, buildIndex, byFame, jaccard, loadIndex, normalizeTitle, trigram
 /**
  * The titles and people a typed request can name, read from the search index. A seed phrase
  * becomes a film only on an exact or word-start match; a close spelling only offers "Did you
- * mean". A person is read by full name, or by surname when one word is left and one person
- * clearly owns it.
+ * mean". A person is read by full name, or by surname when one word is left, it is written as a
+ * name, and one person clearly owns it.
  */
 
 /** A title the seed phrase names. */
@@ -31,7 +31,7 @@ export interface TextNames {
   title(phrase: string): TitleHit | null;
   /** The film whose title is closest in spelling, at a trigram similarity of at least `CLOSE_TITLE_MIN_SIMILARITY`. */
   closeTitle(phrase: string): TitleHit | null;
-  /** The person a 2-4-word span of `text` names in full, else the owner of the one `leftover` word as a surname. */
+  /** The person a 2-4-word span of `text` names in full, else the owner of the one `leftover` word as a surname (capitalised, alone or after "by"). */
   person(text: string, leftover: readonly string[]): PersonHit | null;
 }
 
@@ -114,7 +114,7 @@ export function textNames(index: SearchIndex): TextNames {
       return best && titleHit(best.e);
     },
     person(text, leftover) {
-      const tokens = [...text.matchAll(TOKEN_RE)].map((m) => ({ key: normalizeTitle(m[0]), start: m.index, end: m.index + m[0].length }));
+      const tokens = [...text.matchAll(TOKEN_RE)].map((m) => ({ raw: m[0], key: normalizeTitle(m[0]), start: m.index, end: m.index + m[0].length }));
       for (const n of NAME_SPANS) {
         for (let i = 0; i + n <= tokens.length; i++) {
           const span = tokens.slice(i, i + n);
@@ -127,9 +127,12 @@ export function textNames(index: SearchIndex): TextNames {
       const owners = bySurname.get(surname) ?? [];
       const directors = owners.filter((p) => p.directed.length >= SURNAME_DIRECTOR_MIN_FILMS).map((p) => ({ p, fame: fame(p.directed) }));
       const pool = (directors.length ? directors : owners.filter((p) => p.cast.length >= SURNAME_ACTOR_MIN_FILMS).map((p) => ({ p, fame: fame(p.cast) }))).sort((a, b) => b.fame - a.fame);
-      const token = tokens.find((t) => t.key === surname);
-      if (!pool[0] || !token || (pool[1] && pool[0].fame < SURNAME_MIN_LEAD * pool[1].fame)) return null;
-      return hit(pool[0].p, token.start, token.end);
+      const at = tokens.findIndex((t) => t.key === surname);
+      const token = tokens[at];
+      // A lower-case word is a surname only alone or after "by": "a film about a king" and "something wise" name no director.
+      const named = token != null && (/^\p{Lu}/u.test(token.raw) || tokens.length === 1 || tokens[at - 1]?.key === 'by');
+      if (!pool[0] || !named || (pool[1] && pool[0].fame < SURNAME_MIN_LEAD * pool[1].fame)) return null;
+      return hit(pool[0].p, token!.start, token!.end);
     },
   };
   cache.set(index, names);

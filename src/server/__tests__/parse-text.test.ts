@@ -3,7 +3,8 @@ import { EMBEDDING_DIM, QUERY_PREFIX, type Embedder } from '../../data/embed/mod
 import { MOODS } from '../../engine/moods.ts';
 import type { MoodId } from '../../engine/types.ts';
 import { otherWords, parseText, readEra, readFeel, readNegations, TEXT_AXIS_BOUND } from '../parse-text.ts';
-import { NO_NAMES } from '../text-names.ts';
+import { buildIndex, type TitleRow } from '../search.ts';
+import { NO_NAMES, textNames } from '../text-names.ts';
 
 /**
  * Embeds each mood prompt to its own unit vector and every other text to the vector of `asked`,
@@ -112,7 +113,7 @@ describe('the word list', () => {
       ['the 1920s', 1920],
     ];
     for (const [text, from] of cases) expect((await parse(text)).request.years, text).toEqual({ from, to: from + 9 });
-    for (const text of ['in my 20s', '1980', 'the 1980s1', 'twenties', 'top 10']) expect(readEra(text), text).toBeNull();
+    for (const text of ['in my 20s', '1980', 'the 1980s1', 'twenties', 'top 10', 'a woman in her 30s', 'in his forties', 'their 60s']) expect(readEra(text), text).toBeNull();
   });
 
   it('reads "noir" as a topic, not a dark tone, and "sci fi" as science fiction', async () => {
@@ -157,5 +158,33 @@ describe('the words ranked by meaning', () => {
       expect((await parse(text)).semantic, text).toBeUndefined();
     }
     expect(otherWords('films by Andrei Tarkovsky')).toEqual(['andrei', 'tarkovsky']);
+  });
+});
+
+describe('the seed phrase', () => {
+  const titled = (title: string, id: string): TitleRow => ({ id, kind: 'film', title, sitelinks: 10, embedded: true, hidden: false });
+  const names = textNames(
+    buildIndex([titled('Home Alone', 'Q10'), titled('Home', 'Q11'), titled('The Big Short', 'Q12'), titled('The Big Sleep', 'Q13'), titled('Space Jam', 'Q14'), titled('Romance', 'Q15'), titled('Western', 'Q16')], []),
+  );
+  const parseTitled = (text: string) => parseText(text, { embedder: moodEmbedder('cozy'), names });
+
+  it('keeps a rule word inside a catalog title: no company, no runtime, the right film', async () => {
+    expect((await parseTitled('like Home Alone')).request).toMatchObject({ seed: { filmId: 'Q10' } });
+    expect((await parseTitled('like Home Alone')).request.company).toBeUndefined();
+    expect((await parseTitled('like The Big Short')).request).toMatchObject({ seed: { filmId: 'Q12' } });
+    expect((await parseTitled('like The Big Short')).request.maxRuntimeMin).toBeUndefined();
+    expect((await parseTitled('like Home Alone with the kids')).request).toMatchObject({ company: 'kids', seed: { filmId: 'Q10' } });
+  });
+
+  it('starts no seed on "like" as a verb or on a phrase of genre and mood words only', async () => {
+    for (const text of ["I'd like a romance", 'I would like a western', 'I feel like Romance', 'something like a western', 'like a cozy film']) {
+      expect((await parseTitled(text)).request.seed, text).toBeUndefined();
+    }
+    expect((await parseTitled('something like a western')).request.genres).toEqual(['western']);
+  });
+
+  it('names no genre with a word of the seed title: it lifts no never genre', async () => {
+    expect((await parseTitled('like Space Jam')).request.namedGenres).toBeUndefined();
+    expect((await parseTitled('a space comedy like Space Jam')).request.namedGenres).toEqual(['comedy', 'science_fiction']);
   });
 });
