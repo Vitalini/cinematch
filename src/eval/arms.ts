@@ -4,15 +4,17 @@
  * the main-set baselines and the With-kids top 10 of the 12 bare moods, on one catalogue and one
  * commit.
  *
- *   npx tsx src/eval/arms.ts --freeze A --dir data/plan-b/arm-a     # writes eval/arms/A.json
+ *   npx tsx src/eval/arms.ts --freeze A --dir data/plan-b/arm-a     # writes eval/arms/A.json and A.top20.json
+ *   npx tsx src/eval/arms.ts --guard B --dir data/plan-b/cat-b      # freezes again and compares both files
  *   npx tsx src/eval/arms.ts --pool --dir <catalogue> --out data/plan-b/judge
  *   npx tsx src/eval/arms.ts --kids-ages --dir <catalogue> --out data/plan-b/judge
  *   npx tsx src/eval/arms.ts --ingest data/plan-b/judge/part-1.out.jsonl data/plan-b/judge/part-2.out.jsonl
  *   npx tsx src/eval/arms.ts --score [--judge-dir data/plan-b/judge] [--dir <catalogue> --ages <file>]
  *
  * An arm file holds no commit hash and no time, so freezing again on the same catalogue and the
- * same ranking code writes the same bytes. The judge files never name an arm or a control. Labels
- * are appended; no existing row changes.
+ * same ranking code writes the same bytes. The guard compares the picks section byte for byte
+ * (blocking) and the top-20 file with scores. The judge files never name an arm or a control.
+ * Labels are appended; no existing row changes.
  */
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
@@ -37,6 +39,8 @@ export type Arm = (typeof ARMS)[number];
 export const SETS = Object.keys(GOLDEN_SETS) as GoldenSet[];
 const TOP = 5;
 const KIDS_TOP = 10;
+/** The depth of the second guard file, with scores. */
+export const GUARD_TOP = 20;
 
 /** Pre-registered seeds and thresholds (the plan's KTD9). */
 export const SEEDS = { controls: 44, rejudgeControls: 47, poolOrder: 45, bootstrap: 46, kidsOthers: 48 } as const;
@@ -60,21 +64,39 @@ export const CONTROL_DRAW: ReadonlyArray<readonly [GoldenSet, 'fit' | 'miss', nu
 export const KIDS_OTHERS = 60;
 
 const ranking = z.record(z.string(), z.array(z.string().regex(/^Q\d+$/)));
-export const armFileSchema = z
+const picksSchema = z
   .object({
-    arm: z.enum(ARMS),
-    catalogVersion: z.string(),
-    catalogChecksum: z.string(),
     engine: ranking,
     baselines: z.object({ popular: ranking, genre: ranking }).strict(),
     kids: ranking,
   })
   .strict();
+export const armFileSchema = z
+  .object({
+    arm: z.enum(ARMS),
+    catalogVersion: z.string(),
+    catalogChecksum: z.string(),
+    picks: picksSchema,
+  })
+  .strict();
 export type ArmFile = z.infer<typeof armFileSchema>;
+export type ArmPicks = ArmFile['picks'];
+
+/** The top 20 of every golden query and kids mood with scores: the second guard file. */
+export interface ArmTop20 {
+  arm: Arm;
+  catalogVersion: string;
+  catalogChecksum: string;
+  engine: Record<string, Array<[string, number]>>;
+  kids: Record<string, Array<[string, number]>>;
+}
 
 export const armPath = (arm: Arm) => resolve(ARMS_DIR, `${arm}.json`);
+export const top20Path = (arm: Arm) => resolve(ARMS_DIR, `${arm}.top20.json`);
 /** The bytes of an arm file: stable key order, one space indent, a final newline. */
-export const armJson = (file: ArmFile) => JSON.stringify(file, null, 1) + '\n';
+export const armJson = (file: ArmFile | ArmTop20) => JSON.stringify(file, null, 1) + '\n';
+/** The bytes the blocking guard compares: the picks section alone. */
+export const picksJson = (file: ArmFile) => JSON.stringify(file.picks, null, 1);
 
 export function readArms(dir: string = ARMS_DIR): ArmFile[] {
   return ARMS.filter((a) => existsSync(resolve(dir, `${a}.json`))).map((a) => armFileSchema.parse(JSON.parse(readFileSync(resolve(dir, `${a}.json`), 'utf8'))));
@@ -84,24 +106,55 @@ export function readArms(dir: string = ARMS_DIR): ArmFile[] {
 
 const topOf = (m: ReadonlyMap<string, readonly string[]>, k = TOP) => Object.fromEntries([...m].map(([q, ids]) => [q, ids.slice(0, k)]));
 
-/** The arm on one catalogue: every golden query's top 5, the main-set baselines and the With-kids top 10. */
-export async function freezeArm(db: Db, arm: Arm, catalog?: EvalCatalog): Promise<ArmFile> {
+const scored = (items: ReadonlyArray<{ filmId: string; score: number }>): Array<[string, number]> => items.map((i) => [i.filmId, i.score]);
+
+/**
+ * The arm on one catalogue: every golden query's top 5, the main-set baselines and the With-kids
+ * top 10; and the guard file with the top 20 and scores of the same queries and moods.
+ */
+export async function freezeArm(db: Db, arm: Arm, catalog?: EvalCatalog): Promise<{ file: ArmFile; top20: ArmTop20 }> {
   const cat = catalog ?? (await loadEvalCatalog(db));
-  const engine: Record<string, string[]> = {};
-  let baselines: ArmFile['baselines'] = { popular: {}, genre: {} };
+  const picks: ArmPicks = { engine: {}, baselines: { popular: {}, genre: {} }, kids: {} };
+  const top20: ArmTop20 = { arm, catalogVersion: cat.catalogVersion, catalogChecksum: cat.catalogChecksum, engine: {}, kids: {} };
   for (const set of SETS) {
     const run = await openGoldenRun(db, set, cat);
     const rankings = await runSystems(run.prepared, cat);
-    Object.assign(engine, topOf(rankings.engine));
-    if (set === 'main') baselines = { popular: topOf(rankings.popular), genre: topOf(rankings.genre) };
+    Object.assign(picks.engine, topOf(rankings.engine));
+    if (set === 'main') picks.baselines = { popular: topOf(rankings.popular), genre: topOf(rankings.genre) };
+    for (const p of run.prepared) {
+      const result = await recommend({ ...p.input, request: { ...p.input.request, k: GUARD_TOP } }, { source: cat.source });
+      top20.engine[p.query.id] = scored(result.items);
+    }
   }
   const profile = buildProfile([], new Map());
-  const kids: Record<string, string[]> = {};
   for (const moodId of MOOD_IDS) {
-    const result = await recommend({ request: { moodId, company: 'kids', k: KIDS_TOP }, profile, catalogVersion: cat.catalogVersion }, { source: cat.source });
-    kids[moodId] = result.items.map((i) => i.filmId);
+    const request = { moodId, company: 'kids' as const };
+    const result = await recommend({ request: { ...request, k: KIDS_TOP }, profile, catalogVersion: cat.catalogVersion }, { source: cat.source });
+    picks.kids[moodId] = result.items.map((i) => i.filmId);
+    top20.kids[moodId] = scored((await recommend({ request: { ...request, k: GUARD_TOP }, profile, catalogVersion: cat.catalogVersion }, { source: cat.source })).items);
   }
-  return { arm, catalogVersion: cat.catalogVersion, catalogChecksum: cat.catalogChecksum, engine, baselines, kids };
+  return { file: { arm, catalogVersion: cat.catalogVersion, catalogChecksum: cat.catalogChecksum, picks }, top20 };
+}
+
+export interface GuardResult {
+  picks: boolean;
+  /** Queries and moods whose picks differ. */
+  differ: string[];
+  top20: boolean;
+  checksum: boolean;
+}
+
+/** Compares a fresh freeze with the committed files: the picks section byte for byte, then the top-20 file. */
+export function guardArm(committed: ArmFile, committedTop20: string, fresh: { file: ArmFile; top20: ArmTop20 }): GuardResult {
+  const a = committed.picks;
+  const b = fresh.file.picks;
+  const differ = [
+    ...Object.keys({ ...a.engine, ...b.engine }).filter((q) => JSON.stringify(a.engine[q]) !== JSON.stringify(b.engine[q])),
+    ...Object.keys({ ...a.baselines.popular, ...b.baselines.popular }).filter((q) => JSON.stringify(a.baselines.popular[q]) !== JSON.stringify(b.baselines.popular[q])).map((q) => `popular ${q}`),
+    ...Object.keys({ ...a.baselines.genre, ...b.baselines.genre }).filter((q) => JSON.stringify(a.baselines.genre[q]) !== JSON.stringify(b.baselines.genre[q])).map((q) => `genre ${q}`),
+    ...Object.keys({ ...a.kids, ...b.kids }).filter((m) => JSON.stringify(a.kids[m]) !== JSON.stringify(b.kids[m])).map((m) => `kids ${m}`),
+  ];
+  return { picks: picksJson(committed) === picksJson(fresh.file), differ, top20: committedTop20 === armJson(fresh.top20), checksum: committed.catalogChecksum === fresh.file.catalogChecksum };
 }
 
 // ---------- labels ----------
@@ -147,7 +200,7 @@ export function unjudgedPairs(arms: readonly ArmFile[], sets: Record<GoldenSet, 
   const out: PoolPair[] = [];
   for (const set of SETS) {
     for (const q of sets[set].queries) {
-      const picks = arms.flatMap((a) => [...(a.engine[q] ?? []), ...(set === 'main' ? [...(a.baselines.popular[q] ?? []), ...(a.baselines.genre[q] ?? [])] : [])]);
+      const picks = arms.flatMap(({ picks: a }) => [...(a.engine[q] ?? []), ...(set === 'main' ? [...(a.baselines.popular[q] ?? []), ...(a.baselines.genre[q] ?? [])] : [])]);
       for (const f of [...new Set(picks)].sort()) {
         if (sets[set].index.get(q)?.has(f) || seen.has(pairKey(q, f))) continue;
         seen.add(pairKey(q, f));
@@ -291,7 +344,7 @@ async function writeKidsAges(db: Db, out: string): Promise<void> {
   refuseExisting(file);
   const rubric = readFileSync(RUBRIC_FILE, 'utf8');
   const all = await db.execute<{ id: string }>(sql`select id from film`);
-  const ids = kidsAgesIds(Object.values(d.kids).flat(), all.rows.map((r) => r.id));
+  const ids = kidsAgesIds(Object.values(d.picks.kids).flat(), all.rows.map((r) => r.id));
   const films = await cards(db, ids);
   const blocks = ids.map((id) => {
     const c = films.get(id)!;
@@ -299,7 +352,7 @@ async function writeKidsAges(db: Db, out: string): Promise<void> {
   });
   mkdirSync(out, { recursive: true });
   writeFileSync(file, [AGES_HEADER, rubric.trim(), ...blocks].join('\n\n') + '\n');
-  console.log(`kids ages: ${ids.length} films (${new Set(Object.values(d.kids).flat()).size} With-kids picks of arm D) -> ${file}`);
+  console.log(`kids ages: ${ids.length} films (${new Set(Object.values(d.picks.kids).flat()).size} With-kids picks of arm D) -> ${file}`);
 }
 
 /** Second-tagger ages from lines `<id> <family> <min_age>`. */
@@ -398,8 +451,8 @@ export function scoreArm(arm: ArmFile, sets: Record<GoldenSet, Pick<SetLabels, '
   const out = {} as ArmScore['sets'];
   for (const set of SETS) {
     const { queries, index } = sets[set];
-    out[set] = { engine: scoreSystem(arm.engine, queries, index) };
-    if (set === 'main') Object.assign(out[set], { popular: scoreSystem(arm.baselines.popular, queries, index), genre: scoreSystem(arm.baselines.genre, queries, index) });
+    out[set] = { engine: scoreSystem(arm.picks.engine, queries, index) };
+    if (set === 'main') Object.assign(out[set], { popular: scoreSystem(arm.picks.baselines.popular, queries, index), genre: scoreSystem(arm.picks.baselines.genre, queries, index) });
   }
   return { arm: arm.arm, sets: out };
 }
@@ -541,9 +594,9 @@ async function score(opts: { judgeDir?: string; dir?: string; ages?: string }): 
     const armD = arms.find((x) => x.arm === 'D')!;
     const { db, close } = await openDb(`pglite:${opts.dir}`);
     try {
-      const ids = [...new Set(Object.values(armD.kids).flat())];
+      const ids = [...new Set(Object.values(armD.picks.kids).flat())];
       const res = await db.execute<{ id: string; min_age: number | null }>(sql`select id, min_age from film where id = any(${`{${ids.join(',')}}`}::text[])`);
-      kids = kidsViolations(armD.kids, new Map(res.rows.map((r) => [r.id, r.min_age])), parseAges(readFileSync(opts.ages, 'utf8')));
+      kids = kidsViolations(armD.picks.kids, new Map(res.rows.map((r) => [r.id, r.min_age])), parseAges(readFileSync(opts.ages, 'utf8')));
     } finally {
       await close();
     }
@@ -566,25 +619,36 @@ async function main(): Promise<void> {
       append: { type: 'boolean', default: false },
       rejudge: { type: 'boolean', default: false },
       'judge-dir': { type: 'string' },
+      guard: { type: 'string' },
       ages: { type: 'string' },
     },
   });
   if (values.ingest) return ingest(positionals);
   if (values.score) return score({ judgeDir: values['judge-dir'], dir: values.dir, ages: values.ages });
-  if (!values.dir) throw new Error('usage: arms --freeze <A|B|C|D> --dir <catalogue> | --pool --dir <catalogue> --out <folder> | --kids-ages --dir <catalogue> --out <folder> | --ingest <files> | --score');
+  if (!values.dir) throw new Error('usage: arms --freeze <A|B|C|D> --dir <catalogue> | --guard <A|B|C|D> --dir <catalogue> | --pool --dir <catalogue> --out <folder> | --kids-ages --dir <catalogue> --out <folder> | --ingest <files> | --score');
   const { db, close } = await openDb(`pglite:${values.dir}`);
   try {
     if (values.freeze) {
       const arm = z.enum(ARMS).parse(values.freeze);
-      const file = await freezeArm(db, arm);
+      const { file, top20 } = await freezeArm(db, arm);
       mkdirSync(ARMS_DIR, { recursive: true });
       writeFileSync(armPath(arm), armJson(file));
-      console.log(`arm ${arm}: ${Object.keys(file.engine).length} queries, catalogue ${file.catalogVersion} (${file.catalogChecksum}) -> eval/arms/${arm}.json`);
+      writeFileSync(top20Path(arm), armJson(top20));
+      console.log(`arm ${arm}: ${Object.keys(file.picks.engine).length} queries, catalogue ${file.catalogVersion} (${file.catalogChecksum}) -> eval/arms/${arm}.json, ${arm}.top20.json`);
+    } else if (values.guard) {
+      const arm = z.enum(ARMS).parse(values.guard);
+      const committed = readArms().find((a) => a.arm === arm);
+      if (!committed || !existsSync(top20Path(arm))) throw new Error(`eval/arms/${arm}.json or ${arm}.top20.json is missing`);
+      const r = guardArm(committed, readFileSync(top20Path(arm), 'utf8'), await freezeArm(db, arm));
+      console.log(`guard ${arm} picks: ${r.picks ? 'identical' : `DIFFERENT (${r.differ.join(', ')})`}`);
+      console.log(`guard ${arm} top 20 with scores: ${r.top20 ? 'identical' : 'DIFFERENT'}`);
+      console.log(`guard ${arm} catalogue checksum: ${r.checksum ? 'same' : 'different'}`);
+      if (!r.picks || !r.top20) process.exitCode = 1;
     } else if (values.pool) {
       await writePool(db, values.out ?? fromRoot('data', 'plan-b', 'judge'), { append: values.append, rejudge: values.rejudge });
     } else if (values['kids-ages']) {
       await writeKidsAges(db, values.out ?? fromRoot('data', 'plan-b', 'judge'));
-    } else throw new Error('name one of --freeze, --pool, --kids-ages, --ingest, --score');
+    } else throw new Error('name one of --freeze, --guard, --pool, --kids-ages, --ingest, --score');
   } finally {
     await close();
   }

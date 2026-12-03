@@ -3,6 +3,7 @@ import {
   agesText,
   appendJudged,
   armJson,
+  guardArm,
   buildPoolKey,
   controlAgreement,
   drawControls,
@@ -16,6 +17,7 @@ import {
   unjudgedPairs,
   withoutPooled,
   type ArmFile,
+  type ArmTop20,
   type ArmScore,
   type SetLabels,
 } from '../arms.ts';
@@ -49,9 +51,7 @@ const arm = (name: ArmFile['arm'], engine: Record<string, string[]>, popular: Re
   arm: name,
   catalogVersion: 'wd-test',
   catalogChecksum: 'abc',
-  engine,
-  baselines: { popular, genre },
-  kids: { cozy: ['Q1', 'Q2'] },
+  picks: { engine, baselines: { popular, genre }, kids: { cozy: ['Q1', 'Q2'] } },
 });
 
 const armA = arm(
@@ -77,6 +77,17 @@ describe('arm files', () => {
     expect(armJson(armA)).toBe(armJson(structuredClone(armA)));
     expect(armJson(armA).endsWith('}\n')).toBe(true);
     expect(armJson(armA)).not.toMatch(/commit|frozenAt/);
+  });
+
+  it('guards the picks byte for byte, the top 20 apart, and ignores the checksum', () => {
+    const top20: ArmTop20 = { arm: 'A', catalogVersion: 'wd-test', catalogChecksum: 'abc', engine: { q01: [['Q1', 0.9]] }, kids: { cozy: [['Q1', 0.8]] } };
+    const same = guardArm(armA, armJson(top20), { file: { ...structuredClone(armA), catalogChecksum: 'other' }, top20 });
+    expect(same).toEqual({ picks: true, differ: [], top20: true, checksum: false });
+    const moved = structuredClone(armA);
+    moved.picks.engine.q01 = ['Q2', 'Q1', 'Q3', 'Q5', 'Q6'];
+    moved.picks.kids.cozy = ['Q2'];
+    const rescored = { ...top20, engine: { q01: [['Q1', 0.91]] as Array<[string, number]> } };
+    expect(guardArm(armA, armJson(top20), { file: moved, top20: rescored })).toEqual({ picks: false, differ: ['q01', 'kids cozy'], top20: false, checksum: true });
   });
 });
 

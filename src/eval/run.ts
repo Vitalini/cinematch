@@ -46,18 +46,30 @@ export interface EvalCatalog {
   info: Map<string, FilmInfo>;
   source: CandidateSource;
   catalogVersion: string;
-  /** md5 over the raw film, text, embedding and mood rows of the evaluated films. */
+  /** md5 over the named columns (`CHECKSUM_COLUMNS`) of the evaluated films. */
   catalogChecksum: string;
 }
 
 /** Films added by hand in the admin; the evaluation never reads them. */
 const NOT_ADDED = sql.raw(`f.id not in (select title_id from admin_title where kind = 'film')`);
 
+/**
+ * The columns the catalogue checksum reads, by table alias. The list is fixed: a column added to a
+ * table later leaves the checksum unchanged until it is named here.
+ */
+export const CHECKSUM_COLUMNS = {
+  f: ['id', 'title', 'description', 'enwiki_title', 'year', 'release_date', 'runtime_min', 'genre_qids', 'genre_buckets', 'primary_genre', 'director_qids', 'cast_qids', 'series_qid', 'franchise_qid', 'mpa_rating', 'min_age', 'imdb_id', 'tmdb_id', 'sitelinks', 'award_wins', 'award_noms', 'critic_scores', 'quality', 'quality_pct', 'pop_pct', 'wd_revid', 'fetched_at', 'catalog_version'],
+  t: ['text_en', 'lead_excerpt', 'word_count', 'text_quality', 'wp_revid', 'text_hash', 'fetched_at'],
+  e: ['model', 'embedding', 'text_hash'],
+  m: ['tone', 'pace', 'intensity', 'complexity', 'moods', 'mood_fits', 'family_ok', 'family', 'tag_min_age', 'known', 'method', 'method_version', 'text_hash', 'tagged_at'],
+} as const;
+const CHECKSUM_ROW = sql.raw(Object.entries(CHECKSUM_COLUMNS).flatMap(([alias, cols]) => cols.map((c) => `quote_nullable(${alias}.${c}::text)`)).join(" || '/' || "));
+
 /** A checksum of what the evaluation reads, so a score change can be traced to a catalog change. */
 export async function catalogChecksum(db: Db): Promise<string> {
   const res = await db.execute<{ h: string | null }>(sql`
     select md5(string_agg(row_text, '|' order by id)) as h from (
-      select f.id, concat_ws('/', f::text, t::text, e::text, m::text) as row_text
+      select f.id, ${CHECKSUM_ROW} as row_text
       from film f left join film_text t on t.film_id = f.id left join film_embedding e on e.film_id = f.id left join film_mood m on m.film_id = f.id
       where ${NOT_ADDED}
     ) x`);
