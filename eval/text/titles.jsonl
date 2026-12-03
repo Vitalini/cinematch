@@ -1,0 +1,59 @@
+{"phrase":"Arrival","expect":{"film":"Arrival"}}
+{"phrase":"Stalker","expect":{"film":"Stalker"}}
+{"phrase":"Casablanca","expect":{"film":"Casablanca"}}
+{"phrase":"The Godfather","expect":{"film":"The Godfather"}}
+{"phrase":"Heat","expect":{"film":"Heat"}}
+{"phrase":"Alien","expect":{"film":"Alien"}}
+{"phrase":"Her","expect":{"film":"Her"}}
+{"phrase":"Jaws","expect":{"film":"Jaws"}}
+{"phrase":"Vertigo","expect":{"film":"Vertigo"}}
+{"phrase":"Seven Samurai","expect":{"film":"Seven Samurai"}}
+{"phrase":"Blade Runner","expect":{"film":"Blade Runner"}}
+{"phrase":"The Third Man","expect":{"film":"The Third Man"}}
+{"phrase":"Lost in Translation","expect":{"film":"Lost in Translation"}}
+{"phrase":"Paddington 2","expect":{"film":"Paddington 2"}}
+{"phrase":"Knives Out","expect":{"film":"Knives Out"}}
+{"phrase":"Pulp Fiction","expect":{"film":"Pulp Fiction"}}
+{"phrase":"In the Mood for Love","expect":{"film":"In the Mood for Love"}}
+{"phrase":"The Wages of Fear","expect":{"film":"The Wages of Fear"}}
+{"phrase":"Fargo","expect":{"film":"Fargo"}}
+{"phrase":"Godfather","expect":{"film":"The Godfather"}}
+{"phrase":"the matrix","expect":{"film":"The Matrix"}}
+{"phrase":"Amelie","expect":{"film":"Amélie"}}
+{"phrase":"Mad Max Fury Road","expect":{"film":"Mad Max: Fury Road"}}
+{"phrase":"Shawshank Redemption","expect":{"film":"The Shawshank Redemption"}}
+{"phrase":"Eternal Sunshine","expect":{"film":"Eternal Sunshine of the Spotless Mind"}}
+{"phrase":"Arival","expect":{"film":"Arrival"}}
+{"phrase":"Casablanka","expect":{"film":"Casablanca"}}
+{"phrase":"Inceptoin","expect":{"film":"Inception"}}
+{"phrase":"The Wire","expect":{"series":true}}
+{"phrase":"Breaking Bad","expect":{"series":true}}
+{"phrase":"The Sopranos","expect":{"series":true}}
+{"phrase":"Twin Peaks","expect":{"series":true}}
+{"phrase":"True Detective","expect":{"series":true}}
+{"phrase":"Game of Thrones","expect":{"series":true}}
+{"phrase":"Mad Men","expect":{"series":true}}
+{"phrase":"Chernobyl","expect":{"series":true}}
+{"phrase":"Toy Story","expect":{"none":true}}
+{"phrase":"Shrek","expect":{"none":true}}
+{"phrase":"Finding Nemo","expect":{"none":true}}
+{"phrase":"Spirited Away","expect":{"none":true}}
+{"phrase":"Coco","expect":{"none":true}}
+{"phrase":"Moana","expect":{"none":true}}
+{"phrase":"Inside Out","expect":{"none":true}}
+{"phrase":"something funny","expect":{"none":true}}
+{"phrase":"a comedy","expect":{"none":true}}
+{"phrase":"a slow burn","expect":{"none":true}}
+{"phrase":"a fever dream","expect":{"none":true}}
+{"phrase":"Kubrick","expect":{"none":true}}
+{"phrase":"Wes Anderson","expect":{"none":true}}
+{"phrase":"the good old days","expect":{"none":true}}
+{"phrase":"my dad's favourites","expect":{"none":true}}
+{"phrase":"the 70s classics","expect":{"none":true}}
+{"phrase":"a Sunday afternoon","expect":{"none":true}}
+{"phrase":"nothing too long","expect":{"none":true}}
+{"phrase":"a warm hug","expect":{"none":true}}
+{"phrase":"rainy weather","expect":{"none":true}}
+{"phrase":"an old western","expect":{"none":true}}
+{"phrase":"the books","expect":{"none":true}}
+{"phrase":"Tarantino","expect":{"none":true}}
