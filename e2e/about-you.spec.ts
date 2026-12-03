@@ -70,6 +70,34 @@ test('all seven answers save, the sentence appears and no answers enter localSto
     .getByRole('radio', { name: t.rating.loved, exact: true })).toHaveAttribute('aria-checked', 'true');
 });
 
+test('the form has its own page head; the Taste head comes back with the grid and takes the focus', async ({ page }) => {
+  await page.goto('/onboarding');
+  const step = page.getByTestId('about-step');
+  const h1 = page.locator('h1');
+  await expect(step).toHaveAttribute('data-mode', 'first');
+  await expect(h1).toHaveCount(1);
+  await expect(h1).toHaveText(t.aboutYou.title);
+  await expect(step).toHaveAccessibleName(t.aboutYou.title);
+  await expect(step.getByText(t.aboutYou.eyebrow, { exact: true })).toBeVisible();
+  await expect(step.getByText(t.aboutYou.lead, { exact: true })).toBeVisible();
+  await expect(page.getByText(t.onboarding.title, { exact: true })).toHaveCount(0);
+  await expect(page.getByText(t.onboarding.lead, { exact: true })).toHaveCount(0);
+  await page.getByTestId('about-skip').click();
+  await expect(page.getByTestId('onboarding-film').first()).toBeVisible();
+  await expect(h1).toHaveCount(1);
+  await expect(h1).toHaveText(t.onboarding.title);
+  await expect(h1).toBeFocused();
+  await page.getByTestId('about-edit').click();
+  await expect(step).toHaveAttribute('data-mode', 'edit');
+  await expect(h1).toHaveCount(1);
+  await expect(h1).toHaveText(t.aboutYou.editTitle);
+  await expect(h1).toBeFocused();
+  await expect(page.getByText(t.onboarding.title, { exact: true })).toHaveCount(0);
+  await page.getByTestId('about-skip').click();
+  await expect(h1).toHaveText(t.onboarding.title);
+  await expect(h1).toBeFocused();
+});
+
 test('genres are disjoint in both directions and at most five can be loved', async ({ page }) => {
   await page.goto('/onboarding');
   await chip(page, 'about-loved', 'comedy').click();
@@ -213,6 +241,15 @@ for (const colorScheme of ['light', 'dark'] as const) {
           await expect(page.getByTestId('about-skip')).toBeInViewport({ ratio: 1 });
         }
       }
+    });
+    test('the About you head is no taller than the Taste head it replaces', async ({ page }) => {
+      await page.goto('/onboarding');
+      const head = (await page.getByTestId('about-step').locator('.hero').boundingBox())!;
+      await page.getByTestId('about-skip').click();
+      await expect(page.getByTestId('onboarding-film').first()).toBeVisible();
+      const taste = (await page.locator('.hero').boundingBox())!;
+      expect(head.height).toBeLessThanOrEqual(taste.height);
+      expect(head.width).toBeLessThanOrEqual(390);
     });
   });
 }

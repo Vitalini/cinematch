@@ -26,6 +26,7 @@ type Load = { status: 'loading' } | { status: 'error' } | { status: 'ready'; tas
 
 /** Badges reload this long after the last saved rating. */
 const BADGES_DELAY_MS = 400;
+const TASTE_TITLE_ID = 'onboarding-title';
 
 const fetchTaste = (signal?: AbortSignal) => api<Taste>('/api/v1/onboarding', { signal });
 
@@ -59,6 +60,8 @@ export function Onboarding() {
   const [toast, setToast] = useState<ToastMessage | null>(null);
   const closeToast = useCallback(() => setToast(null), []);
   const [leaving, setLeaving] = useState(false);
+  /** The form just closed: the Taste head takes the focus once the grid is back. */
+  const focusHead = useRef(false);
 
   const loadBadges = useCallback(async () => {
     try {
@@ -97,36 +100,48 @@ export function Onboarding() {
     };
   }, [attempt, loadBadges]);
 
+  useEffect(() => {
+    if (!focusHead.current || load.status !== 'ready' || load.view !== 'grid') return;
+    focusHead.current = false;
+    document.getElementById(TASTE_TITLE_ID)?.focus();
+  }, [load]);
+
   const taste = load.status === 'ready' ? load.taste : null;
   const initial = useMemo(() => new Map<string, StoredRating | null>(taste?.ratings.map((r) => [r.filmId, storedLevel(r.level)])), [taste]);
   const rated = ratings.countRated(initial);
 
   if (load.status === 'loading')
     return (
-      <div role="status">
-        <p className="note">{t.onboarding.loading}</p>
-        <ul className="film-tiles" aria-hidden="true">
-          {Array.from({ length: 10 }, (_, i) => (
-            <li key={i} className="film-tile film-tile-skeleton skeleton-block" />
-          ))}
-        </ul>
-      </div>
+      <>
+        <TasteHero />
+        <div role="status">
+          <p className="note">{t.onboarding.loading}</p>
+          <ul className="film-tiles" aria-hidden="true">
+            {Array.from({ length: 10 }, (_, i) => (
+              <li key={i} className="film-tile film-tile-skeleton skeleton-block" />
+            ))}
+          </ul>
+        </div>
+      </>
     );
   if (load.status === 'error')
     return (
-      <div className="state state-error" role="alert">
-        <p>{t.onboarding.error}</p>
-        <button
-          type="button"
-          className="button button-ghost"
-          onClick={() => {
-            setLoad({ status: 'loading' });
-            setAttempt((a) => a + 1);
-          }}
-        >
-          {t.tonight.retry}
-        </button>
-      </div>
+      <>
+        <TasteHero />
+        <div className="state state-error" role="alert">
+          <p>{t.onboarding.error}</p>
+          <button
+            type="button"
+            className="button button-ghost"
+            onClick={() => {
+              setLoad({ status: 'loading' });
+              setAttempt((a) => a + 1);
+            }}
+          >
+            {t.tonight.retry}
+          </button>
+        </div>
+      </>
     );
 
   const { taste: data } = load;
@@ -147,10 +162,11 @@ export function Onboarding() {
       setToast(toastOf({ text: t.onboarding.error, tone: 'error' }));
     }
   };
-  /** Back to the grid from the form, at the top, with `?about=edit` gone from the address. */
+  /** Back to the grid from the form, at the top with the focus on its head, with `?about=edit` gone from the address. */
   const leaveForm = (result: AboutYouResult) => {
     if (window.location.search) window.history.replaceState(null, '', '/onboarding');
     window.scrollTo(0, 0);
+    focusHead.current = true;
     if (result === 'saved') void reload();
     else setLoad({ ...load, view: 'grid' });
   };
@@ -190,61 +206,80 @@ export function Onboarding() {
   };
 
   return (
-    <div className="onboarding">
-      <AboutSummary about={data.about} onEdit={() => setLoad({ ...load, view: 'about-edit' })} />
-      <ThemeChips themes={data.themes} badges={badges} active={pack} onChoose={(id) => void choosePack(id)} />
-      <FilmSearch
-        label={t.onboarding.searchLabel}
-        placeholder={t.onboarding.searchPlaceholder}
-        action={t.onboarding.searchAdd}
-        actionLabel={t.onboarding.searchAddLabel}
-        doneLabel={t.onboarding.searchAdded}
-        isPicked={(id) => films.some((f) => f.id === id)}
-        onPick={add}
-      />
+    <>
+      <TasteHero />
+      <div className="onboarding">
+        <AboutSummary about={data.about} onEdit={() => setLoad({ ...load, view: 'about-edit' })} />
+        <ThemeChips themes={data.themes} badges={badges} active={pack} onChoose={(id) => void choosePack(id)} />
+        <FilmSearch
+          label={t.onboarding.searchLabel}
+          placeholder={t.onboarding.searchPlaceholder}
+          action={t.onboarding.searchAdd}
+          actionLabel={t.onboarding.searchAddLabel}
+          doneLabel={t.onboarding.searchAdded}
+          isPicked={(id) => films.some((f) => f.id === id)}
+          onPick={add}
+        />
 
-      <section aria-labelledby="taste-grid-title">
-        <h2 className="visually-hidden" id="taste-grid-title">
-          {t.onboarding.gridTitle}
-        </h2>
-        <RatingLegend />
-        <ul className={packLoading ? 'film-tiles is-loading' : 'film-tiles'} aria-busy={packLoading}>
-          {films.map((f) => {
-            const before = initial.get(f.id) ?? null;
-            const level = ratings.levelOf(f.id, before);
-            return (
-              <li key={f.id} className="film-tile" data-level={level ?? undefined} data-testid="onboarding-film" data-film-id={f.id}>
-                <div className="film-tile-head">
-                  <FilmCover film={f} variant="thumb" />
-                  <div className="film-tile-text">
-                    <h3 className="film-tile-title">{f.title}</h3>
-                    <p className="film-tile-meta">{[f.year, f.primaryGenre ? genreLabel(f.primaryGenre) : null].filter(Boolean).join(' · ')}</p>
+        <section aria-labelledby="taste-grid-title">
+          <h2 className="visually-hidden" id="taste-grid-title">
+            {t.onboarding.gridTitle}
+          </h2>
+          <RatingLegend />
+          <ul className={packLoading ? 'film-tiles is-loading' : 'film-tiles'} aria-busy={packLoading}>
+            {films.map((f) => {
+              const before = initial.get(f.id) ?? null;
+              const level = ratings.levelOf(f.id, before);
+              return (
+                <li key={f.id} className="film-tile" data-level={level ?? undefined} data-testid="onboarding-film" data-film-id={f.id}>
+                  <div className="film-tile-head">
+                    <FilmCover film={f} variant="thumb" />
+                    <div className="film-tile-text">
+                      <h3 className="film-tile-title">{f.title}</h3>
+                      <p className="film-tile-meta">{[f.year, f.primaryGenre ? genreLabel(f.primaryGenre) : null].filter(Boolean).join(' · ')}</p>
+                    </div>
                   </div>
-                </div>
-                <RatingChoice tile title={f.title} value={level} onChange={(next) => void ratings.rate(f, next, before)} />
-              </li>
-            );
-          })}
-        </ul>
-      </section>
+                  <RatingChoice tile title={f.title} value={level} onChange={(next) => void ratings.rate(f, next, before)} />
+                </li>
+              );
+            })}
+          </ul>
+        </section>
 
-      <Badges badges={badges} celebrate={celebrate} />
+        <Badges badges={badges} celebrate={celebrate} />
 
-      <div className="sticky-actions taste-bar">
-        <div className="progress" role="status">
-          <p className="progress-text" data-testid="progress">
-            {rated < data.minMarks ? t.onboarding.progress(rated, data.minMarks) : t.onboarding.progressDone(rated)}
-          </p>
-          <div className="progress-bar" aria-hidden="true">
-            <span style={{ width: `${Math.min(100, (rated / data.minMarks) * 100)}%` }} />
+        <div className="sticky-actions taste-bar">
+          <div className="progress" role="status">
+            <p className="progress-text" data-testid="progress">
+              {rated < data.minMarks ? t.onboarding.progress(rated, data.minMarks) : t.onboarding.progressDone(rated)}
+            </p>
+            <div className="progress-bar" aria-hidden="true">
+              <span style={{ width: `${Math.min(100, (rated / data.minMarks) * 100)}%` }} />
+            </div>
           </div>
+          <button type="button" className="button" onClick={() => void showPicks()} data-testid="onboarding-continue">
+            {leaving ? t.onboarding.saving : t.onboarding.continue}
+          </button>
         </div>
-        <button type="button" className="button" onClick={() => void showPicks()} data-testid="onboarding-continue">
-          {leaving ? t.onboarding.saving : t.onboarding.continue}
-        </button>
+        <Toast message={toast} onClose={closeToast} />
       </div>
-      <Toast message={toast} onClose={closeToast} />
-    </div>
+    </>
+  );
+}
+
+/**
+ * The Taste head, the page's one `h1` while the grid or its skeleton shows; the About you form
+ * replaces it with its own. Server-rendered with the skeleton, so the first paint has it.
+ */
+function TasteHero() {
+  return (
+    <section className="hero hero-compact" aria-labelledby={TASTE_TITLE_ID}>
+      <p className="eyebrow">{t.nav.taste}</p>
+      <h1 className="page-title" id={TASTE_TITLE_ID} tabIndex={-1}>
+        {t.onboarding.title}
+      </h1>
+      <p className="lead">{t.onboarding.lead}</p>
+    </section>
   );
 }
 

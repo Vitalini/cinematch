@@ -413,7 +413,8 @@ export const en = {
   },
   /** The "About you" form on the first Taste visit and in edit mode, and the starting-point sentence. */
   aboutYou: {
-    title: 'About you',
+    eyebrow: 'About you',
+    title: 'First, a little about you',
     editTitle: 'Edit what you told us',
     lead: 'All optional. The answers stay on this machine.',
     watchWithLegend: 'Who do you usually watch with?',

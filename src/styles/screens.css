@@ -376,16 +376,17 @@ html:has(.about-bar) {
   opacity: 0.8;
 }
 
-/* About you: seven short questions, chips that wrap, and a sticky bar. A wide screen pairs the
-   short questions in two columns; the order in the page stays the order of the questions. */
+/* About you: its own page head, seven short questions, chips that wrap, and a sticky bar. A wide
+   screen pairs the short questions in two columns; the order in the page stays the order of the
+   questions. The head's bottom space is the grid gap. */
 .about-step {
   display: grid;
   gap: var(--space-5);
   max-width: 60rem;
 }
 
-.about-head .help {
-  margin-top: var(--space-1);
+.about-head {
+  padding-bottom: 0;
 }
 
 .about-form {

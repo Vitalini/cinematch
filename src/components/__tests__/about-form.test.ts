@@ -79,11 +79,24 @@ describe('the About you form', () => {
     const first = form('first');
     expect(first).toContain('data-mode="first"');
     expect([button(first, 'about-continue'), button(first, 'about-skip')]).toEqual([t.aboutYou.continue, t.aboutYou.skip]);
-    expect(first).toContain(`>${t.aboutYou.title}</h2>`);
     const edit = form('edit');
     expect(edit).toContain('data-mode="edit"');
     expect([button(edit, 'about-continue'), button(edit, 'about-skip')]).toEqual([t.aboutYou.save, t.aboutYou.cancel]);
-    expect(edit).toContain(`>${t.aboutYou.editTitle}</h2>`);
+  });
+
+  it('brings its own page head: an eyebrow, the one h1 that names the section, and the one lead line', () => {
+    for (const [mode, title] of [['first', t.aboutYou.title], ['edit', t.aboutYou.editTitle]] as const) {
+      const html = form(mode);
+      expect(html.match(/<h1[ >]/g)).toHaveLength(1);
+      expect(html).not.toMatch(/<h2[ >]/);
+      const h1 = html.match(/<h1 [^>]*>([^<]*)<\/h1>/)!;
+      expect(h1[1]).toBe(title);
+      const id = h1[0].match(/id="([^"]+)"/)![1];
+      expect(html).toContain(`aria-labelledby="${id}"`);
+      expect(html).toContain(`<p class="eyebrow">${t.aboutYou.eyebrow}</p>`);
+      expect(html).toContain(`<p class="lead">${t.aboutYou.lead}</p>`);
+      expect(html).not.toContain(t.onboarding.title);
+    }
   });
 
   it('never disables Continue for missing answers, and keeps the error line an alert', () => {

@@ -27,8 +27,8 @@ const LEVELS = INTENSITIES.map((i) => ({ value: i, label: t.aboutYou.intensity[i
 const toggled = <T,>(list: readonly T[], value: T): T[] => (list.includes(value) ? list.filter((v) => v !== value) : [...list, value]);
 
 /**
- * The "About you" form: seven optional questions on one scrolling screen and a sticky bar. The
- * first visit (`first`) has Continue and Skip; `edit` has Save and Cancel and starts from the
+ * The "About you" form: its own page head (the page's one `h1` while it shows), seven optional
+ * questions on one scrolling screen and a sticky bar. The first visit (`first`) has Continue and Skip; `edit` has Save and Cancel and starts from the
  * stored answers. Continue and Save are never off: they save what was answered with one PATCH,
  * then each chosen film as a "Loved it" rating, one at a time. A failure keeps every answer on
  * screen, and the films not saved yet, so the next tap repeats the rest. Continue, Save and Skip
@@ -90,11 +90,12 @@ export function AboutYou({ initial, mode, onDone }: { initial: { birthYear: numb
 
   return (
     <section className="about-step" aria-labelledby={id} data-testid="about-step" data-mode={mode}>
-      <div className="about-head">
-        <h2 className="section-title" id={id} ref={heading} tabIndex={-1}>
+      <div className="hero hero-compact about-head">
+        <p className="eyebrow">{t.aboutYou.eyebrow}</p>
+        <h1 className="page-title" id={id} ref={heading} tabIndex={-1}>
           {mode === 'first' ? t.aboutYou.title : t.aboutYou.editTitle}
-        </h2>
-        <p className="help">{t.aboutYou.lead}</p>
+        </h1>
+        <p className="lead">{t.aboutYou.lead}</p>
       </div>
       <form className="about-form" onSubmit={(e) => void save(e)} noValidate>
         <div className="about-pair">
