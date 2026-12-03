@@ -4,14 +4,15 @@
  *   npm run eval:gate
  *
  * Blocking: every system's judged top-5 coverage is at least 0.9, the engine's golden
- * Precision@5 beats both baselines, and the age properties P1, P3 and P4 hold. Reported only: P@5
- * against the 0.6 target (the labels are provisional), the age property P2 and the optional
- * MovieLens check.
+ * Precision@5 beats both baselines, the age properties P1, P3 and P4 hold, and the "About you"
+ * properties A1-A6 and A9 hold. Reported only: P@5 against the 0.6 target (the labels are
+ * provisional), the age property P2, the about properties A7 and A8, and the optional MovieLens check.
  */
 import { isMain, runCli } from '../cli.ts';
 import { getEmbedder } from '../data/embed/model.ts';
 import { openDb } from '../db/client.ts';
 import { titleResolver } from '../server/parse-text.ts';
+import { checkAboutProperties, formatAboutTable, loadAboutQueries, runAboutEval } from './about.ts';
 import { checkAgeProperties, formatAgeTable, loadAgeQueries, runAgeEval } from './age.ts';
 import { assertCoverage } from './golden.ts';
 import { runMovieLens } from './movielens.ts';
@@ -46,9 +47,13 @@ async function main(): Promise<void> {
       const setRows = summarize(await runSystems(run.prepared, catalog), run.labels);
       console.log(`${set} P@5 (report only): ${setRows.map((r) => `${r.system} ${r.precision5.toFixed(3)}`).join(', ')}`);
     }
-    const age = await runAgeEval(catalog, loadAgeQueries(), { embedder: await getEmbedder(), resolveTitle: titleResolver(db) });
+    const deps = { embedder: await getEmbedder(), resolveTitle: titleResolver(db) };
+    const age = await runAgeEval(catalog, loadAgeQueries(), deps);
     console.log(formatAgeTable(age));
     console.log(checkAgeProperties(age));
+    const about = await runAboutEval(catalog, loadAboutQueries(), deps);
+    console.log(formatAboutTable(about));
+    console.log(checkAboutProperties(about));
   } finally {
     await close();
   }

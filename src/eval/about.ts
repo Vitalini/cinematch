@@ -1,0 +1,306 @@
+/**
+ * The "About you" evaluation: fixed queries and answer profiles, and properties checked by rule, so
+ * it needs no labels.
+ *
+ *   npm run eval:about                                        # the configured database
+ *   npm run eval:about -- --dir data/pglite-full
+ *   npm run eval:about -- --genre 0.15 --era 0.1 --company 0.05   # a tuning run inside the allowed range
+ *
+ * A1 (blocking) never: no top-5 pick has an active never genre, unless it has a genre the query names.
+ * A2 (blocking) explicit untouched: an explicit query's top 5 with the full answers equals the top 5
+ *   with only the never list kept.
+ * A3 (blocking) naming wins: a query that names a never genre gets the top 5 of the empty profile.
+ * A4 (blocking) loved share rises: on the generic queries, the share of picks with a loved genre is
+ *   higher than the empty profile's.
+ * A5 (blocking) ceiling: every generic pick stays within the intensity ceiling.
+ * A6 (blocking) fade: the loved share at 0 ratings is higher than at 40.
+ * A7 (reported) eras: the median release year moves toward the liked eras.
+ * A8 (reported) company: the watch company moves the picks its way.
+ * A9 (blocking) child: every pick of a viewer under 13 passes the kids rule.
+ * Explicit queries need the local language model; without it they are skipped and counted.
+ */
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { parseArgs } from 'node:util';
+import { isMain, runCli } from '../cli.ts';
+import { getEmbedder, type Embedder } from '../data/embed/model.ts';
+import { openDb } from '../db/client.ts';
+import { activeNeverGenres, ceilingOf, withinCeiling } from '../engine/about.ts';
+import { kidsOk } from '../engine/filters.ts';
+import { recommend } from '../engine/recommend.ts';
+import type { Candidate, RecommendProfile, RecommendRequest, StatedTaste } from '../engine/types.ts';
+import { DEFAULT_WEIGHTS, type Weights } from '../engine/weights.ts';
+import { fromRoot } from '../paths.ts';
+import { parseText, titleResolver } from '../server/parse-text.ts';
+import { buildProfile } from '../server/profile.ts';
+import { evalQuerySchema, firstDifference, medianOfMedians, REF_YEAR, tuned, verdict, type AgeQuery } from './age.ts';
+import { parseJsonl } from './golden.ts';
+import { loadEvalCatalog, REPORTS_DIR, writeReport, type EvalCatalog } from './run.ts';
+
+const K = 5;
+/** The range each stated-prior weight may be tuned in. */
+export const TUNING = { aboutGenre: [0.05, 0.2], aboutEra: [0.05, 0.2], aboutCompany: [0.02, 0.08] } as const;
+
+export type ProfileId = 'empty' | 'couple' | 'family' | 'noir' | 'friends' | 'child';
+export interface AboutProfile {
+  id: ProfileId;
+  stated: StatedTaste | null;
+  birthYear?: number;
+}
+
+const NO_ANSWERS: StatedTaste = { watchWith: [], lovedGenres: [], neverGenres: [], eras: [], intensity: null };
+const FRIENDS: StatedTaste = { watchWith: ['friends'], lovedGenres: ['action', 'science_fiction'], neverGenres: ['romance'], eras: ['1970s_80s', '2010s_now'], intensity: 'anything' };
+/** The answer profiles: no taste, no ratings, no year unless stated. */
+export const ABOUT_PROFILES: readonly AboutProfile[] = [
+  { id: 'empty', stated: null },
+  { id: 'couple', stated: { watchWith: ['partner'], lovedGenres: ['comedy', 'romance'], neverGenres: ['horror'], eras: ['1990s_2000s'], intensity: 'some_tension' } },
+  { id: 'family', stated: { watchWith: ['kids'], lovedGenres: ['animation', 'fantasy'], neverGenres: ['horror', 'thriller'], eras: ['2010s_now'], intensity: 'gentle' } },
+  { id: 'noir', stated: { watchWith: ['alone'], lovedGenres: ['crime', 'drama'], neverGenres: ['comedy'], eras: ['classics'], intensity: 'anything' } },
+  { id: 'friends', stated: FRIENDS },
+  { id: 'child', stated: FRIENDS, birthYear: 2016 },
+];
+/** The profiles A1 and A4-A6 read: answers and no year. */
+const ADULT_ANSWERS: readonly ProfileId[] = ['couple', 'family', 'noir', 'friends'];
+/** A3: explicit queries that name one of the profile's never genres. */
+export const NAMING: Partial<Record<ProfileId, readonly string[]>> = { couple: ['horror'], noir: ['romcom'], friends: ['romcom'] };
+/** A7: where the liked eras should move the median release year, against the empty profile. */
+export const ERA_DIRECTION: Partial<Record<ProfileId, 'lower' | 'higher' | 'closer to 2000'>> = { noir: 'lower', family: 'higher', couple: 'closer to 2000' };
+/** A8: the measure the watch company should move, against the same answers without it. */
+type CompanyMetric = 'kidsOk share' | 'mean tone' | 'mean pace';
+export const COMPANY_METRIC: Partial<Record<ProfileId, { metric: CompanyMetric; up: boolean }>> = {
+  family: { metric: 'kidsOk share', up: true },
+  couple: { metric: 'mean tone', up: false },
+  friends: { metric: 'mean pace', up: true },
+};
+
+export const ABOUT_QUERIES_FILE = fromRoot('eval', 'about', 'queries.jsonl');
+export const loadAboutQueries = (file = ABOUT_QUERIES_FILE): AgeQuery[] => parseJsonl(readFileSync(file, 'utf8'), evalQuerySchema, 'eval/about/queries.jsonl');
+
+const share = (picks: readonly Candidate[], pred: (c: Candidate) => boolean) => (picks.length ? picks.filter(pred).length / picks.length : null);
+const mean = (xs: readonly number[]) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : null);
+
+/** The share of picks with at least one loved genre; null with no picks. */
+export const lovedShare = (picks: readonly Candidate[], loved: readonly string[]) => share(picks, (c) => c.genres.some((g) => loved.includes(g)));
+
+/** The picks with an active never genre and none of the genres the query names (A1, D2). */
+export const neverMisses = (picks: readonly Candidate[], active: readonly string[], named: readonly string[]) =>
+  picks.filter((c) => c.genres.some((g) => active.includes(g)) && !c.genres.some((g) => named.includes(g)));
+
+/** A test of two measurements; null when either is unknown. */
+const holds = (a: number | null, b: number | null, test: (a: number, b: number) => boolean) => (a == null || b == null ? null : test(a, b));
+
+/** A6: the loved share fades as ratings arrive. */
+export const fades = (fade: { r0: number | null; r40: number | null }) => holds(fade.r0, fade.r40, (r0, r40) => r0 > r40);
+
+const companyValue = (metric: CompanyMetric, picks: readonly Candidate[]) =>
+  metric === 'kidsOk share' ? share(picks, kidsOk) : mean(picks.flatMap((c) => (c.mood ? [metric === 'mean tone' ? c.mood.axes.tone : c.mood.axes.pace] : [])));
+
+type Count = { checked: number; passed: number };
+export interface AboutRow {
+  profile: ProfileId;
+  never: Count | null;
+  explicitUntouched: { equal: number; total: number; skipped: number; differences: Array<{ queryId: string; rank: number }> } | null;
+  namingWins: { equal: number; total: number } | null;
+  lovedShare: { answers: number | null; noLoved: number | null; empty: number | null } | null;
+  ceiling: Count | null;
+  fade: { r0: number | null; r10: number | null; r40: number | null } | null;
+  medianYear: { answers: number | null; empty: number | null };
+  company: { metric: string; answers: number | null; without: number | null } | null;
+  child: Count | null;
+  a1: boolean | null;
+  a2: boolean | null;
+  a3: boolean | null;
+  a4: boolean | null;
+  a5: boolean | null;
+  a6: boolean | null;
+  a7: boolean | null;
+  a8: boolean | null;
+  a9: boolean | null;
+}
+
+export interface AboutReport {
+  catalogVersion: string;
+  catalogChecksum: string;
+  refYear: number;
+  weights: Pick<Weights, 'aboutGenre' | 'aboutEra' | 'aboutCompany' | 'aboutHalfRatings'>;
+  rows: AboutRow[];
+}
+
+type Prepared = { query: AgeQuery; request: RecommendRequest };
+
+/** Runs every query for every profile and answer variant and computes A1-A9 per profile. */
+export async function runAboutEval(
+  catalog: EvalCatalog,
+  queries: readonly AgeQuery[],
+  deps: { embedder: Embedder | null; resolveTitle(title: string): Promise<string | null> },
+  weights: Weights = DEFAULT_WEIGHTS,
+): Promise<AboutReport> {
+  const prepared: Prepared[] = [];
+  let skipped = 0;
+  for (const query of queries) {
+    if (query.kind === 'generic') prepared.push({ query, request: { moodId: query.moodId, company: 'solo', k: K } });
+    else if (deps.embedder) prepared.push({ query, request: { company: 'solo', ...(await parseText(query.text, { embedder: deps.embedder, resolveTitle: deps.resolveTitle })).request, k: K } });
+    else skipped++;
+  }
+  const generic = prepared.filter((p) => p.query.kind === 'generic');
+  const explicit = prepared.filter((p) => p.query.kind === 'explicit');
+  const noTaste = buildProfile([], new Map());
+  const profileOf = (p: AboutProfile, stated = p.stated, ratedCount = 0): RecommendProfile => ({
+    ...noTaste,
+    ratedCount,
+    ...(stated && { stated }),
+    ...(p.birthYear && { viewer: { birthYear: p.birthYear, refYear: REF_YEAR } }),
+  });
+  const top = async (p: Prepared, profile: RecommendProfile) =>
+    (await recommend({ request: p.request, profile, catalogVersion: catalog.catalogVersion }, { source: catalog.source, weights })).items.map((i) => catalog.byId.get(i.filmId)!);
+  const all = (ps: readonly Prepared[], profile: RecommendProfile) => Promise.all(ps.map((p) => top(p, profile)));
+  const ids = (picks: readonly Candidate[]) => picks.map((c) => c.id);
+  const medianYear = (rankings: readonly Candidate[][]) => medianOfMedians(rankings.map((picks) => picks.map((c) => c.year)));
+
+  const emptyProfile = ABOUT_PROFILES[0]!;
+  const empty = { generic: await all(generic, profileOf(emptyProfile)), explicit: await all(explicit, profileOf(emptyProfile)) };
+  const rows: AboutRow[] = [];
+  for (const p of ABOUT_PROFILES) {
+    const answers = p === emptyProfile ? empty : { generic: await all(generic, profileOf(p)), explicit: await all(explicit, profileOf(p)) };
+    const row: AboutRow = {
+      profile: p.id,
+      never: null,
+      explicitUntouched: null,
+      namingWins: null,
+      lovedShare: null,
+      ceiling: null,
+      fade: null,
+      medianYear: { answers: medianYear(answers.generic), empty: medianYear(empty.generic) },
+      company: null,
+      child: null,
+      a1: null, a2: null, a3: null, a4: null, a5: null, a6: null, a7: null, a8: null, a9: null,
+    };
+    rows.push(row);
+    const stated = p.stated;
+    if (!stated) continue;
+
+    const neverOnly = await all(explicit, profileOf(p, { ...NO_ANSWERS, neverGenres: stated.neverGenres }));
+    const differences = explicit.flatMap((q, i) => {
+      const rank = firstDifference(ids(answers.explicit[i]!), ids(neverOnly[i]!));
+      return rank == null ? [] : [{ queryId: q.query.id, rank }];
+    });
+    row.explicitUntouched = { equal: explicit.length - differences.length, total: explicit.length, skipped, differences };
+    row.a2 = explicit.length ? differences.length === 0 : null;
+
+    const naming = explicit.flatMap((q, i) => (NAMING[p.id]?.includes(q.query.id) ? [i] : []));
+    if (NAMING[p.id]) {
+      row.namingWins = { equal: naming.filter((i) => firstDifference(ids(answers.explicit[i]!), ids(empty.explicit[i]!)) == null).length, total: naming.length };
+      row.a3 = naming.length ? row.namingWins.equal === naming.length : null;
+    }
+
+    const era = ERA_DIRECTION[p.id];
+    if (era) {
+      const { answers: a, empty: e } = row.medianYear;
+      row.a7 = holds(a, e, (a, e) => (era === 'lower' ? a < e : era === 'higher' ? a > e : Math.abs(a - 2000) < Math.abs(e - 2000)));
+    }
+
+    const company = COMPANY_METRIC[p.id];
+    if (company) {
+      const without = await all(generic, profileOf(p, { ...stated, watchWith: [] }));
+      row.company = { metric: company.metric, answers: companyValue(company.metric, answers.generic.flat()), without: companyValue(company.metric, without.flat()) };
+      row.a8 = holds(row.company.answers, row.company.without, (a, w) => (company.up ? a > w : a < w));
+    }
+
+    if (p.birthYear) {
+      const picks = [...answers.generic, ...answers.explicit].flat();
+      row.child = { checked: picks.length, passed: picks.filter(kidsOk).length };
+      row.a9 = row.child.passed === row.child.checked;
+    }
+
+    if (!ADULT_ANSWERS.includes(p.id)) continue;
+    const never = { checked: 0, passed: 0 };
+    const picked = [...answers.generic, ...answers.explicit];
+    for (const [i, q] of [...generic, ...explicit].entries()) {
+      const picks = picked[i]!;
+      const seedGenres = (q.request.seed && catalog.byId.get(q.request.seed.filmId)?.genres) || [];
+      const named = [...(q.request.namedGenres ?? []), ...(q.request.genres ?? [])];
+      never.checked += picks.length;
+      never.passed += picks.length - neverMisses(picks, activeNeverGenres(stated, q.request, seedGenres), named).length;
+    }
+    row.never = never;
+    row.a1 = never.passed === never.checked;
+
+    const loved = (rankings: readonly Candidate[][]) => lovedShare(rankings.flat(), stated.lovedGenres);
+    const r0 = loved(answers.generic);
+    row.lovedShare = { answers: r0, noLoved: loved(await all(generic, profileOf(p, { ...stated, lovedGenres: [] }))), empty: loved(empty.generic) };
+    row.a4 = holds(r0, row.lovedShare.empty, (a, e) => a > e);
+    row.fade = { r0, r10: loved(await all(generic, profileOf(p, stated, 10))), r40: loved(await all(generic, profileOf(p, stated, 40))) };
+    row.a6 = fades(row.fade);
+
+    const ceiling = ceilingOf(stated.intensity);
+    if (ceiling) {
+      const picks = answers.generic.flat();
+      row.ceiling = { checked: picks.length, passed: picks.filter((c) => withinCeiling(c, ceiling)).length };
+      row.a5 = row.ceiling.passed === row.ceiling.checked;
+    }
+  }
+  const { aboutGenre, aboutEra, aboutCompany, aboutHalfRatings } = weights;
+  return { catalogVersion: catalog.catalogVersion, catalogChecksum: catalog.catalogChecksum, refYear: REF_YEAR, weights: { aboutGenre, aboutEra, aboutCompany, aboutHalfRatings }, rows };
+}
+
+const count = (c: Count | { equal: number; total: number } | null) => (c == null ? '-' : 'checked' in c ? `${c.passed}/${c.checked}` : `${c.equal}/${c.total}`);
+const num = (x: number | null, digits = 2) => (x == null ? '-' : x.toFixed(digits));
+const year = (y: number | null) => (y == null ? '-' : String(Math.round(y * 10) / 10));
+
+const COLUMNS: ReadonlyArray<[string, (r: AboutRow) => string]> = [
+  ['profile', (r) => r.profile],
+  ['never', (r) => count(r.never)],
+  ['explicit equal', (r) => (r.explicitUntouched ? `${count(r.explicitUntouched)}${r.explicitUntouched.skipped ? ` (${r.explicitUntouched.skipped} skipped)` : ''}` : '-')],
+  ['naming', (r) => count(r.namingWins)],
+  ['loved: answers / no loved / empty', (r) => (r.lovedShare ? `${num(r.lovedShare.answers)} / ${num(r.lovedShare.noLoved)} / ${num(r.lovedShare.empty)}` : '-')],
+  ['ceiling', (r) => count(r.ceiling)],
+  ['fade: 0 / 10 / 40', (r) => (r.fade ? `${num(r.fade.r0)} / ${num(r.fade.r10)} / ${num(r.fade.r40)}` : '-')],
+  ['median year: answers / empty', (r) => `${year(r.medianYear.answers)} / ${year(r.medianYear.empty)}`],
+  ['company: answers / without', (r) => (r.company ? `${r.company.metric} ${num(r.company.answers)} / ${num(r.company.without)}` : '-')],
+  ['child', (r) => count(r.child)],
+  ...(['a1', 'a2', 'a3', 'a4', 'a5', 'a6', 'a7', 'a8', 'a9'] as const).map((p): [string, (r: AboutRow) => string] => [p.toUpperCase(), (r) => verdict(r[p])]),
+];
+
+/** One line per profile: each measurement, then the verdicts. */
+export function formatAboutTable(report: AboutReport): string {
+  const cells = [COLUMNS.map(([head]) => head), ...report.rows.map((r) => COLUMNS.map(([, cell]) => cell(r)))];
+  const widths = COLUMNS.map((_, i) => Math.max(...cells.map((line) => line[i]!.length)));
+  const lines = cells.map((line) => line.map((cell, i) => cell.padEnd(widths[i]!)).join('  ').trimEnd());
+  const diffs = report.rows.flatMap((r) => (r.explicitUntouched?.differences ?? []).map((d) => `  ${r.profile}: ${d.queryId} differs from rank ${d.rank}`));
+  const w = report.weights;
+  return [`aboutGenre ${w.aboutGenre}, aboutEra ${w.aboutEra}, aboutCompany ${w.aboutCompany}, aboutHalfRatings ${w.aboutHalfRatings}`, ...lines, ...diffs].join('\n');
+}
+
+const BLOCKING = ['a1', 'a2', 'a3', 'a4', 'a5', 'a6', 'a9'] as const;
+
+/** The gate verdict: throws when A1-A6 or A9 fails; A7 and A8 are reported. */
+export function checkAboutProperties(report: AboutReport): string {
+  const failed = report.rows.flatMap((r) => BLOCKING.filter((p) => r[p] === false).map((p) => `${p.toUpperCase()} ${r.profile}`));
+  if (failed.length) throw new Error(`about properties fail: ${failed.join(', ')}`);
+  const reported = (p: 'a7' | 'a8') => `${p.toUpperCase()} ${report.rows.flatMap((r) => (r[p] == null ? [] : [`${r.profile} ${verdict(r[p])}`])).join(', ')}`;
+  return `about A1-A6, A9: OK; A7, A8 (report only): ${reported('a7')}; ${reported('a8')}`;
+}
+
+async function main(): Promise<void> {
+  const { values } = parseArgs({ options: { dir: { type: 'string' }, genre: { type: 'string' }, era: { type: 'string' }, company: { type: 'string' } } });
+  const weights: Weights = {
+    ...DEFAULT_WEIGHTS,
+    aboutGenre: tuned('genre', values.genre, TUNING.aboutGenre) ?? DEFAULT_WEIGHTS.aboutGenre,
+    aboutEra: tuned('era', values.era, TUNING.aboutEra) ?? DEFAULT_WEIGHTS.aboutEra,
+    aboutCompany: tuned('company', values.company, TUNING.aboutCompany) ?? DEFAULT_WEIGHTS.aboutCompany,
+  };
+  const { db, close } = await openDb(values.dir ? `pglite:${values.dir}` : undefined);
+  try {
+    const catalog = await loadEvalCatalog(db);
+    const embedder = await getEmbedder().catch(() => null);
+    const report = await runAboutEval(catalog, loadAboutQueries(), { embedder, resolveTitle: titleResolver(db) }, weights);
+    console.log(formatAboutTable(report));
+    const file = writeReport('about', report);
+    console.log(`report: ${file.slice(resolve(REPORTS_DIR, '..', '..').length + 1)}`);
+    console.log(checkAboutProperties(report));
+  } finally {
+    await close();
+  }
+}
+
+if (isMain(import.meta.url)) runCli(main);
