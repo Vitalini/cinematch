@@ -16,11 +16,12 @@ describe('the about evaluation, on synthetic picks', () => {
     expect(lovedShare([], ['comedy'])).toBeNull();
   });
 
-  it('flags a pick with an active never genre and passes one that has a named genre (A1)', () => {
+  it('flags every pick with an active never genre, also one with a genre the query names (A1)', () => {
     const horror = film({ id: 'Q1', genres: ['horror'] });
     const horrorComedy = film({ id: 'Q2', genres: ['horror', 'comedy'] });
-    expect(neverMisses([horror, horrorComedy], ['horror'], ['comedy'])).toEqual([horror]);
-    expect(neverMisses([horror], [], [])).toEqual([]);
+    const comedy = film({ id: 'Q3', genres: ['comedy'] });
+    expect(neverMisses([horror, horrorComedy, comedy], ['horror'])).toEqual([horror, horrorComedy]);
+    expect(neverMisses([horror], [])).toEqual([]);
   });
 
   it('fails the fade when the share at 0 ratings equals the share at 40 (A6)', () => {
@@ -46,10 +47,10 @@ describe('the about evaluation, on synthetic picks', () => {
 });
 
 describe('the fixed about queries', () => {
-  it('are the twelve bare moods and the seven explicit requests, set before any pick was seen', () => {
+  it('are the twelve bare moods and the eleven explicit requests, set before any pick was seen', () => {
     const queries = loadAboutQueries();
     expect(queries.filter((q) => q.kind === 'generic').map((q) => q.moodId)).toEqual(MOODS.map((m) => m.id));
-    expect(queries.flatMap((q) => (q.kind === 'explicit' ? [q.id] : []))).toEqual(['courtroom', 'like-casablanca', 'noir', 'horror', 'romcom', 'animated', 'space-action']);
+    expect(queries.flatMap((q) => (q.kind === 'explicit' ? [q.id] : []))).toEqual(['courtroom', 'like-casablanca', 'noir', 'horror', 'romcom', 'animated', 'space-action', 'thriller', 'paranoia', 'crime', 'adventure']);
   });
 });
 
@@ -68,7 +69,7 @@ describe('the about evaluation on the fixture catalog, without the language mode
   it('has one row per profile, counts the skipped explicit queries and leaves A2 and A3 unchecked', () => {
     expect(report.rows.map((r) => r.profile)).toEqual(ABOUT_PROFILES.map((p) => p.id));
     for (const r of report.rows.slice(1)) {
-      expect(r.explicitUntouched).toMatchObject({ total: 0, skipped: 7 });
+      expect(r.explicitUntouched).toMatchObject({ total: 0, skipped: 11 });
       expect(r.a2).toBeNull();
       expect(r.a3).toBeNull();
     }

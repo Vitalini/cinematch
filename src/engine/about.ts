@@ -41,10 +41,9 @@ export function activeNeverGenres(stated: StatedTaste, request: RecommendRequest
   return stated.neverGenres.filter((g) => !lifted.has(g));
 }
 
-/** A film with an active never genre fails, unless it also has a genre the request names. */
-export function neverOk(c: Pick<Candidate, 'genres'>, f: Pick<Filters, 'neverGenres' | 'namedGenres'>): boolean {
-  if (!f.neverGenres || !c.genres.some((g) => f.neverGenres!.has(g))) return true;
-  return c.genres.some((g) => f.namedGenres?.has(g));
+/** A film with an active never genre fails, whatever other genre it has: only naming that genre lifts it. */
+export function neverOk(c: Pick<Candidate, 'genres'>, f: Pick<Filters, 'neverGenres'>): boolean {
+  return !f.neverGenres || !c.genres.some((g) => f.neverGenres!.has(g));
 }
 
 /** The highest normalised intensity each ceiling keeps: level 2 of 5 for Gentle, level 4 for Some tension. */

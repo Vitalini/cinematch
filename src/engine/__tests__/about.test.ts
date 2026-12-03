@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { activeNeverGenres, eraOf, implicitRequest, statedPrior, withinCeiling } from '../about.ts';
+import { activeNeverGenres, eraOf, implicitRequest, neverOk, statedPrior, withinCeiling } from '../about.ts';
 import { normaliseAxis } from '../moods.ts';
 import { companyLean } from '../score.ts';
 import type { Candidate, RecommendRequest, StatedTaste } from '../types.ts';
@@ -55,6 +55,24 @@ describe('never genres', () => {
     const r = request({ namedGenres: ['horror'], genres: ['thriller'] });
     expect(activeNeverGenres(stated, r, ['romance', 'drama'])).toEqual(['comedy']);
     expect(activeNeverGenres(stated, request({}), [])).toEqual(stated.neverGenres);
+  });
+
+  it('fail a film with an active never genre, also when it has a genre the request names', () => {
+    const horrorThriller = { genres: ['horror', 'thriller'] };
+    const stated = { ...NONE, neverGenres: ['thriller'] };
+    const ok = (r: RecommendRequest, seedGenres: string[] = []) => neverOk(horrorThriller, { neverGenres: new Set(activeNeverGenres(stated, r, seedGenres)) });
+    expect(ok(request({ namedGenres: ['horror'], genres: ['horror'] }))).toBe(false);
+    expect(ok(request({ namedGenres: ['horror', 'thriller'] }))).toBe(true);
+    expect(ok(request({ genres: ['thriller'] }))).toBe(true);
+  });
+
+  it('are lifted by a seed only for its own genres', () => {
+    const stated = { ...NONE, neverGenres: ['horror', 'thriller'] };
+    const seed = { filmId: 'Q1', modifiers: [] };
+    const ok = (genres: string[], seedGenres: string[]) => neverOk({ genres }, { neverGenres: new Set(activeNeverGenres(stated, request({ seed }), seedGenres)) });
+    expect(ok(['horror'], ['horror', 'drama'])).toBe(true);
+    expect(ok(['horror', 'thriller'], ['horror', 'drama'])).toBe(false);
+    expect(ok(['thriller'], ['drama'])).toBe(false);
   });
 });
 

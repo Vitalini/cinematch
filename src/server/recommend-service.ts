@@ -49,7 +49,7 @@ export interface Understood {
   unclear?: true;
   /** The viewer's age rule filters the picks: the kids rule under 13, the teen rule from 13 to 17. */
   suitability?: 'family' | 'teen';
-  /** The viewer's never genres that this request does not lift: no pick has one unless the request names it. */
+  /** The viewer's never genres that this request does not lift: no pick has one. */
   without?: GenreTheme[];
   /** The viewer's intensity ceiling, on a request that names no topic. */
   ceiling?: Ceiling;

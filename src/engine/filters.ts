@@ -69,7 +69,6 @@ export function buildFilters(input: RecommendInput, seed?: Candidate | null): Fi
     requireMood: request.moodId != null || request.seed != null || request.axisTarget != null,
     genres: request.genres?.length ? new Set(request.genres) : null,
     neverGenres: never.length ? new Set(never) : null,
-    namedGenres: never.length ? new Set([...(request.namedGenres ?? []), ...(request.genres ?? [])]) : null,
     ceiling: profile.stated && implicitRequest(request) ? ceilingOf(profile.stated.intensity) : null,
   };
 }

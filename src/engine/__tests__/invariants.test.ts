@@ -465,12 +465,13 @@ describe('"About you" hard filters', () => {
     expect(eligible(input({ seed: { filmId: byTitle('Die Hard'), modifiers: [] } }, stated({ neverGenres: ['horror'] }))).some(has('horror'))).toBe(false);
   });
 
-  it('keeps a film with a named genre that also has a never genre', () => {
-    const kept = eligible(input({ queryVector: fixtureVector(byTitle('Hereditary')), genres: ['horror'], namedGenres: ['horror'] }, stated({ neverGenres: ['thriller'] }))).map((c) => c.id);
-    expect(kept).toContain(byTitle('The Conjuring'));
-    const named = eligible(input({ queryVector: fixtureVector(byTitle('Hereditary')), namedGenres: ['horror'] }, stated({ neverGenres: ['thriller'] }))).map((c) => c.id);
-    expect(named).toContain(byTitle('The Conjuring'));
-    expect(named).not.toContain(byTitle('Die Hard'));
+  it('drops a film with an active never genre even when it has a genre the request names', () => {
+    const horrorRequest = { queryVector: fixtureVector(byTitle('Hereditary')), genres: ['horror'], namedGenres: ['horror'] };
+    const kept = eligible(input(horrorRequest, stated({ neverGenres: ['thriller'] }))).map((c) => c.id);
+    expect(kept).toContain(byTitle('Hereditary'));
+    expect(kept).not.toContain(byTitle('The Conjuring'));
+    const both = eligible(input({ ...horrorRequest, namedGenres: ['horror', 'thriller'] }, stated({ neverGenres: ['thriller'] }))).map((c) => c.id);
+    expect(both).toContain(byTitle('The Conjuring'));
   });
 
   it('holds the intensity ceiling on a bare mood only', () => {
@@ -493,6 +494,6 @@ describe('"About you" hard filters', () => {
   });
 
   it('sets none of its filters without answers', () => {
-    expect(buildFilters(input({ moodId: 'scary' }))).toMatchObject({ neverGenres: null, namedGenres: null, ceiling: null });
+    expect(buildFilters(input({ moodId: 'scary' }))).toMatchObject({ neverGenres: null, ceiling: null });
   });
 });

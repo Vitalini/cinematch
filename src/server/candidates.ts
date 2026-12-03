@@ -97,15 +97,11 @@ export function suitabilitySql(rule: Suitability): SQL {
   return sql.join(parts, sql` and `);
 }
 
-/** The never genres as SQL over `f` (it mirrors `neverOk`): no active never genre, or a genre the request names. */
-export function neverSql(f: Pick<Filters, 'neverGenres' | 'namedGenres'>): SQL {
-  if (!f.neverGenres) return sql`true`;
-  const named = f.namedGenres?.size ? sql` or f.genre_buckets && ${textArray(f.namedGenres)}` : sql``;
-  return sql`(not (f.genre_buckets && ${textArray(f.neverGenres)})${named})`;
-}
+/** The never genres as SQL over `f` (it mirrors `neverOk`): no active never genre. */
+export const neverSql = (f: Pick<Filters, 'neverGenres'>): SQL => (f.neverGenres ? sql`not (f.genre_buckets && ${textArray(f.neverGenres)})` : sql`true`);
 
-/** `true` when a film has none of the given never genres, with no genre named to lift them. */
-export const withoutNeverSql = (never: readonly string[] = []): SQL => neverSql({ neverGenres: never.length ? new Set(never) : null, namedGenres: null });
+/** `true` when a film has none of the given never genres. */
+export const withoutNeverSql = (never: readonly string[] = []): SQL => neverSql({ neverGenres: never.length ? new Set(never) : null });
 
 /** The intensity ceiling as SQL over `f` and its effective mood row `m` (it mirrors `withinCeiling`). */
 function ceilingSql(ceiling: Ceiling): SQL {

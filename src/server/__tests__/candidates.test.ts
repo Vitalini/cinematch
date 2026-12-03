@@ -50,6 +50,7 @@ const requests: Array<[string, RecommendInput]> = [
   ['teen 17', input({}, { viewer: { birthYear: 2008, refYear: 2026 } })],
   ['never drama', input({ moodId: 'moving' }, { stated: { ...NO_ANSWERS, neverGenres: ['drama'] } })],
   ['never thriller, crime named', input({ namedGenres: ['crime'] }, { stated: { ...NO_ANSWERS, neverGenres: ['thriller'] } })],
+  ['never horror and romance, horror named', input({ genres: ['horror'], namedGenres: ['horror'] }, { stated: { ...NO_ANSWERS, neverGenres: ['horror', 'romance', 'thriller'] } })],
   ['gentle', input({ moodId: 'adrenaline' }, { stated: { ...NO_ANSWERS, intensity: 'gentle' } })],
   ['some tension', input({}, { stated: { ...NO_ANSWERS, intensity: 'some_tension' } })],
 ];

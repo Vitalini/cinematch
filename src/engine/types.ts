@@ -194,10 +194,8 @@ export interface Filters {
   requireMood: boolean;
   /** Genre buckets a film needs at least one of, or null for any genre. */
   genres: ReadonlySet<string> | null;
-  /** The viewer's never genres the request does not lift, or null for none: a film with one fails unless it has one of `namedGenres`. */
+  /** The viewer's never genres the request does not lift, or null for none: a film with one fails. */
   neverGenres: ReadonlySet<string> | null;
-  /** The genres the request names (in its text or its genre filter); set only with `neverGenres`. */
-  namedGenres: ReadonlySet<string> | null;
   /** The viewer's intensity ceiling, on a request that names no topic; else null. */
   ceiling: Ceiling | null;
 }

@@ -6,7 +6,7 @@
  *   npm run eval:about -- --dir data/pglite-full
  *   npm run eval:about -- --genre 0.15 --era 0.1 --company 0.05 --kids 0.1   # a tuning run inside the allowed range
  *
- * A1 (blocking) never: no top-5 pick has an active never genre, unless it has a genre the query names.
+ * A1 (blocking) never: no top-5 pick has an active never genre, whatever other genre the query names.
  * A2 (blocking) explicit untouched: an explicit query's top 5 with the full answers equals the top 5
  *   with only the never list kept.
  * A3 (blocking) naming wins: a query that names a never genre gets the top 5 of the empty profile.
@@ -99,9 +99,8 @@ const mean = (xs: readonly number[]) => (xs.length ? xs.reduce((a, b) => a + b, 
 /** The share of picks with at least one loved genre; null with no picks. */
 export const lovedShare = (picks: readonly Candidate[], loved: readonly string[]) => share(picks, (c) => c.genres.some((g) => loved.includes(g)));
 
-/** The picks with an active never genre and none of the genres the query names (A1, D2). */
-export const neverMisses = (picks: readonly Candidate[], active: readonly string[], named: readonly string[]) =>
-  picks.filter((c) => c.genres.some((g) => active.includes(g)) && !c.genres.some((g) => named.includes(g)));
+/** The picks with an active never genre (A1). */
+export const neverMisses = (picks: readonly Candidate[], active: readonly string[]) => picks.filter((c) => c.genres.some((g) => active.includes(g)));
 
 /** A test of two measurements; null when either is unknown. */
 const holds = (a: number | null, b: number | null, test: (a: number, b: number) => boolean) => (a == null || b == null ? null : test(a, b));
@@ -266,9 +265,8 @@ export async function runAboutEval(
     for (const [i, q] of [...generic, ...explicit].entries()) {
       const picks = picked[i]!;
       const seedGenres = (q.request.seed && catalog.byId.get(q.request.seed.filmId)?.genres) || [];
-      const named = [...(q.request.namedGenres ?? []), ...(q.request.genres ?? [])];
       never.checked += picks.length;
-      never.passed += picks.length - neverMisses(picks, activeNeverGenres(stated, q.request, seedGenres), named).length;
+      never.passed += picks.length - neverMisses(picks, activeNeverGenres(stated, q.request, seedGenres)).length;
     }
     row.never = never;
     row.a1 = never.passed === never.checked;
