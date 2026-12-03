@@ -1,6 +1,9 @@
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
+import { t } from '../../i18n/index.ts';
+import { aboutSentence } from '../about-sentence.ts';
+import { EMPTY_ABOUT, type AboutYou } from '../../server/about-answers.ts';
 import type { Stats } from '../../server/stats.ts';
 import { ratingShares, StatsView, type StatsLoad } from '../Stats.tsx';
 
@@ -18,9 +21,33 @@ const stats = (): Stats => ({
   minimums: { favourites: 5, rated: 3, personFilms: 2 },
 });
 const render = (load: StatsLoad) => renderToStaticMarkup(createElement(StatsView, { load, onRetry: () => {} }));
-const ready = (s = stats()) => render({ status: 'ready', stats: s, badges: [] });
+const ready = (s = stats()) => render({ status: 'ready', about: null, stats: s, badges: [] });
 
 describe('Stats formatting and screen', () => {
+  it('reuses the starting-point sentence and edit link without a birth year', () => {
+    const about: AboutYou = { ...EMPTY_ABOUT, lovedGenres: ['comedy'], neverGenres: ['thriller'] };
+    const html = render({ status: 'ready', stats: stats(), badges: [], about });
+    expect(html).toContain('<div data-testid="stats-about"><section class="about-summary"');
+    expect(html).toContain(aboutSentence(about));
+    expect(html).toContain('href="/onboarding?about=edit"');
+    expect(html).toContain(t.aboutYou.edit);
+    expect(html).not.toContain(t.age.label);
+  });
+  it('invites answers in both rated and empty states', () => {
+    for (const rated of [0, 6]) {
+      const html = ready({ ...stats(), rated });
+      expect(html).toContain('data-testid="stats-about"');
+      expect(html).toContain(t.aboutYou.inviteLead);
+      expect(html).toContain(t.aboutYou.invite);
+      expect(html).toContain('href="/onboarding?about=edit"');
+    }
+  });
+  it('shows saved answers even before the first rating', () => {
+    const about: AboutYou = { ...EMPTY_ABOUT, intensity: 'gentle' };
+    const html = render({ status: 'ready', stats: { ...stats(), rated: 0 }, badges: [], about });
+    expect(html).toContain('data-testid="stats-empty"');
+    expect(html).toContain(aboutSentence(about));
+  });
   it('rounds whole shares without exceeding 100, including ties and zeros', () => {
     expect(ratingShares({ loved: 1, ok: 1, notForMe: 1 }).map((r) => r.percent)).toEqual([34, 33, 33]);
     for (let loved = 0; loved < 10; loved++) for (let ok = 0; ok < 10; ok++) for (let notForMe = 0; notForMe < 10; notForMe++) {
@@ -77,7 +104,7 @@ describe('Stats formatting and screen', () => {
     expect(ready(s)).not.toContain('data-testid="stats-genres"');
   });
   it('reuses badges in both states with capped progress and a Taste link', () => {
-    const html = render({ status: 'ready', stats: stats(), badges: [
+    const html = render({ status: 'ready', about: null, stats: stats(), badges: [
       { themeId: 'drama', kind: 'rated', count: 12, goal: 10, earned: true },
       { themeId: 'drama', kind: 'loved', count: 7, goal: 10, earned: false },
     ] });
