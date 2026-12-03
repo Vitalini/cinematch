@@ -2,19 +2,18 @@
 
 import { Bookmark, BookmarkCheck, CircleAlert, Clapperboard, EyeOff, SearchX, ThumbsDown } from 'lucide-react';
 import Link from 'next/link';
-import { useCallback, useEffect, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { t } from '../i18n/index.ts';
 import type { FilmView } from '../server/films.ts';
 import type { Understood } from '../server/recommend-service.ts';
 import { LIST_OF, removeFromList, sendReaction, type CardReaction } from './feedback-client.ts';
 import { FilmCard, FilmCardSkeleton } from './FilmCard.tsx';
+import { PICKS_K } from './pick-chain.ts';
 import { RatingChoice } from './RatingChoice.tsx';
 import { Toast, toastOf, type ToastMessage } from './Toast.tsx';
-import type { PicksView } from './usePicks.ts';
+import type { ChainChange, PicksView } from './usePicks.ts';
 import { useRatings } from './useRatings.ts';
 import type { Summary } from './visitor.ts';
-
-export const PICKS_K = 5;
 
 export type DidYouMean = NonNullable<Understood['didYouMean']>;
 
@@ -39,20 +38,27 @@ export function savedText(kind: PickReaction, title: string, onPicks = true): st
  * engine may pick, so they rebuild the list through `onRefresh`. A rating saves at once and the
  * card stays, so the rating can be changed or cleared; the next request leaves the film out.
  * `onRated` gets the profile summary after each rating. A hidden card leaves at once, and every
- * reaction can be undone from the status line. A request answered with no picks says why: a series,
- * a title spelled close to a film (`onDidYouMean` asks again with it), text that could not be read.
+ * reaction can be undone from the status line. "Not this" also keeps the film out of the next
+ * pages, and its Undo lets it back. "Five more" (`onMore`) shows the next page and "Back to the first
+ * five" (`onRestart`) the first; either moves the focus to the new cards. A request answered with no
+ * picks says why: a series, a title spelled close to a film (`onDidYouMean` asks again with it), text
+ * that could not be read.
  */
 export function PickList({
   view,
   idle,
   onRefresh,
   onRated,
+  onMore,
+  onRestart,
   onDidYouMean,
 }: {
   view: PicksView;
   idle: string;
-  onRefresh(): Promise<boolean>;
+  onRefresh(change?: ChainChange): Promise<boolean>;
   onRated?(s: Summary): void;
+  onMore(): Promise<boolean>;
+  onRestart(): Promise<boolean>;
   onDidYouMean?(d: DidYouMean): void;
 }) {
   const [listed, setListed] = useState<ReadonlySet<string>>(new Set());
@@ -60,6 +66,9 @@ export function PickList({
   const [busy, setBusy] = useState<string | null>(null);
   const [toast, setToast] = useState<ToastMessage | null>(null);
   const closeToast = useCallback(() => setToast(null), []);
+  /** The top of the new page, focused once a page asked for here arrives. */
+  const top = useRef<HTMLElement>(null);
+  const paged = useRef(false);
 
   // A new pick list brings its own cards; cards hidden from the old one are not in it.
   const data = view.status === 'done' ? view.data : null;
@@ -67,7 +76,16 @@ export function PickList({
   useEffect(() => {
     setGone(new Set());
     if (data) setListed(new Set(data.items.filter((i) => i.onList).map((i) => i.film.id)));
+    if (data && paged.current) {
+      paged.current = false;
+      top.current?.focus({ preventScroll: true });
+      top.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
   }, [data]);
+  const page = (go: () => Promise<boolean>) => () => {
+    paged.current = true;
+    void go();
+  };
 
   const toggle = (set: ReadonlySet<string>, id: string, on: boolean) => {
     const next = new Set(set);
@@ -84,7 +102,7 @@ export function PickList({
         setToast(toastOf({ text: t.actions.removed(film.title) }));
       } else {
         setToast(toastOf({ text: t.actions.undone }));
-        await onRefresh();
+        await onRefresh(kind === 'not_this' ? { restore: film.id } : {});
       }
     } catch {
       setToast(toastOf({ text: t.actions.failed, tone: 'error' }));
@@ -104,7 +122,7 @@ export function PickList({
     try {
       await sendReaction(film.id, kind, data ? { requestId: data.requestId } : {});
       setToast(toastOf({ text: savedText(kind, film.title), onUndo: () => void undo(film, kind)() }));
-      if (kind !== 'watchlist') await onRefresh();
+      if (kind !== 'watchlist') await onRefresh(kind === 'not_this' ? { reject: film.id } : {});
     } catch {
       if (kind === 'hide') setGone((s) => toggle(s, film.id, false));
       if (kind === 'watchlist') setListed((s) => toggle(s, film.id, false));
@@ -117,7 +135,7 @@ export function PickList({
   return (
     <>
       <div aria-live="polite">
-        <Picks view={view} idle={idle} onRetry={() => void onRefresh()} onDidYouMean={onDidYouMean}>
+        <Picks view={view} idle={idle} top={top} onRetry={() => void onRefresh()} onMore={page(onMore)} onRestart={page(onRestart)} onDidYouMean={onDidYouMean}>
           {(film) => {
             if (gone.has(film.id)) return null;
             const isBusy = busy === film.id;
@@ -146,17 +164,26 @@ export function PickList({
   );
 }
 
-/** The states of a pick list, with `actions` rendered under each card. Hidden cards render nothing. */
+/**
+ * The states of a pick list, with `actions` rendered under each card. Hidden cards render nothing.
+ * A later page says which picks it holds; `top` is its list, or the end note when nothing is left.
+ */
 function Picks({
   view,
   idle,
+  top,
   onRetry,
+  onMore,
+  onRestart,
   onDidYouMean,
   children: actions,
 }: {
   view: PicksView;
   idle: string;
+  top: RefObject<HTMLElement | null>;
   onRetry(): void;
+  onMore(): void;
+  onRestart(): void;
   onDidYouMean?(d: DidYouMean): void;
   children(film: FilmView): ReactNode;
 }) {
@@ -193,24 +220,53 @@ function Picks({
         </div>
       );
     case 'done': {
-      const { items, understood } = view.data;
-      if (items.length === 0) return <NoPicks understood={understood} text={view.request.text} onDidYouMean={onDidYouMean} />;
+      const { data, page, refreshing } = view;
+      const { items, understood } = data;
+      if (items.length === 0 && page === 1) return <NoPicks understood={understood} text={view.request.text} onDidYouMean={onDidYouMean} />;
+      if (items.length === 0)
+        return (
+          <div className="state">
+            <SearchX className="state-icon" aria-hidden="true" />
+            <p ref={top as RefObject<HTMLParagraphElement | null>} tabIndex={-1} data-testid="no-more">
+              {t.tonight.noMore}
+            </p>
+            <button type="button" className="button button-ghost" onClick={onRestart} data-testid="picks-restart">
+              {t.tonight.restart}
+            </button>
+          </div>
+        );
+      const first = (page - 1) * PICKS_K;
       return (
-        <div className={view.refreshing ? 'results is-refreshing' : 'results'} aria-busy={view.refreshing}>
-          {view.refreshing && <p className="note">{t.actions.refreshing}</p>}
-          {!view.refreshing && items.length < PICKS_K && <p className="note">{t.tonight.fewer(items.length)}</p>}
-          <ol className="card-list" aria-label={t.tonight.resultsTitle}>
+        <div className={refreshing ? 'results is-refreshing' : 'results'} aria-busy={refreshing}>
+          {refreshing && <p className="note">{t.actions.refreshing}</p>}
+          {page > 1 && (
+            <div className="picks-page">
+              <p className="note" data-testid="picks-page">
+                {t.tonight.page(first + 1, first + items.length)}
+              </p>
+              <button type="button" className="link-button" onClick={onRestart} data-testid="picks-restart">
+                {t.tonight.restart}
+              </button>
+            </div>
+          )}
+          {!refreshing && page === 1 && items.length < PICKS_K && <p className="note">{t.tonight.fewer(items.length)}</p>}
+          <ol className="card-list" aria-label={t.tonight.resultsTitle} ref={top as RefObject<HTMLOListElement | null>} tabIndex={-1}>
             {items.map((item, i) => {
               const below = actions(item.film);
               return below === null ? null : (
                 <li key={item.film.id}>
-                  <FilmCard film={item.film} reasons={item.reasons} index={i}>
+                  <FilmCard film={item.film} reasons={item.reasons} index={first + i}>
                     {below}
                   </FilmCard>
                 </li>
               );
             })}
           </ol>
+          {view.more && (
+            <button type="button" className="button button-ghost picks-more" aria-disabled={refreshing} onClick={refreshing ? undefined : onMore} data-testid="more-picks">
+              {t.tonight.more}
+            </button>
+          )}
         </div>
       );
     }

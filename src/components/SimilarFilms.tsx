@@ -6,7 +6,8 @@ import { t } from '../i18n/index.ts';
 import type { FilmView } from '../server/films.ts';
 import { api, isAbort } from './api-client.ts';
 import { FilmCover } from './FilmCover.tsx';
-import { PickList, PICKS_K } from './PickList.tsx';
+import { PICKS_K } from './pick-chain.ts';
+import { PickList } from './PickList.tsx';
 import { RadioGroup } from './RadioGroup.tsx';
 import { SeedModifiers, type OfferedModifier } from './SeedModifiers.tsx';
 import { UnderstoodChips } from './UnderstoodChips.tsx';
@@ -22,7 +23,7 @@ export function SimilarFilms() {
   const [seed, setSeed] = useState<FilmView | null>(null);
   const [modifiers, setModifiers] = useState<OfferedModifier[]>([]);
   const [company, setCompany] = useState<Company>('solo');
-  const { view, run, refresh, clear } = usePicks();
+  const { view, run, more, restart, refresh, clear } = usePicks();
   const resultsRef = useRef<HTMLHeadingElement>(null);
 
   const ask = (film: FilmView, mods: readonly OfferedModifier[], co: Company) => void run({ seed: { filmId: film.id, modifiers: [...mods].sort() }, company: co, k: PICKS_K });
@@ -74,7 +75,7 @@ export function SimilarFilms() {
           </h2>
           {view.status === 'done' && <UnderstoodChips understood={view.data.understood} />}
         </div>
-        <PickList view={view} idle={t.similar.idle} onRefresh={refresh} />
+        <PickList view={view} idle={t.similar.idle} onRefresh={refresh} onMore={more} onRestart={restart} />
       </section>
     </div>
   );

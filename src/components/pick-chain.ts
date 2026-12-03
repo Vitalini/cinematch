@@ -1,0 +1,43 @@
+/**
+ * "Five more" pages through one request. The server keeps no chain: each page is the same request
+ * with every film the chain has shown, and every film rejected with "Not this", in `exclude`.
+ */
+
+/** Films on one page of picks. */
+export const PICKS_K = 5;
+/** The most film ids one request may exclude (the API's limit): twenty pages of five. */
+export const MAX_EXCLUDE = 100;
+
+export interface Chain {
+  /** The request the pages answer: mood or text, runtime and company. */
+  key: string;
+  /** The films each page has shown; a page asked again after a reaction keeps the films it showed before. */
+  pages: ReadonlyArray<readonly string[]>;
+  /** Films rejected with "Not this": no page brings them back. */
+  rejected: readonly string[];
+}
+
+/** The same request gives the same key, whatever the order of its fields; `exclude` is not part of it. */
+export const requestKey = (body: object): string => JSON.stringify(Object.entries(body).filter(([k]) => k !== 'exclude').sort(([a], [b]) => (a < b ? -1 : 1)));
+
+export const newChain = (key: string, rejected: readonly string[] = []): Chain => ({ key, pages: [], rejected });
+
+const unique = (ids: Iterable<string>) => [...new Set(ids)];
+
+/**
+ * The films page `index` (0-based) must leave out: every film of the pages before it and every
+ * rejected film, the latest kept when there are more than the API takes.
+ */
+export const excludeFor = (chain: Chain, index: number): string[] => unique([...chain.pages.slice(0, index).flat(), ...chain.rejected]).slice(-MAX_EXCLUDE);
+
+/** The chain once page `index` showed `ids`; asked again, the page keeps the films it showed before. */
+export const withPage = (chain: Chain, index: number, ids: readonly string[]): Chain => ({ ...chain, pages: [...chain.pages.slice(0, index), unique([...(chain.pages[index] ?? []), ...ids])] });
+
+/** "Not this" leaves a film out of every page; Undo lets it back. */
+export const withRejected = (chain: Chain, change: { reject?: string; restore?: string }): Chain => ({
+  ...chain,
+  rejected: unique([...chain.rejected, ...(change.reject ? [change.reject] : [])]).filter((id) => id !== change.restore),
+});
+
+/** A next page can be asked for: the last one was full, and the films to leave out fit the API's limit. */
+export const canAskMore = (chain: Chain, shown: number): boolean => shown >= PICKS_K && unique([...chain.pages.flat(), ...chain.rejected]).length <= MAX_EXCLUDE;
