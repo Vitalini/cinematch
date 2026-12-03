@@ -1,4 +1,4 @@
-import { activeNeverGenres, ceilingOf, implicitRequest, neverOk, withinCeiling } from './about.ts';
+import { activeNeverGenres, ceilingOf, implicitRequest, neverOk, requestCompany, withinCeiling } from './about.ts';
 import { minorRule } from './age.ts';
 import type { Axes, Candidate, Filters, RecommendInput, SeedModifier } from './types.ts';
 
@@ -70,7 +70,7 @@ export function buildFilters(input: RecommendInput, seed?: Candidate | null): Fi
     maxRuntimeMin,
     afterYear,
     ...seedAxisBounds(input, seed),
-    kids: request.company === 'kids' || rule.kids,
+    kids: requestCompany(request, profile.stated) === 'kids' || rule.kids,
     teenAge: rule.teenAge,
     excludeIds,
     excludeDocumentaries: !request.includeDocumentaries && seed?.documentary !== true,

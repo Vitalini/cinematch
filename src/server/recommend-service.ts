@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { recommendationLog } from '../db/schema.ts';
-import { activeNeverGenres, ceilingOf, implicitRequest } from '../engine/about.ts';
+import { activeNeverGenres, ceilingOf, implicitRequest, requestCompany } from '../engine/about.ts';
 import { minorRule } from '../engine/age.ts';
 import { MOOD_IDS } from '../engine/moods.ts';
 import { DEFAULT_K, recommend } from '../engine/recommend.ts';
@@ -22,13 +22,16 @@ const qid = z.string().regex(/^Q\d+$/, 'expected a Wikidata QID');
 export const MODIFIERS = ['lighter', 'darker', 'shorter', 'faster', 'newer'] as const satisfies readonly SeedModifier[];
 export const COMPANIES = ['solo', 'couple', 'kids'] as const satisfies readonly Company[];
 
-/** The body of `POST /api/v1/recommend`. Free text is parsed on the server; its limits win over the form's. */
+/**
+ * The body of `POST /api/v1/recommend`. Free text is parsed on the server; its limits win over the
+ * form's. Without a company (in the body or the text) the "About you" answers preset it.
+ */
 export const recommendBody = z
   .object({
     moodId: z.enum(MOOD_IDS).optional(),
     text: z.string().trim().min(1).max(300).optional(),
     maxRuntimeMin: z.number().int().min(30).max(400).optional(),
-    company: z.enum(COMPANIES).default('solo'),
+    company: z.enum(COMPANIES).optional(),
     seed: z.object({ filmId: qid, modifiers: z.array(z.enum(MODIFIERS)).max(4).default([]) }).strict().optional(),
     k: z.number().int().min(1).max(10).default(DEFAULT_K),
   })
@@ -37,6 +40,7 @@ export type RecommendBody = z.infer<typeof recommendBody>;
 
 /** What the server took from the request, so the UI can show it back. */
 export interface Understood {
+  /** The company the picks are for: the one the request names, else the one the "About you" answers preset. */
   company: Company;
   moodId?: MoodId;
   maxRuntimeMin?: number;
@@ -171,7 +175,7 @@ export async function recommendForProfile(rt: Runtime, profileId: string, body: 
     })
     .returning({ id: recommendationLog.id });
 
-  const understood: Understood = { company: request.company };
+  const understood: Understood = { company: requestCompany(request, stated) };
   if (request.moodId) understood.moodId = request.moodId;
   if (request.maxRuntimeMin != null) understood.maxRuntimeMin = request.maxRuntimeMin;
   if (request.genres?.length) understood.genres = request.genres;

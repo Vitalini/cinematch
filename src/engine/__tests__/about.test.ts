@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { activeNeverGenres, eraOf, implicitRequest, neverOk, statedPrior, withinCeiling } from '../about.ts';
+import { activeNeverGenres, eraOf, implicitRequest, neverOk, presetCompany, requestCompany, statedPrior, withinCeiling } from '../about.ts';
 import { normaliseAxis } from '../moods.ts';
 import { companyLean } from '../score.ts';
 import type { Candidate, RecommendRequest, StatedTaste } from '../types.ts';
@@ -11,7 +11,8 @@ const film = (genres: string[], level: number | null): Pick<Candidate, 'mood' | 
   genres,
   mood: level == null ? null : { axes: { tone: 0.5, pace: 0.5, intensity: normaliseAxis(level), complexity: 0.5 }, fits: {}, familyOk: false },
 });
-const request = (r: Partial<RecommendRequest>): RecommendRequest => ({ company: 'solo', ...r });
+/** A request that names no company unless `r` does. */
+const request = (r: Partial<RecommendRequest>): RecommendRequest => ({ ...r });
 
 describe('eras', () => {
   it('puts each year in exactly one era, and an unknown year in none', () => {
@@ -91,12 +92,49 @@ describe('stated priors', () => {
     expect(statedPrior({ ...NONE, watchWith: ['kids'] }, request({ moodId: 'cozy', company: 'couple' }), 0, DEFAULT_WEIGHTS)).toBeNull();
   });
 
-  it('give kids their whole lean alone, half beside other company, and never fade it', () => {
+  it('give kids half the lean beside other company on a request that names no company, and never fade it', () => {
     const kidsWeight = (watchWith: StatedTaste['watchWith'], ratedCount = 0) => statedPrior({ ...NONE, watchWith }, request({ moodId: 'cozy' }), ratedCount, { ...DEFAULT_WEIGHTS, aboutKids: 1 })?.kidsWeight;
-    expect([kidsWeight(['kids']), kidsWeight(['kids'], 40), kidsWeight(['partner', 'kids']), kidsWeight(['alone', 'kids'])]).toEqual([1, 1, 0.5, 0.5]);
+    expect([kidsWeight(['partner', 'kids']), kidsWeight(['partner', 'kids'], 40), kidsWeight(['alone', 'kids'])]).toEqual([0.5, 0.5, 0.5]);
     expect(kidsWeight(['partner'])).toBe(0);
-    expect(statedPrior({ ...NONE, watchWith: ['kids'] }, request({ moodId: 'cozy' }), 0, DEFAULT_WEIGHTS)).toMatchObject({ watchWith: [], kidsWeight: DEFAULT_WEIGHTS.aboutKids });
-    expect(statedPrior({ ...NONE, watchWith: ['kids'] }, request({ moodId: 'cozy', namesTopic: true }), 0, DEFAULT_WEIGHTS)).toBeNull();
+    expect(statedPrior({ ...NONE, watchWith: ['alone', 'kids'] }, request({ moodId: 'cozy', namesTopic: true }), 0, DEFAULT_WEIGHTS)).toBeNull();
+  });
+
+  it('lean by company: none named leans every answer, couple the partner only, kids and a named solo nothing', () => {
+    const lean = (watchWith: StatedTaste['watchWith'], company?: RecommendRequest['company']) => {
+      const prior = statedPrior({ ...NONE, watchWith }, request({ moodId: 'cozy', company }), 0, DEFAULT_WEIGHTS);
+      return prior && { watchWith: prior.watchWith, kidsWeight: prior.kidsWeight };
+    };
+    const half = DEFAULT_WEIGHTS.aboutKids / 2;
+    expect(lean(['partner', 'kids'])).toEqual({ watchWith: ['partner', 'kids'], kidsWeight: half });
+    expect(lean(['friends'])).toEqual({ watchWith: ['friends'], kidsWeight: 0 });
+    expect(lean(['partner'])).toEqual({ watchWith: ['partner'], kidsWeight: 0 });
+    expect(lean(['kids'])).toBeNull();
+    expect(lean(['kids'], 'solo')).toBeNull();
+    expect(lean(['partner', 'kids'], 'solo')).toBeNull();
+    expect(lean(['friends'], 'solo')).toBeNull();
+    expect(lean(['partner', 'kids'], 'couple')).toEqual({ watchWith: ['partner'], kidsWeight: 0 });
+    expect(lean(['friends', 'kids'], 'couple')).toBeNull();
+    expect(lean(['partner', 'kids'], 'kids')).toBeNull();
+  });
+});
+
+describe('the company preset', () => {
+  it('takes the one company the answers give, and solo for several answers or none', () => {
+    expect(presetCompany(['kids'])).toBe('kids');
+    expect(presetCompany(['partner'])).toBe('couple');
+    expect(presetCompany(['alone'])).toBe('solo');
+    expect(presetCompany(['friends'])).toBe('solo');
+    expect(presetCompany(['kids', 'partner'])).toBe('solo');
+    expect(presetCompany(['alone', 'kids'])).toBe('solo');
+    expect(presetCompany([])).toBe('solo');
+  });
+
+  it('gives way to the company a request names', () => {
+    const kidsOnly = { ...NONE, watchWith: ['kids'] as const };
+    expect(requestCompany(request({}), kidsOnly)).toBe('kids');
+    expect(requestCompany(request({ company: 'solo' }), kidsOnly)).toBe('solo');
+    expect(requestCompany(request({ company: 'couple' }), kidsOnly)).toBe('couple');
+    expect(requestCompany(request({}), undefined)).toBe('solo');
   });
 });
 

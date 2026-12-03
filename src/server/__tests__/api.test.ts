@@ -418,7 +418,7 @@ describe('"About you" answers', () => {
     const llm: Llm = { model: 'stub', stats: { calls: 0, fallbacks: 0 }, callTool: async (call) => (calls.push(call.user), null) };
     const withLlm = await createRuntime({ db: h.db, source: rt.source, cookieSecret: SECRET, loadEmbedder: async () => stubEmbedder, llm });
     const cookie = cookieOf(await handleProfile(withLlm, get('/profile')))!;
-    await handleProfilePatch(withLlm, patch({ about: { watchWith: ['kids'], lovedGenres: [], neverGenres: [], eras: [], intensity: null } }, cookie));
+    await handleProfilePatch(withLlm, patch({ about: { watchWith: ['alone', 'kids'], lovedGenres: [], neverGenres: [], eras: [], intensity: null } }, cookie));
     let seen = 0;
     for (const moodId of ['cozy', 'moving', 'epic', 'funny', 'tense', 'adrenaline']) {
       const { items } = await read(await handleRecommend(withLlm, post('/recommend', { moodId }, cookie)));
@@ -427,6 +427,32 @@ describe('"About you" answers', () => {
     expect(seen).toBeGreaterThan(0);
     expect(calls.length).toBeGreaterThan(0);
     for (const user of calls) expect(user).not.toContain(t.reasons.withKids);
+  });
+
+  it('presets the company from a single answer when the request names none, and lets a named company win for that request', async () => {
+    const cookie = await fresh();
+    const ask = async (body: object) => read(await handleRecommend(rt, post('/recommend', body, cookie)));
+    await handleProfilePatch(rt, patch({ about: { watchWith: ['kids'], lovedGenres: [], neverGenres: [], eras: [], intensity: null } }, cookie));
+    const preset = await ask({ moodId: 'cozy' });
+    expect(preset.understood.company).toBe('kids');
+    expect(preset.items.length).toBeGreaterThan(0);
+    for (const i of preset.items as Array<{ film: { id: string }; reasons: string[] }>) {
+      expect(familyFilm(fixtureCandidates.find((c) => c.id === i.film.id)!)).toBe(true);
+      expect(i.reasons).not.toContain(t.reasons.withKids);
+    }
+    const [log] = await h.db.select().from(recommendationLog).where(eq(recommendationLog.id, preset.requestId));
+    expect(log!.request).not.toHaveProperty('company');
+    for (const moodId of ['cozy', 'moving', 'epic', 'funny']) {
+      const solo = await ask({ moodId, company: 'solo' });
+      expect(solo.understood.company).toBe('solo');
+      for (const i of solo.items as Array<{ reasons: string[] }>) expect(i.reasons).not.toContain(t.reasons.withKids);
+    }
+    await handleProfilePatch(rt, patch({ about: { watchWith: ['partner'], lovedGenres: [], neverGenres: [], eras: [], intensity: null } }, cookie));
+    expect((await ask({ moodId: 'cozy' })).understood.company).toBe('couple');
+    expect((await ask({ text: 'something cozy with the kids' })).understood.company).toBe('kids');
+    await handleProfilePatch(rt, patch({ about: { watchWith: ['partner', 'kids'], lovedGenres: [], neverGenres: [], eras: [], intensity: null } }, cookie));
+    expect((await ask({ moodId: 'cozy' })).understood.company).toBe('solo');
+    expect((await read(await handleRecommend(rt, post('/recommend', { moodId: 'cozy' })))).understood.company).toBe('solo');
   });
 
   it('says which never genres and which ceiling apply to a request, and none that the request lifts', async () => {

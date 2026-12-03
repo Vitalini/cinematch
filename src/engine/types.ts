@@ -30,7 +30,8 @@ export interface RecommendRequest {
    */
   axisTarget?: Partial<Axes>;
   maxRuntimeMin?: number;
-  company: Company;
+  /** Who watches, when the request names it; without it the "About you" answers preset it (`requestCompany`). */
+  company?: Company;
   seed?: { filmId: string; modifiers: SeedModifier[] };
   /** Number of picks, default 5. */
   k?: number;
@@ -152,9 +153,9 @@ export interface Components {
   statedGenre?: number;
   /** The liked-era term; present only when the viewer likes an era and the request names no topic. */
   statedEra?: number;
-  /** The watch-company lean; present only on a solo request that names no topic, for a partner or friends answer. */
+  /** The watch-company lean; present only on a request that names no topic, for a partner or friends answer the company leaves room for (`statedPrior`). */
   company?: number;
-  /** The kids lean: its weight for a family film (`familyFilm`), else 0; present only on a solo request that names no topic, for a viewer who watches with kids. */
+  /** The kids lean: its weight for a family film (`familyFilm`), else 0; present only on a request that names no company and no topic, for Kids among other company. */
   withKids?: number;
 }
 

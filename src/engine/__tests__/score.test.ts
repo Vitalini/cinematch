@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { ageFloor, eraAffinity, familyLeaning, kidsMoodPrior } from '../age.ts';
 import { buildFilters, familyFilm, passesFilters } from '../filters.ts';
 import { keepTastePick, MOOD_FIT_POOL, moodFitSets, TASTE_PICK_MIN_LIKED, wellFitting } from '../mmr.ts';
-import { normaliseAxis } from '../moods.ts';
+import { MOODS, normaliseAxis } from '../moods.ts';
 import { rank, seedNeighbourhoods } from '../recommend.ts';
 import { closestLiked } from '../reasons.ts';
 import { axisMatch, moodTarget, requestTarget, scoreCandidate, type Scored, scoringContext, TOPIC_SHARE } from '../score.ts';
@@ -489,29 +489,42 @@ describe('stated taste', () => {
     });
   });
 
-  it('leans by watch company only on a solo request', () => {
+  it('leans by watch company when the request names no company, or names couple beside a partner answer', () => {
     const answers = { stated: stated({ watchWith: ['partner', 'kids'] }) };
-    expect(score({ moodId: 'cozy' }, answers).every((s) => s.components.company != null)).toBe(true);
-    for (const s of score({ moodId: 'cozy', company: 'couple' }, answers)) expect(s.components).not.toHaveProperty('company');
-    for (const s of score({ moodId: 'cozy' }, { stated: stated({ watchWith: ['alone'] }) })) expect(s.components).not.toHaveProperty('company');
+    expect(score({ moodId: 'cozy', company: undefined }, answers).every((s) => s.components.company != null)).toBe(true);
+    expect(score({ moodId: 'cozy', company: 'couple' }, answers).every((s) => s.components.company != null)).toBe(true);
+    for (const s of score({ moodId: 'cozy', company: 'solo' }, answers)) expect(s.components).not.toHaveProperty('company');
+    for (const s of score({ moodId: 'cozy', company: undefined }, { stated: stated({ watchWith: ['alone'] }) })) expect(s.components).not.toHaveProperty('company');
   });
 
-  it('adds the kids lean to the score of family films, on a solo bare mood only', () => {
+  it('adds half the kids lean to the score of family films, beside other company on a bare mood that names no company', () => {
     const plain = score({ moodId: 'cozy' });
-    const kids = score({ moodId: 'cozy' }, { stated: stated({ watchWith: ['kids'] }), ratedCount: 40 });
+    const mixed = score({ moodId: 'cozy', company: undefined }, { stated: stated({ watchWith: ['partner', 'kids'] }), ratedCount: 40 });
     fixtureCandidates.forEach((c, i) => {
-      const term = familyFilm(c) ? W.aboutKids : 0;
-      expect(kids[i]!.components).not.toHaveProperty('company');
-      expect(kids[i]!.components.withKids).toBe(term);
-      expect(kids[i]!.fitScore).toBe(plain[i]!.fitScore);
+      expect(mixed[i]!.components.withKids).toBe(familyFilm(c) ? W.aboutKids / 2 : 0);
+      expect(mixed[i]!.fitScore).toBe(plain[i]!.fitScore);
     });
-    expect(kids.some((s) => s.components.withKids === W.aboutKids) && kids.some((s) => s.components.withKids === 0)).toBe(true);
-    const mixed = score({ moodId: 'cozy' }, { stated: stated({ watchWith: ['partner', 'kids'] }) });
-    expect(mixed.every((s, i) => s.components.withKids === (familyFilm(fixtureCandidates[i]!) ? W.aboutKids / 2 : 0))).toBe(true);
+    expect(mixed.some((s) => s.components.withKids === W.aboutKids / 2) && mixed.some((s) => s.components.withKids === 0)).toBe(true);
     // A film with a family-leaning genre but without the family signal gets no lean.
     expect(fixtureCandidates.some((c) => familyLeaning(c) && !familyFilm(c))).toBe(true);
-    for (const s of score({ moodId: 'cozy', company: 'kids' }, { stated: stated({ watchWith: ['kids'] }) })) expect(s.components).not.toHaveProperty('withKids');
-    for (const s of score({ moodId: 'cozy', namesTopic: true }, { stated: stated({ watchWith: ['kids'] }) })) expect(s.components).not.toHaveProperty('withKids');
+    const kidsOnly = { stated: stated({ watchWith: ['kids'] }) };
+    for (const company of [undefined, 'kids', 'solo', 'couple'] as const) {
+      for (const s of score({ moodId: 'cozy', company }, kidsOnly)) expect(s.components).not.toHaveProperty('withKids');
+    }
+    for (const s of score({ moodId: 'cozy', company: undefined, namesTopic: true }, { stated: stated({ watchWith: ['partner', 'kids'] }) })) expect(s.components).not.toHaveProperty('withKids');
+  });
+
+  it('counts the company once: a chip that matches the answers equals no chip, and without answers every chip but kids ranks the same', () => {
+    for (const moodId of MOODS.map((m) => m.id)) {
+      const picks = (company: 'solo' | 'couple' | 'kids' | undefined, profile: Parameters<typeof input>[1] = {}) => rank(fixtureCandidates, input({ moodId, company }, profile)).items;
+      expect(picks('couple')).toEqual(picks('solo'));
+      expect(picks(undefined)).toEqual(picks('solo'));
+      const partner = { stated: stated({ watchWith: ['partner'] }) };
+      expect(picks('couple', partner)).toEqual(picks(undefined, partner));
+      const kidsOnly = { stated: stated({ watchWith: ['kids'] }) };
+      expect(picks(undefined, kidsOnly).map((i) => i.filmId)).toEqual(picks('kids').map((i) => i.filmId));
+      expect(picks('solo', kidsOnly)).toEqual(picks('solo'));
+    }
   });
 
   it('gives the same picks for answers that change nothing as for no answers', () => {
