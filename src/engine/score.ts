@@ -1,9 +1,11 @@
+import { eraOf, implicitRequest, statedPrior, type StatedPrior } from './about.ts';
 import { agePrior, eraAffinity, familyLeaning, kidsMoodPrior, type AgePrior } from './age.ts';
-import { AXES, MOODS, normalisePoint } from './moods.ts';
+import { MOODS, normalisePoint, targetAxes } from './moods.ts';
 import { clamp01, relativeSimilarity, type Scales, type SimilarityScale } from './scale.ts';
-import type { Axes, Candidate, Components, MoodId, RecommendInput, SeedModifier } from './types.ts';
+import { familyFilm } from './filters.ts';
+import type { Axes, Candidate, Components, MoodId, RecommendInput, SeedModifier, WatchWith } from './types.ts';
 import { dot } from './vector.ts';
-import { effectiveWeights, tasteAlpha, type Focus, type Weights } from './weights.ts';
+import { effectiveWeights, requestFocus, tasteAlpha, type Focus, type Weights } from './weights.ts';
 
 /** Axis shift per seed modifier, on top of the hard bounds in `seedAxisBounds`. `shorter` and `newer` change only the filters. */
 const MODIFIER_SHIFT: Record<SeedModifier, Partial<Axes>> = {
@@ -22,9 +24,6 @@ export function moodTarget(moodId: MoodId): Axes {
   if (!mood) throw new Error(`Unknown mood: ${moodId}`);
   return normalisePoint(mood.target);
 }
-
-/** Axes present in a target, in the fixed axis order. */
-export const targetAxes = (t: Partial<Axes>) => AXES.filter((k) => t[k] != null);
 
 /** `1 - (mean absolute difference over the target's axes)`, in [0, 1]. With all four axes it is `1 - sum / 4`. */
 export function axisMatch(a: Axes, b: Partial<Axes>): number {
@@ -51,16 +50,6 @@ export const MOOD_AXIS_SHARE = 0.5;
  * Modifiers act through hard bounds and the seed's neighbourhood, not through this share.
  */
 export const SEED_AXIS_SHARE = 0.2;
-
-/**
- * `content` when the request names what it is about: a seed film, genre or topic words, or
- * free text that maps onto no mood and no axis. Otherwise `mood`.
- */
-export function requestFocus(request: RecommendInput['request']): Focus {
-  if (request.seed) return 'content';
-  if (!request.queryVector) return 'mood';
-  return request.genres?.length || (!request.moodId && !(request.axisTarget && targetAxes(request.axisTarget).length)) ? 'content' : 'mood';
-}
 
 /** Mood component against an axis target: axis match, mixed with the mood fit when a mood is named. */
 export function targetMatch(mood: NonNullable<Candidate['mood']>, target: Partial<Axes>, moodId: MoodId | null): number {
@@ -105,6 +94,8 @@ export interface ScoringContext {
   moodScale: SimilarityScale | undefined;
   /** The age priors of a mood request that names no topic, with a viewer; null otherwise, so the score stays as it was. */
   age: AgePrior | null;
+  /** The stated priors of a request that names no topic, from the "About you" answers; null otherwise, so the score stays as it was. */
+  stated: StatedPrior | null;
 }
 
 /** Without a scale a cosine maps linearly from -1 to 1 onto [0, 1]. */
@@ -133,7 +124,9 @@ export function scoringContext(input: RecommendInput, weights: Weights, seed?: C
     notThisPenalty: weights.notThisPenalty,
     scales,
     moodScale: request.queryVector ? scales.query : scales.seed,
-    age: focus === 'mood' && profile.viewer && !request.namesTopic ? agePrior(profile.viewer, profile.ratedCount, weights) : null,
+    // Stated eras replace the era the year of birth implies; the child's terms stay.
+    age: profile.viewer && implicitRequest(request) ? agePrior(profile.viewer, profile.ratedCount, profile.stated?.eras.length ? { ...weights, ageEra: 0 } : weights) : null,
+    stated: profile.stated ? statedPrior(profile.stated, request, profile.ratedCount, weights) : null,
   };
 }
 
@@ -177,14 +170,40 @@ export interface Scored {
  * and the family term (minus `kidsFamily` without a family-leaning genre, else 0).
  */
 function ageTerms(c: Candidate, age: AgePrior): Pick<Components, 'era' | 'kidsMood' | 'kidsFamily'> {
-  const era = age.eraWeight * eraAffinity(c.year, age.birthYear, age.age);
+  const era = age.eraWeight ? age.eraWeight * eraAffinity(c.year, age.birthYear, age.age) : 0;
   if (age.kidsWeight == null || age.familyWeight == null) return { era };
   return { era, kidsMood: c.mood ? age.kidsWeight * kidsMoodPrior(c.mood.axes) : 0, kidsFamily: familyLeaning(c) ? 0 : -age.familyWeight };
 }
 
 /**
- * The age terms add to `score` only: `baseScore` and `fitScore`, and with them the set of films
- * that fit a bare mood well, stay as they are, so the requested mood always wins.
+ * The lean of a film toward the people the viewer watches with, from -0.5 to 0.5, as the mean
+ * over the answers: lighter films for a partner, livelier ones for friends, none for alone or for
+ * kids, who have their own term (`withKids`). A film without a mood row gets no tone or pace lean.
+ */
+export function companyLean(c: Pick<Candidate, 'mood'>, watchWith: readonly WatchWith[]): number {
+  const lean = (w: WatchWith) => {
+    if (!c.mood || w === 'alone' || w === 'kids') return 0;
+    return w === 'partner' ? 0.5 - c.mood.axes.tone : c.mood.axes.pace - 0.5;
+  };
+  return watchWith.length ? watchWith.reduce((s, w) => s + lean(w), 0) / watchWith.length : 0;
+}
+
+/** The stated terms of a film: the loved-genre term, the liked-era term (0 for an unknown year), the company lean and the kids lean. */
+function statedTerms(c: Candidate, prior: StatedPrior): Pick<Components, 'statedGenre' | 'statedEra' | 'company' | 'withKids'> {
+  const terms: Pick<Components, 'statedGenre' | 'statedEra' | 'company' | 'withKids'> = {};
+  if (prior.lovedGenres.length) terms.statedGenre = c.genres.some((g) => prior.lovedGenres.includes(g)) ? prior.genreWeight : 0;
+  if (prior.eras.length) {
+    const era = eraOf(c.year);
+    terms.statedEra = era && prior.eras.includes(era) ? prior.eraWeight : 0;
+  }
+  if (prior.watchWith.length) terms.company = prior.companyWeight * companyLean(c, prior.watchWith);
+  if (prior.kidsWeight) terms.withKids = familyFilm(c) ? prior.kidsWeight : 0;
+  return terms;
+}
+
+/**
+ * The age and stated terms add to `score` only: `baseScore` and `fitScore`, and with them the set
+ * of films that fit a bare mood well, stay as they are, so the requested mood always wins.
  */
 export function scoreCandidate(c: Candidate, ctx: ScoringContext): Scored {
   const comp = components(c, ctx);
@@ -192,8 +211,8 @@ export function scoreCandidate(c: Candidate, ctx: ScoringContext): Scored {
   const baseScore = round6(w.taste * comp.taste + w.mood * comp.mood + w.quality * comp.quality + w.popularity * comp.popularity + w.novelty * comp.novelty);
   const fitScore = w.taste < 1 ? round6((baseScore - w.taste * comp.taste) / (1 - w.taste)) : 0;
   const penalised = baseScore - (ctx.notThisIds.has(c.id) ? ctx.notThisPenalty : 0);
-  if (!ctx.age) return { candidate: c, components: comp, baseScore, fitScore, score: round6(penalised) };
-  const terms = ageTerms(c, ctx.age);
+  if (!ctx.age && !ctx.stated) return { candidate: c, components: comp, baseScore, fitScore, score: round6(penalised) };
+  const terms = { ...(ctx.age && ageTerms(c, ctx.age)), ...(ctx.stated && statedTerms(c, ctx.stated)) };
   const shown = Object.fromEntries(Object.entries(terms).map(([k, v]) => [k, round6(v)]));
   const added = Object.values(terms).reduce((s, v) => s + v, 0);
   return { candidate: c, components: { ...comp, ...shown }, baseScore, fitScore, score: round6(penalised + added) };

@@ -1,9 +1,14 @@
 import { sql, type SQL } from 'drizzle-orm';
 import type { Db } from '../db/client.ts';
 import type { Suitability } from '../engine/age.ts';
-import { suitabilitySql, textArray } from './candidates.ts';
+import type { EraId } from '../engine/types.ts';
+import type { AboutYou } from './about-answers.ts';
+import { suitabilitySql, textArray, withoutNeverSql } from './candidates.ts';
 import { filmEffective, moodEffective, seriesEffective } from './overrides.ts';
 import { LOVED_MIN_RATING, RATED_KINDS } from './rating.ts';
+import { DECADES, GENRE_THEME_IDS, type DecadeId, type ThemeId } from './theme-ids.ts';
+
+export type { ThemeId } from './theme-ids.ts';
 
 /**
  * Themes: rules over catalog facts, each with a pack of its best-known films and two badges
@@ -17,14 +22,9 @@ export const PACK_SIZE = 24;
 /** Titles a badge needs. */
 export const BADGE_GOAL = 10;
 
-const GENRES = ['action', 'comedy', 'drama', 'science_fiction', 'horror', 'thriller', 'romance', 'animation', 'documentary', 'crime', 'fantasy'] as const;
-const DECADES = [1970, 1980, 1990, 2000, 2010, 2020] as const;
-type DecadeId = `${(typeof DECADES)[number]}s`;
-export type ThemeId = (typeof GENRES)[number] | 'classics' | DecadeId | 'franchise' | 'series';
-
 /** The film themes, as conditions on the effective film row `f`. Each has a pack. */
 const FILM_THEMES: ReadonlyArray<{ id: ThemeId; rule: SQL }> = [
-  ...GENRES.map((g) => ({ id: g, rule: sql`${g} = any(f.genre_buckets)` })),
+  ...GENRE_THEME_IDS.map((g) => ({ id: g, rule: sql`${g} = any(f.genre_buckets)` })),
   { id: 'classics', rule: sql`f.year < 1970` },
   ...DECADES.map((d) => ({ id: `${d}s` as DecadeId, rule: sql`f.year between ${d} and ${d + 9}` })),
   { id: 'franchise', rule: sql`(f.series_qid is not null or f.franchise_qid is not null)` },
@@ -66,13 +66,36 @@ export function themeOffers(catalog: ThemeCounts, viewer: ThemeCounts): ThemeOff
 
 export const visibleThemes = (catalog: ThemeCounts): ThemeId[] => THEME_IDS.filter((id) => (catalog.get(id) ?? 0) >= MIN_THEME_TITLES);
 
-/** The ids of a film theme's pack: visible, embedded films that pass the rule, by sitelinks, then popularity, then id. */
-export async function themePack(db: Db, id: ThemeId, rule: Suitability): Promise<string[]> {
+/** The decade themes of each era the viewer can like. */
+const ERA_THEMES: Readonly<Record<EraId, readonly ThemeId[]>> = {
+  classics: ['classics'],
+  '1970s_80s': ['1970s', '1980s'],
+  '1990s_2000s': ['1990s', '2000s'],
+  '2010s_now': ['2010s', '2020s'],
+};
+
+/**
+ * The themes in the order the answers ask for: loved genres in the viewer's order, then the themes
+ * of the liked eras, then the rest in registry order. Never genres are not offered.
+ */
+export function orderThemes<T extends { id: ThemeId }>(themes: readonly T[], about: AboutYou | null): T[] {
+  if (!about) return [...themes];
+  const never = new Set<ThemeId>(about.neverGenres);
+  const first: ThemeId[] = [...about.lovedGenres, ...about.eras.flatMap((e) => ERA_THEMES[e])];
+  const rank = (id: ThemeId) => (first.includes(id) ? first.indexOf(id) : first.length);
+  return themes.filter((th) => !never.has(th.id)).sort((a, b) => rank(a.id) - rank(b.id));
+}
+
+/**
+ * The ids of a film theme's pack: visible, embedded films that pass the rule and have none of the
+ * never genres, by sitelinks, then popularity, then id.
+ */
+export async function themePack(db: Db, id: ThemeId, rule: Suitability, never?: readonly string[]): Promise<string[]> {
   const theme = filmTheme.get(id);
   if (!theme) return [];
   const res = await db.execute<{ id: string }>(sql`
     select f.id from ${filmEffective} f join film_embedding e on e.film_id = f.id left join ${moodEffective} m on m.film_id = f.id
-    where not f.hidden and ${theme.rule} and ${suitabilitySql(rule)}
+    where not f.hidden and ${theme.rule} and ${suitabilitySql(rule)} and ${withoutNeverSql(never)}
     order by f.sitelinks desc, f.pop_pct desc nulls last, substring(f.id from 2)::bigint
     limit ${PACK_SIZE}`);
   return res.rows.map((r) => r.id);

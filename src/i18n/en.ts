@@ -1,4 +1,4 @@
-import type { Company, MoodId, SeedModifier } from '../engine/types.ts';
+import type { Ceiling, Company, EraId, Intensity, MoodId, SeedModifier, WatchWith } from '../engine/types.ts';
 import type { ThemeId } from '../server/themes.ts';
 
 /** A count of films and series together: "1 title", "12 titles". */
@@ -295,6 +295,8 @@ export const en = {
     lesserKnown: 'Lesser-known films',
     axes: (words: string) => `Feel: ${words}`,
     suitability: { family: 'Family-safe', teen: 'Teen-safe' },
+    without: (labels: string) => `Without ${labels}`,
+    ceiling: { gentle: 'Gentle only', some_tension: 'Some tension at most' } satisfies Record<Ceiling, string>,
   },
   modifiers: { lighter: 'lighter', darker: 'darker', shorter: 'shorter', faster: 'faster', newer: 'newer' } satisfies Record<SeedModifier, string>,
   axes: {
@@ -316,6 +318,9 @@ export const en = {
     runtimeFit: (minutes: number, limit: number) => `${minutes} min, inside your ${limit}-minute limit`,
     hiddenGem: 'A lesser-known pick',
     eraFit: 'From the years your taste in films took shape',
+    lovedGenre: (what: string) => `You said you love ${what}`,
+    likedEra: (phrase: string) => `You said you like ${phrase}`,
+    withKids: 'You said you watch with kids',
     fallback: 'A strong all-round match for tonight',
     and: ' and ',
     list: ', ',
@@ -353,7 +358,7 @@ export const en = {
     loading: 'Loading films…',
     error: 'The film list did not load.',
   },
-  /** The optional year of birth: a step on the first Taste visit, then a field on Taste and History. */
+  /** The optional year of birth: a field on History; the About you form asks it too. */
   age: {
     title: 'Your year of birth',
     optional: 'Optional',
@@ -361,7 +366,6 @@ export const en = {
     label: 'Year of birth',
     placeholder: 'YYYY',
     save: 'Save',
-    skip: 'Skip',
     remove: 'Remove',
     saved: (year: number) => `Saved. Picks now fit someone born in ${year}.`,
     removed: 'Removed. Picks no longer use an age.',
@@ -407,6 +411,57 @@ export const en = {
     won: (names: string) => `Badge earned: ${names}!`,
     showAll: (n: number) => `Show all ${n}`,
     showFewer: 'Show fewer',
+  },
+  /** The "About you" form on the first Taste visit and in edit mode, and the starting-point sentence. */
+  aboutYou: {
+    eyebrow: 'About you',
+    title: 'First, a little about you',
+    editTitle: 'Edit what you told us',
+    lead: 'All optional. The answers stay on this machine.',
+    watchWithLegend: 'Who do you usually watch with?',
+    watchWith: { alone: 'Alone', partner: 'Partner', kids: 'Kids', friends: 'Friends' } satisfies Record<WatchWith, string>,
+    lovedLegend: 'Genres you love',
+    lovedCount: (n: number, max: number) => `${n} of ${max} chosen`,
+    neverLegend: 'Genres you never want',
+    erasLegend: 'Eras you like',
+    eras: {
+      classics: { label: 'Classics (before 1970)', phrase: 'classics from before 1970' },
+      '1970s_80s': { label: '1970s–80s', phrase: 'the 1970s and 80s' },
+      '1990s_2000s': { label: '1990s–2000s', phrase: 'the 1990s and 2000s' },
+      '2010s_now': { label: '2010s–now', phrase: 'films from 2010 on' },
+    } satisfies Record<EraId, { label: string; phrase: string }>,
+    intensityLegend: 'How intense can a film get?',
+    intensity: { gentle: 'Gentle', some_tension: 'Some tension', anything: 'Anything' } satisfies Record<Intensity, string>,
+    films: {
+      label: 'Up to three films you love',
+      placeholder: 'Search by title',
+      add: 'Add',
+      added: 'Added',
+      addLabel: (title: string) => `Add ${title} as loved`,
+      remove: 'Remove',
+      removeLabel: (title: string) => `Remove ${title}`,
+    },
+    continue: 'Continue',
+    skip: 'Skip',
+    save: 'Save',
+    cancel: 'Cancel',
+    saving: 'Saving…',
+    failed: 'Your answers were not saved. Try again.',
+    filmsFailed: 'Some films were not saved. Try again.',
+    summaryTitle: 'Your starting point',
+    /** The sentence is "You" and the parts: "You love comedies, never want horror films and keep it gentle." */
+    sentence: (parts: string) => `You ${parts}.`,
+    parts: {
+      loved: (what: string) => `love ${what}`,
+      never: (what: string) => `never want ${what}`,
+      eras: (phrases: string) => `like ${phrases}`,
+      intensity: { gentle: 'keep it gentle', some_tension: 'keep it to some tension', anything: 'take any intensity' } satisfies Record<Intensity, string>,
+      watchWith: (who: string) => `usually watch ${who}`,
+      with: { alone: 'alone', partner: 'with a partner', kids: 'with kids', friends: 'with friends' } satisfies Record<WatchWith, string>,
+    },
+    edit: 'Edit',
+    invite: 'Tell us about you',
+    inviteLead: 'Give your first picks a head start.',
   },
   about: {
     title: 'About CineMatch',
@@ -533,6 +588,7 @@ export const en = {
       empty: 'No profiles yet', name: 'Profile', created: 'Created', lastSeen: 'Last seen',
       filmMarks: 'Film marks', ratings: 'Ratings', seriesMarks: 'Series marks', actions: 'Actions',
       age: 'Age', ageBands: { under_13: 'Under 13', teen: '13–17', adult: 'Adult' }, noAge: '—',
+      about: 'About you', aboutFilled: 'Filled', aboutEmpty: '—',
       rename: 'Rename', label: 'Profile name', reset: 'Reset marks', delete: 'Delete profile',
       export: 'Export marks', import: 'Import marks', device: 'Use on this device',
       deviceDone: 'This device now uses the selected profile.',

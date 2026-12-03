@@ -74,6 +74,17 @@ describe('admin profiles', () => {
     expect(JSON.stringify(await (await routes.listProfilesRoute(request('GET'), emptyCtx())).json())).not.toMatch(/birth|[:"](2016|2012|2008|2007)\b/);
   });
 
+  it('shows only whether the "About you" answers are filled', async () => {
+    const answers = { watchWith: ['partner' as const], lovedGenres: ['comedy' as const], neverGenres: ['horror' as const], eras: ['1990s_2000s' as const], intensity: 'gentle' as const };
+    await h.db.update(profile).set({ about: answers }).where(eq(profile.id, id));
+    const empty = (await h.db.insert(profile).values({}).returning())[0]!.id;
+    const rows = await listProfiles(h.db);
+    expect(rows.find((r) => r.id === id)).toMatchObject({ aboutFilled: true });
+    expect(rows.find((r) => r.id === empty)).toMatchObject({ aboutFilled: false });
+    for (const row of rows) expect(row).not.toHaveProperty('about');
+    expect(JSON.stringify(await (await routes.listProfilesRoute(request('GET'), emptyCtx())).json())).not.toMatch(/partner|comedy|horror|1990s|gentle/);
+  });
+
   it('trims a rename, accepts 60 characters and refuses blank or 61 characters', async () => {
     expect(await renameProfile(h.db, id, { label: '  New name  ' })).toMatchObject({ label: 'New name' });
     await renameProfile(h.db, id, { label: 'x'.repeat(60) });
@@ -82,9 +93,9 @@ describe('admin profiles', () => {
 
   it('resets all marks and taste but keeps the profile and request log', async () => {
     await seed();
-    await h.db.update(profile).set({ birthYear: 2016 }).where(eq(profile.id, id));
+    await h.db.update(profile).set({ birthYear: 2016, about: { watchWith: [], lovedGenres: [], neverGenres: [], eras: [], intensity: 'gentle' } }).where(eq(profile.id, id));
     expect(await resetMarks(h.db, id)).toEqual({ reset: true });
-    expect(await h.db.select().from(profile)).toMatchObject([{ id, birthYear: null }]);
+    expect(await h.db.select().from(profile)).toMatchObject([{ id, birthYear: null, about: null }]);
     expect(await h.db.select().from(reaction)).toHaveLength(0);
     expect(await h.db.select().from(tvSeriesWatch)).toHaveLength(0);
     expect(await h.db.select().from(profileTaste)).toHaveLength(0);

@@ -11,7 +11,8 @@ import { handleProfile, handleReactionDelete, handleReactionPost } from '../api.
 import { createPgSource, loadCatalog } from '../candidates.ts';
 import { writeOverride } from '../overrides.ts';
 import { createRuntime, type Runtime } from '../runtime.ts';
-import { badgeProgress, MIN_THEME_TITLES, PACK_SIZE, themeOffers, themePack, visibleThemes, type ThemeId } from '../themes.ts';
+import { EMPTY_ABOUT, type AboutYou } from '../about-answers.ts';
+import { badgeProgress, MIN_THEME_TITLES, orderThemes, PACK_SIZE, THEME_IDS, themeOffers, themePack, visibleThemes, type ThemeId } from '../themes.ts';
 
 const stub: Embedder = { model: 'stub', dim: EMBEDDING_DIM, embed: async (texts) => texts.map(() => new Float32Array(EMBEDDING_DIM)) };
 let h: DbHandle;
@@ -81,6 +82,27 @@ describe('themes on the fixture catalog', () => {
     expect((await rt.themeCounts(NO_RULE)).get('drama')).toBe(counted - 1);
     await writeOverride(h.db, 'film', before[0]!, { hidden: false });
     rt.invalidateIndex();
+  });
+});
+
+describe('themes from the "About you" answers', () => {
+  const about = (a: Partial<AboutYou>): AboutYou => ({ ...EMPTY_ABOUT, ...a });
+  const offers = THEME_IDS.map((id) => ({ id, pack: id !== 'series' }));
+
+  it('puts loved genres first in the viewer order, then the themes of liked eras, and drops never genres', () => {
+    const ordered = orderThemes(offers, about({ lovedGenres: ['crime', 'comedy'], eras: ['2010s_now'], neverGenres: ['thriller'] })).map((o) => o.id);
+    const first: ThemeId[] = ['crime', 'comedy', '2010s', '2020s'];
+    expect(ordered).toEqual([...first, ...THEME_IDS.filter((id) => !first.includes(id) && id !== 'thriller')]);
+    expect(orderThemes(offers, null)).toEqual(offers);
+  });
+
+  it('leaves films of a never genre out of a pack', async () => {
+    const drama = await themePack(h.db, 'drama', NO_RULE);
+    const withoutCrime = await themePack(h.db, 'drama', NO_RULE, ['crime']);
+    const crime = new Set((await h.db.execute<{ id: string }>(sql`select id from film where 'crime' = any(genre_buckets)`)).rows.map((r) => r.id));
+    expect(drama.some((id) => crime.has(id))).toBe(true);
+    expect(withoutCrime.length).toBeGreaterThan(0);
+    expect(withoutCrime.some((id) => crime.has(id))).toBe(false);
   });
 });
 

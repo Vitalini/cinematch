@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
-import { buildFilters, compareQids, passesFilters } from './filters.ts';
+import { statedPrior } from './about.ts';
+import { buildFilters, compareQids, familyFilm, passesFilters } from './filters.ts';
 import { keepTastePick, moodFitSets, selectDiverse } from './mmr.ts';
 import { closeToLiked, reasonFacts } from './reasons.ts';
 import { catalogScale, type Scales, type SimilarityScale } from './scale.ts';
@@ -45,13 +46,24 @@ export function rank(candidates: readonly Candidate[], input: RecommendInput, we
   const eligible = [...unique.values()].filter((c) => passesFilters(c, filters));
   const known = { ...refs, liked, scales };
   const { picked, ctx } = pick(eligible, input, weights, known);
-  const withoutEra = ctx.age && ctx.age.eraWeight > 0 ? new Set(pick(eligible, input, { ...weights, ageEra: 0 }, known).picked.map((s) => s.candidate.id)) : null;
+  // A prior term decided a pick when the ranking without that term leaves the pick out.
+  const without = (applies: boolean | null | undefined, w: Partial<Weights>) => (applies ? new Set(pick(eligible, input, { ...weights, ...w }, known).picked.map((s) => s.candidate.id)) : null);
+  const withoutEra = without(ctx.age && ctx.age.eraWeight > 0, { ageEra: 0 });
+  const withoutGenre = without(ctx.stated && ctx.stated.lovedGenres.length > 0 && ctx.stated.genreWeight > 0, { aboutGenre: 0 });
+  const withoutStatedEra = without(ctx.stated && ctx.stated.eras.length > 0 && ctx.stated.eraWeight > 0, { aboutEra: 0 });
+  const withoutKids = without(ctx.stated && ctx.stated.kidsWeight > 0, { aboutKids: 0 });
+  const missing = (set: Set<string> | null, id: string) => set != null && !set.has(id);
   return {
     items: picked.map((s) => ({
       filmId: s.candidate.id,
       score: s.score,
       components: s.components,
-      reasons: reasonFacts(s, input, ctx, filters, known, withoutEra != null && !withoutEra.has(s.candidate.id)),
+      reasons: reasonFacts(s, input, ctx, filters, known, {
+        era: missing(withoutEra, s.candidate.id),
+        lovedGenre: missing(withoutGenre, s.candidate.id),
+        likedEra: missing(withoutStatedEra, s.candidate.id),
+        withKids: missing(withoutKids, s.candidate.id),
+      }),
     })),
     engineVersion: ENGINE_VERSION,
     weights,
@@ -71,7 +83,7 @@ function pick(eligible: readonly Candidate[], input: RecommendInput, weights: We
     const scored = films.map((c) => scoreCandidate(c, ctx));
     // A bare mood ranks only the films that fit it well, so taste orders them but never brings
     // a poor fit in; the set widens only when it leaves fewer than k picks under the caps.
-    for (pool of ctx.focus === 'mood' ? moodFitSets(scored) : [scored]) {
+    for (pool of ctx.focus === 'mood' ? moodFitSets(scored, ctx.stated?.kidsWeight ? familyFilm : undefined) : [scored]) {
       diverse = selectDiverse(pool, k, weights);
       if (diverse.length >= k) break;
     }
@@ -162,7 +174,11 @@ export async function recommend(input: RecommendInput, deps: { source: Candidate
   const { request, profile } = input;
   const [seed] = request.seed ? await source.films([request.seed.filmId]) : [];
   const liked = profile.likedIds.size > 0 ? await source.films([...profile.likedIds].sort(compareQids)) : [];
-  const candidates = await source.candidates(await candidateQuery(input, weights, seed ?? null, source));
+  const query = await candidateQuery(input, weights, seed ?? null, source);
+  // With the kids lean the candidates also hold what a child's own profile would get, so the
+  // family films that fit the mood best are there for the family group of `moodFitSets`.
+  const kids = profile.stated != null && (statedPrior(profile.stated, request, profile.ratedCount, weights)?.kidsWeight ?? 0) > 0;
+  const candidates = [...(await source.candidates(query)), ...(kids ? await source.candidates({ ...query, filters: { ...query.filters, kids: true } }) : [])];
   const likedFilms = liked.filter((l) => profile.likedIds.has(l.id));
   return rank(candidates, input, weights, { seed: seed ?? null, liked: likedFilms, scales: await fetchScales(source, input, seed ?? null, likedFilms) });
 }

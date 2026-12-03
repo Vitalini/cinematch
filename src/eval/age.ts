@@ -45,14 +45,14 @@ const K = 5;
 export const FAMILY_POOL = 30;
 
 const moodIds = MOODS.map((m) => m.id) as [MoodId, ...MoodId[]];
-const querySchema = z.discriminatedUnion('kind', [
+export const evalQuerySchema = z.discriminatedUnion('kind', [
   z.object({ id: z.string(), kind: z.literal('generic'), moodId: z.enum(moodIds) }).strict(),
   z.object({ id: z.string(), kind: z.literal('explicit'), text: z.string().min(1) }).strict(),
 ]);
-export type AgeQuery = z.infer<typeof querySchema>;
+export type AgeQuery = z.infer<typeof evalQuerySchema>;
 
 export const AGE_QUERIES_FILE = fromRoot('eval', 'age', 'queries.jsonl');
-export const loadAgeQueries = (file = AGE_QUERIES_FILE): AgeQuery[] => parseJsonl(readFileSync(file, 'utf8'), querySchema, 'eval/age/queries.jsonl');
+export const loadAgeQueries = (file = AGE_QUERIES_FILE): AgeQuery[] => parseJsonl(readFileSync(file, 'utf8'), evalQuerySchema, 'eval/age/queries.jsonl');
 
 /** The median; the mean of the two middle values for an even count; null when there is none. */
 export function median(xs: readonly number[]): number | null {
@@ -200,7 +200,7 @@ export async function runAgeEval(
   return { catalogVersion: catalog.catalogVersion, catalogChecksum: catalog.catalogChecksum, refYear: REF_YEAR, weights: { ageEra: weights.ageEra, kidsMood: weights.kidsMood, kidsFamily: weights.kidsFamily }, rows };
 }
 
-const verdict = (ok: boolean | null) => (ok == null ? '-' : ok ? 'ok' : 'FAIL');
+export const verdict = (ok: boolean | null) => (ok == null ? '-' : ok ? 'ok' : 'FAIL');
 const year = (y: number | null) => (y == null ? '-' : String(Math.round(y * 10) / 10));
 
 /** One line per viewer: suitability, the family lean, the median years and the explicit-query equality, then the verdicts. */
@@ -225,7 +225,7 @@ export function checkAgeProperties(report: AgeReport): string {
   return `age P1, P3 and P4: OK; P2 (report only): ${p2.join(', ')}`;
 }
 
-function tuned(flag: string, value: string | undefined, [min, max]: readonly [number, number]): number | undefined {
+export function tuned(flag: string, value: string | undefined, [min, max]: readonly [number, number]): number | undefined {
   if (value === undefined) return undefined;
   const n = Number(value);
   if (!(n >= min && n <= max)) throw new Error(`--${flag} must be from ${min} to ${max}`);

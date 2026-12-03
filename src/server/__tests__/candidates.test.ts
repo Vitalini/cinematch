@@ -1,3 +1,4 @@
+import { inArray } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { derive } from '../../data/derive.ts';
 import { EMBEDDING_DIM, type Embedder } from '../../data/embed/model.ts';
@@ -8,11 +9,11 @@ import { byTitle, fixtureCandidates, fixtureTags, fixtureVector, input } from '.
 import { buildFilters, passesFilters } from '../../engine/filters.ts';
 import { createMemorySource } from '../../engine/memory-source.ts';
 import { recommend } from '../../engine/recommend.ts';
-import type { CandidateQuery, CandidateSource, RecommendInput } from '../../engine/types.ts';
+import type { CandidateQuery, CandidateSource, RecommendInput, StatedTaste } from '../../engine/types.ts';
 import { moodTarget } from '../../engine/score.ts';
 import { MOOD_GENRES } from '../../engine/moods.ts';
 import { createMemoryBackedSource, createPgSource } from '../candidates.ts';
-import { catalogKnowsAWord, contentWords, namesTopic, nothingRead, parseText, titleResolver, wordAxes } from '../parse-text.ts';
+import { catalogKnowsAWord, contentWords, namedGenres, namesTopic, nothingRead, parseText, titleResolver, wordAxes } from '../parse-text.ts';
 import { buildProfile, loadProfile } from '../profile.ts';
 
 let h: DbHandle;
@@ -35,6 +36,7 @@ afterAll(async () => {
 
 const ids = (cs: Array<{ id: string }>) => cs.map((c) => c.id);
 const arrival = () => byTitle('Arrival');
+const NO_ANSWERS: StatedTaste = { watchWith: [], lovedGenres: [], neverGenres: [], eras: [], intensity: null };
 
 const requests: Array<[string, RecommendInput]> = [
   ['no filters', input()],
@@ -46,6 +48,10 @@ const requests: Array<[string, RecommendInput]> = [
   ['kids by age', input({}, { viewer: { birthYear: 2016, refYear: 2026 } })],
   ['teen 13', input({ moodId: 'tense' }, { viewer: { birthYear: 2012, refYear: 2026 } })],
   ['teen 17', input({}, { viewer: { birthYear: 2008, refYear: 2026 } })],
+  ['never drama', input({ moodId: 'moving' }, { stated: { ...NO_ANSWERS, neverGenres: ['drama'] } })],
+  ['never thriller, crime named', input({ namedGenres: ['crime'] }, { stated: { ...NO_ANSWERS, neverGenres: ['thriller'] } })],
+  ['gentle', input({ moodId: 'adrenaline' }, { stated: { ...NO_ANSWERS, intensity: 'gentle' } })],
+  ['some tension', input({}, { stated: { ...NO_ANSWERS, intensity: 'some_tension' } })],
 ];
 
 describe('candidate source: SQL and engine filters agree on the fixture DB', () => {
@@ -60,6 +66,24 @@ describe('candidate source: SQL and engine filters agree on the fixture DB', () 
       if (req.profile.viewer) expect(expected.length).toBeLessThan(fixtureCandidates.length);
     });
   }
+
+  it('judges a film without a mood row by its genres under the ceiling, in SQL as the engine does', async () => {
+    const bare = new Set(fixtureCandidates.filter((_, i) => i % 2 === 0).map((c) => c.id));
+    const saved = await h.db.select().from(filmMood).where(inArray(filmMood.filmId, [...bare]));
+    await h.db.delete(filmMood).where(inArray(filmMood.filmId, [...bare]));
+    try {
+      const films = fixtureCandidates.map((c) => (bare.has(c.id) ? { ...c, mood: null } : c));
+      for (const intensity of ['gentle', 'some_tension'] as const) {
+        const filters = buildFilters(input({}, { stated: { ...NO_ANSWERS, intensity } }));
+        const expected = films.filter((c) => passesFilters(c, filters)).map((c) => c.id).sort();
+        expect(expected.some((id) => bare.has(id))).toBe(true);
+        expect(expected.length).toBeLessThan(films.length);
+        expect(ids(await pg.candidates({ vector: fixtureVector(arrival()), target: null, moodId: null, filters, limit: 1000 })).sort()).toEqual(expected);
+      }
+    } finally {
+      await h.db.insert(filmMood).values(saved);
+    }
+  });
 
   it('applies the seed axis bounds in SQL as the engine does', async () => {
     const [seed] = await pg.films([arrival()]);
@@ -242,6 +266,22 @@ describe('free-text parser', () => {
     const r = await parse('I would like a quiet film about the sea');
     expect(r.request.seed).toBeUndefined();
     expect(r.request.queryVector?.length).toBe(EMBEDDING_DIM);
+  });
+
+  it('reads the genre themes a text names, without changing its genre filter', async () => {
+    const cases: Array<[string, string[], string[] | undefined]> = [
+      ['an animated film', ['animation'], undefined],
+      ['an action film set in space', ['action', 'science_fiction'], ['science_fiction']],
+      ['something funny', ['comedy'], ['comedy']],
+      ['something cozy under 100 minutes', [], undefined],
+    ];
+    for (const [text, named, genres] of cases) {
+      expect(namedGenres(text), text).toEqual(named);
+      const { request } = await parse(text);
+      expect(request.namedGenres, text).toEqual(named.length ? named : undefined);
+      expect(request.genres, text).toEqual(genres);
+    }
+    expect(nothingRead((await parse('an action film')).request)).toBe(true);
   });
 
   it('tells text it read nothing from, and finds whether the catalog knows any of its words', async () => {

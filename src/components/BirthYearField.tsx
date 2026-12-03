@@ -3,7 +3,7 @@
 import { useId, useState, type FormEvent } from 'react';
 import { t } from '../i18n/index.ts';
 import { api } from './api-client.ts';
-import { markAgeAsked } from './visitor.ts';
+import { markAboutAsked } from './visitor.ts';
 
 export type BirthYearError = keyof typeof t.age.errors;
 
@@ -20,12 +20,10 @@ export function birthYearError(value: string, thisYear: number): BirthYearError 
 type Status = { kind: 'idle' } | { kind: 'saving' } | { kind: 'done'; text: string } | { kind: 'error'; text: string };
 
 /**
- * The optional year of birth, saved on the profile with PATCH /api/v1/profile. It has Save, and
- * Remove once a year is set; the step form (`step`, the first Taste visit) has Skip as well. A save
- * or a skip marks the step as answered in this browser. `testId` names the container for the
- * browser specs: `age-step`, `taste-age` or `history-age`.
+ * The optional year of birth on History, saved on the profile with PATCH /api/v1/profile. It has
+ * Save, and Remove once a year is set. A save marks the About you step as answered in this browser.
  */
-export function BirthYearField({ initial, step, testId, onDone }: { initial: number | null; step?: boolean; testId: string; onDone?(year: number | null): void }) {
+export function BirthYearField({ initial }: { initial: number | null }) {
   const id = useId();
   const [value, setValue] = useState(initial == null ? '' : String(initial));
   const [year, setYear] = useState(initial);
@@ -35,11 +33,10 @@ export function BirthYearField({ initial, step, testId, onDone }: { initial: num
     setStatus({ kind: 'saving' });
     try {
       await api('/api/v1/profile', { method: 'PATCH', body: { birthYear: next } });
-      markAgeAsked();
+      markAboutAsked();
       setYear(next);
       setValue(next == null ? '' : String(next));
       setStatus({ kind: 'done', text: next == null ? t.age.removed : t.age.saved(next) });
-      onDone?.(next);
     } catch {
       setStatus({ kind: 'error', text: t.age.failed });
     }
@@ -50,15 +47,10 @@ export function BirthYearField({ initial, step, testId, onDone }: { initial: num
     if (error) setStatus({ kind: 'error', text: t.age.errors[error] });
     else void store(Number(value.trim()));
   };
-  const skip = () => {
-    markAgeAsked();
-    onDone?.(null);
-  };
-
   const saving = status.kind === 'saving';
   const invalid = status.kind === 'error';
   return (
-    <section className={step ? 'age panel age-step' : 'age panel'} aria-labelledby={`${id}-title`} data-testid={testId}>
+    <section className="age panel" aria-labelledby={`${id}-title`} data-testid="history-age">
       <h2 className="section-title" id={`${id}-title`}>
         {t.age.title} <span className="age-optional">{t.age.optional}</span>
       </h2>
@@ -87,11 +79,6 @@ export function BirthYearField({ initial, step, testId, onDone }: { initial: num
         <button type="submit" className="button button-small" disabled={saving} data-testid="age-save">
           {t.age.save}
         </button>
-        {step && (
-          <button type="button" className="button button-ghost button-small" disabled={saving} onClick={skip} data-testid="age-skip">
-            {t.age.skip}
-          </button>
-        )}
         {year != null && (
           <button type="button" className="button button-ghost button-small" disabled={saving} onClick={() => void store(null)} data-testid="age-remove">
             {t.age.remove}

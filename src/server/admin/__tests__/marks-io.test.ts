@@ -52,6 +52,13 @@ describe('marks export and import', () => {
     expect(copyTaste.nRated).toBe(sourceTaste.nRated);
   });
 
+  it('leaves the "About you" answers of the target profile unchanged', async () => {
+    const about = { watchWith: ['kids' as const], lovedGenres: ['animation' as const], neverGenres: [], eras: [], intensity: 'gentle' as const };
+    await h.db.update(profile).set({ about }).where(eq(profile.id, id));
+    await importMarks(h.db, id, { ...empty(), label: 'Renamed', reactions: [mark()] });
+    expect((await h.db.select({ about: profile.about }).from(profile).where(eq(profile.id, id)))[0]!.about).toEqual(about);
+  });
+
   it('imports twice without adding events, including duplicates within the file', async () => {
     const file = { ...empty(), reactions: [mark(), mark()], series: [series(), series()] };
     expect(await importMarks(h.db, id, file)).toMatchObject({ imported: 2, skipped: 2 });

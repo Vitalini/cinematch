@@ -1,9 +1,12 @@
-import type { MoodId } from './types.ts';
+import type { Axes, MoodId } from './types.ts';
 
 /** Mood axes on an integer scale of 1-5. */
 export const AXES = ['tone', 'pace', 'intensity', 'complexity'] as const;
 export type Axis = (typeof AXES)[number];
 export type AxisPoint = Record<Axis, number>;
+
+/** Axes present in a target, in the fixed axis order. */
+export const targetAxes = (t: Partial<Axes>) => AXES.filter((k) => t[k] != null);
 
 /** Maps an axis value of 1-5 to [0, 1]. */
 export const normaliseAxis = (v: number) => (v - 1) / 4;

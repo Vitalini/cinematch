@@ -45,7 +45,9 @@ baselines, and every step runs on your laptop from open data. No account, no API
   Tap the checked level to clear it. Rated films count as seen and leave the next picks.
 - **Taste**: about 30 well-known films, title search and theme packs of up to 24 films. Every tap
   saves at once; Show my picks works at any count. Each theme has badges for 10 rated and 10 loved.
-- **Optional year of birth**: skip it, change it or remove it on Taste or History. It enables
+- **About you**: seven optional questions shape the first Taste films and mood picks. Skip saves
+  nothing; a starting-point sentence on Taste and Stats links back to edit the answers.
+- **Optional year of birth**: skip it, change it or remove it in About you or History. It enables
   suitability rules for minors and a mild age prior for generic mood requests.
 - **Stats**: films and series seen, time watched, a three-way rating split, badges, most-loved
   genres, favourite genres, directors, actors and decades.
@@ -97,6 +99,33 @@ the family-leaning ones and removes none. The priors reorder only the well-fitti
 mood fit. A seed, genre, topic, or text naming
 anything beyond moods, feel and constraints gets no prior. The era reason appears only when
 the era term brought the film into the top picks; it names neither an age nor a birth year.
+
+**About you is an optional starting point.** Never genres are hard filters on picks and Taste
+films, except already-rated Taste films. Gentle keeps intensity levels 1–2 of 5; Some tension
+keeps 1–4; Anything adds no ceiling. The ceiling applies only to requests without a named topic,
+not to the Taste grid. Films without intensity data use a genre fallback.
+
+Loved genres and eras add small ranking terms on these generic requests, without changing mood
+fit. Each starts at 0.1 and fades by `10 / (ratedCount + 10)`: half at 10 taste-shaping films and
+one fifth at 40. Here `ratedCount` counts films with a non-zero taste weight, including watchlist
+marks, not neutral OK ratings. Stated eras replace the age-derived era term; the child terms and
+suitability rules remain. Taste starts with loved genres and eras, then fills from the usual list;
+loved themes come first. Up to three favourite films become ordinary Loved it ratings.
+
+Watch company adds a lean on generic requests with the default solo company. Partner leans
+toward gentler tone and Friends toward pace, with weight 0.04; Alone adds no lean. Kids leans
+toward family films: films that pass the kids rule and have a family-leaning genre. The 30 family
+films that fit the mood best join the mood's 30 best fits, and every family film gets 0.05, or
+0.025 when other company is chosen too: the mood still orders each group, and the lean chooses
+between them. A pick it brought in says "You said you watch with kids". Neither lean fades. Kids
+stays a soft lean: it does not enable the hard kids filter or change Tonight's company selection.
+The optional year still controls the age rules described above.
+
+**An explicit request wins.** A named topic disables the ceiling and stated score terms. A named
+genre lifts its never filter and keeps films of that genre even if they also have another never
+genre. A seed film lifts its own genres. Other never genres still apply, and the viewer's age
+rules always hold. Without answers, scores and picks are unchanged. A stated reason appears
+only when the loved-genre or era term brought the film into the picks.
 
 **No LLM at run time.** The default path uses rules, local embeddings and templates. Two optional
 layers exist and are **off by default**: an LLM that parses free text and rewords reasons, and
@@ -150,6 +179,32 @@ family-leaning films; each of those picks must have a family-leaning genre. The 
 comparison holds the suitability filter constant and turns off only the era term. Explicit
 requests keep the same ranking with and without the priors. Reproduce with
 `npm run eval:age -- --dir <catalog-copy>`; the report is `eval/reports/age.json`.
+
+### About you
+
+Measured on the same 12,000-film catalog with `aboutGenre = 0.1`, `aboutEra = 0.1`,
+`aboutCompany = 0.04`, `aboutKids = 0.05` and `aboutHalfRatings = 10`. The rules and numbers are recorded in the
+[About you plan](.docs/plans/2026-12-02-about-you-plan.md#api-and-engine-as-built-part-a).
+
+| Profile | Never pass | Explicit unchanged | Loved share: answers / empty | Ceiling pass | Loved share at 0 / 10 / 40 | Family-film share: answers / without Kids | Mood fit: answers / without Kids |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Empty | — | — | — | — | — | — | — |
+| Couple | 93/93 | 7/7 | 0.78 / 0.52 | 60/60 | 0.78 / 0.77 / 0.68 | — | — |
+| Family | 93/93 | 7/7 | 0.68 / 0.05 | 60/60 | 0.68 / 0.55 / 0.35 | 0.70 / 0.13 | 0.795 / 0.847 |
+| Noir | 93/93 | 7/7 | 1.00 / 0.83 | — | 1.00 / 1.00 / 0.93 | — | — |
+| Friends | 93/93 | 7/7 | 0.50 / 0.30 | — | 0.50 / 0.47 / 0.38 | — | — |
+| Parents | — | 7/7 | — | — | — | 0.27 / 0.00 | 0.885 / 0.905 |
+| Child | — | 7/7 | — | — | — | — | — |
+
+Never and ceiling columns count picks that pass the rule, not human suitability assessments.
+The child passes the age rule on 95/95 picks. Family watches only with kids; Parents are the
+Couple answers with kids added. A1–A6 and A9–A13 pass and block the full gate: A10 needs at least
+0.60 of the generic picks to be family films when Kids is the only company, A11 needs Kids beside
+other company to raise that share, A12 allows the kids line only on family films (34/34 and
+15/15), and A13 keeps the mean mood fit with Kids at 0.9 or more of the fit without Kids. A7 (era
+shift) and A8 (company lean) are report-only. Empty answers keep the golden scores at
+0.642 / 0.560 / 0.433. Reproduce with `npm run eval:about -- --dir <catalog-copy>`;
+the report is `eval/reports/about.json`.
 
 ## Quick start
 
@@ -245,18 +300,40 @@ per data folder.
 
 | Route | Does |
 |---|---|
-| `POST /api/v1/recommend` | `{ moodId?, text?, maxRuntimeMin?, company?, seed?, k? }` → five picks with reason lines |
+| `POST /api/v1/recommend` | `{ moodId?, text?, maxRuntimeMin?, company?, seed?, k? }` → five picks with reason lines; `understood.without?` lists active never genres and `understood.ceiling?` reports the intensity ceiling |
 | `GET /api/v1/search?q=&limit=` | films, series and the titles of matching people, with the profile's seen state and rating |
 | `GET /api/v1/stats` | counts, time on films and series, ratings, favourites, decades and a 12-month timeline |
 | `GET /api/v1/films/search?q=` | up to eight films by title, for the onboarding and seed pickers |
-| `GET`/`POST /api/v1/onboarding` | films, ratings and theme offers; `?pack=<themeId>` loads a pack; POST saves ratings |
+| `GET`/`POST /api/v1/onboarding` | films, ratings, minMarks, birthYear, about and ordered theme offers; `?pack=<themeId>` loads a pack without never genres; POST saves ratings |
 | `GET /api/v1/badges` | rated and loved progress for each visible theme |
 | `POST /api/v1/reactions` | `{ filmId, kind, rating?, requestId? }` with kind `watchlist`, `seen`, `not_this`, `hide`, `love` or `dislike`; the latest reaction per film wins |
 | `DELETE /api/v1/reactions` | `{ filmId, list }` takes a film off `watchlist`, `history`, `hidden` or `not_this` |
 | `PUT`/`DELETE /api/v1/series/watch` | marks a series seen in full or by seasons and rates it, or un-marks it |
 | `GET /api/v1/profile/lists` | watchlist, history, hidden and "not this" films, and watched series |
-| `GET`/`PATCH`/`DELETE /api/v1/profile` | summary and year of birth; PATCH sets `{ birthYear }` (null removes it); DELETE deletes the profile and clears the cookie |
+| `GET`/`PATCH`/`DELETE /api/v1/profile` | GET returns summary, birthYear and about; PATCH replaces either or both (null clears); DELETE deletes the profile and clears the cookie |
 | `GET /api/v1/health` | film and series counts and the language-model state |
+
+
+PATCH accepts `{ birthYear?, about? }` with at least one key. The year is an integer from 1900
+through the current UTC year, or null. An `about` object requires all five fields:
+
+```ts
+{
+  watchWith: ['partner'],        // alone, partner, kids, friends
+  lovedGenres: ['comedy'],       // at most five, kept in chosen order
+  neverGenres: ['thriller'],     // disjoint from lovedGenres
+  eras: ['1990s_2000s'],         // classics, 1970s_80s, 1990s_2000s, 2010s_now
+  intensity: 'gentle'            // gentle, some_tension, anything, or null
+}
+```
+
+Genres are action, comedy, drama, science_fiction, horror, thriller, romance, animation,
+documentary, crime and fantasy. Lists cannot contain duplicates; empty lists and null intensity
+mean no answer. All-empty answers become null. Watch company, never genres and eras use fixed
+list order. Unknown keys and invalid values return 400 with issue paths. PATCH returns only the
+count summary, never the answers or year. A never-genre pack returns 404. Admin profile rows
+add only `aboutFilled`, not answer values. Favourite films use `POST /api/v1/reactions` with
+`kind: 'love'`, not a new profile field.
 
 ```bash
 curl -s -X POST localhost:4310/api/v1/recommend -H 'content-type: application/json' \
@@ -346,7 +423,13 @@ scheduled jobs, live log streaming, edits to cast and descriptions, and mood axe
     <td align="center">TV series with seasons and watch time</td>
   </tr>
   <tr>
-    <td colspan="3" align="center"><img src=".github/assets/taste-phone.webp" width="390" alt="Taste on a phone with film ratings and theme packs"></td>
+    <td colspan="3" align="center"><img src=".github/assets/about-phone.webp" width="390" alt="The About you screen on a phone"></td>
+  </tr>
+  <tr>
+    <td colspan="3" align="center">Optional answers shape your starting point</td>
+  </tr>
+  <tr>
+    <td colspan="3" align="center"><img src=".github/assets/taste-phone.webp" width="390" alt="Taste on a phone with the starting-point summary and first films"></td>
   </tr>
   <tr>
     <td colspan="3" align="center">Rate films and explore theme packs</td>
@@ -438,11 +521,14 @@ fixture catalog unchanged. Rebuild them offline with
 - **Suitability data are incomplete.** MPA ratings cover 30.5% of the measured film catalog,
   mainly recent US films. The kids rule passes 914 films. Among MPA-rated films that pass the
   teen proxy alone, 42% are R or NC-17: the proxy is weak. Known ratings always take priority.
-- **The year of birth stays on this machine**, in the local profile row. It is not stored in
-  browser storage or cookies, recommendation logs, marks exports, or sent to the optional LLM.
-  The admin profile list shows an age band only. An admin backup download contains the year of
-  birth. Removing the year, resetting or deleting the profile removes it from the live profile;
-  existing backups keep their snapshot.
+- **About you answers are recommendation inputs, not a parental control.** Never genres and
+  intensity do not filter search, title pages, History or My list.
+- **The About you answers and year of birth stay on this machine**, in the local profile row.
+  They are not in browser storage, cookies, recommendation logs or the marks export, and are not
+  sent to the optional LLM. The admin profile list shows an age band and whether answers are
+  filled, not their values. An admin backup download contains the About you answers and year of
+  birth. Clearing answers or the year, resetting or deleting the profile removes the corresponding
+  data from the live profile; existing backups keep their snapshot.
 
 - **Mood fit is generous.** A mood button admits films that fit only part of the mood; the mood
   set's 0.433 shows the gap.

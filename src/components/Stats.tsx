@@ -8,9 +8,11 @@ import type { GenreFavourite, Levels, PersonFavourite, Stats as StatsData } from
 import { api, isAbort } from './api-client.ts';
 import { Badges, type Badge } from './Badges.tsx';
 import { LEVEL_ICONS } from './RatingChoice.tsx';
+import { AboutSummary } from './AboutSummary.tsx';
+import type { AboutYou } from '../server/about-answers.ts';
 import { RATING_LEVELS } from '../server/rating.ts';
 
-export type StatsLoad = { status: 'loading' } | { status: 'error' } | { status: 'ready'; stats: StatsData; badges: Badge[] };
+export type StatsLoad = { status: 'loading' } | { status: 'error' } | { status: 'ready'; stats: StatsData; badges: Badge[]; about: AboutYou | null };
 
 /** Bars as plain CSS: each bar's length is its share of the largest value, and the value is written beside it. */
 const share = (n: number, max: number) => ({ '--share': max > 0 ? n / max : 0 }) as CSSProperties;
@@ -22,8 +24,8 @@ export function Stats() {
 
   useEffect(() => {
     const ctrl = new AbortController();
-    Promise.all([api<StatsData>('/api/v1/stats', { signal: ctrl.signal }), api<Badge[]>('/api/v1/badges', { signal: ctrl.signal })])
-      .then(([stats, badges]) => { if (!ctrl.signal.aborted) setLoad({ status: 'ready', stats, badges }); })
+    Promise.all([api<StatsData>('/api/v1/stats', { signal: ctrl.signal }), api<Badge[]>('/api/v1/badges', { signal: ctrl.signal }), api<{ about: AboutYou | null }>('/api/v1/profile', { signal: ctrl.signal })])
+      .then(([stats, badges, profile]) => { if (!ctrl.signal.aborted) setLoad({ status: 'ready', stats, badges, about: profile.about }); })
       .catch((err) => !ctrl.signal.aborted && !isAbort(err) && setLoad({ status: 'error' }));
     return () => ctrl.abort();
   }, [attempt]);
@@ -73,6 +75,7 @@ export function StatsView({ load, onRetry }: { load: StatsLoad; onRetry(): void 
             {t.stats.toTaste}
           </Link>
         </div>
+        <div data-testid="stats-about"><AboutSummary about={load.about} /></div>
       </div>
     );
 
@@ -82,6 +85,7 @@ export function StatsView({ load, onRetry }: { load: StatsLoad; onRetry(): void 
   const about = (estimated: boolean) => (estimated ? <span className="stat-about">{t.stats.about} </span> : null);
   return (
     <div className="stats" data-testid="stats">
+      <div data-testid="stats-about"><AboutSummary about={load.about} /></div>
       <dl className="stat-tiles">
         <div className="stat-tile" data-testid="stat-films">
           <dt>{hasSeries ? t.stats.titlesSeen : t.stats.films}</dt>

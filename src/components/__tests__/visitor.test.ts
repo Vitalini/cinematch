@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { AGE_ASKED_KEY, ageAsked, DISMISS_KEY, forgetAgeAsked, markAgeAsked, showAgeStep, SUMMARY_KEY, TASTE_NOTE_SCRIPT, VISITOR_SCRIPT, visitorOf } from '../visitor.ts';
+import { EMPTY_ABOUT } from '../../server/about-answers.ts';
+import { ABOUT_ASKED_KEY, aboutAsked, DISMISS_KEY, forgetAboutAsked, markAboutAsked, showAboutStep, SUMMARY_KEY, TASTE_NOTE_SCRIPT, VISITOR_SCRIPT, visitorOf } from '../visitor.ts';
 
 /** Runs the two inline scripts as a browser would before the first paint, on fake globals. */
 function firstPaint(store: Record<string, string>) {
@@ -33,7 +34,7 @@ describe('the first-paint visitor flag', () => {
   });
 });
 
-describe('the year step', () => {
+describe('the About you step', () => {
   afterEach(() => vi.unstubAllGlobals());
 
   /** A browser store on the test globals. */
@@ -42,22 +43,24 @@ describe('the year step', () => {
     vi.stubGlobal('localStorage', { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => store.set(k, v), removeItem: (k: string) => store.delete(k) });
     return store;
   };
+  const fresh = { birthYear: null, about: null };
 
-  it('shows while the profile has no year and this browser has not answered it', () => {
-    expect(showAgeStep(null, false)).toBe(true);
-    expect(showAgeStep(null, true)).toBe(false);
-    expect(showAgeStep(1990, false)).toBe(false);
+  it('shows only for a profile with no answers and no year, in a browser that has not been asked', () => {
+    expect(showAboutStep(fresh, false)).toBe(true);
+    expect(showAboutStep(fresh, true)).toBe(false);
+    expect(showAboutStep({ birthYear: 1990, about: null }, false)).toBe(false);
+    expect(showAboutStep({ birthYear: null, about: { ...EMPTY_ABOUT, intensity: 'gentle' } }, false)).toBe(false);
   });
 
-  it('is answered once marked, keeps no year, and is asked again after the reset helper runs', () => {
+  it('keeps the year step flag, holds no answer, and is asked again after the reset helper runs', () => {
     const store = browserStore();
-    expect(ageAsked()).toBe(false);
-    markAgeAsked();
-    expect(ageAsked()).toBe(true);
-    expect([...store.entries()]).toEqual([[AGE_ASKED_KEY, '1']]);
-    forgetAgeAsked();
-    expect(store.has(AGE_ASKED_KEY)).toBe(false);
-    expect(showAgeStep(null, ageAsked())).toBe(true);
+    expect(ABOUT_ASKED_KEY).toBe('cinematch.ageAsked');
+    expect(aboutAsked()).toBe(false);
+    markAboutAsked();
+    expect(aboutAsked()).toBe(true);
+    expect([...store.entries()]).toEqual([[ABOUT_ASKED_KEY, '1']]);
+    forgetAboutAsked();
+    expect(store.has(ABOUT_ASKED_KEY)).toBe(false);
+    expect(showAboutStep(fresh, aboutAsked())).toBe(true);
   });
 });
-

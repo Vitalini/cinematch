@@ -1,5 +1,6 @@
 import type { ReasonFact, SeedModifier } from '../engine/types.ts';
 import { axisWords, joinWords, t } from '../i18n/index.ts';
+import type { GenreTheme } from './theme-ids.ts';
 
 export interface ReasonContext {
   title(filmId: string): string;
@@ -31,6 +32,12 @@ export function renderReason(f: ReasonFact, ctx: ReasonContext): string {
       return r.hiddenGem;
     case 'era_fit':
       return r.eraFit;
+    case 'loved_genre':
+      return r.lovedGenre(t.themes[f.genre as GenreTheme].what);
+    case 'liked_era':
+      return r.likedEra(t.aboutYou.eras[f.era].phrase);
+    case 'with_kids':
+      return r.withKids;
   }
 }
 

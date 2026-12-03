@@ -55,8 +55,8 @@
   }
 }
 
-/* The Taste screen: theme packs, a search, a grid of covers to rate, the badges and the year of
-   birth, with the progress and "Show my picks" pinned at the bottom. A phone keeps the parts above
+/* The Taste screen: the starting point, theme packs, a search, a grid of covers to rate and the
+   badges, with the progress and "Show my picks" pinned at the bottom. A phone keeps the parts above
    the grid tight, so four whole films show on the first screen. */
 .onboarding {
   display: grid;
@@ -238,13 +238,15 @@
   }
 }
 
-/* A focused level is never scrolled in behind the Taste bar and the tab bar. */
-html:has(.taste-bar) {
+/* A focused control is never scrolled in behind the Taste or About you bar and the tab bar. */
+html:has(.taste-bar),
+html:has(.about-bar) {
   scroll-padding-bottom: calc(var(--tabbar) + 112px + env(safe-area-inset-bottom));
 }
 
 @media (min-width: 1000px) {
-  html:has(.taste-bar) {
+  html:has(.taste-bar),
+  html:has(.about-bar) {
     scroll-padding-bottom: 112px;
   }
 }
@@ -374,6 +376,151 @@ html:has(.taste-bar) {
   opacity: 0.8;
 }
 
+/* About you: its own page head, seven short questions, chips that wrap, and a sticky bar. A wide
+   screen pairs the short questions in two columns; the order in the page stays the order of the
+   questions. The head's bottom space is the grid gap. */
+.about-step {
+  display: grid;
+  gap: var(--space-5);
+  max-width: 60rem;
+}
+
+.about-head {
+  padding-bottom: 0;
+}
+
+.about-form {
+  display: grid;
+  gap: var(--space-5);
+}
+
+/* A wrapper only for `inert` while saving: its questions stay items of the form's grid. */
+.about-questions {
+  display: contents;
+}
+
+.about-pair {
+  display: grid;
+  gap: var(--space-5);
+}
+
+@media (max-width: 639px) {
+  .about-step,
+  .about-form,
+  .about-pair {
+    gap: var(--space-4);
+  }
+}
+
+@media (min-width: 960px) {
+  .about-pair {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* The year error sits beside the field and within its height, so showing it when the field is
+   left moves nothing below it (a tap on the next question still lands where it was aimed). */
+.about-year {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  column-gap: var(--space-3);
+}
+
+.about-year .field-label {
+  grid-column: 1 / -1;
+}
+
+.about-year .note-error {
+  line-height: 1.3;
+}
+
+.about-film-list {
+  max-width: 560px;
+}
+
+.about-bar .button:last-child {
+  flex: 1;
+}
+
+.about-status {
+  flex-basis: 100%;
+}
+
+.about-status:empty {
+  display: none;
+}
+
+@media (min-width: 1000px) {
+  .about-bar {
+    justify-content: flex-end;
+  }
+
+  .about-bar .button:last-child {
+    flex: none;
+    min-width: 10rem;
+  }
+
+  .about-status {
+    flex-basis: auto;
+    margin-right: auto;
+  }
+}
+
+/* The starting point: a title row with Edit at its end, the sentence (or the invitation) below
+   across the whole width, so a long sentence stays a few lines on a phone. */
+.about-summary {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: var(--space-3);
+  padding: var(--space-1) var(--space-4) var(--space-3);
+  border: 1px solid var(--rule);
+  border-left: 3px solid var(--accent);
+  border-radius: var(--radius-m);
+  background: var(--surface);
+}
+
+.about-summary .field-label {
+  margin-bottom: 0;
+  font-family: var(--font-sans);
+}
+
+.about-summary p {
+  grid-column: 1 / -1;
+  font-size: var(--text-s);
+  line-height: 1.45;
+  text-wrap: pretty;
+}
+
+.about-summary .link-button {
+  grid-row: 1;
+  grid-column: 2;
+  justify-content: center;
+  min-width: var(--tap);
+}
+
+/* On Taste a phone keeps the block to one row, so four whole films still show on the first
+   screen: the heading is for screen readers only, the text sits beside the action, and the
+   sentence shows two lines at most (screen readers read all of it). */
+@media (max-width: 639px) {
+  .about-summary-compact {
+    padding-block: var(--space-2);
+  }
+
+  .about-summary-compact p {
+    grid-row: 1;
+    grid-column: 1;
+  }
+
+  .about-summary-compact[data-state='filled'] p {
+    display: -webkit-box;
+    overflow: hidden;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+  }
+}
 
 /* Badges: an icon, the name, what it asks and a meter. An earned badge turns to the accent; a badge
    earned just now pops and glows once. */
@@ -564,11 +711,6 @@ html:has(.taste-bar) {
   width: 7.5rem;
   min-height: var(--tap);
   font-variant-numeric: tabular-nums;
-}
-
-.age-step {
-  max-width: 560px;
-  border-left: 3px solid var(--accent);
 }
 
 .profile-panels {

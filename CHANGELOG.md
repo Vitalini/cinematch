@@ -9,10 +9,16 @@ no releases yet.
 
 ### Added
 
+- About you: seven optional questions, up to three favourite films saved as Loved it, and a
+  starting-point sentence with Edit on Taste and Stats. Existing profiles see an invitation.
+- Never-genre filters, an optional intensity ceiling, and loved-genre and era priors that fade
+  with ratings. Watch company adds a small lean; an explicit request wins within the age rules.
+- `eval:about` checks the fixed answer properties; blocking checks join the full gate.
+
 - Three one-tap ratings for films and series: Loved it, It was OK and Not for me. Tap the checked
   level to clear it; clearing a film rating restores an earlier watchlist mark.
 - Theme packs and badges for 10 rated and 10 loved titles per visible theme.
-- Optional, skippable year of birth, editable and removable on Taste and History. Minor profiles
+- Optional, skippable year of birth, editable and removable in About you and History. Minor profiles
   use suitability rules; generic mood requests get a mild era prior, and children a mood prior
   and a lean to family genres.
 - Rule-based age evaluation for suitability, the family lean, release-year shifts and
@@ -45,6 +51,11 @@ no releases yet.
   request templates, Dependabot and a CI workflow.
 
 ### Changed
+
+- The year step is now part of About you. The Taste year field moved into the form; History
+  keeps its year field. Taste films and theme order follow the answers.
+- The profile API reads and updates `about`; onboarding returns it with the year. Admin profile
+  rows expose only whether answers are filled. Marks exports exclude answers; backups contain them.
 
 - Taste shows about 30 films, saves every rating immediately and allows Show my picks at any count.
   On a phone the theme chips sit in one row that scrolls sideways, so the first films show on the

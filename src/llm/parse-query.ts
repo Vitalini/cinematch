@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { QUERY_PREFIX } from '../data/embed/model.ts';
 import { MOOD_GENRES, MOOD_IDS, MOODS } from '../engine/moods.ts';
 import type { SeedModifier } from '../engine/types.ts';
-import { hasContent, namesTopic, TEXT_GENRE_BUCKETS, wordAxes, type ParseDeps, type ParsedText } from '../server/parse-text.ts';
+import { hasContent, readTopic, TEXT_GENRE_BUCKETS, wordAxes, type ParseDeps, type ParsedText } from '../server/parse-text.ts';
 import type { Llm } from './client.ts';
 
 const MODIFIERS = ['lighter', 'darker', 'shorter', 'faster', 'newer'] as const satisfies readonly SeedModifier[];
@@ -61,7 +61,7 @@ export async function llmParseText(text: string, llm: Llm, deps: ParseDeps): Pro
   const q = await llm.callTool({ system: PARSE_SYSTEM, user: text, tool: PARSE_TOOL, schema: parsedQuerySchema, maxTokens: 1024 });
   if (!q) return null;
   const out: ParsedText['request'] = {};
-  if (namesTopic(text)) out.namesTopic = true;
+  readTopic(text, out);
   if (q.maxRuntimeMin != null) out.maxRuntimeMin = q.maxRuntimeMin;
   if (q.company) out.company = q.company;
   if (q.includeDocumentaries) out.includeDocumentaries = true;

@@ -6,7 +6,7 @@ test('a first visit goes through onboarding, then a mood gives five cards with r
   await expect(page.getByTestId('first-run')).toBeVisible();
   await page.getByRole('link', { name: 'Teach it your taste' }).click();
   await expect(page).toHaveURL(/\/onboarding$/);
-  await page.getByTestId('age-step').getByTestId('age-skip').click();
+  await page.getByTestId('about-step').getByTestId('about-skip').click();
 
   const rows = page.getByTestId('onboarding-film');
   await expect(rows).toHaveCount(30);

@@ -4,14 +4,14 @@ import { useEffect, useRef, useState } from 'react';
 import { t } from '../i18n/index.ts';
 import { api } from './api-client.ts';
 import { BirthYearField } from './BirthYearField.tsx';
-import { forgetAgeAsked } from './visitor.ts';
+import { forgetAboutAsked } from './visitor.ts';
 
 type Step = 'idle' | 'confirm' | 'working' | 'done' | 'failed';
 
 /**
  * The profile panels of the History screen: the year of birth, and the reset that deletes the
  * device profile after a confirmation step built into the page. A reset also forgets that this
- * browser answered the year step, so the fresh profile is asked again.
+ * browser answered the About you step, so the fresh profile is asked again.
  */
 export function ResetProfile({ birthYear, onReset }: { birthYear: number | null; onReset(): void }) {
   const [step, setStep] = useState<Step>('idle');
@@ -24,7 +24,7 @@ export function ResetProfile({ birthYear, onReset }: { birthYear: number | null;
     setStep('working');
     try {
       await api('/api/v1/profile', { method: 'DELETE' });
-      forgetAgeAsked();
+      forgetAboutAsked();
       setStep('done');
       onReset();
     } catch {
@@ -34,7 +34,7 @@ export function ResetProfile({ birthYear, onReset }: { birthYear: number | null;
 
   return (
     <div className="profile-panels">
-      <BirthYearField key={birthYear ?? 'none'} initial={birthYear} testId="history-age" />
+      <BirthYearField key={birthYear ?? 'none'} initial={birthYear} />
       <section className="reset panel" aria-labelledby="reset-title" data-testid="reset">
         <h2 className="section-title" id="reset-title">
           {t.reset.title}

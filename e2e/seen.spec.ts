@@ -76,7 +76,7 @@ test('rating a watchlisted film moves it to History; clearing restores My list',
 
 test('an OK rating on Taste counts in the saved profile summary', async ({ page }) => {
   await page.goto('/onboarding');
-  await page.getByTestId('age-step').getByTestId('age-skip').click();
+  await page.getByTestId('about-step').getByTestId('about-skip').click();
   const rows = page.getByTestId('onboarding-film');
   await expect(rows).toHaveCount(30);
   const saved = page.waitForResponse((r) => r.url().endsWith('/api/v1/reactions') && r.request().method() === 'POST');

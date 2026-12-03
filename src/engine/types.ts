@@ -48,12 +48,33 @@ export interface RecommendRequest {
    * explicit, so it gets no age prior and no era reason, also in mood focus. Set by the parser.
    */
   namesTopic?: boolean;
+  /**
+   * The genre themes the free text names ("a horror film", "an animated film"), set by the parser
+   * from the whole text. They filter nothing: they lift those genres from the viewer's never list.
+   */
+  namedGenres?: string[];
 }
 
 /** Who is watching: a year of birth and the year it is read in. The engine reads no clock. */
 export interface Viewer {
   birthYear: number;
   refYear: number;
+}
+
+export type WatchWith = 'alone' | 'partner' | 'kids' | 'friends';
+export type EraId = 'classics' | '1970s_80s' | '1990s_2000s' | '2010s_now';
+export type Intensity = 'gentle' | 'some_tension' | 'anything';
+/** An intensity answer that bounds the picks. */
+export type Ceiling = Exclude<Intensity, 'anything'>;
+
+/** What the viewer said about themselves ("About you"), with genres as genre buckets. */
+export interface StatedTaste {
+  watchWith: readonly WatchWith[];
+  /** In the viewer's order. */
+  lovedGenres: readonly string[];
+  neverGenres: readonly string[];
+  eras: readonly EraId[];
+  intensity: Intensity | null;
 }
 
 export interface RecommendProfile {
@@ -65,6 +86,8 @@ export interface RecommendProfile {
   likedIds: ReadonlySet<string>;
   /** Left undefined, never null, when the profile has no year of birth: the input and the picks stay as they were. */
   viewer?: Viewer;
+  /** Left undefined, never null, when the profile has no "About you" answers: the input and the picks stay as they were. */
+  stated?: StatedTaste;
 }
 
 export interface RecommendInput {
@@ -105,7 +128,13 @@ export type ReasonFact =
   | { kind: 'runtime_fit'; minutes: number; limit: number }
   | { kind: 'hidden_gem'; popPct: number }
   /** The era prior brought this pick in: it is not in the ranking without that term. */
-  | { kind: 'era_fit' };
+  | { kind: 'era_fit' }
+  /** A genre the viewer said they love brought this pick in: it is not in the ranking without that term. */
+  | { kind: 'loved_genre'; genre: string }
+  /** An era the viewer said they like brought this pick in: it is not in the ranking without that term. */
+  | { kind: 'liked_era'; era: EraId }
+  /** Watching with kids brought this pick in: it is not in the ranking without that term. */
+  | { kind: 'with_kids' };
 
 export interface Components {
   taste: number;
@@ -119,6 +148,14 @@ export interface Components {
   kidsMood?: number;
   /** The family term: minus `kidsFamily` for a film with no family-leaning genre, else 0; present only with `kidsMood`. */
   kidsFamily?: number;
+  /** The loved-genre term; present only when the viewer loves a genre and the request names no topic. */
+  statedGenre?: number;
+  /** The liked-era term; present only when the viewer likes an era and the request names no topic. */
+  statedEra?: number;
+  /** The watch-company lean; present only on a solo request that names no topic, for a partner or friends answer. */
+  company?: number;
+  /** The kids lean: its weight for a family film (`familyFilm`), else 0; present only on a solo request that names no topic, for a viewer who watches with kids. */
+  withKids?: number;
 }
 
 export interface RecommendItem {
@@ -157,6 +194,12 @@ export interface Filters {
   requireMood: boolean;
   /** Genre buckets a film needs at least one of, or null for any genre. */
   genres: ReadonlySet<string> | null;
+  /** The viewer's never genres the request does not lift, or null for none: a film with one fails unless it has one of `namedGenres`. */
+  neverGenres: ReadonlySet<string> | null;
+  /** The genres the request names (in its text or its genre filter); set only with `neverGenres`. */
+  namedGenres: ReadonlySet<string> | null;
+  /** The viewer's intensity ceiling, on a request that names no topic; else null. */
+  ceiling: Ceiling | null;
 }
 
 /** What the engine asks a candidate source for. */

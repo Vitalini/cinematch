@@ -1,6 +1,7 @@
-import type { Components } from './types.ts';
+import { targetAxes } from './moods.ts';
+import type { Components, RecommendRequest } from './types.ts';
 
-export const ENGINE_VERSION = 'engine-3';
+export const ENGINE_VERSION = 'engine-4';
 
 export interface Weights {
   /** Base component weights; they sum to 1. */
@@ -48,6 +49,21 @@ export interface Weights {
   kidsFamily: number;
   /** Films that shape the taste at which the era and kids-mood priors fall to half. */
   ageHalfRatings: number;
+  /** Added to the score of a film with a genre the viewer said they love, on a request that names no topic. Never to the fit. */
+  aboutGenre: number;
+  /** Added to the score of a film from an era the viewer said they like, on a request that names no topic. It replaces the age era term. */
+  aboutEra: number;
+  /** Weight of the lean toward films for a partner or friends the viewer usually watches with, on a solo request that names no topic. It does not fade. */
+  aboutCompany: number;
+  /**
+   * Added to the score of a family film (`familyFilm`) for a viewer who watches with kids, on a solo
+   * request that names no topic; half when they also chose other company. The best-fitting family
+   * films join the mood's well-fitting set for it to choose from. A soft lean, never the kids
+   * filter, and it does not fade: a parent stays a parent.
+   */
+  aboutKids: number;
+  /** Films that shape the taste at which the loved-genre and liked-era terms fall to half. */
+  aboutHalfRatings: number;
 }
 
 export const DEFAULT_WEIGHTS: Weights = Object.freeze({
@@ -70,6 +86,11 @@ export const DEFAULT_WEIGHTS: Weights = Object.freeze({
   kidsMood: 0.05,
   kidsFamily: 0.25,
   ageHalfRatings: 10,
+  aboutGenre: 0.1,
+  aboutEra: 0.1,
+  aboutCompany: 0.04,
+  aboutKids: 0.05,
+  aboutHalfRatings: 10,
 });
 
 /**
@@ -87,6 +108,16 @@ export function tasteAlpha(weights: Weights, ratedCount: number, hasTaste: boole
  * only describes a feel), where the mood leads and taste orders the films that fit it.
  */
 export type Focus = 'content' | 'mood';
+
+/**
+ * `content` when the request names what it is about: a seed film, genre or topic words, or
+ * free text that maps onto no mood and no axis. Otherwise `mood`.
+ */
+export function requestFocus(request: RecommendRequest): Focus {
+  if (request.seed) return 'content';
+  if (!request.queryVector) return 'mood';
+  return request.genres?.length || (!request.moodId && !(request.axisTarget && targetAxes(request.axisTarget).length)) ? 'content' : 'mood';
+}
 
 /**
  * The component weights for one request. Taste is scaled by the cold-start share; mood is

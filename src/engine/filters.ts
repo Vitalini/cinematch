@@ -1,4 +1,5 @@
-import { minorRule } from './age.ts';
+import { activeNeverGenres, ceilingOf, implicitRequest, neverOk, withinCeiling } from './about.ts';
+import { familyLeaning, minorRule } from './age.ts';
 import type { Axes, Candidate, Filters, RecommendInput, SeedModifier } from './types.ts';
 
 /** The highest `min_age` allowed for company "kids" (PG). */
@@ -56,6 +57,7 @@ export function buildFilters(input: RecommendInput, seed?: Candidate | null): Fi
   const excludeIds = new Set([...profile.excludeIds, ...profile.likedIds]);
   if (request.seed) excludeIds.add(request.seed.filmId);
   const rule = minorRule(profile.viewer);
+  const never = profile.stated ? activeNeverGenres(profile.stated, request, seed?.genres ?? []) : [];
   return {
     maxRuntimeMin,
     afterYear,
@@ -66,6 +68,9 @@ export function buildFilters(input: RecommendInput, seed?: Candidate | null): Fi
     excludeDocumentaries: !request.includeDocumentaries && seed?.documentary !== true,
     requireMood: request.moodId != null || request.seed != null || request.axisTarget != null,
     genres: request.genres?.length ? new Set(request.genres) : null,
+    neverGenres: never.length ? new Set(never) : null,
+    namedGenres: never.length ? new Set([...(request.namedGenres ?? []), ...(request.genres ?? [])]) : null,
+    ceiling: profile.stated && implicitRequest(request) ? ceilingOf(profile.stated.intensity) : null,
   };
 }
 
@@ -73,6 +78,13 @@ export function buildFilters(input: RecommendInput, seed?: Candidate | null): Fi
 export function kidsOk(c: Pick<Candidate, 'minAge' | 'mood'>): boolean {
   return c.minAge != null ? c.minAge <= KIDS_MAX_AGE : c.mood?.familyOk === true;
 }
+
+/**
+ * A family film: what a child's own profile gets and prefers, a film that passes the kids rule
+ * and has a family-leaning genre (`familyLeaning`, the signal of `kidsFamily`). The kids lean
+ * of the watch company targets these films.
+ */
+export const familyFilm = (c: Pick<Candidate, 'minAge' | 'mood' | 'genres'>) => kidsOk(c) && familyLeaning(c);
 
 /**
  * Teen rule at age floor `age`: a rated film from its minimum age (PG-13 from 13, R at 17, NC-17
@@ -93,6 +105,8 @@ export function passesFilters(c: Candidate, f: Filters): boolean {
   if (f.excludeDocumentaries && c.documentary) return false;
   if (f.requireMood && c.mood == null) return false;
   if (f.genres && !c.genres.some((g) => f.genres!.has(g))) return false;
+  if (!neverOk(c, f)) return false;
+  if (f.ceiling && !withinCeiling(c, f.ceiling)) return false;
   for (const [k, min] of Object.entries(f.axisMin)) if (!c.mood || c.mood.axes[k as keyof Axes] < min) return false;
   for (const [k, max] of Object.entries(f.axisMax)) if (!c.mood || c.mood.axes[k as keyof Axes] > max) return false;
   return true;

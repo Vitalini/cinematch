@@ -322,6 +322,65 @@ legend {
   outline-offset: 1px;
 }
 
+/* Toggle chips that answer a question: they wrap onto more rows, never sideways. A chosen chip
+   takes the accent and a check; a live note (a count) sits at the end of the legend's line. */
+.choice-question legend {
+  width: 100%;
+}
+
+.choice-note {
+  float: right;
+  font-weight: 600;
+  letter-spacing: normal;
+  text-transform: none;
+  font-variant-numeric: tabular-nums;
+}
+
+.choice-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.choice-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-width: var(--tap);
+  min-height: var(--tap);
+  padding: 0 10px;
+  border: 1px solid var(--rule-strong);
+  border-radius: var(--radius-pill);
+  background: var(--surface);
+  color: var(--ink);
+  font-size: var(--text-s);
+  font-weight: 600;
+  white-space: nowrap;
+  transition: background-color var(--dur-fast) var(--ease), border-color var(--dur-fast) var(--ease);
+}
+
+.choice-chip:hover:not(:disabled) {
+  border-color: var(--ink);
+}
+
+.choice-chip[aria-pressed='true'] {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+
+.choice-chip .icon {
+  width: 16px;
+  height: 16px;
+  margin-left: calc(-1 * var(--space-1));
+  color: var(--accent);
+  stroke-width: 2.5;
+}
+
+.choice-chip:disabled {
+  opacity: 0.45;
+}
+
 /* What the server understood, as chips. */
 .chips {
   display: flex;
