@@ -6,14 +6,15 @@ import { openDb, type DbHandle } from '../../db/client.ts';
 import { loadFixture } from '../../db/load-fixture.ts';
 import { filmMood, profile, reaction } from '../../db/schema.ts';
 import { byTitle, fixtureCandidates, fixtureTags, fixtureVector, input } from '../../engine/__tests__/fixture-source.ts';
-import { buildFilters, passesFilters } from '../../engine/filters.ts';
+import { buildFilters, familyFilm, passesFilters } from '../../engine/filters.ts';
 import { createMemorySource } from '../../engine/memory-source.ts';
 import { recommend } from '../../engine/recommend.ts';
 import type { CandidateQuery, CandidateSource, RecommendInput, StatedTaste } from '../../engine/types.ts';
 import { moodTarget } from '../../engine/score.ts';
 import { MOOD_GENRES } from '../../engine/moods.ts';
 import { createMemoryBackedSource, createPgSource } from '../candidates.ts';
-import { catalogKnowsAWord, contentWords, namedGenres, namesTopic, nothingRead, parseText, titleResolver, wordAxes } from '../parse-text.ts';
+import { catalogKnowsAWord, contentWords, namedGenres, namesTopic, nothingRead, parseText, wordAxes } from '../parse-text.ts';
+import { loadTextNames, type TextNames } from '../text-names.ts';
 import { buildProfile, loadProfile } from '../profile.ts';
 
 let h: DbHandle;
@@ -50,8 +51,14 @@ const requests: Array<[string, RecommendInput]> = [
   ['teen 17', input({}, { viewer: { birthYear: 2008, refYear: 2026 } })],
   ['never drama', input({ moodId: 'moving' }, { stated: { ...NO_ANSWERS, neverGenres: ['drama'] } })],
   ['never thriller, crime named', input({ namedGenres: ['crime'] }, { stated: { ...NO_ANSWERS, neverGenres: ['thriller'] } })],
+  ['never horror and romance, horror named', input({ genres: ['horror'], namedGenres: ['horror'] }, { stated: { ...NO_ANSWERS, neverGenres: ['horror', 'romance', 'thriller'] } })],
   ['gentle', input({ moodId: 'adrenaline' }, { stated: { ...NO_ANSWERS, intensity: 'gentle' } })],
   ['some tension', input({}, { stated: { ...NO_ANSWERS, intensity: 'some_tension' } })],
+  ['the 2010s', input({ years: { from: 2010, to: 2019 } })],
+  ['not scary, horror named', input({ withoutGenres: ['horror'], namedGenres: ['horror'] })],
+  ['slow and not dark', input({ axisBounds: { pace: { max: 0.5 }, tone: { max: 0.5 } } })],
+  ['fast-paced', input({ axisBounds: { pace: { min: 0.5 } } })],
+  ["a director's films", input({ onlyIds: ['Prisoners', 'Sicario', 'Arrival', 'Dune'].map(byTitle) })],
 ];
 
 describe('candidate source: SQL and engine filters agree on the fixture DB', () => {
@@ -66,6 +73,13 @@ describe('candidate source: SQL and engine filters agree on the fixture DB', () 
       if (req.profile.viewer) expect(expected.length).toBeLessThan(fixtureCandidates.length);
     });
   }
+
+  it('finds the same family films in SQL as the family signal', async () => {
+    const filters = buildFilters(input({ company: 'kids' }));
+    const expected = fixtureCandidates.filter(familyFilm).map((c) => c.id).sort();
+    expect(expected).toHaveLength(5);
+    expect(ids(await pg.candidates({ vector: null, target: null, moodId: null, filters, limit: 1000 })).sort()).toEqual(expected);
+  });
 
   it('judges a film without a mood row by its genres under the ceiling, in SQL as the engine does', async () => {
     const bare = new Set(fixtureCandidates.filter((_, i) => i % 2 === 0).map((c) => c.id));
@@ -166,7 +180,8 @@ const stubEmbedder: Embedder = {
 };
 
 describe('free-text parser', () => {
-  const parse = (t: string) => parseText(t, { embedder: stubEmbedder, resolveTitle: titleResolver(h.db) });
+  let names: Promise<TextNames> | undefined;
+  const parse = async (t: string) => parseText(t, { embedder: stubEmbedder, names: await (names ??= loadTextNames(h.db)) });
 
   it('extracts runtime, company and seed from "under 90 minutes with kids like Paddington"', async () => {
     const r = await parse('under 90 minutes with kids like Paddington');

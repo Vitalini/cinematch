@@ -6,6 +6,7 @@ import { MOODS } from '../../engine/moods.ts';
 import type { Candidate } from '../../engine/types.ts';
 import { BIRTH_YEARS, checkAgeProperties, familyMisses, firstDifference, loadAgeQueries, median, medianOfMedians, p2Holds, REF_YEAR, runAgeEval, unsuitable, type AgeReport } from '../age.ts';
 import { loadEvalCatalog } from '../run.ts';
+import { NO_NAMES } from '../../server/text-names.ts';
 
 const film = (over: Partial<Candidate>): Candidate => ({ ...fixtureCandidates[0]!, ...over });
 const viewer = (birthYear: number) => ({ birthYear, refYear: REF_YEAR });
@@ -80,7 +81,7 @@ describe('the age evaluation on the fixture catalog, without the language model'
   beforeAll(async () => {
     h = await openDb('memory:');
     await loadFixtureCatalog(h.db);
-    report = await runAgeEval(await loadEvalCatalog(h.db), loadAgeQueries(), { embedder: null, resolveTitle: async () => null });
+    report = await runAgeEval(await loadEvalCatalog(h.db), loadAgeQueries(), { embedder: null, names: NO_NAMES });
   }, 60_000);
   afterAll(async () => {
     await h.close();

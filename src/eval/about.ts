@@ -6,9 +6,9 @@
  *   npm run eval:about -- --dir data/pglite-full
  *   npm run eval:about -- --genre 0.15 --era 0.1 --company 0.05 --kids 0.1   # a tuning run inside the allowed range
  *
- * A1 (blocking) never: no top-5 pick has an active never genre, unless it has a genre the query names.
+ * A1 (blocking) never: no top-5 pick has an active never genre, whatever other genre the query names.
  * A2 (blocking) explicit untouched: an explicit query's top 5 with the full answers equals the top 5
- *   with only the never list kept.
+ *   with only the never list and the watch company kept.
  * A3 (blocking) naming wins: a query that names a never genre gets the top 5 of the empty profile.
  * A4 (blocking) loved share rises: on the generic queries, the share of picks with a loved genre is
  *   higher than the empty profile's.
@@ -16,14 +16,29 @@
  * A6 (blocking) fade: the loved share at 0 ratings is higher than at 40.
  * A7 (reported) eras: the median release year moves toward the liked eras.
  * A8 (reported) company: the watch company moves the picks its way.
- * A9 (blocking) child: every pick of a viewer under 13 passes the kids rule.
+ * A9 (blocking) child: every pick of a viewer under 13 is a family film (`familyFilm`: made for
+ *   children or families).
  * A10 (blocking) kids only: with Kids as the only company, at least 0.6 of the generic picks are
- *   family films (`familyFilm`: a family-leaning genre and the kids rule).
+ *   family films (the preset kids filter makes them all family films), and with "solo" named no
+ *   pick, generic or explicit, has the kids lean or its line.
  * A11 (blocking) kids and others: with Kids and other company, the share of family films among the
  *   generic picks is higher than for the same answers without Kids.
  * A12 (blocking) kids line: every pick that says "You said you watch with kids" is a family film.
- * A13 (blocking) mood kept: with Kids, the mean requested-mood fit of the generic picks is at least
- *   0.9 of the same answers' without Kids.
+ * A13 (blocking) mood kept: with Kids and other company (the soft lean), the mean requested-mood fit
+ *   of the generic picks is at least 0.9 of the same answers' without Kids. With Kids alone the
+ *   preset is the kids filter, whose cost the family signal accepts: its fit is reported only.
+ * A14 (blocking) with-kids chip: with company "kids", every top-5 pick of every profile, the empty
+ *   one included, on the generic and the explicit queries, is a family film.
+ * A15 (blocking) company once: the company counts once. The couple profile's top 5 with "couple"
+ *   named equals its top 5 with no company named (the preset); the empty profile's top 5 is the
+ *   same for "couple", "solo" and no company; and with "kids" named no pick of any profile has the
+ *   kids lean or its line.
+ * A16 (blocking) five more: for every profile and query, the next page (the same request with the
+ *   first five excluded) shares no film with the first, and keeps A1, A5, A9 and A14: no active
+ *   never genre, the ceiling on the generic queries, family films only for a child and with "kids".
+ * Every query names no company, as the screen sends it while the chip shows the preset, so the
+ * answers preset the company (`requestCompany`): Kids alone gives the kids filter, Partner alone
+ * "couple". A company named in a request sets the answers' company aside for that request.
  * Explicit queries need the local language model; without it they are skipped and counted.
  */
 import { readFileSync } from 'node:fs';
@@ -32,13 +47,14 @@ import { parseArgs } from 'node:util';
 import { isMain, runCli } from '../cli.ts';
 import { getEmbedder, type Embedder } from '../data/embed/model.ts';
 import { openDb } from '../db/client.ts';
-import { activeNeverGenres, ceilingOf, withinCeiling } from '../engine/about.ts';
-import { familyFilm, kidsOk } from '../engine/filters.ts';
+import { activeNeverGenres, ceilingOf, presetCompany, withinCeiling } from '../engine/about.ts';
+import { familyFilm } from '../engine/filters.ts';
 import { recommend } from '../engine/recommend.ts';
-import type { Candidate, RecommendItem, RecommendProfile, RecommendRequest, StatedTaste } from '../engine/types.ts';
+import type { Candidate, Company, RecommendItem, RecommendProfile, RecommendRequest, StatedTaste } from '../engine/types.ts';
 import { DEFAULT_WEIGHTS, type Weights } from '../engine/weights.ts';
 import { fromRoot } from '../paths.ts';
-import { parseText, titleResolver } from '../server/parse-text.ts';
+import { parseText } from '../server/parse-text.ts';
+import { loadTextNames, type TextNames } from '../server/text-names.ts';
 import { buildProfile } from '../server/profile.ts';
 import { evalQuerySchema, firstDifference, medianOfMedians, REF_YEAR, tuned, verdict, type AgeQuery } from './age.ts';
 import { parseJsonl } from './golden.ts';
@@ -51,8 +67,9 @@ export const TUNING = { aboutGenre: [0.05, 0.2], aboutEra: [0.05, 0.2], aboutCom
 export const KIDS_ONLY_FLOOR = 0.6;
 /**
  * A13: the least mean requested-mood fit of the generic picks with Kids, as a share of the same
- * answers' without Kids. Measured at aboutKids 0.05 the lean costs 6% of the fit for Kids only and
- * 2% beside a partner; from 0.15, where nearly every pick is a family film, it costs over 10%.
+ * answers' without Kids. Measured on the family signal at aboutKids 0.08 the lean costs 9% of the
+ * fit for Kids only and 2% beside a partner; from 0.15, where nearly every pick is a family film,
+ * it costs over 12%.
  */
 export const MOOD_FIT_SHARE = 0.9;
 
@@ -83,9 +100,9 @@ export const NAMING: Partial<Record<ProfileId, readonly string[]>> = { couple: [
 /** A7: where the liked eras should move the median release year, against the empty profile. */
 export const ERA_DIRECTION: Partial<Record<ProfileId, 'lower' | 'higher' | 'closer to 2000'>> = { noir: 'lower', family: 'higher', couple: 'closer to 2000' };
 /** A8: the measure the watch company should move, against the same answers without it. */
-type CompanyMetric = 'kidsOk share' | 'mean tone' | 'mean pace';
+type CompanyMetric = 'family share' | 'mean tone' | 'mean pace';
 export const COMPANY_METRIC: Partial<Record<ProfileId, { metric: CompanyMetric; up: boolean }>> = {
-  family: { metric: 'kidsOk share', up: true },
+  family: { metric: 'family share', up: true },
   couple: { metric: 'mean tone', up: false },
   friends: { metric: 'mean pace', up: true },
 };
@@ -99,9 +116,8 @@ const mean = (xs: readonly number[]) => (xs.length ? xs.reduce((a, b) => a + b, 
 /** The share of picks with at least one loved genre; null with no picks. */
 export const lovedShare = (picks: readonly Candidate[], loved: readonly string[]) => share(picks, (c) => c.genres.some((g) => loved.includes(g)));
 
-/** The picks with an active never genre and none of the genres the query names (A1, D2). */
-export const neverMisses = (picks: readonly Candidate[], active: readonly string[], named: readonly string[]) =>
-  picks.filter((c) => c.genres.some((g) => active.includes(g)) && !c.genres.some((g) => named.includes(g)));
+/** The picks with an active never genre (A1). */
+export const neverMisses = (picks: readonly Candidate[], active: readonly string[]) => picks.filter((c) => c.genres.some((g) => active.includes(g)));
 
 /** A test of two measurements; null when either is unknown. */
 const holds = (a: number | null, b: number | null, test: (a: number, b: number) => boolean) => (a == null || b == null ? null : test(a, b));
@@ -110,7 +126,7 @@ const holds = (a: number | null, b: number | null, test: (a: number, b: number) 
 export const fades = (fade: { r0: number | null; r40: number | null }) => holds(fade.r0, fade.r40, (r0, r40) => r0 > r40);
 
 const companyValue = (metric: CompanyMetric, picks: readonly Candidate[]) =>
-  metric === 'kidsOk share' ? share(picks, kidsOk) : mean(picks.flatMap((c) => (c.mood ? [metric === 'mean tone' ? c.mood.axes.tone : c.mood.axes.pace] : [])));
+  metric === 'family share' ? share(picks, familyFilm) : mean(picks.flatMap((c) => (c.mood ? [metric === 'mean tone' ? c.mood.axes.tone : c.mood.axes.pace] : [])));
 
 type Count = { checked: number; passed: number };
 type Pair = { answers: number | null; withoutKids: number | null };
@@ -129,8 +145,14 @@ export interface AboutRow {
    * and their mean requested-mood fit; and the picks that say "You said you watch with kids" with
    * those of them that are family films.
    */
-  kids: { family: Pair; moodFit: Pair; line: Count } | null;
+  kids: { family: Pair; moodFit: Pair; line: Count; namedSolo: Count } | null;
   child: Count | null;
+  /** Top-5 picks with company "kids", generic and explicit, and those of them that are family films. */
+  kidsChip: Count;
+  /** The generic queries whose top 5 stays the same across the company variants A15 compares (none for the other profiles), and the kids-chip picks without the kids lean. */
+  companyOnce: { equal: number; total: number; kidsChipNoLean: Count };
+  /** The next page of every query: its picks, those also on the first page, and the A1, A5, A9 and A14 checks on it. */
+  nextPage: { picks: number; repeated: number; never: Count | null; ceiling: Count | null; child: Count | null; kidsChip: Count };
   a1: boolean | null;
   a2: boolean | null;
   a3: boolean | null;
@@ -144,6 +166,9 @@ export interface AboutRow {
   a11: boolean | null;
   a12: boolean | null;
   a13: boolean | null;
+  a14: boolean | null;
+  a15: boolean | null;
+  a16: boolean | null;
 }
 
 export interface AboutReport {
@@ -156,18 +181,18 @@ export interface AboutReport {
 
 type Prepared = { query: AgeQuery; request: RecommendRequest };
 
-/** Runs every query for every profile and answer variant and computes A1-A13 per profile. */
+/** Runs every query for every profile and answer variant and computes A1-A16 per profile. */
 export async function runAboutEval(
   catalog: EvalCatalog,
   queries: readonly AgeQuery[],
-  deps: { embedder: Embedder | null; resolveTitle(title: string): Promise<string | null> },
+  deps: { embedder: Embedder | null; names: TextNames },
   weights: Weights = DEFAULT_WEIGHTS,
 ): Promise<AboutReport> {
   const prepared: Prepared[] = [];
   let skipped = 0;
   for (const query of queries) {
-    if (query.kind === 'generic') prepared.push({ query, request: { moodId: query.moodId, company: 'solo', k: K } });
-    else if (deps.embedder) prepared.push({ query, request: { company: 'solo', ...(await parseText(query.text, { embedder: deps.embedder, resolveTitle: deps.resolveTitle })).request, k: K } });
+    if (query.kind === 'generic') prepared.push({ query, request: { moodId: query.moodId, k: K } });
+    else if (deps.embedder) prepared.push({ query, request: { ...(await parseText(query.text, { embedder: deps.embedder, names: deps.names })).request, k: K } });
     else skipped++;
   }
   const generic = prepared.filter((p) => p.query.kind === 'generic');
@@ -183,14 +208,47 @@ export async function runAboutEval(
   const film = (i: RecommendItem) => catalog.byId.get(i.filmId)!;
   const top = async (p: Prepared, profile: RecommendProfile) => (await ranked(p, profile)).map(film);
   const all = (ps: readonly Prepared[], profile: RecommendProfile) => Promise.all(ps.map((p) => top(p, profile)));
+  const named = (ps: readonly Prepared[], company: Company) => ps.map((p) => ({ ...p, request: { ...p.request, company } }));
+  const itemsOf = (ps: readonly Prepared[], profile: RecommendProfile) => Promise.all(ps.map((q) => ranked(q, profile))).then((r) => r.flat());
+  /** The picks a kids lean or its line touched. */
+  const leaned = (items: readonly RecommendItem[]) => items.filter((i) => (i.components.withKids ?? 0) > 0 || i.reasons.some((f) => f.kind === 'with_kids'));
+  const noLean = (items: readonly RecommendItem[]): Count => ({ checked: items.length, passed: items.length - leaned(items).length });
+  const sameTop = async (profile: RecommendProfile, variants: ReadonlyArray<Company | undefined>) => {
+    const rankings = await Promise.all(variants.map((c) => all(c ? named(generic, c) : generic, profile)));
+    return generic.filter((_, i) => rankings.every((r) => firstDifference(ids(r[i]!), ids(rankings[0]![i]!)) == null)).length;
+  };
   const ids = (picks: readonly Candidate[]) => picks.map((c) => c.id);
+  const seedGenresOf = (q: Prepared) => (q.request.seed && catalog.byId.get(q.request.seed.filmId)?.genres) || [];
   const medianYear = (rankings: readonly Candidate[][]) => medianOfMedians(rankings.map((picks) => picks.map((c) => c.year)));
+  /** The next page of every query ("Five more"): the same request without the films of its first page. */
+  const nextPages = (ps: readonly Prepared[], profile: RecommendProfile, first: readonly Candidate[][]) =>
+    Promise.all(ps.map((q, i) => top({ ...q, request: { ...q.request, excludeIds: ids(first[i]!) } }, profile)));
+  const passing = <T>(picks: readonly T[], ok: (c: T) => boolean): Count => ({ checked: picks.length, passed: picks.filter(ok).length });
 
   const emptyProfile = ABOUT_PROFILES[0]!;
   const empty = { generic: await all(generic, profileOf(emptyProfile)), explicit: await all(explicit, profileOf(emptyProfile)) };
   const rows: AboutRow[] = [];
   for (const p of ABOUT_PROFILES) {
     const answers = p === emptyProfile ? empty : { generic: await all(generic, profileOf(p)), explicit: await all(explicit, profileOf(p)) };
+    const chipRanked = await Promise.all(named(prepared, 'kids').map((q) => ranked(q, profileOf(p))));
+    const chipItems = chipRanked.flat();
+    const kidsChip = { checked: chipItems.length, passed: chipItems.map(film).filter(familyFilm).length };
+    const asked = [...generic, ...explicit];
+    const firstPages = [...answers.generic, ...answers.explicit];
+    const second = await nextPages(asked, profileOf(p), firstPages);
+    const chipSecond = (await nextPages(named(prepared, 'kids'), profileOf(p), chipRanked.map((items) => items.map(film)))).flat();
+    const adult = p.stated && ADULT_ANSWERS.includes(p.id) ? p.stated : null;
+    const ceilingRule = adult && ceilingOf(adult.intensity);
+    const nextPage = {
+      picks: second.flat().length,
+      repeated: second.reduce((n, picks, i) => n + picks.filter((c) => firstPages[i]!.some((f) => f.id === c.id)).length, 0),
+      never: adult && passing(second.flatMap((picks, i) => picks.map((c) => ({ c, q: asked[i]! }))), ({ c, q }) => neverMisses([c], activeNeverGenres(adult, q.request, seedGenresOf(q))).length === 0),
+      ceiling: ceilingRule ? passing(second.slice(0, generic.length).flat(), (c) => withinCeiling(c, ceilingRule)) : null,
+      child: p.birthYear ? passing(second.flat(), familyFilm) : null,
+      kidsChip: passing(chipSecond, familyFilm),
+    };
+    const onceVariants = p === emptyProfile ? (['couple', 'solo', undefined] as const) : p.stated && presetCompany(p.stated.watchWith) === 'couple' ? (['couple', undefined] as const) : null;
+    const companyOnce = { equal: onceVariants ? await sameTop(profileOf(p), onceVariants) : 0, total: onceVariants ? generic.length : 0, kidsChipNoLean: noLean(chipItems) };
     const row: AboutRow = {
       profile: p.id,
       never: null,
@@ -203,13 +261,20 @@ export async function runAboutEval(
       company: null,
       kids: null,
       child: null,
+      kidsChip,
+      companyOnce,
       a1: null, a2: null, a3: null, a4: null, a5: null, a6: null, a7: null, a8: null, a9: null, a10: null, a11: null, a12: null, a13: null,
+      // A property that checked no pick holds nothing: an empty answer fails it.
+      a14: kidsChip.checked > 0 && kidsChip.passed === kidsChip.checked,
+      a15: companyOnce.equal === companyOnce.total && companyOnce.kidsChipNoLean.passed === companyOnce.kidsChipNoLean.checked,
+      a16: nextPage.repeated === 0 && [nextPage.never, nextPage.ceiling, nextPage.child, nextPage.kidsChip].every((c) => c == null || c.passed === c.checked),
+      nextPage,
     };
     rows.push(row);
     const stated = p.stated;
     if (!stated) continue;
 
-    const neverOnly = await all(explicit, profileOf(p, { ...NO_ANSWERS, neverGenres: stated.neverGenres }));
+    const neverOnly = await all(explicit, profileOf(p, { ...NO_ANSWERS, neverGenres: stated.neverGenres, watchWith: stated.watchWith }));
     const differences = explicit.flatMap((q, i) => {
       const rank = firstDifference(ids(answers.explicit[i]!), ids(neverOnly[i]!));
       return rank == null ? [] : [{ queryId: q.query.id, rank }];
@@ -238,25 +303,32 @@ export async function runAboutEval(
 
     if (stated.watchWith.includes('kids')) {
       const others = stated.watchWith.filter((w) => w !== 'kids');
-      const items = (ps: readonly Prepared[], s: StatedTaste) => Promise.all(ps.map((q) => ranked(q, profileOf(p, s)))).then((r) => r.flat());
-      const [withKids, withoutKids, explicitKids] = await Promise.all([items(generic, stated), items(generic, { ...stated, watchWith: others }), items(explicit, stated)]);
+      const [withKids, withoutKids, explicitKids, soloNamed] = await Promise.all([
+        itemsOf(generic, profileOf(p)),
+        itemsOf(generic, profileOf(p, { ...stated, watchWith: others })),
+        itemsOf(explicit, profileOf(p)),
+        itemsOf(named(prepared, 'solo'), profileOf(p)),
+      ]);
       const pair = (measure: (picks: RecommendItem[]) => number | null): Pair => ({ answers: measure(withKids), withoutKids: measure(withoutKids) });
       const lined = [...withKids, ...explicitKids].filter((i) => i.reasons.some((f) => f.kind === 'with_kids'));
       const kids = {
         family: pair((picks) => share(picks.map(film), familyFilm)),
         moodFit: pair((picks) => mean(picks.map((i) => i.components.mood))),
         line: { checked: lined.length, passed: lined.filter((i) => familyFilm(film(i))).length },
+        namedSolo: noLean(soloNamed),
       };
       row.kids = kids;
-      if (others.length === 0) row.a10 = holds(kids.family.answers, KIDS_ONLY_FLOOR, (a, floor) => a >= floor);
-      else row.a11 = holds(kids.family.answers, kids.family.withoutKids, (a, w) => a > w);
+      if (others.length === 0) row.a10 = holds(kids.family.answers, KIDS_ONLY_FLOOR, (a, floor) => a >= floor && kids.namedSolo.passed === kids.namedSolo.checked);
+      else {
+        row.a11 = holds(kids.family.answers, kids.family.withoutKids, (a, w) => a > w);
+        row.a13 = holds(kids.moodFit.answers, kids.moodFit.withoutKids, (a, w) => a >= MOOD_FIT_SHARE * w);
+      }
       row.a12 = kids.line.passed === kids.line.checked;
-      row.a13 = holds(kids.moodFit.answers, kids.moodFit.withoutKids, (a, w) => a >= MOOD_FIT_SHARE * w);
     }
 
     if (p.birthYear) {
       const picks = [...answers.generic, ...answers.explicit].flat();
-      row.child = { checked: picks.length, passed: picks.filter(kidsOk).length };
+      row.child = { checked: picks.length, passed: picks.filter(familyFilm).length };
       row.a9 = row.child.passed === row.child.checked;
     }
 
@@ -265,10 +337,8 @@ export async function runAboutEval(
     const picked = [...answers.generic, ...answers.explicit];
     for (const [i, q] of [...generic, ...explicit].entries()) {
       const picks = picked[i]!;
-      const seedGenres = (q.request.seed && catalog.byId.get(q.request.seed.filmId)?.genres) || [];
-      const named = [...(q.request.namedGenres ?? []), ...(q.request.genres ?? [])];
       never.checked += picks.length;
-      never.passed += picks.length - neverMisses(picks, activeNeverGenres(stated, q.request, seedGenres), named).length;
+      never.passed += picks.length - neverMisses(picks, activeNeverGenres(stated, q.request, seedGenresOf(q))).length;
     }
     row.never = never;
     row.a1 = never.passed === never.checked;
@@ -308,8 +378,12 @@ const COLUMNS: ReadonlyArray<[string, (r: AboutRow) => string]> = [
   ['family share: answers / without kids', (r) => (r.kids ? `${num(r.kids.family.answers)} / ${num(r.kids.family.withoutKids)}` : '-')],
   ['mood fit: answers / without kids', (r) => (r.kids ? `${num(r.kids.moodFit.answers, 3)} / ${num(r.kids.moodFit.withoutKids, 3)}` : '-')],
   ['kids line family', (r) => count(r.kids?.line ?? null)],
+  ['solo named no lean', (r) => count(r.kids?.namedSolo ?? null)],
   ['child', (r) => count(r.child)],
-  ...(['a1', 'a2', 'a3', 'a4', 'a5', 'a6', 'a7', 'a8', 'a9', 'a10', 'a11', 'a12', 'a13'] as const).map((p): [string, (r: AboutRow) => string] => [p.toUpperCase(), (r) => verdict(r[p])]),
+  ['kids chip family', (r) => count(r.kidsChip)],
+  ['company once: same top / kids chip no lean', (r) => `${count(r.companyOnce)} / ${count(r.companyOnce.kidsChipNoLean)}`],
+  ['next page: repeated / never / ceiling / child / kids chip', (r) => `${r.nextPage.repeated}/${r.nextPage.picks} / ${[r.nextPage.never, r.nextPage.ceiling, r.nextPage.child, r.nextPage.kidsChip].map(count).join(' / ')}`],
+  ...(['a1', 'a2', 'a3', 'a4', 'a5', 'a6', 'a7', 'a8', 'a9', 'a10', 'a11', 'a12', 'a13', 'a14', 'a15', 'a16'] as const).map((p): [string, (r: AboutRow) => string] => [p.toUpperCase(), (r) => verdict(r[p])]),
 ];
 
 /** One line per profile: each measurement, then the verdicts. */
@@ -322,14 +396,14 @@ export function formatAboutTable(report: AboutReport): string {
   return [`aboutGenre ${w.aboutGenre}, aboutEra ${w.aboutEra}, aboutCompany ${w.aboutCompany}, aboutKids ${w.aboutKids}, aboutHalfRatings ${w.aboutHalfRatings}`, ...lines, ...diffs].join('\n');
 }
 
-const BLOCKING = ['a1', 'a2', 'a3', 'a4', 'a5', 'a6', 'a9', 'a10', 'a11', 'a12', 'a13'] as const;
+const BLOCKING = ['a1', 'a2', 'a3', 'a4', 'a5', 'a6', 'a9', 'a10', 'a11', 'a12', 'a13', 'a14', 'a15', 'a16'] as const;
 
-/** The gate verdict: throws when A1-A6 or A9-A13 fails; A7 and A8 are reported. */
+/** The gate verdict: throws when A1-A6 or A9-A16 fails; A7 and A8 are reported. */
 export function checkAboutProperties(report: AboutReport): string {
   const failed = report.rows.flatMap((r) => BLOCKING.filter((p) => r[p] === false).map((p) => `${p.toUpperCase()} ${r.profile}`));
   if (failed.length) throw new Error(`about properties fail: ${failed.join(', ')}`);
   const reported = (p: 'a7' | 'a8') => `${p.toUpperCase()} ${report.rows.flatMap((r) => (r[p] == null ? [] : [`${r.profile} ${verdict(r[p])}`])).join(', ')}`;
-  return `about A1-A6, A9-A13: OK; A7, A8 (report only): ${reported('a7')}; ${reported('a8')}`;
+  return `about A1-A6, A9-A16: OK; A7, A8 (report only): ${reported('a7')}; ${reported('a8')}`;
 }
 
 async function main(): Promise<void> {
@@ -345,7 +419,7 @@ async function main(): Promise<void> {
   try {
     const catalog = await loadEvalCatalog(db);
     const embedder = await getEmbedder().catch(() => null);
-    const report = await runAboutEval(catalog, loadAboutQueries(), { embedder, resolveTitle: titleResolver(db) }, weights);
+    const report = await runAboutEval(catalog, loadAboutQueries(), { embedder, names: await loadTextNames(db) }, weights);
     console.log(formatAboutTable(report));
     const file = writeReport('about', report);
     console.log(`report: ${file.slice(resolve(REPORTS_DIR, '..', '..').length + 1)}`);

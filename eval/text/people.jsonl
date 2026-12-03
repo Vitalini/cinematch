@@ -1,0 +1,51 @@
+{"text":"Kubrick","expect":{"name":"Stanley Kubrick","role":"director"}}
+{"text":"Ozu","expect":{"name":"Yasujirō Ozu","role":"director"}}
+{"text":"Hitchcock","expect":{"name":"Alfred Hitchcock","role":"director"}}
+{"text":"Scorsese","expect":{"name":"Martin Scorsese","role":"director"}}
+{"text":"Spielberg","expect":{"name":"Steven Spielberg","role":"director"}}
+{"text":"Tarkovsky","expect":{"name":"Andrei Tarkovsky","role":"director"}}
+{"text":"Kurosawa","expect":{"name":"Akira Kurosawa","role":"director"}}
+{"text":"Fellini","expect":{"name":"Federico Fellini","role":"director"}}
+{"text":"Bergman","expect":{"name":"Ingmar Bergman","role":"director"}}
+{"text":"Nolan","expect":{"name":"Christopher Nolan","role":"director"}}
+{"text":"Godard","expect":{"name":"Jean-Luc Godard","role":"director"}}
+{"text":"Truffaut","expect":{"name":"François Truffaut","role":"director"}}
+{"text":"Wilder","expect":{"name":"Billy Wilder","role":"director"}}
+{"text":"Lynch","expect":{"name":"David Lynch","role":"director"}}
+{"text":"Fincher","expect":{"name":"David Fincher","role":"director"}}
+{"text":"Tarantino","expect":{"name":"Quentin Tarantino","role":"director"}}
+{"text":"Coppola","expect":{"name":"Francis Ford Coppola","role":"director"}}
+{"text":"Haneke","expect":{"name":"Michael Haneke","role":"director"}}
+{"text":"Bresson","expect":{"name":"Robert Bresson","role":"director"}}
+{"text":"Antonioni","expect":{"name":"Michelangelo Antonioni","role":"director"}}
+{"text":"Herzog","expect":{"name":"Werner Herzog","role":"director"}}
+{"text":"Almodovar","expect":{"name":"Pedro Almodóvar","role":"director"}}
+{"text":"Villeneuve","expect":{"name":"Denis Villeneuve","role":"director"}}
+{"text":"Kieslowski","expect":{"name":"Krzysztof Kieślowski","role":"director"}}
+{"text":"films by Andrei Tarkovsky","expect":{"name":"Andrei Tarkovsky","role":"director"}}
+{"text":"Wong Kar-wai romance","expect":{"name":"Wong Kar-wai","role":"director"}}
+{"text":"Christopher Nolan","expect":{"name":"Christopher Nolan","role":"director"}}
+{"text":"Stanley Kubrick","expect":{"name":"Stanley Kubrick","role":"director"}}
+{"text":"Anderson","expect":null}
+{"text":"Lee","expect":null}
+{"text":"Scott","expect":null}
+{"text":"heist","expect":null}
+{"text":"boxing","expect":null}
+{"text":"space","expect":null}
+{"text":"zombies","expect":null}
+{"text":"dinosaurs","expect":null}
+{"text":"noir","expect":null}
+{"text":"french","expect":null}
+{"text":"paranoia","expect":null}
+{"text":"Bollywood","expect":null}
+{"text":"wave","expect":null}
+{"text":"love","expect":null}
+{"text":"christmas","expect":null}
+{"text":"vampires","expect":null}
+{"text":"sharks","expect":null}
+{"text":"robots","expect":null}
+{"text":"music","expect":null}
+{"text":"war","expect":null}
+{"text":"road","expect":null}
+{"text":"cowboys","expect":null}
+{"text":"a feel-good sports film","expect":null}

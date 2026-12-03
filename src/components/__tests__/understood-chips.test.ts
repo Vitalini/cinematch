@@ -14,9 +14,59 @@ describe('understood chips', () => {
     expect(html).toContain(`data-testid="understood-ceiling">${t.understood.ceiling.gentle}<`);
   });
 
+  it('names a genre the request leaves out by its genre name when it is no theme', () => {
+    const html = render({ company: 'solo', without: ['horror', 'western'] });
+    expect(html).toContain(`data-testid="understood-without">${t.understood.without(`${t.themes.horror.label} and ${t.genres.western}`)}<`);
+  });
+
   it('shows neither without answers that apply', () => {
     const html = render({ company: 'solo', moodId: 'scary' });
     expect(html).not.toContain('understood-without');
     expect(html).not.toContain('understood-ceiling');
+  });
+
+  it('names the person, the seed with its year, the decade and the meaning match', () => {
+    const html = render({
+      company: 'solo',
+      person: { id: 'Q1', name: 'Denis Villeneuve', role: 'director' },
+      seed: { filmId: 'Q2', title: 'Arrival', year: 2016, modifiers: [] },
+      era: { from: 1980, to: 1989 },
+      semantic: true,
+    });
+    expect(html).toContain('data-testid="understood-person">Director: Denis Villeneuve<');
+    expect(html).toContain('>Like Arrival (2016)<');
+    expect(html).toContain('data-testid="understood-era">The 1980s<');
+    expect(html).toContain(`data-testid="understood-semantic">${t.understood.semantic}<`);
+    expect(render({ company: 'solo', person: { id: 'Q3', name: 'Tilda Swinton', role: 'actor' } })).toContain('data-testid="understood-person">Actor: Tilda Swinton<');
+    expect(render({ company: 'solo', seed: { filmId: 'Q2', title: 'Arrival', year: null, modifiers: [] } })).toContain('>Like Arrival<');
+  });
+
+  it('shows no meaning match on an answer with no picks by design', () => {
+    expect(render({ company: 'solo', unclear: true, semantic: true })).not.toContain('understood-semantic');
+    expect(render({ company: 'solo', series: { id: 'Q1', title: 'Breaking Bad' }, semantic: true })).not.toContain('understood-semantic');
+    expect(render({ company: 'solo', didYouMean: { phrase: 'Arival', filmId: 'Q2', title: 'Arrival', year: 2016 }, semantic: true })).not.toContain('understood-semantic');
+  });
+
+  it('shows one item per applied word, with the word as its value', () => {
+    const html = render({ company: 'solo', applied: ['slow', 'not_scary'] });
+    expect(html).toContain('data-testid="understood-applied" data-value="slow">Slow pace<');
+    expect(html).toContain('data-testid="understood-applied" data-value="not_scary">Not scary<');
+    expect(html.match(/understood-applied/g)).toHaveLength(2);
+  });
+
+  it('lists each phrase left out with its reason, outside the chips', () => {
+    const html = render({
+      company: 'solo',
+      dropped: [
+        { phrase: 'newer', reason: 'needs_film' },
+        { phrase: 'dark', reason: 'conflict', with: 'light' },
+        { phrase: 'Le Salaire', reason: 'no_title' },
+      ],
+    });
+    expect(html).toContain('data-testid="understood-dropped" data-reason="needs_film">“newer” needs a film to compare with, such as “like Arrival but newer”<');
+    expect(html).toContain('data-reason="conflict">“dark” conflicts with “light” and was left out<');
+    expect(html).toContain('data-reason="no_title">No film called “Le Salaire” in the catalog<');
+    expect(html.indexOf('understood-dropped')).toBeGreaterThan(html.indexOf('</ul>'));
+    expect(render({ company: 'solo' })).not.toContain('understood-dropped');
   });
 });

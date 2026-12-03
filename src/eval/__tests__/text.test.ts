@@ -1,0 +1,90 @@
+import { describe, expect, it } from 'vitest';
+import { fixtureCandidates } from '../../engine/__tests__/fixture-source.ts';
+import type { Candidate } from '../../engine/types.ts';
+import { compareParses, keepsBounds, labelBounds, loadTextLabels, parseTextLabels, phraseHolds, type Reading } from '../text.ts';
+
+const film = (over: Partial<Candidate>): Candidate => ({ ...fixtureCandidates[0]!, ...over });
+const reading = (over: Partial<Reading> = {}): Reading => ({ applied: [], dropped: [], genres: [], without: [], ...over });
+
+describe('the text labels', () => {
+  it('loads the committed label files', () => {
+    const labels = loadTextLabels();
+    expect(labels.people.length).toBeGreaterThan(40);
+    expect(labels.titles.length).toBeGreaterThan(50);
+    expect(labels.moods).toHaveLength(42);
+    expect(labels.phrases.length).toBeGreaterThan(10);
+  });
+
+  it('rejects a malformed line with the file and line', () => {
+    expect(() => parseTextLabels('people', '{"text":"Kubrick","expect":null}\n{"text":"Ozu"')).toThrow(/eval\/text\/people\.jsonl:2/);
+    expect(() => parseTextLabels('moods', '{"text":"cozy","ok":["sleepy"]}')).toThrow(/moods\.jsonl:1/);
+    expect(() => parseTextLabels('titles', '{"phrase":"Alien","expect":{"film":"Alien"},"extra":1}')).toThrow(/titles\.jsonl:1/);
+  });
+});
+
+describe('the frozen parses', () => {
+  const frozen = { 'main/q1': { moodId: 'cozy', rest: 'cozy' }, 'main/q2': { genres: ['horror'], rest: '' } };
+
+  it('reports nothing when the parses match', () => {
+    expect(compareParses(frozen, structuredClone(frozen))).toEqual([]);
+  });
+
+  it('reports a changed field by text id', () => {
+    expect(compareParses(frozen, { ...frozen, 'main/q2': { genres: ['thriller'], rest: '' } })).toEqual([{ id: 'main/q2', field: 'genres' }]);
+  });
+
+  it('reports a text that is new or missing', () => {
+    expect(compareParses(frozen, { 'main/q1': frozen['main/q1'], 'main/q3': {} })).toEqual([
+      { id: 'main/q2', field: 'missing' },
+      { id: 'main/q3', field: 'new' },
+    ]);
+  });
+
+  it('lets only the allowed field of the allowed text change', () => {
+    const was = { 'about/noir': { axisTarget: { tone: 0.8, pace: 0.3 }, rest: '' } };
+    const allowed = [{ id: 'about/noir', field: 'axisTarget.tone' }];
+    expect(compareParses(was, { 'about/noir': { axisTarget: { pace: 0.3 }, rest: '' } }, allowed)).toEqual([]);
+    expect(compareParses(was, { 'about/noir': { axisTarget: { tone: 0.8, pace: 0.5 }, rest: '' } }, allowed)).toEqual([{ id: 'about/noir', field: 'axisTarget' }]);
+    expect(compareParses(was, { 'about/noir': { axisTarget: { pace: 0.3 }, rest: '' } }, [])).toEqual([{ id: 'about/noir', field: 'axisTarget' }]);
+  });
+});
+
+describe('the phrase checks', () => {
+  it('holds when the reading has every expected field', () => {
+    const r = reading({ applied: ['slow'], axisBounds: { pace: { max: 0.5 } }, era: { from: 1970, to: 1979 }, genres: ['thriller'] });
+    expect(phraseHolds(r, { applied: ['slow'], era: { from: 1970, to: 1979 }, genres: ['thriller'] })).toBe(true);
+    expect(phraseHolds(r, { applied: ['fast'] })).toBe(false);
+    expect(phraseHolds(r, { genres: [] })).toBe(false);
+  });
+
+  it('matches dropped words on the fields the label names', () => {
+    const r = reading({ dropped: [{ phrase: 'dark', reason: 'conflict', with: 'light' }] });
+    expect(phraseHolds(r, { dropped: [{ reason: 'conflict' }] })).toBe(true);
+    expect(phraseHolds(r, { dropped: [{ phrase: 'dark', reason: 'conflict', with: 'light' }] })).toBe(true);
+    expect(phraseHolds(r, { dropped: [{ reason: 'not_supported' }] })).toBe(false);
+    expect(phraseHolds(reading(), { dropped: [{ reason: 'conflict' }] })).toBe(false);
+    expect(phraseHolds(reading(), { dropped: [] })).toBe(true);
+  });
+
+  it('matches the left-out genres as a set', () => {
+    const r = reading({ genres: ['comedy'], without: ['romance', 'horror'] });
+    expect(phraseHolds(r, { without: ['horror', 'romance'] })).toBe(true);
+    expect(phraseHolds(r, { without: ['romance'] })).toBe(false);
+    expect(phraseHolds(reading(), { without: ['romance'] })).toBe(false);
+  });
+
+  it('turns applied words and an era into bounds and checks a pick against them', () => {
+    const b = labelBounds({ applied: ['slow', 'not_scary'], era: { from: 1970, to: 1979 } })!;
+    expect(b).toEqual({ axisBounds: { pace: { max: 0.5 } }, era: { from: 1970, to: 1979 }, without: ['horror'] });
+    const axes = { ...fixtureCandidates[0]!.mood!.axes, pace: 0.3 };
+    const fits = film({ year: 1974, genres: ['thriller'], mood: { ...fixtureCandidates[0]!.mood!, axes } });
+    expect(keepsBounds(fits, b)).toBe(true);
+    expect(keepsBounds({ ...fits, year: 1984 }, b)).toBe(false);
+    expect(keepsBounds({ ...fits, genres: ['horror'] }, b)).toBe(false);
+    expect(keepsBounds({ ...fits, mood: { ...fits.mood!, axes: { ...axes, pace: 0.7 } } }, b)).toBe(false);
+    expect(labelBounds({ genres: ['comedy'] })).toBeNull();
+    const western = labelBounds({ without: ['western'] })!;
+    expect(keepsBounds(fits, western)).toBe(true);
+    expect(keepsBounds({ ...fits, genres: ['western', 'drama'] }, western)).toBe(false);
+  });
+});

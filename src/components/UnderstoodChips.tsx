@@ -1,50 +1,68 @@
 import { axisWords, genreLabel, joinWords, t } from '../i18n/index.ts';
 import type { Understood } from '../server/recommend-service.ts';
 
-function understoodChips(u: Understood): string[] {
-  const chips: string[] = [];
-  if (u.seed) chips.push(t.understood.like(u.seed.title));
-  if (u.seed?.modifiers.length) chips.push(joinWords(u.seed.modifiers.map((m) => t.modifiers[m]!)));
-  if (u.moodId) chips.push(t.understood.mood(t.moods[u.moodId].label));
+/** One chip: its text, and for the parts a test or a reader picks out, a test id and a value. */
+interface Chip {
+  text: string;
+  testId?: string;
+  value?: string;
+}
+
+/** A left-out genre by its theme name when it has one (the never genres), else by its genre name ("Western"). */
+const withoutLabel = (genre: string) => (t.themes as Partial<Record<string, { label: string }>>)[genre]?.label ?? genreLabel(genre);
+
+function understoodChips(u: Understood): Chip[] {
+  const chips: Chip[] = [];
+  const add = (text: string, testId?: string, value?: string) => chips.push({ text, testId, value });
+  if (u.seed) add(t.understood.like(u.seed.title, u.seed.year));
+  if (u.seed?.modifiers.length) add(joinWords(u.seed.modifiers.map((m) => t.modifiers[m]!)));
+  if (u.person) add(u.person.role === 'director' ? t.understood.director(u.person.name) : t.understood.actor(u.person.name), 'understood-person');
+  if (u.moodId) add(t.understood.mood(t.moods[u.moodId].label));
   if (u.axes) {
     const words = axisWords(u.axes, 4);
-    if (words) chips.push(t.understood.axes(words));
+    if (words) add(t.understood.axes(words));
   }
-  if (u.genres?.length) chips.push(t.understood.genres(joinWords(u.genres.map(genreLabel))));
-  if (u.maxRuntimeMin != null) chips.push(t.understood.runtime(u.maxRuntimeMin));
-  chips.push(t.company[u.company]);
-  if (u.includeDocumentaries) chips.push(t.understood.documentaries);
-  if (u.lesserKnown) chips.push(t.understood.lesserKnown);
+  if (u.genres?.length) add(t.understood.genres(joinWords(u.genres.map(genreLabel))));
+  if (u.era) add(t.understood.era(u.era.from), 'understood-era');
+  for (const word of u.applied ?? []) add(t.understood.applied[word], 'understood-applied', word);
+  if (u.maxRuntimeMin != null) add(t.understood.runtime(u.maxRuntimeMin));
+  add(t.company[u.company]);
+  if (u.includeDocumentaries) add(t.understood.documentaries);
+  if (u.lesserKnown) add(t.understood.lesserKnown);
+  // An answer with no picks by design matched nothing by meaning.
+  if (u.semantic && !u.unclear && !u.series && !u.didYouMean) add(t.understood.semantic, 'understood-semantic');
+  if (u.suitability) add(t.understood.suitability[u.suitability], 'understood-suitability');
+  if (u.without) add(t.understood.without(joinWords(u.without.map(withoutLabel))), 'understood-without');
+  if (u.ceiling) add(t.understood.ceiling[u.ceiling], 'understood-ceiling');
   return chips;
 }
 
-/** What the server took from the request, as chips above the cards. */
+/**
+ * What the server took from the request, as chips above the cards, and under them each phrase it
+ * read and left out, with the reason.
+ */
 export function UnderstoodChips({ understood }: { understood: Understood }) {
   return (
-    <ul className="chips" aria-label={t.tonight.understood}>
-      <li className="chips-label" aria-hidden="true">
-        {t.tonight.understood}
-      </li>
-      {understoodChips(understood).map((c) => (
-        <li className="chip" key={c}>
-          {c}
+    <>
+      <ul className="chips" aria-label={t.tonight.understood}>
+        <li className="chips-label" aria-hidden="true">
+          {t.tonight.understood}
         </li>
-      ))}
-      {understood.suitability && (
-        <li className="chip" data-testid="understood-suitability">
-          {t.understood.suitability[understood.suitability]}
-        </li>
-      )}
-      {understood.without && (
-        <li className="chip" data-testid="understood-without">
-          {t.understood.without(joinWords(understood.without.map((g) => t.themes[g].label)))}
-        </li>
-      )}
-      {understood.ceiling && (
-        <li className="chip" data-testid="understood-ceiling">
-          {t.understood.ceiling[understood.ceiling]}
-        </li>
-      )}
-    </ul>
+        {understoodChips(understood).map((c) => (
+          <li className="chip" key={c.text} data-testid={c.testId} data-value={c.value}>
+            {c.text}
+          </li>
+        ))}
+      </ul>
+      {understood.dropped?.length ? (
+        <ul className="dropped-list">
+          {understood.dropped.map((d) => (
+            <li className="note" key={`${d.reason}:${d.phrase}`} data-testid="understood-dropped" data-reason={d.reason}>
+              {t.understood.dropped[d.reason](d.phrase, d.with ?? '')}
+            </li>
+          ))}
+        </ul>
+      ) : null}
+    </>
   );
 }

@@ -1,0 +1,24 @@
+{"text":"a slow-burn thriller","expect":{"applied":["slow"],"axisBounds":{"pace":{"max":0.5}}}}
+{"text":"something slow","expect":{"applied":["slow"]}}
+{"text":"a fast-paced film","expect":{"applied":["fast"],"axisBounds":{"pace":{"min":0.5}}}}
+{"text":"something short","expect":{"maxRuntimeMin":100}}
+{"text":"something shorter","expect":{"maxRuntimeMin":100}}
+{"text":"something lighter","expect":{"applied":[],"axes":{"tone":0}}}
+{"text":"something newer","expect":{"dropped":[{"reason":"needs_film"}]}}
+{"text":"rainy Sunday, melancholic, not depressing","expect":{"applied":["not_dark"],"axisBounds":{"tone":{"max":0.5}}}}
+{"text":"nothing too dark","expect":{"applied":["not_dark"]}}
+{"text":"not scary","expect":{"applied":["not_scary"]}}
+{"text":"no horror please","expect":{"applied":["not_scary"]}}
+{"text":"not violent","expect":{"dropped":[{"reason":"not_supported"}]}}
+{"text":"not a comedy","expect":{"dropped":[],"genres":[],"without":["comedy"]}}
+{"text":"a light but dark comedy","expect":{"axes":{"tone":0},"dropped":[{"phrase":"dark","reason":"conflict","with":"light"}]}}
+{"text":"a crime series","expect":{"dropped":[{"reason":"series"}]}}
+{"text":"a 1970s thriller","expect":{"era":{"from":1970,"to":1979}}}
+{"text":"something from the 80s","expect":{"era":{"from":1980,"to":1989}}}
+{"text":"nineties comedy","expect":{"era":{"from":1990,"to":1999}}}
+{"text":"a 2000s drama","expect":{"era":{"from":2000,"to":2009}}}
+{"text":"a thriller, no horror","expect":{"genres":["thriller"],"without":["horror"]}}
+{"text":"something funny, not a romcom","expect":{"without":["romance"]}}
+{"text":"no musicals","expect":{"without":["music"]}}
+{"text":"a comedy, not a romantic comedy","expect":{"genres":["comedy"],"without":["romance"]}}
+{"text":"not a western","expect":{"genres":[],"without":["western"]}}

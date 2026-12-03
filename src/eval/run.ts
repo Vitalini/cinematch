@@ -9,7 +9,7 @@ import { resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import { sql } from 'drizzle-orm';
 import { isMain, runCli } from '../cli.ts';
-import { getEmbedder, type Embedder } from '../data/embed/model.ts';
+import { getEmbedder } from '../data/embed/model.ts';
 import { openDb, type Db } from '../db/client.ts';
 import { createMemorySource } from '../engine/memory-source.ts';
 import { candidateQuery, fetchScales, rank, recommend } from '../engine/recommend.ts';
@@ -17,7 +17,8 @@ import type { Scales } from '../engine/scale.ts';
 import type { Candidate, CandidateSource, RecommendInput, RecommendRequest, RecommendResult } from '../engine/types.ts';
 import { DEFAULT_WEIGHTS, type Weights } from '../engine/weights.ts';
 import { loadCatalog } from '../server/candidates.ts';
-import { parseText, titleResolver } from '../server/parse-text.ts';
+import { parseText, type ParseDeps } from '../server/parse-text.ts';
+import { loadTextNames } from '../server/text-names.ts';
 import { buildProfile } from '../server/profile.ts';
 import { genreOnly, mostPopular, requestGenres, type BaselineFilm } from './baselines.ts';
 import { assertCoverage, EXPECTED_QUERIES, goldenPrecision, indexLabels, judgedCoverage, loadGolden, GOLDEN_DIR, GOLDEN_SETS, type GoldenQuery, type GoldenSet, type LabelIndex, type Ranking } from './golden.ts';
@@ -91,7 +92,7 @@ export interface PreparedQuery {
 }
 
 /** Turns golden queries into engine inputs. Free-text queries go through the same parser as the app. */
-export async function prepareQueries(queries: readonly GoldenQuery[], catalog: EvalCatalog, deps: { embedder: Embedder; resolveTitle(title: string): Promise<string | null> }): Promise<PreparedQuery[]> {
+export async function prepareQueries(queries: readonly GoldenQuery[], catalog: EvalCatalog, deps: ParseDeps): Promise<PreparedQuery[]> {
   const out: PreparedQuery[] = [];
   for (const query of queries) {
     let request: RecommendRequest = { ...query.request, k: POOL_K };
@@ -167,7 +168,7 @@ export async function openGoldenRun(
   const golden = loadGolden(GOLDEN_DIR, set);
   const catalog = loaded ?? (await loadEvalCatalog(db));
   const labels = indexLabels(golden.labels, golden.queries, new Set(catalog.info.keys()));
-  const prepared = await prepareQueries(golden.queries, catalog, { embedder: await getEmbedder(), resolveTitle: titleResolver(db) });
+  const prepared = await prepareQueries(golden.queries, catalog, { embedder: await getEmbedder(), names: await loadTextNames(db) });
   return { catalog, prepared, labels, queries: golden.queries };
 }
 

@@ -6,7 +6,7 @@ import { loadFixtureCatalog } from '../../db/fixture-catalog.ts';
 import { profile, recommendationLog, tmdbDisplay } from '../../db/schema.ts';
 import { byTitle, fixtureVector } from '../../engine/__tests__/fixture-source.ts';
 import { createPgSource } from '../../server/candidates.ts';
-import { titleResolver } from '../../server/parse-text.ts';
+import { loadTextNames } from '../../server/text-names.ts';
 import { recommendForProfile, type RecommendBody, type RecommendResponse } from '../../server/recommend-service.ts';
 import { createRuntime, type Runtime } from '../../server/runtime.ts';
 import { createLlm, DEFAULT_MODEL, llmFromEnv, type Llm } from '../client.ts';
@@ -45,7 +45,7 @@ const llmWith = (answers: Answer[]) => {
   return { api, llm: createLlm({ apiKey: 'k', model: DEFAULT_MODEL, dailyCallCap: 10, timeoutMs: 4000 }, { fetch: api.fetch, log: () => {} }) };
 };
 const withLlm = (llm: Llm | null) => createRuntime({ db: h.db, source: createPgSource(h.db), cookieSecret: 'x'.repeat(32), loadEmbedder: async () => embedder, llm });
-const deps = () => ({ embedder, resolveTitle: titleResolver(h.db) });
+const deps = async () => ({ embedder, names: await loadTextNames(h.db) });
 /** A response without its per-call log id. */
 const stable = (r: RecommendResponse) => ({ ...r, requestId: undefined });
 const failed = () => Response.json({ type: 'error', error: { type: 'api_error', message: 'test' } }, { status: 500 });
@@ -57,7 +57,7 @@ describe('LLM text parser', () => {
         toolReply(PARSE_TOOL.name, { maxRuntimeMin: 110, company: 'couple', seedTitle: 'Arrival', modifiers: ['lighter'], descriptive: 'warm and slow' }),
       ),
     ]);
-    const parsed = await llmParseText('something like arrival but lighter for a date, under 110 minutes, warm and slow', llm, deps());
+    const parsed = await llmParseText('something like arrival but lighter for a date, under 110 minutes, warm and slow', llm, await deps());
     expect(parsed).not.toBeNull();
     expect(parsed!.rest).toBe('warm and slow');
     expect(parsed!.request).toMatchObject({ maxRuntimeMin: 110, company: 'couple', seed: { filmId: byTitle('Arrival'), modifiers: ['lighter'] } });
@@ -66,14 +66,25 @@ describe('LLM text parser', () => {
 
   it('never takes a seed film the user did not type', async () => {
     const { llm } = llmWith([Response.json(toolReply(PARSE_TOOL.name, { seedTitle: 'Arrival', moodId: 'cozy' }))]);
-    const parsed = await llmParseText('something cozy', llm, deps());
+    const parsed = await llmParseText('something cozy', llm, await deps());
     expect(parsed!.request.seed).toBeUndefined();
     expect(parsed!.request.moodId).toBe('cozy');
   });
 
+  it('reads a negated genre as the rules do: it lifts no never genre, filters nothing and leaves the genre out', async () => {
+    const { llm } = llmWith([Response.json(toolReply(PARSE_TOOL.name, { genres: ['thriller', 'crime'], descriptive: 'a crime story, not a thriller' }))]);
+    const parsed = await llmParseText('a crime story, not a thriller, no horror please', llm, await deps());
+    expect(parsed!.request.namedGenres).toEqual(['crime']);
+    expect(parsed!.request.genres).toEqual(['crime']);
+    expect(parsed!.request.withoutGenres).toEqual(['horror', 'thriller']);
+    const romcom = llmWith([Response.json(toolReply(PARSE_TOOL.name, { genres: ['comedy', 'romance'], descriptive: 'something funny' }))]);
+    const funny = await llmParseText('something funny, not a romcom', romcom.llm, await deps());
+    expect(funny!.request).toMatchObject({ namedGenres: ['comedy'], genres: ['comedy'], withoutGenres: ['romance'] });
+  });
+
   it('returns null on a malformed answer', async () => {
     const { llm } = llmWith([Response.json(toolReply(PARSE_TOOL.name, { company: 'friends' }))]);
-    expect(await llmParseText('with friends', llm, deps())).toBeNull();
+    expect(await llmParseText('with friends', llm, await deps())).toBeNull();
   });
 });
 

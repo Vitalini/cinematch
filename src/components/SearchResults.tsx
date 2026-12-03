@@ -15,12 +15,13 @@ import { Toast, toastOf, type ToastMessage } from './Toast.tsx';
 import { storedRating, useRatings } from './useRatings.ts';
 
 type FilmHit = Extract<SearchHit, { kind: 'film' }>;
-type Load = { status: 'idle' } | { status: 'loading' } | { status: 'error' } | { status: 'done'; query: string; results: SearchHit[] };
+/** `closest`: no title is the query or starts with it, so the results are only the closest titles. */
+type Load = { status: 'idle' } | { status: 'loading' } | { status: 'error' } | { status: 'done'; query: string; results: SearchHit[]; closest: boolean };
 
 const DEBOUNCE_MS = 200;
 const MIN_QUERY = 2;
 
-const loadOf = (query: string, results: SearchHit[]): Load => (query.length < MIN_QUERY ? { status: 'idle' } : { status: 'done', query, results });
+const loadOf = (query: string, results: SearchHit[], closest: boolean): Load => (query.length < MIN_QUERY ? { status: 'idle' } : { status: 'done', query, results, closest });
 
 /** Why a result is there when its title did not match: the person it came through. */
 function reasonOf(hit: SearchHit): string[] {
@@ -31,12 +32,13 @@ function reasonOf(hit: SearchHit): string[] {
 /**
  * The search screen: a field that searches as you type and keeps the address in step, and the
  * results as film cards with the pick actions and the rating, and series cards with the watch
- * mark and the rating. The first results come from the server.
+ * mark and the rating. The first results come from the server. Results with no exact or starting
+ * title match say they are only the closest titles.
  */
-export function SearchResults({ initialQuery, initialResults }: { initialQuery: string; initialResults: SearchHit[] }) {
+export function SearchResults({ initialQuery, initialResults, initialClosest }: { initialQuery: string; initialResults: SearchHit[]; initialClosest: boolean }) {
   const id = useId();
   const [q, setQ] = useState(initialQuery);
-  const [load, setLoad] = useState<Load>(loadOf(initialQuery, initialResults));
+  const [load, setLoad] = useState<Load>(loadOf(initialQuery, initialResults, initialClosest));
   const [listed, setListed] = useState<ReadonlyMap<string, boolean>>(new Map());
   const [gone, setGone] = useState<ReadonlySet<string>>(new Set());
   const [busy, setBusy] = useState<string | null>(null);
@@ -47,8 +49,8 @@ export function SearchResults({ initialQuery, initialResults }: { initialQuery: 
   // A search sent from the header while this page is open arrives as a new query from the server.
   useEffect(() => {
     setQ(initialQuery);
-    setLoad(loadOf(initialQuery, initialResults));
-  }, [initialQuery, initialResults]);
+    setLoad(loadOf(initialQuery, initialResults, initialClosest));
+  }, [initialQuery, initialResults, initialClosest]);
 
   const query = q.trim();
   useEffect(() => {
@@ -61,8 +63,8 @@ export function SearchResults({ initialQuery, initialResults }: { initialQuery: 
     const ctrl = new AbortController();
     const timer = setTimeout(() => {
       setLoad({ status: 'loading' });
-      api<{ query: string; results: SearchHit[] }>(`/api/v1/search?q=${encodeURIComponent(query)}`, { signal: ctrl.signal })
-        .then((r) => setLoad({ status: 'done', query, results: r.results }))
+      api<{ query: string; results: SearchHit[]; closest: boolean }>(`/api/v1/search?q=${encodeURIComponent(query)}`, { signal: ctrl.signal })
+        .then((r) => setLoad({ status: 'done', query, results: r.results, closest: r.closest }))
         .catch((err) => !isAbort(err) && setLoad({ status: 'error' }));
     }, DEBOUNCE_MS);
     return () => {
@@ -126,7 +128,11 @@ export function SearchResults({ initialQuery, initialResults }: { initialQuery: 
               <p>{t.search.empty(load.query)}</p>
             </div>
           )}
-          {load.status === 'done' && load.results.length > 0 && <p className="note search-count">{t.search.count(load.results.length, load.query)}</p>}
+          {load.status === 'done' && load.results.length > 0 && (
+            <p className="note search-count" data-testid={load.closest ? 'search-closest' : undefined}>
+              {load.closest ? t.search.closest(load.query) : t.search.count(load.results.length, load.query)}
+            </p>
+          )}
         </div>
         {load.status === 'error' && (
           <div className="state state-error" role="alert">

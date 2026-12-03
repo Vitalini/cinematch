@@ -2,7 +2,7 @@ import fc from 'fast-check';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { openDb, type DbHandle } from '../../db/client.ts';
 import { loadFixtureCatalog } from '../../db/fixture-catalog.ts';
-import { buildIndex, loadIndex, normalizeTitle, queryIndex, trigramSimilarity, type CreditRow, type SearchIndex, type TitleRow } from '../search.ts';
+import { buildIndex, loadIndex, normalizeTitle, onlyClosest, queryIndex, trigramSimilarity, type CreditRow, type SearchIndex, type TitleRow } from '../search.ts';
 
 let h: DbHandle;
 let index: SearchIndex;
@@ -131,6 +131,27 @@ describe('queryIndex on the fixture catalog', () => {
       expect(first.match).toBe('exact');
       expect(titleOf.get(first.id), t.title).toBe(t.title);
     }
+  });
+});
+
+describe('exact, then prefix, then the closest titles', () => {
+  const row = (id: string, title: string, sitelinks: number): TitleRow => ({ id, kind: 'film', title, sitelinks, embedded: true, hidden: false });
+  const small = buildIndex([row('Q1', 'The Godfather', 100), row('Q2', 'City of God', 300), row('Q3', 'The Goddess', 5), row('Q4', 'God', 1)], []);
+  const ids = (q: string) => queryIndex(small, q, { limit: 10 }).map((hit) => hit.id);
+
+  it('ranks the exact title first, then titles that start with the query, then the rest', () => {
+    expect(ids('god')).toEqual(['Q4', 'Q1', 'Q3', 'Q2']);
+    expect(ids('The God')).toEqual(['Q4', 'Q1', 'Q3', 'Q2']);
+    expect(ids('the godf')[0]).toBe('Q1');
+  });
+
+  it('flags hits as closest only when no title is the query or starts with it', () => {
+    expect(onlyClosest(queryIndex(small, 'godfather', { limit: 10 }))).toBe(false);
+    expect(onlyClosest(queryIndex(small, 'godfathr', { limit: 10 }))).toBe(true);
+    expect(onlyClosest(queryIndex(small, 'of god', { limit: 10 }))).toBe(true);
+    expect(onlyClosest([])).toBe(false);
+    expect(onlyClosest([{ match: 'person' }])).toBe(false);
+    expect(onlyClosest([{ match: 'fuzzy' }, { match: 'prefix' }])).toBe(false);
   });
 });
 

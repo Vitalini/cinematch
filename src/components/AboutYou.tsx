@@ -189,6 +189,7 @@ export function AboutYou({ initial, mode, onDone }: { initial: { birthYear: numb
               isPicked={(filmId) => films.some((f) => f.id === filmId)}
               full={films.length >= MAX_LOVED_FILMS}
               onPick={(film) => setFilms((fs) => (fs.length < MAX_LOVED_FILMS ? [...fs, film] : fs))}
+              onUndo={(film) => setFilms((fs) => fs.filter((f) => f.id !== film.id))}
               testIds={{ input: 'about-film-search', add: 'about-film-add' }}
             />
             {films.length > 0 && (

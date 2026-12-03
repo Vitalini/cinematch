@@ -2,8 +2,8 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
-import { buildFilters, familyFilm, kidsOk, passesFilters, seriesCapKey, teenOk } from '../filters.ts';
-import { ERA_IDS, eraOf, INTENSITIES, WATCH_WITH } from '../about.ts';
+import { buildFilters, familyFilm, passesFilters, seriesCapKey, teenOk } from '../filters.ts';
+import { ERA_IDS, eraOf, INTENSITIES, requestCompany, WATCH_WITH } from '../about.ts';
 import { minorRule } from '../age.ts';
 import { MOODS } from '../moods.ts';
 import { rank, recommend } from '../recommend.ts';
@@ -49,7 +49,7 @@ const arbInput: fc.Arbitrary<RecommendInput> = fc
       { nil: undefined },
     ),
     maxRuntimeMin: fc.option(fc.integer({ min: 70, max: 200 }), { nil: undefined }),
-    company: fc.constantFrom('solo' as const, 'couple' as const, 'kids' as const),
+    company: fc.constantFrom('solo' as const, 'couple' as const, 'kids' as const, undefined),
     seed: fc.option(
       fc.record({ filmId: fc.constantFrom(...ids), modifiers: fc.subarray<SeedModifier>(['lighter', 'darker', 'shorter', 'faster', 'newer']) }),
       { nil: undefined, freq: 4 },
@@ -138,9 +138,9 @@ function checkResult(r: RecommendResult, i: RecommendInput): void {
   for (const c of items) {
     expect(passesFilters(c, filters)).toBe(true);
     if (filters.maxRuntimeMin != null) expect(c.runtimeMin!).toBeLessThanOrEqual(filters.maxRuntimeMin);
-    if (i.request.company === 'kids') expect(kidsOk(c)).toBe(true);
+    if (requestCompany(i.request, i.profile.stated) === 'kids') expect(familyFilm(c)).toBe(true);
     const rule = minorRule(i.profile.viewer);
-    if (rule.kids) expect(kidsOk(c)).toBe(true);
+    if (rule.kids) expect(familyFilm(c)).toBe(true);
     if (rule.teenAge != null) expect(teenOk(c, rule.teenAge)).toBe(true);
     if (i.request.genres) expect(c.genres.some((g) => i.request.genres!.includes(g))).toBe(true);
   }
@@ -296,6 +296,15 @@ describe('engine scenarios', () => {
     expect(r.items).toHaveLength(2);
   });
 
+  it("keeps a person's films only, without the genre cap", () => {
+    const allDrama = fixtureCandidates.map((c) => ({ ...c, primaryGenre: 'drama', seriesQid: null, franchiseQid: null }));
+    const only = allDrama.slice(0, 6).map((c) => c.id);
+    const r = rank(allDrama, input({ onlyIds: only }));
+    expect(r.items).toHaveLength(5);
+    for (const item of r.items) expect(only).toContain(item.filmId);
+    expect(rank(allDrama, input({ onlyIds: [] })).items).toEqual([]);
+  });
+
   it('returns fewer than 5 rather than break the series cap', () => {
     const oneSeries = fixtureCandidates.map((c, n) => ({ ...c, seriesQid: 'Q1', primaryGenre: `g${n}` }));
     expect(rank(oneSeries, input({ moodId: 'epic' })).items).toHaveLength(2);
@@ -400,7 +409,7 @@ describe('engine scenarios', () => {
     const requests = [input({ moodId: 'adrenaline' }, { viewer }), input({ seed: { filmId: byTitle('Die Hard'), modifiers: [] } }, { viewer }), input({ genres: ['thriller', 'horror', 'comedy'] }, { viewer })];
     for (const i of requests) {
       const r = await recommend(i, { source });
-      for (const it of r.items) expect(kidsOk(byId.get(it.filmId)!)).toBe(true);
+      for (const it of r.items) expect(familyFilm(byId.get(it.filmId)!)).toBe(true);
     }
     expect((await recommend(input({ moodId: 'cozy' }, { viewer }), { source: fixtureSource() })).items.length).toBeGreaterThan(0);
   });
@@ -408,12 +417,12 @@ describe('engine scenarios', () => {
   it("adds the candidates of a child's own profile only when the kids lean applies", async () => {
     const asked: boolean[] = [];
     const counting: CandidateSource = { ...source, candidates: (q) => (asked.push(q.filters.kids), source.candidates(q)) };
-    const kids = { stated: { watchWith: ['kids'], lovedGenres: [], neverGenres: [], eras: [], intensity: null } satisfies StatedTaste };
-    await recommend(input({ moodId: 'cozy' }, kids), { source: counting });
+    const kids = { stated: { watchWith: ['partner', 'kids'], lovedGenres: [], neverGenres: [], eras: [], intensity: null } satisfies StatedTaste };
+    await recommend(input({ moodId: 'cozy', company: undefined }, kids), { source: counting });
     expect(asked).toEqual([false, true]);
     asked.length = 0;
-    for (const i of [input({ moodId: 'cozy' }), input({ moodId: 'cozy', namesTopic: true }, kids), input({ moodId: 'cozy', company: 'couple' }, kids)]) await recommend(i, { source: counting });
-    expect(asked).toEqual([false, false, false]);
+    for (const i of [input({ moodId: 'cozy' }), input({ moodId: 'cozy', company: undefined, namesTopic: true }, kids), input({ moodId: 'cozy', company: 'couple' }, kids), input({ moodId: 'cozy', company: 'solo' }, kids)]) await recommend(i, { source: counting });
+    expect(asked).toEqual([false, false, false, false]);
   });
 
   it('keeps the picks of an older viewer inside the set of films that fit a bare mood well', () => {
@@ -434,9 +443,15 @@ describe('engine scenarios', () => {
     expect(eraPicks.length).toBeGreaterThan(0);
   });
 
-  it('keeps kids requests to G, PG or unrated family films', async () => {
-    const r = await recommend(input({ moodId: 'adrenaline', company: 'kids', k: 10 }), { source });
-    for (const it of r.items) expect(kidsOk(byId.get(it.filmId)!)).toBe(true);
+  it('keeps kids requests to films made for children or families, with fewer picks rather than others', async () => {
+    const family = ['Paddington 2', 'My Neighbor Totoro', "Kiki's Delivery Service", 'Coco', 'The Straight Story'].map(byTitle).sort();
+    expect(fixtureFilms.filter(familyFilm).map((c) => c.id).sort()).toEqual(family);
+    for (const moodId of MOODS.map((m) => m.id)) {
+      const r = await recommend(input({ moodId, company: 'kids' }), { source: fixtureSource() });
+      expect(r.items.length).toBeGreaterThan(0);
+      expect(r.items.length).toBeLessThan(5);
+      for (const it of r.items) expect(family).toContain(it.filmId);
+    }
   });
 });
 
@@ -465,12 +480,13 @@ describe('"About you" hard filters', () => {
     expect(eligible(input({ seed: { filmId: byTitle('Die Hard'), modifiers: [] } }, stated({ neverGenres: ['horror'] }))).some(has('horror'))).toBe(false);
   });
 
-  it('keeps a film with a named genre that also has a never genre', () => {
-    const kept = eligible(input({ queryVector: fixtureVector(byTitle('Hereditary')), genres: ['horror'], namedGenres: ['horror'] }, stated({ neverGenres: ['thriller'] }))).map((c) => c.id);
-    expect(kept).toContain(byTitle('The Conjuring'));
-    const named = eligible(input({ queryVector: fixtureVector(byTitle('Hereditary')), namedGenres: ['horror'] }, stated({ neverGenres: ['thriller'] }))).map((c) => c.id);
-    expect(named).toContain(byTitle('The Conjuring'));
-    expect(named).not.toContain(byTitle('Die Hard'));
+  it('drops a film with an active never genre even when it has a genre the request names', () => {
+    const horrorRequest = { queryVector: fixtureVector(byTitle('Hereditary')), genres: ['horror'], namedGenres: ['horror'] };
+    const kept = eligible(input(horrorRequest, stated({ neverGenres: ['thriller'] }))).map((c) => c.id);
+    expect(kept).toContain(byTitle('Hereditary'));
+    expect(kept).not.toContain(byTitle('The Conjuring'));
+    const both = eligible(input({ ...horrorRequest, namedGenres: ['horror', 'thriller'] }, stated({ neverGenres: ['thriller'] }))).map((c) => c.id);
+    expect(both).toContain(byTitle('The Conjuring'));
   });
 
   it('holds the intensity ceiling on a bare mood only', () => {
@@ -484,15 +500,17 @@ describe('"About you" hard filters', () => {
     expect(buildFilters(input({ moodId: 'adrenaline', queryVector: fixtureVector(byTitle('Die Hard')), namesTopic: true }, gentle)).ceiling).toBeNull();
   });
 
-  it('never turns on the kids rule, and keeps it for a viewer under 13 whatever the answers', async () => {
+  it('turns on the kids rule for Kids alone when the request names no company, and keeps it for a viewer under 13 whatever the answers', async () => {
     expect(buildFilters(input({ moodId: 'cozy' }, stated({ watchWith: ['kids'] }))).kids).toBe(false);
+    expect(buildFilters(input({ moodId: 'cozy', company: undefined }, stated({ watchWith: ['kids'] }))).kids).toBe(true);
+    expect(buildFilters(input({ moodId: 'cozy', company: undefined }, stated({ watchWith: ['alone', 'kids'] }))).kids).toBe(false);
     const child = { viewer: { birthYear: 2016, refYear: 2026 }, ...stated({ watchWith: ['friends'], lovedGenres: ['action', 'science_fiction'], neverGenres: ['romance'], intensity: 'anything' }) };
     for (const i of [input({ moodId: 'adrenaline' }, child), input({ seed: { filmId: byTitle('Die Hard'), modifiers: [] } }, child), input({ genres: ['thriller', 'action'] }, child)]) {
-      for (const it of (await recommend(i, { source })).items) expect(kidsOk(byId.get(it.filmId)!)).toBe(true);
+      for (const it of (await recommend(i, { source })).items) expect(familyFilm(byId.get(it.filmId)!)).toBe(true);
     }
   });
 
   it('sets none of its filters without answers', () => {
-    expect(buildFilters(input({ moodId: 'scary' }))).toMatchObject({ neverGenres: null, namedGenres: null, ceiling: null });
+    expect(buildFilters(input({ moodId: 'scary' }))).toMatchObject({ neverGenres: null, ceiling: null });
   });
 });

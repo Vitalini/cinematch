@@ -138,6 +138,20 @@
   font-weight: 600;
 }
 
+/* Results that are only the closest titles say so above the list. */
+.search-closest {
+  margin-top: var(--space-2);
+}
+
+/* The status line after a film is added from search: the film, and Undo. */
+.film-search-status:not(:empty) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-3);
+  margin-top: var(--space-2);
+}
+
 /* The Taste grid: compact tiles, a small cover beside the title, the year and the genre, and the
    three levels as icons below, so a phone shows eight films at once. Under 360 px one column. */
 .film-tiles {

@@ -199,6 +199,8 @@ export function Onboarding() {
     }
   };
   const add = (film: FilmView) => setFilms((fs) => (fs.some((f) => f.id === film.id) ? fs : [film, ...fs]));
+  /** Undo takes the added film off the grid; a rating it got meanwhile stays saved. */
+  const takeBack = (film: FilmView) => setFilms((fs) => fs.filter((f) => f.id !== film.id));
   const showPicks = async () => {
     setLeaving(true);
     await ratings.settled();
@@ -219,6 +221,7 @@ export function Onboarding() {
           doneLabel={t.onboarding.searchAdded}
           isPicked={(id) => films.some((f) => f.id === id)}
           onPick={add}
+          onUndo={takeBack}
         />
 
         <section aria-labelledby="taste-grid-title">

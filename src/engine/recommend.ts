@@ -77,6 +77,8 @@ function pick(eligible: readonly Candidate[], input: RecommendInput, weights: We
   const { scales, liked } = refs;
   const ctx = scoringContext(input, weights, refs.seed, scales);
   const k = Math.max(0, Math.floor(input.request.k ?? DEFAULT_K));
+  // A person's films keep the series cap but not the genre cap: a director's films often share one genre.
+  const caps = input.request.onlyIds ? { ...weights, maxPerGenre: Infinity } : weights;
   let pool: Scored[] = [];
   let diverse: Scored[] = [];
   for (const films of refs.seed && scales.seed ? seedNeighbourhoods(eligible, refs.seed, scales.seed) : [eligible]) {
@@ -84,7 +86,7 @@ function pick(eligible: readonly Candidate[], input: RecommendInput, weights: We
     // A bare mood ranks only the films that fit it well, so taste orders them but never brings
     // a poor fit in; the set widens only when it leaves fewer than k picks under the caps.
     for (pool of ctx.focus === 'mood' ? moodFitSets(scored, ctx.stated?.kidsWeight ? familyFilm : undefined) : [scored]) {
-      diverse = selectDiverse(pool, k, weights);
+      diverse = selectDiverse(pool, k, caps);
       if (diverse.length >= k) break;
     }
     if (diverse.length >= k) break;

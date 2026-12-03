@@ -17,3 +17,7 @@
 {"id":"romcom","kind":"explicit","text":"a romantic comedy"}
 {"id":"animated","kind":"explicit","text":"an animated film"}
 {"id":"space-action","kind":"explicit","text":"an action film set in space"}
+{"id":"thriller","kind":"explicit","text":"a thriller"}
+{"id":"paranoia","kind":"explicit","text":"a slow-burn paranoia thriller"}
+{"id":"crime","kind":"explicit","text":"a crime film"}
+{"id":"adventure","kind":"explicit","text":"an adventure film"}

@@ -4,6 +4,7 @@ import { SearchResults } from '../../../components/SearchResults.tsx';
 import { t } from '../../../i18n/index.ts';
 import { cleanQuery, searchTitles } from '../../../server/api.ts';
 import { getRuntime } from '../../../server/runtime.ts';
+import { onlyClosest } from '../../../server/search.ts';
 import { COOKIE_NAME, readCookie, verifyProfileId } from '../../../server/session.ts';
 
 export const metadata: Metadata = { title: t.meta.searchTitle };
@@ -26,7 +27,7 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
         </h1>
         <p className="lead">{t.search.lead}</p>
       </section>
-      <SearchResults initialQuery={query} initialResults={results} />
+      <SearchResults initialQuery={query} initialResults={results} initialClosest={onlyClosest(results)} />
     </>
   );
 }

@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { ageFloor, eraAffinity, familyLeaning, kidsMoodPrior } from '../age.ts';
-import { buildFilters, familyFilm, kidsOk, passesFilters } from '../filters.ts';
+import { buildFilters, familyFilm, passesFilters } from '../filters.ts';
 import { keepTastePick, MOOD_FIT_POOL, moodFitSets, TASTE_PICK_MIN_LIKED, wellFitting } from '../mmr.ts';
+import { MOODS, normaliseAxis } from '../moods.ts';
 import { rank, seedNeighbourhoods } from '../recommend.ts';
 import { closestLiked } from '../reasons.ts';
 import { axisMatch, moodTarget, requestTarget, scoreCandidate, type Scored, scoringContext, TOPIC_SHARE } from '../score.ts';
@@ -72,13 +73,20 @@ describe('weights', () => {
 const film = (over: Partial<Candidate>): Candidate => ({ ...fixtureCandidates[0]!, ...over });
 
 describe('filters', () => {
-  it('lets an unrated film through for kids only when it is tagged family-friendly', () => {
-    const mood = fixtureCandidates[0]!.mood!;
-    expect(kidsOk(film({ minAge: null, mood: { ...mood, familyOk: true } }))).toBe(true);
-    expect(kidsOk(film({ minAge: null, mood: { ...mood, familyOk: false } }))).toBe(false);
-    expect(kidsOk(film({ minAge: null, mood: null }))).toBe(false);
-    expect(kidsOk(film({ minAge: 8 }))).toBe(true);
-    expect(kidsOk(film({ minAge: 13, mood: { ...mood, familyOk: true } }))).toBe(false);
+  it('counts a film as made for children or families only with a family genre or a G rating, a mild mood row and no rating above PG', () => {
+    /** A film with genre buckets, a minimum age and tone and intensity levels of 1-5, or no mood row. */
+    const at = (genres: string[], minAge: number | null, tone: number, intensity: number) =>
+      film({ genres, minAge, mood: { axes: { tone: normaliseAxis(tone), pace: 0.5, intensity: normaliseAxis(intensity), complexity: 0.5 }, fits: {}, familyOk: true } });
+    expect(familyFilm(at(['family', 'comedy'], 8, 3, 2))).toBe(true);
+    expect(familyFilm(at(['animation'], 13, 2, 2))).toBe(false);
+    expect(familyFilm(at(['drama'], 0, 3, 3))).toBe(true);
+    expect(familyFilm(at(['family', 'horror'], 8, 2, 2))).toBe(false);
+    expect(familyFilm(at(['animation', 'war'], null, 2, 2))).toBe(false);
+    expect(familyFilm(at(['family'], null, 4, 2))).toBe(false);
+    expect(familyFilm(at(['family'], null, 3, 4))).toBe(false);
+    expect(familyFilm(at(['family'], null, 3, 3))).toBe(true);
+    expect(familyFilm(at(['comedy', 'adventure'], 8, 1, 1))).toBe(false);
+    expect(familyFilm({ ...at(['family'], 8, 2, 2), mood: null })).toBe(false);
   });
 
   it('applies runtime, exclusions and the mood-row requirement', () => {
@@ -126,6 +134,36 @@ describe('filters', () => {
     const none = buildFilters(input({ seed: { filmId: 'Q9', modifiers: [] } }), seed);
     expect(none).toMatchObject({ axisMin: {}, axisMax: {} });
     expect(buildFilters(input({ seed: { filmId: 'Q9', modifiers: ['lighter'] } }), film({ id: 'Q9', mood: null }))).toMatchObject({ axisMax: {} });
+  });
+
+  it('keeps the axis bounds of the text, and the tighter bound where a seed bounds the same axis', () => {
+    const mood = fixtureCandidates[0]!.mood!;
+    const at = (tone: number, pace: number) => ({ ...mood, axes: { ...mood.axes, tone, pace } });
+    const slow = buildFilters(input({ axisBounds: { pace: { max: 0.5 } } }));
+    expect(passesFilters(film({ id: 'Q2', mood: at(0.5, 0.5) }), slow)).toBe(true);
+    expect(passesFilters(film({ id: 'Q2', mood: at(0.5, 0.75) }), slow)).toBe(false);
+    expect(passesFilters(film({ id: 'Q2', mood: null }), slow)).toBe(false);
+    expect(buildFilters(input({ axisBounds: { pace: { min: 0.5 } } })).axisMin).toEqual({ pace: 0.5 });
+    const seed = film({ id: 'Q9', mood: at(0.75, 0.5) });
+    expect(buildFilters(input({ axisBounds: { tone: { max: 0.5 } }, seed: { filmId: 'Q9', modifiers: ['lighter'] } }), seed).axisMax).toEqual({ tone: 0.5 });
+    expect(buildFilters(input({ axisBounds: { tone: { max: 0.75 } }, seed: { filmId: 'Q9', modifiers: ['lighter'] } }), seed).axisMax).toEqual({ tone: 0.625 });
+  });
+
+  it('keeps only films of a named decade, also with "newer" on a seed', () => {
+    const f = buildFilters(input({ years: { from: 1970, to: 1979 } }));
+    expect(f).toMatchObject({ afterYear: 1969, beforeYear: 1980 });
+    for (const [year, ok] of [[1970, true], [1979, true], [1969, false], [1980, false], [null, false]] as const) expect(passesFilters(film({ id: 'Q2', year }), f), String(year)).toBe(ok);
+    const seed = film({ id: 'Q9', year: 1974 });
+    expect(buildFilters(input({ years: { from: 1970, to: 1979 }, seed: { filmId: 'Q9', modifiers: ['newer'] } }), seed)).toMatchObject({ afterYear: 1974, beforeYear: 1980 });
+    expect(buildFilters(input({})).beforeYear).toBeNull();
+  });
+
+  it('leaves out the genres the text rules out, whatever the never list lifts', () => {
+    const f = buildFilters(input({ withoutGenres: ['horror'], genres: ['horror'], namedGenres: ['horror'] }));
+    expect(f.neverGenres).toEqual(new Set(['horror']));
+    expect(passesFilters(film({ id: 'Q2', genres: ['horror', 'thriller'] }), f)).toBe(false);
+    expect(passesFilters(film({ id: 'Q2', genres: ['thriller'] }), buildFilters(input({ withoutGenres: ['horror'] })))).toBe(true);
+    expect(buildFilters(input({})).neverGenres).toBeNull();
   });
 });
 
@@ -481,29 +519,42 @@ describe('stated taste', () => {
     });
   });
 
-  it('leans by watch company only on a solo request', () => {
+  it('leans by watch company when the request names no company, or names couple beside a partner answer', () => {
     const answers = { stated: stated({ watchWith: ['partner', 'kids'] }) };
-    expect(score({ moodId: 'cozy' }, answers).every((s) => s.components.company != null)).toBe(true);
-    for (const s of score({ moodId: 'cozy', company: 'couple' }, answers)) expect(s.components).not.toHaveProperty('company');
-    for (const s of score({ moodId: 'cozy' }, { stated: stated({ watchWith: ['alone'] }) })) expect(s.components).not.toHaveProperty('company');
+    expect(score({ moodId: 'cozy', company: undefined }, answers).every((s) => s.components.company != null)).toBe(true);
+    expect(score({ moodId: 'cozy', company: 'couple' }, answers).every((s) => s.components.company != null)).toBe(true);
+    for (const s of score({ moodId: 'cozy', company: 'solo' }, answers)) expect(s.components).not.toHaveProperty('company');
+    for (const s of score({ moodId: 'cozy', company: undefined }, { stated: stated({ watchWith: ['alone'] }) })) expect(s.components).not.toHaveProperty('company');
   });
 
-  it('adds the kids lean to the score of family films, on a solo bare mood only', () => {
+  it('adds half the kids lean to the score of family films, beside other company on a bare mood that names no company', () => {
     const plain = score({ moodId: 'cozy' });
-    const kids = score({ moodId: 'cozy' }, { stated: stated({ watchWith: ['kids'] }), ratedCount: 40 });
+    const mixed = score({ moodId: 'cozy', company: undefined }, { stated: stated({ watchWith: ['partner', 'kids'] }), ratedCount: 40 });
     fixtureCandidates.forEach((c, i) => {
-      const term = familyFilm(c) ? W.aboutKids : 0;
-      expect(kids[i]!.components).not.toHaveProperty('company');
-      expect(kids[i]!.components.withKids).toBe(term);
-      expect(kids[i]!.fitScore).toBe(plain[i]!.fitScore);
+      expect(mixed[i]!.components.withKids).toBe(familyFilm(c) ? W.aboutKids / 2 : 0);
+      expect(mixed[i]!.fitScore).toBe(plain[i]!.fitScore);
     });
-    expect(kids.some((s) => s.components.withKids === W.aboutKids) && kids.some((s) => s.components.withKids === 0)).toBe(true);
-    const mixed = score({ moodId: 'cozy' }, { stated: stated({ watchWith: ['partner', 'kids'] }) });
-    expect(mixed.every((s, i) => s.components.withKids === (familyFilm(fixtureCandidates[i]!) ? W.aboutKids / 2 : 0))).toBe(true);
-    // A film that only passes the kids rule, or only has a family-leaning genre, gets no lean.
-    expect(fixtureCandidates.some((c) => kidsOk(c) && !familyLeaning(c)) && fixtureCandidates.some((c) => familyLeaning(c) && !kidsOk(c))).toBe(true);
-    for (const s of score({ moodId: 'cozy', company: 'kids' }, { stated: stated({ watchWith: ['kids'] }) })) expect(s.components).not.toHaveProperty('withKids');
-    for (const s of score({ moodId: 'cozy', namesTopic: true }, { stated: stated({ watchWith: ['kids'] }) })) expect(s.components).not.toHaveProperty('withKids');
+    expect(mixed.some((s) => s.components.withKids === W.aboutKids / 2) && mixed.some((s) => s.components.withKids === 0)).toBe(true);
+    // A film with a family-leaning genre but without the family signal gets no lean.
+    expect(fixtureCandidates.some((c) => familyLeaning(c) && !familyFilm(c))).toBe(true);
+    const kidsOnly = { stated: stated({ watchWith: ['kids'] }) };
+    for (const company of [undefined, 'kids', 'solo', 'couple'] as const) {
+      for (const s of score({ moodId: 'cozy', company }, kidsOnly)) expect(s.components).not.toHaveProperty('withKids');
+    }
+    for (const s of score({ moodId: 'cozy', company: undefined, namesTopic: true }, { stated: stated({ watchWith: ['partner', 'kids'] }) })) expect(s.components).not.toHaveProperty('withKids');
+  });
+
+  it('counts the company once: a chip that matches the answers equals no chip, and without answers every chip but kids ranks the same', () => {
+    for (const moodId of MOODS.map((m) => m.id)) {
+      const picks = (company: 'solo' | 'couple' | 'kids' | undefined, profile: Parameters<typeof input>[1] = {}) => rank(fixtureCandidates, input({ moodId, company }, profile)).items;
+      expect(picks('couple')).toEqual(picks('solo'));
+      expect(picks(undefined)).toEqual(picks('solo'));
+      const partner = { stated: stated({ watchWith: ['partner'] }) };
+      expect(picks('couple', partner)).toEqual(picks(undefined, partner));
+      const kidsOnly = { stated: stated({ watchWith: ['kids'] }) };
+      expect(picks(undefined, kidsOnly).map((i) => i.filmId)).toEqual(picks('kids').map((i) => i.filmId));
+      expect(picks('solo', kidsOnly)).toEqual(picks('solo'));
+    }
   });
 
   it('gives the same picks for answers that change nothing as for no answers', () => {

@@ -59,6 +59,10 @@ test('History year enables family-safe cozy picks; changing and removing it pers
   await page.getByRole('button', { name: /^Cozy/ }).click();
   await expect(page.getByTestId('film-card').first()).toBeVisible();
   await expect(page.getByTestId('understood-suitability')).toHaveText(t.understood.suitability.family);
+  const familyTitles = ['Paddington 2', 'My Neighbor Totoro', "Kiki's Delivery Service", 'Coco', 'The Straight Story'];
+  for (const title of await page.getByTestId('film-card').getByRole('heading').allTextContents()) {
+    expect(familyTitles).toContain(title);
+  }
   await page.goto('/history');
   await field.getByTestId('birth-year-input').fill('1990');
   await field.getByTestId('age-save').click();

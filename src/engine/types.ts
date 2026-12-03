@@ -29,8 +29,22 @@ export interface RecommendRequest {
    * set by the server. Only the axes the text speaks to are present.
    */
   axisTarget?: Partial<Axes>;
+  /**
+   * Axis limits the free text sets ("slow": pace at most 0.5; "not depressing": tone at most
+   * 0.5), set by the server. A film needs a mood row inside them.
+   */
+  axisBounds?: Partial<Record<keyof Axes, { min?: number; max?: number }>>;
+  /** Films the client has shown already in this chain of pages ("Five more"): none is picked again. */
+  excludeIds?: string[];
+  /** The films of the person the free text names: only they may be picked, and the per-genre cap is off. */
+  onlyIds?: string[];
+  /** The decade the free text names ("a 1970s thriller"): films released from `from` to `to`. */
+  years?: { from: number; to: number };
+  /** Genre buckets the free text rules out ("not scary": horror). A film with one fails; nothing lifts them. */
+  withoutGenres?: string[];
   maxRuntimeMin?: number;
-  company: Company;
+  /** Who watches, when the request names it; without it the "About you" answers preset it (`requestCompany`). */
+  company?: Company;
   seed?: { filmId: string; modifiers: SeedModifier[] };
   /** Number of picks, default 5. */
   k?: number;
@@ -152,9 +166,9 @@ export interface Components {
   statedGenre?: number;
   /** The liked-era term; present only when the viewer likes an era and the request names no topic. */
   statedEra?: number;
-  /** The watch-company lean; present only on a solo request that names no topic, for a partner or friends answer. */
+  /** The watch-company lean; present only on a request that names no topic, for a partner or friends answer the company leaves room for (`statedPrior`). */
   company?: number;
-  /** The kids lean: its weight for a family film (`familyFilm`), else 0; present only on a solo request that names no topic, for a viewer who watches with kids. */
+  /** The kids lean: its weight for a family film (`familyFilm`), else 0; present only on a request that names no company and no topic, for Kids among other company. */
   withKids?: number;
 }
 
@@ -176,28 +190,30 @@ export interface RecommendResult {
 /** Hard filters, shared by the engine and the SQL candidate query. */
 export interface Filters {
   maxRuntimeMin: number | null;
-  /** Films must be released after this year (the `newer` modifier), or null. */
+  /** Films must be released after this year (the `newer` modifier or a named decade), or null. */
   afterYear: number | null;
-  /** Lowest axis values a film may have (`darker`, `faster`): strictly past the seed. Needs a mood row. */
+  /** Films must be released before this year (a named decade), or null. */
+  beforeYear: number | null;
+  /** Lowest axis values a film may have: `darker` and `faster` strictly past the seed, "fast-paced" text. Needs a mood row. */
   axisMin: Partial<Axes>;
-  /** Highest axis values a film may have (`lighter`): strictly below the seed. Needs a mood row. */
+  /** Highest axis values a film may have: `lighter` strictly below the seed, "slow" and "not depressing" text. Needs a mood row. */
   axisMax: Partial<Axes>;
   /** Company "kids", or a viewer under 13. */
   kids: boolean;
   /** The age floor of a viewer from 13 to 17 (the teen rule), else null. */
   teenAge: number | null;
-  /** Films that must not appear: the profile's exclusions, its liked films and the seed itself. */
+  /** Films that must not appear: the profile's exclusions, its liked films, the seed itself and the films the request excludes. */
   excludeIds: ReadonlySet<string>;
+  /** The only films that may appear (a person's films), or null for any film. */
+  onlyIds: ReadonlySet<string> | null;
   /** True unless the request asks for documentaries or the seed is one. */
   excludeDocumentaries: boolean;
   /** True when the request has an axis target (a mood, a seed or axis text): the film needs a mood row. */
   requireMood: boolean;
   /** Genre buckets a film needs at least one of, or null for any genre. */
   genres: ReadonlySet<string> | null;
-  /** The viewer's never genres the request does not lift, or null for none: a film with one fails unless it has one of `namedGenres`. */
+  /** The viewer's never genres the request does not lift and the genres its text rules out, or null for none: a film with one fails. */
   neverGenres: ReadonlySet<string> | null;
-  /** The genres the request names (in its text or its genre filter); set only with `neverGenres`. */
-  namedGenres: ReadonlySet<string> | null;
   /** The viewer's intensity ceiling, on a request that names no topic; else null. */
   ceiling: Ceiling | null;
 }

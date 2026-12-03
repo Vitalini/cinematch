@@ -6,14 +6,16 @@ import { t } from '../i18n/index.ts';
 import type { FilmView } from '../server/films.ts';
 import { api, isAbort } from './api-client.ts';
 import { FilmCover } from './FilmCover.tsx';
-import { PickList, PICKS_K } from './PickList.tsx';
+import { PICKS_K } from './pick-chain.ts';
+import { PickList } from './PickList.tsx';
 import { RadioGroup } from './RadioGroup.tsx';
 import { SeedModifiers, type OfferedModifier } from './SeedModifiers.tsx';
 import { UnderstoodChips } from './UnderstoodChips.tsx';
 import { usePicks } from './usePicks.ts';
 
 const COMPANIES: Company[] = ['solo', 'couple', 'kids'];
-type Suggest = { status: 'idle' } | { status: 'loading' } | { status: 'done'; films: FilmView[] } | { status: 'error' };
+/** `closest`: no title is the query or starts with it, so the suggestions are only the closest titles. */
+type Suggest = { status: 'idle' } | { status: 'loading' } | { status: 'done'; query: string; films: FilmView[]; closest: boolean } | { status: 'error' };
 
 const describe = (f: FilmView) => [f.title, f.year].filter((x) => x != null).join(' · ');
 
@@ -22,7 +24,7 @@ export function SimilarFilms() {
   const [seed, setSeed] = useState<FilmView | null>(null);
   const [modifiers, setModifiers] = useState<OfferedModifier[]>([]);
   const [company, setCompany] = useState<Company>('solo');
-  const { view, run, refresh, clear } = usePicks();
+  const { view, run, more, restart, refresh, clear } = usePicks();
   const resultsRef = useRef<HTMLHeadingElement>(null);
 
   const ask = (film: FilmView, mods: readonly OfferedModifier[], co: Company) => void run({ seed: { filmId: film.id, modifiers: [...mods].sort() }, company: co, k: PICKS_K });
@@ -74,7 +76,7 @@ export function SimilarFilms() {
           </h2>
           {view.status === 'done' && <UnderstoodChips understood={view.data.understood} />}
         </div>
-        <PickList view={view} idle={t.similar.idle} onRefresh={refresh} />
+        <PickList view={view} idle={t.similar.idle} onRefresh={refresh} onMore={more} onRestart={restart} />
       </section>
     </div>
   );
@@ -100,9 +102,9 @@ function SeedSearch({ onChoose }: { onChoose(film: FilmView): void }) {
     const ctrl = new AbortController();
     const timer = setTimeout(() => {
       setSuggest({ status: 'loading' });
-      api<{ films: FilmView[] }>(`/api/v1/films/search?q=${encodeURIComponent(query)}`, { signal: ctrl.signal })
+      api<{ films: FilmView[]; closest: boolean }>(`/api/v1/films/search?q=${encodeURIComponent(query)}`, { signal: ctrl.signal })
         .then((r) => {
-          setSuggest({ status: 'done', films: r.films });
+          setSuggest({ status: 'done', query, films: r.films, closest: r.closest });
           setActive(r.films.length ? 0 : -1);
         })
         .catch((err) => !isAbort(err) && setSuggest({ status: 'error' }));
@@ -167,6 +169,11 @@ function SeedSearch({ onChoose }: { onChoose(film: FilmView): void }) {
           </p>
         )}
         {suggest.status === 'done' && films.length === 0 && <p className="note">{t.similar.noMatch}</p>}
+        {suggest.status === 'done' && suggest.closest && (
+          <p className="note search-closest" data-testid="similar-closest">
+            {t.search.closest(suggest.query)}
+          </p>
+        )}
       </div>
       <ul className="suggestions" id={listId} role="listbox" aria-label={t.similar.searchLabel} hidden={films.length === 0}>
         {films.map((f, i) => (

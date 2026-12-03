@@ -1,0 +1,34 @@
+import { readFileSync } from 'node:fs';
+import { expect } from 'vitest';
+import { minorRule } from '../age.ts';
+import { familyFilm } from '../filters.ts';
+import type { RecommendInput, RecommendResult } from '../types.ts';
+import { fixtureCandidates } from './fixture-source.ts';
+
+const byId = new Map(fixtureCandidates.map((c) => [c.id, c]));
+
+/** The whole result except the engine version and the weights, which may change. */
+const comparable = ({ engineVersion: _version, weights: _weights, ...rest }: RecommendResult) => rest;
+
+/** True when the kids rule acts on a request: company "kids" or a viewer under 13. */
+const kidsRule = (i: RecommendInput) => i.request.company === 'kids' || minorRule(i.profile.viewer).kids;
+
+/**
+ * Compares each row with the frozen snapshot file, which is read and never written. A row the kids
+ * rule acts on changed by design when "kids" became the family signal, so it is checked by
+ * property instead: at most five picks, no film twice, every pick a family film.
+ */
+export function expectSnapshotRows(file: URL, rows: ReadonlyArray<{ name: string; input: RecommendInput; result: RecommendResult }>): void {
+  const snapshot = JSON.parse(readFileSync(file, 'utf8')) as Record<string, unknown>;
+  expect(rows.map((r) => r.name).sort()).toEqual(Object.keys(snapshot).sort());
+  for (const { name, input, result } of rows) {
+    if (!kidsRule(input)) {
+      expect(JSON.stringify(comparable(result), null, 1), name).toBe(JSON.stringify(snapshot[name], null, 1));
+      continue;
+    }
+    const ids = result.items.map((i) => i.filmId);
+    expect(ids.length, name).toBeLessThanOrEqual(5);
+    expect(new Set(ids).size, name).toBe(ids.length);
+    for (const id of ids) expect(familyFilm(byId.get(id)!), `${name}: ${id}`).toBe(true);
+  }
+}

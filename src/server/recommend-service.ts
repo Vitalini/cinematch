@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { recommendationLog } from '../db/schema.ts';
-import { activeNeverGenres, ceilingOf, implicitRequest } from '../engine/about.ts';
+import { activeNeverGenres, ceilingOf, implicitRequest, requestCompany } from '../engine/about.ts';
 import { minorRule } from '../engine/age.ts';
 import { MOOD_IDS } from '../engine/moods.ts';
 import { DEFAULT_K, recommend } from '../engine/recommend.ts';
@@ -10,47 +10,72 @@ import { genreLabel } from '../i18n/index.ts';
 import { llmExplain } from '../llm/explain.ts';
 import { llmParseText } from '../llm/parse-query.ts';
 import { filmViews, type FilmView } from './films.ts';
-import { catalogKnowsAWord, contentWords, nothingRead, parseText, titleResolver, UNKNOWN_TEXT_MIN_LEAD, type ParsedText } from './parse-text.ts';
-import type { GenreTheme } from './about-answers.ts';
+import { textNames } from './text-names.ts';
+import { parseText, unreadText, type AppliedWord, type DroppedPhrase, type ParsedText } from './parse-text.ts';
 import { loadAboutYou, statedOf } from './about-store.ts';
 import { loadProfile, viewerOf } from './profile.ts';
 import { latestReactions } from './reactions.ts';
 import { renderReasons } from './reason-templates.ts';
 import type { Runtime } from './runtime.ts';
 
-const qid = z.string().regex(/^Q\d+$/, 'expected a Wikidata QID');
+/** A Wikidata QID; the length cap keeps a long digit string out of the regex and the query. */
+const qid = z.string().max(16).regex(/^Q\d+$/, 'expected a Wikidata QID');
 export const MODIFIERS = ['lighter', 'darker', 'shorter', 'faster', 'newer'] as const satisfies readonly SeedModifier[];
 export const COMPANIES = ['solo', 'couple', 'kids'] as const satisfies readonly Company[];
 
-/** The body of `POST /api/v1/recommend`. Free text is parsed on the server; its limits win over the form's. */
+/** The most film ids one request may exclude: twenty pages of five. */
+export const MAX_EXCLUDE = 100;
+
+/**
+ * The body of `POST /api/v1/recommend`. Free text is parsed on the server; its limits win over the
+ * form's. Without a company (in the body or the text) the "About you" answers preset it. `exclude`
+ * lists the films the client has shown in this chain of pages ("Five more"); the server keeps no
+ * chain, so the next page is the same request with every shown film excluded.
+ */
 export const recommendBody = z
   .object({
     moodId: z.enum(MOOD_IDS).optional(),
     text: z.string().trim().min(1).max(300).optional(),
     maxRuntimeMin: z.number().int().min(30).max(400).optional(),
-    company: z.enum(COMPANIES).default('solo'),
+    company: z.enum(COMPANIES).optional(),
     seed: z.object({ filmId: qid, modifiers: z.array(z.enum(MODIFIERS)).max(4).default([]) }).strict().optional(),
     k: z.number().int().min(1).max(10).default(DEFAULT_K),
+    exclude: z.array(qid).max(MAX_EXCLUDE).optional(),
   })
   .strict();
 export type RecommendBody = z.infer<typeof recommendBody>;
 
 /** What the server took from the request, so the UI can show it back. */
 export interface Understood {
+  /** The company the picks are for: the one the request names, else the one the "About you" answers preset. */
   company: Company;
   moodId?: MoodId;
   maxRuntimeMin?: number;
   genres?: string[];
-  seed?: { filmId: string; title: string; modifiers: SeedModifier[] };
+  seed?: { filmId: string; title: string; year: number | null; modifiers: SeedModifier[] };
+  /** The person the text names: the picks are their films (as director, else as actor). */
+  person?: { id: string; name: string; role: 'director' | 'actor' };
+  /** The text asks for films like a series: the picks are empty. */
+  series?: { id: string; title: string };
+  /** The text asks for films like a title the catalog does not have, spelled close to this film: the picks are empty. */
+  didYouMean?: { phrase: string; filmId: string; title: string; year: number | null };
   axes?: Partial<Axes>;
+  /** The decade the text names: every pick is from it. */
+  era?: { from: number; to: number };
+  /** The rule words the text applies: "slow", "fast" (a pace bound), "not_dark" (a tone bound), "not_scary" (no horror). */
+  applied?: AppliedWord[];
+  /** The text has words no rule reads: the picks also rank by their meaning. */
+  semantic?: true;
+  /** The phrases the text has that were understood but set nothing, with the reason. */
+  dropped?: DroppedPhrase[];
   includeDocumentaries?: boolean;
   lesserKnown?: boolean;
   /** The text named nothing the app knows and found no clear match: the picks are empty. */
   unclear?: true;
   /** The viewer's age rule filters the picks: the kids rule under 13, the teen rule from 13 to 17. */
   suitability?: 'family' | 'teen';
-  /** The viewer's never genres that this request does not lift: no pick has one unless the request names it. */
-  without?: GenreTheme[];
+  /** Genre buckets no pick has: the viewer's never genres this request does not lift, then those its text rules out ("not a western"). */
+  without?: string[];
   /** The viewer's intensity ceiling, on a request that names no topic. */
   ceiling?: Ceiling;
 }
@@ -88,27 +113,18 @@ const minDefined = (a?: number, b?: number) => (a == null ? b : b == null ? a : 
  * The engine request: the form's fields, then whatever the free text adds. With the optional
  * LLM on, it parses the text first; on any failure the rules parse it.
  */
-async function engineRequest(rt: Runtime, body: RecommendBody): Promise<{ request: RecommendRequest; parsed: ParsedText['request'] | null; llmUsed: boolean }> {
-  const base: RecommendRequest = { company: body.company, moodId: body.moodId, maxRuntimeMin: body.maxRuntimeMin, seed: body.seed, k: body.k };
+async function engineRequest(rt: Runtime, body: RecommendBody): Promise<{ request: RecommendRequest; parsed: ParsedText | null; llmUsed: boolean }> {
+  const base: RecommendRequest = { company: body.company, moodId: body.moodId, maxRuntimeMin: body.maxRuntimeMin, seed: body.seed, k: body.k, ...(body.exclude?.length && { excludeIds: body.exclude }) };
   if (!body.text) return { request: base, parsed: null, llmUsed: false };
-  const deps = { embedder: await rt.embedder(), resolveTitle: titleResolver(rt.db) };
+  const deps = { embedder: await rt.embedder(), names: textNames(await rt.searchIndex()) };
   const viaLlm = rt.llm ? await llmParseText(body.text, rt.llm, deps) : null;
-  const { request: parsed } = viaLlm ?? (await parseText(body.text, deps));
-  return { request: { ...base, ...parsed, maxRuntimeMin: minDefined(body.maxRuntimeMin, parsed.maxRuntimeMin), k: body.k }, parsed, llmUsed: viaLlm != null };
+  const parsed = viaLlm ?? (await parseText(body.text, deps));
+  return { request: { ...base, ...parsed.request, maxRuntimeMin: minDefined(body.maxRuntimeMin, parsed.request.maxRuntimeMin), k: body.k }, parsed, llmUsed: viaLlm != null };
 }
 
-/**
- * True when free text alone makes the request and the app cannot read it: the parser found no
- * word it knows, the best film stands less than `UNKNOWN_TEXT_MIN_LEAD` above the catalog
- * median, and no word of the text occurs in any film's text. Random letters land here; a rare
- * but real topic has a known word or a clear match and still gets films.
- */
-async function unclearText(rt: Runtime, body: RecommendBody, parsed: ParsedText['request'] | null): Promise<boolean> {
-  if (!body.text || body.moodId || body.seed || !parsed?.queryVector || !nothingRead(parsed)) return false;
-  const [scale] = await rt.source.similarityScales([{ vector: parsed.queryVector, film: false }]);
-  if (scale && scale.max - scale.p50 >= UNKNOWN_TEXT_MIN_LEAD) return false;
-  return !(await catalogKnowsAWord(rt.db, contentWords(body.text)));
-}
+/** True when free text alone makes the request and the app cannot read it (`unreadText`). */
+const unclearText = async (rt: Runtime, body: RecommendBody, parsed: ParsedText | null) =>
+  body.text != null && !body.moodId && !body.seed && parsed != null && (await unreadText(rt, body.text, parsed.request));
 
 /**
  * Facts that come from what the viewer told about themselves. Their lines show on the cards but
@@ -128,14 +144,19 @@ export async function recommendForProfile(rt: Runtime, profileId: string, body: 
   const viewer = viewerOf(birthYear);
   const stated = statedOf(about);
   const profile = { ...stored, ...(viewer && { viewer }), ...(stated && { stated }) };
-  const unclear = await unclearText(rt, body, parsed);
-  const result = unclear
-    ? { items: [], engineVersion: ENGINE_VERSION, weights: DEFAULT_WEIGHTS, catalogVersion: rt.catalogVersion }
-    : await recommend({ request, profile, catalogVersion: rt.catalogVersion }, { source: rt.source });
+  // A series, a "Did you mean" or unread text gets no picks: default picks would look like an answer.
+  const named = !body.seed && (parsed?.series != null || parsed?.didYouMean != null);
+  const unclear = !named && (await unclearText(rt, body, parsed));
+  const result =
+    named || unclear
+      ? { items: [], engineVersion: ENGINE_VERSION, weights: DEFAULT_WEIGHTS, catalogVersion: rt.catalogVersion }
+      : await recommend({ request, profile, catalogVersion: rt.catalogVersion }, { source: rt.source });
 
   const referenced = result.items.flatMap((i) => i.reasons.flatMap((f) => (f.kind === 'similar_to_liked' ? f.filmIds : f.kind === 'similar_to_seed' ? [f.filmId] : [])));
   const seedId = request.seed?.filmId;
-  const views = new Map((await filmViews(rt.db, [...new Set([...result.items.map((i) => i.filmId), ...referenced, ...(seedId ? [seedId] : [])])])).map((v) => [v.id, v]));
+  const close = named ? parsed?.didYouMean : undefined;
+  const shown = [...result.items.map((i) => i.filmId), ...referenced, ...(seedId ? [seedId] : []), ...(close ? [close.filmId] : [])];
+  const views = new Map((await filmViews(rt.db, [...new Set(shown)])).map((v) => [v.id, v]));
   const title = (id: string) => views.get(id)?.title ?? id;
   // Films on the watchlist keep that mark on their cards.
   const latest = result.items.length ? await latestReactions(rt.db, profileId, result.items.map((i) => i.filmId)) : [];
@@ -171,21 +192,32 @@ export async function recommendForProfile(rt: Runtime, profileId: string, body: 
     })
     .returning({ id: recommendationLog.id });
 
-  const understood: Understood = { company: request.company };
+  const understood: Understood = { company: requestCompany(request, stated) };
   if (request.moodId) understood.moodId = request.moodId;
   if (request.maxRuntimeMin != null) understood.maxRuntimeMin = request.maxRuntimeMin;
   if (request.genres?.length) understood.genres = request.genres;
-  if (seedId && views.has(seedId)) understood.seed = { filmId: seedId, title: title(seedId), modifiers };
+  if (seedId && views.has(seedId)) understood.seed = { filmId: seedId, title: title(seedId), year: views.get(seedId)!.year, modifiers };
+  if (parsed?.person) understood.person = parsed.person;
+  if (named && parsed?.series) understood.series = parsed.series;
+  if (close) understood.didYouMean = { ...close, year: views.get(close.filmId)?.year ?? null };
   if (request.axisTarget && !request.moodId) understood.axes = request.axisTarget;
+  if (request.years) understood.era = request.years;
+  if (parsed?.applied) understood.applied = parsed.applied;
+  // Only ranked picks can be matched by meaning: a series, a "Did you mean" or unread text has none.
+  if (parsed?.semantic && !named && !unclear) understood.semantic = true;
+  if (parsed?.dropped) understood.dropped = parsed.dropped;
   if (request.includeDocumentaries) understood.includeDocumentaries = true;
   if (request.lesserKnown) understood.lesserKnown = true;
   if (unclear) understood.unclear = true;
   const rule = minorRule(viewer);
   if (rule.kids) understood.suitability = 'family';
   else if (rule.teenAge != null) understood.suitability = 'teen';
+  // The never genres this request keeps, then the genres its text leaves out ("Not scary" already says horror).
+  const never = stated ? activeNeverGenres(stated, request, (seedId && views.get(seedId)?.genres) || []) : [];
+  const leftOut = (request.withoutGenres ?? []).filter((g) => !(g === 'horror' && parsed?.applied?.includes('not_scary')));
+  const without = [...new Set([...never, ...leftOut])];
+  if (without.length) understood.without = without;
   if (stated) {
-    const without = activeNeverGenres(stated, request, (seedId && views.get(seedId)?.genres) || []);
-    if (without.length) understood.without = without as GenreTheme[];
     const ceiling = implicitRequest(request) ? ceilingOf(stated.intensity) : null;
     if (ceiling) understood.ceiling = ceiling;
   }

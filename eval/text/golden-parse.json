@@ -1,0 +1,361 @@
+{
+ "main/q25": {
+  "axisTarget": {
+   "tone": 1,
+   "pace": 0,
+   "complexity": 1
+  },
+  "rest": "a dark, slow, complex film"
+ },
+ "main/q26": {
+  "axisTarget": {
+   "tone": 1,
+   "pace": 0,
+   "complexity": 1
+  },
+  "rest": "a dark, slow, complex film"
+ },
+ "main/q27": {
+  "namesTopic": true,
+  "namedGenres": [
+   "crime"
+  ],
+  "genres": [
+   "crime"
+  ],
+  "axisTarget": {
+   "complexity": 1
+  },
+  "rest": "a heist film with a clever twist"
+ },
+ "main/q28": {
+  "maxRuntimeMin": 100,
+  "company": "couple",
+  "moodId": "cozy",
+  "axisTarget": {
+   "tone": 0
+  },
+  "rest": "something light ,"
+ },
+ "main/q29": {
+  "namesTopic": true,
+  "namedGenres": [
+   "drama"
+  ],
+  "genres": [
+   "drama"
+  ],
+  "axisTarget": {
+   "intensity": 1
+  },
+  "rest": "a gripping courtroom drama"
+ },
+ "main/q30": {
+  "namesTopic": true,
+  "namedGenres": [
+   "science_fiction"
+  ],
+  "genres": [
+   "science_fiction",
+   "adventure"
+  ],
+  "moodId": "epic",
+  "rest": "a space adventure"
+ },
+ "main/q31": {
+  "namesTopic": true,
+  "namedGenres": [
+   "comedy"
+  ],
+  "genres": [
+   "comedy",
+   "adventure"
+  ],
+  "moodId": "funny",
+  "rest": "a funny film about a road trip"
+ },
+ "main/q32": {
+  "namesTopic": true,
+  "genres": [
+   "war"
+  ],
+  "rest": "a war film about friendship between soldiers"
+ },
+ "main/q33": {
+  "namesTopic": true,
+  "namedGenres": [
+   "horror"
+  ],
+  "genres": [
+   "horror"
+  ],
+  "moodId": "scary",
+  "axisTarget": {
+   "pace": 0.25
+  },
+  "rest": "a slow-burn psychological horror"
+ },
+ "main/q34": {
+  "namesTopic": true,
+  "genres": [
+   "sport"
+  ],
+  "moodId": "feel_good",
+  "rest": "a feel-good sports film"
+ },
+ "main/q35": {
+  "lesserKnown": true,
+  "namesTopic": true,
+  "namedGenres": [
+   "thriller"
+  ],
+  "genres": [
+   "thriller"
+  ],
+  "moodId": "tense",
+  "rest": "a lesser-known thriller, a hidden gem"
+ },
+ "main/q36": {
+  "includeDocumentaries": true,
+  "namesTopic": true,
+  "namedGenres": [
+   "documentary"
+  ],
+  "genres": [
+   "music"
+  ],
+  "rest": "a music documentary"
+ },
+ "relevance/r01": {
+  "namesTopic": true,
+  "namedGenres": [
+   "drama"
+  ],
+  "genres": [
+   "drama"
+  ],
+  "rest": "a courtroom drama"
+ },
+ "relevance/r02": {
+  "namesTopic": true,
+  "axisTarget": {
+   "tone": 0.75,
+   "intensity": 1,
+   "pace": 0,
+   "complexity": 1
+  },
+  "rest": "a slow, sad film that makes me think"
+ },
+ "relevance/r03": {
+  "maxRuntimeMin": 100,
+  "namesTopic": true,
+  "namedGenres": [
+   "comedy"
+  ],
+  "genres": [
+   "comedy"
+  ],
+  "moodId": "funny",
+  "axisTarget": {
+   "intensity": 0,
+   "complexity": 0
+  },
+  "rest": "something funny and for a tired evening"
+ },
+ "relevance/r07": {
+  "namesTopic": true,
+  "genres": [
+   "war"
+  ],
+  "axisTarget": {
+   "tone": 1
+  },
+  "rest": "gritty war movie"
+ },
+ "relevance/r16": {
+  "namesTopic": true,
+  "namedGenres": [
+   "crime"
+  ],
+  "genres": [
+   "crime"
+  ],
+  "rest": "a heist movie"
+ },
+ "relevance/r17": {
+  "namesTopic": true,
+  "rest": "a boxing film"
+ },
+ "relevance/r18": {
+  "namesTopic": true,
+  "namedGenres": [
+   "science_fiction"
+  ],
+  "genres": [
+   "science_fiction",
+   "adventure"
+  ],
+  "moodId": "epic",
+  "rest": "a space adventure"
+ },
+ "relevance/r19": {
+  "namesTopic": true,
+  "namedGenres": [
+   "horror"
+  ],
+  "genres": [
+   "horror"
+  ],
+  "moodId": "scary",
+  "rest": "a haunted house horror film"
+ },
+ "relevance/r20": {
+  "namesTopic": true,
+  "namedGenres": [
+   "drama"
+  ],
+  "genres": [
+   "drama"
+  ],
+  "rest": "a courtroom drama"
+ },
+ "about/courtroom": {
+  "namesTopic": true,
+  "namedGenres": [
+   "drama"
+  ],
+  "genres": [
+   "drama"
+  ],
+  "moodId": "moving",
+  "rest": "a classic courtroom drama"
+ },
+ "about/like-casablanca": {
+  "seed": {
+   "filmId": "Q132689",
+   "modifiers": []
+  },
+  "namesTopic": true,
+  "rest": ""
+ },
+ "about/noir": {
+  "namesTopic": true,
+  "moodId": "dark_gritty",
+  "axisTarget": {
+   "tone": 1
+  },
+  "rest": "a black-and-white film noir"
+ },
+ "about/horror": {
+  "namesTopic": true,
+  "namedGenres": [
+   "horror"
+  ],
+  "genres": [
+   "horror"
+  ],
+  "moodId": "scary",
+  "rest": "a horror film"
+ },
+ "about/romcom": {
+  "namesTopic": true,
+  "namedGenres": [
+   "comedy",
+   "romance"
+  ],
+  "genres": [
+   "comedy",
+   "romance"
+  ],
+  "rest": "a romantic comedy"
+ },
+ "about/animated": {
+  "namesTopic": true,
+  "namedGenres": [
+   "animation"
+  ],
+  "rest": "an animated film"
+ },
+ "about/space-action": {
+  "namesTopic": true,
+  "namedGenres": [
+   "action",
+   "science_fiction"
+  ],
+  "genres": [
+   "science_fiction"
+  ],
+  "rest": "an action film set in space"
+ },
+ "about/thriller": {
+  "namesTopic": true,
+  "namedGenres": [
+   "thriller"
+  ],
+  "genres": [
+   "thriller"
+  ],
+  "moodId": "tense",
+  "rest": "a thriller"
+ },
+ "about/paranoia": {
+  "namesTopic": true,
+  "namedGenres": [
+   "thriller"
+  ],
+  "genres": [
+   "thriller"
+  ],
+  "moodId": "tense",
+  "axisTarget": {
+   "pace": 0.25
+  },
+  "rest": "a slow-burn paranoia thriller"
+ },
+ "about/crime": {
+  "namesTopic": true,
+  "namedGenres": [
+   "crime"
+  ],
+  "genres": [
+   "crime"
+  ],
+  "moodId": "dark_gritty",
+  "rest": "a crime film"
+ },
+ "about/adventure": {
+  "namesTopic": true,
+  "genres": [
+   "adventure"
+  ],
+  "moodId": "epic",
+  "rest": "an adventure film"
+ },
+ "age/courtroom": {
+  "namesTopic": true,
+  "namedGenres": [
+   "drama"
+  ],
+  "genres": [
+   "drama"
+  ],
+  "moodId": "moving",
+  "rest": "a classic courtroom drama"
+ },
+ "age/like-casablanca": {
+  "seed": {
+   "filmId": "Q132689",
+   "modifiers": []
+  },
+  "namesTopic": true,
+  "rest": ""
+ },
+ "age/noir": {
+  "namesTopic": true,
+  "moodId": "dark_gritty",
+  "axisTarget": {
+   "tone": 1
+  },
+  "rest": "a black-and-white film noir"
+ }
+}
