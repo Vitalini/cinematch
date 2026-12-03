@@ -1,5 +1,5 @@
-import '@fontsource-variable/fraunces/opsz.css';
-import '@fontsource-variable/fraunces/opsz-italic.css';
+import '@fontsource-variable/newsreader/opsz.css';
+import '@fontsource-variable/newsreader/opsz-italic.css';
 import '@fontsource-variable/inter/index.css';
 import type { Metadata, Viewport } from 'next';
 import type { ReactNode } from 'react';
@@ -16,7 +16,7 @@ import { THEME_BG, THEME_SCRIPT } from './theme.ts';
  * first layout, paints the fallback font first and swaps, which moves centred and right-aligned
  * text such as the first-visit buttons. A failed download only leaves the fallback font in place.
  */
-const FONT_SCRIPT = `try{['Inter Variable','Fraunces Variable'].forEach(function(f){document.fonts.load('1em "'+f+'"').catch(function(){})})}catch(e){}`;
+const FONT_SCRIPT = `try{['Inter Variable','Newsreader Variable'].forEach(function(f){document.fonts.load('1em "'+f+'"').catch(function(){})})}catch(e){}`;
 
 export const metadata: Metadata = {
   title: t.meta.title,
