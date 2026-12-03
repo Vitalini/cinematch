@@ -792,17 +792,18 @@ The state on `feat/about-you` after U7-U8, for U9-U12. Where it disagrees with "
 
 | File | What it is |
 |---|---|
-| `src/components/AboutYou.tsx` | `AboutYou({ initial: { birthYear, about }, mode: 'first' \| 'edit', onDone(result: 'saved' \| 'skipped' \| 'cancelled') })`: the form. Save order: one `PATCH /api/v1/profile { birthYear, about }` (always both keys; an empty year field sends `birthYear: null`), then each chosen film through `rateFilm(id, 'loved')`, one at a time; each summary goes to `rememberSummary`. A failed PATCH keeps everything; a failed film keeps the films not saved yet. Continue/Save and Skip set the browser flag; Cancel does not. |
+| `src/components/AboutYou.tsx` | `AboutYou({ initial: { birthYear, about }, mode: 'first' \| 'edit', onDone(result: 'saved' \| 'skipped' \| 'cancelled') })`: the form with its own page head (eyebrow, the page's one `h1`, one lead line). Save order: one `PATCH /api/v1/profile { birthYear, about }` (always both keys; an empty year field sends `birthYear: null`), then each chosen film through `rateFilm(id, 'loved')`, one at a time; each summary goes to `rememberSummary`. The questions are `inert` while saving. A failed PATCH keeps everything; a failed film keeps the films not saved yet, and Skip or Cancel after that saved PATCH reports `saved`, so Taste reloads the stored answers. Continue/Save and Skip set the browser flag; Cancel without a saved PATCH does not. `onDone` is not called once the form is unmounted. |
 | `src/components/AboutSummary.tsx` | `AboutSummary({ about, onEdit? })`: the starting-point block. With `onEdit` the action is a button (Taste); without it, a `next/link` to `/onboarding?about=edit`. |
 | `src/components/about-sentence.ts` | `aboutSentence(about: AboutYou \| null): string \| null`, the fixed template; null for null or empty answers. |
 | `src/components/ChoiceChips.tsx` | A fieldset of toggle chips (`legend`, `options`, `selected`, `disabled?`, `onToggle`, `testId`, `note?`). `note` renders inside the legend, after a space. |
-| `src/components/FilmSearch.tsx` | Title search extracted from `Onboarding.tsx`, same behaviour there. Props: `label`, `labelShown?`, `placeholder`, `action`, `actionLabel(title)`, `doneLabel`, `isPicked(id)`, `full?`, `onPick(film)`, `testIds?: { input, add }`. |
+| `src/components/FilmSearch.tsx` | Title search extracted from `Onboarding.tsx`, same behaviour there. Props: `label`, `labelShown?`, `placeholder`, `action`, `actionLabel(title)`, `doneLabel`, `isPicked(id)`, `full?`, `onPick(film)`, `testIds?: { input, add }`. Enter in the input does nothing, so it never sends the About you form around it. |
 | `src/components/RadioGroup.tsx` | Now takes `value: T \| null` (nothing checked) and `testId?`; every radio input carries `data-value`. Tonight is unchanged. |
-| `src/components/Onboarding.tsx` | Three views after the GET: `about-first`, `about-edit`, `grid` (see Flow). |
+| `src/components/Onboarding.tsx` | Three views after the GET: `about-first`, `about-edit`, `grid` (see Flow). It renders the Taste head (`TasteHero`: eyebrow `t.nav.taste`, `h1#onboarding-title` `t.onboarding.title`, lead `t.onboarding.lead`) with the skeleton, the error state and the grid, never with the form. |
+| `src/app/(pages)/onboarding/page.tsx` | Renders only `Onboarding`; the head moved into it. The skeleton and the Taste head are still in the server HTML, so the first paint is unchanged. |
 | `src/components/visitor.ts` | `ABOUT_ASKED_KEY = 'cinematch.ageAsked'` (same key as before), `aboutAsked`, `markAboutAsked`, `forgetAboutAsked`, `showAboutStep({ birthYear, about }, asked)`. |
 | `src/components/BirthYearField.tsx` | History only now: `BirthYearField({ initial })`, container `history-age`; no step mode, no Skip, no `onDone`. `birthYearError` is shared with the form. |
 | `src/styles/controls.css` | `.choice-question`, `.choice-note`, `.choice-chips`, `.choice-chip`. |
-| `src/styles/screens.css` | `.about-step`, `.about-head`, `.about-form`, `.about-pair`, `.about-year`, `.about-film-list`, `.about-bar`, `.about-status`, `.about-summary`; `.age-step` is gone. |
+| `src/styles/screens.css` | `.about-step`, `.about-head` (a `.hero.hero-compact` without bottom padding: the grid gap is its space), `.about-form`, `.about-questions` (`display: contents`, only the `inert` wrapper), `.about-pair`, `.about-year` (label above; input and error side by side, the error within the input's height), `.about-film-list`, `.about-bar`, `.about-status`, `.about-summary`; `.age-step` is gone. |
 
 ### Hooks and accessible names
 
@@ -810,8 +811,8 @@ Scope every chip by its question container, for example `page.getByTestId('about
 
 | Part | Hooks | Accessible name / text |
 |---|---|---|
-| Screen | `about-step`, `data-mode="first" \| "edit"`, `aria-labelledby` its `h2` | h2 `t.aboutYou.title` "About you" / `t.aboutYou.editTitle` "Edit what you told us"; lead `t.aboutYou.lead` |
-| Year | container `about-year`; input `about-year-input`; error `about-year-error` (only while shown) | label `t.age.label` "Year of birth"; placeholder `t.age.placeholder`; error text `t.age.errors.*`; the input gets `aria-invalid="true"` and focus |
+| Screen | `about-step`, `data-mode="first" \| "edit"`, `aria-labelledby` its `h1`; the head is the `.hero` inside it | eyebrow `t.aboutYou.eyebrow` "About you"; h1 `t.aboutYou.title` "First, a little about you" / `t.aboutYou.editTitle` "Edit what you told us"; lead `t.aboutYou.lead` "All optional. The answers stay on this machine.". While the form shows, the page has this one `h1` and no Taste head. |
+| Year | container `about-year`; input `about-year-input`; error `about-year-error` (only while shown) | label `t.age.label` "Year of birth"; placeholder `t.age.placeholder`; error text `t.age.errors.*`, shown only when the field is left (blur) or on Continue/Save, hidden again while typing; the input gets `aria-invalid="true"`; Continue/Save with a bad year also moves focus to it and keeps every other answer |
 | Watch with | fieldset `about-watch`; chips `about-chip` with `data-value` `alone`, `partner`, `kids`, `friends`; `aria-pressed` | legend `t.aboutYou.watchWithLegend`; chips `t.aboutYou.watchWith.*` |
 | Loved genres | fieldset `about-loved`; 11 `about-chip` (`data-value` = genre id); count `about-loved-count` (`aria-live=polite`) | legend `t.aboutYou.lovedLegend` + " " + `t.aboutYou.lovedCount(n, 5)` ("Genres you love 2 of 5 chosen": match the group name by substring, not `exact`); chips `t.themes[g].label`. At 5 chosen the other chips are `disabled`; a never genre is `disabled` here. |
 | Never genres | fieldset `about-never`; 11 `about-chip` | legend `t.aboutYou.neverLegend`; a loved genre is `disabled` here |
@@ -825,7 +826,7 @@ The Taste page shows the summary as the first child of `.onboarding`, above the 
 
 ### i18n keys (`t.aboutYou`)
 
-`title`, `editTitle`, `lead`, `watchWithLegend`, `watchWith.{alone, partner, kids, friends}`, `lovedLegend`, `lovedCount(n, max)`, `neverLegend`, `erasLegend`, `eras[id].{label, phrase}` (part A), `intensityLegend`, `intensity.{gentle, some_tension, anything}`, `films.{label, placeholder, add, added, addLabel(title), remove, removeLabel(title)}`, `continue`, `skip`, `save`, `cancel`, `saving`, `failed`, `filmsFailed`, `summaryTitle`, `sentence(parts)`, `parts.{loved(what), never(what), eras(phrases), intensity.{gentle, some_tension, anything}, watchWith(who), with.{alone, partner, kids, friends}}`, `edit`, `invite`, `inviteLead`. Removed: `t.age.skip`. Kept and still used by History and the form: `t.age.{title, optional, why, label, placeholder, save, remove, saved, removed, failed, errors}`.
+`eyebrow`, `title`, `editTitle`, `lead`, `watchWithLegend`, `watchWith.{alone, partner, kids, friends}`, `lovedLegend`, `lovedCount(n, max)`, `neverLegend`, `erasLegend`, `eras[id].{label, phrase}` (part A), `intensityLegend`, `intensity.{gentle, some_tension, anything}`, `films.{label, placeholder, add, added, addLabel(title), remove, removeLabel(title)}`, `continue`, `skip`, `save`, `cancel`, `saving`, `failed`, `filmsFailed`, `summaryTitle`, `sentence(parts)`, `parts.{loved(what), never(what), eras(phrases), intensity.{gentle, some_tension, anything}, watchWith(who), with.{alone, partner, kids, friends}}`, `edit`, `invite`, `inviteLead`. Removed: `t.age.skip`. Kept and still used by History and the form: `t.age.{title, optional, why, label, placeholder, save, remove, saved, removed, failed, errors}`.
 
 ### Removed hooks and what replaces them
 
@@ -840,12 +841,13 @@ These e2e specs use the removed hooks and fail until U10 updates them: `e2e/onbo
 
 ### Flow
 
-- **Fresh profile** (no answers, no year, flag `cinematch.ageAsked` absent): `/onboarding` shows the skeleton, then `about-step` (`first`) in the same slot. Continue: PATCH, films, flag set, then the Taste data reloads (films, chips, packs follow the answers) and the grid shows with the summary. Skip: flag set, no request, grid with the invitation. Neither shows the form again in this browser.
+- **Heads:** the skeleton, the error state and the grid show the Taste head; the form shows its own About you head in the same place instead. Each view has one `h1`. Leaving the form (Continue, Skip, Save, Cancel) moves focus to the Taste `h1` once the grid is back.
+- **Fresh profile** (no answers, no year, flag `cinematch.ageAsked` absent): `/onboarding` shows the Taste head and the skeleton, then `about-step` (`first`), whose head takes the Taste head's place. Continue: PATCH, films, flag set, then the Taste data reloads (films, chips, packs follow the answers) and the grid shows with the summary. Skip: flag set, no request, grid with the invitation. Neither shows the form again in this browser.
 - **Existing profile** (answers, or a year, or the flag): the grid shows at once with the summary or the invitation; no forced screen.
 - **Edit**: `about-edit` on Taste, or the URL `/onboarding?about=edit` (read from `window.location.search` after the GET), opens `about-step` (`edit`) with the stored answers and year and an empty film list; focus moves to its heading. Save reloads the Taste data and returns to the grid; Cancel returns without saving. Both scroll to the top and replace the URL with `/onboarding`. Emptying the year field and saving removes the year.
 - **Reset** (History): `forgetAboutAsked()` runs, so the fresh profile is asked again.
 
-### Measured on a production build (390x844 and 1440x900, light and dark, catalog `data/pglite-full`)
+### Measured on a production build (390x844 and 1440x900, light and dark, catalog `data/pglite-full`), before the head moved into the form
 
 - 390 px, empty form: `scrollWidth` 390 = `clientWidth` 390; the `about-step` section is 1040 px tall (page 1387 px); 0 controls under 44 px; the sticky bar (73 px) is in the viewport at scroll top and bottom. With answers, five loved genres, search results and one chosen film: 0 controls under 44 px, no sideways scroll.
 - At 390 px the eleven genre chips wrap to three rows unchosen (a chosen chip gains a check and can push a fourth row); eras take two rows.
@@ -857,6 +859,7 @@ These e2e specs use the removed hooks and fail until U10 updates them: `e2e/onbo
 - The form is at most 60rem wide and left-aligned with the page hero and the Taste grid, not centred.
 - No help lines and no intensity hints, to keep each question to a label and its controls; the lead is one line.
 - The summary block has the title and the action on one row and the sentence across the full width below; the action is a text link-button (44 px tall and wide).
+- The page hero does not stay while the form shows: the form's head (eyebrow "About you", `h1`, one lead line) replaces the Taste head, so the step reads as getting acquainted and the page keeps one `h1`. A fresh profile sees the Taste head with the skeleton for the length of the GET, then the About you head in its place.
 - Copy keys are flat where the plan nested a `legend` next to an id map (`erasLegend` beside `eras`, `intensityLegend` beside `intensity`, and so on), because `eras` is typed as a map of era ids.
 
 ### For Stats (U9)
