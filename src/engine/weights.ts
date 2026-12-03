@@ -1,4 +1,5 @@
-import type { Components } from './types.ts';
+import { targetAxes } from './moods.ts';
+import type { Components, RecommendRequest } from './types.ts';
 
 export const ENGINE_VERSION = 'engine-3';
 
@@ -87,6 +88,16 @@ export function tasteAlpha(weights: Weights, ratedCount: number, hasTaste: boole
  * only describes a feel), where the mood leads and taste orders the films that fit it.
  */
 export type Focus = 'content' | 'mood';
+
+/**
+ * `content` when the request names what it is about: a seed film, genre or topic words, or
+ * free text that maps onto no mood and no axis. Otherwise `mood`.
+ */
+export function requestFocus(request: RecommendRequest): Focus {
+  if (request.seed) return 'content';
+  if (!request.queryVector) return 'mood';
+  return request.genres?.length || (!request.moodId && !(request.axisTarget && targetAxes(request.axisTarget).length)) ? 'content' : 'mood';
+}
 
 /**
  * The component weights for one request. Taste is scaled by the cold-start share; mood is

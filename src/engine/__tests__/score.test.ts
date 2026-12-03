@@ -4,11 +4,11 @@ import { buildFilters, kidsOk, passesFilters } from '../filters.ts';
 import { keepTastePick, MOOD_FIT_POOL, TASTE_PICK_MIN_LIKED, wellFitting } from '../mmr.ts';
 import { rank, seedNeighbourhoods } from '../recommend.ts';
 import { closestLiked } from '../reasons.ts';
-import { axisMatch, moodTarget, requestTarget, scoreCandidate, type Scored, scoringContext, requestFocus, TOPIC_SHARE } from '../score.ts';
+import { axisMatch, moodTarget, requestTarget, scoreCandidate, type Scored, scoringContext, TOPIC_SHARE } from '../score.ts';
 import { catalogScale, relativeSimilarity, scaleFrom } from '../scale.ts';
 import { dot as cosine } from '../vector.ts';
 import type { Candidate } from '../types.ts';
-import { DEFAULT_WEIGHTS, effectiveWeights, tasteAlpha } from '../weights.ts';
+import { DEFAULT_WEIGHTS, effectiveWeights, requestFocus, tasteAlpha } from '../weights.ts';
 import { byTitle, fixtureCandidates, fixtureTags, fixtureVector, input } from './fixture-source.ts';
 
 const sum = (w: object) => (Object.values(w) as number[]).reduce((s, v) => s + v, 0);

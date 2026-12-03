@@ -4,6 +4,7 @@ import type { Db } from '../db/client.ts';
 import { MOOD_GENRES, MOODS } from '../engine/moods.ts';
 import type { Axes, Company, MoodId, RecommendRequest, SeedModifier } from '../engine/types.ts';
 import { dot, meanUnit } from '../engine/vector.ts';
+import { GENRE_THEME_IDS, type GenreTheme } from './theme-ids.ts';
 
 /** "short" with no number means at most this many minutes. */
 export const SHORT_MIN = 100;
@@ -61,6 +62,18 @@ export const TEXT_GENRE_BUCKETS = [...new Set(TEXT_GENRES.map(([, b]) => b))];
 
 /** Genre buckets named in the text. */
 export const textGenres = (text: string) => TEXT_GENRES.filter(([re]) => re.test(text)).map(([, b]) => b);
+
+/** Genre themes the text can name that `TEXT_GENRES` leaves out, so they never become a genre filter. */
+const NAMED_ONLY: Array<[RegExp, GenreTheme]> = [
+  [/\baction\b/i, 'action'],
+  [/\banimat(?:ed|ion)\b|\bcartoons?\b|\banime\b/i, 'animation'],
+];
+
+/** The genre themes a text names, in theme order. They lift a never genre and filter nothing. */
+export function namedGenres(text: string): GenreTheme[] {
+  const named = new Set([...textGenres(text), ...NAMED_ONLY.filter(([re]) => re.test(text)).map(([, g]) => g)]);
+  return GENRE_THEME_IDS.filter((g) => named.has(g));
+}
 
 const MODIFIER_RE = /\b(lighter|darker|shorter|faster|newer)\b/gi;
 const SEED_RE = /\b(?:like|similar to)\s+([^,.;!?]+)/i;
@@ -184,7 +197,7 @@ export const UNKNOWN_TEXT_MIN_LEAD = 0.25;
  * True when the parser read nothing from the text: no runtime, company, seed, genre, feel word,
  * documentary or lesser-known phrase. A mood from the embedding alone is not a word read.
  */
-export const nothingRead = (request: ParsedText['request']) => Object.keys(request).every((k) => k === 'queryVector' || k === 'moodId' || k === 'namesTopic');
+export const nothingRead = (request: ParsedText['request']) => Object.keys(request).every((k) => k === 'queryVector' || k === 'moodId' || k === 'namesTopic' || k === 'namedGenres');
 
 /** True when one of `words` occurs in a film's title or model text. */
 export async function catalogKnowsAWord(db: Db, words: readonly string[]): Promise<boolean> {
@@ -261,6 +274,13 @@ export function namesTopic(text: string): boolean {
   return contentWords(left).some((w) => !CONNECTIVES.has(w) && !MOOD_WORDS.has(w));
 }
 
+/** Marks whether the whole text names a topic, and which genre themes it names. */
+export function readTopic(text: string, request: ParsedText['request']): void {
+  if (namesTopic(text)) request.namesTopic = true;
+  const named = namedGenres(text);
+  if (named.length) request.namedGenres = named;
+}
+
 /**
  * Free text to request fields: rules first, then the rest embedded with the query prefix.
  * Genre words ("courtroom", "sports", "space") become a genre filter and a topical term. A
@@ -271,7 +291,7 @@ export function namesTopic(text: string): boolean {
  */
 export async function parseText(text: string, deps: ParseDeps): Promise<ParsedText> {
   const out = await parseRules(text, deps.resolveTitle);
-  if (namesTopic(text)) out.request.namesTopic = true;
+  readTopic(text, out.request);
   if (!hasContent(out.rest)) return out;
   const [queryVector] = await deps.embedder.embed([QUERY_PREFIX + out.rest]);
   out.request.queryVector = queryVector!;

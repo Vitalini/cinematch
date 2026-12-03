@@ -1,9 +1,10 @@
+import { implicitRequest } from './about.ts';
 import { agePrior, eraAffinity, familyLeaning, kidsMoodPrior, type AgePrior } from './age.ts';
-import { AXES, MOODS, normalisePoint } from './moods.ts';
+import { MOODS, normalisePoint, targetAxes } from './moods.ts';
 import { clamp01, relativeSimilarity, type Scales, type SimilarityScale } from './scale.ts';
 import type { Axes, Candidate, Components, MoodId, RecommendInput, SeedModifier } from './types.ts';
 import { dot } from './vector.ts';
-import { effectiveWeights, tasteAlpha, type Focus, type Weights } from './weights.ts';
+import { effectiveWeights, requestFocus, tasteAlpha, type Focus, type Weights } from './weights.ts';
 
 /** Axis shift per seed modifier, on top of the hard bounds in `seedAxisBounds`. `shorter` and `newer` change only the filters. */
 const MODIFIER_SHIFT: Record<SeedModifier, Partial<Axes>> = {
@@ -22,9 +23,6 @@ export function moodTarget(moodId: MoodId): Axes {
   if (!mood) throw new Error(`Unknown mood: ${moodId}`);
   return normalisePoint(mood.target);
 }
-
-/** Axes present in a target, in the fixed axis order. */
-export const targetAxes = (t: Partial<Axes>) => AXES.filter((k) => t[k] != null);
 
 /** `1 - (mean absolute difference over the target's axes)`, in [0, 1]. With all four axes it is `1 - sum / 4`. */
 export function axisMatch(a: Axes, b: Partial<Axes>): number {
@@ -51,16 +49,6 @@ export const MOOD_AXIS_SHARE = 0.5;
  * Modifiers act through hard bounds and the seed's neighbourhood, not through this share.
  */
 export const SEED_AXIS_SHARE = 0.2;
-
-/**
- * `content` when the request names what it is about: a seed film, genre or topic words, or
- * free text that maps onto no mood and no axis. Otherwise `mood`.
- */
-export function requestFocus(request: RecommendInput['request']): Focus {
-  if (request.seed) return 'content';
-  if (!request.queryVector) return 'mood';
-  return request.genres?.length || (!request.moodId && !(request.axisTarget && targetAxes(request.axisTarget).length)) ? 'content' : 'mood';
-}
 
 /** Mood component against an axis target: axis match, mixed with the mood fit when a mood is named. */
 export function targetMatch(mood: NonNullable<Candidate['mood']>, target: Partial<Axes>, moodId: MoodId | null): number {
@@ -133,7 +121,7 @@ export function scoringContext(input: RecommendInput, weights: Weights, seed?: C
     notThisPenalty: weights.notThisPenalty,
     scales,
     moodScale: request.queryVector ? scales.query : scales.seed,
-    age: focus === 'mood' && profile.viewer && !request.namesTopic ? agePrior(profile.viewer, profile.ratedCount, weights) : null,
+    age: profile.viewer && implicitRequest(request) ? agePrior(profile.viewer, profile.ratedCount, weights) : null,
   };
 }
 

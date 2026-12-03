@@ -8,7 +8,7 @@ import { MOODS } from '../moods.ts';
 import { rank, recommend } from '../recommend.ts';
 import { MOOD_FIT_POOL } from '../mmr.ts';
 import { axisMatch, scoreCandidate, scoringContext } from '../score.ts';
-import type { Candidate, RecommendInput, RecommendResult, SeedModifier } from '../types.ts';
+import type { Candidate, RecommendInput, RecommendResult, SeedModifier, StatedTaste } from '../types.ts';
 import { catalogScale } from '../scale.ts';
 import { normalize } from '../vector.ts';
 import { DEFAULT_WEIGHTS, effectiveWeights, tasteAlpha } from '../weights.ts';
@@ -371,5 +371,62 @@ describe('engine scenarios', () => {
   it('keeps kids requests to G, PG or unrated family films', async () => {
     const r = await recommend(input({ moodId: 'adrenaline', company: 'kids', k: 10 }), { source });
     for (const it of r.items) expect(kidsOk(byId.get(it.filmId)!)).toBe(true);
+  });
+});
+
+describe('"About you" hard filters', () => {
+  const NONE: StatedTaste = { watchWith: [], lovedGenres: [], neverGenres: [], eras: [], intensity: null };
+  const stated = (s: Partial<StatedTaste>) => ({ stated: { ...NONE, ...s } });
+  const eligible = (i: RecommendInput) => {
+    const filters = buildFilters(i, seedOf(i));
+    return fixtureFilms.filter((c) => passesFilters(c, filters));
+  };
+  const has = (genre: string) => (c: Candidate) => c.genres.includes(genre);
+  const all = 20;
+
+  it('removes never genres from every pick unless the text names them', async () => {
+    const without = await recommend(input({ moodId: 'scary', k: all }, stated({ neverGenres: ['horror'] })), { source });
+    expect(without.items.length).toBeGreaterThan(0);
+    for (const it of without.items) expect(byId.get(it.filmId)!.genres).not.toContain('horror');
+    expect(eligible(input({ moodId: 'scary' }, stated({ neverGenres: ['horror'] }))).some(has('horror'))).toBe(false);
+    expect(eligible(input({ moodId: 'scary', namedGenres: ['horror'] }, stated({ neverGenres: ['horror'] }))).some(has('horror'))).toBe(true);
+  });
+
+  it("keeps the seed's own genres", () => {
+    const shining = byTitle('The Shining');
+    expect(byId.get(shining)!.genres).toContain('horror');
+    expect(eligible(input({ seed: { filmId: shining, modifiers: [] } }, stated({ neverGenres: ['horror'] }))).some(has('horror'))).toBe(true);
+    expect(eligible(input({ seed: { filmId: byTitle('Die Hard'), modifiers: [] } }, stated({ neverGenres: ['horror'] }))).some(has('horror'))).toBe(false);
+  });
+
+  it('keeps a film with a named genre that also has a never genre', () => {
+    const kept = eligible(input({ queryVector: fixtureVector(byTitle('Hereditary')), genres: ['horror'], namedGenres: ['horror'] }, stated({ neverGenres: ['thriller'] }))).map((c) => c.id);
+    expect(kept).toContain(byTitle('The Conjuring'));
+    const named = eligible(input({ queryVector: fixtureVector(byTitle('Hereditary')), namedGenres: ['horror'] }, stated({ neverGenres: ['thriller'] }))).map((c) => c.id);
+    expect(named).toContain(byTitle('The Conjuring'));
+    expect(named).not.toContain(byTitle('Die Hard'));
+  });
+
+  it('holds the intensity ceiling on a bare mood only', () => {
+    const gentle = stated({ intensity: 'gentle' });
+    const picks = eligible(input({ moodId: 'adrenaline' }, gentle));
+    expect(picks.length).toBeGreaterThan(0);
+    for (const c of picks) expect(c.mood!.axes.intensity).toBeLessThanOrEqual(0.25);
+    expect(buildFilters(input({ moodId: 'adrenaline' }, gentle)).ceiling).toBe('gentle');
+    expect(buildFilters(input({ moodId: 'adrenaline' }, stated({ intensity: 'anything' }))).ceiling).toBeNull();
+    expect(buildFilters(input({ seed: { filmId: byTitle('Die Hard'), modifiers: [] } }, gentle)).ceiling).toBeNull();
+    expect(buildFilters(input({ moodId: 'adrenaline', queryVector: fixtureVector(byTitle('Die Hard')), namesTopic: true }, gentle)).ceiling).toBeNull();
+  });
+
+  it('never turns on the kids rule, and keeps it for a viewer under 13 whatever the answers', async () => {
+    expect(buildFilters(input({ moodId: 'cozy' }, stated({ watchWith: ['kids'] }))).kids).toBe(false);
+    const child = { viewer: { birthYear: 2016, refYear: 2026 }, ...stated({ watchWith: ['friends'], lovedGenres: ['action', 'science_fiction'], neverGenres: ['romance'], intensity: 'anything' }) };
+    for (const i of [input({ moodId: 'adrenaline' }, child), input({ seed: { filmId: byTitle('Die Hard'), modifiers: [] } }, child), input({ genres: ['thriller', 'action'] }, child)]) {
+      for (const it of (await recommend(i, { source })).items) expect(kidsOk(byId.get(it.filmId)!)).toBe(true);
+    }
+  });
+
+  it('sets none of its filters without answers', () => {
+    expect(buildFilters(input({ moodId: 'scary' }))).toMatchObject({ neverGenres: null, namedGenres: null, ceiling: null });
   });
 });

@@ -1,13 +1,14 @@
 import { sql, type SQL } from 'drizzle-orm';
 import type { Db } from '../db/client.ts';
 import type { CriticScore, MoodFit } from '../db/schema.ts';
-import type { Suitability } from '../engine/age.ts';
+import { INTENSE_GENRES, INTENSITY_MAX } from '../engine/about.ts';
+import { FAMILY_GENRES, type Suitability } from '../engine/age.ts';
 import { KIDS_MAX_AGE, TEEN_MAX_INTENSITY } from '../engine/filters.ts';
 import { createMemorySource } from '../engine/memory-source.ts';
-import { AXES, normalisePoint } from '../engine/moods.ts';
+import { AXES, normalisePoint, targetAxes } from '../engine/moods.ts';
 import { SCALE_QUANTILES, scaleFrom, SELF_COS } from '../engine/scale.ts';
-import { MOOD_AXIS_SHARE, targetAxes } from '../engine/score.ts';
-import type { Axes, Candidate, CandidateQuery, CandidateSource, Filters, MoodId } from '../engine/types.ts';
+import { MOOD_AXIS_SHARE } from '../engine/score.ts';
+import type { Axes, Candidate, CandidateQuery, CandidateSource, Ceiling, Filters, MoodId } from '../engine/types.ts';
 import { filmEffective, moodEffective } from './overrides.ts';
 
 export type VectorBackend = 'pgvector' | 'memory';
@@ -96,9 +97,26 @@ export function suitabilitySql(rule: Suitability): SQL {
   return sql.join(parts, sql` and `);
 }
 
+/** The never genres as SQL over `f` (it mirrors `neverOk`): no active never genre, or a genre the request names. */
+export function neverSql(f: Pick<Filters, 'neverGenres' | 'namedGenres'>): SQL {
+  if (!f.neverGenres) return sql`true`;
+  const named = f.namedGenres?.size ? sql` or f.genre_buckets && ${textArray(f.namedGenres)}` : sql``;
+  return sql`(not (f.genre_buckets && ${textArray(f.neverGenres)})${named})`;
+}
+
+/** The intensity ceiling as SQL over `f` and its effective mood row `m` (it mirrors `withinCeiling`). */
+function ceilingSql(ceiling: Ceiling): SQL {
+  const byGenre =
+    ceiling === 'gentle'
+      ? sql`f.genre_buckets && ${textArray(FAMILY_GENRES)} and not (f.genre_buckets && ${textArray(INTENSE_GENRES)})`
+      : sql`not ('horror' = any(f.genre_buckets))`;
+  return sql`(case when m.film_id is not null then (m.intensity - 1) / 4.0 <= ${INTENSITY_MAX[ceiling]} else ${byGenre} end)`;
+}
+
 /** The engine's hard filters as SQL (they mirror `passesFilters`). */
 export function filterSql(f: Filters): SQL {
-  const parts: SQL[] = [suitabilitySql(f)];
+  const parts: SQL[] = [suitabilitySql(f), neverSql(f)];
+  if (f.ceiling) parts.push(ceilingSql(f.ceiling));
   if (f.maxRuntimeMin != null) parts.push(sql`f.runtime_min <= ${f.maxRuntimeMin}`);
   if (f.afterYear != null) parts.push(sql`f.year > ${f.afterYear}`);
   if (f.excludeIds.size > 0) parts.push(sql`f.id <> all(${textArray(f.excludeIds)})`);
