@@ -867,3 +867,40 @@ These e2e specs use the removed hooks and fail until U10 updates them: `e2e/onbo
 - Reuse `AboutSummary` from `src/components/AboutSummary.tsx` without `onEdit`: it renders the sentence or the invitation and a link `href="/onboarding?about=edit"` with test id `about-edit`. It is a complete block with its own border and heading ("Your starting point"); wrap it in a plain `<div data-testid="stats-about">`, not another `stats-section` panel.
 - Data: `GET /api/v1/profile` answers `{ marked, tasteFilms, liked, minMarks, birthYear, about }`; pass only `about` (`AboutYou | null`, type from `src/server/about-answers.ts`). Never pass or show `birthYear`.
 - Copy for the tests: `t.aboutYou.inviteLead` and `t.aboutYou.invite` (the U9 text above says `t.about.*`; that block is the About CineMatch page). The filled text is `aboutSentence(about)` from `src/components/about-sentence.ts`.
+
+---
+
+## Fixes after the full run
+
+Two findings of the full run, fixed on `feat/about-you`. Where this section disagrees with the sections above, it wins.
+
+### G1. Four whole films on the first Taste screen of a phone
+
+- Cause: the starting-point block (a title row and a sentence of up to three lines, about 125 px) sat between the Taste head and the theme chips. At 390x844 the first film tile started at 525 px and only one row of two films was whole above the bar.
+- As built, below 640 px only (wider screens are unchanged):
+  - The grid view renders `TasteHero withSummary`: the lead is `visually-hidden-narrow`, so screen readers still read it. The skeleton and error views keep the visible lead, so the About you head is still no taller than the Taste head it replaces.
+  - Taste renders `AboutSummary compact` (class `about-summary-compact`): the heading "Your starting point" is `visually-hidden-narrow` and still names the section; the text and the action share one row; a sentence shows two lines at most (`line-clamp: 2`) while the whole sentence stays in `about-summary-text` for screen readers; the block has 8 px padding above and below and is 62 px tall in both states.
+  - The invitation is the same one-row block. Its copy is shorter, so it fits two lines beside "Tell us about you": `t.aboutYou.inviteLead` is "Give your first picks a head start."
+  - Stats passes no `compact` and keeps the roomy block with its visible heading.
+- Measured on a production build in Chrome, catalog `data/pglite-full`, at 390x844, light and dark, both with a long sentence (two loved genres, one never genre, one era, an intensity and a company) and with the invitation: first film tile at 408 px, 4 whole tiles above the bar (bar top 707 px), `scrollWidth` 390 = `clientWidth` 390, 0 controls under 44 px, Edit 44x44, "Tell us about you" 139x44. At 1440x900: 20 whole tiles once the grid is scrolled to its first row.
+- Tests: `e2e/taste-age.spec.ts` runs the four-films check with the summary and with the invitation, in both themes, and also checks the section's accessible name, the whole text and the 44 px action. `e2e/about-you.spec.ts` compares the About you head with the Taste head shown with the skeleton (it holds the `/api/v1/onboarding` response while it measures), because the grid's Taste head no longer has a visible lead on a phone.
+
+### G2. "Kids" is a real family lean (replaces decision A4 and KTD9 for Kids)
+
+- Weight `aboutKids = 0.15`, component `withKids`, `StatedPrior.kidsWeight`: on a solo request that names no topic, a film that passes the kids rule (`kidsOk`) gets `aboutKids` when Kids is the only company and half of it when other company is chosen too (`alone` counts as other company); other films get 0. The lean does not fade with ratings: no measurement argued for a fade. It never sets the kids filter, and explicit requests (topic words, a named genre, a seed) get no stated terms, as before.
+- `companyLean` has no Kids part now: `kids` counts as no lean, like `alone`, so Partner and Friends keep their share of the mean and their weight 0.04. The `company` component is present only with a Partner or Friends answer.
+- Reason `{ kind: 'with_kids' }`, line "You said you watch with kids": only when the ranking with `aboutKids = 0` leaves the pick out and the term is positive (invariant 12 covers it). Fact order: `loved_genre`, `liked_era`, `with_kids`, `era_fit`. It is a private fact, kept from the optional LLM.
+- `ENGINE_VERSION` stays `engine-4`: that version is not on `main` yet, and every result echoes the weights, `aboutKids` included.
+- `eval:about`: profile `parents` (the Couple answers with watch company partner and kids); blocking A10 (Kids the only company: the share of generic top-5 picks that pass the kids rule is at least 0.60) and A11 (Kids with other company: that share is above the same answers without Kids); column "kidsOk share: answers / without kids"; gate line `about A1-A6, A9-A11: OK; ...`; tuning flag `--kids`, 0.05-0.4.
+- Measured curve (share with / without Kids; family: Kids only, parents: Kids and Partner):
+
+  | `aboutKids` | family | parents | A10 |
+  |---|---|---|---|
+  | 0.1 | 0.57 / 0.15 | 0.20 / 0.08 | FAIL |
+  | 0.15 | 0.68 / 0.15 | 0.27 / 0.08 | ok |
+  | 0.2 | 0.70 / 0.15 | 0.33 / 0.08 | ok |
+  | 0.3 | 0.72 / 0.15 | 0.47 / 0.08 | ok |
+
+  Chosen: 0.15, the smallest measured value that passes, 0.08 above the floor. Above it the family share grows slowly, because the lean only reorders the 30 best-fitting films of each mood (KTD8).
+- Other effects at 0.15: family loved share 0.27 → 0.23 and fade 0.23 / 0.22 / 0.18 (A4 and A6 ok); family median year 2013 → 1988.5 (A7 still ok against 1987). Every other row is unchanged. With empty answers the golden sets stay at 0.642 / 0.560 / 0.433 and `eval:age` is OK.
+- "Cozy" for Kids only, Animation and Fantasy, Gentle keeps the same five films: its well-fitting set holds three films that pass the kids rule, and all three are picked at 0.15 and at 1 alike (2 of 5 without the lean; the old ±0.02 Kids lean already picked all three). Moods whose well-fitting set holds family films move visibly, for example Epic: The Boxtrolls, Zathura: A Space Adventure and Asterix & Obelix: Mission Cleopatra replace The Fellowship of the Ring, Brazil and The French Connection. Bringing family films in from outside the well-fitting set would break KTD8 (the requested mood wins).
