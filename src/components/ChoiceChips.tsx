@@ -8,7 +8,7 @@ interface ChoiceChipsProps<T extends string> {
   disabled?(value: T): boolean;
   onToggle(value: T): void;
   testId: string;
-  /** A short live line beside the legend, such as a count. */
+  /** A short live note at the end of the legend's line, such as a count; it is part of the group's name. */
   note?: ReactNode;
 }
 
@@ -20,8 +20,10 @@ interface ChoiceChipsProps<T extends string> {
 export function ChoiceChips<T extends string>({ legend, options, selected, disabled, onToggle, testId, note }: ChoiceChipsProps<T>) {
   return (
     <fieldset className="choice-question" data-testid={testId}>
-      <legend>{legend}</legend>
-      {note}
+      <legend>
+        {legend}
+        {note}
+      </legend>
       <div className="choice-chips">
         {options.map((o) => {
           const on = selected.includes(o.value);

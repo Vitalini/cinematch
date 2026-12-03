@@ -398,6 +398,14 @@ html:has(.about-bar) {
   gap: var(--space-5);
 }
 
+@media (max-width: 639px) {
+  .about-step,
+  .about-form,
+  .about-pair {
+    gap: var(--space-4);
+  }
+}
+
 @media (min-width: 960px) {
   .about-pair {
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -440,35 +448,37 @@ html:has(.about-bar) {
   }
 }
 
-/* The starting point: the sentence (or the invitation) beside Edit, one compact block. */
+/* The starting point: a title row with Edit at its end, the sentence (or the invitation) below
+   across the whole width, so a long sentence stays a few lines on a phone. */
 .about-summary {
-  display: flex;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
-  gap: var(--space-3);
-  padding: var(--space-3) var(--space-4);
+  column-gap: var(--space-3);
+  padding: var(--space-1) var(--space-4) var(--space-3);
   border: 1px solid var(--rule);
   border-left: 3px solid var(--accent);
   border-radius: var(--radius-m);
   background: var(--surface);
 }
 
-.about-summary-text {
-  flex: 1;
-  min-width: 0;
-}
-
 .about-summary .field-label {
-  margin-bottom: var(--space-1);
+  margin-bottom: 0;
+  font-family: var(--font-sans);
 }
 
 .about-summary p {
+  grid-column: 1 / -1;
   font-size: var(--text-s);
   line-height: 1.45;
   text-wrap: pretty;
 }
 
-.about-summary .button {
-  flex: none;
+.about-summary .link-button {
+  grid-row: 1;
+  grid-column: 2;
+  justify-content: center;
+  min-width: var(--tap);
 }
 
 /* Badges: an icon, the name, what it asks and a meter. An earned badge turns to the accent; a badge

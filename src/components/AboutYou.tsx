@@ -83,8 +83,9 @@ export function AboutYou({ initial, mode, onDone }: { initial: { birthYear: numb
     onDone('saved');
   };
   const skip = () => {
-    if (mode === 'first') markAboutAsked();
-    onDone(mode === 'first' ? 'skipped' : 'cancelled');
+    if (mode === 'edit') return onDone('cancelled');
+    markAboutAsked();
+    onDone('skipped');
   };
 
   return (
@@ -175,7 +176,7 @@ export function AboutYou({ initial, mode, onDone }: { initial: { birthYear: numb
         </div>
         <div className="sticky-actions about-bar" data-testid="about-bar">
           <p className="note note-error about-status" role="alert" data-testid="about-status">
-            {status === 'failed' ? t.aboutYou.failed : status === 'filmsFailed' ? t.aboutYou.filmsFailed : ''}
+            {status === 'failed' || status === 'filmsFailed' ? t.aboutYou[status] : ''}
           </p>
           <button type="button" className="button button-ghost" disabled={saving} onClick={skip} data-testid="about-skip">
             {mode === 'first' ? t.aboutYou.skip : t.aboutYou.cancel}

@@ -15,18 +15,16 @@ export function AboutSummary({ about, onEdit }: { about: AboutYou | null; onEdit
   const action = sentence ? t.aboutYou.edit : t.aboutYou.invite;
   return (
     <section className="about-summary" aria-labelledby={id} data-testid="about-summary" data-state={sentence ? 'filled' : 'invite'}>
-      <div className="about-summary-text">
-        <h2 className="field-label" id={id}>
-          {t.aboutYou.summaryTitle}
-        </h2>
-        <p data-testid="about-summary-text">{sentence ?? t.aboutYou.inviteLead}</p>
-      </div>
+      <h2 className="field-label" id={id}>
+        {t.aboutYou.summaryTitle}
+      </h2>
+      <p data-testid="about-summary-text">{sentence ?? t.aboutYou.inviteLead}</p>
       {onEdit ? (
-        <button type="button" className="button button-ghost button-small" onClick={onEdit} data-testid="about-edit">
+        <button type="button" className="link-button" onClick={onEdit} data-testid="about-edit">
           {action}
         </button>
       ) : (
-        <Link className="button button-ghost button-small" href="/onboarding?about=edit" data-testid="about-edit">
+        <Link className="link-button" href="/onboarding?about=edit" data-testid="about-edit">
           {action}
         </Link>
       )}

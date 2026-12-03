@@ -324,25 +324,22 @@ legend {
 
 /* Toggle chips that answer a question: they wrap onto more rows, never sideways. A chosen chip
    takes the accent and a check; a live note (a count) sits at the end of the legend's line. */
-.choice-question {
-  position: relative;
+.choice-question legend {
+  width: 100%;
 }
 
 .choice-note {
-  position: absolute;
-  top: 0;
-  right: 0;
-  color: var(--ink-muted);
-  font-size: var(--text-xs);
+  float: right;
   font-weight: 600;
-  line-height: 1.4;
+  letter-spacing: normal;
+  text-transform: none;
   font-variant-numeric: tabular-nums;
 }
 
 .choice-chips {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--space-2);
+  gap: 6px;
 }
 
 .choice-chip {
@@ -351,7 +348,7 @@ legend {
   gap: var(--space-1);
   min-width: var(--tap);
   min-height: var(--tap);
-  padding: 0 var(--space-3);
+  padding: 0 10px;
   border: 1px solid var(--rule-strong);
   border-radius: var(--radius-pill);
   background: var(--surface);

@@ -415,7 +415,7 @@ export const en = {
   aboutYou: {
     title: 'About you',
     editTitle: 'Edit what you told us',
-    lead: 'Every question is optional. The answers stay on this machine.',
+    lead: 'All optional. The answers stay on this machine.',
     watchWithLegend: 'Who do you usually watch with?',
     watchWith: { alone: 'Alone', partner: 'Partner', kids: 'Kids', friends: 'Friends' } satisfies Record<WatchWith, string>,
     lovedLegend: 'Genres you love',
