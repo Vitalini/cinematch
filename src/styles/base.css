@@ -120,8 +120,7 @@ main:focus,
 .film-row-meta,
 .suggestion-meta,
 .progress-text,
-.rating-step,
-.card-index {
+.rating-step {
   font-variant-numeric: tabular-nums lining-nums;
 }
 

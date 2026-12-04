@@ -112,122 +112,102 @@
   background: var(--surface-2);
 }
 
-/* Film card. Narrow: the cover is a wide banner above the text. Wide: the cover stands beside it. */
+/* Cards. A film card is compact: a small cover beside the title, the details line and the reason,
+   a row of actions, and more on demand. A series card keeps its cover as a banner above the text. */
 .card-list {
   display: grid;
-  gap: var(--space-5);
+  gap: var(--space-3);
 }
 
 .card {
-  display: flex;
-  flex-direction: column;
-  height: 100%;
   overflow: hidden;
   border: 1px solid var(--rule);
   border-radius: var(--radius-m);
   background: var(--surface);
-  box-shadow: var(--shadow-m);
 }
 
-.card-poster {
-  position: relative;
-}
-
-.card-poster > .cover {
-  width: 100%;
-  aspect-ratio: 16 / 10;
-}
-
-.card-body {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
+.card-film {
+  display: grid;
+  align-content: start;
   gap: var(--space-3);
-  padding: var(--space-4) var(--space-4) var(--space-4);
+  height: 100%;
+  padding: var(--space-3);
 }
 
-.card-head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-1) var(--space-3);
+.card-main {
+  display: grid;
+  grid-template-columns: 80px minmax(0, 1fr);
+  align-items: start;
+  gap: var(--space-3);
 }
 
-.card-kicker {
-  display: flex;
-  align-items: baseline;
-  gap: var(--space-2);
-  width: 100%;
-  color: var(--ink-muted);
-  font-size: var(--text-xs);
-  font-weight: var(--weight-medium);
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
+.card-film .cover-thumb {
+  width: 80px;
 }
 
-.card-index {
-  color: var(--accent);
-  font-family: var(--font-display);
-  font-size: var(--text-l);
-  font-style: italic;
-  font-weight: var(--weight-medium);
-  letter-spacing: 0;
+.card-film .cover-monogram {
+  font-size: var(--text-2xl);
+}
+
+.card-text {
+  display: grid;
+  gap: var(--space-1);
+  min-width: 0;
 }
 
 .card-title {
-  width: 100%;
-  font-size: var(--text-xl);
+  font-size: var(--text-l);
   font-weight: var(--weight-semibold);
+  line-height: 1.2;
+  overflow-wrap: break-word;
 }
 
-/* On a generated cover the title is set in the art; the heading stays for assistive tech. */
-.card:not(.has-poster) .card-title {
-  position: absolute;
-  width: 1px;
-  height: 1px;
+/* Two lines at most; the full title stays in the heading. */
+.card-film .card-title {
+  display: -webkit-box;
   overflow: hidden;
-  clip-path: inset(50%);
-  white-space: nowrap;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
 }
 
 .card-meta {
-  color: var(--ink);
-  font-size: var(--text-s);
-  font-weight: var(--weight-medium);
-}
-
-.card-genres {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px;
-}
-
-.card-genres li {
-  padding: 1px 9px;
-  border: 1px solid var(--rule);
-  border-radius: var(--radius-pill);
   color: var(--ink-muted);
-  font-size: var(--text-xs);
-  font-weight: var(--weight-medium);
+  font-size: var(--text-s);
+  line-height: 1.43;
 }
 
-/* The reason, set apart as a pull quote with an accent rule. Never truncated. */
+/* The reason line: three lines at most; the details hold every reason in full. */
 .card-why {
-  margin: var(--space-1) 0;
-  padding-left: var(--space-4);
-  border-left: 3px solid var(--accent);
-  font-family: var(--font-sans);
-  font-size: var(--text-m);
-  font-style: normal;
-  font-weight: var(--weight-regular);
-  line-height: 1.35;
+  display: -webkit-box;
+  overflow: hidden;
+  font-size: var(--text-s);
+  line-height: 1.43;
   overflow-wrap: break-word;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
+}
+
+/* The details: every reason, the plot, the sources, the rating and Hide. */
+.card-details {
+  display: grid;
+  gap: var(--space-4);
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--rule);
+}
+
+.card-details[hidden] {
+  display: none;
+}
+
+.card-details-label {
+  margin-bottom: var(--space-1);
 }
 
 .card-reasons {
   display: grid;
   gap: 2px;
-  color: var(--ink-muted);
   font-size: var(--text-s);
 }
 
@@ -240,46 +220,49 @@
   content: '';
   position: absolute;
   left: 2px;
-  top: 0.62em;
+  top: 0.7em;
   width: 6px;
   height: 1px;
   background: var(--ink-muted);
 }
 
 .card-excerpt {
-  display: -webkit-box;
-  overflow: hidden;
   color: var(--ink-muted);
-  font-size: var(--text-m);
-  line-height: 1.55;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 3;
-  line-clamp: 3;
+  line-height: 1.5;
 }
 
 .card-source {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 var(--space-4);
+  color: var(--ink-muted);
   font-size: var(--text-xs);
-  font-weight: var(--weight-medium);
 }
 
 .card-source a {
   display: inline-flex;
   align-items: center;
+  gap: var(--space-1);
   min-height: var(--tap);
+  font-weight: var(--weight-medium);
+}
+
+.card-source a .icon {
+  width: 14px;
+  height: 14px;
 }
 
 .card-tmdb {
-  display: flex;
+  display: inline-flex;
   flex-wrap: wrap;
   align-items: center;
   gap: var(--space-2) var(--space-4);
-  color: var(--ink-muted);
-  font-size: var(--text-xs);
 }
 
 .card-tmdb-rating {
-  font-weight: var(--weight-semibold);
   color: var(--ink);
+  font-weight: var(--weight-semibold);
 }
 
 .card-tmdb-credit {
@@ -293,20 +276,33 @@
   height: auto;
 }
 
-/* Card actions: icon and label; the watchlist is primary, "not this" and hide are quieter. On a
-   narrow card the watchlist takes the first row and the rating the last. */
+/* Card actions: icon and label. On a film card "Add to list" takes the room left by the quieter
+   "Not this" and "More". */
 .card-actions {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  display: flex;
   gap: var(--space-2);
-  margin-top: auto;
-  padding-top: var(--space-3);
-  border-top: 1px solid var(--rule);
 }
 
-.card-actions > .action-primary,
-.card-actions > .rating-choice {
-  grid-column: 1 / -1;
+.card-actions > .action-primary {
+  flex: 1 1 auto;
+}
+
+.action-more .icon {
+  transition: transform var(--dur-fast) var(--ease);
+}
+
+.action-more[aria-expanded='true'] .icon {
+  transform: rotate(180deg);
+}
+
+.action-hide {
+  justify-self: start;
+}
+
+.card-details .rating-choice-option {
+  flex-direction: row;
+  gap: var(--space-2);
+  min-height: var(--tap);
 }
 
 .action {
@@ -364,38 +360,121 @@
   color: var(--ink);
 }
 
+/* A series card: the cover as a wide banner above the text; on a wide slot it stands beside it. */
+.card-series {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+
+.card-poster {
+  position: relative;
+}
+
+.card-poster > .cover {
+  width: 100%;
+  aspect-ratio: 16 / 10;
+}
+
+.card-body {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-4);
+}
+
+.card-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-3);
+}
+
+.card-kicker {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-2);
+  width: 100%;
+  color: var(--ink-muted);
+  font-size: var(--text-xs);
+  font-weight: var(--weight-medium);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+/* The generated cover sets the series title in the art; the heading stays for assistive tech. */
+.card-series .card-title {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.card-genres {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.card-genres li {
+  padding: 1px 9px;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-pill);
+  color: var(--ink-muted);
+  font-size: var(--text-xs);
+  font-weight: var(--weight-medium);
+}
+
+.card-series .card-excerpt {
+  display: -webkit-box;
+  overflow: hidden;
+  font-size: var(--text-s);
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
+}
+
+.card-series .card-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  margin-top: auto;
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--rule);
+}
+
+.card-series .card-actions > .rating-choice {
+  grid-column: 1 / -1;
+}
+
 @container card-slot (min-width: 520px) {
-  .card {
+  .card-series {
     display: grid;
     grid-template-columns: minmax(200px, 34%) minmax(0, 1fr);
   }
 
-  .card-poster > .cover {
+  .card-series .card-poster > .cover {
     min-height: 100%;
     aspect-ratio: 2 / 3;
   }
 
-  .card-body {
+  .card-series .card-body {
     padding: var(--space-5) var(--space-5) var(--space-4);
   }
 
-  .card-excerpt {
-    -webkit-line-clamp: 4;
-    line-clamp: 4;
-  }
-
-  .card-actions {
+  .card-series .card-actions {
     display: flex;
     flex-wrap: wrap;
     gap: 6px;
-    margin-top: auto;
   }
 
-  .card-actions > .rating-choice {
+  .card-series .card-actions > .rating-choice {
     flex-basis: 100%;
   }
 
-  .card-actions .rating-choice-option {
+  .card-series .card-actions .rating-choice-option {
     flex-direction: row;
     gap: var(--space-2);
     min-height: var(--tap);
@@ -403,7 +482,7 @@
   }
 }
 
-/* Each slot is a query container, so the wide card layout keys off the slot's width. */
+/* Each slot is a query container, so the wide series layout keys off the slot's width. */
 .card-list > li {
   container: card-slot / inline-size;
   animation: rise var(--dur) var(--ease) both;
@@ -456,26 +535,14 @@
 @media (min-width: 1000px) {
   .card-list {
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: var(--space-5);
-  }
-
-  .card-list > li:first-child {
-    grid-column: 1 / -1;
-  }
-
-  .card-list > li:first-child .cover-title {
-    font-size: clamp(18px, calc(var(--k) * 1.3cqi), 72px);
-  }
-
-  .card-list > li:not(:first-child) .card-excerpt {
-    -webkit-line-clamp: 2;
-    line-clamp: 2;
+    gap: var(--space-4);
   }
 }
 
-/* Skeleton cards keep the frame of a real card. */
-.card.skeleton {
-  box-shadow: none;
+/* A loading card: the frame of a real one, with the action row as one bar. */
+.skeleton-bar {
+  height: var(--tap);
+  border-radius: var(--radius-m);
 }
 
 /* The rating: three equal segments on a tray, an icon over a label. The chosen level fills with
@@ -486,6 +553,7 @@
   min-width: 0;
 }
 
+.card-details-label,
 .rating-choice-prompt {
   color: var(--ink-muted);
   font-size: var(--text-xs);

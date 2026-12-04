@@ -360,6 +360,12 @@ export const en = {
     minutes: (min: number) => `${min} min`,
     unknownRuntime: 'Runtime unknown',
     why: 'Why this film',
+    whyIntro: 'Why this film: ',
+    more: 'More',
+    less: 'Less',
+    /** Read after "More" or "Less" on the button, so it names the film. */
+    aboutTitle: (title: string) => ` about ${title}`,
+    moreAbout: (title: string) => `More about ${title}`,
     genres: 'Genres',
     fromWikipedia: 'From Wikipedia',
     wikipediaLink: (title: string) => `Read about ${title} on Wikipedia (opens in a new tab)`,
@@ -367,7 +373,6 @@ export const en = {
     tmdbRating: (average: number) => `TMDB rating ${average.toFixed(1)}/10`,
     tmdbCredit: 'Poster and rating from TMDB',
     tmdbLogoAlt: 'TMDB',
-    firstPick: 'First pick',
   },
   onboarding: {
     title: 'Teach CineMatch your taste',

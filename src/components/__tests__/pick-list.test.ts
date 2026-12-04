@@ -62,7 +62,7 @@ describe('pages of picks', () => {
     expect(html.indexOf('more-picks')).toBeGreaterThan(html.lastIndexOf('Film 5'));
     expect(html).not.toContain('picks-page');
     expect(html).not.toContain('picks-restart');
-    expect(html).toContain(t.card.firstPick);
+    expect(html).toMatch(/<ol class="card-list" start="1"/);
   });
 
   it('hides the button when fewer than five films came', () => {
@@ -76,8 +76,7 @@ describe('pages of picks', () => {
     expect(html).toContain('data-testid="picks-page">Picks 6–10 for this request<');
     expect(html).toMatch(/<button[^>]*data-testid="picks-restart">Back to the first five</);
     expect(html).toContain('more-picks');
-    expect(html).toContain('>06<');
-    expect(html).not.toContain(t.card.firstPick);
+    expect(html).toMatch(/<ol class="card-list" start="6"/);
   });
 
   it('counts a short last page and does not call it fewer than the limits allow', () => {

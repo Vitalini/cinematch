@@ -149,23 +149,20 @@ export function PickList({
           {(film) => {
             if (gone.has(film.id)) return null;
             const isBusy = busy === film.id;
-            return (
-              <div className="card-actions" role="group" aria-label={t.actions.group(film.title)}>
-                <button type="button" className="action action-primary" aria-pressed={listed.has(film.id)} disabled={isBusy} onClick={() => void react(film, 'watchlist')} data-action="watchlist">
-                  {listed.has(film.id) ? <BookmarkCheck className="icon" aria-hidden="true" /> : <Bookmark className="icon" aria-hidden="true" />}
-                  <span>{listed.has(film.id) ? t.actions.onList : t.actions.watchlist}</span>
-                </button>
-                <button type="button" className="action action-quiet" disabled={isBusy} onClick={() => void react(film, 'not_this')} data-action="not_this">
-                  <ThumbsDown className="icon" aria-hidden="true" />
-                  <span>{t.actions.notThis}</span>
-                </button>
-                <button type="button" className="action action-quiet" disabled={isBusy} onClick={() => void react(film, 'hide')} data-action="hide">
-                  <EyeOff className="icon" aria-hidden="true" />
-                  <span>{t.actions.hide}</span>
-                </button>
-                <RatingChoice title={film.title} value={ratings.levelOf(film.id)} prompt={t.rating.prompt} onChange={(level) => void ratings.rate(film, level)} />
-              </div>
-            );
+            return {
+              actions: (
+                <>
+                  <WatchlistButton on={listed.has(film.id)} disabled={isBusy} onClick={() => void react(film, 'watchlist')} />
+                  <NotThisButton disabled={isBusy} onClick={() => void react(film, 'not_this')} />
+                </>
+              ),
+              details: (
+                <>
+                  <RatingChoice title={film.title} value={ratings.levelOf(film.id)} prompt={t.rating.prompt} onChange={(level) => void ratings.rate(film, level)} />
+                  <HideButton disabled={isBusy} onClick={() => void react(film, 'hide')} />
+                </>
+              ),
+            };
           }}
         </Picks>
       </div>
@@ -174,8 +171,44 @@ export function PickList({
   );
 }
 
+/** "Add to list", or "On your list" once the film is on it. */
+export function WatchlistButton({ on, disabled, onClick }: { on: boolean; disabled: boolean; onClick(): void }) {
+  return (
+    <button type="button" className="action action-primary" aria-pressed={on} disabled={disabled} onClick={onClick} data-action="watchlist">
+      {on ? <BookmarkCheck className="icon" aria-hidden="true" /> : <Bookmark className="icon" aria-hidden="true" />}
+      <span>{on ? t.actions.onList : t.actions.watchlist}</span>
+    </button>
+  );
+}
+
+/** "Not this": fewer films like this one. */
+export function NotThisButton({ disabled, onClick }: { disabled: boolean; onClick(): void }) {
+  return (
+    <button type="button" className="action action-quiet" disabled={disabled} onClick={onClick} data-action="not_this">
+      <ThumbsDown className="icon" aria-hidden="true" />
+      <span>{t.actions.notThis}</span>
+    </button>
+  );
+}
+
+/** "Hide", in a card's details: the film never comes back. */
+export function HideButton({ disabled, onClick }: { disabled: boolean; onClick(): void }) {
+  return (
+    <button type="button" className="action action-quiet action-hide" disabled={disabled} onClick={onClick} data-action="hide">
+      <EyeOff className="icon" aria-hidden="true" />
+      <span>{t.actions.hide}</span>
+    </button>
+  );
+}
+
+/** What a card offers: `actions` in its row, `details` behind "More". */
+export interface CardControls {
+  actions: ReactNode;
+  details: ReactNode;
+}
+
 /**
- * The states of a pick list, with `actions` rendered under each card. Hidden cards render nothing.
+ * The states of a pick list, with each card's controls from `controls`. Hidden cards render nothing.
  * A later page says which picks it holds; `top` is its list, or the end note when nothing is left.
  */
 function Picks({
@@ -186,7 +219,7 @@ function Picks({
   onMore,
   onRestart,
   onDidYouMean,
-  children: actions,
+  children: controls,
 }: {
   view: PicksView;
   idle: string;
@@ -195,7 +228,7 @@ function Picks({
   onMore(): void;
   onRestart(): void;
   onDidYouMean?(d: DidYouMean): void;
-  children(film: FilmView): ReactNode;
+  children(film: FilmView): CardControls | null;
 }) {
   switch (view.status) {
     case 'idle':
@@ -260,14 +293,12 @@ function Picks({
             </div>
           )}
           {!refreshing && page === 1 && items.length < PICKS_K && <p className="note">{t.tonight.fewer(items.length)}</p>}
-          <ol className="card-list" aria-label={t.tonight.resultsTitle} ref={top} tabIndex={-1}>
-            {items.map((item, i) => {
-              const below = actions(item.film);
-              return below === null ? null : (
+          <ol className="card-list" start={first + 1} aria-label={t.tonight.resultsTitle} ref={top} tabIndex={-1}>
+            {items.map((item) => {
+              const card = controls(item.film);
+              return card === null ? null : (
                 <li key={item.film.id}>
-                  <FilmCard film={item.film} reasons={item.reasons} index={first + i}>
-                    {below}
-                  </FilmCard>
+                  <FilmCard film={item.film} why={item.why} reasons={item.reasons} actions={card.actions} details={card.details} />
                 </li>
               );
             })}
