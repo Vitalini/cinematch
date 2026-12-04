@@ -74,11 +74,21 @@ describe('a pick card', () => {
   const pick: Pick = { film: film(), why: 'Directed by Billy Wilder', reasons: ['A reason'], score: 1, onList: false };
   const html = renderToStaticMarkup(
     createElement(PickList, {
-      view: { status: 'done', request: { moodId: 'cozy' }, data: { requestId: 'r1', items: [pick], understood: { company: 'solo' }, engineVersion: 'e', catalogVersion: 'c' }, page: 1, more: false, refreshing: false },
+      view: {
+        status: 'done',
+        request: { moodId: 'cozy' },
+        data: { requestId: 'r1', items: [pick], understood: { company: 'solo' }, engineVersion: 'e', catalogVersion: 'c' },
+        items: [{ ...pick, requestId: 'r1' }],
+        page: 1,
+        more: false,
+        refreshing: false,
+      },
       idle: '',
       onRefresh: async () => true,
       onMore: async () => true,
       onRestart: async () => true,
+      onReplace: async () => null,
+      onRestore: () => {},
     }),
   );
   const row = html.slice(html.indexOf('class="card-actions"'), html.indexOf('data-testid="card-details"'));

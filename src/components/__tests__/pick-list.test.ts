@@ -3,7 +3,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { t } from '../../i18n/index.ts';
 import type { Pick, Understood } from '../../server/recommend-service.ts';
-import { PickList } from '../PickList.tsx';
+import { PickList, replacedText } from '../PickList.tsx';
 import type { RecommendRequestBody } from '../usePicks.ts';
 
 const pick = (n: number): Pick => ({
@@ -14,14 +14,45 @@ const pick = (n: number): Pick => ({
   onList: false,
 });
 
-const render = ({ understood = {}, request = { text: 'like Breaking Bad' }, items = [], page = 1, more = false }: { understood?: Partial<Understood>; request?: RecommendRequestBody; items?: Pick[]; page?: number; more?: boolean }) =>
+const render = ({
+  understood = {},
+  request = { text: 'like Breaking Bad' },
+  items = [],
+  shown = items,
+  page = 1,
+  more = false,
+  replacing = null,
+  noReplacement = false,
+}: {
+  understood?: Partial<Understood>;
+  request?: RecommendRequestBody;
+  items?: Pick[];
+  /** The cards on the page when a replacement changed them; the answer's items otherwise. */
+  shown?: Pick[];
+  page?: number;
+  more?: boolean;
+  replacing?: string | null;
+  noReplacement?: boolean;
+}) =>
   renderToStaticMarkup(
     createElement(PickList, {
-      view: { status: 'done', request, data: { requestId: 'r1', items, understood: { company: 'solo', ...understood }, engineVersion: 'e', catalogVersion: 'c' }, page, more, refreshing: false },
+      view: {
+        status: 'done',
+        request,
+        data: { requestId: 'r1', items, understood: { company: 'solo', ...understood }, engineVersion: 'e', catalogVersion: 'c' },
+        items: shown.map((i) => ({ ...i, requestId: 'r1' })),
+        page,
+        more,
+        refreshing: false,
+        replacing,
+        noReplacement,
+      },
       idle: '',
       onRefresh: async () => true,
       onMore: async () => true,
       onRestart: async () => true,
+      onReplace: async () => null,
+      onRestore: () => {},
       onDidYouMean: () => {},
     }),
   );
@@ -92,5 +123,64 @@ describe('pages of picks', () => {
     expect(html).toContain('No more films fit this request. Change the mood, the runtime or the company.');
     expect(html).toContain('data-testid="picks-restart"');
     expect(html).not.toContain('data-testid="empty"');
+  });
+});
+
+describe('a card replaced in place', () => {
+  /** The markup of the card whose title is `title`. */
+  const cardOf = (html: string, title: string) => {
+    const at = html.indexOf(`>${title}</h3>`);
+    return html.slice(html.lastIndexOf('<article', at), html.indexOf('</article>', at));
+  };
+
+  it('marks the card being replaced busy, with its actions off, and keeps the others', () => {
+    const html = render({ request: { moodId: 'cozy' }, items: range(1, 5), replacing: 'Q2' });
+    const busy = cardOf(html, 'Film 2');
+    expect(busy).toContain('aria-busy="true"');
+    expect(busy).toContain(`data-testid="card-replacing">${t.tonight.replacing}<`);
+    expect(busy).not.toContain('film-why');
+    expect(busy).toMatch(/<button[^>]*disabled=""[^>]*data-action="watchlist"/);
+    expect(busy).toMatch(/<button[^>]*disabled=""[^>]*data-action="not_this"/);
+    expect(busy).toMatch(/<button[^>]*disabled=""[^>]*data-action="hide"/);
+    const other = cardOf(html, 'Film 3');
+    expect(other).not.toContain('aria-busy');
+    expect(other).toContain('data-testid="film-why"');
+    expect(other).not.toMatch(/<button[^>]*disabled=""[^>]*data-action="watchlist"/);
+    // One replacement at a time: "Not this" and "Hide" wait on every card.
+    expect(other).toMatch(/<button[^>]*disabled=""[^>]*data-action="not_this"/);
+    expect(other).toMatch(/<button[^>]*disabled=""[^>]*data-action="hide"/);
+    expect(html.match(/data-testid="film-card"/g)).toHaveLength(5);
+  });
+
+  it('says no other film fits under the four cards left', () => {
+    const items = range(1, 5);
+    const html = render({ request: { moodId: 'cozy' }, items, shown: items.filter((i) => i.film.id !== 'Q2'), noReplacement: true });
+    expect(html.match(/data-testid="film-card"/g)).toHaveLength(4);
+    expect(html).not.toContain('Film 2<');
+    expect(html).toContain(`data-testid="no-replacement">${t.tonight.noReplacement}<`);
+    expect(html.indexOf('no-replacement')).toBeGreaterThan(html.lastIndexOf('</ol>'));
+    // The answer was five films: the page does not claim fewer fit.
+    expect(html).not.toContain(t.tonight.fewer(4));
+  });
+
+  it('shows the cards on the page, not the answer that first filled it', () => {
+    const items = range(1, 5);
+    const html = render({ request: { moodId: 'cozy' }, items, shown: [items[0]!, pick(9), ...items.slice(2)] });
+    expect(html).toContain('Film 9<');
+    expect(html).not.toContain('Film 2<');
+    expect(html.indexOf('Film 9')).toBeLessThan(html.indexOf('Film 3'));
+    expect(html).not.toContain('no-replacement');
+  });
+});
+
+describe('the status line of a replaced card', () => {
+  it('names the film that took its place', () => {
+    expect(replacedText('not_this', 'Heat', 'Ronin')).toBe('Fewer films like Heat from now on. Ronin took its place.');
+    expect(replacedText('hide', 'Heat', 'Ronin')).toBe('Heat is hidden and will not come back. Ronin took its place.');
+  });
+
+  it('says only what was saved when no film took its place', () => {
+    expect(replacedText('not_this', 'Heat', null)).toBe(t.actions.notThisNoted('Heat'));
+    expect(replacedText('hide', 'Heat', null)).toBe(t.actions.hidden('Heat'));
   });
 });

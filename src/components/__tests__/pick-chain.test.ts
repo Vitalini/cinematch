@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { MAX_EXCLUDE as API_MAX_EXCLUDE } from '../../server/recommend-service.ts';
-import { canAskMore, excludeFor, MAX_EXCLUDE, newChain, requestKey, withPage, withRejected, type Chain } from '../pick-chain.ts';
+import { canAskMore, capExclude, excludeFor, MAX_EXCLUDE, newChain, replacementOf, requestKey, withPage, withRejected, type Chain } from '../pick-chain.ts';
 
 const ids = (from: number, to: number) => Array.from({ length: to - from + 1 }, (_, i) => `Q${from + i}`);
 /** A chain with `n` full pages shown: Q1-Q5, Q6-Q10 and so on. */
@@ -56,5 +56,38 @@ describe('the Five more chain', () => {
     expect(excludeFor(late, 20)).toHaveLength(MAX_EXCLUDE);
     expect(excludeFor(late, 20)).toContain('Q103');
     expect(excludeFor(late, 20)).not.toContain('Q1');
+  });
+});
+
+describe('a card replaced in place', () => {
+  const answer = (...filmIds: string[]) => filmIds.map((id) => ({ film: { id } }));
+  const page = ids(1, 5);
+
+  it('takes the first film of the fresh answer that is not on the page', () => {
+    expect(replacementOf(answer('Q1', 'Q3', 'Q7', 'Q4', 'Q8'), page)?.film.id).toBe('Q7');
+  });
+
+  it('finds none in an empty answer or in one that holds only films on the page', () => {
+    expect(replacementOf([], page)).toBeNull();
+    expect(replacementOf(answer('Q4', 'Q1', 'Q2'), page)).toBeNull();
+  });
+
+  it('asks the second time without the films on the page, under the API limit, chain ids first', () => {
+    const chain = withRejected(shown(20), { reject: 'Q3' });
+    const first = excludeFor(chain, 19);
+    const second = capExclude([...first, ...ids(96, 100)]);
+    expect(second).toEqual([...first, ...ids(96, 100)]);
+    expect(second).toHaveLength(MAX_EXCLUDE);
+    // Past the limit the page ids stay and the oldest chain ids give way.
+    const long = shown(21);
+    const capped = capExclude([...excludeFor(long, 20), ...ids(101, 105)]);
+    expect(capped).toHaveLength(MAX_EXCLUDE);
+    expect(capped.slice(-5)).toEqual(ids(101, 105));
+    expect(capped).not.toContain('Q1');
+  });
+
+  it('adds optional ids after the required ones, once each, while they fit', () => {
+    expect(capExclude(['Q1'], ['Q1', 'Q2', 'Q2', 'Q3'])).toEqual(['Q1', 'Q2', 'Q3']);
+    expect(capExclude(ids(1, 99), ['Q200', 'Q201'])).toEqual([...ids(1, 99), 'Q200']);
   });
 });

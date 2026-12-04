@@ -189,6 +189,16 @@
   line-clamp: 3;
 }
 
+/* A card whose film is being replaced: dimmed, its actions disabled, the reason line says so. */
+.card-film[aria-busy='true'] :is(.card-poster, .card-title, .card-meta) {
+  opacity: 0.55;
+  transition: opacity var(--dur) var(--ease);
+}
+
+.card-replacing {
+  color: var(--ink-muted);
+}
+
 /* The details: every reason, the plot, the sources, the rating and Hide. */
 .card-details {
   display: grid;
@@ -529,6 +539,11 @@
 /* A status line above a list (loading, updating, fewer picks) keeps clear of the first card. */
 .note + .card-list {
   margin-top: var(--space-3);
+}
+
+/* "No other film fits": under the cards, after one left with no film to take its place. */
+.picks-no-replacement {
+  margin-top: var(--space-4);
 }
 
 /* "Five more", under the cards across the column. */

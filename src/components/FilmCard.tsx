@@ -10,9 +10,24 @@ import { FilmCover } from './FilmCover.tsx';
  * A compact film card: a small cover, the title, year, runtime and one genre, the reason line and
  * a row of actions. "More" opens the details in place: every reason line, the plot, the sources,
  * and `details` (the rating and Hide). The heading can take the focus, for a card that replaced
- * another. A search result may have no reason line.
+ * another. A card being replaced (`replacing`) is dimmed and busy, and says so in place of its
+ * reason line. A search result may have no reason line.
  */
-export function FilmCard({ film, why, reasons, actions, details }: { film: FilmView; why?: string; reasons: readonly string[]; actions: ReactNode; details?: ReactNode }) {
+export function FilmCard({
+  film,
+  why,
+  reasons,
+  actions,
+  details,
+  replacing = false,
+}: {
+  film: FilmView;
+  why?: string;
+  reasons: readonly string[];
+  actions: ReactNode;
+  details?: ReactNode;
+  replacing?: boolean;
+}) {
   const [open, setOpen] = useState(false);
   const detailsRef = useRef<HTMLDivElement>(null);
   const toggle = () => {
@@ -26,7 +41,7 @@ export function FilmCard({ film, why, reasons, actions, details }: { film: FilmV
   const genre = film.primaryGenre ?? film.genres[0];
   const meta = [film.year, film.runtimeMin != null ? t.card.minutes(film.runtimeMin) : t.card.unknownRuntime, genre ? genreLabel(genre) : null].filter((x) => x != null).join(' · ');
   return (
-    <article className="card card-film" aria-labelledby={titleId} data-testid="film-card">
+    <article className="card card-film" aria-labelledby={titleId} aria-busy={replacing || undefined} data-testid="film-card">
       <div className="card-main">
         <div className="card-poster" data-testid="film-poster">
           <FilmCover film={film} variant="thumb" />
@@ -36,11 +51,17 @@ export function FilmCard({ film, why, reasons, actions, details }: { film: FilmV
             {film.title}
           </h3>
           <p className="card-meta">{meta}</p>
-          {why && (
-            <p className="card-why" data-testid="film-why">
-              <span className="visually-hidden">{t.card.whyIntro}</span>
-              {why}
+          {replacing ? (
+            <p className="card-why card-replacing" data-testid="card-replacing">
+              {t.tonight.replacing}
             </p>
+          ) : (
+            why && (
+              <p className="card-why" data-testid="film-why">
+                <span className="visually-hidden">{t.card.whyIntro}</span>
+                {why}
+              </p>
+            )
           )}
         </div>
       </div>

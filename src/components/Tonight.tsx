@@ -11,7 +11,7 @@ import { PickList, type DidYouMean } from './PickList.tsx';
 import { companyField, tonightProfile, withTitle, type Preset } from './tonight-request.ts';
 import { TonightFilters, type Runtime } from './TonightFilters.tsx';
 import { UnderstoodChips } from './UnderstoodChips.tsx';
-import { usePicks, type ChainChange } from './usePicks.ts';
+import { usePicks } from './usePicks.ts';
 import { dismissFirstRun, parseSummary, storedSummary, TASTE_NOTE_SCRIPT, type Summary } from './visitor.ts';
 
 type Query = { kind: 'mood'; moodId: MoodId } | { kind: 'text'; text: string };
@@ -30,7 +30,7 @@ export function Tonight() {
   const [preset, setPreset] = useState<Preset | null>(null);
   const [text, setText] = useState('');
   const [query, setQuery] = useState<Query | null>(null);
-  const { view, run: request, more, restart, refresh } = usePicks();
+  const { view, run: request, more, restart, refresh, replace, restore } = usePicks();
   const [live, setLive] = useState<Summary | null>(null);
   // Until the profile answers, the text follows the summary the head script decided from.
   const stored = useSyncExternalStore(noSubscribe, storedSummary, () => null);
@@ -62,13 +62,6 @@ export function Tonight() {
       })
       .catch(() => {});
   }, []);
-
-  /** Reactions change the taste profile, so the "tuned by" count reloads after each refresh. */
-  const refreshAll = async (change?: ChainChange) => {
-    const ok = await refresh(change);
-    loadProfile().catch(() => {});
-    return ok;
-  };
 
   const run = async (q: Query, rt: Runtime, co: Company | null) => {
     const body = { ...(q.kind === 'mood' ? { moodId: q.moodId } : { text: q.text }), ...companyField(co, preset?.company ?? null), k: PICKS_K, ...(rt !== 'any' ? { maxRuntimeMin: Number(rt) } : {}) };
@@ -155,7 +148,7 @@ export function Tonight() {
             </h2>
             {view.status === 'done' && <UnderstoodChips understood={view.data.understood} />}
           </div>
-          <PickList view={view} idle={t.tonight.idle} onRefresh={refreshAll} onRated={setLive} onMore={more} onRestart={restart} onDidYouMean={askTitle} />
+          <PickList view={view} idle={t.tonight.idle} onRefresh={refresh} onRated={setLive} onMore={more} onRestart={restart} onReplace={replace} onRestore={restore} onDidYouMean={askTitle} />
         </section>
       </div>
     </>

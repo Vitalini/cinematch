@@ -89,7 +89,7 @@ export function SearchResults({ initialQuery, initialResults, initialClosest }: 
       if (kind === 'hide') setGone((s) => new Set(s).add(film.id));
       setToast(
         toastOf({
-          text: savedText(kind, film.title, false),
+          text: savedText(kind, film.title),
           onUndo: () =>
             void removeFromList(film.id, LIST_OF[kind]).then(() => {
               if (kind === 'watchlist') setListed((m) => new Map(m).set(film.id, false));
