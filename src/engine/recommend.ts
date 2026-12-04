@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import { statedPrior } from './about.ts';
 import { childrenRule } from './age.ts';
 import { buildFilters, compareQids, familyFilm, passesFilters } from './filters.ts';
-import { CLOSE_MOODS, closeMoodFill, fitsMood, keepStatedEras, keepTastePick, KIDS_FILL_BELOW, moodFitSets, selectDiverse, wellFitting } from './mmr.ts';
+import { CLOSE_MOODS, closeMoodFill, fitsMood, keepStatedEras, keepTastePick, KIDS_FILL_BELOW, moodFitSets, requestCaps, selectDiverse, wellFitting } from './mmr.ts';
 import { closeToLiked, reasonFacts } from './reasons.ts';
 import { catalogScale, type Scales, type SimilarityScale } from './scale.ts';
 import { requestTarget, scoreCandidate, scoringContext, type Scored, type ScoringContext } from './score.ts';
@@ -89,7 +89,7 @@ function choose(eligible: readonly Candidate[], input: RecommendInput, filters: 
     const fitting = eligible.filter((c) => fitsMood(c, moodId));
     if (fitting.length < KIDS_FILL_BELOW) {
       const first = pick(fitting, input, weights, refs);
-      const fill = closeMoodFill(first.picked, eligible.map((c) => scoreCandidate(c, first.ctx)), moodId, requestK(input), weights);
+      const fill = closeMoodFill(first.picked, eligible.map((c) => scoreCandidate(c, first.ctx)), moodId, requestK(input), requestCaps(input, weights));
       const close = new Map(fill.map((f) => [f.scored.candidate.id, f.moodId]));
       return { picked: [...first.picked, ...fill.map((f) => f.scored)], ctx: first.ctx, fill: { fit: first.picked.length, close } };
     }
@@ -102,8 +102,7 @@ function pick(eligible: readonly Candidate[], input: RecommendInput, weights: We
   const { scales, liked } = refs;
   const ctx = scoringContext(input, weights, refs.seed, scales);
   const k = requestK(input);
-  // A person's films keep the series cap but not the genre cap: a director's films often share one genre.
-  const caps = input.request.onlyIds ? { ...weights, maxPerGenre: Infinity } : weights;
+  const caps = requestCaps(input, weights);
   let pool: Scored[] = [];
   let diverse: Scored[] = [];
   for (const films of refs.seed && scales.seed ? seedNeighbourhoods(eligible, refs.seed, scales.seed) : [eligible]) {
@@ -118,7 +117,7 @@ function pick(eligible: readonly Candidate[], input: RecommendInput, weights: We
   }
   // A request with content keeps its picks on the content; only a bare mood keeps a taste pick,
   // and only one from the same well-fitting set.
-  const picked = ctx.focus === 'mood' ? keepTastePick(diverse, pool, liked, weights, (c, l) => closeToLiked(c, l, scales)) : diverse;
+  const picked = ctx.focus === 'mood' ? keepTastePick(diverse, pool, liked, caps, (c, l) => closeToLiked(c, l, scales)) : diverse;
   // Eras stated in "About you" keep at least three picks on an implicit request, from the same set.
   return { picked: ctx.stated?.eras.length ? keepStatedEras(picked, pool, ctx.stated.eras, caps) : picked, ctx };
 }

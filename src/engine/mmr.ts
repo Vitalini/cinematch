@@ -1,6 +1,6 @@
-import { eraOf } from './about.ts';
+import { eraOf, implicitRequest } from './about.ts';
 import { compareQids, seriesCapKey } from './filters.ts';
-import type { Candidate, EraId, MoodId } from './types.ts';
+import type { Candidate, EraId, MoodId, RecommendInput } from './types.ts';
 import { round6, type Scored } from './score.ts';
 import { dot } from './vector.ts';
 import type { Weights } from './weights.ts';
@@ -8,17 +8,36 @@ import type { Weights } from './weights.ts';
 /** Higher score first; ties by QID, ascending. */
 export const byScore = (a: Scored, b: Scored) => b.score - a.score || compareQids(a.candidate.id, b.candidate.id);
 
-/** True when taking `s` would put a third film of one series or one primary genre into `picked`. */
+/** True when taking `s` would put a third film of one series, one primary genre or one release band into `picked`. */
 export function breaksCap(s: Scored, picked: readonly Scored[], weights: Weights): boolean {
   const series = seriesCapKey(s.candidate);
   const genre = s.candidate.primaryGenre;
+  const era = eraOf(s.candidate.year);
   let sameSeries = 0;
   let sameGenre = 0;
+  let sameEra = 0;
   for (const p of picked) {
     if (series != null && seriesCapKey(p.candidate) === series) sameSeries++;
     if (genre != null && p.candidate.primaryGenre === genre) sameGenre++;
+    if (era != null && eraOf(p.candidate.year) === era) sameEra++;
   }
-  return sameSeries >= weights.maxPerSeries || sameGenre >= weights.maxPerGenre;
+  return sameSeries >= weights.maxPerSeries || sameGenre >= weights.maxPerGenre || sameEra >= weights.maxPerEra;
+}
+
+/** "About you" answers naming at least one and fewer than this many bands turn the era spread off. */
+export const ERA_SPREAD_MIN_BANDS = 3;
+
+/**
+ * The caps of one request. A person's films keep the series cap but not the genre or era cap: a
+ * director's films often share one genre and one period. The era spread is also off when the
+ * request bounds the years (a decade, or newer than the seed) and, on an implicit request, when
+ * the "About you" answers name 1 or 2 bands, which the stated-era quota fills on purpose.
+ */
+export function requestCaps(input: RecommendInput, weights: Weights): Weights {
+  const { request, profile } = input;
+  const bands = implicitRequest(request) ? (profile.stated?.eras.length ?? 0) : 0;
+  const spread = !request.onlyIds && !request.years && !request.seed?.modifiers.includes('newer') && (bands === 0 || bands >= ERA_SPREAD_MIN_BANDS);
+  return { ...weights, ...(request.onlyIds && { maxPerGenre: Infinity }), ...(!spread && { maxPerEra: Infinity }) };
 }
 
 /**

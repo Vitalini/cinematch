@@ -180,7 +180,7 @@ describe('taste pick', () => {
     return v;
   };
   const scored = (id: number, axis: number, score: number, genre = `g${id}`): Scored => ({
-    candidate: film({ id: `Q${id}`, embedding: unit(axis), primaryGenre: genre, seriesQid: null, franchiseQid: null }),
+    candidate: film({ id: `Q${id}`, embedding: unit(axis), primaryGenre: genre, seriesQid: null, franchiseQid: null, year: null }),
     components: { taste: 0.5, mood: 0.5, quality: 0.5, popularity: 0.5, novelty: 0.5 },
     baseScore: score,
     fitScore: score,

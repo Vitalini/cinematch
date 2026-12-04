@@ -7,12 +7,12 @@ import { ERA_IDS, eraOf, INTENSITIES, requestCompany, WATCH_WITH } from '../abou
 import { minorRule } from '../age.ts';
 import { MOODS } from '../moods.ts';
 import { rank, recommend } from '../recommend.ts';
-import { CLOSE_MOODS, fitsMood, KIDS_FILL_BELOW, MOOD_FIT_POOL, selectDiverse } from '../mmr.ts';
+import { CLOSE_MOODS, fitsMood, KIDS_FILL_BELOW, MOOD_FIT_POOL, requestCaps, selectDiverse } from '../mmr.ts';
 import { axisMatch, scoreCandidate, scoringContext } from '../score.ts';
 import type { Candidate, CandidateSource, RecommendInput, RecommendResult, SeedModifier, StatedTaste } from '../types.ts';
 import { catalogScale } from '../scale.ts';
 import { normalize } from '../vector.ts';
-import { DEFAULT_WEIGHTS, effectiveWeights, tasteAlpha } from '../weights.ts';
+import { DEFAULT_WEIGHTS, effectiveWeights, tasteAlpha, type Weights } from '../weights.ts';
 import { byTitle, fixtureCandidates as fixtureFilms, fixtureSource, fixtureVector, input } from './fixture-source.ts';
 
 const RUNS = { numRuns: 500 };
@@ -98,7 +98,7 @@ function fitsWell(i: RecommendInput, weights: typeof DEFAULT_WEIGHTS): (c: Candi
 const seedOf = (i: RecommendInput) => (i.request.seed ? (byId.get(i.request.seed.filmId) ?? null) : null);
 const refsOf = (i: RecommendInput) => ({ seed: seedOf(i), liked: [...i.profile.likedIds].map((id) => byId.get(id)!) });
 
-function checkCaps(items: readonly Candidate[]): void {
+function checkCaps(items: readonly Candidate[], caps: Weights): void {
   const count = (key: (c: Candidate) => string | null) => {
     const m = new Map<string, number>();
     for (const c of items) {
@@ -108,15 +108,18 @@ function checkCaps(items: readonly Candidate[]): void {
     return Math.max(0, ...m.values());
   };
   expect(count(seriesCapKey)).toBeLessThanOrEqual(DEFAULT_WEIGHTS.maxPerSeries);
-  expect(count((c) => c.primaryGenre)).toBeLessThanOrEqual(DEFAULT_WEIGHTS.maxPerGenre);
+  expect(count((c) => c.primaryGenre)).toBeLessThanOrEqual(caps.maxPerGenre);
+  expect(count((c) => eraOf(c.year))).toBeLessThanOrEqual(caps.maxPerEra);
 }
 
 /** A film the picks left out must be blocked by a cap when the list is short. */
-function blockedByCap(c: Candidate, picked: readonly Candidate[]): boolean {
+function blockedByCap(c: Candidate, picked: readonly Candidate[], caps: Weights): boolean {
   const series = seriesCapKey(c);
+  const era = eraOf(c.year);
   return (
-    (series != null && picked.filter((p) => seriesCapKey(p) === series).length >= DEFAULT_WEIGHTS.maxPerSeries) ||
-    (c.primaryGenre != null && picked.filter((p) => p.primaryGenre === c.primaryGenre).length >= DEFAULT_WEIGHTS.maxPerGenre)
+    (series != null && picked.filter((p) => seriesCapKey(p) === series).length >= caps.maxPerSeries) ||
+    (c.primaryGenre != null && picked.filter((p) => p.primaryGenre === c.primaryGenre).length >= caps.maxPerGenre) ||
+    (era != null && picked.filter((p) => eraOf(p.year) === era).length >= caps.maxPerEra)
   );
 }
 
@@ -145,7 +148,8 @@ function checkResult(r: RecommendResult, i: RecommendInput): void {
     if (i.request.genres) expect(c.genres.some((g) => i.request.genres!.includes(g))).toBe(true);
   }
   // 3. Caps.
-  checkCaps(items);
+  const caps = requestCaps(i, DEFAULT_WEIGHTS);
+  checkCaps(items, caps);
   // 5. Length, components and score ranges.
   const eligible = fixtureCandidates.filter((c) => passesFilters(c, filters));
   expect(r.items.length).toBeLessThanOrEqual(Math.min(k, eligible.length));
@@ -154,7 +158,7 @@ function checkResult(r: RecommendResult, i: RecommendInput): void {
     const mood = i.request.moodId;
     const filled = mood != null && (filters.kids || filters.childAge != null) && eligible.filter((c) => fitsMood(c, mood)).length < KIDS_FILL_BELOW;
     const fillable = (c: Candidate) => !filled || [mood, ...CLOSE_MOODS[mood]].some((m) => fitsMood(c, m));
-    for (const c of eligible) if (!items.includes(c) && fillable(c)) expect(blockedByCap(c, items)).toBe(true);
+    for (const c of eligible) if (!items.includes(c) && fillable(c)) expect(blockedByCap(c, items, caps)).toBe(true);
   }
   expect(new Set(r.items.map((it) => it.filmId)).size).toBe(r.items.length);
   for (const it of r.items) {
