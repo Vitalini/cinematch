@@ -1,9 +1,14 @@
 /**
  * Layer 1 of the tag validation: the compact-line parser and the checker every batch passes before
- * it is accepted. Rules (pre-registered): R1 schema, R2 coverage, R3 drift of the axis means, R4 lazy
- * tagging, R5 ages far below hidden ratings. Flags are listed and never reject.
+ * it is accepted (checker version 2). It rejects only on structure (R1 schema, R2 coverage) and on
+ * rating-free batch statistics (R3 drift of the axis means, R4 lazy tagging). No rule steers a field's
+ * content: the comparison of tagged ages with hidden ratings (R5) is a report, written as flags. Flags go
+ * to the journal and never reject.
  */
 import { MOOD_IDS } from '../../../engine/moods.ts';
+
+/** Written on every journal line; lines without it come from version 1 (R5 rejected, moods out of order rejected). */
+export const CHECKER_VERSION = 2;
 
 export const AXES = ['t', 'p', 'i', 'c'] as const;
 export type Axis = (typeof AXES)[number];
@@ -35,14 +40,20 @@ export const POOLED_BATCHES = 10;
 /** R4: the most common level of an axis may cover at most this share of the batch. */
 export const LAZY_MAX_SHARE = 0.7;
 export const LAZY_MIN_LEVELS = 3;
-/** R5: three or more films aged this many years below their rating age reject the batch. */
+/** R5 report: three or more films aged more than this many years below their rating age give a flag. */
 export const RATING_GAP = 4;
 export const RATING_GAP_FILMS = 3;
 
-const MOODS = new Set<string>(MOOD_IDS);
+const MOOD_ORDER = new Map<string, number>(MOOD_IDS.map((id, k) => [id, k]));
 
-/** Parses one compact line (`Q1 3243 1 0 16 dark_gritty:0.90 tense:0.80`); throws with the reason. */
-export function parseLine(line: string): TagLine {
+/** Moods best first: by fit, ties in the order of the mood list. */
+export const sortMoods = (m: ReadonlyArray<[string, number]>) => m.toSorted((a, b) => b[1] - a[1] || MOOD_ORDER.get(a[0])! - MOOD_ORDER.get(b[0])!);
+
+/**
+ * Parses one compact line (`Q1 3243 1 0 16 dark_gritty:0.90 tense:0.80`); throws with the reason.
+ * Moods out of order are put best first (by fit, ties in the order of the mood list); `reordered` tells.
+ */
+export function parseLine(line: string): TagLine & { reordered: boolean } {
   const tokens = line.trim().split(/\s+/);
   const [id, axes, known, fam, age, ...moods] = tokens;
   if (!id || !/^Q\d+$/.test(id)) throw new Error(`"${id ?? ''}" is not a film id`);
@@ -55,14 +66,14 @@ export function parseLine(line: string): TagLine {
     const match = /^([a-z_]+):(\d\.\d{2})$/.exec(token);
     if (!match) throw new Error(`mood "${token}" is not <mood>:<fit with two decimals>`);
     const fit = Number(match[2]);
-    if (!MOODS.has(match[1]!)) throw new Error(`"${match[1]}" is not a mood id`);
+    if (!MOOD_ORDER.has(match[1]!)) throw new Error(`"${match[1]}" is not a mood id`);
     if (fit < 0.6 || fit > 1) throw new Error(`fit ${match[2]} is outside 0.60-1.00`);
     return [match[1]!, fit];
   });
   if (new Set(m.map(([mood]) => mood)).size !== m.length) throw new Error('a mood appears twice');
-  if (m.some(([, fit], k) => k > 0 && m[k - 1]![1] < fit)) throw new Error('moods are not best first');
+  const sorted = sortMoods(m);
   const [t, p, i, c] = [...axes].map(Number) as [number, number, number, number];
-  return { id, t, p, i, c, known: Number(known) as 0 | 1, fam: Number(fam) as 0 | 1, age: Number(age), m };
+  return { id, t, p, i, c, known: Number(known) as 0 | 1, fam: Number(fam) as 0 | 1, age: Number(age), m: sorted, reordered: sorted.some((x, k) => x !== m[k]) };
 }
 
 const mean = (xs: readonly number[]) => xs.reduce((s, x) => s + x, 0) / Math.max(xs.length, 1);
@@ -98,6 +109,8 @@ export interface CheckInput {
 
 export interface CheckResult {
   result: 'PASS' | 'REJECT';
+  /** What a rejection is about: the line format (R1, R2) or the batch statistics (R3, R4). */
+  kind: 'structure' | 'statistics' | null;
   reasons: string[];
   flags: string[];
   rows: TagLine[];
@@ -106,15 +119,18 @@ export interface CheckResult {
 export function checkBatch(input: CheckInput): CheckResult {
   const reasons: string[] = [];
   const rows: TagLine[] = [];
+  const reordered: string[] = [];
   input.text.split('\n').forEach((line, k) => {
     if (line.trim() === '') return;
     try {
-      rows.push(parseLine(line));
+      const { reordered: moved, ...row } = parseLine(line);
+      rows.push(row);
+      if (moved) reordered.push(row.id);
     } catch (err) {
       reasons.push(`R1 schema: line ${k + 1}: ${(err as Error).message}`);
     }
   });
-  if (reasons.length > 0) return { result: 'REJECT', reasons, flags: [], rows };
+  if (reasons.length > 0) return { result: 'REJECT', kind: 'structure', reasons, flags: [], rows };
 
   const got = rows.map((r) => r.id);
   if (got.join() !== input.ids.join()) {
@@ -122,7 +138,7 @@ export function checkBatch(input: CheckInput): CheckResult {
     const extra = got.filter((id) => !input.ids.includes(id));
     const order = missing.length === 0 && extra.length === 0 ? '; the order differs from the input' : '';
     reasons.push(`R2 coverage: ${got.length} lines for ${input.ids.length} films${missing.length ? `; missing ${missing.join(' ')}` : ''}${extra.length ? `; not in the batch ${extra.join(' ')}` : ''}${order}`);
-    return { result: 'REJECT', reasons, flags: [], rows };
+    return { result: 'REJECT', kind: 'structure', reasons, flags: [], rows };
   }
 
   const own = rows.filter((r) => !input.anchors.has(r.id));
@@ -137,17 +153,17 @@ export function checkBatch(input: CheckInput): CheckResult {
     if (counts.size < LAZY_MIN_LEVELS) reasons.push(`R4 laziness: ${AXIS_NAMES[a]} uses ${counts.size} levels, at least ${LAZY_MIN_LEVELS}`);
   }
 
+  const flags: string[] = reordered.map((id) => `${id}: moods put best first`);
   const gaps: string[] = [];
   for (const r of rows) {
     const rating = input.facts[r.id]?.rating;
     if (rating == null) continue;
     if (r.age < rating - RATING_GAP) gaps.push(r.id);
-    if (rating === 0 && r.age >= 13) reasons.push(`R5 rating: ${r.id} is rated G and tagged age ${r.age}`);
-    if (rating === 8 && r.age >= 16) reasons.push(`R5 rating: ${r.id} is rated PG and tagged age ${r.age}`);
+    if (rating === 0 && r.age >= 13) flags.push(`${r.id}: rated G, tagged age ${r.age}`);
+    if (rating === 8 && r.age >= 16) flags.push(`${r.id}: rated PG, tagged age ${r.age}`);
   }
-  if (gaps.length >= RATING_GAP_FILMS) reasons.push(`R5 rating: ${gaps.length} films tagged more than ${RATING_GAP} years below their rating age (${gaps.join(' ')})`);
+  if (gaps.length >= RATING_GAP_FILMS) flags.push(`R5 gap: ${gaps.length} films tagged more than ${RATING_GAP} years below their rating age (${gaps.join(' ')})`);
 
-  const flags: string[] = [];
   for (const r of rows) {
     const genres = input.facts[r.id]?.genres ?? [];
     if (genres.includes('horror') && r.i <= 2) flags.push(`${r.id}: horror with intensity ${r.i}`);
@@ -155,5 +171,5 @@ export function checkBatch(input: CheckInput): CheckResult {
     if (r.fam === 1 && r.age > 10) flags.push(`${r.id}: family 1 with age ${r.age}`);
     if (r.fam === 1 && r.age <= 8 && r.i >= 4) flags.push(`${r.id}: family 1, age ${r.age}, intensity ${r.i}`);
   }
-  return { result: reasons.length === 0 ? 'PASS' : 'REJECT', reasons, flags, rows };
+  return reasons.length === 0 ? { result: 'PASS', kind: null, reasons, flags, rows } : { result: 'REJECT', kind: 'statistics', reasons, flags, rows };
 }

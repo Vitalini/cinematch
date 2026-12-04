@@ -70,6 +70,8 @@ export const runPaths = (dir: string) => ({
   claim: (n: number) => join(dir, 'claims', `${n}.json`),
   out: (n: number) => join(dir, 'batches', `${n}.out.txt`),
   tags: (n: number) => join(dir, 'batches', `${n}.tags.jsonl`),
+  /** Outputs, rows and claims of reopened and released batches; no command reads them. */
+  discarded: join(dir, 'discarded'),
 });
 
 /** The first 12 hex digits of the SHA-256 of the rubric file. */

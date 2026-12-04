@@ -27,8 +27,15 @@ describe('the rubric', () => {
 
 describe('the compact line', () => {
   it('parses the format example', () => {
-    expect(parseLine('Q1 3243 1 0 16 dark_gritty:0.90 tense:0.80')).toEqual({ id: 'Q1', t: 3, p: 2, i: 4, c: 3, known: 1, fam: 0, age: 16, m: [['dark_gritty', 0.9], ['tense', 0.8]] });
+    expect(parseLine('Q1 3243 1 0 16 dark_gritty:0.90 tense:0.80')).toEqual({
+      id: 'Q1', t: 3, p: 2, i: 4, c: 3, known: 1, fam: 0, age: 16, m: [['dark_gritty', 0.9], ['tense', 0.8]], reordered: false,
+    });
     expect(parseLine('Q2 1111 0 1 0').m).toEqual([]);
+  });
+
+  it('puts moods best first, ties in the order of the mood list', () => {
+    expect(parseLine('Q1 3243 1 0 12 tense:0.80 cozy:0.70 funny:0.80')).toMatchObject({ m: [['funny', 0.8], ['tense', 0.8], ['cozy', 0.7]], reordered: true });
+    expect(parseLine('Q1 3243 1 0 12 funny:0.80 tense:0.80').reordered).toBe(false);
   });
 
   it.each([
@@ -39,7 +46,6 @@ describe('the compact line', () => {
     ['Q1 3243 1 0 12 cozy:0.9', 'two decimals'],
     ['Q1 3243 1 0 12 cozy:0.55', 'outside'],
     ['Q1 3243 1 0 12 sleepy:0.80', 'not a mood id'],
-    ['Q1 3243 1 0 12 cozy:0.70 funny:0.80', 'best first'],
     ['Q1 3243 1 0 12 cozy:0.80 cozy:0.70', 'twice'],
     ['Q1 3243 1 0 12 cozy:0.90 funny:0.80 epic:0.70 tense:0.60', 'at most 3'],
     ['Q1 3243 1 0 12 a nice film', 'mood'],
@@ -61,13 +67,13 @@ const reference: TagLine[] = ids.map((id, k) => parseLine(line(id, k)));
 
 describe('the checker', () => {
   it('passes a good batch', () => {
-    expect(check(good)).toMatchObject({ result: 'PASS', reasons: [], flags: [] });
+    expect(check(good)).toMatchObject({ result: 'PASS', kind: null, reasons: [], flags: [] });
     expect(check(good, { reference })).toMatchObject({ result: 'PASS' });
   });
 
   it('R1 rejects a line out of the schema', () => {
     const r = check(good.replace('Q4 4444 1 0 10', 'Q4 4444 1 0 19'));
-    expect(r.result).toBe('REJECT');
+    expect(r).toMatchObject({ result: 'REJECT', kind: 'structure' });
     expect(r.reasons).toEqual(['R1 schema: line 4: min_age "19" is not a whole number 0-18']);
   });
 
@@ -81,22 +87,34 @@ describe('the checker', () => {
   it('R3 rejects a batch whose axis mean drifts from the accepted rows', () => {
     const darker = ids.map((id, k) => line(id, k, { axes: `${Math.min(5, (k % 5) + 2)}${(k % 5) + 1}${(k % 5) + 1}${(k % 5) + 1}` })).join('\n');
     // Tone mean 3.8 against 3.0: drift 0.8.
-    expect(check(darker, { reference }).reasons).toEqual(['R3 drift: tone mean 3.80 is more than 0.6 from 3.00 (all accepted rows)']);
+    expect(check(darker, { reference })).toMatchObject({ kind: 'statistics', reasons: ['R3 drift: tone mean 3.80 is more than 0.6 from 3.00 (all accepted rows)'] });
     // Batches 1-10 have no drift check at save time.
     expect(check(darker, { reference: null }).result).toBe('PASS');
   });
 
   it('R4 rejects lazy tagging: one level for most films, or fewer than three levels', () => {
     const flat = ids.map((id, k) => line(id, k, { axes: `${k < 8 ? 3 : 4}${(k % 5) + 1}${(k % 5) + 1}${(k % 5) + 1}` })).join('\n');
-    expect(check(flat).reasons).toEqual(['R4 laziness: tone uses one level for 8 of 10 films', 'R4 laziness: tone uses 2 levels, at least 3']);
+    expect(check(flat)).toMatchObject({ kind: 'statistics', reasons: ['R4 laziness: tone uses one level for 8 of 10 films', 'R4 laziness: tone uses 2 levels, at least 3'] });
   });
 
-  it('R5 rejects ages far below hidden ratings, a G film at 13 and a PG film at 16', () => {
+  it('R5 never rejects: three films aged far below their hidden ratings are a flag', () => {
     const young = ids.map((id, k) => line(id, k, k < 3 ? { age: 8 } : {})).join('\n');
-    expect(check(young).reasons).toEqual(['R5 rating: 3 films tagged more than 4 years below their rating age (Q1 Q2 Q3)']);
+    expect(check(young)).toMatchObject({ result: 'PASS', reasons: [], flags: ['R5 gap: 3 films tagged more than 4 years below their rating age (Q1 Q2 Q3)'] });
+    const two = ids.map((id, k) => line(id, k, k < 2 ? { age: 8 } : {})).join('\n');
+    expect(check(two).flags).toEqual([]);
+  });
+
+  it('R5 never rejects: a G film at 13 and a PG film at 16 are flags', () => {
     const rated = { ...facts, Q4: { rating: 0, genres: [] }, Q5: { rating: 8, genres: [] } };
     const old = ids.map((id, k) => line(id, k, id === 'Q4' ? { age: 13 } : id === 'Q5' ? { age: 16 } : {})).join('\n');
-    expect(check(old, { facts: rated }).reasons).toEqual(['R5 rating: Q4 is rated G and tagged age 13', 'R5 rating: Q5 is rated PG and tagged age 16']);
+    expect(check(old, { facts: rated })).toMatchObject({ result: 'PASS', reasons: [], flags: ['Q4: rated G, tagged age 13', 'Q5: rated PG, tagged age 16'] });
+  });
+
+  it('accepts moods out of order, puts them best first and flags the line', () => {
+    const r = check(good.replace('Q2 2222 1 0 13 cozy:0.80', 'Q2 2222 1 0 13 cozy:0.70 funny:0.80'));
+    expect(r).toMatchObject({ result: 'PASS', flags: ['Q2: moods put best first'] });
+    expect(r.rows[1]!.m).toEqual([['funny', 0.8], ['cozy', 0.7]]);
+    expect(r.rows[1]).not.toHaveProperty('reordered');
   });
 
   it('lists flags without rejecting', () => {

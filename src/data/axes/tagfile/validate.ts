@@ -24,7 +24,7 @@ import { firstRows } from './assemble.ts';
 import { AXES, parseLine, type Axis, type TagLine } from './check.ts';
 import { DEFAULT_RUN, readRun, type Run } from './export.ts';
 import { matchListed, RUBRIC_FILE, rubricAnchors, SMOKE_ALARM } from './lists.ts';
-import { readJournal } from './next.ts';
+import { readJournal, type JournalLine } from './next.ts';
 import { acceptedRows } from './save.ts';
 
 export const SEED_SECOND = 43;
@@ -241,6 +241,7 @@ export function sessionsCheck(run: Run): string[] {
   for (const l of journal) {
     if (l.event === 'start' && l.session && !order.includes(l.session)) order.push(l.session);
     if (l.event === 'save' && l.result === 'PASS' && l.session) passed.set(l.session, [...(passed.get(l.session) ?? []), l.batch]);
+    if (l.event === 'pooled' || l.event === 'reopen') for (const [s, ns] of passed) passed.set(s, ns.filter((n) => n !== l.batch));
   }
   const sessions = order.slice(0, THRESHOLDS.sessions).filter((s) => (passed.get(s) ?? []).length >= 3);
   const lines = [`sessions: ${order.length} started; ${sessions.length} of the first ${THRESHOLDS.sessions} saved 3 batches`];
@@ -294,15 +295,24 @@ export async function validateRun(run: Run, opts: { catalogue: string; second?: 
   const checks: Check[] = [];
 
   // Layer 1.
-  const accepted = run.plan.batches.filter((b) => acceptedRows(run.dir, b.n) != null).length;
+  const acceptedBatches = run.plan.batches.filter((b) => acceptedRows(run.dir, b.n) != null).map((b) => b.n);
+  const accepted = acceptedBatches.length;
   const journal = readJournal(run.dir);
-  const saves = journal.filter((l) => l.event === 'save' || l.event === 'pooled');
+  const saves = journal.filter((l) => l.event === 'save');
+  const reopens = journal.filter((l) => l.event === 'pooled' || l.event === 'reopen' || l.event === 'release').length;
   checks.push({ name: 'layer 1 accepted batches', value: `${accepted} of ${run.plan.batches.length}`, ok: accepted === run.plan.batches.length });
   const missing = [...new Set([...run.films.keys(), ...readFixture().map((f) => f.id)])].filter((id) => !first.has(id)).length;
   checks.push({ name: 'layer 1 films without a row', value: String(missing), ok: missing === 0 });
-  lines.push(`layer 1: saves ${saves.length}, rejected ${saves.filter((l) => l.result === 'REJECT').length}; tagged films ${first.size}`);
-  const lastPass = new Map(saves.filter((l) => l.result === 'PASS').map((l) => [l.batch, l.flags ?? []]));
-  const flags = [...lastPass.values()].flat();
+  lines.push(`layer 1: saves ${saves.length}, rejected ${saves.filter((l) => l.result === 'REJECT').length}; reopened or released ${reopens}; tagged films ${first.size}`);
+  // A batch's flags and checker version are those of its last save or recheck, unless it was reopened since.
+  const last = new Map(journal.filter((l) => l.event !== 'start').map((l) => [l.batch, l]));
+  const flags = [...last.values()].flatMap((l) => (l.result === 'PASS' ? (l.flags ?? []) : []));
+  const byVersion = (ls: JournalLine[]) => {
+    const n = new Map<number, number>();
+    for (const l of ls) n.set(l.checker ?? 1, (n.get(l.checker ?? 1) ?? 0) + 1);
+    return [...n].sort((a, b) => a[0] - b[0]).map(([v, k]) => `version ${v} ${k}`).join(', ');
+  };
+  lines.push(`layer 1 checker: journal lines ${byVersion(journal)}; accepted batches last checked by ${byVersion(acceptedBatches.map((n) => last.get(n)!))}`);
   lines.push(`layer 1 flags: ${flags.length}`);
   for (const f of flags) lines.push(`  flag ${f}`);
   const rated = [...first.values()].filter((r) => run.facts[r.id]?.rating != null);

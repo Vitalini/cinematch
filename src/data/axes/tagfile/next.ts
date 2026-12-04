@@ -1,8 +1,8 @@
 /**
  * `npm run tags:next -- --session <id> [--run data/plan-b/tagging] [--max 3]`
  *
- * Claims the lowest-numbered batch with no accepted output (`batches/<n>.tags.jsonl`) and no live
- * claim, and prints `BATCH <n>` and its films as JSON lines. The claim is an exclusive create of
+ * Claims the lowest-numbered batch that has no accepted output (`batches/<n>.tags.jsonl`), no live
+ * claim and no earlier start by this session, and prints `BATCH <n>` and its films as JSON lines. The claim is an exclusive create of
  * `claims/<n>.json`, so two sessions running at once always get different batches; a session that
  * holds a live claim gets the same batch back. A claim older than 30 minutes without an accepted output
  * is stale: the next session takes it over (an atomic rename, so one session wins) and the batch is
@@ -12,6 +12,7 @@
 import { appendFileSync, existsSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { parseArgs } from 'node:util';
 import { isMain, runCli } from '../../../cli.ts';
+import { CHECKER_VERSION } from './check.ts';
 import { DEFAULT_RUN, readRun, runPaths, type TagInput } from './export.ts';
 
 export const STALE_MS = 30 * 60_000;
@@ -25,8 +26,10 @@ export interface Claim {
 }
 
 export interface JournalLine {
-  event: 'start' | 'save' | 'pooled';
+  event: 'start' | 'save' | 'pooled' | 'reopen' | 'release' | 'recheck';
   batch: number;
+  /** The checker version that wrote the line (`CHECKER_VERSION`); 1 on the lines written before version 2. */
+  checker?: number;
   session?: string;
   attempt?: number;
   started?: string;
@@ -54,7 +57,8 @@ export const readJournal = (dir: string): JournalLine[] => {
     : [];
 };
 
-export const appendJournal = (dir: string, line: JournalLine) => appendFileSync(runPaths(dir).journal, JSON.stringify(line) + '\n');
+export const appendJournal = (dir: string, line: JournalLine) =>
+  appendFileSync(runPaths(dir).journal, JSON.stringify({ ...line, checker: CHECKER_VERSION }) + '\n');
 
 /** A claim file's content, or null while its writer has created but not yet written it. */
 export function readClaim(file: string): Claim | null {
@@ -81,10 +85,11 @@ export function claimNext(dir: string, session: string, opts: { now?: Date; max?
     if (c?.session === session) return { kind: 'batch', batch: n, attempt: c.attempt, again: true, films: filmsOf(n) };
   }
   const journal = readJournal(dir);
-  const taken = new Set(journal.filter((l) => l.event === 'start' && l.session === session).map((l) => l.batch)).size;
-  if (taken >= (opts.max ?? SESSION_BATCHES)) return { kind: 'full', batches: taken };
+  const started = new Set(journal.filter((l) => l.event === 'start' && l.session === session).map((l) => l.batch));
+  if (started.size >= (opts.max ?? SESSION_BATCHES)) return { kind: 'full', batches: started.size };
 
-  for (const n of open) {
+  // A session never gets a batch it started before (one released after a statistics reject).
+  for (const n of open.filter((k) => !started.has(k))) {
     const file = p.claim(n);
     if (existsSync(file)) {
       if (!isStale(readClaim(file), now)) continue;

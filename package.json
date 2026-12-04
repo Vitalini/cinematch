@@ -51,6 +51,7 @@
     "tags:export": "tsx src/data/axes/tagfile/export.ts",
     "tags:next": "tsx src/data/axes/tagfile/next.ts",
     "tags:save": "tsx src/data/axes/tagfile/save.ts",
+    "tags:reopen": "tsx src/data/axes/tagfile/reopen.ts",
     "tags:assemble": "tsx src/data/axes/tagfile/assemble.ts",
     "tags:validate": "tsx src/data/axes/tagfile/validate.ts",
     "catalog:report": "tsx src/data/catalog-report.ts",

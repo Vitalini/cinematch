@@ -1,4 +1,4 @@
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -8,7 +8,8 @@ import { film, filmText } from '../../../../db/schema.ts';
 import { assembleRun } from '../assemble.ts';
 import { exportRun, planBatches, readRun, runPaths } from '../export.ts';
 import { claimNext, readJournal, STALE_MS } from '../next.ts';
-import { saveBatch } from '../save.ts';
+import { BUSY_MS, reopenBatches } from '../reopen.ts';
+import { recheckAccepted, saveBatch } from '../save.ts';
 
 const fixture = readFixture();
 const FIXTURE_IDS = fixture.map((f) => f.id);
@@ -127,6 +128,45 @@ describe('a tagging session', () => {
     }
     expect(claimNext(dir, 'c', { max: 1 })).toEqual({ kind: 'full', batches: 1 });
   });
+
+  it('reopens an accepted batch for a fresh tagging, and refuses one written in the last 3 minutes', () => {
+    expect(() => reopenBatches(dir, [1], 'test')).toThrow('less than 3 minutes');
+    const later = new Date(Date.now() + BUSY_MS + 1000);
+    reopenBatches(dir, [1], 'a reason', { now: later });
+    expect(existsSync(runPaths(dir).tags(1))).toBe(false);
+    expect(existsSync(runPaths(dir).out(1))).toBe(false);
+    expect(readdirSync(runPaths(dir).discarded).sort()).toEqual([`1-${later.getTime()}.out.txt`, `1-${later.getTime()}.tags.jsonl`]);
+    expect(readJournal(dir).at(-1)).toEqual({ event: 'reopen', batch: 1, ended: later.toISOString(), reasons: ['a reason'], checker: 2 });
+    expect(() => reopenBatches(dir, [1], 'again', { now: later })).toThrow('no output, accepted rows or claim');
+    expect(claimNext(dir, 'e', { now: later })).toMatchObject({ kind: 'batch', batch: 1, attempt: 2, again: false });
+  });
+
+  it('saves a batch with moods out of order, best first', () => {
+    tagBatch(1);
+    const lines = readFileSync(runPaths(dir).out(1), 'utf8').split('\n');
+    lines[0] = lines[0]!.replace(' cozy:0.80', ' cozy:0.70 funny:0.80');
+    writeFileSync(runPaths(dir).out(1), lines.join('\n'));
+    const id = lines[0]!.split(' ')[0]!;
+    expect(saveBatch(dir, 1)).toMatchObject({ result: 'PASS', reasons: [], flags: [`${id}: moods put best first`] });
+    const row = JSON.parse(readFileSync(runPaths(dir).tags(1), 'utf8').split('\n')[0]!);
+    expect(row).toMatchObject({ id, m: [['funny', 0.8], ['cozy', 0.7]] });
+  });
+
+  it('releases a batch rejected on statistics for another session, and never hands it back to the first', () => {
+    expect(claimNext(dir, 'f')).toMatchObject({ kind: 'batch', batch: 4 });
+    tagBatch(4);
+    const lazy = readFileSync(runPaths(dir).out(4), 'utf8').replace(/ \d{4} 1 0 /g, ' 3333 1 0 ');
+    writeFileSync(runPaths(dir).out(4), lazy);
+    expect(saveBatch(dir, 4)).toMatchObject({ result: 'REJECT', kind: 'statistics' });
+    expect(existsSync(runPaths(dir).claim(4))).toBe(false);
+    expect(existsSync(runPaths(dir).out(4))).toBe(false);
+    expect(readJournal(dir).slice(-2).map((l) => [l.event, l.batch, l.result, l.checker])).toEqual([
+      ['save', 4, 'REJECT', 2],
+      ['release', 4, undefined, 2],
+    ]);
+    expect(claimNext(dir, 'f')).toMatchObject({ kind: 'batch', batch: 5 });
+    expect(claimNext(dir, 'g')).toMatchObject({ kind: 'batch', batch: 4, attempt: 2 });
+  });
 });
 
 describe('tags:assemble', () => {
@@ -144,5 +184,10 @@ describe('tags:assemble', () => {
     const ids = first.text.trim().split('\n').map((l) => JSON.parse(l).id as string);
     expect(ids).toEqual([...ids].sort((a, b) => Number(a.slice(1)) - Number(b.slice(1))));
     expect(() => assembleRun(dir, [...FIXTURE_IDS, 'Q900000999'])).toThrow('1 films have no accepted row (Q900000999)');
+  });
+
+  it('rechecks every accepted batch with the current checker and journals the result', () => {
+    expect(recheckAccepted(dir).map((r) => [r.batch, r.result])).toEqual([1, 2, 3, 4, 5].map((n) => [n, 'PASS']));
+    expect(readJournal(dir).filter((l) => l.event === 'recheck').map((l) => l.checker)).toEqual([2, 2, 2, 2, 2]);
   });
 });
