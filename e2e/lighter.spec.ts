@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { cardGenre } from '../src/components/film-label.ts';
 import { genreLabel, t } from '../src/i18n/index.ts';
 import type { FilmView } from '../src/server/films.ts';
 
@@ -43,7 +44,7 @@ test('five compact cards show one genre each and disclose ratings on demand', as
   for (let i = 0; i < 5; i++) {
     const card = cards(page).nth(i);
     const film = data.items[i]!.film;
-    const genre = film.primaryGenre ?? film.genres[0];
+    const genre = cardGenre(film) ?? film.genres[0];
     expect(genre).toBeDefined();
     await expect(card.locator('.card-meta')).toHaveText([
       film.year, film.runtimeMin == null ? t.card.unknownRuntime : t.card.minutes(film.runtimeMin), genreLabel(genre!),

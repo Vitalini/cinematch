@@ -5,6 +5,7 @@ import { useRef, useState, type ReactNode } from 'react';
 import { genreLabel, t } from '../i18n/index.ts';
 import type { FilmView } from '../server/films.ts';
 import { FilmCover } from './FilmCover.tsx';
+import { cardGenre } from './film-label.ts';
 
 /**
  * A compact film card: a small cover, the title, year, runtime and one genre, the reason line and
@@ -38,7 +39,7 @@ export function FilmCard({
   const titleId = `film-${film.id}`;
   const detailsId = `card-details-${film.id}`;
   const tmdb = film.tmdb;
-  const genre = film.primaryGenre ?? film.genres[0];
+  const genre = cardGenre(film) ?? film.genres[0];
   const meta = [film.year, film.runtimeMin != null ? t.card.minutes(film.runtimeMin) : t.card.unknownRuntime, genre ? genreLabel(genre) : null].filter((x) => x != null).join(' · ');
   return (
     <article className="card card-film" aria-labelledby={titleId} aria-busy={replacing || undefined} data-testid="film-card">
