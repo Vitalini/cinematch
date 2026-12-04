@@ -8,6 +8,10 @@ import { canAskMore, excludeFor, newChain, requestKey, withPage, withRejected, t
 
 export type RecommendRequestBody = Partial<RecommendBody>;
 
+/** Picks give up after 30 s; a request that first loads the language model gets 90 s. */
+const PICKS_LIMIT_MS = 30_000;
+const MODEL_LIMIT_MS = 90_000;
+
 export type PicksView =
   | { status: 'idle' }
   | { status: 'loading'; slowModel: boolean }
@@ -47,7 +51,7 @@ export function usePicks() {
     setView((v) => (opts.refresh && v.status === 'done' ? { ...v, refreshing: true } : { status: 'loading', slowModel: opts.slowModel === true }));
     const exclude = excludeFor(chain, index);
     try {
-      const data = await api<RecommendResponse>('/api/v1/recommend', { method: 'POST', body: exclude.length ? { ...body, exclude } : body, signal: ctrl.signal });
+      const data = await api<RecommendResponse>('/api/v1/recommend', { method: 'POST', body: exclude.length ? { ...body, exclude } : body, signal: ctrl.signal, timeoutMs: opts.slowModel ? MODEL_LIMIT_MS : PICKS_LIMIT_MS });
       // An abort while the body was read can still resolve: a newer request owns the view.
       if (ctrl.signal.aborted) return false;
       const shown = withPage(chain, index, data.items.map((i) => i.film.id));

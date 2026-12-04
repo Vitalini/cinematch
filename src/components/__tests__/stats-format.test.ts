@@ -119,7 +119,7 @@ describe('Stats formatting and screen', () => {
     expect(html.match(/stat-tile skeleton/g)).toHaveLength(2);
   });
   it('announces an error with a retry button', () => {
-    const html = render({ status: 'error' });
+    const html = render({ status: 'error', message: t.stats.error });
     expect(html).toContain('role="alert"'); expect(html).toContain('Your stats did not load.');
     expect(html).toContain('<button'); expect(html).toContain('Try again');
   });

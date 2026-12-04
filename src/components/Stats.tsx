@@ -7,12 +7,13 @@ import { formatDuration, genreLabel, t } from '../i18n/index.ts';
 import type { GenreFavourite, Levels, PersonFavourite, Stats as StatsData } from '../server/stats.ts';
 import { api, isAbort } from './api-client.ts';
 import { Badges, type Badge } from './Badges.tsx';
+import { LOAD_LIMIT_MS, LOAD_SLOW_MS, LoadError, loadErrorText, SlowNote, useSlow } from './LoadState.tsx';
 import { LEVEL_ICONS } from './RatingChoice.tsx';
 import { AboutSummary } from './AboutSummary.tsx';
 import type { AboutYou } from '../server/about-answers.ts';
 import { RATING_LEVELS } from '../server/rating.ts';
 
-export type StatsLoad = { status: 'loading' } | { status: 'error' } | { status: 'ready'; stats: StatsData; badges: Badge[]; about: AboutYou | null };
+export type StatsLoad = { status: 'loading' } | { status: 'error'; message: string } | { status: 'ready'; stats: StatsData; badges: Badge[]; about: AboutYou | null };
 
 /** Bars as plain CSS: each bar's length is its share of the largest value, and the value is written beside it. */
 const share = (n: number, max: number) => ({ '--share': max > 0 ? n / max : 0 }) as CSSProperties;
@@ -24,9 +25,10 @@ export function Stats() {
 
   useEffect(() => {
     const ctrl = new AbortController();
-    Promise.all([api<StatsData>('/api/v1/stats', { signal: ctrl.signal }), api<Badge[]>('/api/v1/badges', { signal: ctrl.signal }), api<{ about: AboutYou | null }>('/api/v1/profile', { signal: ctrl.signal })])
+    const init = { signal: ctrl.signal, timeoutMs: LOAD_LIMIT_MS };
+    Promise.all([api<StatsData>('/api/v1/stats', init), api<Badge[]>('/api/v1/badges', init), api<{ about: AboutYou | null }>('/api/v1/profile', init)])
       .then(([stats, badges, profile]) => { if (!ctrl.signal.aborted) setLoad({ status: 'ready', stats, badges, about: profile.about }); })
-      .catch((err) => !ctrl.signal.aborted && !isAbort(err) && setLoad({ status: 'error' }));
+      .catch((err) => !ctrl.signal.aborted && !isAbort(err) && setLoad({ status: 'error', message: loadErrorText(err, t.stats.error) }));
     return () => ctrl.abort();
   }, [attempt]);
 
@@ -35,10 +37,12 @@ export function Stats() {
 
 /** Render states separately so the payload and accessible markup can be tested without a browser. */
 export function StatsView({ load, onRetry }: { load: StatsLoad; onRetry(): void }) {
+  const slow = useSlow(load.status === 'loading' ? load : null, LOAD_SLOW_MS);
   if (load.status === 'loading')
     return (
       <div role="status" data-testid="stats-loading">
         <p className="note">{t.stats.loading}</p>
+        {slow && <SlowNote />}
         <div className="stat-tiles" aria-hidden="true">
           {[0, 1].map((i) => (
             <div key={i} className="stat-tile skeleton">
@@ -51,16 +55,7 @@ export function StatsView({ load, onRetry }: { load: StatsLoad; onRetry(): void 
     );
   if (load.status === 'error')
     return (
-      <div className="state state-error" role="alert" data-testid="stats-error">
-        <p>{t.stats.error}</p>
-        <button
-          type="button"
-          className="button button-ghost"
-          onClick={onRetry}
-        >
-          {t.tonight.retry}
-        </button>
-      </div>
+      <LoadError testId="stats-error" message={load.message} onRetry={onRetry} />
     );
 
   const s = load.stats;

@@ -200,6 +200,8 @@ export const en = {
     series: (title: string) => `“${title}” is a series. Picks cover films only.`,
     seriesSearch: (title: string) => `Find ${title} in search`,
     didYouMean: (title: string, year: number | null) => `Did you mean ${withYear(title, year)}?`,
+    /** After 8 s on picks and 5 s on the lists and Stats. */
+    slow: 'Still working. This can take a few more seconds.',
     errorTitle: 'Something went wrong',
     retry: 'Try again',
     fewer: (n: number) => `Only ${n} ${n === 1 ? 'film fits' : 'films fit'} every limit you set.`,
@@ -539,6 +541,7 @@ export const en = {
     invalid: 'That request was not understood.',
     model: 'Free text needs the local language model, and it is not available. Mood buttons still work.',
     network: 'No connection to the server.',
+    timeout: 'This is taking too long. Check the connection and try again.',
   },
   admin: {
     eyebrow: 'Admin',

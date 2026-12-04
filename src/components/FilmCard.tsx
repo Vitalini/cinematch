@@ -1,7 +1,7 @@
 'use client';
 
 import { ArrowUpRight, ChevronDown } from 'lucide-react';
-import { useState, type ReactNode } from 'react';
+import { useRef, useState, type ReactNode } from 'react';
 import { genreLabel, t } from '../i18n/index.ts';
 import type { FilmView } from '../server/films.ts';
 import { FilmCover } from './FilmCover.tsx';
@@ -14,6 +14,12 @@ import { FilmCover } from './FilmCover.tsx';
  */
 export function FilmCard({ film, why, reasons, actions, details }: { film: FilmView; why?: string; reasons: readonly string[]; actions: ReactNode; details?: ReactNode }) {
   const [open, setOpen] = useState(false);
+  const detailsRef = useRef<HTMLDivElement>(null);
+  const toggle = () => {
+    setOpen(!open);
+    // Opened details scroll only as far as needed to clear the tab bar.
+    if (!open) requestAnimationFrame(() => detailsRef.current?.scrollIntoView({ block: 'nearest' }));
+  };
   const titleId = `film-${film.id}`;
   const detailsId = `card-details-${film.id}`;
   const tmdb = film.tmdb;
@@ -40,13 +46,13 @@ export function FilmCard({ film, why, reasons, actions, details }: { film: FilmV
       </div>
       <div className="card-actions" role="group" aria-label={t.actions.group(film.title)}>
         {actions}
-        <button type="button" className="action action-quiet action-more" aria-expanded={open} aria-controls={detailsId} onClick={() => setOpen((o) => !o)} data-testid="card-more">
+        <button type="button" className="action action-quiet action-more" aria-expanded={open} aria-controls={detailsId} onClick={toggle} data-testid="card-more">
           <span>{open ? t.card.less : t.card.more}</span>
           <span className="visually-hidden">{t.card.aboutTitle(film.title)}</span>
           <ChevronDown className="icon" aria-hidden="true" />
         </button>
       </div>
-      <div className="card-details" id={detailsId} role="region" aria-label={t.card.moreAbout(film.title)} hidden={!open} data-testid="card-details">
+      <div className="card-details" id={detailsId} ref={detailsRef} role="region" aria-label={t.card.moreAbout(film.title)} hidden={!open} data-testid="card-details">
         {reasons.length > 0 && (
           <div>
             <p className="card-details-label">{t.card.why}</p>

@@ -8,6 +8,7 @@ import type { FilmView } from '../server/films.ts';
 import type { Understood } from '../server/recommend-service.ts';
 import { LIST_OF, removeFromList, sendReaction, type CardReaction } from './feedback-client.ts';
 import { FilmCard, FilmCardSkeleton } from './FilmCard.tsx';
+import { SlowNote, useSlow } from './LoadState.tsx';
 import { PICKS_K } from './pick-chain.ts';
 import { RatingChoice } from './RatingChoice.tsx';
 import { Toast, toastOf, type ToastMessage } from './Toast.tsx';
@@ -207,6 +208,9 @@ export interface CardControls {
   details: ReactNode;
 }
 
+/** Picks still loading after 8 s say so. */
+const PICKS_SLOW_MS = 8_000;
+
 /**
  * The states of a pick list, with each card's controls from `controls`. Hidden cards render nothing.
  * A later page says which picks it holds; `top` is its list, or the end note when nothing is left.
@@ -230,6 +234,7 @@ function Picks({
   onDidYouMean?(d: DidYouMean): void;
   children(film: FilmView): CardControls | null;
 }) {
+  const slow = useSlow(view.status === 'loading' ? view : null, PICKS_SLOW_MS);
   switch (view.status) {
     case 'idle':
       return (
@@ -242,6 +247,7 @@ function Picks({
       return (
         <div className="results" data-testid="loading">
           <p className="note">{view.slowModel ? t.tonight.loadingModel : t.tonight.loading}</p>
+          {slow && <SlowNote />}
           <ul className="card-list" aria-hidden="true">
             {Array.from({ length: PICKS_K }, (_, i) => (
               <li key={i}>
@@ -253,7 +259,7 @@ function Picks({
       );
     case 'error':
       return (
-        <div className="state state-error" role="alert">
+        <div className="state state-error" role="alert" data-testid="picks-error">
           <CircleAlert className="state-icon" aria-hidden="true" />
           <h3 className="state-title">{t.tonight.errorTitle}</h3>
           <p>{view.message}</p>
