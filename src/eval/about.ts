@@ -33,6 +33,8 @@
  *   named equals its top 5 with no company named (the preset); the empty profile's top 5 is the
  *   same for "couple", "solo" and no company; and with "kids" named no pick of any profile has the
  *   kids lean or its line.
+ * A17 (blocking) stated eras: the "2010 on" profile gets at least 3 of 5 picks from 2010 on in every
+ *   bare mood whose well-fitting set holds 3 such films.
  * A16 (blocking) five more: for every profile and query, the next page (the same request with the
  *   first five excluded) shares no film with the first, and keeps A1, A5, A9 and A14: no active
  *   never genre, the ceiling on the generic queries, family films only for a child and with "kids".
@@ -47,10 +49,11 @@ import { parseArgs } from 'node:util';
 import { isMain, runCli } from '../cli.ts';
 import { getEmbedder, type Embedder } from '../data/embed/model.ts';
 import { openDb } from '../db/client.ts';
-import { activeNeverGenres, ceilingOf, presetCompany, withinCeiling } from '../engine/about.ts';
+import { activeNeverGenres, ceilingOf, eraOf, presetCompany, withinCeiling } from '../engine/about.ts';
 import { ageFloor } from '../engine/age.ts';
 import { childOk, familyFilm } from '../engine/filters.ts';
-import { recommend } from '../engine/recommend.ts';
+import { MOODS } from '../engine/moods.ts';
+import { candidateQuery, firstWellFitting, recommend } from '../engine/recommend.ts';
 import type { Candidate, Company, RecommendItem, RecommendProfile, RecommendRequest, StatedTaste } from '../engine/types.ts';
 import { DEFAULT_WEIGHTS, type Weights } from '../engine/weights.ts';
 import { fromRoot } from '../paths.ts';
@@ -74,7 +77,7 @@ export const KIDS_ONLY_FLOOR = 0.6;
  */
 export const MOOD_FIT_SHARE = 0.9;
 
-export type ProfileId = 'empty' | 'couple' | 'family' | 'noir' | 'friends' | 'parents' | 'child';
+export type ProfileId = 'empty' | 'couple' | 'family' | 'noir' | 'friends' | 'parents' | 'child' | 'recent';
 export interface AboutProfile {
   id: ProfileId;
   stated: StatedTaste | null;
@@ -93,7 +96,11 @@ export const ABOUT_PROFILES: readonly AboutProfile[] = [
   { id: 'friends', stated: FRIENDS },
   { id: 'parents', stated: { ...COUPLE, watchWith: ['partner', 'kids'] } },
   { id: 'child', stated: FRIENDS, birthYear: 2016 },
+  { id: 'recent', stated: { ...NO_ANSWERS, eras: ['2010s_now'] } },
 ];
+/** A17: the profile whose only answer is an era, and the picks of a bare mood it keeps inside it. */
+const STATED_ERA_PROFILE: ProfileId = 'recent';
+const STATED_ERA_PICKS = 3;
 /** The profiles A1 and A4-A6 read: answers and no year. */
 const ADULT_ANSWERS: readonly ProfileId[] = ['couple', 'family', 'noir', 'friends'];
 /** A3: explicit queries that name one of the profile's never genres. */
@@ -154,6 +161,8 @@ export interface AboutRow {
   companyOnce: { equal: number; total: number; kidsChipNoLean: Count };
   /** The next page of every query: its picks, those also on the first page, and the A1, A5, A9 and A14 checks on it. */
   nextPage: { picks: number; repeated: number; never: Count | null; ceiling: Count | null; child: Count | null; kidsChip: Count };
+  /** The bare moods whose well-fitting set holds 3 films of the stated era, and those whose top 5 holds 3 of them. */
+  statedEra: Count | null;
   a1: boolean | null;
   a2: boolean | null;
   a3: boolean | null;
@@ -170,6 +179,7 @@ export interface AboutRow {
   a14: boolean | null;
   a15: boolean | null;
   a16: boolean | null;
+  a17: boolean | null;
 }
 
 export interface AboutReport {
@@ -182,7 +192,7 @@ export interface AboutReport {
 
 type Prepared = { query: AgeQuery; request: RecommendRequest };
 
-/** Runs every query for every profile and answer variant and computes A1-A16 per profile. */
+/** Runs every query for every profile and answer variant and computes A1-A17 per profile. */
 export async function runAboutEval(
   catalog: EvalCatalog,
   queries: readonly AgeQuery[],
@@ -270,10 +280,26 @@ export async function runAboutEval(
       a15: companyOnce.equal === companyOnce.total && companyOnce.kidsChipNoLean.passed === companyOnce.kidsChipNoLean.checked,
       a16: nextPage.repeated === 0 && [nextPage.never, nextPage.ceiling, nextPage.child, nextPage.kidsChip].every((c) => c == null || c.passed === c.checked),
       nextPage,
+      statedEra: null,
+      a17: null,
     };
     rows.push(row);
     const stated = p.stated;
     if (!stated) continue;
+
+    if (p.id === STATED_ERA_PROFILE) {
+      const inEra = (c: Pick<Candidate, 'year'>) => stated.eras.includes(eraOf(c.year)!);
+      const statedEra = { checked: 0, passed: 0 };
+      for (const m of MOODS) {
+        const input = { request: { moodId: m.id, k: K }, profile: profileOf(p), catalogVersion: catalog.catalogVersion };
+        const set = firstWellFitting(await catalog.source.candidates(await candidateQuery(input, weights, null, catalog.source)), input, weights);
+        if (set.filter((s) => inEra(s.candidate)).length < STATED_ERA_PICKS) continue;
+        statedEra.checked++;
+        if ((await top({ query: { id: m.id, kind: 'generic', moodId: m.id }, request: input.request }, input.profile)).filter(inEra).length >= STATED_ERA_PICKS) statedEra.passed++;
+      }
+      row.statedEra = statedEra;
+      row.a17 = statedEra.checked > 0 && statedEra.passed === statedEra.checked;
+    }
 
     const neverOnly = await all(explicit, profileOf(p, { ...NO_ANSWERS, neverGenres: stated.neverGenres, watchWith: stated.watchWith }));
     const differences = explicit.flatMap((q, i) => {
@@ -385,7 +411,8 @@ const COLUMNS: ReadonlyArray<[string, (r: AboutRow) => string]> = [
   ['kids chip family', (r) => count(r.kidsChip)],
   ['company once: same top / kids chip no lean', (r) => `${count(r.companyOnce)} / ${count(r.companyOnce.kidsChipNoLean)}`],
   ['next page: repeated / never / ceiling / child / kids chip', (r) => `${r.nextPage.repeated}/${r.nextPage.picks} / ${[r.nextPage.never, r.nextPage.ceiling, r.nextPage.child, r.nextPage.kidsChip].map(count).join(' / ')}`],
-  ...(['a1', 'a2', 'a3', 'a4', 'a5', 'a6', 'a7', 'a8', 'a9', 'a10', 'a11', 'a12', 'a13', 'a14', 'a15', 'a16'] as const).map((p): [string, (r: AboutRow) => string] => [p.toUpperCase(), (r) => verdict(r[p])]),
+  ['stated era 3 of 5', (r) => count(r.statedEra)],
+  ...(['a1', 'a2', 'a3', 'a4', 'a5', 'a6', 'a7', 'a8', 'a9', 'a10', 'a11', 'a12', 'a13', 'a14', 'a15', 'a16', 'a17'] as const).map((p): [string, (r: AboutRow) => string] => [p.toUpperCase(), (r) => verdict(r[p])]),
 ];
 
 /** One line per profile: each measurement, then the verdicts. */
@@ -398,14 +425,14 @@ export function formatAboutTable(report: AboutReport): string {
   return [`aboutGenre ${w.aboutGenre}, aboutEra ${w.aboutEra}, aboutCompany ${w.aboutCompany}, aboutKids ${w.aboutKids}, aboutHalfRatings ${w.aboutHalfRatings}`, ...lines, ...diffs].join('\n');
 }
 
-const BLOCKING = ['a1', 'a2', 'a3', 'a4', 'a5', 'a6', 'a9', 'a10', 'a11', 'a12', 'a13', 'a14', 'a15', 'a16'] as const;
+const BLOCKING = ['a1', 'a2', 'a3', 'a4', 'a5', 'a6', 'a9', 'a10', 'a11', 'a12', 'a13', 'a14', 'a15', 'a16', 'a17'] as const;
 
-/** The gate verdict: throws when A1-A6 or A9-A16 fails; A7 and A8 are reported. */
+/** The gate verdict: throws when A1-A6 or A9-A17 fails; A7 and A8 are reported. */
 export function checkAboutProperties(report: AboutReport): string {
   const failed = report.rows.flatMap((r) => BLOCKING.filter((p) => r[p] === false).map((p) => `${p.toUpperCase()} ${r.profile}`));
   if (failed.length) throw new Error(`about properties fail: ${failed.join(', ')}`);
   const reported = (p: 'a7' | 'a8') => `${p.toUpperCase()} ${report.rows.flatMap((r) => (r[p] == null ? [] : [`${r.profile} ${verdict(r[p])}`])).join(', ')}`;
-  return `about A1-A6, A9-A16: OK; A7, A8 (report only): ${reported('a7')}; ${reported('a8')}`;
+  return `about A1-A6, A9-A17: OK; A7, A8 (report only): ${reported('a7')}; ${reported('a8')}`;
 }
 
 async function main(): Promise<void> {

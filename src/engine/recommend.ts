@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import { statedPrior } from './about.ts';
 import { childrenRule } from './age.ts';
 import { buildFilters, compareQids, familyFilm, passesFilters } from './filters.ts';
-import { CLOSE_MOODS, closeMoodFill, fitsMood, keepTastePick, KIDS_FILL_BELOW, moodFitSets, selectDiverse } from './mmr.ts';
+import { CLOSE_MOODS, closeMoodFill, fitsMood, keepStatedEras, keepTastePick, KIDS_FILL_BELOW, moodFitSets, selectDiverse, wellFitting } from './mmr.ts';
 import { closeToLiked, reasonFacts } from './reasons.ts';
 import { catalogScale, type Scales, type SimilarityScale } from './scale.ts';
 import { requestTarget, scoreCandidate, scoringContext, type Scored, type ScoringContext } from './score.ts';
@@ -119,7 +119,15 @@ function pick(eligible: readonly Candidate[], input: RecommendInput, weights: We
   // A request with content keeps its picks on the content; only a bare mood keeps a taste pick,
   // and only one from the same well-fitting set.
   const picked = ctx.focus === 'mood' ? keepTastePick(diverse, pool, liked, weights, (c, l) => closeToLiked(c, l, scales)) : diverse;
-  return { picked, ctx };
+  // Eras stated in "About you" keep at least three picks on an implicit request, from the same set.
+  return { picked: ctx.stated?.eras.length ? keepStatedEras(picked, pool, ctx.stated.eras, caps) : picked, ctx };
+}
+
+/** The first well-fitting set `rank` forms for a bare mood request without a seed or liked films, over `candidates`. */
+export function firstWellFitting(candidates: readonly Candidate[], input: RecommendInput, weights: Weights = DEFAULT_WEIGHTS): Scored[] {
+  const filters = buildFilters(input);
+  const ctx = scoringContext(input, weights);
+  return wellFitting(candidates.filter((c) => passesFilters(c, filters)).map((c) => scoreCandidate(c, ctx)));
 }
 
 /**

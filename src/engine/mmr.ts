@@ -1,5 +1,6 @@
+import { eraOf } from './about.ts';
 import { compareQids, seriesCapKey } from './filters.ts';
-import type { Candidate, MoodId } from './types.ts';
+import type { Candidate, EraId, MoodId } from './types.ts';
 import { round6, type Scored } from './score.ts';
 import { dot } from './vector.ts';
 import type { Weights } from './weights.ts';
@@ -109,6 +110,31 @@ export function keepTastePick(
     .slice(0, weights.mmrPool)
     .find((s) => close(s) && !picked.includes(s) && !breaksCap(s, kept, weights));
   return swap ? [...kept, swap] : [...picked];
+}
+
+/** Picks inside the stated eras an implicit request keeps, when the well-fitting set holds them. */
+export const STATED_ERA_MIN = 3;
+
+/**
+ * The stated-era quota: while fewer than `STATED_ERA_MIN` picks are inside `eras`, the lowest
+ * pick outside them gives way to the best-scored film of `pool` (the well-fitting set) inside
+ * them that keeps the caps. Stops when no such film is left.
+ */
+export function keepStatedEras(picked: readonly Scored[], pool: readonly Scored[], eras: readonly EraId[], weights: Weights): Scored[] {
+  const inEra = (s: Scored) => {
+    const era = eraOf(s.candidate.year);
+    return era != null && eras.includes(era);
+  };
+  const out = [...picked];
+  const ranked = [...pool].sort(byScore).filter(inEra);
+  while (out.filter(inEra).length < Math.min(STATED_ERA_MIN, out.length)) {
+    const at = out.findLastIndex((s) => !inEra(s));
+    const rest = out.filter((_, i) => i !== at);
+    const swap = ranked.find((s) => !out.some((p) => p.candidate.id === s.candidate.id) && !breaksCap(s, rest, weights));
+    if (!swap) break;
+    out[at] = swap;
+  }
+  return out;
 }
 
 /** The continuous mood fit at which a film fits a mood under a kids rule. */
