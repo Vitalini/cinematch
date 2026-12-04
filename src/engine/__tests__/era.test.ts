@@ -70,6 +70,16 @@ describe('the era spread', () => {
     expect(selectDiverse(pool, 5, { ...DEFAULT_WEIGHTS, maxPerEra: Infinity }).map((s) => s.candidate.id)).toEqual(['Q1', 'Q2', 'Q3', 'Q4', 'Q5']);
   });
 
+  it('holds 2 of every 5 picks: a list of 10 keeps its first 5 as a list of 5 and takes up to 4 of one band', () => {
+    const at = (id: string, year: number, score: number) => ({ candidate: { ...fixtureCandidates[0]!, id, year, primaryGenre: id, seriesQid: null, franchiseQid: null, embedding: new Float32Array([1]) }, score }) as Scored;
+    const recent = Array.from({ length: 8 }, (_, i) => at(`Q${i + 1}`, 2011 + i, 0.9 - i / 100));
+    const older = [at('Q20', 1995, 0.5), at('Q21', 1980, 0.4), at('Q22', 1960, 0.3), at('Q23', 1999, 0.2), at('Q24', 1975, 0.1)];
+    const ten = selectDiverse([...recent, ...older], 10, DEFAULT_WEIGHTS).map((s) => s.candidate.id);
+    expect(ten.slice(0, 5)).toEqual(selectDiverse([...recent, ...older], 5, DEFAULT_WEIGHTS).map((s) => s.candidate.id));
+    expect(ten.slice(0, 5)).toEqual(['Q1', 'Q2', 'Q20', 'Q21', 'Q22']);
+    expect(ten.filter((id) => recent.some((r) => r.candidate.id === id))).toHaveLength(4);
+  });
+
   for (const [name, films, source] of [
     ['zero-shot', fixtureCandidates, fixtureSource],
     ['tagged', fixtureTaggedCandidates, fixtureTaggedSource],

@@ -7,7 +7,7 @@ import { ERA_IDS, eraOf, INTENSITIES, requestCompany, WATCH_WITH } from '../abou
 import { minorRule } from '../age.ts';
 import { MOODS } from '../moods.ts';
 import { rank, recommend } from '../recommend.ts';
-import { CLOSE_MOODS, fitsMood, KIDS_FILL_BELOW, MOOD_FIT_POOL, requestCaps, selectDiverse } from '../mmr.ts';
+import { CLOSE_MOODS, ERA_CAP_PICKS, fitsMood, KIDS_FILL_BELOW, MOOD_FIT_POOL, requestCaps, selectDiverse } from '../mmr.ts';
 import { axisMatch, scoreCandidate, scoringContext } from '../score.ts';
 import type { Candidate, CandidateSource, RecommendInput, RecommendResult, SeedModifier, StatedTaste } from '../types.ts';
 import { catalogScale } from '../scale.ts';
@@ -99,9 +99,9 @@ const seedOf = (i: RecommendInput) => (i.request.seed ? (byId.get(i.request.seed
 const refsOf = (i: RecommendInput) => ({ seed: seedOf(i), liked: [...i.profile.likedIds].map((id) => byId.get(id)!) });
 
 function checkCaps(items: readonly Candidate[], caps: Weights): void {
-  const count = (key: (c: Candidate) => string | null) => {
+  const count = (key: (c: Candidate) => string | null, among: readonly Candidate[] = items) => {
     const m = new Map<string, number>();
-    for (const c of items) {
+    for (const c of among) {
       const k = key(c);
       if (k != null) m.set(k, (m.get(k) ?? 0) + 1);
     }
@@ -109,7 +109,8 @@ function checkCaps(items: readonly Candidate[], caps: Weights): void {
   };
   expect(count(seriesCapKey)).toBeLessThanOrEqual(DEFAULT_WEIGHTS.maxPerSeries);
   expect(count((c) => c.primaryGenre)).toBeLessThanOrEqual(caps.maxPerGenre);
-  expect(count((c) => eraOf(c.year))).toBeLessThanOrEqual(caps.maxPerEra);
+  // Every page of five holds at most `maxPerEra` films of one band.
+  for (let n = 1; n <= items.length; n++) expect(count((c) => eraOf(c.year), items.slice(0, n))).toBeLessThanOrEqual(caps.maxPerEra * Math.ceil(n / ERA_CAP_PICKS));
 }
 
 /** A film the picks left out must be blocked by a cap when the list is short. */
@@ -119,7 +120,7 @@ function blockedByCap(c: Candidate, picked: readonly Candidate[], caps: Weights)
   return (
     (series != null && picked.filter((p) => seriesCapKey(p) === series).length >= caps.maxPerSeries) ||
     (c.primaryGenre != null && picked.filter((p) => p.primaryGenre === c.primaryGenre).length >= caps.maxPerGenre) ||
-    (era != null && picked.filter((p) => eraOf(p.year) === era).length >= caps.maxPerEra)
+    (era != null && picked.filter((p) => eraOf(p.year) === era).length >= caps.maxPerEra * Math.ceil((picked.length + 1) / ERA_CAP_PICKS))
   );
 }
 

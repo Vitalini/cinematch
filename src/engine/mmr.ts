@@ -13,9 +13,13 @@ export type Caps = Weights & { seedSeries?: string | null };
 /** A "like X" request with a tagged seed takes at most this many films of the seed's series or franchise. */
 export const SEED_SERIES_MAX = 1;
 
+/** The era cap holds per this many picks: 2 of 5, so a list of 10 takes up to 4 films of one band and its first 5 at most 2. */
+export const ERA_CAP_PICKS = 5;
+
 /**
- * True when taking `s` would put a third film of one series, one primary genre or one release band
- * into `picked`, or a second film of the seed's series.
+ * True when taking `s` would put a third film of one series or one primary genre into `picked`, a
+ * second film of the seed's series, or more than `maxPerEra` films of one release band per
+ * `ERA_CAP_PICKS` picks.
  */
 export function breaksCap(s: Scored, picked: readonly Scored[], weights: Caps): boolean {
   const series = seriesCapKey(s.candidate);
@@ -30,7 +34,8 @@ export function breaksCap(s: Scored, picked: readonly Scored[], weights: Caps): 
     if (era != null && eraOf(p.candidate.year) === era) sameEra++;
   }
   const seriesMax = series != null && series === weights.seedSeries ? SEED_SERIES_MAX : weights.maxPerSeries;
-  return sameSeries >= seriesMax || sameGenre >= weights.maxPerGenre || sameEra >= weights.maxPerEra;
+  const eraMax = weights.maxPerEra * Math.ceil((picked.length + 1) / ERA_CAP_PICKS);
+  return sameSeries >= seriesMax || sameGenre >= weights.maxPerGenre || sameEra >= eraMax;
 }
 
 /** "About you" answers naming at least one and fewer than this many bands turn the era spread off. */
