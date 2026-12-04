@@ -34,8 +34,9 @@ export interface TextNames {
    */
   title(phrase: string): TitleHit | null;
   /**
-   * The film whose original or alternate title is the whole phrase of two or more words, when no
-   * title is. Never one word ("grave", "victory"), a prefix or a close spelling.
+   * The film whose original or alternate title is the whole phrase, when no title is: a phrase of
+   * two or more words, or one word of two or more characters with a letter outside the Latin script
+   * ("千と千尋の神隠し"). Never an everyday Latin word ("grave", "victory"), a prefix or a close spelling.
    */
   altTitle(phrase: string): TitleHit | null;
   /** The film whose title is closest in spelling, at a trigram similarity of at least `CLOSE_TITLE_MIN_SIMILARITY`. */
@@ -102,6 +103,11 @@ export const COMMON_WORDS: ReadonlySet<string> = new Set(
     .split(' '),
 );
 
+/** A letter of any script but Latin. */
+const NON_LATIN_RE = /(?!\p{Script=Latin})\p{L}/u;
+/** A key `altTitle` may read: two or more words, or one word of two or more characters with a non-Latin letter. */
+const altPhrase = (key: string) => key.includes(' ') || ([...key].length >= 2 && NON_LATIN_RE.test(key));
+
 const cache = new WeakMap<SearchIndex, TextNames>();
 
 /** The title and person rules over one search index (built once per index). */
@@ -157,7 +163,7 @@ export function textNames(index: SearchIndex): TextNames {
     },
     altTitle(phrase) {
       const [exact, altExact] = tiers(phrase);
-      const e = exact && normalizeTitle(phrase).includes(' ') && !best(exact) && best(altExact!);
+      const e = exact && altPhrase(normalizeTitle(phrase)) && !best(exact) && best(altExact!);
       return e ? titleHit(e) : null;
     },
     closeTitle(phrase) {

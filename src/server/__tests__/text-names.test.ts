@@ -104,13 +104,21 @@ describe('the title rule', () => {
     for (const phrase of ['Le Salaire', 'le salaire de la peor', 'The Wages of Fear', 'The Professional', 'Les Amants du', '']) expect(alt.altTitle(phrase), phrase).toBeNull();
   });
 
-  it('names no film by a one-word alternate title, though the title rule still takes it', () => {
+  it('names no film by a one-word Latin or one-letter alternate title, though the title rule still takes it', () => {
     const raw = film('Raw', 27, { altKeys: ['grave'] });
     const victory = film('Escape to Victory', 39, { altKeys: ['victory'] });
-    const spirited = film('Spirited Away', 100, { altKeys: ['千と千尋の神隠し'] });
-    const alt = textNames(buildIndex([raw, victory, spirited], []));
-    for (const phrase of ['grave', 'Victory', '千と千尋の神隠し']) expect(alt.altTitle(phrase), phrase).toBeNull();
+    const love = film('Love Letter', 20, { altKeys: ['愛'] });
+    const alt = textNames(buildIndex([raw, victory, love], []));
+    for (const phrase of ['grave', 'Victory', '愛']) expect(alt.altTitle(phrase), phrase).toBeNull();
     expect(alt.title('grave')?.id).toBe(raw.id);
+  });
+
+  it('names the film of a one-word alternate title in another script', () => {
+    const spirited = film('Spirited Away', 100, { altKeys: ['千と千尋の神隠し'] });
+    const stalker = film('Stalker', 60, { altKeys: ['сталкер'] });
+    const alt = textNames(buildIndex([spirited, stalker], []));
+    expect(alt.altTitle('千と千尋の神隠し')?.id).toBe(spirited.id);
+    expect(alt.altTitle('Сталкер')?.id).toBe(stalker.id);
   });
 
   it('names the better-known film when two share a whole alternate title', () => {

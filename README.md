@@ -609,8 +609,8 @@ fixture catalog unchanged. Rebuild them offline with
 - **Mood and similarity are estimates.** Shared moods and audience ages do not guarantee the same feel.
 - **Romanised titles still have gaps.** Alternate-title matching does not resolve every spelling.
 - **A phrase that is exactly a film's alternate title reads as that film.** Typed alone, "Merry
-  Christmas" (an alternate title of Joyeux Noël) puts Joyeux Noël first. One word, or a text with a
-  mood, genre, era, person, company, length or negation, keeps its normal reading.
+  Christmas" (an alternate title of Joyeux Noël) puts Joyeux Noël first. One Latin-script word, or a
+  text with a mood, genre, era, person, company, length or negation, keeps its normal reading.
 - **Genre trees can differ.** The animated films use the Wikidata genre tree of their add;
   the other films keep the tree of their build.
 - **Series are not in the picks.** They appear in search, History and Stats only.
