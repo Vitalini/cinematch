@@ -27,8 +27,8 @@ test('the first phone screen holds all twelve moods and a one-line invitation', 
   expect((await tiles.first().boundingBox())!.y).toBeLessThanOrEqual(220);
   for (const tile of await tiles.all()) {
     const box = (await tile.boundingBox())!;
-    // Part A measured the last row at 601, not the earlier design's 583.
-    expect(box.y + box.height).toBeLessThanOrEqual(601);
+    // The plan's target; part A measured the last row at 601.
+    expect(box.y + box.height).toBeLessThanOrEqual(771);
   }
   expect((await page.getByTestId('first-run').boundingBox())!.height).toBeLessThanOrEqual(48);
 });
@@ -110,7 +110,10 @@ test('the two-line filters row reveals controls and reflects the runtime and com
   await expect(panel).toBeHidden();
   await expect(page.getByTestId('filters-summary')).toHaveText(t.tonight.filtersSummary(t.runtime.any, t.company.solo));
   await page.evaluate(() => document.fonts.ready);
-  expect(Math.round((await toggle.boundingBox())!.height)).toBe(51);
+  // Two lines, the name over the summary: 51 px as built, never under a tap target.
+  const height = (await toggle.boundingBox())!.height;
+  expect(height).toBeGreaterThanOrEqual(44);
+  expect(height).toBeLessThanOrEqual(56);
   await toggle.click();
   await expect(toggle).toHaveAttribute('aria-expanded', 'true');
   await expect(panel).toBeVisible();

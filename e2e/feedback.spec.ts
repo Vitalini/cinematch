@@ -125,7 +125,9 @@ test('similar to a film: title suggestions, five cards with reasons, and a modif
   // Only a pick among the seed's closest films names it; every card still says why it is there.
   await cards(page).first().getByTestId('card-more').click();
   await expect(cards(page).first().locator('.card-reasons')).toContainText(t.reasons.similarToSeed('Arrival'));
-  for (const why of await page.getByTestId('film-why').allTextContents()) expect(why.trim()).not.toBe('');
+  const whys = await page.getByTestId('film-why').allTextContents();
+  expect(whys).toHaveLength(5);
+  for (const why of whys) expect(why.replace(t.card.whyIntro, '').trim()).not.toBe('');
 
   await page.getByRole('button', { name: /^Shorter/ }).click();
   await expect(page.getByRole('list', { name: 'Understood' })).toContainText('shorter');

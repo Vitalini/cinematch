@@ -83,7 +83,8 @@ test('the form has its own page head; the Taste head comes back with the grid an
   await expect(eyebrow).toHaveClass(/visually-hidden-narrow/);
   expect((await eyebrow.boundingBox())!.height).toBe(1);
   const lead = step.getByText(t.aboutYou.lead, { exact: true });
-  expect(await lead.evaluate((el) => el.getBoundingClientRect().height / parseFloat(getComputedStyle(el).lineHeight))).toBe(1);
+  // One line: the box is one line height tall, give or take sub-pixel rounding.
+  expect(Math.round(await lead.evaluate((el) => el.getBoundingClientRect().height / parseFloat(getComputedStyle(el).lineHeight)))).toBe(1);
   await expect(step.getByText(t.aboutYou.lead, { exact: true })).toBeVisible();
   await expect(page.getByText(t.onboarding.title, { exact: true })).toHaveCount(0);
   await expect(page.getByText(t.onboarding.lead, { exact: true })).toHaveCount(0);

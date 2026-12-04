@@ -60,6 +60,12 @@ test('every control is at least 44 px in its smaller side on a 390 px phone', as
   const cards = page.getByTestId('film-card');
   await expect(cards).toHaveCount(5);
   await expectTapTargets(page, 'picks');
+  // The typed request, Find films and the Runtime and Watching radios sit behind the filters row.
+  await page.getByTestId('filters-toggle').click();
+  await expect(page.getByTestId('filters-panel')).toBeVisible();
+  await expectTapTargets(page, 'filters open');
+  await page.getByTestId('filters-toggle').click();
+  await expect(page.getByTestId('filters-panel')).toBeHidden();
 
   await cards.nth(0).getByRole('button', { name: 'Add to list' }).click();
   await expect(page.getByTestId('toast')).toBeVisible();
