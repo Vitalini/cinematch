@@ -43,7 +43,7 @@ h1,
 h2,
 h3 {
   font-family: var(--font-display);
-  font-weight: 500;
+  font-weight: var(--weight-medium);
   line-height: 1.1;
   letter-spacing: -0.015em;
   text-wrap: balance;
@@ -170,7 +170,7 @@ main:focus,
   border-radius: var(--radius-m);
   background: var(--accent);
   color: var(--accent-ink);
-  font-weight: 600;
+  font-weight: var(--weight-medium);
   transform: translateY(-160%);
 }
 
