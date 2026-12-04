@@ -1,23 +1,63 @@
+import { eraOf, implicitRequest } from './about.ts';
 import { compareQids, seriesCapKey } from './filters.ts';
-import type { Candidate } from './types.ts';
-import { round6, type Scored } from './score.ts';
+import type { Candidate, EraId, MoodId, RecommendInput } from './types.ts';
+import { round6, seedRules, topMoods, type Scored } from './score.ts';
 import { dot } from './vector.ts';
 import type { Weights } from './weights.ts';
 
 /** Higher score first; ties by QID, ascending. */
 export const byScore = (a: Scored, b: Scored) => b.score - a.score || compareQids(a.candidate.id, b.candidate.id);
 
-/** True when taking `s` would put a third film of one series or one primary genre into `picked`. */
-export function breaksCap(s: Scored, picked: readonly Scored[], weights: Weights): boolean {
+/** The caps of a request: the weights' caps and, under the seed rules, the seed's series or franchise. */
+export type Caps = Weights & { seedSeries?: string | null };
+/** A "like X" request with a tagged seed takes at most this many films of the seed's series or franchise. */
+export const SEED_SERIES_MAX = 1;
+
+/** The era cap holds per this many picks: 2 of 5, so a list of 10 takes up to 4 films of one band and its first 5 at most 2. */
+export const ERA_CAP_PICKS = 5;
+
+/**
+ * True when taking `s` would put a third film of one series or one primary genre into `picked`, a
+ * second film of the seed's series, or more than `maxPerEra` films of one release band per
+ * `ERA_CAP_PICKS` picks.
+ */
+export function breaksCap(s: Scored, picked: readonly Scored[], weights: Caps): boolean {
   const series = seriesCapKey(s.candidate);
   const genre = s.candidate.primaryGenre;
+  const era = eraOf(s.candidate.year);
   let sameSeries = 0;
   let sameGenre = 0;
+  let sameEra = 0;
   for (const p of picked) {
     if (series != null && seriesCapKey(p.candidate) === series) sameSeries++;
     if (genre != null && p.candidate.primaryGenre === genre) sameGenre++;
+    if (era != null && eraOf(p.candidate.year) === era) sameEra++;
   }
-  return sameSeries >= weights.maxPerSeries || sameGenre >= weights.maxPerGenre;
+  const seriesMax = series != null && series === weights.seedSeries ? SEED_SERIES_MAX : weights.maxPerSeries;
+  const eraMax = weights.maxPerEra * Math.ceil((picked.length + 1) / ERA_CAP_PICKS);
+  return sameSeries >= seriesMax || sameGenre >= weights.maxPerGenre || sameEra >= eraMax;
+}
+
+/** "About you" answers naming at least one and fewer than this many bands turn the era spread off. */
+export const ERA_SPREAD_MIN_BANDS = 3;
+
+/**
+ * The caps of one request. A person's films keep the series cap but not the genre or era cap: a
+ * director's films often share one genre and one period. The era spread is also off when the
+ * request bounds the years (a decade, or newer than the seed) and, on an implicit request, when
+ * the "About you" answers name 1 or 2 bands, which the stated-era quota fills on purpose. Under the
+ * seed rules (`seedRules`) the seed's own series or franchise admits one film.
+ */
+export function requestCaps(input: RecommendInput, weights: Weights, seed?: Candidate | null): Caps {
+  const { request, profile } = input;
+  const bands = implicitRequest(request) ? (profile.stated?.eras.length ?? 0) : 0;
+  const spread = !request.onlyIds && !request.years && !request.seed?.modifiers.includes('newer') && (bands === 0 || bands >= ERA_SPREAD_MIN_BANDS);
+  return {
+    ...weights,
+    ...(request.onlyIds && { maxPerGenre: Infinity }),
+    ...(!spread && { maxPerEra: Infinity }),
+    ...(seedRules(input, seed) && { seedSeries: seriesCapKey(seed) }),
+  };
 }
 
 /**
@@ -25,7 +65,7 @@ export function breaksCap(s: Scored, picked: readonly Scored[], weights: Weights
  * picks `argmax lambda * score - (1 - lambda) * max cos(e_i, e_picked)`, skipping any film that
  * breaks a cap. Returns fewer than `k` films rather than break a cap.
  */
-export function selectDiverse(scored: readonly Scored[], k: number, weights: Weights): Scored[] {
+export function selectDiverse(scored: readonly Scored[], k: number, weights: Caps): Scored[] {
   const pool = [...scored].sort(byScore).slice(0, weights.mmrPool);
   const maxSim = new Array<number>(pool.length).fill(0);
   const taken = new Array<boolean>(pool.length).fill(false);
@@ -49,6 +89,62 @@ export function selectDiverse(scored: readonly Scored[], k: number, weights: Wei
     for (let i = 0; i < pool.length; i++) {
       if (!taken[i]) maxSim[i] = Math.max(maxSim[i]!, dot(pool[i]!.candidate.embedding, chosen.candidate.embedding));
     }
+  }
+  return picked;
+}
+
+/** The caps without the era spread: what a list the era cap would leave short fills under. */
+export const withoutEraCap = (caps: Caps): Caps => ({ ...caps, maxPerEra: Infinity });
+
+/**
+ * The films that fill a list the era cap would leave short: the films of `ranked`, in its order,
+ * that are not in `taken` and keep every other cap, until there are `k` picks. None when `taken`
+ * is full, so a list full under the caps stays as it is.
+ */
+export function pastEraCap(taken: readonly Scored[], ranked: readonly Scored[], k: number, caps: Caps): Scored[] {
+  const loose = withoutEraCap(caps);
+  const all = [...taken];
+  const ids = new Set(taken.map((s) => s.candidate.id));
+  const fill: Scored[] = [];
+  for (const s of ranked) {
+    if (all.length >= k) break;
+    if (ids.has(s.candidate.id) || breaksCap(s, all, loose)) continue;
+    ids.add(s.candidate.id);
+    all.push(s);
+    fill.push(s);
+  }
+  return fill;
+}
+
+/**
+ * The picks of `select` over `pools`, the narrowest first, until one gives `k`. Under the caps a
+ * wider pool can give fewer picks than a narrower one, so the fullest list is kept, with its pool;
+ * on a tie, the wider one. `widest` is the last pool tried.
+ */
+export function fullestOver(pools: Iterable<readonly Scored[]>, k: number, select: (pool: readonly Scored[]) => Scored[]): { picked: Scored[]; pool: readonly Scored[]; widest: readonly Scored[] } {
+  let best: { picked: Scored[]; pool: readonly Scored[] } = { picked: [], pool: [] };
+  let widest: readonly Scored[] = [];
+  for (const pool of pools) {
+    widest = pool;
+    const picked = select(pool);
+    if (picked.length >= best.picked.length) best = { picked, pool };
+    if (picked.length >= k) break;
+  }
+  return { ...best, widest };
+}
+
+/**
+ * The picks of a "like X" request under the seed rules: the films whose best moods share one with
+ * the seed's (`topMoods`) first, by `selectDiverse`; when fewer than `k` share one, the rest fill
+ * by score under the caps.
+ */
+export function sharedMoodFirst(pool: readonly Scored[], seed: Candidate, k: number, caps: Caps): Scored[] {
+  const seedMoods = topMoods(seed);
+  const shares = (s: Scored) => topMoods(s.candidate).some((m) => seedMoods.includes(m));
+  const picked = selectDiverse(pool.filter(shares), k, caps);
+  for (const s of [...pool].sort(byScore)) {
+    if (picked.length >= k) break;
+    if (!shares(s) && !breaksCap(s, picked, caps)) picked.push(s);
   }
   return picked;
 }
@@ -109,4 +205,74 @@ export function keepTastePick(
     .slice(0, weights.mmrPool)
     .find((s) => close(s) && !picked.includes(s) && !breaksCap(s, kept, weights));
   return swap ? [...kept, swap] : [...picked];
+}
+
+/** Picks inside the stated eras an implicit request keeps, when the well-fitting set holds them. */
+export const STATED_ERA_MIN = 3;
+
+/**
+ * The stated-era quota: while fewer than `STATED_ERA_MIN` picks are inside `eras`, the lowest
+ * pick outside them gives way to the best-scored film of `pool` (the well-fitting set) inside
+ * them that keeps the caps. Stops when no such film is left.
+ */
+export function keepStatedEras(picked: readonly Scored[], pool: readonly Scored[], eras: readonly EraId[], weights: Weights): Scored[] {
+  const inEra = (s: Scored) => {
+    const era = eraOf(s.candidate.year);
+    return era != null && eras.includes(era);
+  };
+  const out = [...picked];
+  const ranked = [...pool].sort(byScore).filter(inEra);
+  while (out.filter(inEra).length < Math.min(STATED_ERA_MIN, out.length)) {
+    const at = out.findLastIndex((s) => !inEra(s));
+    const rest = out.filter((_, i) => i !== at);
+    const swap = ranked.find((s) => !out.some((p) => p.candidate.id === s.candidate.id) && !breaksCap(s, rest, weights));
+    if (!swap) break;
+    out[at] = swap;
+  }
+  return out;
+}
+
+/** The continuous mood fit at which a film fits a mood under a kids rule. */
+export const KIDS_FIT_MIN = 0.5;
+/** Under a kids rule a mood request with fewer fitting films than this is filled from close moods. */
+export const KIDS_FILL_BELOW = 5;
+/** The moods closest to each mood, nearest first (by target distance, ties in mood order): the kids fill takes them in this order. */
+export const CLOSE_MOODS: Readonly<Record<MoodId, readonly MoodId[]>> = {
+  cozy: ['funny', 'feel_good', 'romantic'],
+  funny: ['cozy', 'feel_good', 'epic'],
+  feel_good: ['cozy', 'funny', 'romantic'],
+  romantic: ['feel_good', 'epic', 'calm_beautiful'],
+  adrenaline: ['tense', 'epic', 'romantic'],
+  tense: ['dark_gritty', 'scary', 'moving'],
+  scary: ['dark_gritty', 'tense', 'moving'],
+  mind_bending: ['tense', 'epic', 'romantic'],
+  moving: ['tense', 'romantic', 'scary'],
+  dark_gritty: ['tense', 'scary', 'moving'],
+  epic: ['romantic', 'feel_good', 'adrenaline'],
+  calm_beautiful: ['romantic', 'feel_good', 'epic'],
+};
+
+/** True when a film fits a mood under a kids rule. */
+export const fitsMood = (c: Candidate, moodId: MoodId) => (c.mood?.fits[moodId] ?? 0) >= KIDS_FIT_MIN;
+
+/**
+ * The kids fill after `picked`: for each close mood of `moodId` in turn, the best-scored films of
+ * `scored` that fit it and keep the caps, until there are `k` picks. Each fill pick comes with the
+ * close mood it fits.
+ */
+export function closeMoodFill(picked: readonly Scored[], scored: readonly Scored[], moodId: MoodId, k: number, weights: Weights): Array<{ scored: Scored; moodId: MoodId }> {
+  const taken = [...picked];
+  const ids = new Set(picked.map((s) => s.candidate.id));
+  const fill: Array<{ scored: Scored; moodId: MoodId }> = [];
+  const ranked = [...scored].sort(byScore);
+  for (const close of CLOSE_MOODS[moodId]) {
+    for (const s of ranked) {
+      if (taken.length >= k) return fill;
+      if (ids.has(s.candidate.id) || !fitsMood(s.candidate, close) || breaksCap(s, taken, weights)) continue;
+      taken.push(s);
+      ids.add(s.candidate.id);
+      fill.push({ scored: s, moodId: close });
+    }
+  }
+  return fill;
 }

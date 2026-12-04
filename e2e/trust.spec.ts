@@ -1,7 +1,7 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { EMPTY_ABOUT, type AboutYou } from '../src/server/about-answers.ts';
 
-const familyTitles = ['Paddington 2', 'My Neighbor Totoro', "Kiki's Delivery Service", 'Coco', 'The Straight Story'];
+const familyTitles = ['Paddington 2', 'My Neighbor Totoro', "Kiki's Delivery Service"];
 const cards = (page: Page) => page.getByTestId('film-card');
 const understood = (page: Page) => page.getByRole('list', { name: 'Understood' });
 const titles = (page: Page) => cards(page).getByRole('heading').allTextContents();

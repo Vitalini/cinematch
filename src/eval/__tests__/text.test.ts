@@ -19,6 +19,37 @@ describe('the text labels', () => {
     expect(() => parseTextLabels('people', '{"text":"Kubrick","expect":null}\n{"text":"Ozu"')).toThrow(/eval\/text\/people\.jsonl:2/);
     expect(() => parseTextLabels('moods', '{"text":"cozy","ok":["sleepy"]}')).toThrow(/moods\.jsonl:1/);
     expect(() => parseTextLabels('titles', '{"phrase":"Alien","expect":{"film":"Alien"},"extra":1}')).toThrow(/titles\.jsonl:1/);
+    expect(() => parseTextLabels('titles', '{"phrase":"Moana","expect":{"film":"Moana","id":"tt1"}}')).toThrow(/titles\.jsonl:1/);
+  });
+
+  it('holds 41 film titles, 8 series and 16 phrases that are no title; thirteen films are named by id and year', () => {
+    const titles = loadTextLabels().titles;
+    expect(titles.filter((l) => 'film' in l.expect)).toHaveLength(41);
+    expect(titles.filter((l) => 'series' in l.expect)).toHaveLength(8);
+    expect(titles.filter((l) => 'none' in l.expect)).toHaveLength(16);
+    expect(titles.find((l) => l.phrase === 'Moana')!.expect).toEqual({ film: 'Moana', id: 'Q18647981', year: 2016 });
+    expect(titles.filter((l) => 'film' in l.expect && l.expect.id != null).map((l) => l.phrase)).toEqual([
+      'Toy Story',
+      'Shrek',
+      'Finding Nemo',
+      'Spirited Away',
+      'Coco',
+      'Moana',
+      'Inside Out',
+      'Le Salaire de la peur',
+      'Les Quatre Cents Coups',
+      'Ladri di biciclette',
+      'Der Himmel über Berlin',
+      'El laberinto del fauno',
+      'Cidade de Deus',
+    ]);
+  });
+
+  it('holds 5 titles typed alone, each named by id and year, and 6 texts that are no title', () => {
+    const alone = loadTextLabels()['whole-titles'];
+    expect(alone.filter((l) => 'film' in l.expect).map((l) => l.text)).toEqual(['Le Salaire de la peur', 'Sen to Chihiro no Kamikakushi', '千と千尋の神隠し', 'Das Leben der Anderen', 'Les Amants']);
+    expect(alone.filter((l) => 'none' in l.expect).map((l) => l.text)).toEqual(['Le Salaire', 'Das Leben', 'system', 'victory', 'grave', 'Piccoli gangsters']);
+    expect(() => parseTextLabels('whole-titles', '{"text":"Les Amants","expect":{"film":"The Lovers"}}')).toThrow(/whole-titles\.jsonl:1/);
   });
 });
 

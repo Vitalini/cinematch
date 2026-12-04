@@ -10,14 +10,14 @@ describe('age floor and the rules for minors', () => {
   });
 
   it('gives the kids rule below 13, the teen rule at the age floor from 13 to 17, and no rule from 18 or with no year', () => {
-    expect(rule(2016)).toEqual({ kids: true, teenAge: null });
-    expect(rule(2013)).toEqual({ kids: true, teenAge: null });
-    expect(rule(2026)).toEqual({ kids: true, teenAge: null });
-    expect(rule(2012)).toEqual({ kids: false, teenAge: 13 });
-    expect(rule(2008)).toEqual({ kids: false, teenAge: 17 });
-    expect(rule(2007)).toEqual({ kids: false, teenAge: null });
-    expect(rule(1990)).toEqual({ kids: false, teenAge: null });
-    expect(minorRule(undefined)).toEqual({ kids: false, teenAge: null });
+    expect(rule(2016)).toEqual({ kids: false, childAge: 9, teenAge: null });
+    expect(rule(2013)).toEqual({ kids: false, childAge: 12, teenAge: null });
+    expect(rule(2026)).toEqual({ kids: false, childAge: 0, teenAge: null });
+    expect(rule(2012)).toEqual({ kids: false, childAge: null, teenAge: 13 });
+    expect(rule(2008)).toEqual({ kids: false, childAge: null, teenAge: 17 });
+    expect(rule(2007)).toEqual({ kids: false, childAge: null, teenAge: null });
+    expect(rule(1990)).toEqual({ kids: false, childAge: null, teenAge: null });
+    expect(minorRule(undefined)).toEqual({ kids: false, childAge: null, teenAge: null });
   });
 
   it('scores the era +1 in the formative years, 0 just outside them, and down to -s for much older films', () => {

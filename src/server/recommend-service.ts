@@ -5,7 +5,7 @@ import { minorRule } from '../engine/age.ts';
 import { MOOD_IDS } from '../engine/moods.ts';
 import { DEFAULT_K, recommend } from '../engine/recommend.ts';
 import { DEFAULT_WEIGHTS, ENGINE_VERSION } from '../engine/weights.ts';
-import type { Axes, Ceiling, Company, MoodId, ReasonFact, RecommendRequest, SeedModifier } from '../engine/types.ts';
+import type { Axes, Ceiling, Company, MoodId, ReasonFact, RecommendRequest, RecommendResult, SeedModifier } from '../engine/types.ts';
 import { genreLabel } from '../i18n/index.ts';
 import { llmExplain } from '../llm/explain.ts';
 import { llmParseText } from '../llm/parse-query.ts';
@@ -73,8 +73,10 @@ export interface Understood {
   lesserKnown?: boolean;
   /** The text named nothing the app knows and found no clear match: the picks are empty. */
   unclear?: true;
-  /** The viewer's age rule filters the picks: the kids rule under 13, the teen rule from 13 to 17. */
-  suitability?: 'family' | 'teen';
+  /** The viewer's age rule filters the picks: the child rule under 13, the teen rule from 13 to 17. */
+  suitability?: 'family' | 'child' | 'teen';
+  /** Under a kids rule fewer than five films fit the mood: how many picks fit it, then picks that fit these close moods. */
+  kidsFill?: { fit: number; moods: MoodId[] };
   /** Genre buckets no pick has: the viewer's never genres this request does not lift, then those its text rules out ("not a western"). */
   without?: string[];
   /** The viewer's intensity ceiling, on a request that names no topic. */
@@ -143,7 +145,7 @@ export async function recommendForProfile(rt: Runtime, profileId: string, body: 
   // A series, a "Did you mean" or unread text gets no picks: default picks would look like an answer.
   const named = !body.seed && (parsed?.series != null || parsed?.didYouMean != null);
   const unclear = !named && (await unclearText(rt, body, parsed));
-  const result =
+  const result: Omit<RecommendResult, 'inputHash'> =
     named || unclear
       ? { items: [], engineVersion: ENGINE_VERSION, weights: DEFAULT_WEIGHTS, catalogVersion: rt.catalogVersion }
       : await recommend({ request, profile, catalogVersion: rt.catalogVersion }, { source: rt.source });
@@ -211,8 +213,9 @@ export async function recommendForProfile(rt: Runtime, profileId: string, body: 
   if (request.lesserKnown) understood.lesserKnown = true;
   if (unclear) understood.unclear = true;
   const rule = minorRule(viewer);
-  if (rule.kids) understood.suitability = 'family';
+  if (rule.childAge != null) understood.suitability = 'child';
   else if (rule.teenAge != null) understood.suitability = 'teen';
+  if (result.kidsFill) understood.kidsFill = result.kidsFill;
   // The never genres this request keeps, then the genres its text leaves out ("Not scary" already says horror).
   const never = stated ? activeNeverGenres(stated, request, (seedId && views.get(seedId)?.genres) || []) : [];
   const leftOut = (request.withoutGenres ?? []).filter((g) => !(g === 'horror' && parsed?.applied?.includes('not_scary')));

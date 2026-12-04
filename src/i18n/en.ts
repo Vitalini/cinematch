@@ -204,6 +204,7 @@ export const en = {
     errorTitle: 'Something went wrong',
     retry: 'Try again',
     fewer: (n: number) => `Only ${n} ${n === 1 ? 'film fits' : 'films fit'} every limit you set.`,
+    kidsFill: (n: number) => `Only ${n} ${n === 1 ? 'film fits' : 'films fit'} this mood with kids. Close ones follow.`,
     more: 'Five more',
     page: (from: number, to: number) => `Picks ${from}–${to} for this request`,
     restart: 'Back to the first five',
@@ -320,7 +321,7 @@ export const en = {
     documentaries: 'Documentaries included',
     lesserKnown: 'Lesser-known films',
     axes: (words: string) => `Feel: ${words}`,
-    suitability: { family: 'Family-safe', teen: 'Teen-safe' },
+    suitability: { family: 'Family-safe', child: 'Child-safe', teen: 'Teen-safe' },
     without: (labels: string) => `Without ${labels}`,
     ceiling: { gentle: 'Gentle only', some_tension: 'Some tension at most' } satisfies Record<Ceiling, string>,
     /** A phrase that was read and left out, with the reason; `other` is the earlier word a conflicting one loses to. */
@@ -355,6 +356,7 @@ export const en = {
     lovedGenre: (what: string) => `You said you love ${what}`,
     likedEra: (phrase: string) => `You said you like ${phrase}`,
     withKids: 'You said you watch with kids',
+    closeMood: (mood: string) => `Close to ‘${mood}’`,
     directedBy: (names: string) => `Directed by ${names}`,
     /** Mood words as a line of their own: "Dark tone and slow pace". */
     feel: (words: string) => `${words.charAt(0).toUpperCase()}${words.slice(1)}`,

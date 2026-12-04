@@ -11,3 +11,6 @@
 *.woff binary
 *.woff2 binary
 *.onnx binary
+
+# The generated tag file: no text diff, collapsed in reviews.
+catalog/film-tags.jsonl -diff linguist-generated=true

@@ -6,6 +6,7 @@
  *   npm run plot:fetch -- --limit 300         # a sample, for the request rate
  *   npm run plot:fetch -- --budget-min 60     # stops after an hour; a rerun resumes from the cache
  */
+import { cacheDir } from '../cache-root.ts';
 import { parseArgs } from 'node:util';
 import { desc, isNotNull } from 'drizzle-orm';
 import { isMain, runCli } from '../../cli.ts';
@@ -15,7 +16,7 @@ import { fmt, progress } from '../setup-state.ts';
 import { createWikipediaClient, type WikipediaClient } from './client.ts';
 
 export const STEP = 'plot';
-export const PLOT_CACHE_DIR = 'data/cache/wikipedia-plot';
+export const PLOT_CACHE_DIR = cacheDir('wikipedia-plot');
 
 export interface PlotResult {
   films: number;

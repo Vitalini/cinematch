@@ -76,7 +76,7 @@ flowchart TD
 | Parse | Rules read the runtime ("under 2 hours"), the company, "like *film*" and words like "documentary". Remaining words match by meaning; a mood needs both a clear lead and a matching cue or genre. | `src/server/parse-text.ts` |
 | Candidate filter | Hard filters as SQL: runtime limit, company and viewer-age suitability, no films you saw, hid or disliked. | `src/server/candidates.ts`, `src/engine/filters.ts` |
 | Semantic vectors | Every film's text (title, description, genres, directors, plot) is a 768-dimension vector from `bge-base-en-v1.5`, computed on your machine at setup. Retrieval uses pgvector inside PGlite. | `src/data/embed/`, `src/server/candidates.ts` |
-| Mood fit | Each film has four mood axes (tone, pace, intensity, complexity) from a zero-shot tagger, and a fit to each of the 12 moods: half genre match, half embedding percentile. | `src/data/axes/`, `src/engine/moods.ts` |
+| Mood fit | Four mood axes (tone, pace, intensity, complexity) and mood fits come from `catalog/film-tags.jsonl`. Films without tags use the zero-shot fallback. | `src/data/axes/`, `src/engine/moods.ts` |
 | Taste vector | Loved films, legacy ratings of 8 or more and the watchlist add up to a taste vector; dislikes pull it away. It was OK excludes a film without tuning taste. Taste reaches half its weight at two ratings. | `src/server/profile.ts`, `src/engine/weights.ts` |
 | Ranking | A weighted score of taste, mood, quality, popularity and content similarity, then maximal marginal relevance for variety, with at most two films per series or primary genre. | `src/engine/score.ts`, `src/engine/mmr.ts` |
 | Reasons | Every pick carries structured reason facts ("close to a film you loved", "fits the mood: slow pace and layered", critic score). Templates turn them into English lines. | `src/engine/reasons.ts`, `src/server/reason-templates.ts` |
@@ -87,7 +87,8 @@ candidates and the engine together for the API.
 
 **The reason line starts with a film fact:** a film you loved that it resembles, or its director.
 At most two cards share a word set, and no word restates the chosen mood. Open More for the full
-reasons, plot, sources and rating controls.
+reasons, plot, sources and rating controls. A card names one genre: Animation for an animated film,
+else the primary genre.
 
 Rating packs put primary-genre films first and allow one film per franchise; Animation uses its
 bucket, with family films only for a Kids-only profile.
@@ -97,7 +98,7 @@ median with 30 ratings fell from 2,932 ms to 165 ms; the taste vector still upda
 
 **The age layer is optional.** With no year of birth, rankings and scores are unchanged.
 For minors, suitability rules apply to every request, the default Taste grid and theme packs.
-Below 13 the family signal below applies; from 13 to 17, known age ratings take priority over a
+Below 13 the child rule below applies; from 13 to 17, known age ratings take priority over a
 low-intensity, non-horror proxy for unrated films. Age uses the current UTC year minus the birth
 year minus one, so it does not assume a birthday has passed. Generic mood requests get a mild
 boost for films from ages 8–30 and a penalty for much older films. Children also get a small
@@ -127,10 +128,31 @@ only its own genres. A film with any other active never genre still fails. A nam
 the ceiling and stated score terms, but the viewer's age rules always hold. A stated reason
 appears only when the loved-genre or era term brought the film into the picks.
 
-**With kids is a hard family filter.** It uses the same signal as the under-13 rule and the
-About-you Kids lean: a mood row, a family or animation genre bucket or a G rating, no horror or
-war, no known rating above PG, and tone and intensity below level 4. The full catalog has 381
-films with this signal. Fewer matches mean fewer picks, not relaxed limits.
+**With kids is a hard family filter.** A tagged film needs a family flag, a tag age of 7 or lower,
+no rating above PG, no horror or war genre, and intensity below level 5. A film tagged from text
+alone also needs a family genre or a G or PG rating. Films without tags keep the fallback rule.
+For children, the higher of the tag age and rating age must fit the viewer's age. Under 10,
+the family signal is required too. Horror, war and intensity level 5 stay out below 13.
+When too few films fit a mood, close moods can fill the list. The note and each fill card say so;
+the family limits stay in force. This is not a parental control.
+
+Stated eras aim for at least 3 of 5 picks when enough films fit; generic picks spread across eras,
+with the era cap relaxed when it would leave a short list.
+"Like X" uses shared moods and audience age for tagged seeds; its similarity share is 0.35.
+
+Mood axes, moods, a family flag and a minimum age come from one offline language-model pass.
+It used its own knowledge and the stored Wikipedia excerpt. No human reviewed these tags.
+Of 12,528 films, 4,089 (32.6%) were tagged from the text alone. The minimum age is an estimate, not a rating.
+A second independent tagger checked 300 films. Weighted agreement was 0.853 for tone, 0.754 for pace,
+0.672 for intensity and 0.525 for complexity; family agreement was κ 0.959.
+
+One threshold failed on the first validation: intensity differed by two or more levels for 19 of
+300 films, against a limit of 15. The pre-registered remedy ran once. Films tagged from text alone
+were tagged again with the full plot section where available. The second validation passed at
+the limit: 15 of 300. The rubric and thresholds did not change.
+For the first pass, delivery of each film's text to the tagger was not verified. Its rows remain
+only for films the tagger marked as known. For the second pass, delivery of every part of every
+batch is recorded.
 
 A single About-you company answer presets Tonight's Watching chip: Kids selects With kids,
 Partner selects As a couple, and Alone or Friends selects Solo. Several answers leave Solo.
@@ -157,35 +179,55 @@ TMDB posters. TMDB data is display-only and never reaches the ranking.
 
 ## Quality
 
-Precision@5 on three golden sets, against two baselines, on the 12,000-film catalog
-(`catalogVersion wd-2026-11-16`):
+Precision@5 and coverage on the 12,528-film catalogue, using pooled labels for arms A–D.
+A is the starting catalogue; B adds catalogue changes; C adds tags; D adds the ranking rules.
+The old-label scores are report-only. They do not set the gate.
 
-| Set | Queries | CineMatch | Genre-only baseline | Most-popular baseline |
-|---|---:|---:|---:|---:|
-| Main set | 48 | **0.650** | 0.525 | 0.204 |
-| Relevance set (blind) | 20 | **0.560** | 0.280 | 0.110 |
-| Mood set (blind) | 24 | **0.433** | 0.375 | 0.125 |
+```text
+pooled labels
+arm  set        engine P@5  coverage  popular  genre
+A    main       0.663       1.000     0.204    0.546
+A    relevance  0.710       1.000       -        -
+A    mood       0.783       1.000       -        -
+B    main       0.696       1.000     0.188    0.567
+B    relevance  0.700       1.000       -        -
+B    mood       0.800       1.000       -        -
+C    main       0.858       1.000     0.171    0.542
+C    relevance  0.760       1.000       -        -
+C    mood       0.933       1.000       -        -
+D    main       0.854       1.000     0.188    0.600
+D    relevance  0.740       1.000       -        -
+D    mood       0.933       1.000       -        -
 
-Main judged coverage is 0.966. The family filter changed the kids requests; relevance and mood
-scores did not move. Measurements are recorded in the
-[trust plan](.docs/plans/2026-12-03-trust-picks-plan.md#api-and-engine-as-built-part-a).
-
-Reproduce on your own catalog:
-
-```bash
-npm run eval:golden                       # main set
-npm run eval:golden -- --set relevance    # relevance set
-npm run eval:golden -- --set mood         # mood set
+old labels (report only)
+arm  set        engine P@5  coverage  popular  genre
+A    main       0.650       0.966     0.204    0.525
+A    relevance  0.560       0.571       -        -
+A    mood       0.433       0.433       -        -
+B    main       0.592       0.870     0.063    0.367
+B    relevance  0.550       0.556       -        -
+B    mood       0.375       0.375       -        -
+C    main       0.563       0.640     0.058    0.354
+C    relevance  0.590       0.596       -        -
+C    mood       0.450       0.450       -        -
+D    main       0.575       0.646     0.058    0.400
+D    relevance  0.540       0.540       -        -
+D    mood       0.475       0.475       -        -
+bootstrap main: D - A 0.192 [0.133, 0.250]
+bootstrap relevance: D - A 0.030 [-0.050, 0.110]
+bootstrap mood: D - A 0.150 [0.075, 0.233]
 ```
 
-How to read it:
+Bootstrap lines show the D minus A difference and its interval.
+All arms and sets have pooled coverage 1.000. The final evaluation gate passed.
+No With-kids pick exceeded the checked limits. The first score failed only that property;
+the stricter tag-age rule removed the two films before the final score.
+The judging rounds covered 637 pairs plus 60 controls, then 13 pairs plus the same controls.
+Control agreement was 53 of 60 (binding); round 2 was 51 of 60 (report-only).
+See [Evaluation as built](.docs/plans/2026-12-03-catalogue-axes-plan.md#evaluation-as-built).
 
-- The main-set labels come from a blind pool: the top 10 of every system, judged with the system
-  names hidden. The relevance and mood sets were labelled before the engine's picks were seen.
-- An unlabelled pick counts as a miss. The table gives the score; each run also prints coverage.
-- **All labels are provisional and were written by one judge.** Treat the numbers as a regression
-  signal, not as a benchmark. More judges are welcome; see [CONTRIBUTING.md](CONTRIBUTING.md).
-- `npm run gate:full` blocks a change when the engine stops beating both baselines on the main set.
+Labels are provisional and come from one judge. Treat these numbers as a regression signal,
+not an independent benchmark. Unlabelled picks count as misses.
 
 ### Age prior
 
@@ -225,7 +267,9 @@ These are measured readings, not a claim that every request is understood.
 
 The allowed false seed is Moana, an exact title homonym. Arival, Casablanka and Inceptoin are
 missed titles; only Arival gets a correction. Inside Out and "nothing too long" also get a close
-film suggestion, but no picks until the person accepts it.
+film suggestion, but no picks until the person accepts it. A title typed alone in its original
+language reads as the film's own title: "Le Salaire de la peur" gets the picks of "The Wages of Fear".
+A romanised title the catalogue does not store, such as "Sen to Chihiro no Kamikakushi", is not read.
 
 Reproduce the rule checks on a catalog copy:
 
@@ -478,7 +522,9 @@ ratings and badges. Film covers without a poster are generated from each film's 
 
 | Source | Used for | Licence | In this repository |
 |---|---|---|---|
-| [Wikidata](https://www.wikidata.org/wiki/Wikidata:Licensing) | films, series, people, genres, ids | CC0 1.0 | facts in the 48-film fixture only |
+| [Wikidata](https://www.wikidata.org/wiki/Wikidata:Licensing) | films, series, people, genres, ids | CC0 1.0 | facts in the fixture and catalogue id lists |
+| `catalog/animated-films.json` | Wikidata ids for animated and anime films | CC0 1.0 | yes |
+| `catalog/film-tags.jsonl` | numbers and ids from the offline pass | CC0 1.0 | yes |
 | [English Wikipedia](https://en.wikipedia.org/wiki/Wikipedia:Copyrights) | leads and plot sections for the model text; excerpts on cards, linked to the article | CC BY-SA 4.0 | no (built locally) |
 | [`BAAI/bge-base-en-v1.5`](https://huggingface.co/BAAI/bge-base-en-v1.5) | text embeddings | MIT | no (downloaded at setup) |
 | TMDB (optional) | posters and a rating badge, display only | TMDB API terms, non-commercial | never |
@@ -486,7 +532,7 @@ ratings and badges. Film covers without a poster are generated from each film's 
 | Newsreader, Inter (`@fontsource-variable`) | typefaces | SIL Open Font License 1.1 | via npm |
 | Lucide (`lucide-react`) | icons | ISC | via npm |
 
-The MIT licence covers the source code only, not data. Downloaded and derived data stay under
+The MIT licence covers the source code only, not data. The committed tag numbers and ids are released under CC0 1.0. Downloaded and derived data stay under
 their own licences in the git-ignored `data/` and `.cache/` folders. The fixture in
 `fixtures/catalog/` holds Wikidata facts, synopses written for this project and vectors computed
 from them; `npm run fixture:check-copy` checks that no synopsis copies 8 words in a row from its
@@ -547,9 +593,8 @@ fixture catalog unchanged. Rebuild them offline with
 
 - **Age is not a parental control.** The year is self-reported and editable, with no lock or PIN.
   Search, title pages and History are not age-filtered. Series do not enter the picks.
-- **Suitability data are incomplete.** MPA ratings cover 30.5% of the measured film catalog,
-  mainly recent US films. The strict family pool has 381 films and is small for dark moods.
-  Among MPA-rated films that pass the teen proxy alone, 42% are R or NC-17: the proxy is weak. Known ratings always take priority.
+- **Suitability data are incomplete.** Ratings do not cover every film. Estimated ages can differ
+  from an independent tagger's ages. Known ratings remain part of the suitability check.
 - **About you answers are recommendation inputs, not a parental control.** Never genres and
   intensity do not filter search, title pages, History or My list.
 - **The About you answers and year of birth stay on this machine**, in the local profile row.
@@ -559,14 +604,15 @@ fixture catalog unchanged. Rebuild them offline with
   birth. Clearing answers or the year, resetting or deleting the profile removes the corresponding
   data from the live profile; existing backups keep their snapshot.
 
-- **Mood fit is generous.** A mood button admits films that fit only part of the mood; the mood
-  set's 0.433 shows the gap.
-- **"Similar to a film" is weak.** It ranks by the similarity of the film texts, so picks can
-  share a topic with the seed and still miss its feel.
-- **Few animated films.** The catalog takes Wikidata items typed "film"; most animated features
-  are typed "animated film" or "anime film" instead, so the catalog holds only 79 of them.
-  Adding those classes is blocked on more golden labels.
-- **Alternate titles are not read yet**, such as "Le Salaire de la peur".
+- **Tags are one model's estimates.** No human reviewed them. The first pass did not verify
+  complete text delivery; its rows remain only for films marked as known.
+- **Mood and similarity are estimates.** Shared moods and audience ages do not guarantee the same feel.
+- **Romanised titles still have gaps.** Alternate-title matching does not resolve every spelling.
+- **A phrase that is exactly a film's alternate title reads as that film.** Typed alone, "Merry
+  Christmas" (an alternate title of Joyeux Noël) puts Joyeux Noël first. One Latin-script word, or a
+  text with a mood, genre, era, person, company, length or negation, keeps its normal reading.
+- **Genre trees can differ.** The animated films use the Wikidata genre tree of their add;
+  the other films keep the tree of their build.
 - **Series are not in the picks.** They appear in search, History and Stats only.
 - **Episode runtime is estimated for about half of the series**: Wikidata has no runtime for
   about 46% of them, so the app uses a genre default and labels the time "about".

@@ -1,13 +1,18 @@
 import { parseArgs } from 'node:util';
 import { isMain, runCli } from '../cli.ts';
 import { openDb, type Db } from '../db/client.ts';
+import { applyTags, fileHash, parseTagFile, readTagFile, STEP as TAGS_STEP } from './axes/tagfile.ts';
 import { tagCatalog } from './axes/zero-shot.ts';
 import { derive } from './derive.ts';
 import { embedFilms } from './embed/embed.ts';
 import { fetchModel, getEmbedder } from './embed/model.ts';
 import { fmt, readStep, writeStep } from './setup-state.ts';
+import { cacheDir } from './cache-root.ts';
+import { storeAltTitles, STEP as ALT_TITLES_STEP } from './wikidata/alt-titles.ts';
 import { createWikidataClient } from './wikidata/client.ts';
-import { ingest } from './wikidata/ingest.ts';
+import { addFilms, listHash, readList, STEP as EXTRA_STEP, WIKIDATA_CACHE } from './wikidata/extra.ts';
+import { checkedClosure, ingest } from './wikidata/ingest.ts';
+import { recomputeGenres, STEP as GENRES_STEP } from './wikidata/recompute.ts';
 import { ingestSeries, SERIES_STEP } from './wikidata/series.ts';
 import { createWikipediaClient } from './wikipedia/client.ts';
 import { fetchPlots, plotClient, plotTitles, PLOT_CACHE_DIR, STEP as PLOT_STEP } from './wikipedia/plot.ts';
@@ -21,6 +26,10 @@ interface StepContext {
   log: (line: string) => void;
   /** Lets the `axes` step replace Haiku tags with zero-shot ones. */
   overwriteHaiku: boolean;
+  /** Lets the `axes` step replace rows from the tag file with zero-shot ones. */
+  overwriteTags: boolean;
+  /** Skips the `tags` step: every film keeps its zero-shot tags. */
+  noTags: boolean;
   /** Lets the `ingest` step remove stored films outside its selection. */
   prune: boolean;
   /** Makes the `axes` step tag only films without tags. */
@@ -49,9 +58,52 @@ export const STEPS: Step[] = [
     name: 'ingest',
     data: true,
     async run({ db, target, log, prune }) {
-      const client = createWikidataClient({ cacheDir: 'data/cache/wikidata' });
+      const client = createWikidataClient({ cacheDir: WIKIDATA_CACHE });
+      await checkedClosure(client);
       const r = await ingest(db, client, { target, log, prune });
       return `${r.films} films (pool ${r.pool}), ${client.stats.requests} requests, ${client.stats.cacheHits} cached`;
+    },
+  },
+  {
+    // The committed id list of animated and anime films, facts only; the later steps do the rest.
+    name: EXTRA_STEP,
+    data: true,
+    async run({ db, log }) {
+      const listed = readList();
+      if (!listed) {
+        await writeStep(db, EXTRA_STEP, 'done', { counts: { list: 'none' } });
+        return 'no list file: nothing to add';
+      }
+      const client = createWikidataClient({ cacheDir: WIKIDATA_CACHE });
+      await checkedClosure(client);
+      const r = await addFilms(db, listed.films.map((f) => f.id), { pipeline: 'facts', wikidata: client, log });
+      return `${r.added} films added, ${r.present} already stored, ${r.noArticle.length} without an English article, ${client.stats.requests} requests, ${client.stats.cacheHits} cached`;
+    },
+  },
+  {
+    // Original titles and original-language labels of the films that have none stored yet; search does not read them.
+    name: ALT_TITLES_STEP,
+    data: true,
+    async run({ db, log }) {
+      const client = createWikidataClient({ cacheDir: WIKIDATA_CACHE });
+      const r = await storeAltTitles(db, client, { log });
+      return `${r.films} films, ${r.withKeys} with alternate keys (${r.keys} keys), ${client.stats.requests} requests, ${client.stats.cacheHits} cached`;
+    },
+  },
+  {
+    // Genre buckets and primary genre of the animated and listed films from their stored genre ids;
+    // before the tagger and derive, which read the buckets.
+    name: GENRES_STEP,
+    data: true,
+    async run({ db }) {
+      const client = createWikidataClient({ cacheDir: WIKIDATA_CACHE });
+      await checkedClosure(client);
+      const r = await recomputeGenres(db, client, { listed: readList()?.films.map((f) => f.id) });
+      return (
+        `${r.films} films in scope, ${r.changed} changed; primary genre changed for ${r.primaryFromAnimation} films from animation and ${r.primaryFromOther} others; ` +
+        `${r.animatedClass} typed animated or anime film; ${r.movedGenres == null ? 'genre tree saved' : `${r.movedGenres} genres moved since the saved tree`}; ` +
+        `${r.canonSeries} studio-canon series cleared, ${r.realSeries} of them with a real series kept; ${client.stats.requests} requests, ${client.stats.cacheHits} cached`
+      );
     },
   },
   {
@@ -69,7 +121,7 @@ export const STEPS: Step[] = [
     data: true,
     async run({ db, log }) {
       // The plot step's folder by name, so the text step cannot silently miss the plots it fetched.
-      const client = createWikipediaClient({ cacheDir: 'data/cache/wikipedia', plotCacheDir: PLOT_CACHE_DIR });
+      const client = createWikipediaClient({ cacheDir: cacheDir('wikipedia'), plotCacheDir: PLOT_CACHE_DIR });
       const r = await buildText(db, client, { log });
       return `${r.films} films, ${r.full} full (${((100 * r.full) / Math.max(r.films, 1)).toFixed(1)}%), ${client.stats.requests} requests, ${client.stats.cacheHits} cached`;
     },
@@ -85,9 +137,24 @@ export const STEPS: Step[] = [
   {
     name: 'axes',
     data: true,
-    async run({ db, log, overwriteHaiku, untaggedOnly }) {
-      const r = await tagCatalog(db, await getEmbedder(), { log, overwriteHaiku, untaggedOnly });
+    async run({ db, log, overwriteHaiku, overwriteTags, untaggedOnly }) {
+      const r = await tagCatalog(db, await getEmbedder(), { log, overwriteHaiku, overwriteTags, untaggedOnly });
       return `${r.films} films tagged`;
+    },
+  },
+  {
+    // The committed tag file over the zero-shot rows; films without a row keep theirs.
+    name: TAGS_STEP,
+    data: true,
+    async run({ db, noTags }) {
+      const text = readTagFile();
+      if (noTags || text == null) {
+        await writeStep(db, TAGS_STEP, 'done', { counts: { file: 'none', applied: 0 } });
+        return noTags ? 'skipped (--no-tags): every film keeps its zero-shot tags' : 'no tag file: every film keeps its zero-shot tags';
+      }
+      const r = await applyTags(db, parseTagFile(text));
+      await writeStep(db, TAGS_STEP, 'done', { counts: { file: fileHash(text), applied: r.applied, without_row: r.withoutRow, not_in_catalog: r.notInCatalog } });
+      return `${r.applied} rows applied, ${r.withoutRow} catalogue films without a row (zero-shot kept), ${r.notInCatalog} rows for films not in the catalogue`;
     },
   },
   {
@@ -103,7 +170,7 @@ export const STEPS: Step[] = [
     name: SERIES_STEP,
     data: true,
     async run({ db, target, log }) {
-      const client = createWikidataClient({ cacheDir: 'data/cache/wikidata' });
+      const client = createWikidataClient({ cacheDir: WIKIDATA_CACHE });
       const r = await ingestSeries(db, client, { target, log });
       const c = r.counts;
       const pct = (k: string) => `${((100 * Number(c[k])) / Math.max(r.series, 1)).toFixed(1)}%`;
@@ -129,13 +196,22 @@ export function selectSteps(opts: { only?: string; from?: string }): Step[] {
 
 type StepRow = Awaited<ReturnType<typeof readStep>>;
 
+/** What the `tags` step would apply now: the tag file's hash, or `none`. */
+function currentTagFile(): string {
+  const text = readTagFile();
+  return text == null ? 'none' : fileHash(text);
+}
+
 /**
- * A finished step is skipped unless the ingest target changed or an earlier data step
- * finished after it (its input is newer than its output).
+ * A finished step is skipped unless the ingest target, the tag file or the id list changed, or an
+ * earlier data step finished after it (its input is newer than its output).
  */
-export function isFresh(step: Step, row: StepRow, earlier: StepRow[], target: number): boolean {
+export function isFresh(step: Step, row: StepRow, earlier: StepRow[], target: number, tagFile: string = currentTagFile(), list: string = listHash()): boolean {
   if (row?.status !== 'done') return false;
-  if ((step.name === 'ingest' || step.name === SERIES_STEP) && (row.counts as Record<string, unknown> | null)?.target !== target) return false;
+  const counts = row.counts as Record<string, unknown> | null;
+  if ((step.name === 'ingest' || step.name === SERIES_STEP) && counts?.target !== target) return false;
+  if (step.name === TAGS_STEP && counts?.file !== tagFile) return false;
+  if (step.name === EXTRA_STEP && counts?.list !== list) return false;
   if (!step.data) return true;
   return earlier.every((e) => e == null || e.updatedAt <= row.updatedAt);
 }
@@ -150,6 +226,8 @@ async function main() {
       status: { type: 'boolean', default: false },
       force: { type: 'boolean', default: false },
       'overwrite-haiku': { type: 'boolean', default: false },
+      'overwrite-tags': { type: 'boolean', default: false },
+      'no-tags': { type: 'boolean', default: false },
       prune: { type: 'boolean', default: false },
       'untagged-only': { type: 'boolean', default: false },
     },
@@ -177,7 +255,16 @@ async function main() {
         } else {
           const t0 = Date.now();
           try {
-            const summary = await step.run({ db, target, log: (l) => console.log(l), overwriteHaiku: values['overwrite-haiku'], prune: values.prune, untaggedOnly: values['untagged-only'] });
+            const summary = await step.run({
+              db,
+              target,
+              log: (l) => console.log(l),
+              overwriteHaiku: values['overwrite-haiku'],
+              overwriteTags: values['overwrite-tags'],
+              noTags: values['no-tags'],
+              prune: values.prune,
+              untaggedOnly: values['untagged-only'],
+            });
             console.log(`${step.name}: done in ${fmt((Date.now() - t0) / 1000)}, ${summary}`);
           } catch (err) {
             await writeStep(db, step.name, 'failed');

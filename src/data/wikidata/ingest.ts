@@ -5,8 +5,9 @@ import { excludedSet } from '../../db/upsert.ts';
 import { minAgeFor } from '../film-facts.ts';
 import { fmt, progress, writeStep } from '../setup-state.ts';
 import { QueryTimeoutError, type WikidataClient } from './client.ts';
-import { bucketsFor, GENRE_BUCKETS, GENRE_ROOTS, primaryGenreFor, type GenreBucket } from './genres.ts';
+import { bucketsFor, filmGenres, GENRE_BUCKETS, GENRE_ROOTS, LIVE_ACTION_ANIMATED, type GenreBucket } from './genres.ts';
 import {
+  animatedQuery,
   awardsQuery,
   coreQuery,
   genreClosureQuery,
@@ -176,7 +177,17 @@ async function checkReviewers(client: WikidataClient): Promise<void> {
 
 const FILM_ROOTS: Array<[GenreBucket, readonly string[]]> = GENRE_BUCKETS.map((b) => [b, GENRE_ROOTS[b]]);
 
-/** Maps every genre item at or below a root to the buckets it reaches. */
+/** A film genre closure from Wikidata has about 440 genres; far fewer means the cache holds recorded test answers. */
+export const MIN_CLOSURE_GENRES = 200;
+
+/** The film genre closure, refused when it is too small to be real; the build steps call it before they start. */
+export async function checkedClosure(client: WikidataClient): Promise<Map<string, Set<GenreBucket>>> {
+  const closure = await genreClosure(client);
+  if (closure.size < MIN_CLOSURE_GENRES) throw new Error(`the genre closure has ${closure.size} genres, fewer than ${MIN_CLOSURE_GENRES}: the Wikidata cache holds recorded test answers; use a clean cache`);
+  return closure;
+}
+
+/** Maps every genre item at or below a root to the buckets it reaches; live-action/animated reaches no `animation`. */
 export async function genreClosure(
   client: WikidataClient,
   rootsByBucket: ReadonlyArray<readonly [GenreBucket, readonly string[]]> = FILM_ROOTS,
@@ -191,6 +202,8 @@ export async function genreClosure(
     set.add(bucket);
     out.set(r.genre!, set);
   }
+  out.get(LIVE_ACTION_ANIMATED)?.delete('animation');
+  if (out.get(LIVE_ACTION_ANIMATED)?.size === 0) out.delete(LIVE_ACTION_ANIMATED);
   return out;
 }
 
@@ -203,6 +216,7 @@ export async function detailRows(
 ): Promise<FilmRow[]> {
   const qids = batch.map((e) => e.id);
   const core = parseCore(await client.query(coreQuery(qids)));
+  const animated = new Set((await client.query(animatedQuery(qids))).map((r) => r.film!));
   const relations = parseRelations(await client.query(relationsQuery(qids)));
   const awards = parseAwards(await client.query(awardsQuery(qids)));
   const reviews = parseReviews(await client.query(reviewsQuery(qids)));
@@ -212,7 +226,6 @@ export async function detailRows(
     const c = core.get(e.id);
     if (!c) continue;
     const rel = relations.get(e.id);
-    const buckets = bucketsFor(rel?.genreQids ?? [], closure);
     rows.push({
       id: e.id,
       title: c.title ?? e.enwikiTitle,
@@ -222,8 +235,7 @@ export async function detailRows(
       releaseDate: c.releaseDate,
       runtimeMin: e.runtimeMin,
       genreQids: rel?.genreQids ?? [],
-      genreBuckets: buckets,
-      primaryGenre: primaryGenreFor(rel?.genreQids ?? [], closure),
+      ...filmGenres(rel?.genreQids ?? [], closure, animated.has(e.id)),
       directorQids: rel?.directorQids ?? [],
       castQids: rel?.castQids ?? [],
       seriesQid: rel?.seriesQid ?? null,

@@ -3,6 +3,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { openDb, type DbHandle } from '../../db/client.ts';
 import { loadFixtureCatalog } from '../../db/fixture-catalog.ts';
 import { buildIndex, loadIndex, normalizeTitle, onlyClosest, queryIndex, trigramSimilarity, type CreditRow, type SearchIndex, type TitleRow } from '../search.ts';
+import { textNames } from '../text-names.ts';
 
 let h: DbHandle;
 let index: SearchIndex;
@@ -152,6 +153,49 @@ describe('exact, then prefix, then the closest titles', () => {
     expect(onlyClosest([])).toBe(false);
     expect(onlyClosest([{ match: 'person' }])).toBe(false);
     expect(onlyClosest([{ match: 'fuzzy' }, { match: 'prefix' }])).toBe(false);
+  });
+});
+
+describe('films of one title', () => {
+  const row = (id: string, title: string, sitelinks: number): TitleRow => ({ id, kind: 'film', title, sitelinks, embedded: true, hidden: false });
+  const equal = buildIndex([row('Q887961', 'Frozen', 22), row('Q246283', 'Frozen', 110), row('Q1941360', 'Moana', 17), row('Q118996994', 'Moana', 33), row('Q18647981', 'Moana', 90)], []);
+  const ids = (q: string) => queryIndex(equal, q, { limit: 10 }).map((hit) => `${hit.id} ${hit.match}`);
+
+  it('lists the better-known film first, both as exact hits, and the title resolver takes it', () => {
+    expect(ids('frozen')).toEqual(['Q246283 exact', 'Q887961 exact']);
+    expect(ids('Moana')).toEqual(['Q18647981 exact', 'Q118996994 exact', 'Q1941360 exact']);
+    const names = textNames(equal);
+    expect(names.title('Frozen')?.id).toBe('Q246283');
+    expect(names.title('moana')?.id).toBe('Q18647981');
+  });
+});
+
+describe('alternate titles', () => {
+  const row = (id: string, title: string, sitelinks: number, altKeys: string[]): TitleRow => ({ id, kind: 'film', title, sitelinks, embedded: true, hidden: false, altKeys });
+  const alt = buildIndex(
+    [row('Q1', 'The Wages of Fear', 44, ['le salaire de la peur']), row('Q2', 'The Professional', 10, ['le professionnel']), row('Q3', 'Léon: The Professional', 90, ['leon', 'the professional'])],
+    [],
+  );
+  const hits = (q: string) => queryIndex(alt, q, { limit: 10 }).map((hit) => `${hit.id} ${hit.match}`);
+
+  it('finds a film by its original title, whole or as a prefix, with or without its leading article', () => {
+    expect(hits('Le Salaire de la peur')).toEqual(['Q1 alt-exact']);
+    expect(hits('salaire de la peur')).toEqual(['Q1 alt-prefix']);
+    expect(hits('le salaire')).toEqual(['Q1 alt-prefix']);
+  });
+
+  it('ranks a film by its own title before a film by an alternate title', () => {
+    expect(hits('the professional')).toEqual(['Q2 exact', 'Q3 alt-exact']);
+  });
+
+  it('never matches an alternate title by a word inside it, a substring or a close spelling', () => {
+    expect(hits('de la peur')).toEqual([]);
+    expect(hits('salaire de la peor')).toEqual([]);
+  });
+
+  it('counts an alternate hit as a real match, not only the closest titles', () => {
+    expect(onlyClosest(queryIndex(alt, 'salaire de la peur', { limit: 10 }))).toBe(false);
+    expect(onlyClosest([{ match: 'alt-exact' }])).toBe(false);
   });
 });
 

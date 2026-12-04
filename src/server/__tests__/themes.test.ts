@@ -6,7 +6,7 @@ import { loadFixtureCatalog } from '../../db/fixture-catalog.ts';
 import { readFixture } from '../../db/load-fixture.ts';
 import { tvSeries, tvSeriesWatch } from '../../db/schema.ts';
 import { minorRule, NO_RULE } from '../../engine/age.ts';
-import { familyFilm } from '../../engine/filters.ts';
+import { childOk, familyFilm } from '../../engine/filters.ts';
 import { handleProfile, handleReactionDelete, handleReactionPost } from '../api.ts';
 import { createPgSource, loadCatalog } from '../candidates.ts';
 import { onboardingFilms } from '../films.ts';
@@ -100,7 +100,7 @@ describe('themes on the fixture catalog', () => {
     const ids = await themePack(h.db, 'drama', rule);
     if (drama.pack) {
       const { films } = await loadCatalog(h.db, { effective: true });
-      for (const id of ids) expect(familyFilm(films.find((f) => f.id === id)!)).toBe(true);
+      for (const id of ids) expect(childOk(films.find((f) => f.id === id)!, rule.childAge!)).toBe(true);
     } else expect(ids.length).toBeLessThan(MIN_THEME_TITLES);
     expect(offers.map((o) => o.id)).toEqual(visibleThemes(await rt.themeCounts(NO_RULE)));
   });

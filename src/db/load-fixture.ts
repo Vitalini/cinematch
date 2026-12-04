@@ -30,6 +30,8 @@ export const fixtureFilmSchema = z.object({
   synopsis: z.string().refine((s) => s.split(/\s+/).length <= 40, 'synopsis longer than 40 words'),
   axes_expected: z.object({ tone: axis, pace: axis, intensity: axis, complexity: axis }),
   moods_expected: z.array(z.string()).min(1),
+  /** Folded original or alternate titles (`film.alt_keys`), for the films that have one. */
+  alt_keys: z.array(z.string().min(1)).optional(),
 });
 export type FixtureFilm = z.infer<typeof fixtureFilmSchema>;
 
@@ -143,6 +145,7 @@ export async function loadFixture(db: Db, films: FixtureFilm[] = readFixture()):
         mpaRating: f.mpa_rating,
         minAge: minAgeFor(f.mpa_rating),
         sitelinks: f.sitelinks,
+        ...(f.alt_keys && { altKeys: f.alt_keys }),
         catalogVersion: FIXTURE_CATALOG_VERSION,
       };
       await tx.insert(film).values(row).onConflictDoUpdate({ target: film.id, set: row });

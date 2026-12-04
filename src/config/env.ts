@@ -24,6 +24,8 @@ export const envSchema = z.object({
   BACKUP_DIR: optional(z.string()),
   /** A recorded-responses file that answers every outbound request (tests and e2e only). */
   CINEMATCH_HTTP_FIXTURES: optional(z.string()),
+  /** The folder of cached network answers (default `data/cache`); unused while recorded answers are on. */
+  CINEMATCH_CACHE_ROOT: optional(z.string()),
   ADMIN_TEST_JOBS: flag(),
 });
 

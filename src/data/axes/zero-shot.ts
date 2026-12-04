@@ -1,7 +1,7 @@
 import { eq, notInArray, sql } from 'drizzle-orm';
 import { isMain, runCli } from '../../cli.ts';
 import { openDb, urlFromArgs, type Db } from '../../db/client.ts';
-import { film, filmEmbedding, filmMood } from '../../db/schema.ts';
+import { film, filmEmbedding, filmMood, type TagMethod } from '../../db/schema.ts';
 import { excludedSet } from '../../db/upsert.ts';
 import { AXES, MOODS, normaliseAxis, type Axis, type AxisPoint } from '../../engine/moods.ts';
 import { dot, meanUnit } from '../../engine/vector.ts';
@@ -136,7 +136,8 @@ const parseVector = (v: string | number[]) => (typeof v === 'string' ? Float32Ar
 
 /**
  * The `axes` setup step: tags every embedded film and stores its axes, moods and family flag.
- * Films tagged by Claude Haiku (`npm run tag:haiku`) keep those tags unless `overwriteHaiku` is set.
+ * Films tagged by Claude Haiku (`npm run tag:haiku`) keep those tags unless `overwriteHaiku` is set,
+ * and films tagged from the committed tag file (`tags`) keep theirs unless `overwriteTags` is set.
  * With `untaggedOnly`, films that already have tags keep them and only new films are written:
  * axes are catalog quintiles, so retagging after the catalog grows would move every film a little.
  * With `staleOnly`, the quintiles are still taken over every embedded film, but rows are written
@@ -147,7 +148,7 @@ const parseVector = (v: string | number[]) => (typeof v === 'string' ? Float32Ar
 export async function tagCatalog(
   db: Db,
   embedder: Embedder,
-  opts: { log?: (l: string) => void; overwriteHaiku?: boolean; untaggedOnly?: boolean; staleOnly?: boolean; ids?: readonly string[] } = {},
+  opts: { log?: (l: string) => void; overwriteHaiku?: boolean; overwriteTags?: boolean; untaggedOnly?: boolean; staleOnly?: boolean; ids?: readonly string[] } = {},
 ): Promise<{ films: number; keptHaiku: number; seconds: number }> {
   const log = opts.log ?? (() => {});
   const started = Date.now();
@@ -174,6 +175,7 @@ export async function tagCatalog(
       taggedAt: new Date(),
     };
   });
+  const kept: TagMethod[] = [...(opts.overwriteHaiku ? [] : ['haiku' as const]), ...(opts.overwriteTags ? [] : ['tags' as const])];
   let written = values;
   if (opts.ids) {
     const only = new Set(opts.ids);
@@ -189,13 +191,14 @@ export async function tagCatalog(
       ? insert.onConflictDoNothing({ target: filmMood.filmId })
       : insert.onConflictDoUpdate({
           target: filmMood.filmId,
-          set: excludedSet(filmMood, ['tone', 'pace', 'intensity', 'complexity', 'moods', 'familyOk', 'method', 'methodVersion', 'textHash', 'taggedAt']),
-          ...(opts.overwriteHaiku ? {} : { setWhere: sql`${filmMood.method} <> 'haiku'` }),
+          // A zero-shot row carries no tag-file columns: a `tags` row it overwrites stops counting as tagged.
+          set: excludedSet(filmMood, ['tone', 'pace', 'intensity', 'complexity', 'moods', 'familyOk', 'family', 'tagMinAge', 'known', 'method', 'methodVersion', 'textHash', 'taggedAt']),
+          ...(kept.length ? { setWhere: notInArray(filmMood.method, kept) } : {}),
         }));
   }
   if (opts.ids) return { films: written.length, keptHaiku: 0, seconds: (Date.now() - started) / 1000 };
-  const kept = await db.execute<{ n: number }>(sql`select count(*)::int as n from ${filmMood} where ${filmMood.method} = 'haiku'`);
-  const keptHaiku = opts.overwriteHaiku ? 0 : (kept.rows[0]?.n ?? 0);
+  const counted = await db.execute<{ n: number }>(sql`select count(*)::int as n from ${filmMood} where ${filmMood.method} = 'haiku'`);
+  const keptHaiku = opts.overwriteHaiku ? 0 : (counted.rows[0]?.n ?? 0);
   const ids = values.map((v) => v.filmId);
   await db.delete(filmMood).where(ids.length ? notInArray(filmMood.filmId, ids) : sql`true`);
 

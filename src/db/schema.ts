@@ -24,6 +24,7 @@ import type { AboutYou } from '../server/about-answers.ts';
 export type CriticScore = { source: 'rotten_tomatoes' | 'metacritic'; value: number };
 export type TextQuality = 'full' | 'thin' | 'none';
 export type MoodFit = { id: string; fit: number };
+export type TagMethod = 'zero_shot' | 'haiku' | 'tags';
 export const REACTION_KINDS = ['love', 'dislike', 'not_seen', 'watchlist', 'watch_now', 'seen', 'not_this', 'hide'] as const;
 export type ReactionKind = (typeof REACTION_KINDS)[number];
 
@@ -61,6 +62,8 @@ export const film = pgTable(
     wdRevid: bigint('wd_revid', { mode: 'number' }),
     fetchedAt: timestamp('fetched_at', { withTimezone: true }),
     catalogVersion: text('catalog_version'),
+    /** Folded original titles and original-language labels that differ from the title's key; null until the `alt-titles` step ran. */
+    altKeys: text('alt_keys').array(),
   },
   (t) => [
     index('film_runtime_idx').on(t.runtimeMin),
@@ -113,7 +116,11 @@ export const filmMood = pgTable(
     /** Continuous fit to every mood, written by `derive` (null until it runs). */
     moodFits: jsonb('mood_fits').$type<Record<string, number>>(),
     familyOk: boolean('family_ok').notNull().default(false),
-    method: text('method').$type<'zero_shot' | 'haiku'>().notNull(),
+    /** From the committed tag file only (null on zero-shot rows): made for families, the estimated minimum age, judged from memory. */
+    family: boolean('family'),
+    tagMinAge: smallint('tag_min_age'),
+    known: boolean('known'),
+    method: text('method').$type<TagMethod>().notNull(),
     methodVersion: text('method_version').notNull(),
     textHash: text('text_hash'),
     taggedAt: timestamp('tagged_at', { withTimezone: true }).notNull().defaultNow(),

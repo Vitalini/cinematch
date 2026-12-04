@@ -13,6 +13,7 @@ import { AboutYou, type AboutYouResult } from './AboutYou.tsx';
 import { api, isAbort } from './api-client.ts';
 import { badgeKey, badgeName, Badges, newlyEarned, type Badge } from './Badges.tsx';
 import { FilmCover } from './FilmCover.tsx';
+import { cardGenre } from './film-label.ts';
 import { FilmSearch } from './FilmSearch.tsx';
 import { RatingChoice, RatingLegend } from './RatingChoice.tsx';
 import { Toast, toastOf, type ToastMessage } from './Toast.tsx';
@@ -233,13 +234,14 @@ export function Onboarding() {
             {films.map((f) => {
               const before = initial.get(f.id) ?? null;
               const level = ratings.levelOf(f.id, before);
+              const genre = cardGenre(f);
               return (
                 <li key={f.id} className="film-tile" data-level={level ?? undefined} data-testid="onboarding-film" data-film-id={f.id}>
                   <div className="film-tile-head">
                     <FilmCover film={f} variant="thumb" />
                     <div className="film-tile-text">
                       <h3 className="film-tile-title">{f.title}</h3>
-                      <p className="film-tile-meta">{[f.year, f.primaryGenre ? genreLabel(f.primaryGenre) : null].filter(Boolean).join(' · ')}</p>
+                      <p className="film-tile-meta">{[f.year, genre ? genreLabel(genre) : null].filter(Boolean).join(' · ')}</p>
                     </div>
                   </div>
                   <RatingChoice tile title={f.title} value={level} onChange={(next) => void ratings.rate(f, next, before)} />

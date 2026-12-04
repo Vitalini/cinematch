@@ -236,6 +236,17 @@
   {
     "method": "POST",
     "url": "https://query.wikidata.org/sparql",
+    "bodyHash": "5230a04b6b316eebf3f3ca5724968c3a1874f81de8662fb748151980722ae470",
+    "status": 200,
+    "body": {
+      "results": {
+        "bindings": []
+      }
+    }
+  },
+  {
+    "method": "POST",
+    "url": "https://query.wikidata.org/sparql",
     "bodyHash": "42bc6ebba7ddadc95af63d567dd1b2a43cf12a278d1958e2e750dd0740984800",
     "status": 200,
     "body": {
@@ -807,6 +818,38 @@
             "when": {
               "type": "literal",
               "value": "2021-10-05T00:00:00Z"
+            }
+          }
+        ]
+      }
+    }
+  },
+  {
+    "method": "POST",
+    "url": "https://query.wikidata.org/sparql",
+    "bodyHash": "85a6b24cbc184c1c6a1136cef1d8a7307724894bed22b1ae4c2c135b89bf3346",
+    "status": 200,
+    "body": {
+      "results": {
+        "bindings": [
+          {
+            "film": {
+              "type": "literal",
+              "value": "Q900000601"
+            },
+            "value": {
+              "type": "literal",
+              "value": "Die Hard Fixture"
+            }
+          },
+          {
+            "film": {
+              "type": "literal",
+              "value": "Q900000601"
+            },
+            "value": {
+              "type": "literal",
+              "value": "Stirb langsam"
             }
           }
         ]

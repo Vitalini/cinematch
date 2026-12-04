@@ -35,9 +35,10 @@ export interface Weights {
   mmrPool: number;
   /** Rows per retrieval half. */
   candidatesPerHalf: number;
-  /** Diversity caps per series or franchise and per primary genre. */
+  /** Diversity caps per series or franchise, per primary genre and per release band (`requestCaps` turns the band cap off). */
   maxPerSeries: number;
   maxPerGenre: number;
+  maxPerEra: number;
   /** Weight of the era prior on a bare mood, for a viewer with a year of birth. It adds to the score, never to the fit. */
   ageEra: number;
   /** Weight of a child's lean toward simpler, livelier films on a bare mood (under 13). */
@@ -82,6 +83,7 @@ export const DEFAULT_WEIGHTS: Weights = Object.freeze({
   candidatesPerHalf: 200,
   maxPerSeries: 2,
   maxPerGenre: 2,
+  maxPerEra: 2,
   ageEra: 0.1,
   kidsMood: 0.05,
   kidsFamily: 0.25,

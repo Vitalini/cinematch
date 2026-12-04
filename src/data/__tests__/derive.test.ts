@@ -19,15 +19,25 @@ describe('quality signals', () => {
 
   it('ranks notability and acclaim into percentiles', () => {
     const s = deriveSignals([
-      { id: 'Q1', sitelinks: 10, awardWins: 0, awardNoms: 0, criticScores: [] },
-      { id: 'Q2', sitelinks: 100, awardWins: 5, awardNoms: 10, criticScores: [] },
-      { id: 'Q3', sitelinks: 50, awardWins: 0, awardNoms: 1, criticScores: [{ source: 'metacritic', value: 0.2 }] },
+      { id: 'Q1', year: 1999, sitelinks: 10, awardWins: 0, awardNoms: 0, criticScores: [] },
+      { id: 'Q2', year: 1999, sitelinks: 100, awardWins: 5, awardNoms: 10, criticScores: [] },
+      { id: 'Q3', year: 1999, sitelinks: 50, awardWins: 0, awardNoms: 1, criticScores: [{ source: 'metacritic', value: 0.2 }] },
     ]);
     expect(s.map((x) => x.popPct)).toEqual([0, 1, 0.5]);
     expect(s[0]!.quality).toBe(0);
     expect(s[1]!.quality).toBe(1);
     expect(s[2]!.quality).toBeCloseTo((0.2 + 0.6 * 0.5 + 0.4 * 0.5) / 2);
     expect(s[1]!.qualityPct).toBe(1);
+  });
+
+  it('ranks quality inside the release band: the best film of each band gets the top percentile', () => {
+    const at = (id: string, year: number | null, sitelinks: number) => ({ id, year, sitelinks, awardWins: 0, awardNoms: 0, criticScores: [] });
+    const s = deriveSignals([at('Q1', 1950, 300), at('Q2', 1955, 200), at('Q3', 2015, 40), at('Q4', 2019, 20), at('Q5', 2012, 30), at('Q6', null, 10), at('Q7', 1985, 25)]);
+    const pct = Object.fromEntries(s.map((x) => [x.id, x.qualityPct]));
+    // Q3 is the best of 2010 on, though four films outside its band have more sitelinks.
+    expect(pct).toEqual({ Q1: 1, Q2: 0, Q3: 1, Q4: 0, Q5: 0.5, Q6: 0.5, Q7: 0.5 });
+    // Popularity stays a catalogue-wide percentile.
+    expect(s.find((x) => x.id === 'Q3')!.popPct).toBe(4 / 6);
   });
 });
 

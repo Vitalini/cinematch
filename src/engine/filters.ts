@@ -4,14 +4,26 @@ import type { Axes, Candidate, Filters, RecommendInput, SeedModifier } from './t
 
 /** The highest `min_age` of a film for children (PG). */
 export const KIDS_MAX_AGE = 8;
+/**
+ * The highest estimated minimum age of a tagged film under the With-kids rule, where the viewer's
+ * age is unknown. The estimate is about a year off a second tagger on average, so the cut sits a
+ * year below PG.
+ */
+export const KIDS_TAG_MAX_AGE = KIDS_MAX_AGE - 1;
 /** The `min_age` of a film rated G. */
 export const G_MIN_AGE = 0;
-/** Genre buckets of films made for children or families. */
-export const MADE_FOR_FAMILY_GENRES: readonly string[] = ['family', 'animation'];
+/** The genre bucket of films made for children or families. */
+export const FAMILY_GENRE = 'family';
+/** The format flag that counts as made for families only next to a family bucket or a G or PG rating. */
+export const ANIMATION_FORMAT = 'animation';
 /** Genre buckets a film for children never has. */
 export const NOT_FOR_CHILDREN_GENRES: readonly string[] = ['horror', 'war'];
 /** A film for children stays below this normalised tone and intensity: level 4 on the 1-5 scale. */
 export const FAMILY_AXIS_BELOW = 0.75;
+/** A tagged film for children stays below this normalised intensity: level 5 on the 1-5 scale. */
+export const CHILD_INTENSITY_BELOW = 1;
+/** Under this age the child rule needs a tagged film to be made for families; from it, family is a lean. */
+export const FAMILY_REQUIRED_BELOW = 10;
 /** The highest normalised intensity an unrated film may have under the teen rule: 3 on the 1-5 scale. */
 export const TEEN_MAX_INTENSITY = 0.5;
 /** The `shorter` modifier asks for at least this many minutes less than the seed. */
@@ -78,7 +90,8 @@ export function buildFilters(input: RecommendInput, seed?: Candidate | null): Fi
     afterYear,
     beforeYear: request.years ? request.years.to + 1 : null,
     ...requestAxisBounds(input, seed),
-    kids: requestCompany(request, profile.stated) === 'kids' || rule.kids,
+    kids: requestCompany(request, profile.stated) === 'kids',
+    childAge: rule.childAge,
     teenAge: rule.teenAge,
     excludeIds,
     onlyIds: request.onlyIds ? new Set(request.onlyIds) : null,
@@ -90,16 +103,58 @@ export function buildFilters(input: RecommendInput, seed?: Candidate | null): Fi
   };
 }
 
+type Suitable = Pick<Candidate, 'minAge' | 'mood' | 'genres'>;
+
+/** A film from the tag file: its mood row carries the family flag and the estimated minimum age. */
+export const tagged = (c: Suitable): c is Suitable & { mood: NonNullable<Candidate['mood']> & { family: boolean; ageMin: number } } =>
+  c.mood?.family != null && c.mood.ageMin != null;
+const childSafeGenres = (c: Pick<Candidate, 'genres'>) => !c.genres.some((g) => NOT_FOR_CHILDREN_GENRES.includes(g));
+/** A second sign that a tagged film is made for children: a family genre bucket, or a G or PG rating. */
+export const secondSignal = (c: Pick<Candidate, 'minAge' | 'genres'>) => c.genres.includes(FAMILY_GENRE) || c.minAge === G_MIN_AGE || c.minAge === KIDS_MAX_AGE;
+
 /**
- * A film made for children or families: a family or animation genre, or rated G; never horror or
- * war, never rated above PG, and a mood row with tone and intensity below level 4. Company "kids",
- * a viewer under 13 and the kids lean of the watch company all read this one signal.
+ * The rule for a film without tags: a family genre, or rated G, or animated and rated PG
+ * (animation is a format, so it never admits an unrated film or one rated above PG on its own);
+ * never horror or war, never rated above PG, and a mood row with tone and intensity below level 4.
  */
-export function familyFilm(c: Pick<Candidate, 'minAge' | 'mood' | 'genres'>): boolean {
-  const madeForFamilies = c.genres.some((g) => MADE_FOR_FAMILY_GENRES.includes(g)) || c.minAge === G_MIN_AGE;
+function untaggedFamilyFilm(c: Suitable): boolean {
+  const madeForFamilies = c.genres.includes(FAMILY_GENRE) || c.minAge === G_MIN_AGE || (c.genres.includes(ANIMATION_FORMAT) && c.minAge === KIDS_MAX_AGE);
   const rated = c.minAge == null || c.minAge <= KIDS_MAX_AGE;
   const mild = c.mood != null && c.mood.axes.tone < FAMILY_AXIS_BELOW && c.mood.axes.intensity < FAMILY_AXIS_BELOW;
-  return madeForFamilies && rated && mild && !c.genres.some((g) => NOT_FOR_CHILDREN_GENRES.includes(g));
+  return madeForFamilies && rated && mild && childSafeGenres(c);
+}
+
+/**
+ * A film made for children or families (the With-kids rule). A tagged film: made for families,
+ * an estimated minimum age of `KIDS_TAG_MAX_AGE` or lower, judged from memory or with a second
+ * sign (`secondSignal`), never rated above PG, never horror or war, and an intensity below level 5.
+ * A film without tags follows the untagged rule. Company "kids" and the kids lean of the watch
+ * company read this one signal.
+ */
+export function familyFilm(c: Suitable): boolean {
+  if (!tagged(c)) return untaggedFamilyFilm(c);
+  const { mood } = c;
+  return (
+    mood.family &&
+    mood.ageMin <= KIDS_TAG_MAX_AGE &&
+    (mood.known === true || secondSignal(c)) &&
+    (c.minAge == null || c.minAge <= KIDS_MAX_AGE) &&
+    childSafeGenres(c) &&
+    mood.axes.intensity < CHILD_INTENSITY_BELOW
+  );
+}
+
+/**
+ * The child rule at age floor `age` (under 13). A tagged film: the higher of its estimated minimum
+ * age and its rating age at most `age`, never horror or war, an intensity below level 5, and
+ * under 10 also made for families, judged from memory or with a second sign. A film without tags
+ * follows the untagged rule; from 10 a rated film at most `age` without horror or war also passes.
+ */
+export function childOk(c: Suitable, age: number): boolean {
+  if (!tagged(c)) return untaggedFamilyFilm(c) || (age >= FAMILY_REQUIRED_BELOW && c.minAge != null && c.minAge <= age && childSafeGenres(c));
+  const { mood } = c;
+  if (Math.max(mood.ageMin, c.minAge ?? 0) > age || !childSafeGenres(c) || mood.axes.intensity >= CHILD_INTENSITY_BELOW) return false;
+  return age >= FAMILY_REQUIRED_BELOW || (mood.family && (mood.known === true || secondSignal(c)));
 }
 
 /**
@@ -119,6 +174,7 @@ export function passesFilters(c: Candidate, f: Filters): boolean {
   if (f.afterYear != null && (c.year == null || c.year <= f.afterYear)) return false;
   if (f.beforeYear != null && (c.year == null || c.year >= f.beforeYear)) return false;
   if (f.kids && !familyFilm(c)) return false;
+  if (f.childAge != null && !childOk(c, f.childAge)) return false;
   if (f.teenAge != null && !teenOk(c, f.teenAge)) return false;
   if (f.excludeDocumentaries && c.documentary) return false;
   if (f.requireMood && c.mood == null) return false;

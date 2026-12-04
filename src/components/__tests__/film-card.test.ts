@@ -31,6 +31,13 @@ describe('the compact film card', () => {
     expect(html).not.toContain('Comedy');
   });
 
+  it('shows Animation for an animated film, whatever its primary genre', () => {
+    const html = card(film({ title: 'The Lion King', genres: ['music', 'animation', 'family', 'drama'], primaryGenre: 'music' }));
+    expect(html).toContain('<p class="card-meta">1960 · 125 min · Animation</p>');
+    expect(html).not.toContain('Music');
+    expect(card(film({ primaryGenre: null, genres: ['comedy', 'animation'] }))).toContain('1960 · 125 min · Animation<');
+  });
+
   it('falls back to the first genre when the film has no primary genre, and to none when it has neither', () => {
     expect(card(film({ primaryGenre: null, genres: ['comedy', 'drama'] }))).toContain('1960 · 125 min · Comedy<');
     expect(card(film({ primaryGenre: null, genres: [] }))).toContain('<p class="card-meta">1960 · 125 min</p>');

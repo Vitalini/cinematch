@@ -89,8 +89,8 @@ export function orderThemes<T extends { id: ThemeId }>(themes: readonly T[], abo
 
 /** Rows read per tier of a pack: enough to fill it after one film per series or franchise. */
 const TIER_ROWS = 200;
-/** A film made for children or families (the kids rule's signal). */
-const FAMILY_SQL = sql`coalesce(${suitabilitySql({ kids: true, teenAge: null })}, false)`;
+/** A film made for children or families (the With-kids rule's signal). */
+const FAMILY_SQL = sql`coalesce(${suitabilitySql({ kids: true, childAge: null, teenAge: null })}, false)`;
 
 /**
  * The tiers of a theme's pack, in order. A genre: its films with that primary genre, then the

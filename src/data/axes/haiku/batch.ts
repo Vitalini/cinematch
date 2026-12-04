@@ -128,7 +128,8 @@ async function storeTags(db: Db, films: ReadonlyMap<string, TagFilm>, tags: Read
     await db
       .insert(filmMood)
       .values(values.slice(i, i + 1000))
-      .onConflictDoUpdate({ target: filmMood.filmId, set: excludedSet(filmMood, ['tone', 'pace', 'intensity', 'complexity', 'moods', 'familyOk', 'method', 'methodVersion', 'textHash', 'taggedAt']) });
+      // The tag-file columns are cleared: a `tags` row overwritten here stops counting as tagged.
+      .onConflictDoUpdate({ target: filmMood.filmId, set: excludedSet(filmMood, ['tone', 'pace', 'intensity', 'complexity', 'moods', 'familyOk', 'family', 'tagMinAge', 'known', 'method', 'methodVersion', 'textHash', 'taggedAt']) });
   }
 }
 

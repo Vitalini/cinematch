@@ -8,8 +8,10 @@ import { filmEffective, seriesEffective } from './overrides.ts';
  * server stopped. A linear scan over it answers a query in a few milliseconds.
  */
 
-/** How a title was found, best first. */
-const MATCH_TIERS = ['exact', 'prefix', 'word', 'contains', 'fuzzy'] as const;
+/** How a title was found, best first. An alternate title (`film.alt_keys`) matches only whole or as a prefix, below the title. */
+const MATCH_TIERS = ['exact', 'prefix', 'alt-exact', 'alt-prefix', 'word', 'contains', 'fuzzy'] as const;
+/** Indices into `MATCH_TIERS`. */
+const [EXACT, PREFIX, ALT_EXACT, ALT_PREFIX, WORD, CONTAINS, FUZZY] = [0, 1, 2, 3, 4, 5, 6] as const;
 type Match = (typeof MATCH_TIERS)[number] | 'person';
 type Role = 'director' | 'cast';
 
@@ -26,6 +28,8 @@ const FILMS_PER_PERSON = 6;
 
 const FOLD: Record<string, string> = { ø: 'o', ł: 'l', đ: 'd', æ: 'ae', œ: 'oe', ß: 'ss', '&': ' and ' };
 const ARTICLE = /^(?:the|a|an) (?=\S)/;
+/** Leading articles of an original title: English, French, Spanish, Italian, German and Portuguese. */
+const ALT_ARTICLE = /^(?:the|a|an|le|la|les|un|une|el|los|las|una|il|lo|gli|uno|der|die|das|ein|eine|o|os|as|um|uma) (?=\S)/;
 
 /**
  * The search key of a title, a name or a query: accents, case and punctuation removed, "&" read
@@ -46,6 +50,8 @@ export function normalizeTitle(text: string): string {
 
 /** A key without its leading English article, when a word remains after it. */
 export const bareOf = (key: string) => key.replace(ARTICLE, '');
+/** An alternate key without its leading article in one of the `ALT_ARTICLE` languages. */
+const altBareOf = (key: string) => key.replace(ALT_ARTICLE, '');
 
 /** The trigrams of a key as pg_trgm builds them: each word padded with two spaces before and one after. */
 export function trigrams(key: string): Set<string> {
@@ -81,6 +87,8 @@ export type TitleRow = {
   embedded: boolean;
   /** Hidden in the admin: found only by the admin search. */
   hidden: boolean;
+  /** The film's original titles and original-language labels, folded (`film.alt_keys`); none for a series. */
+  altKeys?: readonly string[] | null;
 };
 
 export type CreditRow = {
@@ -98,6 +106,8 @@ export interface TitleEntry extends TitleRow {
   /** The trigrams of `bare`. */
   grams: Set<string>;
   qid: number;
+  /** The alternate keys, each also without its leading article. */
+  alts: Array<{ key: string; bare: string }>;
 }
 
 export interface PersonEntry {
@@ -120,7 +130,8 @@ export function buildIndex(titles: readonly TitleRow[], credits: readonly Credit
   const entries = titles.map((t): TitleEntry => {
     const key = normalizeTitle(t.title);
     const bare = bareOf(key);
-    return { ...t, key, bare, spaced: ` ${key}`, grams: trigrams(bare), qid: Number(t.id.slice(1)) };
+    const alts = [...new Set((t.altKeys ?? []).map(normalizeTitle))].filter(Boolean).map((k) => ({ key: k, bare: altBareOf(k) }));
+    return { ...t, key, bare, spaced: ` ${key}`, grams: trigrams(bare), qid: Number(t.id.slice(1)), alts };
   });
   const byId = new Map(entries.map((e) => [e.id, e]));
   const people = new Map<string, { id: string; name: string; roles: Map<string, Role> }>();
@@ -159,16 +170,22 @@ interface QueryOptions {
 /** The query as the index reads it: normalised and cut to `MAX_QUERY` characters. */
 const queryKey = (q: string) => normalizeTitle(q.slice(0, MAX_QUERY));
 
-/** The tier of a title for a query, or -1. Fuzzy hits also return their similarity. */
+/**
+ * The tier of a title for a query, or -1. Fuzzy hits also return their similarity. An alternate
+ * key is exact when it is the query, and a prefix when it or its form without a leading article
+ * starts with the query ("salaire de la peur" for "le salaire de la peur").
+ */
 function tierOf(e: TitleEntry, qk: string, qb: string, qGrams: Set<string>): { tier: number; sim: number } {
-  if (e.key === qk || e.key === qb || e.bare === qk || e.bare === qb) return { tier: 0, sim: 1 };
-  if (e.key.startsWith(qk) || e.bare.startsWith(qk) || e.key.startsWith(qb) || e.bare.startsWith(qb)) return { tier: 1, sim: 1 };
-  if (e.spaced.includes(` ${qk}`)) return { tier: 2, sim: 1 };
-  if (qk.length >= MIN_CONTAINS && e.key.includes(qk)) return { tier: 3, sim: 1 };
+  if (e.key === qk || e.key === qb || e.bare === qk || e.bare === qb) return { tier: EXACT, sim: 1 };
+  if (e.key.startsWith(qk) || e.bare.startsWith(qk) || e.key.startsWith(qb) || e.bare.startsWith(qb)) return { tier: PREFIX, sim: 1 };
+  if (e.alts.some((a) => a.key === qk || a.key === qb)) return { tier: ALT_EXACT, sim: 1 };
+  if (e.alts.some((a) => a.key.startsWith(qk) || a.bare.startsWith(qk) || a.key.startsWith(qb) || a.bare.startsWith(qb))) return { tier: ALT_PREFIX, sim: 1 };
+  if (e.spaced.includes(` ${qk}`)) return { tier: WORD, sim: 1 };
+  if (qk.length >= MIN_CONTAINS && e.key.includes(qk)) return { tier: CONTAINS, sim: 1 };
   // The similarity can reach the threshold only when the smaller trigram set is big enough.
   if (qk.length >= MIN_FUZZY && Math.min(e.grams.size, qGrams.size) >= FUZZY_MIN_SIMILARITY * Math.max(e.grams.size, qGrams.size)) {
     const sim = jaccard(e.grams, qGrams);
-    if (sim >= FUZZY_MIN_SIMILARITY) return { tier: 4, sim };
+    if (sim >= FUZZY_MIN_SIMILARITY) return { tier: FUZZY, sim };
   }
   return { tier: -1, sim: 0 };
 }
@@ -225,21 +242,23 @@ export function queryIndex(index: SearchIndex, q: string, opts: QueryOptions): H
   return hits;
 }
 
+const REAL_MATCHES: ReadonlySet<Match> = new Set(['exact', 'prefix', 'alt-exact', 'alt-prefix']);
+
 /**
- * True when the hits hold titles and none of them is the query or starts with it: they are only
- * the closest titles, and the screen says so ("No film called …"). Person hits alone are not.
+ * True when the hits hold titles and none of them, by its title or an alternate title, is the
+ * query or starts with it: they are only the closest titles, and the screen says so ("No film
+ * called …"). Person hits alone are not.
  */
-export const onlyClosest = (hits: ReadonlyArray<Pick<Hit, 'match'>>): boolean =>
-  hits.some((h) => h.match !== 'person') && !hits.some((h) => h.match === 'exact' || h.match === 'prefix');
+export const onlyClosest = (hits: ReadonlyArray<Pick<Hit, 'match'>>): boolean => hits.some((h) => h.match !== 'person') && !hits.some((h) => REAL_MATCHES.has(h.match));
 
 /** Reads every film, every series and every credited person from the catalog and builds the index. */
 export async function loadIndex(db: Db): Promise<SearchIndex> {
   const [titles, credits] = await Promise.all([
     db.execute<TitleRow>(sql`
-      select f.id, 'film' as kind, f.title, f.sitelinks, (e.film_id is not null) as embedded, f.hidden
+      select f.id, 'film' as kind, f.title, f.sitelinks, (e.film_id is not null) as embedded, f.hidden, f.alt_keys as "altKeys"
       from ${filmEffective} f left join film_embedding e on e.film_id = f.id
       union all
-      select id, 'series', title, sitelinks, false, hidden from ${seriesEffective} s`),
+      select id, 'series', title, sitelinks, false, hidden, null from ${seriesEffective} s`),
     db.execute<CreditRow>(sql`
       select p.id as "personId", p.name, c.film_id as "filmId", c.role from (
         select id as film_id, unnest(director_qids) as person_id, 'director' as role from film

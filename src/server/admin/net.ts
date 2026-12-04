@@ -1,4 +1,5 @@
 import { join } from 'node:path';
+import { cacheRoot } from '../../data/cache-root.ts';
 import { fixtureFetchFromEnv } from '../../data/fixture-fetch.ts';
 import { createWikidataClient, type WikidataClient } from '../../data/wikidata/client.ts';
 import { createWikidataSearch, type WikidataSearch } from '../../data/wikidata/search.ts';
@@ -6,9 +7,9 @@ import { createWikipediaClient, type WikipediaClient } from '../../data/wikipedi
 
 /**
  * Where the admin's network clients cache and how they fetch. `CINEMATCH_HTTP_FIXTURES` swaps the
- * network for recorded answers; tests point both elsewhere.
+ * network for recorded answers and the cache for its own folder; tests point both elsewhere.
  */
-export const jobDeps: { cacheRoot: string; fetch?: typeof fetch } = { cacheRoot: join('data', 'cache'), fetch: fixtureFetchFromEnv() };
+export const jobDeps: { cacheRoot: string; fetch?: typeof fetch } = { cacheRoot: cacheRoot(), fetch: fixtureFetchFromEnv() };
 
 const withFetch = () => (jobDeps.fetch ? { fetch: jobDeps.fetch } : {});
 

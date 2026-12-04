@@ -28,9 +28,20 @@ export const GENRE_ROOTS = {
 export type GenreBucket = keyof typeof GENRE_ROOTS;
 export const GENRE_BUCKETS = Object.keys(GENRE_ROOTS) as GenreBucket[];
 
-/** Tie-break order for the primary genre: specific buckets before broad ones. */
+/**
+ * "live-action/animated film": live action mixed with animation (Avatar, Song of the South). This
+ * genre alone does not make a film animated; the closure gives it no `animation` bucket.
+ */
+export const LIVE_ACTION_ANIMATED = 'Q25110269';
+
+/** Buckets that name a format, not a genre: never a primary genre while another bucket exists. */
+export const FORMAT_BUCKETS: readonly GenreBucket[] = ['animation'];
+
+/**
+ * Tie-break order for the primary genre: specific buckets before broad ones. `animation` is a
+ * format, not a genre: it never votes (see `primaryGenreFor`).
+ */
 const TIE_ORDER: GenreBucket[] = [
-  'animation',
   'documentary',
   'horror',
   'western',
@@ -55,6 +66,7 @@ const TIE_ORDER: GenreBucket[] = [
 /**
  * A film's primary genre: the bucket reached by the most of its genre items. Wikidata genre
  * lists are long, so a single stray item (one "sports film" on a drama) does not decide it.
+ * `animation` does not vote; it is the primary genre only when no other bucket has a vote.
  */
 export function primaryGenreFor(
   genreQids: readonly string[],
@@ -64,7 +76,24 @@ export function primaryGenreFor(
   for (const q of genreQids) for (const b of closure.get(q) ?? []) votes.set(b, (votes.get(b) ?? 0) + 1);
   let best: GenreBucket | null = null;
   for (const b of TIE_ORDER) if ((votes.get(b) ?? 0) > (best ? votes.get(best)! : 0)) best = b;
-  return best;
+  return best ?? (votes.has('animation') ? 'animation' : null);
+}
+
+/**
+ * The stored genre fields of a film. `animation` is a format flag: set by an animated or anime
+ * film class, or by a genre that reaches the animation root (never by live-action/animated alone).
+ * It is the primary genre only when no other bucket has a vote, also when it comes from the class.
+ */
+export function filmGenres(
+  genreQids: readonly string[],
+  closure: ReadonlyMap<string, ReadonlySet<GenreBucket>>,
+  animatedClass: boolean,
+): { genreBuckets: GenreBucket[]; primaryGenre: GenreBucket | null } {
+  const buckets = bucketsFor(genreQids, closure);
+  return {
+    genreBuckets: animatedClass ? GENRE_BUCKETS.filter((b) => b === 'animation' || buckets.includes(b)) : buckets,
+    primaryGenre: primaryGenreFor(genreQids, closure) ?? (animatedClass ? 'animation' : null),
+  };
 }
 
 /** Maps a root QID to its bucket. */

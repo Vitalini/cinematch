@@ -6,6 +6,7 @@ import { t } from '../i18n/index.ts';
 import type { FilmView } from '../server/films.ts';
 import { api, isAbort } from './api-client.ts';
 import { FilmCover } from './FilmCover.tsx';
+import { titleAndYear } from './film-label.ts';
 import { PICKS_K } from './pick-chain.ts';
 import { PickList } from './PickList.tsx';
 import { RadioGroup } from './RadioGroup.tsx';
@@ -16,8 +17,6 @@ import { usePicks } from './usePicks.ts';
 const COMPANIES: Company[] = ['solo', 'couple', 'kids'];
 /** `closest`: no title is the query or starts with it, so the suggestions are only the closest titles. */
 type Suggest = { status: 'idle' } | { status: 'loading' } | { status: 'done'; query: string; films: FilmView[]; closest: boolean } | { status: 'error' };
-
-const describe = (f: FilmView) => [f.title, f.year].filter((x) => x != null).join(' · ');
 
 /** "Like a film": pick a seed by title, add modifiers, get five films close to it. */
 export function SimilarFilms() {
@@ -56,7 +55,7 @@ export function SimilarFilms() {
             <FilmCover film={seed} variant="thumb" />
             <div className="seed-text">
               <p className="field-label">{t.similar.chosen}</p>
-              <p className="seed-title">{describe(seed)}</p>
+              <p className="seed-title">{titleAndYear(seed)}</p>
             </div>
             <button type="button" className="button button-ghost button-small" onClick={changeFilm}>
               {t.similar.change}
@@ -188,13 +187,20 @@ function SeedSearch({ onChoose }: { onChoose(film: FilmView): void }) {
             onClick={() => onChoose(f)}
           >
             <FilmCover film={f} variant="thumb" />
-            <span className="suggestion-text">
-              <span className="suggestion-title">{f.title}</span>
-              <span className="suggestion-meta">{[f.year, f.runtimeMin != null ? t.card.minutes(f.runtimeMin) : null].filter((x) => x != null).join(' · ')}</span>
-            </span>
+            <SuggestionText film={f} />
           </li>
         ))}
       </ul>
     </div>
+  );
+}
+
+/** A suggestion's title, and under it the year and the runtime: two films of one title tell apart by the year. */
+export function SuggestionText({ film: f }: { film: FilmView }) {
+  return (
+    <span className="suggestion-text">
+      <span className="suggestion-title">{f.title}</span>
+      <span className="suggestion-meta">{[f.year, f.runtimeMin != null ? t.card.minutes(f.runtimeMin) : null].filter((x) => x != null).join(' · ')}</span>
+    </span>
   );
 }

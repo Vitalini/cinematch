@@ -1,15 +1,18 @@
 import { createHash } from 'node:crypto';
 import { statedPrior } from './about.ts';
+import { childrenRule } from './age.ts';
 import { buildFilters, compareQids, familyFilm, passesFilters } from './filters.ts';
-import { keepTastePick, moodFitSets, selectDiverse } from './mmr.ts';
+import { byScore, CLOSE_MOODS, closeMoodFill, fitsMood, fullestOver, keepStatedEras, keepTastePick, KIDS_FILL_BELOW, moodFitSets, pastEraCap, requestCaps, selectDiverse, sharedMoodFirst, wellFitting, withoutEraCap } from './mmr.ts';
 import { closeToLiked, reasonFacts } from './reasons.ts';
 import { catalogScale, type Scales, type SimilarityScale } from './scale.ts';
-import { requestTarget, scoreCandidate, scoringContext, type Scored, type ScoringContext } from './score.ts';
-import type { Candidate, CandidateQuery, CandidateSource, RankContext, RecommendInput, RecommendResult } from './types.ts';
+import { requestTarget, scoreCandidate, scoringContext, seedRules, type Scored, type ScoringContext } from './score.ts';
+import type { Candidate, CandidateQuery, CandidateSource, Filters, MoodId, RankContext, RecommendInput, RecommendResult } from './types.ts';
 import { dot, normalize } from './vector.ts';
 import { DEFAULT_WEIGHTS, ENGINE_VERSION, type Weights } from './weights.ts';
 
 export const DEFAULT_K = 5;
+
+const ranked = (films: readonly Scored[]) => [...films].sort(byScore);
 
 /** JSON with sorted keys, sets as sorted arrays and typed arrays as plain arrays. */
 function canonical(value: unknown): unknown {
@@ -45,9 +48,10 @@ export function rank(candidates: readonly Candidate[], input: RecommendInput, we
   const scales = completeScales(input, { ...refs, liked }, [...unique.values()]);
   const eligible = [...unique.values()].filter((c) => passesFilters(c, filters));
   const known = { ...refs, liked, scales };
-  const { picked, ctx } = pick(eligible, input, weights, known);
+  const { picked, ctx, fill } = choose(eligible, input, filters, weights, known);
   // A prior term decided a pick when the ranking without that term leaves the pick out.
-  const without = (applies: boolean | null | undefined, w: Partial<Weights>) => (applies ? new Set(pick(eligible, input, { ...weights, ...w }, known).picked.map((s) => s.candidate.id)) : null);
+  const without = (applies: boolean | null | undefined, w: Partial<Weights>) =>
+    applies ? new Set(choose(eligible, input, filters, { ...weights, ...w }, known).picked.map((s) => s.candidate.id)) : null;
   const withoutEra = without(ctx.age && ctx.age.eraWeight > 0, { ageEra: 0 });
   const withoutGenre = without(ctx.stated && ctx.stated.lovedGenres.length > 0 && ctx.stated.genreWeight > 0, { aboutGenre: 0 });
   const withoutStatedEra = without(ctx.stated && ctx.stated.eras.length > 0 && ctx.stated.eraWeight > 0, { aboutEra: 0 });
@@ -63,8 +67,9 @@ export function rank(candidates: readonly Candidate[], input: RecommendInput, we
         lovedGenre: missing(withoutGenre, s.candidate.id),
         likedEra: missing(withoutStatedEra, s.candidate.id),
         withKids: missing(withoutKids, s.candidate.id),
-      }),
+      }, fill?.close.get(s.candidate.id)),
     })),
+    ...(fill && fill.close.size > 0 ? { kidsFill: { fit: fill.fit, moods: [...new Set(fill.close.values())] } } : {}),
     engineVersion: ENGINE_VERSION,
     weights,
     catalogVersion: input.catalogVersion,
@@ -72,29 +77,70 @@ export function rank(candidates: readonly Candidate[], input: RecommendInput, we
   };
 }
 
-/** The picks of one ranking over the eligible films, and the scoring context they came from. */
-function pick(eligible: readonly Candidate[], input: RecommendInput, weights: Weights, refs: RankContext & { liked: readonly Candidate[]; scales: Scales }): { picked: Scored[]; ctx: ScoringContext } {
+type Known = RankContext & { liked: readonly Candidate[]; scales: Scales };
+const requestK = (input: RecommendInput) => Math.max(0, Math.floor(input.request.k ?? DEFAULT_K));
+
+/**
+ * The picks of a request. Under a kids rule a mood request with fewer than `KIDS_FILL_BELOW`
+ * eligible films that fit the mood ranks those first, then fills from the close moods
+ * (`closeMoodFill`): `fill` holds how many picks fit and the close mood of each fill pick. When
+ * the era cap leaves that list short, the films that fit the mood and then those of the close
+ * moods fill it past the era cap.
+ */
+function choose(eligible: readonly Candidate[], input: RecommendInput, filters: Filters, weights: Weights, refs: Known): { picked: Scored[]; ctx: ScoringContext; fill?: { fit: number; close: Map<string, MoodId> } } {
+  const { moodId } = input.request;
+  if (moodId && childrenRule(filters)) {
+    const fitting = eligible.filter((c) => fitsMood(c, moodId));
+    if (fitting.length < KIDS_FILL_BELOW) {
+      const k = requestK(input);
+      const caps = requestCaps(input, weights, refs.seed);
+      const first = pick(fitting, input, weights, refs, false);
+      const scored = eligible.map((c) => scoreCandidate(c, first.ctx));
+      const fill = closeMoodFill(first.picked, scored, moodId, k, caps);
+      const closePicks = () => fill.map((f) => f.scored);
+      const fits = [...first.picked, ...pastEraCap([...first.picked, ...closePicks()], ranked(scored.filter((s) => fitsMood(s.candidate, moodId))), k, caps)];
+      fill.push(...closeMoodFill([...fits, ...closePicks()], scored, moodId, k, withoutEraCap(caps)));
+      const close = new Map(fill.map((f) => [f.scored.candidate.id, f.moodId]));
+      return { picked: [...fits, ...closePicks()], ctx: first.ctx, fill: { fit: fits.length, close } };
+    }
+  }
+  return pick(eligible, input, weights, refs);
+}
+
+/**
+ * The picks of one ranking over the eligible films, and the scoring context they came from. When
+ * the era cap leaves fewer than k picks, the best remaining films that keep the other caps fill the
+ * list (`fillPastEra`; the kids fill does this after its close moods).
+ */
+function pick(eligible: readonly Candidate[], input: RecommendInput, weights: Weights, refs: Known, fillPastEra = true): { picked: Scored[]; ctx: ScoringContext } {
   const { scales, liked } = refs;
   const ctx = scoringContext(input, weights, refs.seed, scales);
-  const k = Math.max(0, Math.floor(input.request.k ?? DEFAULT_K));
-  // A person's films keep the series cap but not the genre cap: a director's films often share one genre.
-  const caps = input.request.onlyIds ? { ...weights, maxPerGenre: Infinity } : weights;
-  let pool: Scored[] = [];
-  let diverse: Scored[] = [];
-  for (const films of refs.seed && scales.seed ? seedNeighbourhoods(eligible, refs.seed, scales.seed) : [eligible]) {
-    const scored = films.map((c) => scoreCandidate(c, ctx));
-    // A bare mood ranks only the films that fit it well, so taste orders them but never brings
-    // a poor fit in; the set widens only when it leaves fewer than k picks under the caps.
-    for (pool of ctx.focus === 'mood' ? moodFitSets(scored, ctx.stated?.kidsWeight ? familyFilm : undefined) : [scored]) {
-      diverse = selectDiverse(pool, k, caps);
-      if (diverse.length >= k) break;
+  const k = requestK(input);
+  const caps = requestCaps(input, weights, refs.seed);
+  const sharedSeed = seedRules(input, refs.seed) ? refs.seed : null;
+  // A bare mood ranks only the films that fit it well, so taste orders them but never brings a
+  // poor fit in; the set widens only when it leaves fewer than k picks under the caps.
+  function* pools(): Generator<Scored[]> {
+    for (const films of refs.seed && scales.seed ? seedNeighbourhoods(eligible, refs.seed, scales.seed) : [eligible]) {
+      const scored = films.map((c) => scoreCandidate(c, ctx));
+      yield* ctx.focus === 'mood' ? moodFitSets(scored, ctx.stated?.kidsWeight ? familyFilm : undefined) : [scored];
     }
-    if (diverse.length >= k) break;
   }
+  const { picked: capped, pool, widest } = fullestOver(pools(), k, (p) => (sharedSeed ? sharedMoodFirst(p, sharedSeed, k, caps) : selectDiverse(p, k, caps)));
+  // Past the era cap, the films of the pool the picks came from first, then those of the widest pool.
+  const diverse = fillPastEra ? [...capped, ...pastEraCap(capped, [...ranked(pool), ...ranked(widest)], k, caps)] : capped;
   // A request with content keeps its picks on the content; only a bare mood keeps a taste pick,
   // and only one from the same well-fitting set.
-  const picked = ctx.focus === 'mood' ? keepTastePick(diverse, pool, liked, weights, (c, l) => closeToLiked(c, l, scales)) : diverse;
-  return { picked, ctx };
+  const picked = ctx.focus === 'mood' ? keepTastePick(diverse, pool, liked, caps, (c, l) => closeToLiked(c, l, scales)) : diverse;
+  // Eras stated in "About you" keep at least three picks on an implicit request, from the same set.
+  return { picked: ctx.stated?.eras.length ? keepStatedEras(picked, pool, ctx.stated.eras, caps) : picked, ctx };
+}
+
+/** The first well-fitting set `rank` forms for a bare mood request without a seed or liked films, over `candidates`. */
+export function firstWellFitting(candidates: readonly Candidate[], input: RecommendInput, weights: Weights = DEFAULT_WEIGHTS): Scored[] {
+  const filters = buildFilters(input);
+  const ctx = scoringContext(input, weights);
+  return wellFitting(candidates.filter((c) => passesFilters(c, filters)).map((c) => scoreCandidate(c, ctx)));
 }
 
 /**
@@ -182,5 +228,10 @@ export async function recommend(input: RecommendInput, deps: { source: Candidate
   const kids = profile.stated != null && (statedPrior(profile.stated, request, profile.ratedCount, weights)?.kidsWeight ?? 0) > 0;
   const candidates = [...(await source.candidates(query)), ...(kids ? await source.candidates({ ...query, filters: { ...query.filters, kids: true } }) : [])];
   const likedFilms = liked.filter((l) => profile.likedIds.has(l.id));
-  return rank(candidates, input, weights, { seed: seed ?? null, liked: likedFilms, scales: await fetchScales(source, input, seed ?? null, likedFilms) });
+  const refs = { seed: seed ?? null, liked: likedFilms, scales: await fetchScales(source, input, seed ?? null, likedFilms) };
+  const result = rank(candidates, input, weights, refs);
+  if (!result.kidsFill || !request.moodId) return result;
+  // The kids fill ranks films that fit the close moods: fetch the films nearest to each of them too.
+  const close = await Promise.all(CLOSE_MOODS[request.moodId].map(async (moodId) => source.candidates(await candidateQuery({ ...input, request: { ...request, moodId } }, weights, null, source))));
+  return rank([...candidates, ...close.flat()], input, weights, refs);
 }

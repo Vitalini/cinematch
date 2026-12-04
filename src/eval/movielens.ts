@@ -17,7 +17,8 @@ import { recommend } from '../engine/recommend.ts';
 import type { RecommendInput } from '../engine/types.ts';
 import { buildProfile, type Reaction } from '../server/profile.ts';
 import { mostPopular } from './baselines.ts';
-import { bootstrap, ndcgAtK, recallAtK, shuffled } from './metrics.ts';
+import { bootstrap, ndcgAtK, recallAtK } from './metrics.ts';
+import { shuffle } from './prng.ts';
 import { loadEvalCatalog, writeReport } from './run.ts';
 import { fromRoot } from '../paths.ts';
 
@@ -136,7 +137,7 @@ export async function runMovieLens(opts: { fetchImpl?: FetchLike; dir?: string; 
     const imdb = await db.execute<{ id: string; imdb_id: string }>(sql`select id, imdb_id from film where imdb_id is not null`);
     const splits = temporalSplit(joinRatings(files.links, files.ratings, new Map(imdb.rows.map((r) => [r.imdb_id, r.id]))));
     if (splits.length === 0) throw new Skip('no MovieLens user has enough ratings of catalog films');
-    const users = shuffled(splits, 7).slice(0, MAX_USERS);
+    const users = shuffle(splits, 7).slice(0, MAX_USERS);
     const engine = { recall20: [] as number[], ndcg10: [] as number[] };
     const popular = { recall20: [] as number[], ndcg10: [] as number[] };
     for (const u of users) {

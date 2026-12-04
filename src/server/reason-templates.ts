@@ -59,6 +59,8 @@ export function renderReason(f: ReasonFact, ctx: ReasonContext): string | null {
       return r.likedEra(t.aboutYou.eras[f.era].phrase);
     case 'with_kids':
       return r.withKids;
+    case 'close_mood':
+      return r.closeMood(t.moods[f.moodId].label);
   }
 }
 

@@ -39,6 +39,7 @@ function fakeClient(opts: { timeoutOnWideWindows?: boolean; timeoutOnLabelsOver?
         return from! <= 2000 && 2000 < to! ? POOL : [];
       }
       if (q.includes('VALUES ?root')) return recorded.closure!;
+      if (q.includes('VALUES ?animatedClass')) return [];
       if (q.includes('?labelEn') && q.includes('VALUES ?item')) {
         if (opts.timeoutOnLabelsOver && q.split('wd:').length - 1 > opts.timeoutOnLabelsOver) throw new QueryTimeoutError('deadline');
         return pick(recorded.labels!, q, 'item');

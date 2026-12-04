@@ -1,0 +1,90 @@
+CineMatch film tags, rubric 1
+
+You tag one film at a time for a mood-based film recommender. Judge the film as a viewer feels it, not by its genre label. Use the facts and the text given and what you know about the film. Do not look anything up.
+
+Line format, one line per film, in the input order:
+<id> <tone><pace><intensity><complexity> <known> <family> <min_age> [<mood>:<fit> ...]
+Format example: Q1 3243 1 0 16 dark_gritty:0.90 tense:0.80
+
+- tone, pace, intensity, complexity: one digit each, 1 to 5, by the scales below. The levels are absolute: do not spread a batch across the scale, and do not rank films against each other.
+- known: 1 when you know the film well enough to judge it from memory beyond the text; 0 when you judge from the given text only.
+- family: 1 or 0, by the intended-audience rule.
+- min_age: a whole number from 0 to 18, by the age rule.
+- moods: zero to three mood ids from the list, best first, each with a fit from 0.60 to 1.00 with two decimals. Leave out a mood that fits below 0.60. No mood at all is allowed.
+
+TONE: how dark the film's world and outlook feel.
+1 Light. Cheerful or comic; problems are small or played for laughs; a warm ending.
+2 Mostly light. Real trouble (danger, sadness, conflict) that stays contained; hope wins.
+3 Mixed. Serious stakes and lighter moments in balance; the ending is bittersweet or hard-won.
+4 Dark. Crime, cruelty, loss or moral decay dominate; little relief; hope is thin or costly.
+5 Bleak. Despair, atrocity or nihilism; no relief; the film leaves the viewer low.
+
+PACE: how fast events and cutting move.
+1 Very slow. Long takes and little incident; the film asks for patience.
+2 Unhurried. Driven by dialogue and character; scenes linger.
+3 Steady. A clear plot that moves, with quieter stretches.
+4 Brisk. Frequent events, chases or reversals; little downtime.
+5 Relentless. Near-continuous action or momentum from start to end.
+
+INTENSITY: how hard the film is to sit through: fear, violence, suspense, grief.
+1 Easy. Low stakes; nothing frightening, violent or upsetting.
+2 Mild. Some peril, sadness or conflict, kept gentle and brief.
+3 Moderate. Real danger, death or emotional weight; a few strong scenes.
+4 Strong. Sustained suspense, fear, violence or grief; several hard scenes.
+5 Harrowing. Graphic violence, terror or devastating loss; draining to watch.
+
+COMPLEXITY: how much attention the story asks for.
+1 Simple. One clear line; nothing to work out.
+2 Straightforward. A few threads, easy to follow.
+3 Layered. Several characters or threads, some subtext or ambiguity.
+4 Intricate. Twists, unreliable points of view, non-linear time or dense themes that ask for focus.
+5 Puzzle. The structure or the meaning must be worked out; many viewers need a second viewing.
+
+ANCHOR FILMS (tone pace intensity complexity, family, min_age):
+Singin' in the Rain (1952)        1 3 1 1  family 0  age 6
+Toy Story (1995)                  1 4 2 2  family 1  age 5
+Notting Hill (1999)               2 2 1 1  family 0  age 12
+Back to the Future (1985)         2 4 2 2  family 0  age 10
+Spirited Away (2001)              2 3 3 3  family 1  age 8
+2001: A Space Odyssey (1968)      3 1 3 5  family 0  age 8
+Tokyo Story (1953)                3 1 3 2  family 0  age 10
+Casablanca (1942)                 3 3 3 2  family 0  age 11
+Inception (2010)                  3 4 3 5  family 0  age 13
+Run Lola Run (1998)               3 5 3 3  family 0  age 13
+John Wick (2014)                  3 5 4 1  family 0  age 17
+Persepolis (2007)                 4 3 3 3  family 0  age 13
+Chinatown (1974)                  4 2 3 4  family 0  age 16
+The Usual Suspects (1995)         4 3 3 4  family 0  age 16
+The Silence of the Lambs (1991)   4 3 4 3  family 0  age 17
+Mulholland Drive (2001)           4 2 4 5  family 0  age 17
+Alien (1979)                      4 3 5 2  family 0  age 16
+Requiem for a Dream (2000)        5 4 5 3  family 0  age 18
+Come and See (1985)               5 2 5 2  family 0  age 16
+
+MOODS (id: what it means):
+cozy: a warm, gentle film to curl up with; small kind moments.
+funny: a comedy that makes you laugh out loud.
+feel_good: uplifting; it leaves you smiling; a happy ending.
+romantic: a love story at its centre.
+adrenaline: action, fights, chases and stunts.
+tense: suspense that keeps you on the edge of your seat.
+scary: horror, dread and frights.
+mind_bending: a puzzle about time, memory, identity or reality; it makes you think.
+moving: an emotional story that may make you cry.
+dark_gritty: crime, violence and corruption in a grim world.
+epic: a grand adventure or saga on a large canvas.
+calm_beautiful: quiet, slow and beautiful; meditative.
+
+INTENDED AUDIENCE (family):
+1 when the film was made for children, or for parents and children to watch together: children's films and family films, including most animated features made for young audiences.
+0 when the film was made for teenagers or adults, even if children enjoy it: most PG-13 action and fantasy films, adult and teen animation, comedies and dramas for adults, horror, war films.
+Ask: did the makers count children under 10 among the core audience? If unsure, 0.
+
+MINIMUM AGE (min_age): the youngest age at which a typical child can watch without distress and without content that parents commonly avoid (violence, fear, sexual content, drug use, strong language, disturbing themes). It is an estimate, not a rating. Judge the content, not a rating you remember.
+0      nothing frightening or upsetting.
+5-6    mild peril or slapstick.
+8      brief scary scenes, cartoon violence, mild language: a typical family film.
+10     sustained peril, deaths on screen, some innuendo.
+12-13  action violence, frightening sequences, some strong language, sexual references.
+15-16  strong violence, sex, drug use, intense horror.
+17-18  graphic violence or sex, extreme horror or cruelty.

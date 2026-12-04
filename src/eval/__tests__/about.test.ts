@@ -32,18 +32,18 @@ describe('the about evaluation, on synthetic picks', () => {
   });
 
   it('throws naming the failed property and profile, and returns one line otherwise', () => {
-    const verdicts = { a1: true, a2: true, a3: null, a4: true, a5: null, a6: true, a7: false, a8: true, a9: null, a10: null, a11: null, a12: null, a13: null, a14: true, a15: true, a16: true };
+    const verdicts = { a1: true, a2: true, a3: null, a4: true, a5: null, a6: true, a7: false, a8: true, a9: null, a10: null, a11: null, a12: null, a13: null, a14: true, a15: true, a16: true, a17: null };
     const row = (over: Partial<AboutRow>): AboutRow => ({
       profile: 'noir',
-      ...{ never: null, explicitUntouched: null, namingWins: null, lovedShare: null, ceiling: null, fade: null, company: null, kids: null, child: null, kidsChip: { checked: 5, passed: 5 }, companyOnce: { equal: 0, total: 0, kidsChipNoLean: { checked: 5, passed: 5 } }, nextPage: { picks: 5, repeated: 0, never: null, ceiling: null, child: null, kidsChip: { checked: 5, passed: 5 } } },
+      ...{ never: null, explicitUntouched: null, namingWins: null, lovedShare: null, ceiling: null, fade: null, company: null, kids: null, child: null, kidsChip: { checked: 5, passed: 5 }, companyOnce: { equal: 0, total: 0, kidsChipNoLean: { checked: 5, passed: 5 } }, nextPage: { picks: 5, repeated: 0, never: null, ceiling: null, child: null, kidsChip: { checked: 5, passed: 5 } }, statedEra: null },
       medianYear: { answers: 1960, empty: 1990 },
       ...verdicts,
       ...over,
     });
     const report = (rows: AboutRow[]): AboutReport => ({ catalogVersion: 'v', catalogChecksum: 'c', refYear: 2026, weights: { aboutGenre: 0.1, aboutEra: 0.1, aboutCompany: 0.04, aboutKids: 0.05, aboutHalfRatings: 10 }, rows });
-    expect(checkAboutProperties(report([row({}), row({ profile: 'couple', a7: true, a8: null })]))).toBe('about A1-A6, A9-A16: OK; A7, A8 (report only): A7 noir FAIL, couple ok; A8 noir ok');
+    expect(checkAboutProperties(report([row({}), row({ profile: 'couple', a7: true, a8: null })]))).toBe('about A1-A6, A9-A17: OK; A7, A8 (report only): A7 noir FAIL, couple ok; A8 noir ok');
     expect(() => checkAboutProperties(report([row({ a4: false }), row({ profile: 'child', a9: false })]))).toThrow('about properties fail: A4 noir, A9 child');
-    for (const p of ['a1', 'a2', 'a3', 'a5', 'a6', 'a10', 'a11', 'a12', 'a13', 'a14', 'a15', 'a16'] as const) expect(() => checkAboutProperties(report([row({ [p]: false })]))).toThrow(`${p.toUpperCase()} noir`);
+    for (const p of ['a1', 'a2', 'a3', 'a5', 'a6', 'a10', 'a11', 'a12', 'a13', 'a14', 'a15', 'a16', 'a17'] as const) expect(() => checkAboutProperties(report([row({ [p]: false })]))).toThrow(`${p.toUpperCase()} noir`);
   });
 });
 
@@ -74,6 +74,13 @@ describe('the about evaluation on the fixture catalog, without the language mode
       expect(r.a2).toBeNull();
       expect(r.a3).toBeNull();
     }
+  });
+
+  it('keeps 3 of 5 picks in the stated era wherever the well-fitting set holds 3, for the "2010 on" profile only (A17)', () => {
+    for (const r of report.rows) expect(r.a17 != null, r.profile).toBe(r.profile === 'recent');
+    const recent = report.rows.find((r) => r.profile === 'recent')!;
+    expect(recent.statedEra!.checked).toBeGreaterThan(0);
+    expect(recent.a17).toBe(true);
   });
 
   it('keeps every pick with the With-kids chip to family films, for every profile (A14)', () => {

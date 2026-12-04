@@ -19,6 +19,8 @@ interface Part {
   key: string;
   text: string;
   private?: boolean;
+  /** Leads whatever other cards say: the close mood of a kids fill pick. */
+  always?: boolean;
 }
 
 /** A line part leads at most this many cards of one page. */
@@ -33,12 +35,15 @@ function filmParts(pick: CardPick, ctx: ReasonContext): Part[] {
 }
 
 /**
- * Why it fits, strongest first: the viewer's own answers, then the mood words on the axes the
- * mood leaves open (both, then the stronger alone), then acclaim, then a lesser-known film. The
- * seed, the typed text and the runtime limit only restate the request, so they never lead.
+ * Why it fits, strongest first: the close mood of a kids fill pick (it leads on every such card),
+ * the viewer's own answers, then the mood words on the axes the mood leaves open (both, then the
+ * stronger alone), then acclaim, then a lesser-known film. The seed, the typed text and the
+ * runtime limit only restate the request, so they never lead.
  */
 function fitParts(pick: CardPick, ctx: ReasonContext): Part[] {
   const parts: Part[] = [];
+  const close = pick.facts.find((f) => f.kind === 'close_mood');
+  if (close) parts.push({ key: close.kind, text: renderReason(close, ctx)!, always: true });
   for (const f of pick.facts) if (PRIVATE_FACTS.has(f.kind)) parts.push({ key: f.kind, text: renderReason(f, ctx)!, private: true });
   const mood = pick.facts.find((f) => f.kind === 'mood_match');
   if (mood) {
@@ -62,7 +67,7 @@ function fitParts(pick: CardPick, ctx: ReasonContext): Part[] {
 export function cardLines(page: readonly CardPick[], ctx: ReasonContext): CardLine[] {
   const led = new Map<string, number>();
   const first = (parts: Part[]) => {
-    const part = parts.find((p) => (led.get(p.key) ?? 0) < MAX_PER_PAGE);
+    const part = parts.find((p) => p.always || (led.get(p.key) ?? 0) < MAX_PER_PAGE);
     if (part) led.set(part.key, (led.get(part.key) ?? 0) + 1);
     return part;
   };

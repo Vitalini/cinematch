@@ -4,6 +4,8 @@ import type { Row } from './client.ts';
 /** Wikidata items the queries rely on. The ingest checks the reviewer labels before it starts. */
 export const WD = {
   film: 'Q11424',
+  animatedFilm: 'Q202866',
+  animeFilm: 'Q20650540',
   filmSeries: 'Q24856',
   minute: 'Q7727',
   rottenTomatoes: 'Q105584',
@@ -13,6 +15,19 @@ export const REVIEWER_LABELS: Record<string, string> = {
   [WD.rottenTomatoes]: 'Rotten Tomatoes',
   [WD.metacritic]: 'Metacritic',
 };
+
+/**
+ * Classes (P31) of a film. The pool query selects `film` only; animated and anime films join
+ * through the explicit id list (`catalog/animated-films.json`), and the admin add takes all three.
+ */
+export const FILM_CLASSES: readonly string[] = [WD.film, WD.animatedFilm, WD.animeFilm];
+/** The film classes that make a film animated (the `animation` bucket). */
+export const ANIMATED_FILM_CLASSES: readonly string[] = [WD.animatedFilm, WD.animeFilm];
+/**
+ * Studio canons typed film series on Wikidata (Walt Disney Animation Studios, DreamWorks Animation and
+ * Studio Ghibli feature films). They are not a series: the series cap falls back to the franchise.
+ */
+export const NOT_A_SERIES: readonly string[] = ['Q56070713', 'Q26196748', 'Q104830727'];
 
 const values = (qids: readonly string[]) => qids.map((q) => `wd:${q}`).join(' ');
 const dateTime = (year: number) => `"${year}-01-01T00:00:00Z"^^xsd:dateTime`;
@@ -32,6 +47,23 @@ export function poolQuery(fromYear: number, toYear: number): string {
 }
 
 /**
+ * The id-list query: items typed one of `classes` and none of `exclude` (the film class, which the
+ * pool query already selects), with a release date in [fromYear, toYear), an English Wikipedia
+ * article and a duration in minutes, with their sitelinks. One row per item and class.
+ */
+export function listQuery(classes: readonly string[], exclude: readonly string[], fromYear: number, toYear: number): string {
+  return `SELECT ?film ?cls ?sl ?title (MIN(?d) AS ?dur) WHERE {
+  VALUES ?cls { ${values(classes)} }
+  ?film wdt:P31 ?cls; wdt:P577 ?date.
+  FILTER(?date >= ${dateTime(fromYear)} && ?date < ${dateTime(toYear)})
+  FILTER NOT EXISTS { VALUES ?not { ${values(exclude)} } ?film wdt:P31 ?not. }
+  ?article schema:about ?film; schema:isPartOf <https://en.wikipedia.org/>; schema:name ?title.
+  ?film wikibase:sitelinks ?sl.
+  ?film p:P2047/psv:P2047 [wikibase:quantityAmount ?d; wikibase:quantityUnit wd:${WD.minute}].
+} GROUP BY ?film ?cls ?sl ?title`;
+}
+
+/**
  * The pool fields (sitelinks, English article, duration) of given items, in the shape of the pool
  * query, for refreshing or adding films by id. The duration is optional here.
  */
@@ -42,6 +74,23 @@ export function entryQuery(qids: readonly string[]): string {
   ?film wikibase:sitelinks ?sl.
   OPTIONAL { ?film p:P2047/psv:P2047 [wikibase:quantityAmount ?d; wikibase:quantityUnit wd:${WD.minute}]. }
 } GROUP BY ?film ?sl ?title`;
+}
+
+/** The given items that are typed an animated or anime film. */
+export function animatedQuery(qids: readonly string[]): string {
+  return `SELECT DISTINCT ?film WHERE {
+  VALUES ?film { ${values(qids)} }
+  VALUES ?animatedClass { ${values(ANIMATED_FILM_CLASSES)} }
+  ?film wdt:P31 ?animatedClass.
+}`;
+}
+
+/** Original titles (P1476) and the labels in the film's original language (P364, its code P424). */
+export function altTitlesQuery(qids: readonly string[]): string {
+  return `SELECT ?film ?value WHERE {
+  VALUES ?film { ${values(qids)} }
+  { ?film wdt:P1476 ?value. } UNION { ?film wdt:P364 ?lang. ?lang wdt:P424 ?code. ?film rdfs:label ?value. FILTER(LANG(?value) = ?code) }
+}`;
 }
 
 /** Single-valued facts per film. Aggregates keep the answer deterministic. */
@@ -223,7 +272,7 @@ export function parseRelations(rows: Row[]): Map<string, Relations> {
       genreQids: [...a.genre].sort(byQid),
       directorQids: [...a.director].sort(byQid),
       castQids: cast.slice(0, MAX_CAST),
-      seriesQid: [...a.series].sort(byQid)[0] ?? null,
+      seriesQid: [...a.series].filter((q) => !NOT_A_SERIES.includes(q)).sort(byQid)[0] ?? null,
       franchiseQid: [...a.franchise].sort(byQid)[0] ?? null,
     });
   }

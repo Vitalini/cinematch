@@ -106,6 +106,15 @@ describe('pages of picks', () => {
     expect(html).toContain(t.tonight.fewer(3));
   });
 
+  it('says how many films fit the mood with kids above a page filled from close moods, on the first page only', () => {
+    const html = render({ items: range(1, 5), understood: { company: 'kids', moodId: 'scary', kidsFill: { fit: 1, moods: ['dark_gritty'] } } });
+    expect(html).toContain(`data-testid="kids-fill">${t.tonight.kidsFill(1)}<`);
+    expect(t.tonight.kidsFill(3)).toBe('Only 3 films fit this mood with kids. Close ones follow.');
+    expect(html.indexOf('kids-fill')).toBeLessThan(html.indexOf('Film 1'));
+    expect(render({ items: range(6, 10), page: 2, understood: { kidsFill: { fit: 1, moods: ['dark_gritty'] } } })).not.toContain('kids-fill');
+    expect(render({ items: range(1, 5) })).not.toContain('kids-fill');
+  });
+
   it('names the picks of a later page and leads back to the first five', () => {
     const html = render({ items: range(6, 10), page: 2, more: true });
     expect(html).toContain('data-testid="picks-page">Picks 6–10 for this request<');

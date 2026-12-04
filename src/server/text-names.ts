@@ -27,8 +27,18 @@ export interface PersonHit {
 }
 
 export interface TextNames {
-  /** The film, else the series, whose title is the phrase, else one that starts with it at a word boundary. */
+  /**
+   * The film, else the series, whose title is the phrase; else the film whose alternate title is;
+   * else the same two by a title that starts with the phrase at a word boundary. Never a close
+   * spelling of an alternate title.
+   */
   title(phrase: string): TitleHit | null;
+  /**
+   * The film whose original or alternate title is the whole phrase, when no title is: a phrase of
+   * two or more words, or one word of two or more characters with a letter outside the Latin script
+   * ("千と千尋の神隠し"). Never an everyday Latin word ("grave", "victory"), a prefix or a close spelling.
+   */
+  altTitle(phrase: string): TitleHit | null;
   /** The film whose title is closest in spelling, at a trigram similarity of at least `CLOSE_TITLE_MIN_SIMILARITY`. */
   closeTitle(phrase: string): TitleHit | null;
   /** The person a 2-4-word span of `text` names in full, else the owner of the one `leftover` word as a surname, when the text writes it as a name. */
@@ -93,6 +103,11 @@ export const COMMON_WORDS: ReadonlySet<string> = new Set(
     .split(' '),
 );
 
+/** A letter of any script but Latin. */
+const NON_LATIN_RE = /(?!\p{Script=Latin})\p{L}/u;
+/** A key `altTitle` may read: two or more words, or one word of two or more characters with a non-Latin letter. */
+const altPhrase = (key: string) => key.includes(' ') || ([...key].length >= 2 && NON_LATIN_RE.test(key));
+
 const cache = new WeakMap<SearchIndex, TextNames>();
 
 /** The title and person rules over one search index (built once per index). */
@@ -119,20 +134,37 @@ export function textNames(index: SearchIndex): TextNames {
     end,
   });
   const titleHit = (e: TitleEntry): TitleHit => ({ kind: e.kind, id: e.id, title: e.title });
+  type Match = (e: TitleEntry) => boolean;
+  /** The match tiers of a phrase, in order: title, alternate title, then their starts for two words or six letters. */
+  const tiers = (phrase: string): Match[] => {
+    const qk = normalizeTitle(phrase);
+    if (!qk) return [];
+    const keys = [...new Set([qk, bareOf(qk)])];
+    const starts = (k: string) => keys.some((q) => k.startsWith(`${q} `));
+    const exact: Match = (e) => keys.includes(e.key) || keys.includes(e.bare);
+    const altExact: Match = (e) => e.alts.some((a) => keys.includes(a.key) || keys.includes(a.bare));
+    const prefix: Match = (e) => [e.key, e.bare].some(starts);
+    const altPrefix: Match = (e) => e.alts.some((a) => [a.key, a.bare].some(starts));
+    return qk.includes(' ') || qk.length >= PREFIX_MIN_CHARS ? [exact, altExact, prefix, altPrefix] : [exact, altExact];
+  };
+  /** The best-known film one tier takes, else its best-known series. */
+  const best = (match: Match) => {
+    const found = titles.filter(match).sort(byFame);
+    return found.find((e) => e.kind === 'film') ?? found[0];
+  };
 
   const names: TextNames = {
     title(phrase) {
-      const qk = normalizeTitle(phrase);
-      if (!qk) return null;
-      const keys = [...new Set([qk, bareOf(qk)])];
-      const exact = (e: TitleEntry) => keys.includes(e.key) || keys.includes(e.bare);
-      const prefix = (e: TitleEntry) => [e.key, e.bare].some((k) => keys.some((q) => k.startsWith(`${q} `)));
-      for (const match of qk.includes(' ') || qk.length >= PREFIX_MIN_CHARS ? [exact, prefix] : [exact]) {
-        const found = titles.filter(match).sort(byFame);
-        const best = found.find((e) => e.kind === 'film') ?? found[0];
-        if (best) return titleHit(best);
+      for (const match of tiers(phrase)) {
+        const e = best(match);
+        if (e) return titleHit(e);
       }
       return null;
+    },
+    altTitle(phrase) {
+      const [exact, altExact] = tiers(phrase);
+      const e = exact && altPhrase(normalizeTitle(phrase)) && !best(exact) && best(altExact!);
+      return e ? titleHit(e) : null;
     },
     closeTitle(phrase) {
       const qk = normalizeTitle(phrase);

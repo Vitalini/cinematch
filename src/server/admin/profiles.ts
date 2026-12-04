@@ -23,7 +23,7 @@ export type AgeBand = 'under_13' | 'teen' | 'adult';
 export function ageBand(birthYear: number | null, refYear: number): AgeBand | null {
   if (birthYear == null) return null;
   const rule = minorRule({ birthYear, refYear });
-  return rule.kids ? 'under_13' : rule.teenAge != null ? 'teen' : 'adult';
+  return rule.childAge != null ? 'under_13' : rule.teenAge != null ? 'teen' : 'adult';
 }
 
 /**

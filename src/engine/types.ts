@@ -129,8 +129,13 @@ export interface Candidate {
   awardWins: number;
   /** Mean critic score in [0, 1], when the film has any. */
   criticScore: number | null;
-  /** Null when the film has no `film_mood` row. `fits` holds a continuous fit to every mood once `derive` has run. */
-  mood: { axes: Axes; fits: Partial<Record<MoodId, number>>; familyOk: boolean } | null;
+  /**
+   * Null when the film has no `film_mood` row. `fits` holds a continuous fit to every mood once
+   * `derive` has run. `family` (made for families), `ageMin` (the estimated minimum age) and
+   * `known` (judged from memory, not from the text alone) come from the tag file; they are null on
+   * zero-shot rows, so "tagged" means `family != null`.
+   */
+  mood: { axes: Axes; fits: Partial<Record<MoodId, number>>; familyOk: boolean; family: boolean | null; ageMin: number | null; known: boolean | null } | null;
 }
 
 export type ReasonFact =
@@ -148,7 +153,9 @@ export type ReasonFact =
   /** An era the viewer said they like brought this pick in: it is not in the ranking without that term. */
   | { kind: 'liked_era'; era: EraId }
   /** Watching with kids brought this pick in: it is not in the ranking without that term. */
-  | { kind: 'with_kids' };
+  | { kind: 'with_kids' }
+  /** Under a kids rule too few films fit the requested mood: this pick fits a close one. */
+  | { kind: 'close_mood'; moodId: MoodId };
 
 export interface Components {
   taste: number;
@@ -170,6 +177,8 @@ export interface Components {
   company?: number;
   /** The kids lean: its weight for a family film (`familyFilm`), else 0; present only on a request that names no company and no topic, for Kids among other company. */
   withKids?: number;
+  /** The audience term of a tagged family seed: minus `AUDIENCE_PENALTY` for a film far older in audience, else 0; present only for "like X" with such a seed. */
+  audience?: number;
 }
 
 export interface RecommendItem {
@@ -181,6 +190,8 @@ export interface RecommendItem {
 
 export interface RecommendResult {
   items: RecommendItem[];
+  /** Under a kids rule fewer than five films fit the requested mood: how many picks fit it, and the close moods the others fit. */
+  kidsFill?: { fit: number; moods: MoodId[] };
   engineVersion: string;
   weights: Weights;
   catalogVersion: string;
@@ -198,8 +209,10 @@ export interface Filters {
   axisMin: Partial<Axes>;
   /** Highest axis values a film may have: `lighter` strictly below the seed, "slow" and "not depressing" text. Needs a mood row. */
   axisMax: Partial<Axes>;
-  /** Company "kids", or a viewer under 13. */
+  /** Company "kids" (the With-kids rule). */
   kids: boolean;
+  /** The age floor of a viewer under 13 (the child rule), else null. */
+  childAge: number | null;
   /** The age floor of a viewer from 13 to 17 (the teen rule), else null. */
   teenAge: number | null;
   /** Films that must not appear: the profile's exclusions, its liked films, the seed itself and the films the request excludes. */

@@ -88,6 +88,8 @@ function describeFact(f: ReasonFact, title: (id: string) => string): string {
       return `brought in by the liked era ${f.era}`;
     case 'with_kids':
       return 'brought in by watching with kids';
+    case 'close_mood':
+      return `kids fill: fits the close mood ${f.moodId}`;
   }
 }
 

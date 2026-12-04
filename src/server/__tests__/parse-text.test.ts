@@ -223,6 +223,52 @@ describe('the seed phrase', () => {
   });
 });
 
+describe('a title typed alone', () => {
+  const wages: TitleRow = { id: 'Q20', kind: 'film', title: 'The Wages of Fear', sitelinks: 40, embedded: true, hidden: false, altKeys: ['le salaire de la peur'] };
+  const names = textNames(buildIndex([wages], []));
+  const typed: string[] = [];
+  const cozy = moodEmbedder('cozy');
+  /** Records every embedded text. */
+  const embedder: Embedder = {
+    ...cozy,
+    embed(texts) {
+      typed.push(...texts);
+      return cozy.embed(texts);
+    },
+  };
+  const parseAlone = (text: string) => parseText(text, { embedder, names });
+
+  it('reads a whole original or alternate title as the film’s own title', async () => {
+    const english = await parseAlone('The Wages of Fear');
+    typed.length = 0;
+    const original = await parseAlone('Le Salaire de la peur');
+    expect(original).toEqual({ ...english, altTitle: { filmId: 'Q20', title: 'The Wages of Fear' } });
+    expect(typed).toContain(`${QUERY_PREFIX}The Wages of Fear`);
+    expect(english.altTitle).toBeUndefined();
+  });
+
+  it('reads no title from the start of an alternate title or from a longer text', async () => {
+    for (const text of ['Le Salaire', 'Le Salaire de la peur but shorter']) {
+      const parsed = await parseAlone(text);
+      expect(parsed.altTitle, text).toBeUndefined();
+      expect(parsed.rest, text).toContain('Salaire');
+    }
+    expect((await parseAlone('like Le Salaire de la peur')).request.seed).toMatchObject({ filmId: 'Q20' });
+  });
+
+  it('reads a one-word alternate title, or one the rules read a request from, as typed', async () => {
+    const alts = { grave: 'Q21', 'piccoli gangsters': 'Q22', 'summer of the 1980s': 'Q23', 'family plot': 'Q24', 'short cuts': 'Q25', 'not too dark': 'Q26', 'no westerns here': 'Q27' };
+    const rows = Object.entries(alts).map(([key, id]): TitleRow => ({ id, kind: 'film', title: `Film ${id}`, sitelinks: 10, embedded: true, hidden: false, altKeys: [key] }));
+    const plainNames = textNames(buildIndex(rows.map((r) => ({ ...r, altKeys: [] })), []));
+    const altNames = textNames(buildIndex(rows, []));
+    for (const text of Object.keys(alts)) {
+      const read = await parseText(text, { embedder: cozy, names: altNames });
+      expect(read.altTitle, text).toBeUndefined();
+      expect(read, text).toEqual(await parseText(text, { embedder: cozy, names: plainNames }));
+    }
+  });
+});
+
 describe('the surname rule on typed requests', () => {
   const people = ['Stanley Kubrick', 'Quentin Tarantino', 'Christopher Nolan', 'Alfred Hitchcock', 'Akira Kurosawa', 'Yasujirō Ozu', 'Henry King', 'Robert Wise', 'Oliver Stone', 'Shane Black', 'David Lean'];
   const titles: TitleRow[] = people.flatMap((_, p) => [0, 1, 2].map((i) => ({ id: `Q${1000 + p * 10 + i}`, kind: 'film' as const, title: `Film ${p} ${i}`, sitelinks: 10, embedded: true, hidden: false })));

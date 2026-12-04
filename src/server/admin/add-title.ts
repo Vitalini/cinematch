@@ -128,7 +128,7 @@ export async function addTitle(rt: Runtime, body: AddParams): Promise<JobView> {
 
 const REFUSALS: Partial<Record<PreviewWarning, (t: FetchedTitle) => string>> = {
   season_item: (t) => `${t.id} is a season item; add the series instead.`,
-  not_a_title: (t) => `${t.id} is not a film or a series (${t.classLabels.join(', ') || 'no class'}).`,
+  not_a_title: (t) => `${t.id} is not a film (live-action, animated or anime) or a series (${t.classLabels.join(', ') || 'no class'}).`,
   no_article: (t) => `${t.id} has no English Wikipedia article.`,
   no_facts: (t) => `Wikidata returned no facts for ${t.id}.`,
 };

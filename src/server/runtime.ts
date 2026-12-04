@@ -90,7 +90,7 @@ export async function createRuntime(opts: {
     }));
   const counts = new Map<string, Promise<ThemeCounts>>();
   const cachedCounts = (rule: Suitability) => {
-    const key = `${rule.kids}:${rule.teenAge}`;
+    const key = `${rule.kids}:${rule.childAge}:${rule.teenAge}`;
     let hit = counts.get(key);
     if (!hit) {
       hit = themeCounts(opts.db, rule).catch((err: unknown) => {

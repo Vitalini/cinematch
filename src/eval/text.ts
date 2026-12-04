@@ -9,12 +9,15 @@
  *
  * X1 (blocking) people: every labelled surname and full name resolves to its person, and no other text to anyone.
  * X2 (blocking) titles, read as "like <phrase>": no wrong film, no series read as a film, at most
- *   one false seed among the phrases that are no title, at most three misses among the titles.
+ *   one false seed among the phrases that are no title, at most three misses among the titles. A
+ *   film label that names the film id (and its year, for the reader) counts only that film as right.
+ *   The run also prints X2 with the films' alternate titles left out, for comparison. Texts typed
+ *   alone (`whole-titles.jsonl`): no wrong film and no text that is no title read as one; misses are reported.
  * X3 (blocking) moods: no text keeps a mood outside its labels, and at least 18 of 42 keep a right one.
  * X4 (blocking) phrases: every phrase case parses to its expected applied and dropped words, era,
  *   bounds, axis target, runtime and genres.
  * X5 (blocking) bounds: on the catalog, every pick of every phrase case with a bound keeps it.
- * X6 (blocking) unread: "asdfgh" and "Miyazaki" read as nothing; no golden text and no text with a
+ * X6 (blocking) unread: "asdfgh" and "Norstein" read as nothing; no golden text and no text with a
  *   labelled mood does.
  * X7 (blocking) frozen parses: every golden, about and age text parses as frozen, except the
  *   changes `X7_ALLOWED` names.
@@ -26,15 +29,15 @@ import { resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import { z } from 'zod';
 import { isMain, runCli } from '../cli.ts';
-import { getEmbedder, type Embedder } from '../data/embed/model.ts';
+import { getEmbedder } from '../data/embed/model.ts';
 import { openDb, type Db } from '../db/client.ts';
 import { AXES, MOOD_IDS } from '../engine/moods.ts';
 import { recommend } from '../engine/recommend.ts';
 import type { Axes, Candidate, MoodId, RecommendRequest } from '../engine/types.ts';
 import { fromRoot } from '../paths.ts';
 import { APPLIED_WORDS, DROP_REASONS, parseText, unreadText, type AppliedWord, type DroppedPhrase, type ParseDeps, type ParsedText } from '../server/parse-text.ts';
-import { loadTextNames } from '../server/text-names.ts';
-import { normalizeTitle } from '../server/search.ts';
+import { textNames } from '../server/text-names.ts';
+import { loadIndex, normalizeTitle, type SearchIndex } from '../server/search.ts';
 import { buildProfile } from '../server/profile.ts';
 import { loadAboutQueries } from './about.ts';
 import { loadAgeQueries } from './age.ts';
@@ -51,10 +54,20 @@ const LABEL_SCHEMAS = {
   titles: z
     .object({
       phrase: z.string().min(1),
-      expect: z.union([z.object({ film: z.string().min(1) }).strict(), z.object({ series: z.literal(true) }).strict(), z.object({ none: z.literal(true) }).strict()]),
+      expect: z.union([
+        z.object({ film: z.string().min(1), id: z.string().regex(/^Q\d+$/).optional(), year: z.number().int().optional() }).strict(),
+        z.object({ series: z.literal(true) }).strict(),
+        z.object({ none: z.literal(true) }).strict(),
+      ]),
     })
     .strict(),
   moods: z.object({ text: z.string().min(1), ok: z.array(z.enum(MOOD_IDS)) }).strict(),
+  'whole-titles': z
+    .object({
+      text: z.string().min(1),
+      expect: z.union([z.object({ film: z.string().min(1), id: z.string().regex(/^Q\d+$/), year: z.number().int() }).strict(), z.object({ none: z.literal(true) }).strict()]),
+    })
+    .strict(),
   phrases: z
     .object({
       text: z.string().min(1),
@@ -85,7 +98,7 @@ export function parseTextLabels<F extends LabelFile>(file: F, text: string): Tex
 
 export function loadTextLabels(dir = TEXT_DIR): TextLabels {
   const read = <F extends LabelFile>(file: F) => parseTextLabels(file, readFileSync(resolve(dir, `${file}.jsonl`), 'utf8'));
-  return { people: read('people'), titles: read('titles'), moods: read('moods'), phrases: read('phrases') };
+  return { people: read('people'), titles: read('titles'), 'whole-titles': read('whole-titles'), moods: read('moods'), phrases: read('phrases') };
 }
 
 /** What the rules read from one text, as eval:text compares it with the labels. */
@@ -95,6 +108,7 @@ export interface Reading {
   seedFilmId?: string;
   series?: { id: string; title: string };
   didYouMean?: { filmId: string; title: string };
+  altTitle?: { filmId: string; title: string };
   applied: AppliedWord[];
   dropped: DroppedPhrase[];
   era?: { from: number; to: number };
@@ -114,6 +128,7 @@ export function readingOf(parsed: ParsedText): Reading {
     ...(parsed.person && { person: { name: parsed.person.name, role: parsed.person.role } }),
     ...(parsed.series && { series: parsed.series }),
     ...(parsed.didYouMean && { didYouMean: { filmId: parsed.didYouMean.filmId, title: parsed.didYouMean.title } }),
+    ...(parsed.altTitle && { altTitle: parsed.altTitle }),
     applied: parsed.applied ?? [],
     dropped: parsed.dropped ?? [],
     ...(r.years && { era: r.years }),
@@ -209,8 +224,8 @@ export const CINEPHILE = [
   'a slow crime series like The Wire',
 ];
 
-/** The text deps the app uses: the embedder and the title lookup. */
-export const textDeps = async (db: Db, embedder: Embedder): Promise<ParseDeps> => ({ embedder, names: await loadTextNames(db) });
+/** The index with no film's alternate titles: what the title rule read before it knew them. */
+export const withoutAltKeys = (index: SearchIndex): SearchIndex => ({ ...index, titles: index.titles.map((e) => ({ ...e, alts: [] })) });
 
 const fold = (s: string) => normalizeTitle(s);
 type Count = { checked: number; passed: number };
@@ -252,10 +267,17 @@ export function phraseHolds(r: Reading, e: PhraseExpect): boolean {
   return true;
 }
 
+type TitleCounts = { right: number; titled: number; untitled: number; wrong: string[]; seriesAsFilm: string[]; falseSeeds: string[]; misses: string[]; didYouMean: Count; didYouMeanOnNone: string[] };
+/** The texts typed alone: the film each reads as, against its label. */
+type WholeTitleCounts = { right: number; titled: number; untitled: number; wrong: string[]; falseTitles: string[]; misses: string[] };
+
 export interface TextReport {
   catalogVersion: string;
   people: { surnames: Count; fullNames: Count; falsePeople: Count; misses: string[] };
-  titles: { right: number; titled: number; wrong: string[]; seriesAsFilm: string[]; falseSeeds: string[]; misses: string[]; didYouMean: Count; didYouMeanOnNone: string[] };
+  titles: TitleCounts;
+  /** X2 with the alternate titles left out (report only); absent when the caller gives no such deps. */
+  titlesWithoutAlt?: TitleCounts;
+  wholeTitles: WholeTitleCounts;
   moods: { right: number; wrong: string[]; droppedAcceptable: string[]; rightlyNone: number; total: number };
   phrases: { passed: number; total: number; failed: string[] };
   bounds: { picks: Count; cases: number; failed: string[] };
@@ -266,7 +288,7 @@ export interface TextReport {
 }
 
 /** Runs every label case through the parser and the engine and computes X1-X8. */
-export async function runTextEval(catalog: EvalCatalog, db: Db, deps: ParseDeps, frozen: Record<string, ParseSummary>): Promise<TextReport> {
+export async function runTextEval(catalog: EvalCatalog, db: Db, deps: ParseDeps, frozen: Record<string, ParseSummary>, noAltDeps?: ParseDeps): Promise<TextReport> {
   const parse = (text: string) => parseText(text, deps);
   const title = (id: string) => catalog.info.get(id)?.title ?? id;
   const profile = buildProfile([], new Map());
@@ -284,30 +306,51 @@ export async function runTextEval(catalog: EvalCatalog, db: Db, deps: ParseDeps,
     else people.misses.push(`${l.text} -> ${person ? `${person.name} (${person.role})` : 'none'}`);
   }
 
-  const titles = { right: 0, titled: 0, wrong: [] as string[], seriesAsFilm: [] as string[], falseSeeds: [] as string[], misses: [] as string[], didYouMean: { checked: 0, passed: 0 }, didYouMeanOnNone: [] as string[] };
-  for (const l of labels.titles) {
-    const r = readingOf(await parse(`like ${l.phrase}`));
-    const seed = r.seedFilmId ? title(r.seedFilmId) : null;
+  const countTitles = async (read: (text: string) => Promise<ParsedText>): Promise<TitleCounts> => {
+    const titles: TitleCounts = { right: 0, titled: 0, untitled: 0, wrong: [], seriesAsFilm: [], falseSeeds: [], misses: [], didYouMean: { checked: 0, passed: 0 }, didYouMeanOnNone: [] };
+    for (const l of labels.titles) {
+      const r = readingOf(await read(`like ${l.phrase}`));
+      const seed = r.seedFilmId ? title(r.seedFilmId) : null;
+      if ('none' in l.expect) {
+        titles.untitled++;
+        if (seed || r.series) titles.falseSeeds.push(`${l.phrase} -> ${seed ?? r.series!.title}`);
+        if (r.didYouMean) titles.didYouMeanOnNone.push(`${l.phrase} -> ${r.didYouMean.title}`);
+        continue;
+      }
+      titles.titled++;
+      if ('series' in l.expect) {
+        if (r.series) titles.right++;
+        else if (seed) titles.seriesAsFilm.push(`${l.phrase} -> ${seed}`);
+        else titles.misses.push(l.phrase);
+        continue;
+      }
+      const want = l.expect.film;
+      const wantId = l.expect.id;
+      if (seed && (wantId ? r.seedFilmId === wantId : fold(seed) === fold(want))) titles.right++;
+      else if (seed || r.series) titles.wrong.push(`${l.phrase} -> ${seed ? `${seed}${wantId ? ` (${catalog.info.get(r.seedFilmId!)?.year ?? '?'}, ${r.seedFilmId})` : ''}` : r.series!.title}`);
+      else {
+        titles.misses.push(l.phrase);
+        titles.didYouMean.checked++;
+        if (r.didYouMean && fold(r.didYouMean.title) === fold(want)) titles.didYouMean.passed++;
+      }
+    }
+    return titles;
+  };
+  const titles = await countTitles(parse);
+  const titlesWithoutAlt = noAltDeps ? await countTitles((text) => parseText(text, noAltDeps)) : undefined;
+
+  const wholeTitles: WholeTitleCounts = { right: 0, titled: 0, untitled: 0, wrong: [], falseTitles: [], misses: [] };
+  for (const l of labels['whole-titles']) {
+    const read = (await parse(l.text)).altTitle;
     if ('none' in l.expect) {
-      if (seed || r.series) titles.falseSeeds.push(`${l.phrase} -> ${seed ?? r.series!.title}`);
-      if (r.didYouMean) titles.didYouMeanOnNone.push(`${l.phrase} -> ${r.didYouMean.title}`);
+      wholeTitles.untitled++;
+      if (read) wholeTitles.falseTitles.push(`${l.text} -> ${read.title}`);
       continue;
     }
-    titles.titled++;
-    if ('series' in l.expect) {
-      if (r.series) titles.right++;
-      else if (seed) titles.seriesAsFilm.push(`${l.phrase} -> ${seed}`);
-      else titles.misses.push(l.phrase);
-      continue;
-    }
-    const want = l.expect.film;
-    if (seed && fold(seed) === fold(want)) titles.right++;
-    else if (seed || r.series) titles.wrong.push(`${l.phrase} -> ${seed ?? r.series!.title}`);
-    else {
-      titles.misses.push(l.phrase);
-      titles.didYouMean.checked++;
-      if (r.didYouMean && fold(r.didYouMean.title) === fold(want)) titles.didYouMean.passed++;
-    }
+    wholeTitles.titled++;
+    if (read?.filmId === l.expect.id) wholeTitles.right++;
+    else if (read) wholeTitles.wrong.push(`${l.text} -> ${read.title} (${read.filmId})`);
+    else wholeTitles.misses.push(l.text);
   }
 
   const moods = { right: 0, wrong: [] as string[], droppedAcceptable: [] as string[], rightlyNone: 0, total: labels.moods.length };
@@ -341,7 +384,7 @@ export async function runTextEval(catalog: EvalCatalog, db: Db, deps: ParseDeps,
   const goldenTexts = [...new Set(texts.filter((t) => !t.id.startsWith('about/') && !t.id.startsWith('age/')).map((t) => t.text))];
   const cueTexts = labels.moods.filter((l) => l.ok.length > 0).map((l) => l.text);
   const unreadCase = { labelled: [] as Array<{ text: string; unread: boolean }>, golden: { checked: 0, passed: 0 }, moods: { checked: 0, passed: 0 }, read: [] as string[] };
-  for (const text of ['asdfgh', 'Miyazaki']) unreadCase.labelled.push({ text, unread: await unread(text) });
+  for (const text of ['asdfgh', 'Norstein']) unreadCase.labelled.push({ text, unread: await unread(text) });
   for (const [list, count] of [[goldenTexts, unreadCase.golden], [cueTexts, unreadCase.moods]] as const) {
     for (const text of list) {
       count.checked++;
@@ -369,6 +412,8 @@ export async function runTextEval(catalog: EvalCatalog, db: Db, deps: ParseDeps,
     catalogVersion: catalog.catalogVersion,
     people,
     titles,
+    ...(titlesWithoutAlt && { titlesWithoutAlt }),
+    wholeTitles,
     moods,
     phrases,
     bounds,
@@ -377,7 +422,13 @@ export async function runTextEval(catalog: EvalCatalog, db: Db, deps: ParseDeps,
     cinephile,
     x: {
       x1: all(people.surnames) && all(people.fullNames) && all(people.falsePeople),
-      x2: titles.wrong.length === 0 && titles.seriesAsFilm.length === 0 && titles.falseSeeds.length <= 1 && titles.misses.length <= 3,
+      x2:
+        titles.wrong.length === 0 &&
+        titles.seriesAsFilm.length === 0 &&
+        titles.falseSeeds.length <= 1 &&
+        titles.misses.length <= 3 &&
+        wholeTitles.wrong.length === 0 &&
+        wholeTitles.falseTitles.length === 0,
       x3: moods.wrong.length === 0 && moods.right >= 18,
       x4: phrases.passed === phrases.total,
       x5: all(bounds.picks),
@@ -401,9 +452,13 @@ const chips = (r: TextReport['cinephile'][number]['reading']) =>
 export function formatTextTable(r: TextReport): string {
   const v = (ok: boolean) => (ok ? 'ok' : 'FAIL');
   const t = r.titles;
+  const w = r.titlesWithoutAlt;
+  const a = r.wholeTitles;
   const lines = [
     `X1 people     surnames ${n(r.people.surnames)}, full names ${n(r.people.fullNames)}, no person ${n(r.people.falsePeople)}  ${v(r.x.x1)}${list(r.people.misses)}`,
-    `X2 titles     right ${t.right}/${t.titled}, wrong ${t.wrong.length}, series as film ${t.seriesAsFilm.length}, false seeds ${t.falseSeeds.length}/23, misses ${t.misses.length}, did you mean ${n(t.didYouMean)}  ${v(r.x.x2)}${list([...t.wrong, ...t.seriesAsFilm, ...t.falseSeeds.map((s) => `false seed ${s}`), ...t.misses.map((m) => `missed ${m}`)])}${t.didYouMeanOnNone.length ? ` (did you mean on no title: ${t.didYouMeanOnNone.join('; ')})` : ''}`,
+    `X2 titles     right ${t.right}/${t.titled}, wrong ${t.wrong.length}, series as film ${t.seriesAsFilm.length}, false seeds ${t.falseSeeds.length}/${t.untitled}, misses ${t.misses.length}, did you mean ${n(t.didYouMean)}  ${v(r.x.x2)}${list([...t.wrong, ...t.seriesAsFilm, ...t.falseSeeds.map((s) => `false seed ${s}`), ...t.misses.map((m) => `missed ${m}`)])}${t.didYouMeanOnNone.length ? ` (did you mean on no title: ${t.didYouMeanOnNone.join('; ')})` : ''}`,
+    ...(w ? [`   without alternate titles: right ${w.right}/${w.titled}, wrong ${w.wrong.length}, series as film ${w.seriesAsFilm.length}, false seeds ${w.falseSeeds.length}/${w.untitled}, misses ${w.misses.length}${list([...w.wrong, ...w.seriesAsFilm, ...w.falseSeeds.map((s) => `false seed ${s}`)])}`] : []),
+    `   typed alone: right ${a.right}/${a.titled}, wrong ${a.wrong.length}, false titles ${a.falseTitles.length}/${a.untitled}, misses ${a.misses.length}${list([...a.wrong, ...a.falseTitles.map((s) => `false title ${s}`), ...a.misses.map((m) => `missed ${m}`)])}`,
     `X3 moods      right ${r.moods.right}/${r.moods.total}, wrong ${r.moods.wrong.length}, dropped though acceptable ${r.moods.droppedAcceptable.length}, rightly none ${r.moods.rightlyNone}  ${v(r.x.x3)}${list(r.moods.wrong)}`,
     `X4 phrases    ${r.phrases.passed}/${r.phrases.total}  ${v(r.x.x4)}${list(r.phrases.failed)}`,
     `X5 bounds     ${n(r.bounds.picks)} picks of ${r.bounds.cases} bound cases  ${v(r.x.x5)}${list(r.bounds.failed.slice(0, 10))}`,
@@ -417,7 +472,8 @@ export function formatTextTable(r: TextReport): string {
 
 const REASONS: Record<keyof TextReport['x'], (r: TextReport) => string> = {
   x1: (r) => `${r.people.misses.length} people cases wrong`,
-  x2: (r) => `wrong ${r.titles.wrong.length}, series as film ${r.titles.seriesAsFilm.length}, false seeds ${r.titles.falseSeeds.length}, misses ${r.titles.misses.length}`,
+  x2: (r) =>
+    `wrong ${r.titles.wrong.length}, series as film ${r.titles.seriesAsFilm.length}, false seeds ${r.titles.falseSeeds.length}, misses ${r.titles.misses.length}; typed alone: wrong ${r.wholeTitles.wrong.length}, false titles ${r.wholeTitles.falseTitles.length}`,
   x3: (r) => `wrong ${r.moods.wrong.length}, right ${r.moods.right}`,
   x4: (r) => `${r.phrases.total - r.phrases.passed} phrase cases wrong`,
   x5: (r) => `${r.bounds.picks.checked - r.bounds.picks.passed} picks out of bounds`,
@@ -438,7 +494,9 @@ async function main(): Promise<void> {
   const { values } = parseArgs({ options: { dir: { type: 'string' }, freeze: { type: 'boolean', default: false } } });
   const { db, close } = await openDb(values.dir ? `pglite:${values.dir}` : undefined);
   try {
-    const deps = await textDeps(db, await getEmbedder());
+    const index = await loadIndex(db);
+    const embedder = await getEmbedder();
+    const deps: ParseDeps = { embedder, names: textNames(index) };
     if (values.freeze) {
       const out: Record<string, ParseSummary> = {};
       for (const t of frozenTexts()) out[t.id] = parseSummary(await parseText(t.text, deps));
@@ -446,7 +504,7 @@ async function main(): Promise<void> {
       console.log(`froze ${Object.keys(out).length} parses: eval/text/golden-parse.json`);
       return;
     }
-    const report = await runTextEval(await loadEvalCatalog(db), db, deps, loadFrozen());
+    const report = await runTextEval(await loadEvalCatalog(db), db, deps, loadFrozen(), { embedder, names: textNames(withoutAltKeys(index)) });
     console.log(formatTextTable(report));
     const file = writeReport('text', report);
     console.log(`report: ${file.slice(resolve(REPORTS_DIR, '..', '..').length + 1)}`);
