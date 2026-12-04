@@ -112,7 +112,7 @@ describe('the About you form', () => {
     expect([button(edit, 'about-continue'), button(edit, 'about-skip')]).toEqual([t.aboutYou.save, t.aboutYou.cancel]);
   });
 
-  it('brings its own page head: an eyebrow, the one h1 that names the section, and the one lead line', () => {
+  it('brings its own page head: an eyebrow (hidden on a phone), the one h1 that names the section, and the one lead line', () => {
     for (const [mode, title] of [['first', t.aboutYou.title], ['edit', t.aboutYou.editTitle]] as const) {
       const html = form(mode);
       expect(html.match(/<h1[ >]/g)).toHaveLength(1);
@@ -121,7 +121,7 @@ describe('the About you form', () => {
       expect(h1[1]).toBe(title);
       const id = h1[0].match(/id="([^"]+)"/)![1];
       expect(html).toContain(`aria-labelledby="${id}"`);
-      expect(html).toContain(`<p class="eyebrow">${t.aboutYou.eyebrow}</p>`);
+      expect(html).toContain(`<p class="eyebrow visually-hidden-narrow">${t.aboutYou.eyebrow}</p>`);
       expect(html).toContain(`<p class="lead">${t.aboutYou.lead}</p>`);
       expect(html).not.toContain(t.onboarding.title);
     }

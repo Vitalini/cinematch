@@ -122,7 +122,7 @@ export function AboutYou({ initial, mode, onDone }: { initial: { birthYear: numb
   return (
     <section className="about-step" aria-labelledby={id} data-testid="about-step" data-mode={mode}>
       <div className="hero hero-compact about-head">
-        <p className="eyebrow">{t.aboutYou.eyebrow}</p>
+        <p className="eyebrow visually-hidden-narrow">{t.aboutYou.eyebrow}</p>
         <h1 className="page-title" id={id} ref={heading} tabIndex={-1}>
           {mode === 'first' ? t.aboutYou.title : t.aboutYou.editTitle}
         </h1>
