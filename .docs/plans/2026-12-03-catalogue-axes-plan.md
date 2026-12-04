@@ -684,6 +684,53 @@ KTD11 on C: the median year of the 60 bare-mood top-5 picks is 1994, before 1996
 - **Steps:** `cp -R data/plan-b/cat-c data/plan-b/cat-d`; `npm run setup -- --only derive` if U11b exists; `--freeze D`; golden (old labels), eval:about, eval:age, eval:text, `catalog:report`; append "Rules as built (part B)" to this plan.
 - **Acceptance:** every blocking line of eval:about, eval:age and eval:text OK.
 
+### Part B as built
+
+Commits after the rebase (guard B identical): T5 tag file and report, arm C, X6 label, then U9, U10, U11a, U11b, U11c, U12, U13a, U13b, U14 and one fix of U11c ("the era cap holds per five picks"). Catalogue D is `cat-c` copied, `setup --only derive` re-run (U11b): 12,528 films, all tagged; checksum `1ca42eb7…`. Every number below is on D unless it names C.
+
+**Deviations from the units as written**
+- U9: `loadFixtureCatalog(db, { tags })` applies the tag file by default; the admin job-kinds test passes `tags: false`, because tag rows are protected from zero-shot tagging.
+- U10: the close-mood reason line is exempt from the per-page line limit; under 13 the API shows suitability `child` ("Child-safe"). The invariant test accepts a short list when the fill rule acts. On the tagged fixture, Scary with kids has no film at all, so the fill test runs Funny on the tagged fixture and Scary on the zero-shot one.
+- U11b: films with no year form their own group; popularity stays a catalogue-wide percentile.
+- U11c: the spread is also off for "newer than the seed" (a year bound that leaves 1 or 2 bands) and for a person's films (like the genre cap); the 1-2-band rule acts only on an implicit request, because A2 failed when it acted on explicit ones. Fix: the cap holds per 5 picks (`maxPerEra` × ceil(n / 5) while the n-th film is picked); with a flat cap of 2 the With-kids top 10 came back with 5 to 8 picks.
+- U12: all four rules act only for a tagged seed. The shared-mood order runs inside each seed neighbourhood; a mood counts for `topMoods` only with a fit above 0. A candidate's audience age is the higher of tag age and rating age (0 when neither is known). Measured on D, so the 0.2 run carries U10-U11 too.
+- U13: `alt-prefix` also matches the alternate key without a leading English, French, Spanish, Italian, German or Portuguese article ("salaire de la peur"); `alt-exact` is the key itself. U13a also updates the label-count test.
+- U14: the pickers share `titleAndYear`; the Similar row is the exported `SuggestionText`, so a unit test reads the year. `swap:check` compares profile, reaction, profile_taste, tv_series_watch, title_override, admin_title and admin_job.
+
+**Numbers**
+- KTD11 (`catalog:report`, bare moods top 5), C → after U11b → after U11c: median year 1994 → 2002 → 1993.5; bands 0.22/0.17/0.38/0.23 → 0.12/0.17/0.47/0.25 → 0.13/0.27/0.33/0.27; moods with 3+ of 5 in one band 10 → 8 → 0; 3+ before 1970 2 → 1 → 0.
+- KTD12 (`eval:seeds --score`, hits in the top 5 over 20 seeds): share 0.2 without (a)-(c) 25; 0.35 with (a)-(c) 30; 0.4 with (a)-(c) 30 → 0.35 ships with (a)-(d). Primary genres of the 100 picks at 0.35: crime 15, science_fiction 12, horror 9, drama 9, comedy 9, romance 9, fantasy 9, thriller 8, war 4, sport 3, none 3, biography 2, music 2, family 2, history 1, adventure 1, mystery 1.
+- KTD13 (`eval:text` X2): with alternate titles right 46/49, wrong 0, series as film 0, false seeds 0/16, misses 3; without 40/49, misses 9. The resolver ships.
+- KTD14: 8 of 37 homonym pairs keep the catalogue film first: Ghost in the Shell 2017 > 1995; Ballerina 2025 > 2016; The Cat in the Hat 2003 > 2026; The Addams Family 1991 > 2019; The Smurfs 2011 > Smurfs 2025; The Illusionist 2006 > 2010; Gulliver's Travels 2010 > 1939; Metropolis 1927 > 2001.
+- Arm D frozen (`eval/arms/D.json`, guard D identical). Short lists: engine q27, q32, r19, m14 with 4 picks (C: q32, r19); With-kids top 10: 10 picks in 11 moods, 9 for epic.
+- Golden on D, old labels (P@5 / coverage): main engine 0.583 / 0.660, popular 0.058, genre 0.408; relevance 0.540 / 0.545, popular 0.060, genre 0.240; mood 0.475 / 0.479, popular 0.042, genre 0.400.
+- eval:about A1-A6, A9-A17 OK; eval:age P1, P3, P4 OK; eval:text X1-X7 OK; `eval:gate` stops at `label more: engine top-5 coverage 0.660 < 0.9` (old labels, before E1-E3).
+- `catalog:report` on D: `familyFilm` 929 (7.4%), G alone 15, animated PG without a family bucket 102; kids pool per mood (fit ≥ 0.5), cozy … calm_beautiful: 842 539 811 62 162 67 0 147 208 55 663 209.
+
+**With-kids top 5 on D (for E4)**
+- cozy: Winnie the Pooh (2011); Miracle on 34th Street (1947); Babe (1995); Cars (2006); Paddington 2 (2017)
+- funny: Wallace & Gromit: The Curse of the Were-Rabbit (2005); Home Alone (1990); The Princess Bride (1987); Rio (2011); Despicable Me (2010)
+- feel_good: Mary Poppins (1964); Cars (2006); Enchanted (2007); Paddington 2 (2017); The Muppets (2011)
+- romantic: The Princess Bride (1987); Little Women (1994); The King and I (1956); Corpse Bride (2005); The Sound of Music (1965)
+- adrenaline: Mulan (1998); Big Hero 6 (2014); Star Wars: Episode V – The Empire Strikes Back (1980); The Jungle Book (2016); Kung Fu Panda (2008)
+- tense: Hugo (2011); Coco (2017); One Hundred and One Dalmatians (1961); Over the Hedge (2006); Spy Kids (2001)
+- scary (no kids film fits; all five are the fill, "Close to ‘Dark and gritty’"): Coco (2017); Zootopia (2016); Over the Hedge (2006); One Hundred and One Dalmatians (1961); The Great Mouse Detective (1986)
+- mind_bending: Hugo (2011); The Wild Robot (2024); E.T. the Extra-Terrestrial (1982); WALL-E (2008); Over the Hedge (2006)
+- moving: Inside Out (2015); Little Women (1933); Hugo (2011); Children of Heaven (1997); The King and I (1956)
+- dark_gritty: Coco (2017); Zootopia (2016); One Hundred and One Dalmatians (1961); Over the Hedge (2006); National Treasure (2004)
+- epic: Raya and the Last Dragon (2021); Star Wars: Episode V – The Empire Strikes Back (1980); Hugo (2011); Tarzan (1999); The Chronicles of Narnia: The Lion, the Witch and the Wardrobe (2005)
+- calm_beautiful: Hugo (2011); Children of Heaven (1997); Spirited Away (2001); Coco (2017); Little Women (1933)
+
+**Fixture family films (tagged fixture, for E4)**
+- With kids: Paddington 2, My Neighbor Totoro, Kiki's Delivery Service, Coco.
+- Child of 7: My Neighbor Totoro, Kiki's Delivery Service.
+- Child of 11: those two and Paddington 2, Coco, Groundhog Day, Pride & Prejudice, Perfect Days, The Straight Story, Still Walking.
+- With kids + Scary on the tagged fixture has no picks; With kids + Funny shows the fill: Paddington 2 fits, then My Neighbor Totoro as "Close to ‘Cozy’".
+
+**Test ids and tests**
+- UI: `kids-fill` (the note above page 1 when the fill acts); the close-mood reason leads each fill card's reason line.
+- Unit: `src/engine/__tests__/kids-rule.test.ts`, `era.test.ts` (quota, spread, 2 of every 5), `seed-rules.test.ts`, the tagged cases of `no-about-identity.test.ts` and `no-viewer-identity.test.ts`, the tagged SQL-vs-engine case in `src/server/__tests__/candidates.test.ts`, the alternate-title and equal-title cases in `search.test.ts` and `text-names.test.ts`, `src/components/__tests__/search-honesty.test.ts` (years in the pickers), `scripts/__tests__/swap-check.test.ts`.
+
 ### Evaluation and finish
 
 #### E1. Pool
