@@ -93,6 +93,7 @@ Measured while building U4a; each rule is written into the units it touches.
 
 **B6 kids**
 - R14. "With kids", age unknown, tagged film: `family` true, `min_age` ≤ 8, a plot-only row needs a second signal (a family genre bucket or a G or PG rating), no known rating above PG, no horror or war, intensity below 5 (no tone or intensity level-4 cut). Untagged film: the fallback rule (R24).
+  - **Amended 2026-12-04 (kids property, first score):** the tag age cut is `min_age` ≤ **7**, not 8; it also replaces `ageMin ≤ 8` in the chip line of KTD10. The age is an estimate; its mean absolute difference against the second tagger is about one year (1.1 to 1.3), so the cut keeps a one-year margin below the property's limit. Nothing else in R14 or R15 changes: the rating cut and the second signal stay at PG, and the child rule keeps the viewer's real age.
 - R15. Viewer of age A under 13: `max(min_age, rating age) ≤ A`, no horror or war, intensity below 5 for a tagged film; under 10 also `family` (with the second signal for plot-only rows); from 10 to 12 `family` is a lean. The teen rule (13-17) does not change.
 - R16. A kids mood request with fewer than five fitting films shows those first, then a labelled fill from the nearest moods inside the kids pool (KTD10). The kids filter never relaxes.
 - R17. README keeps "not a parental control".
@@ -744,6 +745,14 @@ Commits after the rebase (guard B identical): T5 tag file and report, arm C, X6 
 #### E3. Scores and the gate
 - **Done by:** offline worker (`--ingest`, `--score`); the orchestrator commits the arm files, `eval/arms/pool-key.json` and the label rows, and applies KTD9's failure rules without changing a threshold.
 - **Acceptance:** the gate lines print; the table and the bootstrap go into "Evaluation as built" in this plan.
+
+#### Kids property, first score (2026-12-04)
+- E3 on the pooled labels: every blocking line is OK except `kids: 2 With-kids picks of arm D above the limits (adrenaline Q636043: second-tagger age 10; epic Q275432: second-tagger age 10): FAIL`.
+- The films: The Goonies (1985) in adrenaline and Rango (2011) in epic. Both carry tag `family` 1, `min_age` 8 and intensity 3; the second tagger gave both age 10.
+- The rule (KTD9, "On failure"): "Kids property fails → list the films; the fix makes the rule stricter; no threshold or label changes."
+- The fix: "With kids" with the viewer's age unknown (R14) admits a tagged film at `min_age` ≤ 7 instead of ≤ 8. Reason: the age is an estimate; its mean absolute difference against the second tagger is about one year (1.1 to 1.3), so the cut keeps a one-year margin below the property's limit (a second-tagger age above 9 fails). No KTD9 threshold, existing label or second-tagger age changes; the child rule keeps the viewer's real age.
+- After the fix: arm D is frozen again; the new With-kids picks without a second-tagger age go to a second ages file, and the new unjudged pairs to a second judging round; the final score reads both ages files (the first file wins for a film in both). The round-1 control line stays the binding agreement number.
+- Tagged fixture: With kids is now Paddington 2, My Neighbor Totoro and Kiki's Delivery Service (Coco, tag age 8, leaves); the child lists do not change.
 
 #### E4. Playwright specs
 - **Done by:** offline worker.
