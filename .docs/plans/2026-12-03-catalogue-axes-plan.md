@@ -755,6 +755,65 @@ Commits after the rebase (guard B identical): T5 tag file and report, arm C, X6 
 - Tagged fixture: With kids is now Paddington 2, My Neighbor Totoro and Kiki's Delivery Service (Coco, tag age 8, leaves); the child lists do not change.
 - **Note 2026-12-04, before round 2: the era cap left lists short.** Defect: the era cap (U11c, 2 of every 5 picks per band) returned fewer picks than the candidates could give (With-kids funny 4 of 10, adrenaline 9 of 10; engine q27, q32, r19 and m14 4 of 5), and the widening sets kept the last set's result even when a narrower set gave more. Fix: when the caps leave fewer than k picks, the best remaining films that keep the series and genre caps fill the list past the era cap (the pool the picks came from first, then the widest; in the kids fill the films that fit the mood, then the close moods); the widening keeps the fullest list, the wider on a tie. Proof, arm D before → after: the 88 engine queries with 5 picks and the 10 With-kids moods with 10 keep the same picks in the same order, the baselines do not change; only q27, q32, r19, m14 (4 → 5), funny (4 → 10) and adrenaline (9 → 10) change, each keeping its earlier picks first. The unjudged second ages file and round 2 were written again for this arm D.
 
+### Evaluation as built
+
+The first score failed only the kids line:
+
+```text
+kids: 2 With-kids picks of arm D above the limits (adrenaline Q636043: second-tagger age 10; epic Q275432: second-tagger age 10): FAIL
+gate: FAIL
+```
+
+After the rule change, The Goonies (1985) and Rango (2011) left the With-kids picks.
+The first judging round covered 637 pairs and 60 controls. The second covered 13 pairs and the same 60 controls.
+Control agreement was 53 of 60 in round 1 (binding) and 51 of 60 in round 2 (report-only).
+The first ages file covered 122 films; the second covered 59 films. A film is never aged twice.
+The final score follows, with old labels marked report-only.
+
+```text
+pooled labels
+arm  set        engine P@5  coverage  popular  genre
+A    main       0.663       1.000     0.204    0.546
+A    relevance  0.710       1.000       -        -
+A    mood       0.783       1.000       -        -
+B    main       0.696       1.000     0.188    0.567
+B    relevance  0.700       1.000       -        -
+B    mood       0.800       1.000       -        -
+C    main       0.858       1.000     0.171    0.542
+C    relevance  0.760       1.000       -        -
+C    mood       0.933       1.000       -        -
+D    main       0.854       1.000     0.188    0.600
+D    relevance  0.740       1.000       -        -
+D    mood       0.933       1.000       -        -
+
+old labels (report only)
+arm  set        engine P@5  coverage  popular  genre
+A    main       0.650       0.966     0.204    0.525
+A    relevance  0.560       0.571       -        -
+A    mood       0.433       0.433       -        -
+B    main       0.592       0.870     0.063    0.367
+B    relevance  0.550       0.556       -        -
+B    mood       0.375       0.375       -        -
+C    main       0.563       0.640     0.058    0.354
+C    relevance  0.590       0.596       -        -
+C    mood       0.450       0.450       -        -
+D    main       0.575       0.646     0.058    0.400
+D    relevance  0.540       0.540       -        -
+D    mood       0.475       0.475       -        -
+bootstrap main: D - A 0.192 [0.133, 0.250]
+bootstrap relevance: D - A 0.030 [-0.050, 0.110]
+bootstrap mood: D - A 0.150 [0.075, 0.233]
+
+coverage >= 0.95 in every arm and set: OK
+controls 53/60 agree (>= 0.8): OK
+main P@5 D 0.854 >= A 0.663 - 0.02: OK
+main P@5 D 0.854 above popular 0.188 and genre 0.600: OK
+mood P@5 D - A +0.150 >= +0.05, improved 12 > worsened 1: OK
+relevance P@5 D 0.740 >= A 0.710 - 0.03: OK
+kids: 0 With-kids picks of arm D above the limits: OK
+gate: PASS
+```
+
 #### E4. Playwright specs
 - **Done by:** offline worker.
 - **File:** `e2e/catalogue.spec.ts` (new); `e2e/trust.spec.ts` (its five family titles become the U10 list).
