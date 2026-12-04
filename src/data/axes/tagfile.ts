@@ -102,19 +102,21 @@ export interface ApplyResult {
   notInCatalog: number;
 }
 
-/** Upserts the rows of catalogue films into `film_mood`; other films keep their rows. */
+/** Upserts the rows of catalogue films into `film_mood` in one transaction, so a failure applies none; other films keep their rows. */
 export async function applyTags(db: Db, rows: readonly TagRow[]): Promise<ApplyResult> {
   const ids = new Set((await db.select({ id: film.id }).from(film)).map((r) => r.id));
   const inCatalog = rows.filter((r) => ids.has(r.id));
-  for (let i = 0; i < inCatalog.length; i += 1000) {
-    const values = inCatalog.slice(i, i + 1000).map(moodRow);
-    await db
-      .insert(filmMood)
-      .values(values)
-      .onConflictDoUpdate({
-        target: filmMood.filmId,
-        set: excludedSet(filmMood, ['tone', 'pace', 'intensity', 'complexity', 'moods', 'family', 'tagMinAge', 'known', 'familyOk', 'method', 'methodVersion', 'taggedAt']),
-      });
-  }
+  await db.transaction(async (tx) => {
+    for (let i = 0; i < inCatalog.length; i += 1000) {
+      const values = inCatalog.slice(i, i + 1000).map(moodRow);
+      await tx
+        .insert(filmMood)
+        .values(values)
+        .onConflictDoUpdate({
+          target: filmMood.filmId,
+          set: excludedSet(filmMood, ['tone', 'pace', 'intensity', 'complexity', 'moods', 'family', 'tagMinAge', 'known', 'familyOk', 'method', 'methodVersion', 'taggedAt']),
+        });
+    }
+  });
   return { applied: inCatalog.length, withoutRow: ids.size - inCatalog.length, notInCatalog: rows.length - inCatalog.length };
 }

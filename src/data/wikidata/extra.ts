@@ -210,7 +210,8 @@ export async function addFilms(db: Db, ids: readonly string[], opts: AddOptions)
 
 async function list(): Promise<void> {
   const before = readList();
-  const fresh = await fetchList(createWikidataClient({ cacheDir: null }));
+  // Validated before the committed list is replaced, so a bad answer never reaches the file `readList` parses.
+  const fresh = listSchema.parse(await fetchList(createWikidataClient({ cacheDir: null })));
   mkdirSync(dirname(LIST_FILE), { recursive: true });
   writeFileSync(LIST_FILE, listJson(fresh));
   const ids = new Set(fresh.films.map((f) => f.id));

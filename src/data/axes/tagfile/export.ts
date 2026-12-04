@@ -4,7 +4,7 @@
  * Writes one tagging run folder: `films.jsonl` (the tagger input of every catalogue film and of the
  * fixture films the catalogue lacks; no rating, no sitelinks, no stored axes), `anchors.json`,
  * `plan.json` (batch -> ids), `rubric.sha` and `check-facts.json` (hidden ratings and genres for the
- * checker; the worker never reads it). It refuses an existing folder.
+ * checker; the tagger never reads it). It refuses an existing folder.
  *
  * Batches: the fixture films first, then every other film except the anchors, shuffled with seed 42;
  * 38 films plus 2 anchors per batch, shuffled inside the batch. The 40 anchors are drawn with seed 41,
