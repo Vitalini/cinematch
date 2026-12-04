@@ -22,7 +22,7 @@ export const rateFilm = (filmId: string, level: RatingLevel | null, extra: { req
 
 /** The film lists and the watched series. */
 export type ProfileListsData = Lists & { series: SeriesEntry[] };
-export const fetchLists = (signal?: AbortSignal) => api<ProfileListsData>('/api/v1/profile/lists', { signal });
+export const fetchLists = (signal?: AbortSignal, timeoutMs?: number) => api<ProfileListsData>('/api/v1/profile/lists', { signal, timeoutMs });
 
 /** The list a reaction puts a film on, for its undo. */
 export const LIST_OF: Record<CardReaction, ListName> = {

@@ -39,6 +39,12 @@ export function FilmSearch({ label, labelShown, placeholder, action, actionLabel
   const [q, setQ] = useState('');
   const [found, setFound] = useState<Found | null>(null);
   const [added, setAdded] = useState<FilmView | null>(null);
+  const list = useRef<HTMLUListElement>(null);
+
+  // New results scroll only as far as needed to clear the sticky bars (scroll-padding in base.css).
+  useEffect(() => {
+    if (found?.films.length) list.current?.scrollIntoView({ block: 'nearest' });
+  }, [found]);
 
   useEffect(() => {
     const query = q.trim();
@@ -95,7 +101,7 @@ export function FilmSearch({ label, labelShown, placeholder, action, actionLabel
         )}
       </div>
       {found && (
-        <ul className="search-results" aria-live="polite">
+        <ul className="search-results" aria-live="polite" ref={list}>
           {found.films.length === 0 && <li>{t.onboarding.searchEmpty}</li>}
           {found.films.map((f) => {
             const picked = isPicked(f.id);

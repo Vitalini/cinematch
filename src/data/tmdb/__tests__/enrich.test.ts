@@ -242,7 +242,7 @@ describe('TMDB stays display-only', () => {
 
 describe('film card', () => {
   const film = { id: 'Q1', title: 'A Film', year: 2001, runtimeMin: 99, genres: ['drama'], primaryGenre: 'drama', excerpt: null, wikipediaUrl: null };
-  const render = (f: typeof film & { tmdb?: unknown }) => renderToStaticMarkup(createElement(FilmCard, { film: f as never, reasons: ['why'], index: 0 }));
+  const render = (f: typeof film & { tmdb?: unknown }) => renderToStaticMarkup(createElement(FilmCard, { film: f as never, reasons: ['why'], actions: null }));
 
   it('shows the poster, the rating badge and the TMDB credit when a row exists', () => {
     const html = render({ ...film, tmdb: { posterUrl: 'https://image.tmdb.org/t/p/w342/x.jpg', voteAverage: 7.25, voteCount: 10 } });

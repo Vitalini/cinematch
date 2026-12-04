@@ -27,6 +27,8 @@ test('a new profile sees the empty state, and six seen films fill the numbers', 
   // 86 + 103 + 113 + 116 + 155 + 116 = 689 minutes.
   await expect(page.getByTestId('stat-time')).toContainText('11 h 29 min');
   await expect(page.getByTestId('stat-time')).toContainText('11 hours in all');
+  await expect(page.getByTestId('stats-series-ratings')).toHaveCount(0);
+  await expect(page.getByTestId('stats')).not.toContainText(t.stats.emptyTitle);
   const split = page.getByTestId('stats-film-ratings');
   for (const [level, count, percent] of [['loved', 2, 33], ['ok', 3, 50], ['not_for_me', 1, 17]] as const) {
     await expect(split.locator(`[data-level="${level}"]`)).toContainText(t.rating[level]);

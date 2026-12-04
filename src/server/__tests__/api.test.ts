@@ -425,7 +425,7 @@ describe('year of birth', () => {
     expect(anyone.understood).not.toHaveProperty('suitability');
   });
 
-  it('leaves the era line out of what the optional LLM sees and rewords, and never sends a pick it leads', async () => {
+  it('leaves the era line out of what the optional LLM sees and rewords, and never sends a pick whose card line holds it', async () => {
     const calls: string[] = [];
     const llm: Llm = { model: 'stub', stats: { calls: 0, fallbacks: 0 }, callTool: async (call) => (calls.push(call.user), null) };
     const withLlm = await createRuntime({ db: h.db, source: rt.source, cookieSecret: SECRET, loadEmbedder: async () => stubEmbedder, llm });
@@ -439,7 +439,7 @@ describe('year of birth', () => {
         const before = calls.length;
         const { items } = await read(await handleRecommend(withLlm, post('/recommend', { moodId }, cookie)));
         seen += items.filter((i: { reasons: string[] }) => i.reasons.includes(eraLine)).length;
-        const eraLed = items.filter((i: { reasons: string[] }) => i.reasons[0] === eraLine).map((i: { film: { id: string } }) => i.film.id);
+        const eraLed = items.filter((i: { why: string }) => i.why.includes(eraLine)).map((i: { film: { id: string } }) => i.film.id);
         led += eraLed.length;
         for (const user of calls.slice(before)) for (const p of JSON.parse(user) as Array<{ filmId: string }>) expect(eraLed).not.toContain(p.filmId);
       }

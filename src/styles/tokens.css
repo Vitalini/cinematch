@@ -46,13 +46,17 @@
   /* Type: a display serif for titles and headings, a clean sans for the interface. */
   --font-display: 'Newsreader Variable', 'Iowan Old Style', Georgia, serif;
   --font-sans: 'Inter Variable', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  /* Six sizes: 12, 14, 16, 20, 28 and 40 px. Generated cover art keeps its own sizes. */
   --text-xs: 0.75rem;
   --text-s: 0.875rem;
   --text-m: 1rem;
-  --text-l: 1.1875rem;
-  --text-xl: 1.5rem;
-  --text-2xl: clamp(1.75rem, 1.4rem + 1.2vw, 2.25rem);
-  --text-3xl: clamp(2.5rem, 1.6rem + 3.6vw, 4.25rem);
+  --text-l: 1.25rem;
+  --text-xl: 1.75rem;
+  --text-2xl: 2.5rem;
+  /* Three weights: body, controls and headings, titles and values. */
+  --weight-regular: 400;
+  --weight-medium: 500;
+  --weight-semibold: 600;
 
   /* Space on a 4 px grid. */
   --space-1: 0.25rem;
@@ -64,9 +68,9 @@
   --space-7: 3rem;
   --space-8: 4rem;
 
-  --radius-s: 6px;
-  --radius-m: 10px;
-  --radius-l: 16px;
+  /* Three radii: small blocks and covers, every box and control, pills. */
+  --radius-s: 4px;
+  --radius-m: 8px;
   --radius-pill: 999px;
 
   --tap: 44px;

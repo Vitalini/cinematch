@@ -6,10 +6,13 @@ import { loadEnv } from '../config/env.ts';
 import { getEmbedder, modelCached, type Embedder } from '../data/embed/model.ts';
 import { openDb, type Db, type DbHandle } from '../db/client.ts';
 import type { Suitability } from '../engine/age.ts';
+import { compareQids } from '../engine/filters.ts';
 import type { CandidateSource } from '../engine/types.ts';
 import { llmFromEnv, type Llm } from '../llm/client.ts';
 import { fromRoot } from '../paths.ts';
 import { createCandidateSource } from './candidates.ts';
+import { filmVectors, likedFilmIds } from './profile.ts';
+import { createScaleCache, type ScaleCache } from './scale-cache.ts';
 import { behindGate } from './gate.ts';
 import { parseText } from './parse-text.ts';
 import { loadIndex, type SearchIndex } from './search.ts';
@@ -41,6 +44,8 @@ export interface Runtime {
   invalidateIndex(): void;
   /** Follows a catalog change: a new catalog version, a fresh index and, for the memory backend, a new source. */
   refreshCatalog(): Promise<void>;
+  /** The similarity scales the pg source keeps in memory; null for the memory backend and in tests without one. */
+  readonly scaleCache: ScaleCache | null;
 }
 
 const readVersion = async (db: Db) => (await db.execute<{ v: string | null }>(sql`select max(catalog_version) as v from film`)).rows[0]?.v ?? 'unknown';
@@ -55,6 +60,8 @@ export async function createRuntime(opts: {
   handle?: Pick<DbHandle, 'dataDir'> | null;
   /** Builds the source again after a catalog change; absent when the source reads the database live. */
   rebuildSource?: () => Promise<CandidateSource>;
+  /** The cache `source` keeps its scales in, for the start warm-up. */
+  scaleCache?: ScaleCache | null;
 }): Promise<Runtime> {
   let version = await readVersion(opts.db);
   let source = opts.source;
@@ -114,6 +121,7 @@ export async function createRuntime(opts: {
     searchIndex,
     themeCounts: cachedCounts,
     invalidateIndex,
+    scaleCache: opts.scaleCache ?? null,
     async refreshCatalog() {
       version = await readVersion(opts.db);
       if (opts.rebuildSource) source = await opts.rebuildSource();
@@ -168,10 +176,12 @@ async function openRuntime(): Promise<Runtime> {
   console.log(`[cinematch] database open (${env.DATABASE_URL ?? 'pglite:data/pglite'}, pid ${process.pid})`);
   await interruptRunningJobs(handle.db);
   const backend = env.VECTOR_BACKEND ?? 'pgvector';
+  const scaleCache = backend === 'pgvector' ? createScaleCache() : null;
   return createRuntime({
     db: handle.db,
     handle,
-    source: await createCandidateSource(handle.db, backend),
+    source: await createCandidateSource(handle.db, backend, scaleCache ?? undefined),
+    scaleCache,
     ...(backend === 'memory' ? { rebuildSource: () => createCandidateSource(handle.db, backend) } : {}),
     cookieSecret: cookieSecret(env.COOKIE_SECRET),
     llm: llmFromEnv(env),
@@ -230,8 +240,39 @@ export async function swapDatabase(fn: (dataDir: string) => Promise<void>, timeo
   }, timeoutMs);
 }
 
-/** Opens the database, builds the title index and loads the model in the background, so the first request is fast. */
+/** How long the server waits after start before it warms the scales: the first requests go first. */
+const SCALE_WARM_AFTER_MS = 10_000;
+/** Liked films measured per query while warming, so a request waits at most one small query. */
+const SCALE_WARM_CHUNK = 4;
+
+/**
+ * Measures the scales of the films the stored profiles like, through `source` and so into its
+ * cache, a few films per query. Resolves the number of films.
+ */
+export async function warmScales(db: Db, source: CandidateSource): Promise<number> {
+  const vectors = await filmVectors(db, await likedFilmIds(db));
+  const refs = [...vectors.keys()].sort(compareQids).map((id) => ({ vector: vectors.get(id)!, film: true }));
+  for (let i = 0; i < refs.length; i += SCALE_WARM_CHUNK) await source.similarityScales(refs.slice(i, i + SCALE_WARM_CHUNK));
+  return refs.length;
+}
+
+/**
+ * Opens the database, builds the title index and loads the model in the background, so the first
+ * request is fast. After a short idle it warms the scales of the liked films in one background batch.
+ */
 export function warmUp(): void {
+  getRuntime()
+    .then((rt) => {
+      if (!rt.scaleCache) return;
+      setTimeout(() => {
+        const started = performance.now();
+        warmScales(rt.db, rt.source).then(
+          (n) => console.log(`[cinematch] scales of ${n} liked films ready in ${Math.round(performance.now() - started)} ms`),
+          (err: unknown) => console.warn(`[cinematch] scale warm-up: ${err instanceof Error ? err.message : String(err)}`),
+        );
+      }, SCALE_WARM_AFTER_MS).unref();
+    })
+    .catch(() => {});
   getRuntime()
     .then(async (rt) => {
       await rt.searchIndex();

@@ -6,7 +6,8 @@ import { loadFixtureCatalog } from '../../db/fixture-catalog.ts';
 import { adminJob } from '../../db/schema.ts';
 import { createMemoryBackedSource, createPgSource } from '../candidates.ts';
 import { behindGate, gated, maintenance } from '../gate.ts';
-import { createRuntime, interruptRunningJobs } from '../runtime.ts';
+import { createRuntime, interruptRunningJobs, warmScales } from '../runtime.ts';
+import { createScaleCache } from '../scale-cache.ts';
 import { queryIndex } from '../search.ts';
 
 const stubEmbedder: Embedder = { model: 'stub', dim: EMBEDDING_DIM, embed: async (texts) => texts.map(() => new Float32Array(EMBEDDING_DIM)) };
@@ -55,6 +56,41 @@ describe('the runtime follows catalog changes', () => {
     expect(await interruptRunningJobs(h.db)).toBe(1);
     const [row] = await h.db.select().from(adminJob);
     expect(row).toMatchObject({ status: 'interrupted', error: 'The server stopped during this job.' });
+  });
+});
+
+describe('the scale warm-up', () => {
+  it('measures the films stored profiles like now into the cache, a few per query', async () => {
+    const films = (await h.db.execute<{ id: string }>(sql`select film_id as id from film_embedding order by substring(film_id from 2)::bigint limit 7`)).rows.map((r) => r.id);
+    const [a, b] = ['00000000-0000-4000-8000-00000000aa01', '00000000-0000-4000-8000-00000000aa02'];
+    await h.db.execute(sql`insert into profile (id) values (${a}), (${b})`);
+    const react = (p: string, film: string, kind: string, rating: number | null, at: string) =>
+      h.db.execute(sql`insert into reaction (profile_id, film_id, kind, rating, created_at) values (${p}, ${film}, ${kind}, ${rating}, ${at}::timestamptz)`);
+    await react(a, films[0]!, 'love', null, '2026-01-01');
+    await react(a, films[1]!, 'seen', 9, '2026-01-01');
+    await react(a, films[2]!, 'seen', 7, '2026-01-01');
+    await react(a, films[3]!, 'love', null, '2026-01-01');
+    await react(a, films[3]!, 'dislike', null, '2026-01-02');
+    await react(b, films[0]!, 'love', null, '2026-01-01');
+    await react(b, films[4]!, 'watchlist', null, '2026-01-01');
+    await react(b, films[5]!, 'seen', 8, '2026-01-01');
+    try {
+      const cache = createScaleCache();
+      const source = createPgSource(h.db, cache);
+      const measured: number[] = [];
+      const counting = { ...source, similarityScales: (refs: Parameters<typeof source.similarityScales>[0]) => (measured.push(refs.length), source.similarityScales(refs)) };
+      expect(await warmScales(h.db, counting)).toBe(3);
+      expect(measured.every((n) => n <= 4)).toBe(true);
+      expect(cache.size).toBe(3);
+      // A request with those liked films measures nothing.
+      const refs = (await source.films([films[0]!, films[1]!, films[5]!])).map((f) => ({ vector: f.embedding, film: true }));
+      const misses: number[] = [];
+      const plain = createPgSource(h.db);
+      expect(await cache.scales(h.db, refs, (m) => (misses.push(m.length), plain.similarityScales(m)))).toEqual(await plain.similarityScales(refs));
+      expect(misses).toEqual([]);
+    } finally {
+      await h.db.execute(sql`delete from profile where id in (${a}, ${b})`);
+    }
   });
 });
 

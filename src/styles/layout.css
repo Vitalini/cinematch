@@ -47,8 +47,8 @@ main {
 
 .wordmark-name {
   font-family: var(--font-display);
-  font-size: 1.375rem;
-  font-weight: 600;
+  font-size: var(--text-l);
+  font-weight: var(--weight-semibold);
   letter-spacing: -0.02em;
 }
 
@@ -84,8 +84,8 @@ main {
   gap: 3px;
   min-height: var(--tabbar);
   color: var(--ink-muted);
-  font-size: 0.6875rem;
-  font-weight: 600;
+  font-size: var(--text-xs);
+  font-weight: var(--weight-medium);
   letter-spacing: 0.01em;
   white-space: nowrap;
   text-decoration: none;
@@ -98,9 +98,11 @@ main {
   height: 22px;
 }
 
-.site-nav a:hover,
-.nav-more-button:hover {
-  color: var(--ink);
+@media (hover: hover) {
+  .site-nav a:hover,
+  .nav-more-button:hover {
+    color: var(--ink);
+  }
 }
 
 .site-nav a[aria-current='page'],
@@ -123,7 +125,6 @@ main {
   left: 28%;
   right: 28%;
   height: 2px;
-  border-radius: 0 0 2px 2px;
   background: var(--accent);
 }
 
@@ -141,7 +142,7 @@ main {
   min-width: 220px;
   padding: var(--space-2);
   border: 1px solid var(--rule);
-  border-radius: var(--radius-l);
+  border-radius: var(--radius-m);
   background: var(--surface);
   box-shadow: var(--shadow-l);
   animation: rise var(--dur) var(--ease) both;
@@ -162,8 +163,10 @@ main {
   font-size: var(--text-s);
 }
 
-.nav-more-panel a:hover {
-  background: var(--surface-2);
+@media (hover: hover) {
+  .nav-more-panel a:hover {
+    background: var(--surface-2);
+  }
 }
 
 .nav-more-panel a .icon {
@@ -217,8 +220,10 @@ main {
   opacity: 1;
 }
 
-.header-search-input:hover {
-  border-color: var(--ink-muted);
+@media (hover: hover) {
+  .header-search-input:hover {
+    border-color: var(--ink-muted);
+  }
 }
 
 .header-search-input:focus-visible {
@@ -239,9 +244,11 @@ main {
   transition: border-color var(--dur-fast) var(--ease), background-color var(--dur-fast) var(--ease);
 }
 
-.header-search-button:hover {
-  border-color: var(--rule-strong);
-  background: var(--surface-2);
+@media (hover: hover) {
+  .header-search-button:hover {
+    border-color: var(--rule-strong);
+    background: var(--surface-2);
+  }
 }
 
 .header-search-button[aria-current='page'] {
@@ -301,14 +308,15 @@ main {
   cursor: pointer;
 }
 
-.theme-option:hover {
-  color: var(--ink);
+@media (hover: hover) {
+  .theme-option:hover {
+    color: var(--ink);
+  }
 }
 
 .theme-option:has(input:checked) {
-  background: var(--surface-2);
-  color: var(--ink);
-  box-shadow: inset 0 0 0 1px var(--rule-strong);
+  background: var(--ink);
+  color: var(--bg);
 }
 
 .theme-option:has(input:focus-visible) {
@@ -386,7 +394,7 @@ main {
     padding: 0 var(--nav-pad);
     color: var(--ink-muted);
     font-size: var(--text-s);
-    font-weight: 550;
+    font-weight: var(--weight-medium);
   }
 
   .site-nav a .icon {
@@ -403,7 +411,6 @@ main {
     left: var(--nav-pad);
     right: var(--nav-pad);
     height: 2px;
-    border-radius: 2px;
   }
 }
 
@@ -429,39 +436,51 @@ main {
 
 .eyebrow {
   margin-bottom: var(--space-3);
-  color: var(--accent);
+  color: var(--ink-muted);
   font-size: var(--text-xs);
-  font-weight: 650;
+  font-weight: var(--weight-medium);
   letter-spacing: 0.16em;
   text-transform: uppercase;
 }
 
 .page-title {
-  font-size: var(--text-3xl);
-  font-weight: 500;
-  line-height: 1.02;
-  letter-spacing: -0.02em;
+  font-size: var(--text-xl);
+  font-weight: var(--weight-medium);
+  line-height: 1.2;
+  letter-spacing: -0.015em;
 }
 
 .lead {
   max-width: 58ch;
-  margin-top: var(--space-4);
+  margin-top: var(--space-3);
   color: var(--ink-muted);
-  font-size: var(--text-l);
+  font-size: var(--text-m);
   line-height: 1.5;
 }
 
 .section-title {
-  font-size: var(--text-xl);
+  font-size: var(--text-l);
+}
+
+@media (min-width: 640px) {
+  .lead {
+    font-size: var(--text-l);
+  }
 }
 
 @media (min-width: 1000px) {
   .hero {
     padding: var(--space-8) 0 var(--space-6);
   }
+
+  .page-title {
+    font-size: var(--text-2xl);
+    line-height: 1.1;
+    letter-spacing: -0.02em;
+  }
 }
 
-/* A compact head on a phone, for a screen whose work starts right below it (Taste). */
+/* A compact head on a phone, for a screen whose work starts right below it (Taste, Tonight). */
 @media (max-width: 639px) {
   .hero-compact {
     padding: var(--space-4) 0 var(--space-4);
@@ -471,26 +490,26 @@ main {
     margin-bottom: var(--space-2);
   }
 
-  .hero-compact .page-title {
-    font-size: var(--text-2xl);
-  }
-
   .hero-compact .lead {
     margin-top: var(--space-2);
-    font-size: var(--text-m);
   }
 }
 
 /* Tonight and Similar: controls, then picks; side by side on a desktop. */
 .tonight {
   display: grid;
-  gap: var(--space-7);
+  gap: var(--space-6);
 }
 
 .controls {
   display: grid;
   gap: var(--space-6);
   align-content: start;
+}
+
+/* Tonight: the filters row sits close under the moods it narrows. */
+.controls-tight {
+  gap: var(--space-4);
 }
 
 .results {
@@ -509,14 +528,41 @@ main {
 }
 
 .results-head .section-title {
-  font-size: var(--text-2xl);
+  font-size: var(--text-xl);
 }
 
+/* A laptop: the moods in a 380 px rail beside the picks, and on Tonight the title and the
+   first-visit or taste line on one row, so the tiles and the five cards fit one screen. */
 @media (min-width: 1000px) {
   .tonight {
-    grid-template-columns: 360px minmax(0, 1fr);
-    gap: var(--space-7);
+    grid-template-columns: 380px minmax(0, 1fr);
+    gap: 2.5rem;
     align-items: start;
+  }
+
+  .hero-tonight {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-3) var(--space-6);
+    padding: var(--space-5) 0 var(--space-6);
+  }
+
+  .hero-tonight .eyebrow,
+  .hero-tonight .lead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .hero-tonight .first-run,
+  .hero-tonight .taste-note {
+    margin-top: 0;
   }
 }
 

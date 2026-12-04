@@ -1,6 +1,6 @@
 'use client';
 
-import { Bookmark, BookmarkCheck, EyeOff, Search, SearchX, ThumbsDown } from 'lucide-react';
+import { Search, SearchX } from 'lucide-react';
 import { useCallback, useEffect, useId, useState } from 'react';
 import { t } from '../i18n/index.ts';
 import type { SearchHit } from '../server/api.ts';
@@ -8,7 +8,7 @@ import type { FilmView } from '../server/films.ts';
 import { api, isAbort } from './api-client.ts';
 import { LIST_OF, removeFromList, sendReaction } from './feedback-client.ts';
 import { FilmCard } from './FilmCard.tsx';
-import { savedText, type PickReaction } from './PickList.tsx';
+import { HideButton, NotThisButton, savedText, WatchlistButton, type PickReaction } from './PickList.tsx';
 import { RatingChoice } from './RatingChoice.tsx';
 import { SeriesCard } from './SeriesCard.tsx';
 import { Toast, toastOf, type ToastMessage } from './Toast.tsx';
@@ -24,9 +24,9 @@ const MIN_QUERY = 2;
 const loadOf = (query: string, results: SearchHit[], closest: boolean): Load => (query.length < MIN_QUERY ? { status: 'idle' } : { status: 'done', query, results, closest });
 
 /** Why a result is there when its title did not match: the person it came through. */
-function reasonOf(hit: SearchHit): string[] {
-  if (!hit.via) return [];
-  return [hit.via.role === 'director' ? t.search.directedBy(hit.via.name) : t.search.with(hit.via.name)];
+function reasonOf(hit: SearchHit): string | undefined {
+  if (!hit.via) return undefined;
+  return hit.via.role === 'director' ? t.search.directedBy(hit.via.name) : t.search.with(hit.via.name);
 }
 
 /**
@@ -89,7 +89,7 @@ export function SearchResults({ initialQuery, initialResults, initialClosest }: 
       if (kind === 'hide') setGone((s) => new Set(s).add(film.id));
       setToast(
         toastOf({
-          text: savedText(kind, film.title, false),
+          text: savedText(kind, film.title),
           onUndo: () =>
             void removeFromList(film.id, LIST_OF[kind]).then(() => {
               if (kind === 'watchlist') setListed((m) => new Map(m).set(film.id, false));
@@ -156,28 +156,23 @@ export function SearchResults({ initialQuery, initialResults, initialClosest }: 
                 const stored = storedRating(hit.state.seenKind, hit.state.rating);
                 return (
                   <li key={film.id}>
-                    <FilmCard film={film} reasons={reasonOf(hit)}>
-                      <div className="card-actions" role="group" aria-label={t.actions.group(film.title)}>
-                        <button type="button" className="action action-primary" aria-pressed={listedNow} disabled={isBusy} onClick={() => void react(film, 'watchlist', !listedNow)} data-action="watchlist">
-                          {listedNow ? <BookmarkCheck className="icon" aria-hidden="true" /> : <Bookmark className="icon" aria-hidden="true" />}
-                          <span>{listedNow ? t.actions.onList : t.actions.watchlist}</span>
-                        </button>
-                        <button type="button" className="action action-quiet" disabled={isBusy} onClick={() => void react(film, 'not_this', true)} data-action="not_this">
-                          <ThumbsDown className="icon" aria-hidden="true" />
-                          <span>{t.actions.notThis}</span>
-                        </button>
-                        <button type="button" className="action action-quiet" disabled={isBusy} onClick={() => void react(film, 'hide', true)} data-action="hide">
-                          <EyeOff className="icon" aria-hidden="true" />
-                          <span>{t.actions.hide}</span>
-                        </button>
-                        <RatingChoice
-                          title={film.title}
-                          value={ratings.levelOf(film.id, stored)}
-                          prompt={t.rating.prompt}
-                          onChange={(level) => void ratings.rate(film, level, stored)}
-                        />
-                      </div>
-                    </FilmCard>
+                    <FilmCard
+                      film={film}
+                      why={reasonOf(hit)}
+                      reasons={[]}
+                      actions={
+                        <>
+                          <WatchlistButton on={listedNow} disabled={isBusy} onClick={() => void react(film, 'watchlist', !listedNow)} />
+                          <NotThisButton disabled={isBusy} onClick={() => void react(film, 'not_this', true)} />
+                        </>
+                      }
+                      details={
+                        <>
+                          <RatingChoice title={film.title} value={ratings.levelOf(film.id, stored)} prompt={t.rating.prompt} onChange={(level) => void ratings.rate(film, level, stored)} />
+                          <HideButton disabled={isBusy} onClick={() => void react(film, 'hide', true)} />
+                        </>
+                      }
+                    />
                   </li>
                 );
               })}

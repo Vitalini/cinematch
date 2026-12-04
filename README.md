@@ -85,6 +85,16 @@ The engine in `src/engine/` is pure: no database, model, network, clock or rando
 input gives the same five films. `src/server/recommend-service.ts` wires the parser, the
 candidates and the engine together for the API.
 
+**The reason line starts with a film fact:** a film you loved that it resembles, or its director.
+At most two cards share a word set, and no word restates the chosen mood. Open More for the full
+reasons, plot, sources and rating controls.
+
+Rating packs put primary-genre films first and allow one film per franchise; Animation uses its
+bucket, with family films only for a Kids-only profile.
+
+An in-memory similarity-scale cache reuses calculations without changing picks: the measured warm
+median with 30 ratings fell from 2,932 ms to 165 ms; the taste vector still updates on each request.
+
 **The age layer is optional.** With no year of birth, rankings and scores are unchanged.
 For minors, suitability rules apply to every request, the default Taste grid and theme packs.
 Below 13 the family signal below applies; from 13 to 17, known age ratings take priority over a

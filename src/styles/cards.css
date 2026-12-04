@@ -45,7 +45,7 @@
   justify-content: space-between;
   gap: 4cqi;
   font-size: max(10px, 3.4cqi);
-  font-weight: 650;
+  font-weight: var(--weight-semibold);
   letter-spacing: 0.16em;
   line-height: 1.2;
   text-transform: uppercase;
@@ -55,7 +55,7 @@
   position: relative;
   font-family: var(--font-display);
   font-size: clamp(14px, calc(var(--k) * 1cqi), 64px);
-  font-weight: 600;
+  font-weight: var(--weight-semibold);
   line-height: 1.02;
   letter-spacing: -0.01em;
   text-wrap: balance;
@@ -97,7 +97,7 @@
   position: relative;
   font-family: var(--font-display);
   font-size: 26px;
-  font-weight: 500;
+  font-weight: var(--weight-medium);
   line-height: 1;
 }
 
@@ -112,28 +112,280 @@
   background: var(--surface-2);
 }
 
-/* Film card. Narrow: the cover is a wide banner above the text. Wide: the cover stands beside it. */
+/* Cards. A film card is compact: a small cover beside the title, the details line and the reason,
+   a row of actions, and more on demand. A series card keeps its cover as a banner above the text. */
 .card-list {
   display: grid;
-  gap: var(--space-5);
+  gap: var(--space-3);
 }
 
 .card {
+  overflow: hidden;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-m);
+  background: var(--surface);
+}
+
+.card-film {
+  display: grid;
+  align-content: start;
+  gap: var(--space-3);
+  height: 100%;
+  padding: var(--space-3);
+}
+
+.card-main {
+  display: grid;
+  grid-template-columns: 80px minmax(0, 1fr);
+  align-items: start;
+  gap: var(--space-3);
+}
+
+.card-film .cover-thumb {
+  width: 80px;
+}
+
+.card-film .cover-monogram {
+  font-size: var(--text-2xl);
+}
+
+.card-text {
+  display: grid;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.card-title {
+  font-size: var(--text-l);
+  font-weight: var(--weight-semibold);
+  line-height: 1.2;
+  overflow-wrap: break-word;
+}
+
+/* Two lines at most; the full title stays in the heading. */
+.card-film .card-title {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+}
+
+.card-meta {
+  color: var(--ink-muted);
+  font-size: var(--text-s);
+  line-height: 1.43;
+}
+
+/* The reason line: three lines at most; the details hold every reason in full. */
+.card-why {
+  display: -webkit-box;
+  overflow: hidden;
+  font-size: var(--text-s);
+  line-height: 1.43;
+  overflow-wrap: break-word;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
+}
+
+/* A card whose film is being replaced: dimmed, its actions disabled, the reason line says so. */
+.card-film[aria-busy='true'] :is(.card-poster, .card-title, .card-meta) {
+  opacity: 0.55;
+  transition: opacity var(--dur) var(--ease);
+}
+
+.card-replacing {
+  color: var(--ink-muted);
+}
+
+/* The details: every reason, the plot, the sources, the rating and Hide. */
+.card-details {
+  display: grid;
+  gap: var(--space-4);
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--rule);
+}
+
+.card-details[hidden] {
+  display: none;
+}
+
+.card-details-label {
+  margin-bottom: var(--space-1);
+}
+
+.card-reasons {
+  display: grid;
+  gap: 2px;
+  font-size: var(--text-s);
+}
+
+.card-reasons li {
+  position: relative;
+  padding-left: var(--space-4);
+}
+
+.card-reasons li::before {
+  content: '';
+  position: absolute;
+  left: 2px;
+  top: 0.7em;
+  width: 6px;
+  height: 1px;
+  background: var(--ink-muted);
+}
+
+.card-excerpt {
+  color: var(--ink-muted);
+  line-height: 1.5;
+}
+
+.card-source {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 var(--space-4);
+  color: var(--ink-muted);
+  font-size: var(--text-xs);
+}
+
+.card-source a {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-height: var(--tap);
+  font-weight: var(--weight-medium);
+}
+
+.card-source a .icon {
+  width: 14px;
+  height: 14px;
+}
+
+.card-tmdb {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-4);
+}
+
+.card-tmdb-rating {
+  color: var(--ink);
+  font-weight: var(--weight-semibold);
+}
+
+.card-tmdb-credit {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.tmdb-logo-small {
+  width: 44px;
+  height: auto;
+}
+
+/* Card actions: icon and label. On a film card "Add to list" takes the room left by the quieter
+   "Not this" and "More". */
+.card-actions {
+  display: flex;
+  gap: var(--space-2);
+}
+
+.card-actions > .action-primary {
+  flex: 1 1 auto;
+}
+
+.action-more .icon {
+  transition: transform var(--dur-fast) var(--ease);
+}
+
+.action-more[aria-expanded='true'] .icon {
+  transform: rotate(180deg);
+}
+
+.action-hide {
+  justify-self: start;
+}
+
+.card-details .rating-choice-option {
+  flex-direction: row;
+  gap: var(--space-2);
+  min-height: var(--tap);
+}
+
+.action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  min-height: var(--tap);
+  padding: 0 var(--space-3);
+  border: 1px solid var(--rule-strong);
+  border-radius: var(--radius-m);
+  background: transparent;
+  color: var(--ink);
+  font-size: var(--text-s);
+  font-weight: var(--weight-medium);
+  white-space: nowrap;
+  transition:
+    background-color var(--dur-fast) var(--ease),
+    border-color var(--dur-fast) var(--ease),
+    color var(--dur-fast) var(--ease),
+    transform var(--dur-fast) var(--ease);
+}
+
+@media (hover: hover) {
+  .action:hover:not(:disabled) {
+    border-color: var(--ink);
+    background: var(--surface-2);
+  }
+}
+
+.action:active:not(:disabled) {
+  transform: scale(0.97);
+}
+
+.action:disabled {
+  opacity: 0.45;
+}
+
+/* "On your list" and "Seen in full" on a series: outlined until pressed, then filled in ink. */
+.action-primary[aria-pressed='true'],
+.action-primary[aria-pressed='true']:hover:not(:disabled),
+.action-seen[aria-pressed='true'],
+.action-seen[aria-pressed='true']:hover:not(:disabled) {
+  border-color: var(--ink);
+  background: var(--ink);
+  color: var(--bg);
+}
+
+.action-quiet {
+  padding: 0 var(--space-2);
+  border-color: transparent;
+  color: var(--ink-muted);
+}
+
+@media (hover: hover) {
+  .action-quiet:hover:not(:disabled) {
+    border-color: var(--rule);
+    color: var(--ink);
+  }
+}
+
+/* A series card: the cover as a wide banner above the text; on a wide slot it stands beside it. */
+.card-series {
   display: flex;
   flex-direction: column;
   height: 100%;
-  overflow: hidden;
-  border: 1px solid var(--rule);
-  border-radius: var(--radius-l);
-  background: var(--surface);
-  box-shadow: var(--shadow-m);
 }
 
 .card-poster {
   position: relative;
 }
 
-.card-poster > .cover {
+.card-series .card-poster > .cover {
   width: 100%;
   aspect-ratio: 16 / 10;
 }
@@ -143,7 +395,7 @@
   display: flex;
   flex-direction: column;
   gap: var(--space-3);
-  padding: var(--space-4) var(--space-4) var(--space-4);
+  padding: var(--space-4);
 }
 
 .card-head {
@@ -160,39 +412,19 @@
   width: 100%;
   color: var(--ink-muted);
   font-size: var(--text-xs);
-  font-weight: 650;
+  font-weight: var(--weight-medium);
   letter-spacing: 0.14em;
   text-transform: uppercase;
 }
 
-.card-index {
-  color: var(--accent);
-  font-family: var(--font-display);
-  font-size: 1.125rem;
-  font-style: italic;
-  font-weight: 500;
-  letter-spacing: 0;
-}
-
-.card-title {
-  width: 100%;
-  font-size: var(--text-2xl);
-}
-
-/* On a generated cover the title is set in the art; the heading stays for assistive tech. */
-.card:not(.has-poster) .card-title {
+/* The generated cover sets the series title in the art; the heading stays for assistive tech. */
+.card-series .card-title {
   position: absolute;
   width: 1px;
   height: 1px;
   overflow: hidden;
   clip-path: inset(50%);
   white-space: nowrap;
-}
-
-.card-meta {
-  color: var(--ink);
-  font-size: var(--text-s);
-  font-weight: 600;
 }
 
 .card-genres {
@@ -207,214 +439,56 @@
   border-radius: var(--radius-pill);
   color: var(--ink-muted);
   font-size: var(--text-xs);
-  font-weight: 550;
+  font-weight: var(--weight-medium);
 }
 
-/* The reason, set apart as a pull quote with an accent rule. Never truncated. */
-.card-why {
-  margin: var(--space-1) 0;
-  padding-left: var(--space-4);
-  border-left: 3px solid var(--accent);
-  font-family: var(--font-sans);
-  font-size: var(--text-m);
-  font-style: normal;
-  font-weight: 400;
-  line-height: 1.35;
-  overflow-wrap: break-word;
-}
-
-.card-reasons {
-  display: grid;
-  gap: 2px;
-  color: var(--ink-muted);
-  font-size: var(--text-s);
-}
-
-.card-reasons li {
-  position: relative;
-  padding-left: var(--space-4);
-}
-
-.card-reasons li::before {
-  content: '';
-  position: absolute;
-  left: 2px;
-  top: 0.62em;
-  width: 6px;
-  height: 1px;
-  background: var(--ink-muted);
-}
-
-.card-excerpt {
+.card-series .card-excerpt {
   display: -webkit-box;
   overflow: hidden;
-  color: var(--ink-muted);
-  font-size: 0.90625rem;
-  line-height: 1.55;
+  font-size: var(--text-s);
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 3;
   line-clamp: 3;
 }
 
-.card-source {
-  font-size: 0.8125rem;
-  font-weight: 600;
-}
-
-.card-source a {
-  display: inline-flex;
-  align-items: center;
-  min-height: var(--tap);
-}
-
-.card-tmdb {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-2) var(--space-4);
-  color: var(--ink-muted);
-  font-size: var(--text-xs);
-}
-
-.card-tmdb-rating {
-  font-weight: 650;
-  color: var(--ink);
-}
-
-.card-tmdb-credit {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-2);
-}
-
-.tmdb-logo-small {
-  width: 44px;
-  height: auto;
-}
-
-/* Card actions: icon and label; the watchlist is primary, "not this" and hide are quieter. On a
-   narrow card the watchlist takes the first row and the rating the last. */
-.card-actions {
+.card-series .card-actions {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--space-2);
   margin-top: auto;
   padding-top: var(--space-3);
   border-top: 1px solid var(--rule);
 }
 
-.card-actions > .action-primary,
-.card-actions > .rating-choice {
+.card-series .card-actions > .rating-choice {
   grid-column: 1 / -1;
 }
 
-.action {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: var(--space-2);
-  min-height: var(--tap);
-  padding: 0 var(--space-3);
-  border: 1px solid var(--rule-strong);
-  border-radius: var(--radius-m);
-  background: transparent;
-  color: var(--ink);
-  font-size: var(--text-s);
-  font-weight: 600;
-  white-space: nowrap;
-  transition:
-    background-color var(--dur-fast) var(--ease),
-    border-color var(--dur-fast) var(--ease),
-    color var(--dur-fast) var(--ease),
-    transform var(--dur-fast) var(--ease);
-}
-
-.action:hover:not(:disabled) {
-  border-color: var(--ink);
-  background: var(--surface-2);
-}
-
-.action:active:not(:disabled) {
-  transform: scale(0.97);
-}
-
-.action:disabled {
-  opacity: 0.45;
-}
-
-.action-primary {
-  border-color: var(--accent);
-  color: var(--accent);
-}
-
-.action-primary:hover:not(:disabled) {
-  border-color: var(--accent);
-  background: var(--accent-soft);
-  color: var(--accent-strong);
-}
-
-.action-primary[aria-pressed='true'] {
-  background: var(--accent);
-  color: var(--accent-ink);
-}
-
-.action-primary[aria-pressed='true']:hover:not(:disabled) {
-  background: var(--accent-strong);
-  border-color: var(--accent-strong);
-  color: var(--accent-ink);
-}
-
-/* "Seen in full" on a series: outlined until pressed, then filled in ink with a check. */
-.action-seen[aria-pressed='true'],
-.action-seen[aria-pressed='true']:hover:not(:disabled) {
-  border-color: var(--ink);
-  background: var(--ink);
-  color: var(--bg);
-}
-
-.action-quiet {
-  padding: 0 var(--space-2);
-  border-color: transparent;
-  color: var(--ink-muted);
-}
-
-.action-quiet:hover:not(:disabled) {
-  border-color: var(--rule);
-  color: var(--ink);
-}
-
 @container card-slot (min-width: 520px) {
-  .card {
+  .card-series {
     display: grid;
     grid-template-columns: minmax(200px, 34%) minmax(0, 1fr);
   }
 
-  .card-poster > .cover {
+  .card-series .card-poster > .cover {
     min-height: 100%;
     aspect-ratio: 2 / 3;
   }
 
-  .card-body {
+  .card-series .card-body {
     padding: var(--space-5) var(--space-5) var(--space-4);
   }
 
-  .card-excerpt {
-    -webkit-line-clamp: 4;
-    line-clamp: 4;
-  }
-
-  .card-actions {
+  .card-series .card-actions {
     display: flex;
     flex-wrap: wrap;
     gap: 6px;
-    margin-top: auto;
   }
 
-  .card-actions > .rating-choice {
+  .card-series .card-actions > .rating-choice {
     flex-basis: 100%;
   }
 
-  .card-actions .rating-choice-option {
+  .card-series .card-actions .rating-choice-option {
     flex-direction: row;
     gap: var(--space-2);
     min-height: var(--tap);
@@ -422,7 +496,7 @@
   }
 }
 
-/* Each slot is a query container, so the wide card layout keys off the slot's width. */
+/* Each slot is a query container, so the wide series layout keys off the slot's width. */
 .card-list > li {
   container: card-slot / inline-size;
   animation: rise var(--dur) var(--ease) both;
@@ -466,49 +540,58 @@
   margin-bottom: var(--space-3);
 }
 
+/* A status line above a list (loading, updating, fewer picks) keeps clear of the first card. */
+.note + .card-list {
+  margin-top: var(--space-3);
+}
+
+/* "No other film fits": in the slot of a card that left with no film to take its place. */
+.picks-no-replacement {
+  margin: 0;
+  padding: var(--space-4);
+  border: 1px dashed var(--rule-strong);
+  border-radius: var(--radius-m);
+}
+
 /* "Five more", under the cards across the column. */
 .picks-more {
   width: 100%;
   margin-top: var(--space-5);
 }
 
-@media (min-width: 1000px) {
+/* The box that holds a list is its query container: two columns once it is 600 px wide, so a
+   list in the laptop column and one on a tablet page both pair up. The status line (Toast) sits
+   outside that box, so its fixed position still keys off the viewport. */
+:has(> .card-list) {
+  container: card-grid / inline-size;
+}
+
+@container card-grid (min-width: 600px) {
   .card-list {
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: var(--space-5);
-  }
-
-  .card-list > li:first-child {
-    grid-column: 1 / -1;
-  }
-
-  .card-list > li:first-child .cover-title {
-    font-size: clamp(18px, calc(var(--k) * 1.3cqi), 72px);
-  }
-
-  .card-list > li:not(:first-child) .card-excerpt {
-    -webkit-line-clamp: 2;
-    line-clamp: 2;
+    gap: var(--space-4);
   }
 }
 
-/* Skeleton cards keep the frame of a real card. */
-.card.skeleton {
-  box-shadow: none;
+/* A loading card: the frame of a real one, with the action row as one bar. */
+.skeleton-bar {
+  height: var(--tap);
+  border-radius: var(--radius-m);
 }
 
-/* The rating: three equal segments on a tray, an icon over a label. Loved it fills in the accent,
-   the other two in ink; the icon of the chosen level pops in. */
+/* The rating: three equal segments on a tray, an icon over a label. The chosen level fills with
+   ink, and its icon pops in. */
 .rating-choice {
   display: grid;
   gap: var(--space-1);
   min-width: 0;
 }
 
+.card-details-label,
 .rating-choice-prompt {
   color: var(--ink-muted);
   font-size: var(--text-xs);
-  font-weight: 650;
+  font-weight: var(--weight-medium);
   letter-spacing: 0.08em;
   text-transform: uppercase;
 }
@@ -518,7 +601,7 @@
   grid-template-columns: repeat(3, minmax(var(--tap), 1fr));
   gap: 3px;
   padding: 3px;
-  border-radius: 14px;
+  border-radius: var(--radius-m);
   background: var(--surface-2);
 }
 
@@ -532,11 +615,11 @@
   min-height: 52px;
   padding: 4px 2px;
   border: 0;
-  border-radius: var(--radius-m);
+  border-radius: var(--radius-s);
   background: transparent;
   color: var(--ink-muted);
   font-size: var(--text-xs);
-  font-weight: 650;
+  font-weight: var(--weight-medium);
   line-height: 1.15;
   text-align: center;
   text-wrap: balance;
@@ -549,9 +632,11 @@
   height: 20px;
 }
 
-.rating-choice-option:hover {
-  background: var(--surface);
-  color: var(--ink);
+@media (hover: hover) {
+  .rating-choice-option:hover {
+    background: var(--surface);
+    color: var(--ink);
+  }
 }
 
 .rating-choice-option:active {
@@ -561,12 +646,6 @@
 .rating-choice-option[aria-checked='true'] {
   background: var(--ink);
   color: var(--bg);
-  box-shadow: var(--shadow-s);
-}
-
-.rating-choice-option[data-level='loved'][aria-checked='true'] {
-  background: var(--accent);
-  color: var(--accent-ink);
 }
 
 .rating-choice-option[aria-checked='true'] .icon {
@@ -591,7 +670,7 @@
   gap: var(--space-1) var(--space-4);
   color: var(--ink-muted);
   font-size: var(--text-xs);
-  font-weight: 650;
+  font-weight: var(--weight-medium);
 }
 
 .rating-legend li {
@@ -641,7 +720,7 @@
 
 .stepper-value {
   font-size: var(--text-s);
-  font-weight: 650;
+  font-weight: var(--weight-semibold);
   font-variant-numeric: tabular-nums;
   text-align: center;
   white-space: nowrap;

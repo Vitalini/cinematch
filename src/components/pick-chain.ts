@@ -39,5 +39,31 @@ export const withRejected = (chain: Chain, change: { reject?: string; restore?: 
   rejected: unique([...chain.rejected, ...(change.reject ? [change.reject] : [])]).filter((id) => id !== change.restore),
 });
 
+/**
+ * An `exclude` that keeps every `required` id (the latest when there are more than the API takes),
+ * then as many `optional` ids as fit, in their order.
+ */
+export function capExclude(required: readonly string[], optional: readonly string[] = []): string[] {
+  const head = unique(required).slice(-MAX_EXCLUDE);
+  const taken = new Set(head);
+  return [...head, ...unique(optional).filter((id) => !taken.has(id))].slice(0, MAX_EXCLUDE);
+}
+
+/** The film that takes a rejected card's place: the first of a fresh answer that is not already on the page. */
+export const replacementOf = <T extends { film: { id: string } }>(items: readonly T[], onPage: readonly string[]): T | null =>
+  items.find((i) => !onPage.includes(i.film.id)) ?? null;
+
+/**
+ * The cards once Undo puts `old` back: in the place of `next`, the film that took its slot, when
+ * that is still on the page, else in `slot` while the page has room. Null when it cannot go back:
+ * it is on the page already, or the page is full.
+ */
+export function restoredItems<T extends { film: { id: string } }>(items: readonly T[], r: { old: T; slot: number; next: T | null }): T[] | null {
+  if (items.some((i) => i.film.id === r.old.film.id)) return null;
+  const at = r.next ? items.findIndex((i) => i.film.id === r.next!.film.id) : -1;
+  if (at >= 0) return items.map((i, n) => (n === at ? r.old : i));
+  return items.length < PICKS_K ? [...items.slice(0, r.slot), r.old, ...items.slice(r.slot)] : null;
+}
+
 /** A next page can be asked for: the last one was full, and the films to leave out fit the API's limit. */
 export const canAskMore = (chain: Chain, shown: number): boolean => shown >= PICKS_K && unique([...chain.pages.flat(), ...chain.rejected]).length <= MAX_EXCLUDE;

@@ -43,7 +43,7 @@ h1,
 h2,
 h3 {
   font-family: var(--font-display);
-  font-weight: 500;
+  font-weight: var(--weight-medium);
   line-height: 1.1;
   letter-spacing: -0.015em;
   text-wrap: balance;
@@ -95,8 +95,10 @@ a {
   text-underline-offset: 0.2em;
 }
 
-a:hover {
-  text-decoration-thickness: 2px;
+@media (hover: hover) {
+  a:hover {
+    text-decoration-thickness: 2px;
+  }
 }
 
 ::selection {
@@ -120,8 +122,7 @@ main:focus,
 .film-row-meta,
 .suggestion-meta,
 .progress-text,
-.rating-step,
-.card-index {
+.rating-step {
   font-variant-numeric: tabular-nums lining-nums;
 }
 
@@ -170,7 +171,7 @@ main:focus,
   border-radius: var(--radius-m);
   background: var(--accent);
   color: var(--accent-ink);
-  font-weight: 600;
+  font-weight: var(--weight-medium);
   transform: translateY(-160%);
 }
 

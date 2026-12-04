@@ -8,20 +8,21 @@ import { api, isAbort } from './api-client.ts';
 import { seriesLevel } from '../server/rating.ts';
 import { fetchLists, removeFromList, type ListEntry, type ListName, type ProfileListsData } from './feedback-client.ts';
 import { FilmCover } from './FilmCover.tsx';
+import { LOAD_LIMIT_MS, LOAD_SLOW_MS, LoadError, loadErrorText, SlowNote, useSlow } from './LoadState.tsx';
 import { RatingChoice } from './RatingChoice.tsx';
 import { ResetProfile } from './ResetProfile.tsx';
 import { deleteWatch, putWatch, seriesCover, seriesMeta, seriesRatingBody } from './SeriesCard.tsx';
 import { Toast, toastOf, type ToastMessage } from './Toast.tsx';
 import { storedRating, useRatings } from './useRatings.ts';
 
-type Load = { status: 'loading' } | { status: 'error' } | { status: 'ready'; lists: ProfileListsData; marked: number; birthYear: number | null };
+type Load = { status: 'loading' } | { status: 'error'; message: string } | { status: 'ready'; lists: ProfileListsData; marked: number; birthYear: number | null };
 type Mode = 'watchlist' | 'history';
 
 const EMPTY_ICON = { watchlist: Bookmark, history: History, hidden: EyeOff, 'not-this': ThumbsDown } as const;
 const isEmpty = (l: ProfileListsData) => Object.values(l).every((x) => x.length === 0);
 /** The lists, the number of rated films and the year of birth. */
 const loadAll = async (signal?: AbortSignal): Promise<Load> => {
-  const [lists, profile] = await Promise.all([fetchLists(signal), api<{ marked: number; birthYear: number | null }>('/api/v1/profile', { signal })]);
+  const [lists, profile] = await Promise.all([fetchLists(signal, LOAD_LIMIT_MS), api<{ marked: number; birthYear: number | null }>('/api/v1/profile', { signal, timeoutMs: LOAD_LIMIT_MS })]);
   return { status: 'ready', lists, marked: profile.marked, birthYear: profile.birthYear };
 };
 
@@ -38,12 +39,13 @@ export function ProfileLists({ mode }: { mode: Mode }) {
   const [toast, setToast] = useState<ToastMessage | null>(null);
   const closeToast = useCallback(() => setToast(null), []);
   const ratings = useRatings({ say: setToast });
+  const slow = useSlow(load.status === 'loading' ? load : null, LOAD_SLOW_MS);
 
   useEffect(() => {
     const ctrl = new AbortController();
     loadAll(ctrl.signal)
       .then(setLoad)
-      .catch((err) => !isAbort(err) && setLoad({ status: 'error' }));
+      .catch((err) => !isAbort(err) && setLoad({ status: 'error', message: loadErrorText(err, t.lists.error) }));
     return () => ctrl.abort();
   }, [attempt]);
 
@@ -73,6 +75,7 @@ export function ProfileLists({ mode }: { mode: Mode }) {
     return (
       <div role="status">
         <p className="note">{t.lists.loading}</p>
+        {slow && <SlowNote />}
         {[0, 1, 2].map((i) => (
           <div key={i} className="film-row skeleton" aria-hidden="true">
             <div className="cover cover-thumb skeleton-block" />
@@ -86,19 +89,14 @@ export function ProfileLists({ mode }: { mode: Mode }) {
     );
   if (load.status === 'error')
     return (
-      <div className="state state-error" role="alert">
-        <p>{t.lists.error}</p>
-        <button
-          type="button"
-          className="button button-ghost"
-          onClick={() => {
-            setLoad({ status: 'loading' });
-            reload();
-          }}
-        >
-          {t.tonight.retry}
-        </button>
-      </div>
+      <LoadError
+        testId="lists-error"
+        message={load.message}
+        onRetry={() => {
+          setLoad({ status: 'loading' });
+          reload();
+        }}
+      />
     );
 
   const { lists } = load;

@@ -149,7 +149,7 @@ export async function handleOnboardingGet(rt: Runtime, req: Request): Promise<Re
   const themes = orderThemes(themeOffers(catalog, forViewer), about);
   if (pack != null) {
     if (!themes.some((th) => th.id === pack && th.pack)) return fail(404, 'no_pack', `The theme ${pack} has no pack for this profile.`, session);
-    const ids = await themePack(rt.db, pack, rule, about?.neverGenres);
+    const ids = await themePack(rt.db, pack, rule, about ?? {});
     const inPack = new Set(ids);
     return json({ films: await filmViews(rt.db, ids), ratings: ratings.filter((r) => inPack.has(r.filmId)) }, 200, session);
   }

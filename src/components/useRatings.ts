@@ -35,14 +35,25 @@ type Titled = { id: string; title: string };
  * was, its kind and any old 1-10 rating included. Every save keeps the profile summary for the next
  * first paint and passes it to `onSaved`.
  */
-export function useRatings({ say, requestId, onSaved, toasts = true }: { say(m: ToastMessage): void; requestId?: string; onSaved?(s: Summary): void; toasts?: boolean }) {
+export function useRatings({
+  say,
+  requestIdOf,
+  onSaved,
+  toasts = true,
+}: {
+  say(m: ToastMessage): void;
+  /** The pick request that brought a film's card, saved with its rating. */
+  requestIdOf?(filmId: string): string | undefined;
+  onSaved?(s: Summary): void;
+  toasts?: boolean;
+}) {
   const [shown, setShown] = useState<ReadonlyMap<string, StoredRating | null>>(new Map());
   const [queue] = useState(() => createSaveQueue<StoredRating>((id, v) => setShown((m) => new Map(m).set(id, v))));
 
   const valueOf = (id: string, initial: StoredRating | null) => (shown.has(id) ? shown.get(id)! : initial);
 
   /** Shows `next` and saves it; an old 1-10 rating goes back as a rated "seen", which the server stores by its band. */
-  const save = async (film: Titled, next: StoredRating | null, before: StoredRating | null) => {
+  const save = async (film: Titled, next: StoredRating | null, before: StoredRating | null, requestId = requestIdOf?.(film.id)) => {
     const extra = requestId ? { requestId } : {};
     const failure = await queue.set(film.id, next, before, async () => {
       const summary = await (next?.rating != null ? sendReaction(film.id, 'seen', { rating: next.rating, ...extra }) : rateFilm(film.id, levelOf(next), extra));
@@ -59,11 +70,12 @@ export function useRatings({ say, requestId, onSaved, toasts = true }: { say(m: 
     rate: async (film: Titled, level: RatingLevel | null, initial: StoredRating | null = null) => {
       const before = valueOf(film.id, initial);
       const next = storedLevel(level);
-      if (!(await save(film, next, before)) || !toasts) return;
+      const requestId = requestIdOf?.(film.id);
+      if (!(await save(film, next, before, requestId)) || !toasts) return;
       say(
         toastOf({
           text: level ? t.rating.saved(film.title, t.rating[level]) : t.rating.cleared(film.title),
-          onUndo: () => void save(film, before, next).then((ok) => ok && say(toastOf({ text: t.actions.undoneOnly }))),
+          onUndo: () => void save(film, before, next, requestId).then((ok) => ok && say(toastOf({ text: t.actions.undoneOnly }))),
         }),
       );
     },

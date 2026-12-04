@@ -19,6 +19,7 @@ async function profile(page: Page) {
 }
 
 async function ask(page: Page, text: string) {
+  if (await page.getByTestId('filters-toggle').getAttribute('aria-expanded') === 'false') await page.getByTestId('filters-toggle').click();
   await page.getByLabel('Or describe it').fill(text);
   await page.getByRole('button', { name: 'Find films', exact: true }).click();
 }
@@ -38,6 +39,7 @@ test.use({ viewport: { width: 390, height: 844 } });
 
 test('With kids returns only family films', async ({ page }) => {
   await page.goto('/');
+  await page.getByTestId('filters-toggle').click();
   await page.getByRole('radio', { name: 'With kids', exact: true }).check();
   await page.getByRole('button', { name: /^Cozy/ }).click();
   await expect(cards(page).first()).toBeVisible();
@@ -48,6 +50,7 @@ test('With kids returns only family films', async ({ page }) => {
 test('the Kids preset can change for tonight without changing the saved answer', async ({ page }) => {
   await seed(page, { ...EMPTY_ABOUT, watchWith: ['kids'] });
   await page.goto('/');
+  await page.getByTestId('filters-toggle').click();
   await expect(page.getByRole('radio', { name: 'With kids', exact: true })).toBeChecked();
   await expect(page.getByTestId('company-preset')).toHaveText('Set from your About you answers');
   await phone(page);
@@ -58,6 +61,7 @@ test('the Kids preset can change for tonight without changing the saved answer',
   await expect(understood(page)).toContainText('Solo');
   await expect(understood(page)).not.toContainText('With kids');
   await page.reload();
+  await page.getByTestId('filters-toggle').click();
   await expect(page.getByRole('radio', { name: 'With kids', exact: true })).toBeChecked();
   expect(await profile(page)).toMatchObject({ about: { watchWith: ['kids'] } });
 });

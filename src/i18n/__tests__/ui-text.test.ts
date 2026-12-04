@@ -33,7 +33,8 @@ describe('reason templates', () => {
     expect(renderReason({ kind: 'similar_to_liked', filmIds: ['Q1', 'Q2'] }, ctx)).toBe('Close to Arrival and Interstellar, which you loved');
     expect(renderReason({ kind: 'similar_to_seed', filmId: 'Q1' }, ctx)).toBe('In the spirit of Arrival');
     expect(renderReason({ kind: 'similar_to_seed', filmId: 'Q1' }, { ...ctx, modifiers: ['lighter', 'shorter'] })).toBe('Like Arrival, but lighter and shorter');
-    expect(renderReason({ kind: 'mood_match', moodId: 'cozy', axes: { tone: 0.1, pace: 0.2, intensity: 0.45, complexity: 0.5 } }, ctx)).toBe('Fits ‘Cozy’: light tone and slow pace');
+    expect(renderReason({ kind: 'mood_match', moodId: 'tense', axes: { tone: 0.1, pace: 0.95, intensity: 0.45, complexity: 0.2 } }, ctx)).toBe('Fits ‘Edge of the seat’: fast pace and simple to follow');
+    expect(renderReason({ kind: 'mood_match', moodId: 'cozy', axes: { tone: 0.1, pace: 0.2, intensity: 0.45, complexity: 0.5 } }, ctx)).toBeNull();
     expect(renderReason({ kind: 'matches_request', similarity: 0.5 }, ctx)).toBe('Close to what you described');
     expect(renderReason({ kind: 'matches_request', similarity: 0.5, axes: { tone: 0.95, pace: 0.5, intensity: 0.5, complexity: 0.9 } }, ctx)).toBe('Matches what you asked for: dark tone and layered');
     expect(renderReason({ kind: 'acclaim', criticScore: 0.93, awardWins: 4 }, ctx)).toBe('93% critic score, 4 award wins');

@@ -78,6 +78,22 @@ export async function filmViews(db: Db, ids: readonly string[]): Promise<FilmVie
   return ids.flatMap((id) => byId.get(id) ?? []);
 }
 
+/** The first two director names of each film, in stored order, by film id; films with none are left out. */
+export async function directorNames(db: Db, ids: readonly string[]): Promise<Map<string, string[]>> {
+  const names = new Map<string, string[]>();
+  if (ids.length === 0) return names;
+  const res = await db.execute<{ film_id: string; name: string }>(sql`
+    select f.id as film_id, p.name
+    from film f cross join unnest(f.director_qids) with ordinality as d(person_id, n) join person p on p.id = d.person_id
+    where f.id = any(${textArray(ids)})
+    order by f.id, d.n`);
+  for (const r of res.rows) {
+    const list = names.get(r.film_id) ?? [];
+    if (list.length < 2) names.set(r.film_id, [...list, r.name]);
+  }
+  return names;
+}
+
 /** The era id of the effective film `f` from its year, as SQL; null for an unknown year. */
 const eraSql = sql`(case ${sql.join(
   ERA_IDS.map((id) => (ERA_YEARS[id].to != null ? sql`when f.year <= ${ERA_YEARS[id].to} then ${id}` : sql`when f.year is not null then ${id}`)),
@@ -134,18 +150,56 @@ async function popularFilms(db: Db, where: SQL, n: number): Promise<string[]> {
   return [...ids, ...rest.rows.map((r) => r.id)];
 }
 
+/** A film with the series and the franchise it belongs to. */
+export type GroupedFilm = {
+  id: string;
+  series_qid: string | null;
+  franchise_qid: string | null;
+};
+
+/**
+ * Collects films in the order they are added, one per series or franchise: a film that shares
+ * either with a film already taken is left out.
+ */
+export function onePerGroup() {
+  const ids: string[] = [];
+  const groups = new Set<string>();
+  return {
+    ids,
+    add(films: readonly GroupedFilm[], max: number) {
+      for (const f of films) {
+        if (ids.length >= max) return;
+        const own = [f.series_qid, f.franchise_qid].filter((q) => q != null);
+        if (own.some((q) => groups.has(q))) continue;
+        for (const q of own) groups.add(q);
+        ids.push(f.id);
+      }
+    },
+  };
+}
+
+/** Films read beyond `n` for the Taste screen, so the list still fills after one per series or franchise. */
+const GROUP_SPARE = 20;
+
 /**
  * Films to rate on the Taste screen, up to `n`. With loved genres or liked eras, their films come
- * first (`statedFilms`); the popular list fills the rest in its own order. Hidden films, films of a
- * never genre and films that fail the viewer's age rule are left out.
+ * first (`statedFilms`); the popular list fills the rest in its own order. One film per series or
+ * franchise. Hidden films, films of a never genre and films that fail the viewer's age rule are
+ * left out.
  */
 export async function onboardingFilms(db: Db, rule: Suitability = NO_RULE, about: AboutYou | null = null, n = 30): Promise<FilmView[]> {
   const where = sql`not f.hidden and ${suitabilitySql(rule)} and ${withoutNeverSql(about?.neverGenres)}`;
-  const stated = about ? await statedFilms(db, about, where, n) : [];
+  const read = n + GROUP_SPARE;
+  const stated = about ? await statedFilms(db, about, where, read) : [];
   const chosen = new Set(stated);
   // Enough of the popular list that it still fills the grid once the stated films are taken out.
-  const popular = (await popularFilms(db, where, n + stated.length)).filter((id) => !chosen.has(id));
-  return filmViews(db, [...stated, ...popular].slice(0, n));
+  const popular = (await popularFilms(db, where, read + stated.length)).filter((id) => !chosen.has(id));
+  const ordered = [...stated, ...popular];
+  const res = await db.execute<GroupedFilm>(sql`select f.id, f.series_qid, f.franchise_qid from ${filmEffective} f where f.id = any(${textArray(ordered)})`);
+  const byId = new Map(res.rows.map((r) => [r.id, r]));
+  const list = onePerGroup();
+  list.add(ordered.flatMap((id) => byId.get(id) ?? []), n);
+  return filmViews(db, list.ids);
 }
 
 /** True when any TMDB display data is stored, so the TMDB notice must show. */

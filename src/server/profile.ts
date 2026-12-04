@@ -72,6 +72,20 @@ export async function filmVectors(db: Db, ids: readonly string[]): Promise<Map<s
   return new Map(rows.map((r) => [r.id, parseVector(r.v)]));
 }
 
+/**
+ * The films some stored profile likes now, by id: the latest reaction of a profile to a film is a
+ * love, or a seen mark rated `LIKED_RATING` or more (as `tasteWeight` reads it).
+ */
+export async function likedFilmIds(db: Db): Promise<string[]> {
+  const res = await db.execute<{ film_id: string }>(sql`
+    select distinct film_id from (
+      select distinct on (profile_id, film_id) film_id, kind, rating from reaction order by profile_id, film_id, created_at desc, id desc
+    ) latest
+    where kind = 'love' or (kind = 'seen' and rating >= ${LIKED_RATING})
+    order by film_id`);
+  return res.rows.map((r) => r.film_id);
+}
+
 /** The engine profile of a stored profile. Read-only: it does not write `profile_taste`. */
 export async function loadProfile(db: Db, profileId: string): Promise<RecommendProfile> {
   const rows = await db

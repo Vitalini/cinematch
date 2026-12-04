@@ -14,6 +14,7 @@ test('the phone header opens search; a typed title without its accent finds the 
   await expect(card(page, 'Amélie')).toBeVisible();
   await expect(page).toHaveURL(/\/search\?q=amelie$/);
 
+  await card(page, 'Amélie').getByTestId('card-more').click();
   const seen = card(page, 'Amélie').getByRole('radio', { name: t.rating.ok, exact: true });
   await expect(seen).toHaveAttribute('aria-checked', 'false');
   await seen.click();
@@ -28,6 +29,7 @@ test('the phone header opens search; a typed title without its accent finds the 
     expect(box.top >= status.y + status.height || box.bottom <= status.y).toBe(true);
   }
   await page.reload();
+  await card(page, 'Amélie').getByTestId('card-more').click();
   await expect(card(page, 'Amélie').getByRole('radio', { name: t.rating.ok, exact: true })).toHaveAttribute('aria-checked', 'true');
 });
 

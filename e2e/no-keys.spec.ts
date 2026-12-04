@@ -1,3 +1,4 @@
+import { t } from '../src/i18n/index.ts';
 import { expect, test } from '@playwright/test';
 
 /** Every line a reason template can write (src/i18n/en.ts, `reasons`). */
@@ -25,19 +26,32 @@ test('with no keys set, the whole flow runs on templates, shows no TMDB notice a
   });
 
   await page.goto('/');
-  await page.getByLabel('Or describe it').fill('a funny film for two');
+  await page.getByTestId('filters-toggle').click();
+  await page.getByLabel(t.tonight.textLabel).fill('a funny film for two');
   await page.getByRole('button', { name: 'Find films' }).click();
   const cards = page.getByTestId('film-card');
-  await expect(cards.first()).toBeVisible({ timeout: 45_000 });
+  await expect(cards.first()).toBeVisible({ timeout: 30_000 });
   await expect(page.getByRole('list', { name: 'Understood' })).toContainText('As a couple');
-  const lines = [...(await page.getByTestId('film-why').allTextContents()), ...(await page.locator('.card-reasons li').allTextContents())];
+  for (const card of await cards.all()) await card.getByTestId('card-more').click();
+  const lines = await page.locator('.card-reasons li').allTextContents();
   expect(lines.length).toBeGreaterThan(0);
   for (const line of lines) {
     const text = line.replace(/^Why this film/, '').trim();
     expect(TEMPLATES.some((re) => re.test(text)), text).toBe(true);
   }
 
-  await page.getByLabel('Or describe it').fill('like Arrival but lighter');
+  await expect(page.getByTestId('film-why')).toHaveCount(await cards.count());
+  for (const why of await page.getByTestId('film-why').allTextContents()) {
+    const parts = why.replace(t.card.whyIntro, '').trim().split(t.reasons.part);
+    expect(parts.length).toBeGreaterThan(0);
+    for (const part of parts) {
+      const feel: string[] = Object.values(t.axes).flatMap((axis) => Object.values(axis));
+      const words = part.toLowerCase().split(t.reasons.and);
+      expect(TEMPLATES.some((re) => re.test(part)) || part.startsWith(t.reasons.directedBy('')) || words.every((word) => feel.includes(word)), part).toBe(true);
+    }
+  }
+
+  await page.getByLabel(t.tonight.textLabel).fill('like Arrival but lighter');
   await page.getByRole('button', { name: 'Find films' }).click();
   await expect(page.getByRole('list', { name: 'Understood' })).toContainText('Like Arrival');
   await expect(page.getByText('Close to what you described')).toHaveCount(0);

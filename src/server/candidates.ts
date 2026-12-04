@@ -6,10 +6,11 @@ import { FAMILY_GENRES, type Suitability } from '../engine/age.ts';
 import { FAMILY_AXIS_BELOW, G_MIN_AGE, KIDS_MAX_AGE, MADE_FOR_FAMILY_GENRES, NOT_FOR_CHILDREN_GENRES, TEEN_MAX_INTENSITY } from '../engine/filters.ts';
 import { createMemorySource } from '../engine/memory-source.ts';
 import { AXES, normalisePoint, targetAxes } from '../engine/moods.ts';
-import { SCALE_QUANTILES, scaleFrom, SELF_COS } from '../engine/scale.ts';
+import { SCALE_QUANTILES, scaleFrom, SELF_COS, type SimilarityScale } from '../engine/scale.ts';
 import { MOOD_AXIS_SHARE } from '../engine/score.ts';
 import type { Axes, Candidate, CandidateQuery, CandidateSource, Ceiling, Filters, MoodId } from '../engine/types.ts';
 import { filmEffective, moodEffective } from './overrides.ts';
+import type { ScaleCache, ScaleRef } from './scale-cache.ts';
 
 export type VectorBackend = 'pgvector' | 'memory';
 
@@ -156,8 +157,11 @@ async function selectRows(db: Db, where: SQL): Promise<Candidate[]> {
   return res.rows.map(toCandidate);
 }
 
-/** Exact cosine scan in pgvector for the nearest half and SQL axis distance for the mood half. */
-export function createPgSource(db: Db): CandidateSource {
+/**
+ * Exact cosine scan in pgvector for the nearest half and SQL axis distance for the mood half. With
+ * a `cache` the similarity scales of reference vectors are measured once and then read from memory.
+ */
+export function createPgSource(db: Db, cache?: ScaleCache): CandidateSource {
   return {
     async candidates(q: CandidateQuery) {
       // Hidden films are never picked; `films(ids)` still resolves them for seeds and marks.
@@ -181,24 +185,29 @@ export function createPgSource(db: Db): CandidateSource {
     },
     async similarityScales(refs) {
       if (refs.length === 0) return [];
-      const values = sql.join(
-        refs.map((r, i) => sql`(${i}::int, ${vectorLiteral(r.vector)}::vector, ${r.film}::boolean)`),
-        sql`, `,
-      );
-      const res = await db.execute<{ i: number; q: number[] }>(sql`
-        select r.i, percentile_cont(${`{${[...SCALE_QUANTILES, 1].join(',')}}`}::float8[]) within group (order by 1 - (e.embedding <=> r.v)) as q
-        from film_embedding e cross join (values ${values}) as r(i, v, film)
-        where not r.film or 1 - (e.embedding <=> r.v) < ${SELF_COS} group by r.i order by r.i`);
-      const byRef = new Map(
-        res.rows.map((r) => {
-          const [p50, p90, p99, p995, p999, max] = r.q.map(Number) as [number, number, number, number, number, number];
-          return [Number(r.i), { p50, p90, p99, p995, p999, max }];
-        }),
-      );
-      // A reference with no other film has no row; it gets the empty scale, as in memory, and the rest keep their places.
-      return refs.map((_, i) => byRef.get(i) ?? scaleFrom([]));
+      return cache ? cache.scales(db, refs, (misses) => measureScales(db, misses)) : measureScales(db, refs);
     },
   };
+}
+
+/** The catalog scale of each reference in one query over `film_embedding`, in order. */
+async function measureScales(db: Db, refs: readonly ScaleRef[]): Promise<SimilarityScale[]> {
+  const values = sql.join(
+    refs.map((r, i) => sql`(${i}::int, ${vectorLiteral(r.vector)}::vector, ${r.film}::boolean)`),
+    sql`, `,
+  );
+  const res = await db.execute<{ i: number; q: number[] }>(sql`
+    select r.i, percentile_cont(${`{${[...SCALE_QUANTILES, 1].join(',')}}`}::float8[]) within group (order by 1 - (e.embedding <=> r.v)) as q
+    from film_embedding e cross join (values ${values}) as r(i, v, film)
+    where not r.film or 1 - (e.embedding <=> r.v) < ${SELF_COS} group by r.i order by r.i`);
+  const byRef = new Map(
+    res.rows.map((r) => {
+      const [p50, p90, p99, p995, p999, max] = r.q.map(Number) as [number, number, number, number, number, number];
+      return [Number(r.i), { p50, p90, p99, p995, p999, max }];
+    }),
+  );
+  // A reference with no other film has no row; it gets the empty scale, as in memory, and the rest keep their places.
+  return refs.map((_, i) => byRef.get(i) ?? scaleFrom([]));
 }
 
 export interface CatalogOptions {
@@ -238,6 +247,7 @@ export async function createMemoryBackedSource(db: Db): Promise<CandidateSource>
   };
 }
 
-export async function createCandidateSource(db: Db, backend: VectorBackend = 'pgvector'): Promise<CandidateSource> {
-  return backend === 'memory' ? createMemoryBackedSource(db) : createPgSource(db);
+/** The candidate source of a backend; the pg source keeps its scales in `cache` when one is given. */
+export async function createCandidateSource(db: Db, backend: VectorBackend = 'pgvector', cache?: ScaleCache): Promise<CandidateSource> {
+  return backend === 'memory' ? createMemoryBackedSource(db) : createPgSource(db, cache);
 }

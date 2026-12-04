@@ -31,13 +31,15 @@ test('a first visit goes through onboarding, then a mood gives five cards with r
   await expect(cards).toHaveCount(5);
   for (const card of await cards.all()) {
     await expect(card.getByTestId('film-poster')).toBeVisible();
-    await expect(card.getByTestId('film-why')).not.toBeEmpty();
+    // The line opens with a visually hidden "Why this film: "; the reason itself follows it.
+    await expect(card.getByTestId('film-why')).toHaveText(new RegExp(`^${t.card.whyIntro}\\S`));
     expect(loved).not.toContain(await card.getByRole('heading').textContent());
   }
 });
 
 test('free text with a runtime limit returns films inside the limit', async ({ page }) => {
   await page.goto('/');
+  await page.getByTestId('filters-toggle').click();
   await page.getByRole('radio', { name: '≤ 120 min' }).check();
   await page.getByLabel('Or describe it').fill('a dark thriller');
   await page.getByRole('button', { name: 'Find films' }).click();
