@@ -41,6 +41,12 @@
 {"phrase":"Coco","expect":{"film":"Coco","id":"Q5815826","year":2017}}
 {"phrase":"Moana","expect":{"film":"Moana","id":"Q18647981","year":2016}}
 {"phrase":"Inside Out","expect":{"film":"Inside Out","id":"Q6144664","year":2015}}
+{"phrase":"Le Salaire de la peur","expect":{"film":"The Wages of Fear","id":"Q465773","year":1953}}
+{"phrase":"Les Quatre Cents Coups","expect":{"film":"The 400 Blows","id":"Q162331","year":1959}}
+{"phrase":"Ladri di biciclette","expect":{"film":"Bicycle Thieves","id":"Q172837","year":1948}}
+{"phrase":"Der Himmel über Berlin","expect":{"film":"Wings of Desire","id":"Q156911","year":1987}}
+{"phrase":"El laberinto del fauno","expect":{"film":"Pan's Labyrinth","id":"Q216006","year":2006}}
+{"phrase":"Cidade de Deus","expect":{"film":"City of God","id":"Q220741","year":2002}}
 {"phrase":"something funny","expect":{"none":true}}
 {"phrase":"a comedy","expect":{"none":true}}
 {"phrase":"a slow burn","expect":{"none":true}}
