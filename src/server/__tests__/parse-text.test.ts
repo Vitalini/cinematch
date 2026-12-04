@@ -227,7 +227,15 @@ describe('a title typed alone', () => {
   const wages: TitleRow = { id: 'Q20', kind: 'film', title: 'The Wages of Fear', sitelinks: 40, embedded: true, hidden: false, altKeys: ['le salaire de la peur'] };
   const names = textNames(buildIndex([wages], []));
   const typed: string[] = [];
-  const embedder: Embedder = { ...moodEmbedder('cozy'), embed: (texts) => (typed.push(...texts), moodEmbedder('cozy').embed(texts)) };
+  const cozy = moodEmbedder('cozy');
+  /** Records every embedded text. */
+  const embedder: Embedder = {
+    ...cozy,
+    embed(texts) {
+      typed.push(...texts);
+      return cozy.embed(texts);
+    },
+  };
   const parseAlone = (text: string) => parseText(text, { embedder, names });
 
   it('reads a whole original or alternate title as the film’s own title', async () => {
