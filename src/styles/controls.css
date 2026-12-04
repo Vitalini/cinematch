@@ -264,6 +264,42 @@ legend {
   color: var(--ink-muted);
 }
 
+/* From 640 px a tile stands up: the icon on top, the label and the hint below; four moods a row
+   until the laptop rail, which holds two. */
+@media (min-width: 640px) {
+  .mood-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+
+  .mood {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto;
+    row-gap: var(--space-1);
+    align-content: start;
+    min-height: 88px;
+    padding: var(--space-3) 14px;
+  }
+
+  .mood-icon {
+    grid-row: auto;
+    align-self: start;
+    width: 20px;
+    height: 20px;
+    margin-bottom: var(--space-1);
+  }
+
+  .mood-hint {
+    grid-column: auto;
+    line-height: 1.33;
+  }
+}
+
+@media (min-width: 1000px) {
+  .mood-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
 /* Segmented choices: radios drawn as segments; each invisible input covers its segment. */
 .segmented {
   display: flex;

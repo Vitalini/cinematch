@@ -532,7 +532,14 @@
   margin-top: var(--space-5);
 }
 
-@media (min-width: 1000px) {
+/* The box that holds a list is its query container: two columns once it is 600 px wide, so a
+   list in the laptop column and one on a tablet page both pair up. The status line (Toast) sits
+   outside that box, so its fixed position still keys off the viewport. */
+:has(> .card-list) {
+  container: card-grid / inline-size;
+}
+
+@container card-grid (min-width: 600px) {
   .card-list {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: var(--space-4);

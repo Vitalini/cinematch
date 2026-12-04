@@ -521,11 +521,38 @@ main {
   font-size: var(--text-xl);
 }
 
+/* A laptop: the moods in a 380 px rail beside the picks, and on Tonight the title and the
+   first-visit or taste line on one row, so the tiles and the five cards fit one screen. */
 @media (min-width: 1000px) {
   .tonight {
-    grid-template-columns: 360px minmax(0, 1fr);
-    gap: var(--space-7);
+    grid-template-columns: 380px minmax(0, 1fr);
+    gap: 2.5rem;
     align-items: start;
+  }
+
+  .hero-tonight {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-3) var(--space-6);
+    padding: var(--space-5) 0 var(--space-6);
+  }
+
+  .hero-tonight .eyebrow,
+  .hero-tonight .lead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .hero-tonight .first-run,
+  .hero-tonight .taste-note {
+    margin-top: 0;
   }
 }
 
