@@ -7,7 +7,7 @@ import { ERA_IDS, eraOf, INTENSITIES, requestCompany, WATCH_WITH } from '../abou
 import { minorRule } from '../age.ts';
 import { MOODS } from '../moods.ts';
 import { rank, recommend } from '../recommend.ts';
-import { CLOSE_MOODS, ERA_CAP_PICKS, fitsMood, KIDS_FILL_BELOW, MOOD_FIT_POOL, requestCaps, selectDiverse } from '../mmr.ts';
+import { CLOSE_MOODS, fitsMood, KIDS_FILL_BELOW, MOOD_FIT_POOL, requestCaps, selectDiverse } from '../mmr.ts';
 import { axisMatch, scoreCandidate, scoringContext } from '../score.ts';
 import type { Candidate, CandidateSource, RecommendInput, RecommendResult, SeedModifier, StatedTaste } from '../types.ts';
 import { catalogScale } from '../scale.ts';
@@ -109,19 +109,14 @@ function checkCaps(items: readonly Candidate[], caps: Weights): void {
   };
   expect(count(seriesCapKey)).toBeLessThanOrEqual(DEFAULT_WEIGHTS.maxPerSeries);
   expect(count((c) => c.primaryGenre)).toBeLessThanOrEqual(caps.maxPerGenre);
-  // Every page of five holds at most `maxPerEra` films of one band.
-  for (let n = 1; n <= items.length; n++) expect(count((c) => eraOf(c.year), items.slice(0, n))).toBeLessThanOrEqual(caps.maxPerEra * Math.ceil(n / ERA_CAP_PICKS));
+  // The era cap gives way only to fill a list it would leave short, so it is not a hard cap here:
+  // era.test.ts checks that full lists keep it and that a short one fills with the best film left.
 }
 
-/** A film the picks left out must be blocked by a cap when the list is short. */
+/** A film the picks left out must be blocked by the series or genre cap when the list is short: the era cap never leaves it short. */
 function blockedByCap(c: Candidate, picked: readonly Candidate[], caps: Weights): boolean {
   const series = seriesCapKey(c);
-  const era = eraOf(c.year);
-  return (
-    (series != null && picked.filter((p) => seriesCapKey(p) === series).length >= caps.maxPerSeries) ||
-    (c.primaryGenre != null && picked.filter((p) => p.primaryGenre === c.primaryGenre).length >= caps.maxPerGenre) ||
-    (era != null && picked.filter((p) => eraOf(p.year) === era).length >= caps.maxPerEra * Math.ceil((picked.length + 1) / ERA_CAP_PICKS))
-  );
+  return (series != null && picked.filter((p) => seriesCapKey(p) === series).length >= caps.maxPerSeries) || (c.primaryGenre != null && picked.filter((p) => p.primaryGenre === c.primaryGenre).length >= caps.maxPerGenre);
 }
 
 function checkResult(r: RecommendResult, i: RecommendInput): void {

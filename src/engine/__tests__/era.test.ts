@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { ERA_IDS, eraOf } from '../about.ts';
-import { keepStatedEras, requestCaps, selectDiverse } from '../mmr.ts';
+import { breaksCap, byScore, fullestOver, keepStatedEras, requestCaps, selectDiverse } from '../mmr.ts';
 import { MOODS } from '../moods.ts';
 import { firstWellFitting, recommend } from '../recommend.ts';
 import type { Scored } from '../score.ts';
-import type { EraId, StatedTaste } from '../types.ts';
+import type { Candidate, EraId, StatedTaste } from '../types.ts';
 import { DEFAULT_WEIGHTS } from '../weights.ts';
-import { fixtureCandidates, fixtureSource, fixtureTaggedCandidates, fixtureTaggedSource, input } from './fixture-source.ts';
+import { byTitle, fixtureCandidates, fixtureSource, fixtureTaggedCandidates, fixtureTaggedSource, input } from './fixture-source.ts';
 
 const NO_ANSWERS: StatedTaste = { watchWith: [], lovedGenres: [], neverGenres: [], eras: [], intensity: null };
 const answers = (eras: EraId[]) => ({ stated: { ...NO_ANSWERS, eras } });
@@ -112,5 +112,53 @@ describe('the era spread', () => {
     const year = new Map(fixtureCandidates.map((c) => [c.id, c.year]));
     const { items } = await recommend(input({ years: { from: 1990, to: 2009 } }), { source: fixtureSource() });
     expect(bandCounts(items.map((i) => year.get(i.filmId)!))).toBeGreaterThan(2);
+  });
+});
+
+describe('a list the era cap would leave short', () => {
+  it('fills the open slot with the best remaining film past the era cap, keeping the other caps', async () => {
+    // Two release bands, so five picks at 2 per band need a third film of one band; at most 30
+    // films, so every widening set is all of them.
+    const films: Candidate[] = fixtureCandidates
+      .filter((c) => c.mood != null && !c.documentary)
+      .slice(0, 24)
+      .map((c) => ({ ...c, year: c.year != null && c.year >= 2000 ? 2015 : 1995 }));
+    const looser = { ...DEFAULT_WEIGHTS, maxPerEra: Infinity };
+    for (const m of MOODS) {
+      const req = input({ moodId: m.id });
+      const ids = (await recommend(req, { source: fixtureSource(films) })).items.map((i) => i.filmId);
+      expect(ids, m.id).toHaveLength(5);
+      const ranked = firstWellFitting(films, req).sort(byScore);
+      const first = ids.slice(0, 4).map((id) => ranked.find((s) => s.candidate.id === id)!);
+      // The first four keep the era cap; the fifth is the best-scored film left that keeps the others.
+      expect(Math.max(...['1995', '2015'].map((y) => first.filter((s) => String(s.candidate.year) === y).length)), m.id).toBe(2);
+      expect(ids[4], m.id).toBe(ranked.find((s) => !ids.slice(0, 4).includes(s.candidate.id) && !breaksCap(s, first, looser))!.candidate.id);
+    }
+  });
+
+  it('fills a kids list past the era cap: the films that fit the mood first, then the close moods', async () => {
+    // One band; Paddington 2 and three copies fit Funny with kids, My Neighbor Totoro fits Cozy.
+    const paddington = fixtureTaggedCandidates.find((c) => c.id === byTitle('Paddington 2'))!;
+    const copies = [1, 2, 3].map((i) => ({ ...paddington, id: `Q90000${i}`, primaryGenre: `genre${i}`, seriesQid: null, franchiseQid: null }));
+    const films = [...fixtureTaggedCandidates, ...copies].map((c) => ({ ...c, year: 2015 }));
+    const r = await recommend(input({ moodId: 'funny', company: 'kids' }), { source: fixtureTaggedSource(films) });
+    expect(r.items).toHaveLength(5);
+    expect(r.items.slice(0, 4).map((i) => i.filmId).sort()).toEqual([paddington.id, ...copies.map((c) => c.id)].sort());
+    expect(r.items[4]!.filmId).toBe(byTitle('My Neighbor Totoro'));
+    expect(r.kidsFill).toEqual({ fit: 4, moods: ['cozy'] });
+  });
+});
+
+describe('the widening sets', () => {
+  const film = (id: string) => ({ candidate: { ...fixtureCandidates[0]!, id }, score: 0.5 }) as Scored;
+  const pools = [['Q1', 'Q2', 'Q3', 'Q4'], ['Q5', 'Q6', 'Q7'], ['Q8', 'Q9', 'Q10']].map((ids) => ids.map(film));
+  const take = (pool: readonly Scored[]) => [...pool];
+
+  it('keeps the fuller list when a wider set gives fewer picks, the wider one on a tie, and stops at k', () => {
+    expect(fullestOver(pools, 5, take).picked.map((s) => s.candidate.id)).toEqual(['Q1', 'Q2', 'Q3', 'Q4']);
+    expect(fullestOver(pools.slice(1), 5, take).pool).toBe(pools[2]);
+    let tried = 0;
+    expect(fullestOver(pools, 3, (p) => (tried++, [...p])).pool).toBe(pools[0]);
+    expect(tried).toBe(1);
   });
 });

@@ -93,6 +93,46 @@ export function selectDiverse(scored: readonly Scored[], k: number, weights: Cap
   return picked;
 }
 
+/** The caps without the era spread: what a list the era cap would leave short fills under. */
+export const withoutEraCap = (caps: Caps): Caps => ({ ...caps, maxPerEra: Infinity });
+
+/**
+ * The films that fill a list the era cap would leave short: the films of `ranked`, in its order,
+ * that are not in `taken` and keep every other cap, until there are `k` picks. None when `taken`
+ * is full, so a list full under the caps stays as it is.
+ */
+export function pastEraCap(taken: readonly Scored[], ranked: readonly Scored[], k: number, caps: Caps): Scored[] {
+  const loose = withoutEraCap(caps);
+  const all = [...taken];
+  const ids = new Set(taken.map((s) => s.candidate.id));
+  const fill: Scored[] = [];
+  for (const s of ranked) {
+    if (all.length >= k) break;
+    if (ids.has(s.candidate.id) || breaksCap(s, all, loose)) continue;
+    ids.add(s.candidate.id);
+    all.push(s);
+    fill.push(s);
+  }
+  return fill;
+}
+
+/**
+ * The picks of `select` over `pools`, the narrowest first, until one gives `k`. Under the caps a
+ * wider pool can give fewer picks than a narrower one, so the fullest list is kept, with its pool;
+ * on a tie, the wider one. `widest` is the last pool tried.
+ */
+export function fullestOver(pools: Iterable<readonly Scored[]>, k: number, select: (pool: readonly Scored[]) => Scored[]): { picked: Scored[]; pool: readonly Scored[]; widest: readonly Scored[] } {
+  let best: { picked: Scored[]; pool: readonly Scored[] } = { picked: [], pool: [] };
+  let widest: readonly Scored[] = [];
+  for (const pool of pools) {
+    widest = pool;
+    const picked = select(pool);
+    if (picked.length >= best.picked.length) best = { picked, pool };
+    if (picked.length >= k) break;
+  }
+  return { ...best, widest };
+}
+
 /**
  * The picks of a "like X" request under the seed rules: the films whose best moods share one with
  * the seed's (`topMoods`) first, by `selectDiverse`; when fewer than `k` share one, the rest fill
