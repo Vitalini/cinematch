@@ -98,9 +98,11 @@ main {
   height: 22px;
 }
 
-.site-nav a:hover,
-.nav-more-button:hover {
-  color: var(--ink);
+@media (hover: hover) {
+  .site-nav a:hover,
+  .nav-more-button:hover {
+    color: var(--ink);
+  }
 }
 
 .site-nav a[aria-current='page'],
@@ -161,8 +163,10 @@ main {
   font-size: var(--text-s);
 }
 
-.nav-more-panel a:hover {
-  background: var(--surface-2);
+@media (hover: hover) {
+  .nav-more-panel a:hover {
+    background: var(--surface-2);
+  }
 }
 
 .nav-more-panel a .icon {
@@ -216,8 +220,10 @@ main {
   opacity: 1;
 }
 
-.header-search-input:hover {
-  border-color: var(--ink-muted);
+@media (hover: hover) {
+  .header-search-input:hover {
+    border-color: var(--ink-muted);
+  }
 }
 
 .header-search-input:focus-visible {
@@ -238,9 +244,11 @@ main {
   transition: border-color var(--dur-fast) var(--ease), background-color var(--dur-fast) var(--ease);
 }
 
-.header-search-button:hover {
-  border-color: var(--rule-strong);
-  background: var(--surface-2);
+@media (hover: hover) {
+  .header-search-button:hover {
+    border-color: var(--rule-strong);
+    background: var(--surface-2);
+  }
 }
 
 .header-search-button[aria-current='page'] {
@@ -300,8 +308,10 @@ main {
   cursor: pointer;
 }
 
-.theme-option:hover {
-  color: var(--ink);
+@media (hover: hover) {
+  .theme-option:hover {
+    color: var(--ink);
+  }
 }
 
 .theme-option:has(input:checked) {

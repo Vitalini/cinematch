@@ -25,11 +25,13 @@
     opacity var(--dur-fast) var(--ease);
 }
 
-.button:hover {
-  background: var(--accent-strong);
-  border-color: var(--accent-strong);
-  color: var(--accent-ink);
-  text-decoration: none;
+@media (hover: hover) {
+  .button:hover {
+    background: var(--accent-strong);
+    border-color: var(--accent-strong);
+    color: var(--accent-ink);
+    text-decoration: none;
+  }
 }
 
 .button:active:not(:disabled) {
@@ -52,10 +54,12 @@
   color: var(--ink);
 }
 
-.button-ghost:hover {
-  border-color: var(--ink);
-  background: var(--surface-2);
-  color: var(--ink);
+@media (hover: hover) {
+  .button-ghost:hover {
+    border-color: var(--ink);
+    background: var(--surface-2);
+    color: var(--ink);
+  }
 }
 
 .button-small {
@@ -141,9 +145,11 @@ legend {
   opacity: 1;
 }
 
-.text-input:hover,
-.search-input:hover {
-  border-color: var(--ink-muted);
+@media (hover: hover) {
+  .text-input:hover,
+  .search-input:hover {
+    border-color: var(--ink-muted);
+  }
 }
 
 .text-input:focus-visible,
@@ -234,12 +240,16 @@ legend {
   line-height: 1.3;
 }
 
-.mood:hover {
-  background: var(--surface-2);
+@media (hover: hover) {
+  .mood:hover {
+    background: var(--surface-2);
+  }
 }
 
-.mood:hover .mood-icon {
-  color: var(--ink);
+@media (hover: hover) {
+  .mood:hover .mood-icon {
+    color: var(--ink);
+  }
 }
 
 .mood:active {
@@ -340,8 +350,10 @@ legend {
   transition: background-color var(--dur-fast) var(--ease), color var(--dur-fast) var(--ease);
 }
 
-.segment:hover span {
-  background: var(--surface);
+@media (hover: hover) {
+  .segment:hover span {
+    background: var(--surface);
+  }
 }
 
 .segment input:checked + span {
@@ -391,8 +403,10 @@ legend {
   transition: background-color var(--dur-fast) var(--ease), border-color var(--dur-fast) var(--ease);
 }
 
-.choice-chip:hover:not(:disabled) {
-  border-color: var(--ink);
+@media (hover: hover) {
+  .choice-chip:hover:not(:disabled) {
+    border-color: var(--ink);
+  }
 }
 
 .choice-chip[aria-pressed='true'] {
@@ -544,8 +558,10 @@ legend {
   color: var(--inverse-ink);
 }
 
-.toast-close:hover {
-  background: color-mix(in srgb, var(--inverse-ink) 14%, transparent);
+@media (hover: hover) {
+  .toast-close:hover {
+    background: color-mix(in srgb, var(--inverse-ink) 14%, transparent);
+  }
 }
 
 .toast-error {

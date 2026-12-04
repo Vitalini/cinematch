@@ -52,8 +52,10 @@
   transition: background-color var(--dur-fast) var(--ease);
 }
 
-.filters-toggle:hover {
-  background: var(--surface-2);
+@media (hover: hover) {
+  .filters-toggle:hover {
+    background: var(--surface-2);
+  }
 }
 
 .filters-toggle > .icon {
@@ -394,8 +396,10 @@ html:has(.about-bar) {
   transition: background-color var(--dur-fast) var(--ease), border-color var(--dur-fast) var(--ease), color var(--dur-fast) var(--ease);
 }
 
-.theme-chip:hover {
-  border-color: var(--ink);
+@media (hover: hover) {
+  .theme-chip:hover {
+    border-color: var(--ink);
+  }
 }
 
 .theme-chip[aria-pressed='true'] {

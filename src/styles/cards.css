@@ -336,9 +336,11 @@
     transform var(--dur-fast) var(--ease);
 }
 
-.action:hover:not(:disabled) {
-  border-color: var(--ink);
-  background: var(--surface-2);
+@media (hover: hover) {
+  .action:hover:not(:disabled) {
+    border-color: var(--ink);
+    background: var(--surface-2);
+  }
 }
 
 .action:active:not(:disabled) {
@@ -365,9 +367,11 @@
   color: var(--ink-muted);
 }
 
-.action-quiet:hover:not(:disabled) {
-  border-color: var(--rule);
-  color: var(--ink);
+@media (hover: hover) {
+  .action-quiet:hover:not(:disabled) {
+    border-color: var(--rule);
+    color: var(--ink);
+  }
 }
 
 /* A series card: the cover as a wide banner above the text; on a wide slot it stands beside it. */
@@ -625,9 +629,11 @@
   height: 20px;
 }
 
-.rating-choice-option:hover {
-  background: var(--surface);
-  color: var(--ink);
+@media (hover: hover) {
+  .rating-choice-option:hover {
+    background: var(--surface);
+    color: var(--ink);
+  }
 }
 
 .rating-choice-option:active {
