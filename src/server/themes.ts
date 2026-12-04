@@ -4,6 +4,7 @@ import type { Suitability } from '../engine/age.ts';
 import type { EraId } from '../engine/types.ts';
 import type { AboutYou } from './about-answers.ts';
 import { suitabilitySql, textArray, withoutNeverSql } from './candidates.ts';
+import { onePerGroup, type GroupedFilm } from './films.ts';
 import { filmEffective, moodEffective, seriesEffective } from './overrides.ts';
 import { LOVED_MIN_RATING, RATED_KINDS } from './rating.ts';
 import { DECADES, GENRE_THEME_IDS, type DecadeId, type ThemeId } from './theme-ids.ts';
@@ -86,19 +87,45 @@ export function orderThemes<T extends { id: ThemeId }>(themes: readonly T[], abo
   return themes.filter((th) => !never.has(th.id)).sort((a, b) => rank(a.id) - rank(b.id));
 }
 
+/** Rows read per tier of a pack: enough to fill it after one film per series or franchise. */
+const TIER_ROWS = 200;
+/** A film made for children or families (the kids rule's signal). */
+const FAMILY_SQL = sql`coalesce(${suitabilitySql({ kids: true, teenAge: null })}, false)`;
+
 /**
- * The ids of a film theme's pack: visible, embedded films that pass the rule and have none of the
- * never genres, by sitelinks, then popularity, then id.
+ * The tiers of a theme's pack, in order. A genre: its films with that primary genre, then the
+ * other films of its bucket. Animation is a format, so its pack is the bucket; with Kids among the
+ * company answers its family films come first. Other themes: their rule.
  */
-export async function themePack(db: Db, id: ThemeId, rule: Suitability, never?: readonly string[]): Promise<string[]> {
+function packTiers(id: ThemeId, rule: SQL, family: 'only' | 'first' | null): SQL[] {
+  if (id === 'animation') return family === 'first' ? [sql`${rule} and ${FAMILY_SQL}`, sql`${rule} and not ${FAMILY_SQL}`] : [rule];
+  if (!(GENRE_THEME_IDS as readonly ThemeId[]).includes(id)) return [rule];
+  return [sql`f.primary_genre = ${id}`, sql`${rule} and f.primary_genre is distinct from ${id}`];
+}
+/**
+ * The ids of a film theme's pack, up to `PACK_SIZE`: visible, embedded films that pass the rule
+ * and have none of the never genres, tier by tier (`packTiers`), each tier by sitelinks, then
+ * popularity, then id. A later tier is read only while the pack is not full. A film that shares a
+ * series or a franchise with a film already in the pack is left out. With Kids as the only company
+ * answer, the Animation pack holds family films only.
+ */
+export async function themePack(db: Db, id: ThemeId, rule: Suitability, about: Partial<Pick<AboutYou, 'neverGenres' | 'watchWith'>> = {}): Promise<string[]> {
   const theme = filmTheme.get(id);
   if (!theme) return [];
-  const res = await db.execute<{ id: string }>(sql`
-    select f.id from ${filmEffective} f join film_embedding e on e.film_id = f.id left join ${moodEffective} m on m.film_id = f.id
-    where not f.hidden and ${theme.rule} and ${suitabilitySql(rule)} and ${withoutNeverSql(never)}
-    order by f.sitelinks desc, f.pop_pct desc nulls last, substring(f.id from 2)::bigint
-    limit ${PACK_SIZE}`);
-  return res.rows.map((r) => r.id);
+  const kids = about.watchWith?.includes('kids') === true;
+  const family = !kids ? null : about.watchWith!.length === 1 ? 'only' : 'first';
+  const base = sql`not f.hidden and ${suitabilitySql(id === 'animation' && family === 'only' ? { ...rule, kids: true } : rule)} and ${withoutNeverSql(about.neverGenres)}`;
+  const pack = onePerGroup();
+  for (const tier of packTiers(id, theme.rule, family)) {
+    if (pack.ids.length >= PACK_SIZE) break;
+    const res = await db.execute<GroupedFilm>(sql`
+      select f.id, f.series_qid, f.franchise_qid from ${filmEffective} f join film_embedding e on e.film_id = f.id left join ${moodEffective} m on m.film_id = f.id
+      where ${base} and ${tier}
+      order by f.sitelinks desc, f.pop_pct desc nulls last, substring(f.id from 2)::bigint
+      limit ${TIER_ROWS}`);
+    pack.add(res.rows, PACK_SIZE);
+  }
+  return pack.ids;
 }
 
 export interface Badge {
