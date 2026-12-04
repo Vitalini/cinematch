@@ -473,6 +473,8 @@ export const en = {
     lovedCount: (n: number, max: number) => `${n} of ${max} chosen`,
     neverLegend: 'Genres you never want',
     erasLegend: 'Eras you like',
+    more: 'More questions',
+    moreHint: 'Genres you never want, eras',
     eras: {
       classics: { label: 'Classics (before 1970)', phrase: 'classics from before 1970' },
       '1970s_80s': { label: '1970s–80s', phrase: 'the 1970s and 80s' },

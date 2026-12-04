@@ -1,5 +1,6 @@
 'use client';
 
+import { ChevronDown } from 'lucide-react';
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import { ERA_IDS, INTENSITIES, WATCH_WITH } from '../engine/about.ts';
 import { t } from '../i18n/index.ts';
@@ -28,7 +29,8 @@ const toggled = <T,>(list: readonly T[], value: T): T[] => (list.includes(value)
 
 /**
  * The "About you" form: its own page head (the page's one `h1` while it shows), seven optional
- * questions on one scrolling screen and a sticky bar. The first visit (`first`) has Continue and
+ * questions on one scrolling screen and a sticky bar. The never genres and the eras sit behind
+ * "More questions", which opens by itself when a saved answer is in it; closing it keeps the answers. The first visit (`first`) has Continue and
  * Skip; `edit` has Save and Cancel and starts from the stored answers. Continue and Save are never
  * off: they save what was answered with one PATCH, then each chosen film as a "Loved it" rating,
  * one at a time; the questions are out of reach while that runs. A failure keeps every answer on
@@ -46,6 +48,8 @@ export function AboutYou({ initial, mode, onDone }: { initial: { birthYear: numb
   const [answers, setAnswers] = useState<Answers>(initial.about ?? EMPTY_ABOUT);
   const [films, setFilms] = useState<FilmView[]>([]);
   const [status, setStatus] = useState<Status>('idle');
+  /** "More questions" opens by itself when a saved answer sits behind it. */
+  const [more, setMore] = useState(() => (initial.about?.neverGenres.length ?? 0) + (initial.about?.eras.length ?? 0) > 0);
   /** The PATCH of this form went through, so the stored answers are the ones on screen. */
   const patched = useRef(false);
   /** False once the form is gone, for example after a tab change during a save. */
@@ -173,11 +177,22 @@ export function AboutYou({ initial, mode, onDone }: { initial: { birthYear: numb
               </span>
             }
           />
-          <ChoiceChips<GenreTheme> legend={t.aboutYou.neverLegend} options={GENRES} selected={never} disabled={(g) => loved.includes(g)} onToggle={(g) => set('neverGenres', toggled(never, g))} testId="about-never" />
-          <div className="about-pair">
-            <ChoiceChips legend={t.aboutYou.erasLegend} options={ERAS} selected={answers.eras} onToggle={(e) => set('eras', toggled(answers.eras, e))} testId="about-eras" />
-            <RadioGroup legend={t.aboutYou.intensityLegend} options={LEVELS} value={answers.intensity} onChange={(i) => set('intensity', i)} testId="about-intensity" />
+          <div className="about-more">
+            <button type="button" className="filters-toggle" aria-expanded={more} aria-controls={`${id}-more`} onClick={() => setMore((m) => !m)} data-testid="about-more">
+              <span className="filters-text">
+                <span>{t.aboutYou.more}</span>
+                <span className="filters-summary">{t.aboutYou.moreHint}</span>
+              </span>
+              <ChevronDown className="icon filters-chevron" aria-hidden="true" />
+            </button>
+            {more && (
+              <div className="about-more-panel" id={`${id}-more`} data-testid="about-more-panel">
+                <ChoiceChips<GenreTheme> legend={t.aboutYou.neverLegend} options={GENRES} selected={never} disabled={(g) => loved.includes(g)} onToggle={(g) => set('neverGenres', toggled(never, g))} testId="about-never" />
+                <ChoiceChips legend={t.aboutYou.erasLegend} options={ERAS} selected={answers.eras} onToggle={(e) => set('eras', toggled(answers.eras, e))} testId="about-eras" />
+              </div>
+            )}
           </div>
+          <RadioGroup legend={t.aboutYou.intensityLegend} options={LEVELS} value={answers.intensity} onChange={(i) => set('intensity', i)} testId="about-intensity" />
           <div className="about-films" data-testid="about-films">
             <FilmSearch
               label={t.aboutYou.films.label}

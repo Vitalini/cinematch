@@ -468,6 +468,20 @@ html:has(.about-bar) {
   }
 }
 
+/* "More questions": the filters-row look; the never genres and the eras open below it. */
+.about-more-panel {
+  display: grid;
+  gap: var(--space-5);
+  margin-top: var(--space-5);
+}
+
+@media (max-width: 639px) {
+  .about-more-panel {
+    gap: var(--space-4);
+    margin-top: var(--space-4);
+  }
+}
+
 /* The year error sits beside the field and within its height, so showing it when the field is
    left moves nothing below it (a tap on the next question still lands where it was aimed). */
 .about-year {

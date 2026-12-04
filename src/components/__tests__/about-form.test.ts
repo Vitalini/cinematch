@@ -75,12 +75,32 @@ describe('the About you form', () => {
   const yearValue = (html: string) => html.match(/<input[^>]*data-testid="about-year-input"[^>]*>/)?.[0].match(/value="(\d*)"/)?.[1];
   const button = (html: string, testId: string) => html.match(new RegExp(`<button[^>]*data-testid="${testId}"[^>]*>([^<]*)<`))?.[1];
 
-  it('asks the seven questions in order on one screen', () => {
+  const questions = (html: string) => [...html.matchAll(/data-testid="(about-(?:year|watch|loved|more|never|eras|intensity|films))"/g)].map((m) => m[1]);
+
+  it('asks five questions on one screen and keeps the never genres and the eras behind "More questions"', () => {
     const html = form('first');
-    const ids = [...html.matchAll(/data-testid="(about-(?:year|watch|loved|never|eras|intensity|films))"/g)].map((m) => m[1]);
-    expect(ids).toEqual(['about-year', 'about-watch', 'about-loved', 'about-never', 'about-eras', 'about-intensity', 'about-films']);
+    expect(questions(html)).toEqual(['about-year', 'about-watch', 'about-loved', 'about-more', 'about-intensity', 'about-films']);
     expect(chipsOf(html, 'about-loved')).toHaveLength(11);
-    expect(chipsOf(html, 'about-eras').map((c) => c.value)).toEqual(['classics', '1970s_80s', '1990s_2000s', '2010s_now']);
+    const more = html.match(/<button[^>]*data-testid="about-more"[^>]*>/)![0];
+    expect(more).toContain('aria-expanded="false"');
+    const controls = more.match(/aria-controls="([^"]+)"/)![1];
+    expect(html).not.toContain(`id="${controls}"`);
+    expect(html).toContain(`<span>${t.aboutYou.more}</span><span class="filters-summary">${t.aboutYou.moreHint}</span>`);
+    expect(html).not.toContain('about-more-panel');
+    expect(chipsOf(html, 'about-never')).toEqual([]);
+  });
+
+  it('opens "More questions" by itself when a saved answer is in it, with the seven questions in order', () => {
+    for (const about of [{ ...EMPTY_ABOUT, eras: ['classics'] }, { ...EMPTY_ABOUT, neverGenres: ['horror'] }] as AboutYou[]) {
+      const html = form('edit', null, about);
+      expect(questions(html)).toEqual(['about-year', 'about-watch', 'about-loved', 'about-more', 'about-never', 'about-eras', 'about-intensity', 'about-films']);
+      const more = html.match(/<button[^>]*data-testid="about-more"[^>]*>/)![0];
+      expect(more).toContain('aria-expanded="true"');
+      expect(html).toMatch(new RegExp(`<div class="about-more-panel" id="${more.match(/aria-controls="([^"]+)"/)![1]}" data-testid="about-more-panel">`));
+      expect(chipsOf(html, 'about-eras').map((c) => c.value)).toEqual(['classics', '1970s_80s', '1990s_2000s', '2010s_now']);
+    }
+    // Loved genres and other answers alone leave it closed.
+    expect(form('edit', 1990, { ...EMPTY_ABOUT, lovedGenres: ['drama'], watchWith: ['kids'], intensity: 'gentle' })).toContain('aria-expanded="false"');
   });
 
   it('has Continue and Skip on the first visit, Save and Cancel in edit mode', () => {
