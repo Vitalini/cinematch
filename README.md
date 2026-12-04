@@ -87,7 +87,8 @@ candidates and the engine together for the API.
 
 **The reason line starts with a film fact:** a film you loved that it resembles, or its director.
 At most two cards share a word set, and no word restates the chosen mood. Open More for the full
-reasons, plot, sources and rating controls.
+reasons, plot, sources and rating controls. A card names one genre: Animation for an animated film,
+else the primary genre.
 
 Rating packs put primary-genre films first and allow one film per franchise; Animation uses its
 bucket, with family films only for a Kids-only profile.
@@ -266,7 +267,9 @@ These are measured readings, not a claim that every request is understood.
 
 The allowed false seed is Moana, an exact title homonym. Arival, Casablanka and Inceptoin are
 missed titles; only Arival gets a correction. Inside Out and "nothing too long" also get a close
-film suggestion, but no picks until the person accepts it.
+film suggestion, but no picks until the person accepts it. A title typed alone in its original
+language reads as the film's own title: "Le Salaire de la peur" gets the picks of "The Wages of Fear".
+A romanised title the catalogue does not store, such as "Sen to Chihiro no Kamikakushi", is not read.
 
 Reproduce the rule checks on a catalog copy:
 

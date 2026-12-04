@@ -112,6 +112,8 @@ no releases yet.
 
 ### Fixed
 
+- An original or alternate title typed alone, such as "Le Salaire de la peur", reads as the film's own title.
+- Pick cards and Taste tiles show Animation for an animated film instead of its primary genre.
 - Never genres are strict: naming one genre lifts only that genre, not other never genres on the same film.
 - Search says when it shows closest titles instead of an exact or prefix match.
 

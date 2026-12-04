@@ -833,6 +833,12 @@ gate: PASS
 
 After E6: one review with fixes (code agent), the pull request, the merge and the rollout (orchestrator).
 
+### Full run findings (2026-12-04)
+
+- **F1, an original title typed alone.** "Le Salaire de la peur" on Tonight was read by meaning only and gave five unrelated films; "like Le Salaire de la peur" already worked. Changed: a text that is exactly a film's original or alternate title reads as the film's own title, as a typed English title does (by meaning, the film first); the title rule takes a whole alternate title before the start of another film's title. Labels first, in `eval/text/whole-titles.jsonl` (5 titles, 2 title beginnings). `eval:text` on D: X2 right 46/49, wrong 0, false seeds 0/16, misses 3, before and after; typed alone right 4/5, wrong 0, false titles 0/2, one miss: "Sen to Chihiro no Kamikakushi", because D stores only the Japanese original title of Spirited Away.
+- **F2, the card genre.** The card label followed the primary genre (The Lion King = Music, Over the Hedge = Crime). Changed: a film with the animation flag shows Animation on pick cards and Taste tiles. Display only: the primary genre, rating packs, filters and ranking are unchanged.
+- **Guard D** after both: picks identical, top 20 identical.
+
 ---
 
 ## Verification Contract
