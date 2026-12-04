@@ -180,7 +180,8 @@ legend {
   font-variant-numeric: tabular-nums;
 }
 
-/* Mood and modifier chips: large, with an icon, a label and a hint. */
+/* Mood and modifier tiles: a flat icon, the label and a hint. On a phone the mood hint is only for
+   assistive tech (MoodPicker), so twelve tiles fit above the tab bar. */
 .mood-grid,
 .modifier-grid {
   display: grid;
@@ -196,8 +197,8 @@ legend {
   column-gap: var(--space-3);
   align-content: center;
   align-items: start;
-  min-height: 64px;
-  padding: var(--space-3) var(--space-3) var(--space-3) 10px;
+  min-height: 56px;
+  padding: var(--space-2) var(--space-3);
   border: 1px solid var(--rule-strong);
   border-radius: var(--radius-m);
   background: var(--surface);
@@ -212,8 +213,8 @@ legend {
 .mood-icon {
   grid-row: 1 / span 2;
   align-self: center;
-  width: 20px;
-  height: 20px;
+  width: 18px;
+  height: 18px;
   color: var(--ink-muted);
   stroke-width: 1.6;
   transition: color var(--dur-fast) var(--ease);
@@ -223,6 +224,7 @@ legend {
   font-size: var(--text-m);
   font-weight: var(--weight-medium);
   line-height: 1.25;
+  text-wrap: balance;
 }
 
 .mood-hint {

@@ -208,12 +208,15 @@ export const en = {
     restart: 'Back to the first five',
     noMore: 'No more films fit this request. Change the mood, the runtime or the company.',
     firstRunTitle: 'New here?',
-    firstRunBody: 'Rate ten films you know and the picks learn your taste.',
     firstRunAction: 'Teach it your taste',
     firstRunLater: 'Not now',
     tasteNote: (n: number) => `Tuned by ${n} ${n === 1 ? 'film' : 'films'} you loved, disliked or added to your list.`,
     tasteNeutral: 'Films you rated ‘It was OK’ stay out of your picks but do not tune them.',
     tasteEdit: 'Edit',
+    filters: 'Describe it or set limits',
+    /** The closed filters row: the runtime, then the company once it is known. */
+    filtersSummary: (runtime: string, company: string | null) => (company ? `${runtime} · ${company}` : runtime),
+    filtersGroup: 'Request and limits',
   },
   actions: {
     group: (title: string) => `What to do with ${title}`,

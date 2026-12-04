@@ -20,7 +20,7 @@ const MOOD_ICON: Record<MoodId, LucideIcon> = {
   calm_beautiful: Leaf,
 };
 
-/** Twelve mood buttons with an icon each; the active one is pressed. */
+/** Twelve mood buttons with an icon each; the active one is pressed. On a phone the hint is read, not shown. */
 export function MoodPicker({ value, onPick, disabled }: { value: MoodId | null; onPick(id: MoodId): void; disabled?: boolean }) {
   return (
     <fieldset>
@@ -32,7 +32,7 @@ export function MoodPicker({ value, onPick, disabled }: { value: MoodId | null; 
             <button key={m.id} type="button" className="mood" aria-pressed={value === m.id} disabled={disabled} onClick={() => onPick(m.id)} data-mood={m.id}>
               <Icon className="mood-icon" aria-hidden="true" />
               <span className="mood-label">{t.moods[m.id].label}</span>
-              <span className="mood-hint">{t.moods[m.id].hint}</span>
+              <span className="mood-hint visually-hidden-narrow">{t.moods[m.id].hint}</span>
             </button>
           );
         })}

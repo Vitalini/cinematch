@@ -3,7 +3,7 @@ import type { AboutYou } from '../server/about-answers.ts';
 
 /**
  * What the Tonight page shows under its lead before the profile summary arrives: the first-visit
- * banner, the "tuned by" line, or nothing. The choice is made from the last summary this browser
+ * line, the "tuned by" line, or nothing. The choice is made from the last summary this browser
  * saw, by a head script before the first paint, so neither block jumps in after load.
  */
 export type Visitor = 'new' | 'tuned' | 'none';

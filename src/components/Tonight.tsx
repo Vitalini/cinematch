@@ -5,27 +5,23 @@ import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import type { Company, MoodId } from '../engine/types.ts';
 import { t } from '../i18n/index.ts';
 import { api } from './api-client.ts';
-import { FreeTextInput } from './FreeTextInput.tsx';
 import { MoodPicker } from './MoodPicker.tsx';
 import { PICKS_K } from './pick-chain.ts';
 import { PickList, type DidYouMean } from './PickList.tsx';
-import { RadioGroup } from './RadioGroup.tsx';
 import { companyField, tonightProfile, withTitle, type Preset } from './tonight-request.ts';
+import { TonightFilters, type Runtime } from './TonightFilters.tsx';
 import { UnderstoodChips } from './UnderstoodChips.tsx';
 import { usePicks, type ChainChange } from './usePicks.ts';
 import { dismissFirstRun, parseSummary, storedSummary, TASTE_NOTE_SCRIPT, type Summary } from './visitor.ts';
 
 type Query = { kind: 'mood'; moodId: MoodId } | { kind: 'text'; text: string };
 
-const RUNTIMES = ['any', '90', '100', '120', '150'] as const;
-type Runtime = (typeof RUNTIMES)[number];
-const COMPANIES: Company[] = ['solo', 'couple', 'kids'];
 const noSubscribe = () => () => {};
 
 /**
- * Tonight's picks: mood buttons, free text, runtime limit and company, then five cards. The About
- * you company answer presets the Watching chip; a chip chosen here lasts until the page is left and
- * is never saved.
+ * Tonight's picks: the mood buttons first, then one row that opens the free text, the runtime limit
+ * and the company, then five cards. The About you company answer presets the Watching chip; a chip
+ * chosen here lasts until the page is left and is never saved.
  */
 export function Tonight() {
   const [runtime, setRuntime] = useState<Runtime>('any');
@@ -107,29 +103,24 @@ export function Tonight() {
 
   return (
     <>
-      <section className="hero" aria-labelledby="tonight-title">
-        <p className="eyebrow">{t.app.tagline}</p>
-        <h1 className="page-title" id="tonight-title">
-          {t.tonight.title}
-        </h1>
-        <p className="lead">{t.tonight.lead}</p>
-        {/* Both blocks are always rendered; `data-visitor` on <html> shows at most one (screens.css). */}
-        <div className="banner first-run" role="region" aria-labelledby="first-run-title" data-testid="first-run">
-          <div>
-            <h2 className="banner-title" id="first-run-title">
-              {t.tonight.firstRunTitle}
-            </h2>
-            <p>{t.tonight.firstRunBody}</p>
-          </div>
-          <div className="banner-actions">
-            <Link className="button" href="/onboarding">
-              {t.tonight.firstRunAction}
-            </Link>
-            <button type="button" className="button button-ghost" onClick={dismissFirstRun}>
-              {t.tonight.firstRunLater}
-            </button>
-          </div>
+      <section className="hero hero-compact hero-tonight" aria-labelledby="tonight-title">
+        <div className="hero-text">
+          <p className="eyebrow visually-hidden-narrow">{t.app.tagline}</p>
+          <h1 className="page-title" id="tonight-title">
+            {t.tonight.title}
+          </h1>
+          <p className="lead visually-hidden-narrow">{t.tonight.lead}</p>
         </div>
+        {/* Both blocks are always rendered; `data-visitor` on <html> shows at most one (screens.css). */}
+        <p className="first-run" data-testid="first-run">
+          <span>{t.tonight.firstRunTitle}</span>
+          <Link className="tap-link" href="/onboarding">
+            {t.tonight.firstRunAction}
+          </Link>
+          <button type="button" className="link-button" onClick={dismissFirstRun}>
+            {t.tonight.firstRunLater}
+          </button>
+        </p>
         <div className="taste" data-testid="taste">
           <p className="taste-note">
             <span suppressHydrationWarning>{tasteFilms > 0 ? t.tonight.tasteNote(tasteFilms) : ''}</span>
@@ -145,16 +136,17 @@ export function Tonight() {
       </section>
 
       <div className="tonight">
-        <div className="controls panel">
+        <div className="controls controls-tight panel">
           <MoodPicker value={query?.kind === 'mood' ? query.moodId : null} onPick={(moodId) => ask({ kind: 'mood', moodId })} />
-          <FreeTextInput text={text} onChange={setText} onSubmit={(typed) => ask({ kind: 'text', text: typed })} />
-          <RadioGroup legend={t.runtime.legend} value={runtime} onChange={changeRuntime} options={RUNTIMES.map((r) => ({ value: r, label: r === 'any' ? t.runtime.any : t.runtime.upTo(Number(r)) }))} />
-          <RadioGroup
-            legend={t.company.legend}
-            value={company}
-            onChange={changeCompany}
-            options={COMPANIES.map((c) => ({ value: c, label: t.company[c] }))}
-            note={presetShown && <span data-testid="company-preset">{t.company.preset}</span>}
+          <TonightFilters
+            text={text}
+            onText={setText}
+            onSubmit={(typed) => ask({ kind: 'text', text: typed })}
+            runtime={runtime}
+            onRuntime={changeRuntime}
+            company={company}
+            onCompany={changeCompany}
+            companyNote={presetShown && <span data-testid="company-preset">{t.company.preset}</span>}
           />
         </div>
 

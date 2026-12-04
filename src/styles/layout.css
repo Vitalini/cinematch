@@ -470,7 +470,7 @@ main {
   }
 }
 
-/* A compact head on a phone, for a screen whose work starts right below it (Taste). */
+/* A compact head on a phone, for a screen whose work starts right below it (Taste, Tonight). */
 @media (max-width: 639px) {
   .hero-compact {
     padding: var(--space-4) 0 var(--space-4);
@@ -488,13 +488,18 @@ main {
 /* Tonight and Similar: controls, then picks; side by side on a desktop. */
 .tonight {
   display: grid;
-  gap: var(--space-7);
+  gap: var(--space-6);
 }
 
 .controls {
   display: grid;
   gap: var(--space-6);
   align-content: start;
+}
+
+/* Tonight: the filters row sits close under the moods it narrows. */
+.controls-tight {
+  gap: var(--space-4);
 }
 
 .results {

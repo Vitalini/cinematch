@@ -1,10 +1,24 @@
 /* Screens: Tonight extras, onboarding, Similar, the lists and About. */
 
-/* Tonight: the taste line and the first-visit banner. The head script picks one before the first
+/* Tonight: the taste line and the first-visit line. The head script picks one before the first
    paint through data-visitor on <html>; with no script both stay hidden. */
 :root:not([data-visitor='new']) .first-run,
 :root:not([data-visitor='tuned']) .taste {
   display: none;
+}
+
+/* "New here? Teach it your taste  Not now": one line under the title, each control 44 px high. */
+.first-run {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: var(--space-3);
+  margin-top: var(--space-2);
+  font-size: var(--text-s);
+}
+
+.first-run .link-button {
+  color: var(--ink-muted);
 }
 
 .taste-note {
@@ -12,7 +26,7 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 0 var(--space-2);
-  margin-top: var(--space-5);
+  margin-top: var(--space-2);
   font-size: var(--text-s);
   font-weight: var(--weight-medium);
 }
@@ -21,38 +35,61 @@
   margin-top: 0;
 }
 
-.banner {
-  display: grid;
-  gap: var(--space-3);
-  margin-top: var(--space-5);
-  padding: var(--space-5);
-  border: 1px solid var(--rule);
-  border-left: 3px solid var(--accent);
+/* The filters row under the moods: what is set on the right, the typed request and the limits
+   in a panel below it. */
+.filters-toggle {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  width: 100%;
+  min-height: var(--tap);
+  padding: var(--space-1) var(--space-3);
+  border: 1px solid var(--rule-strong);
   border-radius: var(--radius-m);
   background: var(--surface);
-  box-shadow: var(--shadow-m);
+  color: var(--ink);
+  font-size: var(--text-s);
+  font-weight: var(--weight-medium);
+  line-height: 1.25;
+  text-align: left;
+  transition: background-color var(--dur-fast) var(--ease);
 }
 
-.banner-title {
-  margin-bottom: var(--space-1);
-  font-size: var(--text-l);
+.filters-toggle:hover {
+  background: var(--surface-2);
 }
 
-.banner p {
+.filters-toggle > .icon {
   color: var(--ink-muted);
-  text-wrap: pretty;
 }
 
-@media (min-width: 720px) {
-  .banner {
-    grid-template-columns: 1fr auto;
-    align-items: center;
-    gap: var(--space-5);
-  }
+.filters-label {
+  flex: 1 1 auto;
+  min-width: 0;
+}
 
-  .banner-actions {
-    margin-top: 0;
-  }
+.filters-summary {
+  color: var(--ink-muted);
+  font-weight: var(--weight-regular);
+  white-space: nowrap;
+}
+
+.filters-toggle .filters-chevron {
+  transition: transform var(--dur-fast) var(--ease);
+}
+
+.filters-toggle[aria-expanded='true'] .filters-chevron {
+  transform: rotate(180deg);
+}
+
+.filters-panel {
+  display: grid;
+  gap: var(--space-5);
+  margin-top: var(--space-5);
+}
+
+.filters-panel[hidden] {
+  display: none;
 }
 
 /* The Taste screen: the starting point, theme packs, a search, a grid of covers to rate and the
