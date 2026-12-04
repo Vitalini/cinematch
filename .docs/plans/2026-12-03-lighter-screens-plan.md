@@ -797,3 +797,90 @@ Measured on a production build over a throwaway copy of `data/pglite-full`, inst
 8. `tonight.slow` also serves the lists and Stats (one line for one state).
 9. With the banner CSS gone, `.banner-actions` keeps its 8 px top margin at every width.
 10. Found on the captures and fixed: the series banner ratio drew the film poster as a strip (scoped to the series card); a status line now keeps a gap above the card list; the taste line keeps "Edit" on its last line.
+
+## UI as built (part B)
+
+Measured on a production build over throwaway copies of `data/pglite-full`, installed Chrome, phone 390x844 (light) and laptop 1440x900 (light). Load average 8-21 during the runs; each time below names its load. Captures: `data/plan-c/shots-b/` (local, not committed).
+
+### Numbers against the targets
+
+| Target | Built |
+|---|---|
+| "Not this" on card 2: the other four stay (R21, U9 m4 rule) | 4 of 4 in place for Cozy, Edge of the seat, Make me laugh and Epic adventure (empty profile) and for Cozy with 30 ratings, phone and laptop. The new card's heading takes the focus. Toast: "Fewer films like The 40-Year-Old Virgin from now on. Wag the Dog took its place." with Undo |
+| "Hide", the same (P6) | 4 of 4 in place; "Wag the Dog is hidden and will not come back. Sideways took its place."; Undo puts Wag the Dog back in slot 2 and focuses it |
+| No replacement (R22) | the card leaves, the other four keep their order, `no-replacement` shows under the list, the list takes the focus; toast "Fewer films like The 40-Year-Old Virgin from now on." with Undo |
+| Tap to new card | 0.8-1.9 s (load 8-15) |
+| Two moods in a row (R23) | Romantic, then Calm and beautiful: asked alone, Calm and beautiful shares Lost in Translation with Romantic; in the session it shares none. Edge of the seat, then Adrenaline: Apocalypse Now alone, none in the session. The first mood again gives the same five in both pairs. Cozy, then Feel good with 30 ratings: no shared film either way |
+| Packs (R24, R25) | table below; fill check pass; Borat not in Documentary |
+| Stats with ratings and no series (R26, R27) | no series split; the films split spans the row (342 px phone, 1,116 px laptop); no "No ratings yet." |
+| Picks time with 30 ratings (R28): warm median ≤ 400 ms, load < 8 | warm median 165 ms (151-167), 12 HTTP requests, load 8.5-9.3; before 2,932 ms. First request after start, cold for its liked films: 6,867 ms (the model loads alongside). Empty profile: median 162 ms (157-173); before 139 ms |
+| Picks identical with and without the cache | `c11-identical.ts`: identical 72/72 (6 stored profiles with 10 or more reactions, 12 moods; cache off, cold, warm). In process, load 15-21: cache off median 5,093 ms, cache on first request 170 ms, warm 159 ms |
+| Cache drops itself after an admin add | `add-title.test.ts`, "adds a film with text, vector and axes…": a source warmed on the Prisoners refs before the add gives, after it, the scales of a cold source with no cache, and not its own warm values (pass) |
+| Cache memory | 3.1 MB for 12,000 film entries (275 bytes each). The start warm-up holds 22 entries: "scales of 22 liked films ready in 2368 ms" |
+| About you collapsed on a phone ≤ 1,000 px (R20) | 983 px on the first visit (1,298 px after part A); open 1,314 px. Laptop 911 / 1,109 px |
+| Hard rule | top 5 of 92 queries byte-identical to `top5-before.json` (`top5-after-B.json`, `cmp` silent). Through the scale cache, cold and warm, with the evaluation's memory scales and with the server's SQL scales: identical. P@5 0.650 / 0.560 / 0.433; `eval:gate` exit 0; fixtures diff empty; no diff under `src/engine` or `src/eval` |
+
+Packs, no answers (largest series or franchise group, and films of another primary genre, in the first 10):
+
+| Pack | Largest group, before → after | Other primary genre, before → after |
+|---|---|---|
+| Action | 1 → 1 | 10 → 0 |
+| Comedy | 3 → 1 | 9 → 0 |
+| Drama | 1 → 1 | 9 → 0 |
+| Science fiction | 1 → 1 | 2 → 0 |
+| Horror | 1 → 1 | 6 → 0 |
+| Thriller | 1 → 1 | 8 → 0 |
+| Romance | 1 → 1 | 9 → 0 |
+| Animation | 3 → 1 | 2 → 3 (the bucket, P2) |
+| Documentary | 1 → 1 | 3 → 0 |
+| Crime | 2 → 1 | 3 → 0 |
+| Fantasy | 5 → 1 | 4 → 0 |
+| Well-known (first 30) | 2 → 1 | — |
+
+In all 24 films every pack now has a largest group of 1 (before: fantasy 8, science fiction 6, comedy 4, animation 4) and every genre pack but Animation 0 films of another primary genre (Animation 5).
+
+Animation, first 10. No answers: Avatar, The Three Caballeros, Mary Poppins, Who Framed Roger Rabbit, Space Jam, Happy Feet, Sonic the Hedgehog 2, Tom & Jerry, Alvin and the Chipmunks, The SpongeBob SquarePants Movie; South Park at place 16. Kids only: the same without Avatar, then Looney Tunes: Back in Action; South Park not in the pack. Kids and Partner: the same as Kids only, because the family films fill all 24.
+
+### Components
+
+- U9: `usePicks` keeps the page's cards (`ShownItem`, with the `requestId` that brought each) and exposes `replace(filmId, kind)` and `restore(replaced)`; `pick-chain.ts` adds `capExclude` and `replacementOf`. `PickList` shows the replacing card, moves the focus, writes the toasts and `no-replacement`; `FilmCard` takes `replacing` (`aria-busy`, poster, title and meta at 0.55 opacity, the reason line replaced by "Finding another film…"). "Not this" and "Hide" wait on every card while one runs. Similar uses the same flow.
+- U10: `session-picks.ts` (module memory): the films shown per mood in this visit and, per request key, the session ids its first page sent. Mood pages and replacements send them after the chain ids; "Reset profile" calls `forget()`.
+- U11: `themes.ts` reads a pack tier by tier (`packTiers`, 200 rows a tier, the next tier only while the pack is short) through `onePerGroup()` in `films.ts`; Animation is its bucket, with Kids only the kids rule in its base and with Kids among several the family films first. `onboardingFilms` reads 20 spare films and applies the same cap.
+- U12: `Stats.tsx` renders the series split only when a series has a rating; a lone split spans the row (`.stats-grid > :only-child`).
+- U13: `scale-cache.ts` (new), `createPgSource(db, cache?)` with `measureScales` split out, the runtime's `scaleCache`, `warmScales` and `likedFilmIds()` in `profile.ts`.
+- U14: About you puts the never genres and the eras behind "More questions", a button with the part A filters-row look (`filters-toggle`, chevron, the hint on a second line); the panel opens by itself when either answer is saved. The eyebrow is visually hidden under 640 px and the lead is one line.
+
+### Scale cache as built
+
+- Key: SHA-256 (base64) over `film:` or `vector:` and the Float32 bytes of the reference vector.
+- Stamp: `count(*)` and `max(xmin::text::bigint)` of `film_embedding`, read with one small query before each lookup. A different stamp clears every entry. An insert, a re-embed (a new row version) or a delete changes it, whatever path wrote it.
+- Lookup: hits come from memory; the misses, de-duplicated, go to one `measureScales` call in their order; the result keeps the input order. A result measured while another lookup saw a newer stamp is returned but not kept.
+- Owner: the runtime of the pgvector backend; the memory backend and the evaluation have none. A restore builds a new runtime and so a new cache. Entries are not capped.
+- Warm-up: 10 s after the runtime opens, one background job reads the liked films of the stored profiles (latest reaction a love, or a seen mark rated `LIKED_RATING` or more), sorts them by id and measures 4 per query through the same cache. It logs the count and the time; a failure is logged, never thrown.
+
+### Test ids
+
+- New: `card-replacing`, `no-replacement`, `about-more`, `about-more-panel`.
+- Renamed: none. Removed: none.
+
+### Copy keys
+
+- New: `tonight.replacing`, `tonight.noReplacement`, `actions.replaced`, `actions.hiddenReplaced`, `actions.replaceFailed`, `aboutYou.more`, `aboutYou.moreHint`.
+- Changed: `aboutYou.lead` ("All optional. Kept on this machine.").
+- Removed: `actions.notThisDone`, `stats.noRatings`.
+
+### Deviations
+
+1. The warm-up is one background job that measures 4 liked films per query, not one query for all, so a request that arrives meanwhile waits for at most one small query.
+2. The About-you panel id comes from `useId` (`<id>-more`), not the literal `about-more-panel`; the test id is `about-more-panel`.
+3. The replacing note takes the place of the reason line, so the card keeps its height.
+4. A failed replacement request: the card leaves, the error toast shows and the list takes the focus.
+5. A replacement overtaken by a newer request: the reaction stays saved; the toast is the plain saved line, and its Undo removes the reaction only.
+6. Undo of a replacement keeps the replacement's id in the chain's shown pages, so "Five more" does not bring it back at once.
+7. The list's outer `aria-live="polite"` region is unchanged; a screen reader may read the new card as well as the toast.
+8. The full-catalogue fill check is the scratch `m6c-packs-b.ts`, not a gate test.
+9. The Well-known list is now capped, so its first 30 films are not m1's; the timing rated m1's saved films.
+10. Cache entries are not capped (3.1 MB for every film in the catalogue).
+11. The 92-query cache proof runs both the memory scales and the SQL scales through the cache, because the evaluation reads the memory source.
+12. To reach 1,000 px, About you hides its eyebrow on a phone (as Tonight does) and its lead is one line. Found on the captures (1,034 px) and fixed.
+13. The no-replacement capture is simulated: the answers after the tap came back with no items. No real request in the catalogue runs dry at five.
