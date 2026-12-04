@@ -8,11 +8,15 @@
  * is stale: the next session takes it over (an atomic rename, so one session wins) and the batch is
  * redone from scratch. Prints `DONE` when every batch is accepted, `WAIT` when every open batch is
  * claimed, and `SESSION FULL` when the session already took `--max` batches.
+ *
+ * In a run that delivers its batches in parts (`delivery.ts`) the films are not printed: `BATCH <n>`, the
+ * number of films and of parts, and the command that prints a part (`tags:part`).
  */
 import { appendFileSync, existsSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { parseArgs } from 'node:util';
 import { isMain, runCli } from '../../../cli.ts';
 import { CHECKER_VERSION } from './check.ts';
+import { batchParts, filmLine } from './delivery.ts';
 import { DEFAULT_RUN, readRun, runPaths, type TagInput } from './export.ts';
 
 export const STALE_MS = 30 * 60_000;
@@ -26,7 +30,7 @@ export interface Claim {
 }
 
 export interface JournalLine {
-  event: 'start' | 'save' | 'pooled' | 'reopen' | 'release' | 'recheck';
+  event: 'start' | 'save' | 'pooled' | 'reopen' | 'release' | 'recheck' | 'read';
   batch: number;
   /** The checker version that wrote the line (`CHECKER_VERSION`); 1 on the lines written before version 2. */
   checker?: number;
@@ -39,10 +43,15 @@ export interface JournalLine {
   result?: 'PASS' | 'REJECT';
   reasons?: string[];
   flags?: string[];
+  /** A `read` line: part `part` of the batch's `of` parts, and the SHA-256 of the printed part. */
+  part?: number;
+  of?: number;
+  sha256?: string;
 }
 
 export type NextResult =
-  | { kind: 'batch'; batch: number; attempt: number; again: boolean; films: TagInput[] }
+  /** `parts`: the batch's number of parts in a run that delivers in parts, otherwise null. */
+  | { kind: 'batch'; batch: number; attempt: number; again: boolean; films: TagInput[]; parts: number | null }
   | { kind: 'done' }
   | { kind: 'wait' }
   | { kind: 'full'; batches: number };
@@ -76,13 +85,20 @@ export function claimNext(dir: string, session: string, opts: { now?: Date; max?
   const run = readRun(dir);
   const p = runPaths(dir);
   const accepted = (n: number) => existsSync(p.tags(n));
-  const filmsOf = (n: number) => run.plan.batches[n - 1]!.ids.map((id) => run.films.get(id)!);
+  const handOut = (n: number, attempt: number, again: boolean): NextResult => ({
+    kind: 'batch',
+    batch: n,
+    attempt,
+    again,
+    films: run.plan.batches[n - 1]!.ids.map((id) => run.films.get(id)!),
+    parts: run.plan.delivery === 'parts' ? batchParts(run, n).length : null,
+  });
   const open = run.plan.batches.map((b) => b.n).filter((n) => !accepted(n));
   if (open.length === 0) return { kind: 'done' };
 
   for (const n of open) {
     const c = readClaim(p.claim(n));
-    if (c?.session === session) return { kind: 'batch', batch: n, attempt: c.attempt, again: true, films: filmsOf(n) };
+    if (c?.session === session) return handOut(n, c.attempt, true);
   }
   const journal = readJournal(dir);
   const started = new Set(journal.filter((l) => l.event === 'start' && l.session === session).map((l) => l.batch));
@@ -107,7 +123,7 @@ export function claimNext(dir: string, session: string, opts: { now?: Date; max?
       continue; // Claimed by another session a moment ago.
     }
     appendJournal(dir, { event: 'start', batch: n, session, attempt: claim.attempt, started: claim.started });
-    return { kind: 'batch', batch: n, attempt: claim.attempt, again: false, films: filmsOf(n) };
+    return handOut(n, claim.attempt, false);
   }
   return { kind: 'wait' };
 }
@@ -121,7 +137,11 @@ async function main() {
   else if (r.kind === 'full') console.log(`SESSION FULL: this session took ${r.batches} batches; end it and start a new session`);
   else {
     console.log(`BATCH ${r.batch}`);
-    for (const f of r.films) console.log(JSON.stringify({ id: f.id, title: f.title, year: f.year, runtime: f.runtime, directors: f.directors, genres: f.genres, text: f.text }));
+    if (r.parts == null) for (const f of r.films) console.log(filmLine(f));
+    else {
+      console.log(`films: ${r.films.length}\nparts: ${r.parts}`);
+      console.log(`read part K, for K = 1 to ${r.parts}: npm run --silent tags:part -- ${r.batch} K --run ${values.run} --session ${values.session}`);
+    }
   }
 }
 

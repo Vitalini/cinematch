@@ -13,19 +13,25 @@
  * their pooled mean, and a batch that drifts is reopened for `tags:next` to hand out again.
  * `--recheck` runs the current checker over the output of every accepted batch and writes a `recheck`
  * line with its result and flags.
+ *
+ * In a run that delivers its batches in parts (`delivery.ts`), a save goes to the checker only when the
+ * journal has a read line by the saving session for every part of the batch; otherwise it prints
+ * `REJECT batch <n> unread: parts <list> of <K>`, writes nothing, and the batch stays with the session.
  */
 import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { parseArgs } from 'node:util';
 import { isMain, runCli } from '../../../cli.ts';
 import { tagRowSchema, type TagRow } from '../tagfile.ts';
 import { axisMeans, checkBatch, driftReasons, POOLED_BATCHES, sortMoods, type TagLine } from './check.ts';
+import { batchParts, unreadParts } from './delivery.ts';
 import { DEFAULT_RUN, readRun, runPaths, type Run } from './export.ts';
-import { appendJournal, readClaim } from './next.ts';
+import { appendJournal, readClaim, readJournal } from './next.ts';
 import { discardBatch } from './reopen.ts';
 
 export interface SaveResult {
   result: 'PASS' | 'REJECT';
-  kind: 'structure' | 'statistics' | null;
+  /** `unread`: a part of the batch has no read line by the saving session; the checker did not run. */
+  kind: 'structure' | 'statistics' | 'unread' | null;
   reasons: string[];
   flags: string[];
   /** Batches the pooled drift check of batches 1-10 reopened. */
@@ -84,6 +90,11 @@ export function saveBatch(dir: string, n: number, opts: { now?: Date } = {}): Sa
   const claim = readClaim(p.claim(n));
   if (!claim) throw new Error(`batch ${n} has no claim: run tags:next first`);
   if (!existsSync(p.out(n))) throw new Error(`no ${p.out(n)}`);
+  if (run.plan.delivery === 'parts') {
+    const of = batchParts(run, n).length;
+    const unread = unreadParts(readJournal(dir), n, claim.session, of);
+    if (unread.length > 0) return { result: 'REJECT', kind: 'unread', reasons: [`parts ${unread.join(' ')} of ${of}`], flags: [], reopened: [] };
+  }
 
   const check = checkOutput(run, n);
 
@@ -158,6 +169,7 @@ async function main() {
   if (!Number.isInteger(n) || n < 1) throw new Error('usage: tags:save -- <batch number> | --recheck');
   const r = saveBatch(values.run, n);
   if (r.result === 'PASS') console.log(`PASS batch ${n}`);
+  else if (r.kind === 'unread') console.log(`REJECT batch ${n} unread: ${r.reasons[0]}`);
   else if (r.kind === 'statistics') console.log('REJECT statistics');
   else {
     console.log(`REJECT batch ${n}`);

@@ -6,6 +6,7 @@
  * `npm run tags:validate -- --retry data/plan-b/tagging-retry --second data/plan-b/second --second-export data/plan-b/second-retry`
  * `npm run tags:validate -- --retry data/plan-b/tagging-retry --second data/plan-b/second --second-retry data/plan-b/second-retry --check-inputs`
  * `npm run tags:validate -- --dir <catalogue copy> --second data/plan-b/second --retry data/plan-b/tagging-retry --second-retry data/plan-b/second-retry [--report ...]`
+ * `npm run tags:validate -- --run data/plan-b/tagging-retry --delivery`
  *
  * The validation of the tag run (pre-registered). Layer 1: the checker passed every accepted batch;
  * flags, the smoke-alarm table and the age-against-rating shares are listed. Layer 2: anchors tagged
@@ -21,6 +22,11 @@
  * listed for the record, the verdict comes from the merged rows with the same thresholds, and a failing
  * merged layer 3 gets no second retry. `--check-inputs` compares, per plot-only sample film, the input
  * of the retry run with the second tagger's retry input.
+ *
+ * Delivery: an accepted batch has a complete read record when the journal holds a read line for every
+ * part of the batch by the session that saved it, before that save (`delivery.ts`). The rule is
+ * rating-free. A retry batch without that record is void: the retry is not scored while one is accepted.
+ * `--delivery` lists the accepted batches of `--run` without the record (`void: <n> ...` or `void: none`).
  */
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -36,7 +42,8 @@ import { wordCount } from '../../wikipedia/text.ts';
 import type { TagRow } from '../tagfile.ts';
 import { firstRows, listed, rowsText } from './assemble.ts';
 import { AXES, parseLine, POOLED_BATCHES, type Axis, type TagLine } from './check.ts';
-import { DEFAULT_RUN, readRetry, readRun, type Run, type TagInput } from './export.ts';
+import { batchParts, unreadParts } from './delivery.ts';
+import { DEFAULT_RUN, readRetry, readRun, runPaths, type Run, type TagInput } from './export.ts';
 import { matchListed, RUBRIC_FILE, rubricAnchors, SMOKE_ALARM } from './lists.ts';
 import { readJournal, type JournalLine } from './next.ts';
 import { acceptedRows } from './save.ts';
@@ -377,7 +384,7 @@ function layer1(run: Run, rows: ReadonlyMap<string, TagRow>, films: Iterable<str
     { name: `${prefix} films without a row`, value: String(missing), ok: missing === 0 },
   ];
   // A batch's flags and checker version are those of its last save or recheck, unless it was reopened since.
-  const last = new Map(journal.filter((l) => l.event !== 'start').map((l) => [l.batch, l]));
+  const last = new Map(journal.filter((l) => l.event !== 'start' && l.event !== 'read').map((l) => [l.batch, l]));
   const flags = [...last.values()].flatMap((l) => (l.result === 'PASS' ? (l.flags ?? []) : []));
   const byVersion = (ls: JournalLine[]) => {
     const n = new Map<number, number>();
@@ -413,13 +420,30 @@ function statisticsRejects(run: Run): string {
   return `R3 drift ${by('R3') + pooled} (${pooled} by the pooled check of batches 1-${POOLED_BATCHES}), R4 laziness ${by('R4')}`;
 }
 
+/** Accepted batches without a complete read record: a read line for every part, by the session that saved the batch, before that save. */
+export function voidBatches(run: Run): number[] {
+  const journal = readJournal(run.dir);
+  return run.plan.batches
+    .map((b) => b.n)
+    .filter((n) => {
+      if (!existsSync(runPaths(run.dir).tags(n))) return false;
+      const at = journal.findLastIndex((l) => l.event === 'save' && l.batch === n && l.result === 'PASS');
+      const session = journal[at]?.session;
+      return session == null || unreadParts(journal.slice(0, at), n, session, batchParts(run, n).length).length > 0;
+    });
+}
+
 /**
- * The retry is scored once, after both outputs are complete: refuses while a retry batch has no accepted
- * output or the second tagger's retry lines miss a plot-only sample film. Returns those lines and the
- * report header: the SHA-256 of the retry rows (each film's first accepted retry row, as the tag file
- * holds them) and of each second-tagger output file.
+ * The retry is scored once, after both outputs are complete: refuses while an accepted retry batch is
+ * void (`unproven`: no complete read record), a retry batch has no accepted output, or the second
+ * tagger's retry lines miss a plot-only sample film. Returns those lines and the report header: the
+ * SHA-256 of the retry rows (each film's first accepted retry row, as the tag file holds them) and of
+ * each second-tagger output file.
  */
-function freezeRetry(retry: Run, rows: ReadonlyMap<string, TagRow>, sample: readonly string[], secondRetry: string): { header: string[]; second: TagLine[] } {
+function freezeRetry(retry: Run, rows: ReadonlyMap<string, TagRow>, sample: readonly string[], secondRetry: string, unproven: readonly number[]): { header: string[]; second: TagLine[] } {
+  if (unproven.length > 0) {
+    throw new Error(`${unproven.length} of ${retry.plan.batches.length} retry batches are accepted without a complete read record (${unproven.join(' ')}); they are void and are tagged again before the retry is scored`);
+  }
   const open = retry.plan.batches.filter((b) => acceptedRows(retry.dir, b.n) == null).map((b) => b.n);
   if (open.length > 0) throw new Error(`${open.length} of ${retry.plan.batches.length} retry batches have no accepted output (${listed(open)}); the retry is scored once, after every batch is accepted`);
   const second = readSecond(secondRetry, SECOND_RETRY_PART_SIZE);
@@ -458,7 +482,8 @@ export async function validateRun(run: Run, opts: ValidateOptions): Promise<stri
 
   const sample = retry ? retrySample(first, retry, opts.second!) : [];
   const retried = retry ? firstRows(retry) : new Map<string, TagRow>();
-  const frozen = retry ? freezeRetry(retry, retried, sample, opts.secondRetry!) : null;
+  const unproven = retry ? voidBatches(retry) : [];
+  const frozen = retry ? freezeRetry(retry, retried, sample, opts.secondRetry!, unproven) : null;
   if (frozen) lines.push(...frozen.header);
   // The retry's row replaces the first run's row of every film it tagged again.
   const rows = new Map([...first, ...retried]);
@@ -484,6 +509,8 @@ export async function validateRun(run: Run, opts: ValidateOptions): Promise<stri
     const unknown = [...first.values()].filter((r) => r.known === 0).length;
     lines.push(`layer 1 retry films: ${retry.films.size} of ${unknown} plot-only films tagged again; ${retry.films.size - identical.size} with the whole plot section, ${identical.size} with their first-run input`);
     lines.push(`layer 1 retry statistics rejects: ${statisticsRejects(retry)}`);
+    const accepted = retry.plan.batches.length;
+    lines.push(`layer 1 retry delivery: ${accepted - unproven.length} of ${accepted} accepted batches have a complete read record`);
   }
 
   // Layer 2.
@@ -547,9 +574,15 @@ async function main() {
       retry: { type: 'string' },
       'second-retry': { type: 'string' },
       'check-inputs': { type: 'boolean', default: false },
+      delivery: { type: 'boolean', default: false },
     },
   });
   const run = readRun(values.run);
+  if (values.delivery) {
+    const v = voidBatches(run);
+    console.log(`void: ${v.length > 0 ? v.join(' ') : 'none'}`);
+    return;
+  }
   const retry = values.retry ? readRetry(values.retry) : undefined;
   const out = values['second-export'];
   if (out && retry) {

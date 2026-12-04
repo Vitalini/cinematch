@@ -9,8 +9,10 @@ import { film, filmText } from '../../../../db/schema.ts';
 import { modelText, wordCount } from '../../../wikipedia/text.ts';
 import type { TagRow } from '../../tagfile.ts';
 import { assembleRun, firstRows } from '../assemble.ts';
+import { batchParts } from '../delivery.ts';
 import { exportRun, readRun, runPaths, type Run } from '../export.ts';
 import { appendJournal, claimNext } from '../next.ts';
+import { markParts, readPart } from '../part.ts';
 import { exportRetry, type RetryResult } from '../retry.ts';
 import { saveBatch } from '../save.ts';
 import { checkRetryInputs, secondRetryExport, validateRun } from '../validate.ts';
@@ -52,14 +54,29 @@ const client = {
   },
 };
 
-/** Accepted rows and their journal line for every batch of a run folder without them, from per-film values. */
+/** Every part of a batch, read by the session that holds it. */
+function readAll(dir: string, n: number, session: string) {
+  const parts = batchParts(readRun(dir), n).length;
+  for (let k = 1; k <= parts; k++) readPart(dir, n, k, session);
+}
+
+/**
+ * Accepted rows and their journal line for every batch of a run folder without them, from per-film values;
+ * in a run that delivers in parts, saved by a session that read every part.
+ */
 function accept(dir: string, values: (id: string) => Pick<TagRow, 't' | 'p' | 'i' | 'c' | 'known'>) {
   const run = readRun(dir);
+  const session = run.plan.delivery === 'parts' ? 'acc' : undefined;
   for (const b of run.plan.batches) {
     if (existsSync(runPaths(dir).tags(b.n))) continue;
+    if (session) {
+      writeFileSync(runPaths(dir).claim(b.n), JSON.stringify({ batch: b.n, session, attempt: 1, started: '2026-12-03T00:00:00.000Z' }));
+      readAll(dir, b.n, session);
+      rmSync(runPaths(dir).claim(b.n));
+    }
     const rows = b.ids.map((id) => ({ id, ...values(id), m: [], fam: 0, age: 10, in: run.films.get(id)!.in, model: run.plan.model, rubric: run.plan.rubric, date: '2026-12-03' }));
     writeFileSync(runPaths(dir).tags(b.n), rows.map((r) => JSON.stringify(r)).join('\n') + '\n');
-    appendJournal(dir, { event: 'save', batch: b.n, result: 'PASS', rows: rows.length, reasons: [], flags: [] });
+    appendJournal(dir, { event: 'save', batch: b.n, session, result: 'PASS', rows: rows.length, reasons: [], flags: [] });
   }
 }
 
@@ -94,6 +111,7 @@ beforeAll(async () => {
     SAMPLE.map((id) => line(PLOT_ONLY_SAMPLE.includes(id) ? twoOff(first.get(id)!) : first.get(id)!)),
   );
   exported = await exportRetry(h.db, retryDir, { from: readRun(runDir), client, secondDir, anchorCount: 5, sleep: async () => {} });
+  markParts(retryDir);
 }, 60_000);
 
 afterAll(async () => {
@@ -142,6 +160,7 @@ describe('tags:export --full-plot --only-unknown', () => {
     // A second export of the same data writes the same plan.
     const again = join(tmp, 'retry-again');
     await exportRetry(h.db, again, { from: readRun(runDir), client, secondDir, anchorCount: 5, sleep: async () => {} });
+    markParts(again);
     expect(readFileSync(runPaths(again).plan, 'utf8')).toBe(readFileSync(runPaths(retryDir).plan, 'utf8'));
     expect(readFileSync(runPaths(again).films, 'utf8')).toBe(readFileSync(runPaths(retryDir).films, 'utf8'));
   });
@@ -160,12 +179,17 @@ describe('the retry run', () => {
     expect(lazy).toMatchObject({ kind: 'batch', batch: 1 });
     if (lazy.kind !== 'batch') return;
     writeFileSync(runPaths(retryDir).out(1), lazy.films.map((f) => `${f.id} 3333 1 0 10`).join('\n') + '\n');
+    expect(saveBatch(retryDir, 1)).toMatchObject({ result: 'REJECT', kind: 'unread' });
+    readAll(retryDir, 1, 'r1');
     expect(saveBatch(retryDir, 1)).toMatchObject({ result: 'REJECT', kind: 'statistics' });
     expect(claimNext(retryDir, 'r1')).toMatchObject({ kind: 'batch', batch: 2 });
     const next = claimNext(retryDir, 'r2');
     expect(next).toMatchObject({ kind: 'batch', batch: 1 });
     if (next.kind !== 'batch') return;
     writeFileSync(runPaths(retryDir).out(1), next.films.map((f, k) => `${f.id} ${String(1 + (k % 5)).repeat(4)} 1 0 10`).join('\n') + '\n');
+    // The reads of the first session do not count for the second.
+    expect(saveBatch(retryDir, 1)).toMatchObject({ result: 'REJECT', kind: 'unread' });
+    readAll(retryDir, 1, 'r2');
     expect(saveBatch(retryDir, 1).result).toBe('PASS');
     const retry = readRun(retryDir);
     const rows = readFileSync(runPaths(retryDir).tags(1), 'utf8').trim().split('\n').map((l) => JSON.parse(l) as TagRow);
@@ -225,6 +249,7 @@ describe('tags:validate with the retry', () => {
     ]);
     expect(lines).toContain('layer 1 retry films: 100 of 100 plot-only films tagged again; 60 with the whole plot section, 40 with their first-run input');
     expect(lines).toContain('layer 1 retry statistics rejects: R3 drift 0 (0 by the pooled check of batches 1-10), R4 laziness 1');
+    expect(lines).toContain('layer 1 retry delivery: 3 of 3 accepted batches have a complete read record');
     expect(lines).toContain('first run layer 3 strata: known 1 passes, known 0 fails');
     expect(lines).toContain('first run layer 3 i two or more: 55.6% (5 of 9) FAIL');
     expect(lines).toContain('layer 3 i two or more: 0.0% (0 of 9) OK');
@@ -259,6 +284,11 @@ describe('tags:validate with the retry', () => {
     renameSync(tags, `${tags}.away`);
     await expect(validate()).rejects.toThrow('1 of 3 retry batches have no accepted output (2)');
     renameSync(`${tags}.away`, tags);
+    // Batch 3 saved again by a session that read none of its parts: void, and the retry is not scored.
+    const journal = readFileSync(runPaths(retryDir).journal, 'utf8');
+    appendJournal(retryDir, { event: 'save', batch: 3, session: 'late', result: 'PASS', reasons: [], flags: [] });
+    await expect(validate()).rejects.toThrow('1 of 3 retry batches are accepted without a complete read record (3); they are void');
+    writeFileSync(runPaths(retryDir).journal, journal);
     const out = join(secondRetryDir, 'part-1.out.txt');
     const lines = readFileSync(out, 'utf8');
     writeFileSync(out, lines.split('\n').slice(0, 4).join('\n') + '\n');

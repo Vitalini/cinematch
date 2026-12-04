@@ -67,6 +67,8 @@ export interface RunPlan {
   batches: RunBatch[];
   /** Set on a plot-only retry folder: the run it retries and the seed of its batch order. */
   retry?: { of: string; seed: number };
+  /** Set by `tags:part --mark`: the batches are delivered in parts (`delivery.ts`). */
+  delivery?: 'parts';
 }
 
 export const runPaths = (dir: string) => ({
