@@ -15,7 +15,7 @@
  * X4 (blocking) phrases: every phrase case parses to its expected applied and dropped words, era,
  *   bounds, axis target, runtime and genres.
  * X5 (blocking) bounds: on the catalog, every pick of every phrase case with a bound keeps it.
- * X6 (blocking) unread: "asdfgh" and "Miyazaki" read as nothing; no golden text and no text with a
+ * X6 (blocking) unread: "asdfgh" and "Norstein" read as nothing; no golden text and no text with a
  *   labelled mood does.
  * X7 (blocking) frozen parses: every golden, about and age text parses as frozen, except the
  *   changes `X7_ALLOWED` names.
@@ -348,7 +348,7 @@ export async function runTextEval(catalog: EvalCatalog, db: Db, deps: ParseDeps,
   const goldenTexts = [...new Set(texts.filter((t) => !t.id.startsWith('about/') && !t.id.startsWith('age/')).map((t) => t.text))];
   const cueTexts = labels.moods.filter((l) => l.ok.length > 0).map((l) => l.text);
   const unreadCase = { labelled: [] as Array<{ text: string; unread: boolean }>, golden: { checked: 0, passed: 0 }, moods: { checked: 0, passed: 0 }, read: [] as string[] };
-  for (const text of ['asdfgh', 'Miyazaki']) unreadCase.labelled.push({ text, unread: await unread(text) });
+  for (const text of ['asdfgh', 'Norstein']) unreadCase.labelled.push({ text, unread: await unread(text) });
   for (const [list, count] of [[goldenTexts, unreadCase.golden], [cueTexts, unreadCase.moods]] as const) {
     for (const text of list) {
       count.checked++;
