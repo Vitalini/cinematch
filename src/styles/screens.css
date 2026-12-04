@@ -21,11 +21,8 @@
   color: var(--ink-muted);
 }
 
+/* The taste line runs as text, so "Edit" follows its last word instead of taking a line. */
 .taste-note {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0 var(--space-2);
   margin-top: var(--space-2);
   font-size: var(--text-s);
   font-weight: var(--weight-medium);
