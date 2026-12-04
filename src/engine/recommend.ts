@@ -12,6 +12,8 @@ import { DEFAULT_WEIGHTS, ENGINE_VERSION, type Weights } from './weights.ts';
 
 export const DEFAULT_K = 5;
 
+const ranked = (films: readonly Scored[]) => [...films].sort(byScore);
+
 /** JSON with sorted keys, sets as sorted arrays and typed arrays as plain arrays. */
 function canonical(value: unknown): unknown {
   if (value instanceof Set) return [...value].map(String).sort();
@@ -95,11 +97,11 @@ function choose(eligible: readonly Candidate[], input: RecommendInput, filters: 
       const first = pick(fitting, input, weights, refs, false);
       const scored = eligible.map((c) => scoreCandidate(c, first.ctx));
       const fill = closeMoodFill(first.picked, scored, moodId, k, caps);
-      const taken = [...first.picked, ...fill.map((f) => f.scored)];
-      const fits = [...first.picked, ...pastEraCap(taken, scored.filter((s) => fitsMood(s.candidate, moodId)).sort(byScore), k, caps)];
-      fill.push(...closeMoodFill([...fits, ...fill.map((f) => f.scored)], scored, moodId, k, withoutEraCap(caps)));
+      const closePicks = () => fill.map((f) => f.scored);
+      const fits = [...first.picked, ...pastEraCap([...first.picked, ...closePicks()], ranked(scored.filter((s) => fitsMood(s.candidate, moodId))), k, caps)];
+      fill.push(...closeMoodFill([...fits, ...closePicks()], scored, moodId, k, withoutEraCap(caps)));
       const close = new Map(fill.map((f) => [f.scored.candidate.id, f.moodId]));
-      return { picked: [...fits, ...fill.map((f) => f.scored)], ctx: first.ctx, fill: { fit: fits.length, close } };
+      return { picked: [...fits, ...closePicks()], ctx: first.ctx, fill: { fit: fits.length, close } };
     }
   }
   return pick(eligible, input, weights, refs);
@@ -126,7 +128,7 @@ function pick(eligible: readonly Candidate[], input: RecommendInput, weights: We
   }
   const { picked: capped, pool, widest } = fullestOver(pools(), k, (p) => (sharedSeed ? sharedMoodFirst(p, sharedSeed, k, caps) : selectDiverse(p, k, caps)));
   // Past the era cap, the films of the pool the picks came from first, then those of the widest pool.
-  const diverse = fillPastEra ? [...capped, ...pastEraCap(capped, [...[...pool].sort(byScore), ...[...widest].sort(byScore)], k, caps)] : capped;
+  const diverse = fillPastEra ? [...capped, ...pastEraCap(capped, [...ranked(pool), ...ranked(widest)], k, caps)] : capped;
   // A request with content keeps its picks on the content; only a bare mood keeps a taste pick,
   // and only one from the same well-fitting set.
   const picked = ctx.focus === 'mood' ? keepTastePick(diverse, pool, liked, caps, (c, l) => closeToLiked(c, l, scales)) : diverse;
