@@ -45,10 +45,10 @@ describe('the text labels', () => {
     ]);
   });
 
-  it('holds 5 titles typed alone, each named by id and year, and 2 texts that are no title', () => {
+  it('holds 5 titles typed alone, each named by id and year, and 6 texts that are no title', () => {
     const alone = loadTextLabels()['whole-titles'];
     expect(alone.filter((l) => 'film' in l.expect).map((l) => l.text)).toEqual(['Le Salaire de la peur', 'Sen to Chihiro no Kamikakushi', '千と千尋の神隠し', 'Das Leben der Anderen', 'Les Amants']);
-    expect(alone.filter((l) => 'none' in l.expect).map((l) => l.text)).toEqual(['Le Salaire', 'Das Leben']);
+    expect(alone.filter((l) => 'none' in l.expect).map((l) => l.text)).toEqual(['Le Salaire', 'Das Leben', 'system', 'victory', 'grave', 'Piccoli gangsters']);
     expect(() => parseTextLabels('whole-titles', '{"text":"Les Amants","expect":{"film":"The Lovers"}}')).toThrow(/whole-titles\.jsonl:1/);
   });
 });
