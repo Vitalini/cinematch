@@ -57,6 +57,19 @@ no releases yet.
 
 ### Changed
 
+- Compact pick cards open full reasons, plots and ratings on demand.
+- Reason lines lead with a film fact, without restating the mood.
+- Moods come first; a filters row opens the typed request, runtime and company.
+- Laptop picks use a compact grid.
+- Selected controls share one style, with a six-step type scale.
+- "Not this" and "Hide" replace one card in place; Undo restores it.
+- Films do not repeat across moods in one visit; returning to a mood restores its five picks.
+- Rating packs put primary genres first, with one film per franchise; Animation uses its bucket.
+- Stats omits an unrated series split; films rated Not for me still count toward time watched.
+- Cached similarity scales make picks faster with a profile, without changing their order.
+- Slow requests show a waiting note; timeouts offer Try again.
+- About you puts never genres and eras behind More questions.
+
 - With kids is a hard family filter; the under-13 rule and Kids lean use the same family signal.
 - A single About-you company answer presets the Watching chip; changing it does not change the profile.
 
