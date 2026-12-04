@@ -44,9 +44,11 @@ export function TonightFilters({
     <div className="filters">
       <button type="button" className="filters-toggle" aria-expanded={open} aria-controls="tonight-filters" onClick={() => setOpen((o) => !o)} data-testid="filters-toggle">
         <SlidersHorizontal className="icon" aria-hidden="true" />
-        <span className="filters-label">{t.tonight.filters}</span>
-        <span className="filters-summary" data-testid="filters-summary">
-          {filtersSummary(runtime, company)}
+        <span className="filters-text">
+          <span>{t.tonight.filters}</span>
+          <span className="filters-summary" data-testid="filters-summary">
+            {filtersSummary(runtime, company)}
+          </span>
         </span>
         <ChevronDown className="icon filters-chevron" aria-hidden="true" />
       </button>
