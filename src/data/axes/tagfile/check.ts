@@ -51,7 +51,8 @@ export const sortMoods = (m: ReadonlyArray<[string, number]>) => m.toSorted((a, 
 
 /**
  * Parses one compact line (`Q1 3243 1 0 16 dark_gritty:0.90 tense:0.80`); throws with the reason.
- * Moods out of order are put best first (by fit, ties in the order of the mood list); `reordered` tells.
+ * Moods are put best first (by fit, ties in the order of the mood list); `reordered` tells when their
+ * fits were written out of order.
  */
 export function parseLine(line: string): TagLine & { reordered: boolean } {
   const tokens = line.trim().split(/\s+/);
@@ -73,7 +74,8 @@ export function parseLine(line: string): TagLine & { reordered: boolean } {
   if (new Set(m.map(([mood]) => mood)).size !== m.length) throw new Error('a mood appears twice');
   const sorted = sortMoods(m);
   const [t, p, i, c] = [...axes].map(Number) as [number, number, number, number];
-  return { id, t, p, i, c, known: Number(known) as 0 | 1, fam: Number(fam) as 0 | 1, age: Number(age), m: sorted, reordered: sorted.some((x, k) => x !== m[k]) };
+  const reordered = m.some(([, fit], k) => k > 0 && m[k - 1]![1] < fit);
+  return { id, t, p, i, c, known: Number(known) as 0 | 1, fam: Number(fam) as 0 | 1, age: Number(age), m: sorted, reordered };
 }
 
 const mean = (xs: readonly number[]) => xs.reduce((s, x) => s + x, 0) / Math.max(xs.length, 1);

@@ -35,7 +35,7 @@ describe('the compact line', () => {
 
   it('puts moods best first, ties in the order of the mood list', () => {
     expect(parseLine('Q1 3243 1 0 12 tense:0.80 cozy:0.70 funny:0.80')).toMatchObject({ m: [['funny', 0.8], ['tense', 0.8], ['cozy', 0.7]], reordered: true });
-    expect(parseLine('Q1 3243 1 0 12 funny:0.80 tense:0.80').reordered).toBe(false);
+    expect(parseLine('Q1 3243 1 0 12 tense:0.80 funny:0.80')).toMatchObject({ m: [['funny', 0.8], ['tense', 0.8]], reordered: false });
   });
 
   it.each([
