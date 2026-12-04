@@ -5,7 +5,7 @@ import { minorRule } from '../engine/age.ts';
 import { MOOD_IDS } from '../engine/moods.ts';
 import { DEFAULT_K, recommend } from '../engine/recommend.ts';
 import { DEFAULT_WEIGHTS, ENGINE_VERSION } from '../engine/weights.ts';
-import type { Axes, Ceiling, Company, MoodId, ReasonFact, RecommendRequest, SeedModifier } from '../engine/types.ts';
+import type { Axes, Ceiling, Company, MoodId, ReasonFact, RecommendRequest, RecommendResult, SeedModifier } from '../engine/types.ts';
 import { genreLabel } from '../i18n/index.ts';
 import { llmExplain } from '../llm/explain.ts';
 import { llmParseText } from '../llm/parse-query.ts';
@@ -145,9 +145,9 @@ export async function recommendForProfile(rt: Runtime, profileId: string, body: 
   // A series, a "Did you mean" or unread text gets no picks: default picks would look like an answer.
   const named = !body.seed && (parsed?.series != null || parsed?.didYouMean != null);
   const unclear = !named && (await unclearText(rt, body, parsed));
-  const result =
+  const result: Omit<RecommendResult, 'inputHash'> =
     named || unclear
-      ? { items: [], engineVersion: ENGINE_VERSION, weights: DEFAULT_WEIGHTS, catalogVersion: rt.catalogVersion, kidsFill: undefined }
+      ? { items: [], engineVersion: ENGINE_VERSION, weights: DEFAULT_WEIGHTS, catalogVersion: rt.catalogVersion }
       : await recommend({ request, profile, catalogVersion: rt.catalogVersion }, { source: rt.source });
 
   const referenced = result.items.flatMap((i) => i.reasons.flatMap((f) => (f.kind === 'similar_to_liked' ? f.filmIds : f.kind === 'similar_to_seed' ? [f.filmId] : [])));
