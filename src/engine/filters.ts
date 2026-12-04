@@ -4,6 +4,12 @@ import type { Axes, Candidate, Filters, RecommendInput, SeedModifier } from './t
 
 /** The highest `min_age` of a film for children (PG). */
 export const KIDS_MAX_AGE = 8;
+/**
+ * The highest estimated minimum age of a tagged film under the With-kids rule, where the viewer's
+ * age is unknown. The estimate is about a year off a second tagger on average, so the cut sits a
+ * year below PG.
+ */
+export const KIDS_TAG_MAX_AGE = KIDS_MAX_AGE - 1;
 /** The `min_age` of a film rated G. */
 export const G_MIN_AGE = 0;
 /** The genre bucket of films made for children or families. */
@@ -120,8 +126,8 @@ function untaggedFamilyFilm(c: Suitable): boolean {
 
 /**
  * A film made for children or families (the With-kids rule). A tagged film: made for families,
- * an estimated minimum age of PG or lower, judged from memory or with a second sign
- * (`secondSignal`), never rated above PG, never horror or war, and an intensity below level 5.
+ * an estimated minimum age of `KIDS_TAG_MAX_AGE` or lower, judged from memory or with a second
+ * sign (`secondSignal`), never rated above PG, never horror or war, and an intensity below level 5.
  * A film without tags follows the untagged rule. Company "kids" and the kids lean of the watch
  * company read this one signal.
  */
@@ -130,7 +136,7 @@ export function familyFilm(c: Suitable): boolean {
   const { mood } = c;
   return (
     mood.family &&
-    mood.ageMin <= KIDS_MAX_AGE &&
+    mood.ageMin <= KIDS_TAG_MAX_AGE &&
     (mood.known === true || secondSignal(c)) &&
     (c.minAge == null || c.minAge <= KIDS_MAX_AGE) &&
     childSafeGenres(c) &&

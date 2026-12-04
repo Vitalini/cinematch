@@ -31,6 +31,14 @@ describe('the With-kids rule', () => {
     expect(familyFilm(film(['family'], null, 2, familyKnown(10)))).toBe(false);
   });
 
+  it('keeps a one-year margin below PG on the estimated age: 7 in, 8 out, whatever the rating', () => {
+    expect(familyFilm(film(['family'], null, 3, familyKnown(7)))).toBe(true);
+    expect(familyFilm(film(['family'], 8, 3, familyKnown(7)))).toBe(true);
+    expect(familyFilm(film(['family'], null, 3, familyKnown(8)))).toBe(false);
+    expect(familyFilm(film(['family'], 8, 3, familyKnown(8)))).toBe(false);
+    expect(familyFilm(film(['family'], 0, 3, familyKnown(8)))).toBe(false);
+  });
+
   it('keeps the untagged rule for a film without tags', () => {
     expect(familyFilm(film(['animation', 'fantasy'], null, 2, null))).toBe(false);
     expect(familyFilm(film(['animation', 'fantasy'], 8, 2, null))).toBe(true);
@@ -53,6 +61,14 @@ describe('the child rule', () => {
     expect(childOk(film(['comedy'], 13, 3, { family: false, age: 10, known: true }), 11)).toBe(false);
     expect(childOk(film(['comedy'], null, 5, { family: false, age: 10, known: true }), 12)).toBe(false);
     expect(childOk(film(['family'], 8, 3, familyKnown(9)), 8)).toBe(false);
+  });
+
+  it('reads the viewer age itself, not the With-kids margin: a tag age of 8 passes from age 8', () => {
+    expect(childOk(film(['family'], null, 3, familyKnown(8)), 7)).toBe(false);
+    expect(childOk(film(['family'], null, 3, familyKnown(8)), 8)).toBe(true);
+    expect(childOk(film(['family'], 8, 3, familyKnown(8)), 8)).toBe(true);
+    expect(childOk(film(['family'], null, 3, familyKnown(7)), 7)).toBe(true);
+    expect(childOk(film(['comedy'], null, 3, { family: false, age: 8, known: true }), 11)).toBe(true);
   });
 
   it('keeps the untagged rule, and from 10 admits a rated film at the age without horror or war', () => {

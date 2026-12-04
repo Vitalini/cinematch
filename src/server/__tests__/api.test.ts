@@ -5,7 +5,8 @@ import { openDb, type DbHandle } from '../../db/client.ts';
 import { loadFixtureCatalog } from '../../db/fixture-catalog.ts';
 import { profile, recommendationLog } from '../../db/schema.ts';
 import { byTitle, fixtureTaggedCandidates } from '../../engine/__tests__/fixture-source.ts';
-import { familyFilm } from '../../engine/filters.ts';
+import { ageFloor } from '../../engine/age.ts';
+import { childOk, familyFilm } from '../../engine/filters.ts';
 import { MOOD_IDS } from '../../engine/moods.ts';
 import { readFixtureSeries } from '../../db/load-fixture.ts';
 import { handleBadges, handleHealth, handleLists, handleOnboardingGet, handleOnboardingPost, handleProfile, handleProfileDelete, handleProfilePatch, handleReactionPost, handleRecommend, handleSearch, handleSeriesWatchDelete, handleSeriesWatchPut, handleStats, handleTitleSearch } from '../api.ts';
@@ -406,12 +407,13 @@ describe('year of birth', () => {
     expect((await read(await handleProfile(rt, get('/profile', cookie)))).birthYear).toBeNull();
   });
 
-  it('offers a viewer under 13 only films that pass the kids rule', async () => {
+  it('offers a viewer under 13 only films that pass the child rule at their age', async () => {
     const cookie = cookieOf(await handleProfile(rt, get('/profile')))!;
-    await handleProfilePatch(rt, patch({ birthYear: new Date().getUTCFullYear() - 9 }, cookie));
+    const year = new Date().getUTCFullYear();
+    await handleProfilePatch(rt, patch({ birthYear: year - 9 }, cookie));
     const { films } = await read(await handleOnboardingGet(rt, get('/onboarding', cookie)));
     expect(films.length).toBeGreaterThan(0);
-    for (const f of films) expect(familyFilm(fixtureTaggedCandidates.find((c) => c.id === f.id)!)).toBe(true);
+    for (const f of films) expect(childOk(fixtureTaggedCandidates.find((c) => c.id === f.id)!, ageFloor(year - 9, year))).toBe(true);
   });
 
   it('says when an age rule filters the picks: child-safe under 13, teen-safe from 13 to 17, nothing for an adult', async () => {
@@ -508,7 +510,7 @@ describe('"About you" answers', () => {
     await handleProfilePatch(withLlm, patch({ about: { watchWith: ['alone', 'kids'], lovedGenres: [], neverGenres: [], eras: [], intensity: null } }, cookie));
     let seen = 0;
     for (const moodId of MOOD_IDS) {
-      const { items } = await read(await handleRecommend(withLlm, post('/recommend', { moodId }, cookie)));
+      const { items } = await read(await handleRecommend(withLlm, post('/recommend', { moodId, k: 10 }, cookie)));
       seen += items.filter((i: { reasons: string[] }) => i.reasons.includes(t.reasons.withKids)).length;
     }
     expect(seen).toBeGreaterThan(0);
@@ -621,10 +623,11 @@ describe('"About you" answers', () => {
       expect(after.filter((id: string) => film(id).genres.includes('drama'))).toEqual([rated]);
     });
 
-    it("keeps a child's grid to films that pass the kids rule", async () => {
-      const { ids } = await grid({ ...none, lovedGenres: ['crime'] }, new Date().getUTCFullYear() - 9);
+    it("keeps a child's grid to films that pass the child rule at their age", async () => {
+      const year = new Date().getUTCFullYear();
+      const { ids } = await grid({ ...none, lovedGenres: ['crime'] }, year - 9);
       expect(ids.length).toBeGreaterThan(0);
-      for (const id of ids) expect(familyFilm(film(id))).toBe(true);
+      for (const id of ids) expect(childOk(film(id), ageFloor(year - 9, year))).toBe(true);
     });
 
     it("gives today's grid to answers with no genre or era", async () => {

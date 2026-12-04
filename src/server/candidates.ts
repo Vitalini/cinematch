@@ -11,6 +11,7 @@ import {
   FAMILY_REQUIRED_BELOW,
   G_MIN_AGE,
   KIDS_MAX_AGE,
+  KIDS_TAG_MAX_AGE,
   NOT_FOR_CHILDREN_GENRES,
   TEEN_MAX_INTENSITY,
 } from '../engine/filters.ts';
@@ -112,7 +113,7 @@ const UNTAGGED_FAMILY_SQL = sql`(${FAMILY_GENRE} = any(f.genre_buckets) or f.min
   and m.film_id is not null and (m.tone - 1) / 4.0 < ${FAMILY_AXIS_BELOW} and (m.intensity - 1) / 4.0 < ${FAMILY_AXIS_BELOW}
   and ${CHILD_SAFE_GENRES}`;
 /** A film made for children or families as SQL over `f` and its effective mood row `m` (it mirrors `familyFilm`). */
-const FAMILY_FILM_SQL = sql`(case when ${TAGGED} then m.family and m.tag_min_age <= ${KIDS_MAX_AGE} and (m.known or ${SECOND_SIGNAL})
+const FAMILY_FILM_SQL = sql`(case when ${TAGGED} then m.family and m.tag_min_age <= ${KIDS_TAG_MAX_AGE} and (m.known or ${SECOND_SIGNAL})
   and (f.min_age is null or f.min_age <= ${KIDS_MAX_AGE}) and ${CHILD_SAFE_GENRES} and ${MILD_FOR_CHILDREN}
   else ${UNTAGGED_FAMILY_SQL} end)`;
 
