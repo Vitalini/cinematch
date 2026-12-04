@@ -602,6 +602,37 @@ npm run tags:validate -- --dir data/plan-b/cat-b --second data/plan-b/second --r
 - **Steps:** `npm run tags:assemble`; `cp -R data/plan-b/cat-b data/plan-b/cat-c`; `npm run setup -- --only tags` and `--only derive` on `cat-c`; `npm run catalog:report` (the "after" numbers of B2 and B7, the kids pool); `--freeze C`. Append "Tags as built" to this plan: validation numbers, pass rates before and after, centroid sizes, era, kids pool.
 - **Acceptance:** 12,528 rows applied; all 48 fixture ids present.
 
+### Tags as built
+
+`npm run tags:assemble -- --retry data/plan-b/tagging-retry` wrote 12,528 rows (all 48 fixture ids); the 4,089 films with `known` 0 in run 1 carry their retry row. `setup --only tags` on `data/plan-b/cat-c`: 12,528 rows applied, 0 films without a row, 0 rows for films not in the catalogue. Arm C frozen on `cat-c` (catalogue checksum `c8375e77…`).
+
+**Validation** (`catalog/film-tags-report.txt`, SHA-256 `fee5fb0e…`): `validation: GO` after the one plot-only retry. Layer 1: 329 of 329 run-1 batches and 107 of 107 retry batches accepted, every retry batch with a complete read record; rated films 4,009: tag age within 4 years of the rating age 90.7%, more than 4 years below 0.3%. Layer 2 anchors: within one 100.0% of 2,472 pairs, exact 90.8%. Layer 3 on 300 films (merged): tone κw 0.853 (within one 100.0%, two or more 0.0%), pace 0.754 (99.3%), intensity 0.672 (95.0%, two or more 5.0%, 15 of 300), complexity 0.525 (95.3%); family κ 0.959; main family 1 at second age 13+: 0.0% of 164. Report only: exact t 68.7%, p 66.0%, i 41.3%, c 37.0%; `min_age` mean absolute difference 1.32; mood overlap 0.76.
+
+**`catalog:report`, catalogue B (zero-shot) → catalogue C (tags):**
+
+| Line | B | C |
+|---|---|---|
+| ceiling gentle (intensity ≤ 2) | 41.4% | 22.8% |
+| ceiling some tension (intensity ≤ 4) | 80.7% | 93.2% |
+| family axis cut | 50.0% | 54.1% |
+| `familyFilm`, whole rule | 716 | 774 |
+| teen rule, unrated at 13 | 60.4% | 61.6% |
+| text bounds slow / fast / not dark | 59.6 / 60.6 / 61.4% | 77.2 / 67.4 / 63.1% |
+| stored `family_ok` | 1,115 | 1,030 |
+| "Fits" share, cozy … calm_beautiful | 28.7 26.7 38.6 38.3 24.6 41.0 21.1 31.1 26.7 33.8 36.7 31.9 | 17.4 16.9 42.8 69.3 45.2 76.3 34.9 58.7 66.6 62.5 75.2 44.8 |
+| films per centroid: adrenaline, calm_beautiful, cozy, dark_gritty, epic, feel_good | 1,683 1,549 1,605 1,751 1,450 1,625 | 1,535 246 168 1,919 624 1,434 |
+| films per centroid: funny, mind_bending, moving, romantic, scary, tense | 1,757 1,318 1,426 1,524 1,325 1,759 | 1,797 373 2,920 1,528 1,102 2,695 |
+| bare moods top 5: median year | 1987.5 | 1994 |
+| bands to 1969 / 1970-89 / 1990-2009 / 2010 on | 0.27 0.25 0.37 0.12 | 0.22 0.17 0.38 0.23 |
+| moods with 3+ of 5 before 1970 | 1 | 2 (cozy, romantic) |
+| moods with 3+ of 5 in one band | 4 | 10 |
+| kids pool; G alone; animated PG without family bucket | 716; 43; 83 | 774; 54; 91 |
+| kids pool per mood (fit ≥ 0.5), cozy … calm_beautiful | 690 405 655 57 111 47 0 93 170 38 524 171 | 740 423 701 60 129 55 0 107 201 46 569 201 |
+
+Levels on C: tone 958 / 2,834 / 4,116 / 4,292 / 328; pace 323 / 3,765 / 5,579 / 2,792 / 69; intensity 203 / 2,654 / 4,783 / 4,042 / 846; complexity 183 / 4,404 / 5,822 / 1,882 / 237. The horror or war veto removes 30 family-tagged films (listed by `catalog:report`; among them Castle in the Sky, Coraline, Howl's Moving Castle, Hocus Pocus, Hotel Transylvania, Nausicaä of the Valley of the Wind).
+
+KTD11 on C: the median year of the 60 bare-mood top-5 picks is 1994, before 1996, so fix 1 (U11b) applies; fix 2 (U11c) is decided on the state after fix 1 (10 bare moods have 3+ of 5 in one band on C).
+
 ### Part B (code agent; context: this plan, the "as built" sections, the files named)
 
 #### U9. Tagged fixture
