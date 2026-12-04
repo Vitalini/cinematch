@@ -12,11 +12,11 @@ execution: code
 ## Goal Capsule
 
 - **Objective:** a first-time visitor sees a calm, grown-up app: twelve moods on the first phone screen, five picks in about one phone screen, one true and specific reason line per pick, and every pick on one laptop screen. "Not this" changes one card, not five. The same films do not come back across moods in one visit. Rating packs hold one film per franchise and films of the pack's genre. Stats stop contradicting themselves. Picks with a rated profile come in well under a second.
-- **Means:** a six-step type scale, three radii and three weights (KTD1); one selected treatment (KTD2); a server-built reason line from the existing engine facts (KTD3, KTD4); one compact card with a details disclosure (KTD5); a filters row (KTD6); client-held in-place replacement and a session exclusion list over the existing `exclude` parameter (KTD7, KTD8); a pack rule on the stored primary genre with a franchise cap (KTD9); a per-film similarity scale cache (KTD10); request timeouts (KTD11).
+- **Means:** a six-step type scale, three radii and three weights (KTD1); one selected treatment (KTD2); a server-built reason line from the existing engine facts (KTD3, KTD4); one compact card with a details disclosure (KTD5); a filters row (KTD6); client-held in-place replacement and a session exclusion list over the existing `exclude` parameter (KTD7, KTD8); a pack rule on the stored primary genre with a franchise cap (KTD9); a similarity scale cache keyed by the vector bytes (KTD10); request timeouts (KTD11).
 - **Hard rule:** no change to which films the engine picks or their order for any request. Golden main 0.650, relevance 0.560, mood 0.433 stay. The identity snapshot files stay byte-identical. The top 5 of all 92 evaluation queries stay byte-identical (`data/plan-c/top5-before.json`).
-- **Authority:** the decisions C0-C12 below win on product behaviour, except where "Proposed changes to the decisions" says otherwise and the change is accepted before the unit that owns it starts. The KTDs win on mechanism.
+- **Authority:** the decisions C0-C12 below win on product behaviour, as refined by "Refinements of the decisions". The KTDs win on mechanism.
 - **Execution profile:** one pull request on branch `feat/lighter-screens`. Nineteen units in the order below. U1-U8 are the work agent, part A (tokens, card, reasons, first screen, laptop grid, states). U9-U15 are the work agent, part B (in-place replace, session exclude, packs, stats, speed, About you density). U16-U17 are an offline worker (Playwright specs, README, CHANGELOG, screenshots). U18 is one review with fixes. U19 is one full test run. Each unit U1-U17 ends with `bash scripts/gate.sh` printing `PASS` and one checkpoint commit `feat(screens): U<n> <title>`. A resumed run reads `git log --oneline main..` and starts at the first unit with no commit. Merging is not part of this plan.
-- **Stop conditions:** stop and report if `cmp data/plan-c/top5-before.json <after file>` prints anything; if a file under `src/engine/__tests__/fixtures/` changes; if a golden P@5 moves; if `git diff --stat main -- src/engine src/eval` lists any file other than `src/engine/types.ts` and `src/engine/recommend.ts` (both only in U13); if the C11 scratch check finds one non-identical response.
+- **Stop conditions:** stop and report if `cmp data/plan-c/top5-before.json <after file>` prints anything; if a file under `src/engine/__tests__/fixtures/` changes; if a golden P@5 moves; if `git diff --stat main -- src/engine src/eval` lists any file (P1 keeps the engine signature); if the C11 scratch check finds one non-identical response.
 
 ---
 
@@ -44,16 +44,16 @@ Three test passes and a first-time visitor's remark that the app looked childish
 - Cut: one question per screen in About you; the History laptop layout. Later, not here (they change ranking): the weight of taste on bare moods; a line saying how many picks changed because of the ratings.
 - Acceptance of the genre label on cards and of the rating packs against newly tagged data happens later, in the catalogue pull request's final test.
 
-### Proposed changes to the decisions (need a yes before the unit that owns them)
+### Refinements of the decisions (decided)
 
-Each item is written into its unit as proposed. If it is refused, the unit follows the decision as written and the fallback named here. P5 is decided (below); P1-P4 and P6 stay open until the part B units that own them.
+These rules refine C1, C8, C9, C10 and C11. Each one is part of the unit named with it.
 
-- P1 (C11, U13). **Cache the per-film similarity scales; keep computing the taste vector per request.** Measured: the taste vector costs 2 ms of a 3,352 ms request; the scales of the 12 liked films cost 3,203 ms (about 266 ms each). Computing the taste vector at save time saves 2 ms and adds a stale-vector risk when a film is re-embedded. A liked film's scale depends only on the catalogue, so a cache keyed by film id gives byte-identical scales. Fallback if refused: U13 reads `profile_taste` (measured byte-identical, max difference 0) and the request stays near 3.3 s.
-- P2 (C9, U11). **The Animation pack keeps only family films when the About-you answers include Kids.** South Park: Bigger, Longer & Uncut has the stored primary genre `animation` (age 17). The primary-genre rule moves it from place 24 to place 14 of the Animation pack. The family signal of the previous pull request (`suitabilitySql({ kids: true })`) leaves 58 primary-animation films and removes South Park and Avatar. Fallback if refused: South Park stays in the Animation pack.
-- P3 (C9, U11). **Primary-genre films first; fill from the other buckets only when fewer than 24 remain.** On the 48-film test fixture no genre has 10 films with that primary genre (drama 6), so a pure primary-genre pack offers no genre pack in unit tests and browser specs. On the 12,000-film catalogue the fill never runs (the smallest primary pool is animation, 66 films). Fallback if refused: pure primary genre, and the fixture tests re-specified to decade packs.
-- P4 (C10, U12). **Time watched leaves out "Not for me" and says so.** By the app's own copy a "Not for me" film was seen ("Seen it? Rate it"; "Rate the films you have seen"), and "Films seen" counts it. Dropping it from the time alone creates a new contradiction ("30 films", 51 h). The time tile gets a note: "8 films you rated Not for me are not counted". The rule uses the rating level, not the reaction kind (an old low "seen" rating is also "Not for me").
-- P5 (C1, U3). **Decided: the card line also drops words that contradict the mood, and lines that only restate the request.** This item is accepted and is part of C1; U3 builds it. A mood word on an axis the mood sets is dropped in both directions: the same direction restates the mood (C1); the other direction contradicts it ("light tone" on The Substance under Edge of the seat). "In the spirit of <seed>", "Close to what you described" and the runtime line restate the request chips, so they stay in the details list and never lead the card line.
-- P6 (C8, U9). **"Hide" uses the same in-place replacement.** Today it removes the card and rebuilds all five, which C8 fixes for "Not this" only.
+- P1 (C11, U13). **Cache the similarity scales; keep computing the taste vector per request.** Measured: the taste vector costs 2 ms of a 3,352 ms request; the scales of the 12 liked films cost 3,203 ms (about 266 ms each). Computing the taste vector at save time would save 2 ms and add a stale-vector risk, so it is not done. The cache key is a hash of the vector bytes (with the film flag), not a film id: the engine signature does not change, a re-embedded film misses on its own, and the same key caches the taste-vector scale. The cache checks itself: it keeps a stamp of the embedding table (row count plus newest change) and drops every entry when the stamp differs, so no write path has to clear it. It lives in memory. At start, after a short idle, the server warms the scales of the liked films of the stored profiles in the background as one batch; a rating tap adds no query. Proof: byte-identical picks with and without the cache for the 92 evaluation queries and for a profile with 30 ratings; the time before and after.
+- P2 (C9, U11). **The Animation pack is the animation bucket.** Animation is a format, not a primary genre: the pack takes the films with `animation` in their buckets, whatever their primary genre. When Kids is the only About-you company answer, the pack holds family films only (`suitabilitySql({ kids: true })`); when Kids is one of several answers, family films come first, then the rest. South Park: Bigger, Longer & Uncut (age 17) is not in the pack of a Kids-only profile.
+- P3 (C9, U11). **Primary-genre films first; fill from the other buckets only when fewer than 24 remain.** On the 48-film test fixture no genre has 10 films with that primary genre (drama 6), so the fill keeps genre packs in unit tests and browser specs. On the full catalogue a check asserts that the fill does not run for any genre with 24 or more primary-genre films.
+- P4 (C10, U12). **Films rated "Not for me" stay counted.** A disliked film was still watched: it stays in "Films seen" and in "Time watched", and no note is added. C10 fixes only the "No ratings yet" line under a zero series split.
+- P5 (C1, U3). **The card line also drops words that contradict the mood, and lines that only restate the request.** This is part of C1; U3 builds it. A mood word on an axis the mood sets is dropped in both directions: the same direction restates the mood (C1); the other direction contradicts it ("light tone" on The Substance under Edge of the seat). "In the spirit of <seed>", "Close to what you described" and the runtime line restate the request chips, so they stay in the details list and never lead the card line.
+- P6 (C8, U9). **"Hide" uses the same in-place replacement as "Not this".** The replacement is the first film of the engine's recomputed five that is not already on the page, not a separate ranking.
 
 ### Measured, not changes
 
@@ -102,9 +102,9 @@ Each item is written into its unit as proposed. If it is refused, the unit follo
 
 **C9 packs, C10 stats, C11 speed**
 - R24. No pack (genre, decade, classics, franchise, Well-known) has two films that share a series or franchise id.
-- R25. A genre pack lists films with that primary genre first (P3); with the Kids answer the Animation pack lists only family films (P2).
+- R25. A genre pack lists films with that primary genre first and fills from the other buckets only when fewer than 24 remain (P3). The Animation pack is the animation bucket; with Kids as the only company answer it lists only family films, with Kids among several answers family films first (P2).
 - R26. Stats show a series split only when a series is rated, and no "No ratings yet." line under ratings.
-- R27. Time watched leaves out "Not for me" films and says how many (P4).
+- R27. Films rated "Not for me" stay in "Films seen" and "Time watched"; no note (P4).
 - R28. A picks request with the 30-rating profile takes a median of at most 400 ms warm on an idle machine, with byte-identical responses (P1).
 
 ---
@@ -349,8 +349,8 @@ y 160   ┌ rail 380 ──────────────┐ 40 ┌ result
 - KTD6. **The filters row is client-only.** It changes no request field and stores nothing.
 - KTD7. **In-place replacement is client-held** over the stateless API (C8 below). The server keeps no state.
 - KTD8. **The session exclusion list lives in module memory** (`src/components/session-picks.ts`): it survives tab changes inside the app, and a reload or "Reset profile" clears it. Nothing goes to local storage, session storage, a cookie or the URL.
-- KTD9. **Packs: primary genre first, a franchise cap, a fill (P3), family-only Animation with the Kids answer (P2).** Badges keep the bucket rule.
-- KTD10. **A per-film scale cache in the runtime (P1).** Engine refs carry an optional film id; the pg source answers cached ids from memory and queries the rest in one call.
+- KTD9. **Packs: primary genre first, a franchise cap, a fill (P3); Animation by the bucket, family films only or first with the Kids answer (P2).** Badges keep the bucket rule.
+- KTD10. **A scale cache keyed by the vector bytes, owned by the runtime (P1).** The pg source answers cached refs from memory and queries the rest in one call. A stamp of the embedding table guards every read. The engine is unchanged.
 - KTD11. **Timeouts in `api()`.** `api(path, { timeoutMs })` races the fetch with a `setTimeout` that aborts its own controller (fake timers work in tests). A timeout throws `ApiError('timeout', t.errors.timeout)`; `isAbort` stays true only for a caller's abort.
 
 ### Reason line (C1)
@@ -440,35 +440,34 @@ Selection rule for a pack of up to 24 films (`PACK_SIZE`), in `src/server/themes
 1. Base filter as today: visible, embedded, the viewer's suitability rule, no never genre.
 2. Genre theme g: tier 1 = films with `primary_genre = g`; tier 2 = films with g in `genre_buckets` and another primary genre. Each tier ordered by sitelinks desc, `pop_pct` desc nulls last, numeric id. Fetch up to 200 rows per tier.
 3. Franchise cap: walk tier 1 then tier 2; skip a film whose `series_qid` or `franchise_qid` was already taken by an earlier film of the pack. Stop at 24. Tier 2 is read only while fewer than 24 films are taken (P3).
-4. Animation with the Kids answer (`about.watchWith` includes `kids`): the base rule adds the family signal, `suitabilitySql({ ...rule, kids: true })` (P2).
+4. Animation (P2): one tier, the films with `animation` in `genre_buckets`, whatever the primary genre. Kids as the only company answer (`about.watchWith` is exactly `kids`): the base rule adds the family signal, `suitabilitySql({ ...rule, kids: true })`. Kids among several answers: family films first, then the rest, each part in the tier order. Then the cap.
 5. Decade, classics and franchise themes: their rule as today, then the cap.
 6. Well-known list (`onboardingFilms`): the stated films then the popular films as today, fetched to `n + 20`, then the cap, then the first `n`.
 7. Unchanged: theme counts and visibility (bucket rule), the pack offer flag, badges.
 
-Expected after U11 on `data/pglite-full`: every pack's first 10 and all 24 have a largest franchise group of 1 and 0 off-genre films (the "Rating packs" table); Borat is not in Documentary; with the Kids answer South Park and Avatar are not in Animation.
+Expected after U11 on `data/pglite-full`: every pack's first 10 and all 24 have a largest franchise group of 1; every genre pack except Animation has 0 off-genre films; Borat is not in Documentary; with Kids as the only answer South Park is not in Animation. Full-catalogue check (scratch): for every genre with 24 or more films of that primary genre after the cap, the pack holds no film of another primary genre.
 
 ### Stats (C10)
 
 - `src/components/Stats.tsx`: the series split renders only when `levels.series` has a non-zero count; the films split then spans the row. `RatingSplit` prints no empty line (`stats.noRatings` is removed; a profile with no rating already gets `stats-empty`).
-- `src/server/stats.ts`: `time.filmMinutes` sums films whose `ratingLevel(kind, rating)` is not `not_for_me`; `time.notForMeFilms` counts the others. "Films seen" is unchanged.
-- The time tile adds `<dd class="stat-note" data-testid="stat-not-for-me">` with `t.stats.notForMeNotCounted(n)` when n > 0.
-- On the 30-rating profile: "Time watched 2 d 3 h, 51 hours in all" (4,399 − 1,331 = 3,068 min) and "8 films you rated Not for me are not counted"; no series split; no "No ratings yet.".
+- `src/server/stats.ts` is unchanged (P4): "Films seen" and "Time watched" keep counting "Not for me" films. No note.
+- On the 30-rating profile: "Time watched 3 d 1 h, 73 hours in all" as today; no series split; no "No ratings yet.".
 
 ### Speed (C11, P1)
 
-- `src/server/scale-cache.ts` (new): `createScaleCache()` → `{ get(id), set(id, scale), clear(), size }`, a plain `Map<string, SimilarityScale>`.
-- `src/engine/types.ts`: `similarityScales(refs: ReadonlyArray<{ vector: Float32Array; film: boolean; id?: string }>)`. `src/engine/recommend.ts` `fetchScales` passes `id` for the seed and each liked film. No other engine change; the memory source ignores `id`.
-- `src/server/candidates.ts`: `createPgSource(db, cache?)`. Refs with a cached id are answered from the cache; the rest go to today's single SQL query in their original order; film refs with an id are stored after the query. Results keep the input order.
-- `src/server/runtime.ts`: the runtime owns the cache and passes it to the pg source; `invalidateIndex()` (a title added, edited, hidden or deleted) and `refreshCatalog()` (catalogue jobs, title edits) clear it; a restore builds a new runtime and so a new cache.
-- Warm-up: after `handleReactionPost` stores a liked reaction (`love`, or `seen` with a rating of 8 or more) and after `handleOnboardingPost` stores loved marks, the server computes the scales of those films in the background (not awaited). The reply time is unchanged.
+- `src/server/scale-cache.ts` (new): the key of a ref is a hash of its vector bytes plus the film flag (a film ref leaves itself out of its scale, so the same vector has two scales). The cache holds the entries and the stamp they were computed under.
+- Stamp: the row count of `film_embedding` and its newest row version, read with one small query before each lookup. A stamp that differs from the stored one drops every entry first. An insert, an update (a re-embedded film) or a delete changes it, whatever path wrote it. A result computed under an older stamp is not stored.
+- `src/server/candidates.ts`: `createPgSource(db, cache?)`. Refs found in the cache are answered from memory; the misses go to today's single SQL query in their original order and are stored after it. Results keep the input order. No engine change: `CandidateSource.similarityScales` keeps its signature, and the memory source has no cache.
+- `src/server/runtime.ts`: the runtime owns the cache and passes it to the pg source; a restore builds a new runtime and so a new cache.
+- Warm-up: at server start, after a short idle, one background batch computes the scales of the liked films (`love`, or `seen` with a rating of 8 or more) of the stored profiles, through the same cache. A request that arrives first is served as usual. Saving a reaction adds no query.
 - The taste vector stays computed per request (2 ms). `profile_taste` stays written on every reaction as today.
-- Proof: unit tests (cold and warm `similarityScales` give `toEqual` results; a cached id sends no SQL; the cache clears on both invalidations) and the scratch `data/plan-c/c11-identical.ts` (below).
+- Proof: unit tests (cold and warm `similarityScales` give equal results; a warm call sends no scale query; mixed hits and misses keep the input order; after a film is added, warm scales equal cold ones) and the scratch `data/plan-c/c11-identical.ts` (below).
 
 ### Hard rule proof
 
 1. Identity snapshots: `git diff --exit-code main -- src/engine/__tests__/fixtures/` exits 0, and the identity tests in `bash scripts/gate.sh` pass.
 2. Golden and top 5: `npx tsx data/plan-c/top5-freeze.ts data/pglite-full data/plan-c/top5-after-<part>.json`, then `cmp data/plan-c/top5-before.json data/plan-c/top5-after-<part>.json` prints nothing. The file holds the P@5 lines (0.650 / 0.560 / 0.433) and the top 5 of all 92 queries. The script writes nothing under `eval/`.
-3. Engine diff: `git diff --stat main -- src/engine src/eval` lists only `src/engine/types.ts` and `src/engine/recommend.ts`, and only after U13.
+3. Engine diff: `git diff --stat main -- src/engine src/eval` lists nothing.
 4. Server path (U13): `data/plan-c/c11-identical.ts` opens a throwaway copy, finds every profile with at least 10 reactions (nine in the measurement copy: 30, 30, 29, 26, 26, 26, 11, 11, 10; count them with `data/plan-c/m10-profiles.ts`), and for each profile and each of the 12 moods compares `JSON.stringify(response.items)` from `recommendForProfile` with the cache off against the cache on, the second call warm. It prints `identical N/N` with N = 12 x the number of profiles (108 for nine), and the median cold and warm times.
 5. C8 and C12 only change `exclude`, a request field the API has. For a fixed body and `exclude` the answer is the engine's.
 
@@ -496,10 +495,11 @@ Mood tile M with limits K (C12)
 
 ```text
 Picks request with a profile (C11, P1)
-  refs: taste (33 ms, always SQL) + seed + liked films
-        └ cached id? ─ yes ─► memory
+  stamp of film_embedding changed? ─ yes ─► drop every entry
+  refs: taste + query + seed + liked films
+        └ key (hash of vector bytes, film flag) cached? ─ yes ─► memory
                       └ no ──► one SQL for all misses ─► store film refs
-  title added / edited / hidden / deleted, catalogue job, restore ─► cache cleared
+  server start ─► short idle ─► one background batch: liked films of the stored profiles
 ```
 
 ### API and UI contract
@@ -525,11 +525,10 @@ Picks request with a profile (C11, P1)
 | `actions.replaceFailed` | `Saved. Another film did not load. Ask again for new picks.` |
 | `errors.timeout` | `This is taking too long. Check the connection and try again.` |
 | `aboutYou.more` / `aboutYou.moreHint` | `More questions` / `Genres you never want, eras` |
-| `stats.notForMeNotCounted(n)` | `${n} ${n === 1 ? 'film' : 'films'} you rated Not for me ${n === 1 ? 'is' : 'are'} not counted` |
 
 Removed: `tonight.firstRunBody`, `stats.noRatings`, `card.firstPick`, `card.genres`.
 
-**Test ids** (new): `card-more`, `card-details`, `card-replacing`, `no-replacement`, `filters-toggle`, `filters-summary`, `filters-panel`, `state-slow`, `picks-error`, `lists-error`, `about-more`, `about-more-panel`, `stat-not-for-me`. Kept: `film-card`, `film-poster`, `film-why`, `tmdb-credit`, `rating-choice`, `first-run`, `taste`, `more-picks`, `picks-page`, `picks-restart`, `no-more`, `stats-error`, `stats-empty`, `stat-time`, every `about-*` id.
+**Test ids** (new): `card-more`, `card-details`, `card-replacing`, `no-replacement`, `filters-toggle`, `filters-summary`, `filters-panel`, `state-slow`, `picks-error`, `lists-error`, `about-more`, `about-more-panel`. Kept: `film-card`, `film-poster`, `film-why`, `tmdb-credit`, `rating-choice`, `first-run`, `taste`, `more-picks`, `picks-page`, `picks-restart`, `no-more`, `stats-error`, `stats-empty`, `stat-time`, every `about-*` id.
 
 ---
 
@@ -589,7 +588,7 @@ Each unit: `bash scripts/gate.sh` prints `PASS` (known load-sensitive test `sear
 
 ### Part B (work agent)
 
-Before U11 and U13: confirm that P2, P3 and P1 were accepted; otherwise follow the fallback named in "Proposed changes".
+P1, P2, P3, P4 and P6 are decided; the units follow "Refinements of the decisions".
 
 #### U9. "Not this" in place
 - **Goal:** C8, R21, R22, P6.
@@ -606,19 +605,19 @@ Before U11 and U13: confirm that P2, P3 and P1 were accepted; otherwise follow t
 #### U11. Rating packs
 - **Goal:** C9, R24, R25, P2, P3.
 - **Files:** `src/server/themes.ts` (tiers, cap, Kids-answer Animation), `src/server/films.ts` (`onboardingFilms` cap), `src/server/api.ts` (pass the Kids answer to `themePack`), `src/server/__tests__/themes.test.ts`.
-- **Tests:** the drama pack lists primary-drama films first, each tier by sitelinks; two films given the same `series_qid` in the test database never share a pack; with the Kids answer every Animation pack film passes `familyFilm`; the Well-known list has no two films of one group; the theme counts and visibility test is unchanged.
-- **Acceptance:** gate PASS; `npx tsx data/plan-c/m6-packs.ts data/pglite-full` (its "before" section now runs the new code) prints a largest group of 1 and 0 off-genre films for every pack's first 10 and all 24; Borat is not in Documentary.
+- **Tests:** the drama pack lists primary-drama films first, each tier by sitelinks; two films given the same `series_qid` in the test database never share a pack; the Animation pack takes animation-bucket films whatever their primary genre; with Kids as the only answer every Animation pack film passes `familyFilm`, with Kids among several the family films come first; the Well-known list has no two films of one group; the theme counts and visibility test is unchanged.
+- **Acceptance:** gate PASS; `npx tsx data/plan-c/m6-packs.ts data/pglite-full` (its "before" section now runs the new code) prints a largest group of 1 for every pack's first 10 and all 24 and 0 off-genre films in every genre pack but Animation; Borat is not in Documentary; the full-catalogue fill check passes.
 
 #### U12. Stats contradictions
 - **Goal:** C10, R26, R27, P4.
-- **Files:** `src/server/stats.ts`, `src/components/Stats.tsx`, `src/i18n/en.ts`, `src/server/__tests__/stats.test.ts`, `src/components/__tests__/stats-format.test.ts`.
-- **Tests:** time leaves out `not_for_me` by level (a `dislike` and an old low `seen` rating); `notForMeFilms` counts them; no series split with zero series; no empty-split line.
-- **Acceptance:** gate PASS; the new expected time for the marks in `e2e/stats.spec.ts` is written into "UI as built (part B)".
+- **Files:** `src/components/Stats.tsx`, `src/i18n/en.ts`, `src/components/__tests__/stats-format.test.ts` (`src/server/stats.ts` unchanged, P4).
+- **Tests:** no series split with zero series; no empty-split line; the time still counts a "Not for me" film (P4).
+- **Acceptance:** gate PASS; the time expected by `e2e/stats.spec.ts` does not change.
 
 #### U13. Speed with a profile
 - **Goal:** C11, R28, P1.
-- **Files:** `src/server/scale-cache.ts` (new), `src/engine/types.ts`, `src/engine/recommend.ts`, `src/server/candidates.ts`, `src/server/runtime.ts`, `src/server/api.ts` (warm-up), `src/server/__tests__/candidates.test.ts`, `src/server/__tests__/runtime.test.ts`, `data/plan-c/c11-identical.ts` (scratch).
-- **Tests:** cold and warm scales equal; a cached id issues no SQL; mixed hits and misses keep the input order; `invalidateIndex()` and `refreshCatalog()` empty the cache.
+- **Files:** `src/server/scale-cache.ts` (new), `src/server/candidates.ts`, `src/server/runtime.ts` (the cache and the start warm-up), `src/server/__tests__/candidates.test.ts`, `src/server/__tests__/runtime.test.ts`, `data/plan-c/c11-identical.ts` (scratch). No file under `src/engine`.
+- **Tests:** cold and warm scales equal; a warm call issues no scale query; mixed hits and misses keep the input order; after a film is added through the admin path, warm scales equal cold ones.
 - **Acceptance:** gate PASS; `c11-identical.ts` prints `identical N/N` (proof 4); warm median ≤ 400 ms for a 30-rating profile with load below 8 (report the load).
 
 #### U14. About you density
@@ -629,7 +628,7 @@ Before U11 and U13: confirm that P2, P3 and P1 were accepted; otherwise follow t
 
 #### U15. Part B acceptance run
 - **Steps:** as U8, plus `m1-api.mjs` (timing; record the load), `m4-notthis.mjs` (client rule), `m3-stats.mjs`, `c11-identical.ts`, the hard-rule proof 1-4 (`top5-after-B.json`), About-you height with `m2-screens.mjs`, captures to `data/plan-c/shots-b/`.
-- **Output:** append "UI as built (part B)" (numbers, the new `stats.spec` time, deviations).
+- **Output:** append "UI as built (part B)" (numbers, the cache design as built, deviations).
 - **Acceptance:** gate PASS; `cmp` silent; R21-R28 met or listed with numbers.
 
 ### Offline worker (mechanical; everything needed is in this plan)
@@ -643,7 +642,7 @@ Before U11 and U13: confirm that P2, P3 and P1 were accepted; otherwise follow t
   5. `filters-panel` hidden; click `filters-toggle`: visible; `filters-summary` reads "Any length · Solo"; check "≤ 100 min": "≤ 100 min · Solo".
   6. 1440x900: tap Cozy; every `film-card` and `.mood` ends at y ≤ 900; every `.mood-label` is one line; `scrollWidth` equals the viewport.
   7. `/onboarding`: no `about-never` chip; click `about-more`: never and eras chips visible; save an era, reload in edit mode: the panel is open.
-  8. Stats with marks including one "Not for me": no `stats-series-ratings`; no text "No ratings yet."; `stat-not-for-me` reads "1 film you rated Not for me is not counted".
+  8. Stats with marks including one "Not for me": no `stats-series-ratings`; no text "No ratings yet."; the time counts the "Not for me" film (P4).
   9. About-you favourite search "Toy Story": every result row ends above the sticky bar's top.
   10. Route `/api/v1/profile/lists` to never answer; open `/history`: after 10 s the timeout line and "Try again"; remove the route, click it: the lists show.
 - **Updates to existing specs** (open the panel or the details first; no expectation is loosened):
@@ -656,7 +655,7 @@ Before U11 and U13: confirm that P2, P3 and P1 were accepted; otherwise follow t
   - `e2e/search.spec.ts`, `e2e/seen.spec.ts`: open `card-more` on film cards (search and picks) before a rating; History and My list rows are unchanged.
   - `e2e/tap-targets.spec.ts`: click `about-more` before counting the 37 About-you targets; open `card-more` before the card rating.
   - `e2e/about-you.spec.ts`: click `about-more` before using `about-never` or `about-eras` chips on a fresh profile.
-  - `e2e/stats.spec.ts`: the time expectation from "UI as built (part B)".
+  - `e2e/stats.spec.ts`: no "No ratings yet." and no series split when no series is rated; the time expectation is unchanged.
   - Check only (expected to pass unchanged): `e2e/taste-age.spec.ts` (drama pack length and order come from the API), `e2e/onboarding.spec.ts`, `e2e/series.spec.ts` (series cards are a separate component).
 - **Acceptance:** gate PASS (type-check and lint). Playwright does not run here; U19 runs it once.
 
@@ -720,8 +719,8 @@ Before U11 and U13: confirm that P2, P3 and P1 were accepted; otherwise follow t
 | A hidden typed-request field is found less often | the row names it ("Describe it or set limits"); spec 5 |
 | Long titles or two directors push a card past 216 px, or the laptop grid past 900 px | U8 measures with the real catalogue; the reason line clamps at 3 lines |
 | The replacement can add a third film of a series to the page (the engine's series cap acts within one call) | rare; the first request keeps most of the page, so the engine's own cap mostly holds; noted, not blocked |
-| The scale cache goes stale after a write path that skips both invalidations | the runtime test covers add, edit, hide, delete and refresh; `c11-identical.ts` compares cold and warm |
-| The first request after a restart is still slow (cold cache) | warm-up on saves; one slow request per film per restart is accepted |
+| The scale cache goes stale after a change to the embedding table | the stamp check drops the cache on any insert, update or delete; a test adds a film and compares warm with cold; `c11-identical.ts` compares cold and warm |
+| The first request after a restart is still slow (cold cache) | the start warm-up covers the liked films of stored profiles; a film liked later costs one slow request |
 | Today's primary genres are wrong for many films, so packs and the card genre look odd until the re-tag | accepted by the decisions; acceptance in the catalogue pull request |
 | The session list grows past the 100-id cap in a long visit | the cap keeps chain ids first and drops the oldest session ids |
 | `AbortSignal` timing differs in old Safari | KTD11 uses `setTimeout` and its own controller, not `AbortSignal.timeout` |
