@@ -9,6 +9,10 @@ no releases yet.
 
 ### Added
 
+- Animated and anime catalogue additions: 528 new films, bringing the catalogue to 12,528.
+- Committed mood axes, mood fits, family flags and estimated ages for all 12,528 films.
+- Alternate titles in search and typed requests; title choices show years.
+
 - Typed requests read people, titles, series, eras, pace and negation words, and show dropped words or unread text.
   A negated genre leaves that genre out of the picks.
 - Five more pages through picks without repeats, with a restart and an end note.
@@ -57,6 +61,10 @@ no releases yet.
 
 ### Changed
 
+- With kids requires a tag age of 7 or lower and a family signal. Close-mood fills keep the same limits and carry labels.
+- Stated eras reserve picks when enough films fit. Generic picks spread across eras without leaving avoidable short lists.
+- "Like X" uses shared moods and audience age for tagged seeds, with a similarity share of 0.35.
+
 - Compact pick cards open full reasons, plots and ratings on demand.
 - Reason lines lead with a film fact, without restating the mood.
 - Moods come first; a filters row opens the typed request, runtime and company.
@@ -70,7 +78,7 @@ no releases yet.
 - Slow requests show a waiting note; timeouts offer Try again.
 - About you puts never genres and eras behind More questions.
 
-- With kids is a hard family filter; the under-13 rule and Kids lean use the same family signal.
+- With kids is a hard family filter; child suitability also uses the viewer’s age.
 - A single About-you company answer presets the Watching chip; changing it does not change the profile.
 
 - The year step is now part of About you. The Taste year field moved into the form; History
