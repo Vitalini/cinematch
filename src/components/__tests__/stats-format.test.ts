@@ -75,10 +75,18 @@ describe('Stats formatting and screen', () => {
     for (const label of ['Loved it', 'It was OK', 'Not for me']) expect(html).toContain(label);
     expect(html).not.toMatch(/stats-histogram|stat-average|Best rated/);
   });
-  it('keeps series-only ratings visible and explains an unrated film split', () => {
+  it('keeps series-only ratings visible, with no empty-split line', () => {
     const s = stats(); s.seen.films = 0; s.levels.films = { loved: 0, ok: 0, notForMe: 0 }; s.rated = 1;
     expect(ready(s)).toContain('data-testid="stats-series-ratings"');
-    expect(ready(s)).toContain('No ratings yet.');
+    expect(ready(s)).not.toContain('No ratings yet');
+  });
+  it('shows no series split when no series is rated, and no empty-split line', () => {
+    const s = stats(); s.seen.series = 0; s.levels.series = { loved: 0, ok: 0, notForMe: 0 };
+    const html = ready(s);
+    expect(html).toContain('data-testid="stats-film-ratings"');
+    expect(html).not.toContain('stats-series-ratings');
+    expect(html).not.toContain('Series ratings');
+    expect(html).not.toContain('No ratings yet');
   });
   it('hides most loved below five ratings, regardless of seen titles', () => {
     const s = stats(); s.rated = 4;

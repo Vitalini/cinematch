@@ -97,7 +97,6 @@ export const en = {
     mostSeen: 'Most seen',
     filmRatings: 'Film ratings',
     seriesRatings: 'Series ratings',
-    noRatings: 'No ratings yet.',
     levelCount: (count: number, percent: number) => `${count.toLocaleString('en')} · ${percent}%`,
     mostLovedTitle: 'Most loved genres',
     mostLovedEmpty: (min: number) => `Rate at least ${min} titles in a genre and love one to see it here.`,

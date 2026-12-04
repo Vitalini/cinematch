@@ -100,7 +100,7 @@ export function StatsView({ load, onRetry }: { load: StatsLoad; onRetry(): void 
 
       <div className="stats-grid">
         <RatingSplit levels={s.levels.films} title={t.stats.filmRatings} testId="stats-film-ratings" />
-        <RatingSplit levels={s.levels.series} title={t.stats.seriesRatings} testId="stats-series-ratings" />
+        {ratedAny(s.levels.series) && <RatingSplit levels={s.levels.series} title={t.stats.seriesRatings} testId="stats-series-ratings" />}
       </div>
 
       <div>
@@ -274,6 +274,10 @@ export function ratingShares(levels: Levels) {
   return RATING_LEVELS.map((level, i) => ({ level, count: counts[i]!, percent: percents[i]! }));
 }
 
+/** A split has something to show: at least one title rated. */
+const ratedAny = (levels: Levels) => levels.loved + levels.ok + levels.notForMe > 0;
+
+/** The three rating levels of films or of series, each with its count and share. */
 function RatingSplit({ levels, title, testId }: { levels: Levels; title: string; testId: string }) {
   const rows = ratingShares(levels);
   return <Section title={title} testId={testId}>
@@ -286,6 +290,5 @@ function RatingSplit({ levels, title, testId }: { levels: Levels; title: string;
         </div>;
       })}
     </dl>
-    {rows.every((r) => r.count === 0) && <p className="note">{t.stats.noRatings}</p>}
   </Section>;
 }

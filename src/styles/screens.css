@@ -1359,6 +1359,11 @@ html:has(.about-bar) {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
+  /* With no series rated, the film ratings take the whole row. */
+  .stats-grid > :only-child {
+    grid-column: 1 / -1;
+  }
+
   .stats-section-wide,
   .stats-low {
     grid-column: 1 / -1;
