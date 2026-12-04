@@ -1459,9 +1459,11 @@ html:has(.about-bar) {
   min-width: 0;
 }
 
+/* Capped, so a split alone across the laptop row keeps each count near its label. */
 .stats-ratings {
   display: grid;
   gap: var(--space-3);
+  max-width: 30rem;
 }
 
 .stats-ratings > div {
