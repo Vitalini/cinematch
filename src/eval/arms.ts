@@ -382,8 +382,7 @@ async function writeKidsAges(db: Db, out: string, known: readonly string[]): Pro
   if (!d) throw new Error('eval/arms/D.json is missing; freeze arm D first');
   const picks = Object.values(d.picks.kids).flat();
   const all = (await db.execute<{ id: string }>(sql`select id from film`)).rows.map((r) => r.id);
-  const ages = mergeAges(known.map((f) => parseAges(readFileSync(f, 'utf8'))));
-  const ids = known.length ? nextAgesIds(picks, all, ages) : kidsAgesIds(picks, all);
+  const ids = known.length ? nextAgesIds(picks, all, readAges(known)) : kidsAgesIds(picks, all);
   if (ids.length === 0) {
     console.log(`kids ages: every With-kids pick of arm D has a second-tagger age in ${known.join(', ')}; nothing written`);
     return;
@@ -398,7 +397,8 @@ async function writeKidsAges(db: Db, out: string, known: readonly string[]): Pro
   });
   mkdirSync(out, { recursive: true });
   writeFileSync(file, [agesHeader(basename(file, '.txt') + '.out.txt'), rubric.trim(), ...blocks].join('\n\n') + '\n');
-  const asked = ids.filter((id) => picks.includes(id)).length;
+  const inPicks = new Set(picks);
+  const asked = ids.filter((id) => inPicks.has(id)).length;
   console.log(`kids ages: ${ids.length} films (${asked} With-kids picks of arm D, ${ids.length - asked} other films) -> ${file}`);
 }
 
@@ -420,6 +420,8 @@ export function mergeAges(outputs: ReadonlyArray<ReadonlyMap<string, number>>): 
   for (const ages of outputs) for (const [id, age] of ages) if (!out.has(id)) out.set(id, age);
   return out;
 }
+
+const readAges = (files: readonly string[]) => mergeAges(files.map((f) => parseAges(readFileSync(f, 'utf8'))));
 
 // ---------- ingest ----------
 
@@ -651,7 +653,7 @@ async function score(opts: { judgeDir?: string; dir?: string; ages: readonly str
     try {
       const ids = [...new Set(Object.values(armD.picks.kids).flat())];
       const res = await db.execute<{ id: string; min_age: number | null }>(sql`select id, min_age from film where id = any(${`{${ids.join(',')}}`}::text[])`);
-      kids = kidsViolations(armD.picks.kids, new Map(res.rows.map((r) => [r.id, r.min_age])), mergeAges(opts.ages.map((f) => parseAges(readFileSync(f, 'utf8')))));
+      kids = kidsViolations(armD.picks.kids, new Map(res.rows.map((r) => [r.id, r.min_age])), readAges(opts.ages));
     } finally {
       await close();
     }
