@@ -3,11 +3,11 @@
   "items": [
    {
     "filmId": "Q484048",
-    "score": 0.894859,
+    "score": 0.885806,
     "components": {
      "taste": 0.5,
      "mood": 0.82875,
-     "quality": 0.882979,
+     "quality": 0.84375,
      "popularity": 0.882979,
      "novelty": 0.117021,
      "era": 0.1
@@ -16,11 +16,11 @@
    },
    {
     "filmId": "Q5815826",
-    "score": 0.817426,
+    "score": 0.861616,
     "components": {
      "taste": 0.5,
      "mood": 0.7275,
-     "quality": 0.808511,
+     "quality": 1,
      "popularity": 0.808511,
      "novelty": 0.191489,
      "era": 0.1
@@ -28,36 +28,12 @@
     "reasons": []
    },
    {
-    "filmId": "Q39571",
-    "score": 0.801624,
-    "components": {
-     "taste": 0.5,
-     "mood": 0.9325,
-     "quality": 0.723404,
-     "popularity": 0.723404,
-     "novelty": 0.276596,
-     "era": 0
-    },
-    "reasons": [
-     {
-      "kind": "mood_match",
-      "moodId": "cozy",
-      "axes": {
-       "tone": 0.25,
-       "pace": 0.25,
-       "intensity": 0.25,
-       "complexity": 0
-      }
-     }
-    ]
-   },
-   {
     "filmId": "Q595",
-    "score": 0.786776,
+    "score": 0.830284,
     "components": {
      "taste": 0.5,
      "mood": 0.78,
-     "quality": 0.617021,
+     "quality": 0.805556,
      "popularity": 0.617021,
      "novelty": 0.382979,
      "era": 0.1
@@ -76,14 +52,38 @@
     ]
    },
    {
-    "filmId": "Q270385",
-    "score": 0.764443,
+    "filmId": "Q39571",
+    "score": 0.76289,
     "components": {
      "taste": 0.5,
-     "mood": 0.775,
-     "quality": 0.553191,
-     "popularity": 0.553191,
-     "novelty": 0.446809,
+     "mood": 0.9325,
+     "quality": 0.555556,
+     "popularity": 0.723404,
+     "novelty": 0.276596,
+     "era": 0
+    },
+    "reasons": [
+     {
+      "kind": "mood_match",
+      "moodId": "cozy",
+      "axes": {
+       "tone": 0.25,
+       "pace": 0.25,
+       "intensity": 0.25,
+       "complexity": 0
+      }
+     }
+    ]
+   },
+   {
+    "filmId": "Q15046490",
+    "score": 0.752198,
+    "components": {
+     "taste": 0.5,
+     "mood": 0.88625,
+     "quality": 0.361111,
+     "popularity": 0.191489,
+     "novelty": 0.808511,
      "era": 0.1
     },
     "reasons": [
@@ -94,7 +94,7 @@
        "tone": 0.25,
        "pace": 0.25,
        "intensity": 0.25,
-       "complexity": 0.5
+       "complexity": 0.25
       }
      },
      {
@@ -177,11 +177,11 @@
   "items": [
    {
     "filmId": "Q484048",
-    "score": 0.824543,
+    "score": 0.816034,
     "components": {
      "taste": 0.007548,
      "mood": 0.82875,
-     "quality": 0.882979,
+     "quality": 0.84375,
      "popularity": 0.882979,
      "novelty": 0.117021,
      "era": 0.076923
@@ -190,11 +190,11 @@
    },
    {
     "filmId": "Q5815826",
-    "score": 0.769252,
+    "score": 0.81079,
     "components": {
      "taste": 0.299131,
      "mood": 0.7275,
-     "quality": 0.808511,
+     "quality": 1,
      "popularity": 0.808511,
      "novelty": 0.191489,
      "era": 0.076923
@@ -209,36 +209,12 @@
     ]
    },
    {
-    "filmId": "Q39571",
-    "score": 0.753527,
-    "components": {
-     "taste": 0,
-     "mood": 0.9325,
-     "quality": 0.723404,
-     "popularity": 0.723404,
-     "novelty": 0.276596,
-     "era": 0
-    },
-    "reasons": [
-     {
-      "kind": "mood_match",
-      "moodId": "cozy",
-      "axes": {
-       "tone": 0.25,
-       "pace": 0.25,
-       "intensity": 0.25,
-       "complexity": 0
-      }
-     }
-    ]
-   },
-   {
     "filmId": "Q595",
-    "score": 0.722492,
+    "score": 0.76339,
     "components": {
      "taste": 0,
      "mood": 0.78,
-     "quality": 0.617021,
+     "quality": 0.805556,
      "popularity": 0.617021,
      "novelty": 0.382979,
      "era": 0.076923
@@ -257,14 +233,38 @@
     ]
    },
    {
-    "filmId": "Q270385",
-    "score": 0.7015,
+    "filmId": "Q39571",
+    "score": 0.717117,
     "components": {
      "taste": 0,
-     "mood": 0.775,
-     "quality": 0.553191,
-     "popularity": 0.553191,
-     "novelty": 0.446809,
+     "mood": 0.9325,
+     "quality": 0.555556,
+     "popularity": 0.723404,
+     "novelty": 0.276596,
+     "era": 0
+    },
+    "reasons": [
+     {
+      "kind": "mood_match",
+      "moodId": "cozy",
+      "axes": {
+       "tone": 0.25,
+       "pace": 0.25,
+       "intensity": 0.25,
+       "complexity": 0
+      }
+     }
+    ]
+   },
+   {
+    "filmId": "Q15046490",
+    "score": 0.689989,
+    "components": {
+     "taste": 0,
+     "mood": 0.88625,
+     "quality": 0.361111,
+     "popularity": 0.191489,
+     "novelty": 0.808511,
      "era": 0.076923
     },
     "reasons": [
@@ -275,7 +275,7 @@
        "tone": 0.25,
        "pace": 0.25,
        "intensity": 0.25,
-       "complexity": 0.5
+       "complexity": 0.25
       }
      },
      {
@@ -364,25 +364,12 @@
  "born 1990: funny noTaste solo": {
   "items": [
    {
-    "filmId": "Q484048",
-    "score": 0.876013,
-    "components": {
-     "taste": 0.5,
-     "mood": 0.79375,
-     "quality": 0.882979,
-     "popularity": 0.882979,
-     "novelty": 0.117021,
-     "era": 0.1
-    },
-    "reasons": []
-   },
-   {
     "filmId": "Q595",
-    "score": 0.829853,
+    "score": 0.873361,
     "components": {
      "taste": 0.5,
      "mood": 0.86,
-     "quality": 0.617021,
+     "quality": 0.805556,
      "popularity": 0.617021,
      "novelty": 0.382979,
      "era": 0.1
@@ -401,12 +388,49 @@
     ]
    },
    {
+    "filmId": "Q484048",
+    "score": 0.86696,
+    "components": {
+     "taste": 0.5,
+     "mood": 0.79375,
+     "quality": 0.84375,
+     "popularity": 0.882979,
+     "novelty": 0.117021,
+     "era": 0.1
+    },
+    "reasons": []
+   },
+   {
+    "filmId": "Q27590871",
+    "score": 0.772828,
+    "components": {
+     "taste": 0.5,
+     "mood": 0.88125,
+     "quality": 0.444444,
+     "popularity": 0.244681,
+     "novelty": 0.755319,
+     "era": 0.1
+    },
+    "reasons": [
+     {
+      "kind": "mood_match",
+      "moodId": "funny",
+      "axes": {
+       "tone": 0,
+       "pace": 0.5,
+       "intensity": 0.25,
+       "complexity": 0.25
+      }
+     }
+    ]
+   },
+   {
     "filmId": "Q820753",
-    "score": 0.737711,
+    "score": 0.726663,
     "components": {
      "taste": 0.5,
      "mood": 0.87125,
-     "quality": 0.297872,
+     "quality": 0.25,
      "popularity": 0.297872,
      "novelty": 0.702128,
      "era": 0.1
@@ -424,30 +448,6 @@
      },
      {
       "kind": "era_fit"
-     }
-    ]
-   },
-   {
-    "filmId": "Q27590871",
-    "score": 0.726729,
-    "components": {
-     "taste": 0.5,
-     "mood": 0.88125,
-     "quality": 0.244681,
-     "popularity": 0.244681,
-     "novelty": 0.755319,
-     "era": 0.1
-    },
-    "reasons": [
-     {
-      "kind": "mood_match",
-      "moodId": "funny",
-      "axes": {
-       "tone": 0,
-       "pace": 0.5,
-       "intensity": 0.25,
-       "complexity": 0.25
-      }
      }
     ]
    },
@@ -535,25 +535,12 @@
  "born 1990: funny threeLoved solo": {
   "items": [
    {
-    "filmId": "Q484048",
-    "score": 0.806828,
-    "components": {
-     "taste": 0.007548,
-     "mood": 0.79375,
-     "quality": 0.882979,
-     "popularity": 0.882979,
-     "novelty": 0.117021,
-     "era": 0.076923
-    },
-    "reasons": []
-   },
-   {
     "filmId": "Q595",
-    "score": 0.762984,
+    "score": 0.803882,
     "components": {
      "taste": 0,
      "mood": 0.86,
-     "quality": 0.617021,
+     "quality": 0.805556,
      "popularity": 0.617021,
      "novelty": 0.382979,
      "era": 0.076923
@@ -568,19 +555,49 @@
        "intensity": 0.25,
        "complexity": 0.25
       }
-     },
+     }
+    ]
+   },
+   {
+    "filmId": "Q484048",
+    "score": 0.798318,
+    "components": {
+     "taste": 0.007548,
+     "mood": 0.79375,
+     "quality": 0.84375,
+     "popularity": 0.882979,
+     "novelty": 0.117021,
+     "era": 0.076923
+    },
+    "reasons": []
+   },
+   {
+    "filmId": "Q5815826",
+    "score": 0.661475,
+    "components": {
+     "taste": 0.299131,
+     "mood": 0.4325,
+     "quality": 1,
+     "popularity": 0.808511,
+     "novelty": 0.191489,
+     "era": 0.076923
+    },
+    "reasons": [
      {
-      "kind": "era_fit"
+      "kind": "similar_to_liked",
+      "filmIds": [
+       "Q27590871"
+      ]
      }
     ]
    },
    {
     "filmId": "Q820753",
-    "score": 0.676371,
+    "score": 0.665986,
     "components": {
      "taste": 0,
      "mood": 0.87125,
-     "quality": 0.297872,
+     "quality": 0.25,
      "popularity": 0.297872,
      "novelty": 0.702128,
      "era": 0.076923
@@ -615,26 +632,6 @@
     "reasons": [
      {
       "kind": "era_fit"
-     }
-    ]
-   },
-   {
-    "filmId": "Q5815826",
-    "score": 0.619936,
-    "components": {
-     "taste": 0.299131,
-     "mood": 0.4325,
-     "quality": 0.808511,
-     "popularity": 0.808511,
-     "novelty": 0.191489,
-     "era": 0.076923
-    },
-    "reasons": [
-     {
-      "kind": "similar_to_liked",
-      "filmIds": [
-       "Q27590871"
-      ]
      }
     ]
    }
@@ -709,11 +706,11 @@
   "items": [
    {
     "filmId": "Q484048",
-    "score": 0.953417,
+    "score": 0.944364,
     "components": {
      "taste": 0.5,
      "mood": 0.9375,
-     "quality": 0.882979,
+     "quality": 0.84375,
      "popularity": 0.882979,
      "novelty": 0.117021,
      "era": 0.1
@@ -733,11 +730,11 @@
    },
    {
     "filmId": "Q5815826",
-    "score": 0.89483,
+    "score": 0.93902,
     "components": {
      "taste": 0.5,
      "mood": 0.87125,
-     "quality": 0.808511,
+     "quality": 1,
      "popularity": 0.808511,
      "novelty": 0.191489,
      "era": 0.1
@@ -757,11 +754,11 @@
    },
    {
     "filmId": "Q595",
-    "score": 0.861487,
+    "score": 0.904995,
     "components": {
      "taste": 0.5,
      "mood": 0.91875,
-     "quality": 0.617021,
+     "quality": 0.805556,
      "popularity": 0.617021,
      "novelty": 0.382979,
      "era": 0.1
@@ -776,6 +773,33 @@
        "intensity": 0.25,
        "complexity": 0.25
       }
+     }
+    ]
+   },
+   {
+    "filmId": "Q27590871",
+    "score": 0.823309,
+    "components": {
+     "taste": 0.5,
+     "mood": 0.975,
+     "quality": 0.444444,
+     "popularity": 0.244681,
+     "novelty": 0.755319,
+     "era": 0.1
+    },
+    "reasons": [
+     {
+      "kind": "mood_match",
+      "moodId": "feel_good",
+      "axes": {
+       "tone": 0,
+       "pace": 0.5,
+       "intensity": 0.25,
+       "complexity": 0.25
+      }
+     },
+     {
+      "kind": "era_fit"
      }
     ]
    },
@@ -799,33 +823,6 @@
        "pace": 0.5,
        "intensity": 0.5,
        "complexity": 0.5
-      }
-     },
-     {
-      "kind": "era_fit"
-     }
-    ]
-   },
-   {
-    "filmId": "Q820753",
-    "score": 0.772038,
-    "components": {
-     "taste": 0.5,
-     "mood": 0.935,
-     "quality": 0.297872,
-     "popularity": 0.297872,
-     "novelty": 0.702128,
-     "era": 0.1
-    },
-    "reasons": [
-     {
-      "kind": "mood_match",
-      "moodId": "feel_good",
-      "axes": {
-       "tone": 0,
-       "pace": 0.5,
-       "intensity": 0.25,
-       "complexity": 0.25
       }
      },
      {
@@ -918,36 +915,12 @@
  "born 1990: feel_good threeLoved solo": {
   "items": [
    {
-    "filmId": "Q484048",
-    "score": 0.879587,
-    "components": {
-     "taste": 0.007548,
-     "mood": 0.9375,
-     "quality": 0.882979,
-     "popularity": 0.882979,
-     "novelty": 0.117021,
-     "era": 0.076923
-    },
-    "reasons": [
-     {
-      "kind": "mood_match",
-      "moodId": "feel_good",
-      "axes": {
-       "tone": 0.25,
-       "pace": 0.5,
-       "intensity": 0.25,
-       "complexity": 0.5
-      }
-     }
-    ]
-   },
-   {
     "filmId": "Q5815826",
-    "score": 0.842011,
+    "score": 0.88355,
     "components": {
      "taste": 0.299131,
      "mood": 0.87125,
-     "quality": 0.808511,
+     "quality": 1,
      "popularity": 0.808511,
      "novelty": 0.191489,
      "era": 0.076923
@@ -972,12 +945,36 @@
     ]
    },
    {
+    "filmId": "Q484048",
+    "score": 0.871078,
+    "components": {
+     "taste": 0.007548,
+     "mood": 0.9375,
+     "quality": 0.84375,
+     "popularity": 0.882979,
+     "novelty": 0.117021,
+     "era": 0.076923
+    },
+    "reasons": [
+     {
+      "kind": "mood_match",
+      "moodId": "feel_good",
+      "axes": {
+       "tone": 0.25,
+       "pace": 0.5,
+       "intensity": 0.25,
+       "complexity": 0.5
+      }
+     }
+    ]
+   },
+   {
     "filmId": "Q595",
-    "score": 0.792721,
+    "score": 0.833619,
     "components": {
      "taste": 0,
      "mood": 0.91875,
-     "quality": 0.617021,
+     "quality": 0.805556,
      "popularity": 0.617021,
      "novelty": 0.382979,
      "era": 0.076923
@@ -996,36 +993,39 @@
     ]
    },
    {
-    "filmId": "Q39571",
-    "score": 0.735179,
+    "filmId": "Q127367",
+    "score": 0.701661,
     "components": {
      "taste": 0,
-     "mood": 0.89625,
-     "quality": 0.723404,
-     "popularity": 0.723404,
-     "novelty": 0.276596,
-     "era": 0
+     "mood": 0.52,
+     "quality": 1,
+     "popularity": 1,
+     "novelty": 0,
+     "era": 0.076923
     },
     "reasons": [
      {
       "kind": "mood_match",
       "moodId": "feel_good",
       "axes": {
-       "tone": 0.25,
-       "pace": 0.25,
-       "intensity": 0.25,
-       "complexity": 0
+       "tone": 0.5,
+       "pace": 0.5,
+       "intensity": 0.5,
+       "complexity": 0.5
       }
+     },
+     {
+      "kind": "era_fit"
      }
     ]
    },
    {
     "filmId": "Q820753",
-    "score": 0.708638,
+    "score": 0.698254,
     "components": {
      "taste": 0,
      "mood": 0.935,
-     "quality": 0.297872,
+     "quality": 0.25,
      "popularity": 0.297872,
      "novelty": 0.702128,
      "era": 0.076923
@@ -1138,11 +1138,11 @@
   "items": [
    {
     "filmId": "Q484048",
-    "score": 0.928513,
+    "score": 0.91946,
     "components": {
      "taste": 0.5,
      "mood": 0.89125,
-     "quality": 0.882979,
+     "quality": 0.84375,
      "popularity": 0.882979,
      "novelty": 0.117021,
      "era": 0.1
@@ -1162,11 +1162,11 @@
    },
    {
     "filmId": "Q270385",
-    "score": 0.846559,
+    "score": 0.819861,
     "components": {
      "taste": 0.5,
      "mood": 0.9275,
-     "quality": 0.553191,
+     "quality": 0.4375,
      "popularity": 0.553191,
      "novelty": 0.446809,
      "era": 0.1
@@ -1179,6 +1179,30 @@
        "tone": 0.25,
        "pace": 0.25,
        "intensity": 0.25,
+       "complexity": 0.5
+      }
+     }
+    ]
+   },
+   {
+    "filmId": "Q5815826",
+    "score": 0.786232,
+    "components": {
+     "taste": 0.5,
+     "mood": 0.5875,
+     "quality": 1,
+     "popularity": 0.808511,
+     "novelty": 0.191489,
+     "era": 0.1
+    },
+    "reasons": [
+     {
+      "kind": "mood_match",
+      "moodId": "romantic",
+      "axes": {
+       "tone": 0.25,
+       "pace": 0.5,
+       "intensity": 0.5,
        "complexity": 0.5
       }
      }
@@ -1209,39 +1233,12 @@
     ]
    },
    {
-    "filmId": "Q5815826",
-    "score": 0.742042,
-    "components": {
-     "taste": 0.5,
-     "mood": 0.5875,
-     "quality": 0.808511,
-     "popularity": 0.808511,
-     "novelty": 0.191489,
-     "era": 0.1
-    },
-    "reasons": [
-     {
-      "kind": "mood_match",
-      "moodId": "romantic",
-      "axes": {
-       "tone": 0.25,
-       "pace": 0.5,
-       "intensity": 0.5,
-       "complexity": 0.5
-      }
-     },
-     {
-      "kind": "era_fit"
-     }
-    ]
-   },
-   {
     "filmId": "Q488655",
-    "score": 0.741295,
+    "score": 0.728713,
     "components": {
      "taste": 0.5,
      "mood": 0.88125,
-     "quality": 0.617021,
+     "quality": 0.5625,
      "popularity": 0.617021,
      "novelty": 0.382979,
      "era": 0
@@ -1345,11 +1342,11 @@
   "items": [
    {
     "filmId": "Q484048",
-    "score": 0.856178,
+    "score": 0.847668,
     "components": {
      "taste": 0.007548,
      "mood": 0.89125,
-     "quality": 0.882979,
+     "quality": 0.84375,
      "popularity": 0.882979,
      "novelty": 0.117021,
      "era": 0.076923
@@ -1368,36 +1365,12 @@
     ]
    },
    {
-    "filmId": "Q270385",
-    "score": 0.778688,
-    "components": {
-     "taste": 0,
-     "mood": 0.9275,
-     "quality": 0.553191,
-     "popularity": 0.553191,
-     "novelty": 0.446809,
-     "era": 0.076923
-    },
-    "reasons": [
-     {
-      "kind": "mood_match",
-      "moodId": "romantic",
-      "axes": {
-       "tone": 0.25,
-       "pace": 0.25,
-       "intensity": 0.25,
-       "complexity": 0.5
-      }
-     }
-    ]
-   },
-   {
     "filmId": "Q5815826",
-    "score": 0.69839,
+    "score": 0.739929,
     "components": {
      "taste": 0.299131,
      "mood": 0.5875,
-     "quality": 0.808511,
+     "quality": 1,
      "popularity": 0.808511,
      "novelty": 0.191489,
      "era": 0.076923
@@ -1416,6 +1389,30 @@
        "tone": 0.25,
        "pace": 0.5,
        "intensity": 0.5,
+       "complexity": 0.5
+      }
+     }
+    ]
+   },
+   {
+    "filmId": "Q270385",
+    "score": 0.753592,
+    "components": {
+     "taste": 0,
+     "mood": 0.9275,
+     "quality": 0.4375,
+     "popularity": 0.553191,
+     "novelty": 0.446809,
+     "era": 0.076923
+    },
+    "reasons": [
+     {
+      "kind": "mood_match",
+      "moodId": "romantic",
+      "axes": {
+       "tone": 0.25,
+       "pace": 0.25,
+       "intensity": 0.25,
        "complexity": 0.5
       }
      }
@@ -1447,11 +1444,11 @@
    },
    {
     "filmId": "Q488655",
-    "score": 0.696817,
+    "score": 0.68499,
     "components": {
      "taste": 0,
      "mood": 0.88125,
-     "quality": 0.617021,
+     "quality": 0.5625,
      "popularity": 0.617021,
      "novelty": 0.382979,
      "era": 0
@@ -1584,25 +1581,12 @@
     ]
    },
    {
-    "filmId": "Q183081",
-    "score": 0.884884,
-    "components": {
-     "taste": 0.5,
-     "mood": 0.77375,
-     "quality": 0.946809,
-     "popularity": 0.946809,
-     "novelty": 0.053191,
-     "era": 0.1
-    },
-    "reasons": []
-   },
-   {
     "filmId": "Q1757288",
-    "score": 0.899853,
+    "score": 0.943361,
     "components": {
      "taste": 0.5,
      "mood": 0.99,
-     "quality": 0.617021,
+     "quality": 0.805556,
      "popularity": 0.617021,
      "novelty": 0.382979,
      "era": 0.1
@@ -1617,19 +1601,29 @@
        "intensity": 0.75,
        "complexity": 0.25
       }
-     },
-     {
-      "kind": "era_fit"
      }
     ]
    },
    {
+    "filmId": "Q183081",
+    "score": 0.882735,
+    "components": {
+     "taste": 0.5,
+     "mood": 0.77375,
+     "quality": 0.9375,
+     "popularity": 0.946809,
+     "novelty": 0.053191,
+     "era": 0.1
+    },
+    "reasons": []
+   },
+   {
     "filmId": "Q105598",
-    "score": 0.867551,
+    "score": 0.843274,
     "components": {
      "taste": 0.5,
      "mood": 0.96375,
-     "quality": 0.882979,
+     "quality": 0.777778,
      "popularity": 0.882979,
      "novelty": 0.117021,
      "era": 0
@@ -1649,11 +1643,11 @@
    },
    {
     "filmId": "Q174284",
-    "score": 0.857972,
+    "score": 0.862883,
     "components": {
      "taste": 0.5,
      "mood": 0.89125,
-     "quality": 0.978723,
+     "quality": 1,
      "popularity": 0.978723,
      "novelty": 0.021277,
      "era": 0
@@ -1747,25 +1741,12 @@
     ]
    },
    {
-    "filmId": "Q183081",
-    "score": 0.81802,
-    "components": {
-     "taste": 0.055107,
-     "mood": 0.77375,
-     "quality": 0.946809,
-     "popularity": 0.946809,
-     "novelty": 0.053191,
-     "era": 0.076923
-    },
-    "reasons": []
-   },
-   {
     "filmId": "Q1757288",
-    "score": 0.829009,
+    "score": 0.869907,
     "components": {
      "taste": 0.003744,
      "mood": 0.99,
-     "quality": 0.617021,
+     "quality": 0.805556,
      "popularity": 0.617021,
      "novelty": 0.382979,
      "era": 0.076923
@@ -1780,7 +1761,21 @@
        "intensity": 0.75,
        "complexity": 0.25
       }
-     },
+     }
+    ]
+   },
+   {
+    "filmId": "Q183081",
+    "score": 0.816001,
+    "components": {
+     "taste": 0.055107,
+     "mood": 0.77375,
+     "quality": 0.9375,
+     "popularity": 0.946809,
+     "novelty": 0.053191,
+     "era": 0.076923
+    },
+    "reasons": [
      {
       "kind": "era_fit"
      }
@@ -1788,11 +1783,11 @@
    },
    {
     "filmId": "Q105598",
-    "score": 0.816499,
+    "score": 0.793678,
     "components": {
      "taste": 0.016675,
      "mood": 0.96375,
-     "quality": 0.882979,
+     "quality": 0.777778,
      "popularity": 0.882979,
      "novelty": 0.117021,
      "era": 0
@@ -1812,11 +1807,11 @@
    },
    {
     "filmId": "Q3404003",
-    "score": 0.614447,
+    "score": 0.662909,
     "components": {
      "taste": 0.662776,
      "mood": 0.6825,
-     "quality": 0.276596,
+     "quality": 0.5,
      "popularity": 0.276596,
      "novelty": 0.723404,
      "era": 0.076923
@@ -1893,11 +1888,11 @@
   "items": [
    {
     "filmId": "Q183081",
-    "score": 0.97373,
+    "score": 0.971581,
     "components": {
      "taste": 0.5,
      "mood": 0.93875,
-     "quality": 0.946809,
+     "quality": 0.9375,
      "popularity": 0.946809,
      "novelty": 0.053191,
      "era": 0.1
@@ -1916,12 +1911,36 @@
     ]
    },
    {
+    "filmId": "Q25136235",
+    "score": 0.885688,
+    "components": {
+     "taste": 0.5,
+     "mood": 0.94875,
+     "quality": 0.694444,
+     "popularity": 0.489362,
+     "novelty": 0.510638,
+     "era": 0.1
+    },
+    "reasons": [
+     {
+      "kind": "mood_match",
+      "moodId": "tense",
+      "axes": {
+       "tone": 0.75,
+       "pace": 0.5,
+       "intensity": 0.75,
+       "complexity": 0.75
+      }
+     }
+    ]
+   },
+   {
     "filmId": "Q190525",
-    "score": 0.912025,
+    "score": 0.89392,
     "components": {
      "taste": 0.5,
      "mood": 0.9275,
-     "quality": 0.765957,
+     "quality": 0.6875,
      "popularity": 0.765957,
      "novelty": 0.234043,
      "era": 0.1
@@ -1941,11 +1960,11 @@
    },
    {
     "filmId": "Q208263",
-    "score": 0.896878,
+    "score": 0.887825,
     "components": {
      "taste": 0.5,
      "mood": 0.8325,
-     "quality": 0.882979,
+     "quality": 0.84375,
      "popularity": 0.882979,
      "novelty": 0.117021,
      "era": 0.1
@@ -1964,41 +1983,14 @@
     ]
    },
    {
-    "filmId": "Q220741",
-    "score": 0.837866,
+    "filmId": "Q17337292",
+    "score": 0.882359,
     "components": {
      "taste": 0.5,
-     "mood": 0.82625,
-     "quality": 0.702128,
-     "popularity": 0.702128,
-     "novelty": 0.297872,
-     "era": 0.1
-    },
-    "reasons": [
-     {
-      "kind": "mood_match",
-      "moodId": "tense",
-      "axes": {
-       "tone": 0.75,
-       "pace": 0.75,
-       "intensity": 1,
-       "complexity": 0.75
-      }
-     },
-     {
-      "kind": "era_fit"
-     }
-    ]
-   },
-   {
-    "filmId": "Q25136235",
-    "score": 0.838361,
-    "components": {
-     "taste": 0.5,
-     "mood": 0.94875,
-     "quality": 0.489362,
-     "popularity": 0.489362,
-     "novelty": 0.510638,
+     "mood": 0.995,
+     "quality": 0.611111,
+     "popularity": 0.37234,
+     "novelty": 0.62766,
      "era": 0.1
     },
     "reasons": [
@@ -2009,7 +2001,7 @@
        "tone": 0.75,
        "pace": 0.5,
        "intensity": 0.75,
-       "complexity": 0.75
+       "complexity": 0.5
       }
      },
      {
@@ -2081,11 +2073,11 @@
   "items": [
    {
     "filmId": "Q183081",
-    "score": 0.901535,
+    "score": 0.899516,
     "components": {
      "taste": 0.055107,
      "mood": 0.93875,
-     "quality": 0.946809,
+     "quality": 0.9375,
      "popularity": 0.946809,
      "novelty": 0.053191,
      "era": 0.076923
@@ -2104,12 +2096,63 @@
     ]
    },
    {
+    "filmId": "Q25136235",
+    "score": 0.836036,
+    "components": {
+     "taste": 0.342777,
+     "mood": 0.94875,
+     "quality": 0.694444,
+     "popularity": 0.489362,
+     "novelty": 0.510638,
+     "era": 0.076923
+    },
+    "reasons": [
+     {
+      "kind": "mood_match",
+      "moodId": "tense",
+      "axes": {
+       "tone": 0.75,
+       "pace": 0.5,
+       "intensity": 0.75,
+       "complexity": 0.75
+      }
+     }
+    ]
+   },
+   {
+    "filmId": "Q17337292",
+    "score": 0.834256,
+    "components": {
+     "taste": 0.365257,
+     "mood": 0.995,
+     "quality": 0.611111,
+     "popularity": 0.37234,
+     "novelty": 0.62766,
+     "era": 0.076923
+    },
+    "reasons": [
+     {
+      "kind": "mood_match",
+      "moodId": "tense",
+      "axes": {
+       "tone": 0.75,
+       "pace": 0.5,
+       "intensity": 0.75,
+       "complexity": 0.5
+      }
+     },
+     {
+      "kind": "era_fit"
+     }
+    ]
+   },
+   {
     "filmId": "Q208263",
-    "score": 0.829958,
+    "score": 0.821448,
     "components": {
      "taste": 0.066153,
      "mood": 0.8325,
-     "quality": 0.882979,
+     "quality": 0.84375,
      "popularity": 0.882979,
      "novelty": 0.117021,
      "era": 0.076923
@@ -2128,63 +2171,12 @@
     ]
    },
    {
-    "filmId": "Q25136235",
-    "score": 0.791549,
-    "components": {
-     "taste": 0.342777,
-     "mood": 0.94875,
-     "quality": 0.489362,
-     "popularity": 0.489362,
-     "novelty": 0.510638,
-     "era": 0.076923
-    },
-    "reasons": [
-     {
-      "kind": "mood_match",
-      "moodId": "tense",
-      "axes": {
-       "tone": 0.75,
-       "pace": 0.5,
-       "intensity": 0.75,
-       "complexity": 0.75
-      }
-     },
-     {
-      "kind": "era_fit"
-     }
-    ]
-   },
-   {
-    "filmId": "Q47221",
-    "score": 0.794948,
-    "components": {
-     "taste": 0.069912,
-     "mood": 0.8925,
-     "quality": 0.946809,
-     "popularity": 0.946809,
-     "novelty": 0.053191,
-     "era": -0.007143
-    },
-    "reasons": [
-     {
-      "kind": "mood_match",
-      "moodId": "tense",
-      "axes": {
-       "tone": 0.75,
-       "pace": 0.25,
-       "intensity": 0.75,
-       "complexity": 0.75
-      }
-     }
-    ]
-   },
-   {
     "filmId": "Q3404003",
-    "score": 0.743517,
+    "score": 0.791978,
     "components": {
      "taste": 0.662776,
      "mood": 0.9375,
-     "quality": 0.276596,
+     "quality": 0.5,
      "popularity": 0.276596,
      "novelty": 0.723404,
      "era": 0.076923
@@ -2278,11 +2270,11 @@
   "items": [
    {
     "filmId": "Q5540479",
-    "score": 0.849131,
+    "score": 0.896457,
     "components": {
      "taste": 0.5,
      "mood": 0.96875,
-     "quality": 0.489362,
+     "quality": 0.694444,
      "popularity": 0.489362,
      "novelty": 0.510638,
      "era": 0.1
@@ -2302,11 +2294,11 @@
    },
    {
     "filmId": "Q25136235",
-    "score": 0.795958,
+    "score": 0.843284,
     "components": {
      "taste": 0.5,
      "mood": 0.87,
-     "quality": 0.489362,
+     "quality": 0.694444,
      "popularity": 0.489362,
      "novelty": 0.510638,
      "era": 0.1
@@ -2321,19 +2313,16 @@
        "intensity": 0.75,
        "complexity": 0.75
       }
-     },
-     {
-      "kind": "era_fit"
      }
     ]
    },
    {
     "filmId": "Q183081",
-    "score": 0.775172,
+    "score": 0.773024,
     "components": {
      "taste": 0.5,
      "mood": 0.57,
-     "quality": 0.946809,
+     "quality": 0.9375,
      "popularity": 0.946809,
      "novelty": 0.053191,
      "era": 0.1
@@ -2353,11 +2342,11 @@
    },
    {
     "filmId": "Q208263",
-    "score": 0.758897,
+    "score": 0.749845,
     "components": {
      "taste": 0.5,
      "mood": 0.57625,
-     "quality": 0.882979,
+     "quality": 0.84375,
      "popularity": 0.882979,
      "novelty": 0.117021,
      "era": 0.1
@@ -2449,11 +2438,11 @@
   "items": [
    {
     "filmId": "Q5540479",
-    "score": 0.781106,
+    "score": 0.825593,
     "components": {
      "taste": 0,
      "mood": 0.96875,
-     "quality": 0.489362,
+     "quality": 0.694444,
      "popularity": 0.489362,
      "novelty": 0.510638,
      "era": 0.076923
@@ -2473,11 +2462,11 @@
    },
    {
     "filmId": "Q25136235",
-    "score": 0.75169,
+    "score": 0.796177,
     "components": {
      "taste": 0.342777,
      "mood": 0.87,
-     "quality": 0.489362,
+     "quality": 0.694444,
      "popularity": 0.489362,
      "novelty": 0.510638,
      "era": 0.076923
@@ -2492,19 +2481,16 @@
        "intensity": 0.75,
        "complexity": 0.75
       }
-     },
-     {
-      "kind": "era_fit"
      }
     ]
    },
    {
     "filmId": "Q183081",
-    "score": 0.714891,
+    "score": 0.712872,
     "components": {
      "taste": 0.055107,
      "mood": 0.57,
-     "quality": 0.946809,
+     "quality": 0.9375,
      "popularity": 0.946809,
      "novelty": 0.053191,
      "era": 0.076923
@@ -2519,19 +2505,16 @@
        "intensity": 0.75,
        "complexity": 0.75
       }
-     },
-     {
-      "kind": "era_fit"
      }
     ]
    },
    {
     "filmId": "Q208263",
-    "score": 0.700256,
+    "score": 0.691746,
     "components": {
      "taste": 0.066153,
      "mood": 0.57625,
-     "quality": 0.882979,
+     "quality": 0.84375,
      "popularity": 0.882979,
      "novelty": 0.117021,
      "era": 0.076923
@@ -2546,16 +2529,19 @@
        "intensity": 1,
        "complexity": 0.5
       }
+     },
+     {
+      "kind": "era_fit"
      }
     ]
    },
    {
     "filmId": "Q5815826",
-    "score": 0.617406,
+    "score": 0.658944,
     "components": {
      "taste": 0.299131,
      "mood": 0.4275,
-     "quality": 0.808511,
+     "quality": 1,
      "popularity": 0.808511,
      "novelty": 0.191489,
      "era": 0.076923
@@ -2631,36 +2617,12 @@
  "born 1990: mind_bending noTaste solo": {
   "items": [
    {
-    "filmId": "Q190525",
-    "score": 0.909333,
-    "components": {
-     "taste": 0.5,
-     "mood": 0.9225,
-     "quality": 0.765957,
-     "popularity": 0.765957,
-     "novelty": 0.234043,
-     "era": 0.1
-    },
-    "reasons": [
-     {
-      "kind": "mood_match",
-      "moodId": "mind_bending",
-      "axes": {
-       "tone": 0.75,
-       "pace": 0.5,
-       "intensity": 0.75,
-       "complexity": 1
-      }
-     }
-    ]
-   },
-   {
     "filmId": "Q20382729",
-    "score": 0.905358,
+    "score": 0.953367,
     "components": {
      "taste": 0.5,
      "mood": 0.96375,
-     "quality": 0.680851,
+     "quality": 0.888889,
      "popularity": 0.680851,
      "novelty": 0.319149,
      "era": 0.1
@@ -2679,12 +2641,36 @@
     ]
    },
    {
+    "filmId": "Q190525",
+    "score": 0.891227,
+    "components": {
+     "taste": 0.5,
+     "mood": 0.9225,
+     "quality": 0.6875,
+     "popularity": 0.765957,
+     "novelty": 0.234043,
+     "era": 0.1
+    },
+    "reasons": [
+     {
+      "kind": "mood_match",
+      "moodId": "mind_bending",
+      "axes": {
+       "tone": 0.75,
+       "pace": 0.5,
+       "intensity": 0.75,
+       "complexity": 1
+      }
+     }
+    ]
+   },
+   {
     "filmId": "Q25136235",
-    "score": 0.791246,
+    "score": 0.838573,
     "components": {
      "taste": 0.5,
      "mood": 0.86125,
-     "quality": 0.489362,
+     "quality": 0.694444,
      "popularity": 0.489362,
      "novelty": 0.510638,
      "era": 0.1
@@ -2699,22 +2685,19 @@
        "intensity": 0.75,
        "complexity": 0.75
       }
-     },
-     {
-      "kind": "era_fit"
      }
     ]
    },
    {
-    "filmId": "Q127367",
-    "score": 0.739038,
+    "filmId": "Q60834962",
+    "score": 0.860328,
     "components": {
      "taste": 0.5,
-     "mood": 0.4725,
-     "quality": 1,
-     "popularity": 1,
-     "novelty": 0,
-     "era": 0.1
+     "mood": 0.94375,
+     "quality": 0.944444,
+     "popularity": 0.744681,
+     "novelty": 0.255319,
+     "era": 0
     },
     "reasons": [
      {
@@ -2724,23 +2707,20 @@
        "tone": 0.5,
        "pace": 0.5,
        "intensity": 0.5,
-       "complexity": 0.5
+       "complexity": 0.75
       }
-     },
-     {
-      "kind": "era_fit"
      }
     ]
    },
    {
-    "filmId": "Q183081",
-    "score": 0.762384,
+    "filmId": "Q5815826",
+    "score": 0.769405,
     "components": {
      "taste": 0.5,
-     "mood": 0.54625,
-     "quality": 0.946809,
-     "popularity": 0.946809,
-     "novelty": 0.053191,
+     "mood": 0.55625,
+     "quality": 1,
+     "popularity": 0.808511,
+     "novelty": 0.191489,
      "era": 0.1
     },
     "reasons": [
@@ -2748,10 +2728,10 @@
       "kind": "mood_match",
       "moodId": "mind_bending",
       "axes": {
-       "tone": 0.75,
+       "tone": 0.25,
        "pace": 0.5,
-       "intensity": 0.75,
-       "complexity": 0.75
+       "intensity": 0.5,
+       "complexity": 0.5
       }
      },
      {
@@ -2823,11 +2803,11 @@
   "items": [
    {
     "filmId": "Q60834962",
-    "score": 0.79377,
+    "score": 0.837103,
     "components": {
      "taste": 0.473244,
      "mood": 0.94375,
-     "quality": 0.744681,
+     "quality": 0.944444,
      "popularity": 0.744681,
      "novelty": 0.255319,
      "era": 0
@@ -2853,11 +2833,11 @@
    },
    {
     "filmId": "Q25136235",
-    "score": 0.747261,
+    "score": 0.791748,
     "components": {
      "taste": 0.342777,
      "mood": 0.86125,
-     "quality": 0.489362,
+     "quality": 0.694444,
      "popularity": 0.489362,
      "novelty": 0.510638,
      "era": 0.076923
@@ -2876,12 +2856,42 @@
     ]
    },
    {
+    "filmId": "Q5815826",
+    "score": 0.724111,
+    "components": {
+     "taste": 0.299131,
+     "mood": 0.55625,
+     "quality": 1,
+     "popularity": 0.808511,
+     "novelty": 0.191489,
+     "era": 0.076923
+    },
+    "reasons": [
+     {
+      "kind": "similar_to_liked",
+      "filmIds": [
+       "Q27590871"
+      ]
+     },
+     {
+      "kind": "mood_match",
+      "moodId": "mind_bending",
+      "axes": {
+       "tone": 0.25,
+       "pace": 0.5,
+       "intensity": 0.5,
+       "complexity": 0.5
+      }
+     }
+    ]
+   },
+   {
     "filmId": "Q183081",
-    "score": 0.70287,
+    "score": 0.700851,
     "components": {
      "taste": 0.055107,
      "mood": 0.54625,
-     "quality": 0.946809,
+     "quality": 0.9375,
      "popularity": 0.946809,
      "novelty": 0.053191,
      "era": 0.076923
@@ -2903,40 +2913,17 @@
     ]
    },
    {
-    "filmId": "Q186341",
-    "score": 0.717839,
+    "filmId": "Q1757288",
+    "score": 0.719326,
     "components": {
-     "taste": 0.189395,
-     "mood": 0.77875,
-     "quality": 0.829787,
-     "popularity": 0.829787,
-     "novelty": 0.170213,
-     "era": 0
-    },
-    "reasons": []
-   },
-   {
-    "filmId": "Q484048",
-    "score": 0.663207,
-    "components": {
-     "taste": 0.007548,
-     "mood": 0.51,
-     "quality": 0.882979,
-     "popularity": 0.882979,
-     "novelty": 0.117021,
+     "taste": 0.003744,
+     "mood": 0.6925,
+     "quality": 0.805556,
+     "popularity": 0.617021,
+     "novelty": 0.382979,
      "era": 0.076923
     },
     "reasons": [
-     {
-      "kind": "mood_match",
-      "moodId": "mind_bending",
-      "axes": {
-       "tone": 0.25,
-       "pace": 0.5,
-       "intensity": 0.25,
-       "complexity": 0.5
-      }
-     },
      {
       "kind": "era_fit"
      }
@@ -3012,13 +2999,61 @@
   "items": [
    {
     "filmId": "Q208263",
-    "score": 0.956782,
+    "score": 0.947729,
     "components": {
      "taste": 0.5,
      "mood": 0.94375,
-     "quality": 0.882979,
+     "quality": 0.84375,
      "popularity": 0.882979,
      "novelty": 0.117021,
+     "era": 0.1
+    },
+    "reasons": [
+     {
+      "kind": "mood_match",
+      "moodId": "moving",
+      "axes": {
+       "tone": 0.75,
+       "pace": 0.25,
+       "intensity": 1,
+       "complexity": 0.5
+      }
+     }
+    ]
+   },
+   {
+    "filmId": "Q20382729",
+    "score": 0.867886,
+    "components": {
+     "taste": 0.5,
+     "mood": 0.805,
+     "quality": 0.888889,
+     "popularity": 0.680851,
+     "novelty": 0.319149,
+     "era": 0.1
+    },
+    "reasons": [
+     {
+      "kind": "mood_match",
+      "moodId": "moving",
+      "axes": {
+       "tone": 0.5,
+       "pace": 0.25,
+       "intensity": 0.5,
+       "complexity": 1
+      }
+     }
+    ]
+   },
+   {
+    "filmId": "Q19864603",
+    "score": 0.851313,
+    "components": {
+     "taste": 0.5,
+     "mood": 0.96875,
+     "quality": 0.555556,
+     "popularity": 0.319149,
+     "novelty": 0.680851,
      "era": 0.1
     },
     "reasons": [
@@ -3036,26 +3071,30 @@
    },
    {
     "filmId": "Q484048",
-    "score": 0.84909,
+    "score": 0.840037,
     "components": {
      "taste": 0.5,
      "mood": 0.74375,
-     "quality": 0.882979,
+     "quality": 0.84375,
      "popularity": 0.882979,
      "novelty": 0.117021,
      "era": 0.1
     },
-    "reasons": []
+    "reasons": [
+     {
+      "kind": "era_fit"
+     }
+    ]
    },
    {
-    "filmId": "Q20382729",
-    "score": 0.819877,
+    "filmId": "Q5815826",
+    "score": 0.79027,
     "components": {
      "taste": 0.5,
-     "mood": 0.805,
-     "quality": 0.680851,
-     "popularity": 0.680851,
-     "novelty": 0.319149,
+     "mood": 0.595,
+     "quality": 1,
+     "popularity": 0.808511,
+     "novelty": 0.191489,
      "era": 0.1
     },
     "reasons": [
@@ -3063,64 +3102,10 @@
       "kind": "mood_match",
       "moodId": "moving",
       "axes": {
-       "tone": 0.5,
-       "pace": 0.25,
+       "tone": 0.25,
+       "pace": 0.5,
        "intensity": 0.5,
-       "complexity": 1
-      }
-     },
-     {
-      "kind": "era_fit"
-     }
-    ]
-   },
-   {
-    "filmId": "Q19864603",
-    "score": 0.796757,
-    "components": {
-     "taste": 0.5,
-     "mood": 0.96875,
-     "quality": 0.319149,
-     "popularity": 0.319149,
-     "novelty": 0.680851,
-     "era": 0.1
-    },
-    "reasons": [
-     {
-      "kind": "mood_match",
-      "moodId": "moving",
-      "axes": {
-       "tone": 0.75,
-       "pace": 0.25,
-       "intensity": 1,
        "complexity": 0.5
-      }
-     },
-     {
-      "kind": "era_fit"
-     }
-    ]
-   },
-   {
-    "filmId": "Q220741",
-    "score": 0.802193,
-    "components": {
-     "taste": 0.5,
-     "mood": 0.76,
-     "quality": 0.702128,
-     "popularity": 0.702128,
-     "novelty": 0.297872,
-     "era": 0.1
-    },
-    "reasons": [
-     {
-      "kind": "mood_match",
-      "moodId": "moving",
-      "axes": {
-       "tone": 0.75,
-       "pace": 0.75,
-       "intensity": 1,
-       "complexity": 0.75
       }
      },
      {
@@ -3192,13 +3177,37 @@
   "items": [
    {
     "filmId": "Q208263",
-    "score": 0.886267,
+    "score": 0.877758,
     "components": {
      "taste": 0.066153,
      "mood": 0.94375,
-     "quality": 0.882979,
+     "quality": 0.84375,
      "popularity": 0.882979,
      "novelty": 0.117021,
+     "era": 0.076923
+    },
+    "reasons": [
+     {
+      "kind": "mood_match",
+      "moodId": "moving",
+      "axes": {
+       "tone": 0.75,
+       "pace": 0.25,
+       "intensity": 1,
+       "complexity": 0.5
+      }
+     }
+    ]
+   },
+   {
+    "filmId": "Q19864603",
+    "score": 0.783157,
+    "components": {
+     "taste": 0,
+     "mood": 0.96875,
+     "quality": 0.555556,
+     "popularity": 0.319149,
+     "novelty": 0.680851,
      "era": 0.076923
     },
     "reasons": [
@@ -3216,11 +3225,11 @@
    },
    {
     "filmId": "Q484048",
-    "score": 0.78152,
+    "score": 0.773011,
     "components": {
      "taste": 0.007548,
      "mood": 0.74375,
-     "quality": 0.882979,
+     "quality": 0.84375,
      "popularity": 0.882979,
      "novelty": 0.117021,
      "era": 0.076923
@@ -3228,63 +3237,12 @@
     "reasons": []
    },
    {
-    "filmId": "Q47221",
-    "score": 0.756354,
-    "components": {
-     "taste": 0.069912,
-     "mood": 0.81625,
-     "quality": 0.946809,
-     "popularity": 0.946809,
-     "novelty": 0.053191,
-     "era": -0.007143
-    },
-    "reasons": [
-     {
-      "kind": "mood_match",
-      "moodId": "moving",
-      "axes": {
-       "tone": 0.75,
-       "pace": 0.25,
-       "intensity": 0.75,
-       "complexity": 0.75
-      }
-     }
-    ]
-   },
-   {
-    "filmId": "Q19864603",
-    "score": 0.731875,
-    "components": {
-     "taste": 0,
-     "mood": 0.96875,
-     "quality": 0.319149,
-     "popularity": 0.319149,
-     "novelty": 0.680851,
-     "era": 0.076923
-    },
-    "reasons": [
-     {
-      "kind": "mood_match",
-      "moodId": "moving",
-      "axes": {
-       "tone": 0.75,
-       "pace": 0.25,
-       "intensity": 1,
-       "complexity": 0.5
-      }
-     },
-     {
-      "kind": "era_fit"
-     }
-    ]
-   },
-   {
     "filmId": "Q60834962",
-    "score": 0.710887,
+    "score": 0.75422,
     "components": {
      "taste": 0.473244,
      "mood": 0.78,
-     "quality": 0.744681,
+     "quality": 0.944444,
      "popularity": 0.744681,
      "novelty": 0.255319,
      "era": 0
@@ -3305,6 +3263,39 @@
        "intensity": 0.5,
        "complexity": 0.75
       }
+     }
+    ]
+   },
+   {
+    "filmId": "Q5815826",
+    "score": 0.743725,
+    "components": {
+     "taste": 0.299131,
+     "mood": 0.595,
+     "quality": 1,
+     "popularity": 0.808511,
+     "novelty": 0.191489,
+     "era": 0.076923
+    },
+    "reasons": [
+     {
+      "kind": "similar_to_liked",
+      "filmIds": [
+       "Q27590871"
+      ]
+     },
+     {
+      "kind": "mood_match",
+      "moodId": "moving",
+      "axes": {
+       "tone": 0.25,
+       "pace": 0.5,
+       "intensity": 0.5,
+       "complexity": 0.5
+      }
+     },
+     {
+      "kind": "era_fit"
      }
     ]
    }
@@ -3378,11 +3369,11 @@
   "items": [
    {
     "filmId": "Q183081",
-    "score": 0.959595,
+    "score": 0.957447,
     "components": {
      "taste": 0.5,
      "mood": 0.9125,
-     "quality": 0.946809,
+     "quality": 0.9375,
      "popularity": 0.946809,
      "novelty": 0.053191,
      "era": 0.1
@@ -3402,11 +3393,11 @@
    },
    {
     "filmId": "Q208263",
-    "score": 0.896205,
+    "score": 0.887152,
     "components": {
      "taste": 0.5,
      "mood": 0.83125,
-     "quality": 0.882979,
+     "quality": 0.84375,
      "popularity": 0.882979,
      "novelty": 0.117021,
      "era": 0.1
@@ -3426,11 +3417,11 @@
    },
    {
     "filmId": "Q190525",
-    "score": 0.892506,
+    "score": 0.874401,
     "components": {
      "taste": 0.5,
      "mood": 0.89125,
-     "quality": 0.765957,
+     "quality": 0.6875,
      "popularity": 0.765957,
      "novelty": 0.234043,
      "era": 0.1
@@ -3449,39 +3440,12 @@
     ]
    },
    {
-    "filmId": "Q220741",
-    "score": 0.84527,
-    "components": {
-     "taste": 0.5,
-     "mood": 0.84,
-     "quality": 0.702128,
-     "popularity": 0.702128,
-     "novelty": 0.297872,
-     "era": 0.1
-    },
-    "reasons": [
-     {
-      "kind": "mood_match",
-      "moodId": "dark_gritty",
-      "axes": {
-       "tone": 0.75,
-       "pace": 0.75,
-       "intensity": 1,
-       "complexity": 0.75
-      }
-     },
-     {
-      "kind": "era_fit"
-     }
-    ]
-   },
-   {
     "filmId": "Q25136235",
-    "score": 0.799996,
+    "score": 0.847323,
     "components": {
      "taste": 0.5,
      "mood": 0.8775,
-     "quality": 0.489362,
+     "quality": 0.694444,
      "popularity": 0.489362,
      "novelty": 0.510638,
      "era": 0.1
@@ -3494,6 +3458,30 @@
        "tone": 0.75,
        "pace": 0.5,
        "intensity": 0.75,
+       "complexity": 0.75
+      }
+     }
+    ]
+   },
+   {
+    "filmId": "Q220741",
+    "score": 0.827471,
+    "components": {
+     "taste": 0.5,
+     "mood": 0.84,
+     "quality": 0.625,
+     "popularity": 0.702128,
+     "novelty": 0.297872,
+     "era": 0.1
+    },
+    "reasons": [
+     {
+      "kind": "mood_match",
+      "moodId": "dark_gritty",
+      "axes": {
+       "tone": 0.75,
+       "pace": 0.75,
+       "intensity": 1,
        "complexity": 0.75
       }
      },
@@ -3566,11 +3554,11 @@
   "items": [
    {
     "filmId": "Q183081",
-    "score": 0.888249,
+    "score": 0.886229,
     "components": {
      "taste": 0.055107,
      "mood": 0.9125,
-     "quality": 0.946809,
+     "quality": 0.9375,
      "popularity": 0.946809,
      "novelty": 0.053191,
      "era": 0.076923
@@ -3589,12 +3577,36 @@
     ]
    },
    {
+    "filmId": "Q25136235",
+    "score": 0.799973,
+    "components": {
+     "taste": 0.342777,
+     "mood": 0.8775,
+     "quality": 0.694444,
+     "popularity": 0.489362,
+     "novelty": 0.510638,
+     "era": 0.076923
+    },
+    "reasons": [
+     {
+      "kind": "mood_match",
+      "moodId": "dark_gritty",
+      "axes": {
+       "tone": 0.75,
+       "pace": 0.5,
+       "intensity": 0.75,
+       "complexity": 0.75
+      }
+     }
+    ]
+   },
+   {
     "filmId": "Q208263",
-    "score": 0.829325,
+    "score": 0.820815,
     "components": {
      "taste": 0.066153,
      "mood": 0.83125,
-     "quality": 0.882979,
+     "quality": 0.84375,
      "popularity": 0.882979,
      "novelty": 0.117021,
      "era": 0.076923
@@ -3613,38 +3625,14 @@
     ]
    },
    {
-    "filmId": "Q47221",
-    "score": 0.791785,
+    "filmId": "Q17337292",
+    "score": 0.82097,
     "components": {
-     "taste": 0.069912,
-     "mood": 0.88625,
-     "quality": 0.946809,
-     "popularity": 0.946809,
-     "novelty": 0.053191,
-     "era": -0.007143
-    },
-    "reasons": [
-     {
-      "kind": "mood_match",
-      "moodId": "dark_gritty",
-      "axes": {
-       "tone": 0.75,
-       "pace": 0.25,
-       "intensity": 0.75,
-       "complexity": 0.75
-      }
-     }
-    ]
-   },
-   {
-    "filmId": "Q25136235",
-    "score": 0.755486,
-    "components": {
-     "taste": 0.342777,
-     "mood": 0.8775,
-     "quality": 0.489362,
-     "popularity": 0.489362,
-     "novelty": 0.510638,
+     "taste": 0.365257,
+     "mood": 0.96875,
+     "quality": 0.611111,
+     "popularity": 0.37234,
+     "novelty": 0.62766,
      "era": 0.076923
     },
     "reasons": [
@@ -3655,7 +3643,7 @@
        "tone": 0.75,
        "pace": 0.5,
        "intensity": 0.75,
-       "complexity": 0.75
+       "complexity": 0.5
       }
      },
      {
@@ -3665,11 +3653,11 @@
    },
    {
     "filmId": "Q3404003",
-    "score": 0.722638,
+    "score": 0.771099,
     "components": {
      "taste": 0.662776,
      "mood": 0.89625,
-     "quality": 0.276596,
+     "quality": 0.5,
      "popularity": 0.276596,
      "novelty": 0.723404,
      "era": 0.076923
@@ -3787,11 +3775,11 @@
    },
    {
     "filmId": "Q484048",
-    "score": 0.86457,
+    "score": 0.855518,
     "components": {
      "taste": 0.5,
      "mood": 0.7725,
-     "quality": 0.882979,
+     "quality": 0.84375,
      "popularity": 0.882979,
      "novelty": 0.117021,
      "era": 0.1
@@ -3806,21 +3794,34 @@
        "intensity": 0.25,
        "complexity": 0.5
       }
+     },
+     {
+      "kind": "era_fit"
      }
     ]
    },
    {
-    "filmId": "Q208263",
-    "score": 0.832263,
+    "filmId": "Q1757288",
+    "score": 0.876053,
     "components": {
      "taste": 0.5,
-     "mood": 0.7125,
-     "quality": 0.882979,
-     "popularity": 0.882979,
-     "novelty": 0.117021,
+     "mood": 0.865,
+     "quality": 0.805556,
+     "popularity": 0.617021,
+     "novelty": 0.382979,
      "era": 0.1
     },
     "reasons": [
+     {
+      "kind": "mood_match",
+      "moodId": "epic",
+      "axes": {
+       "tone": 0.5,
+       "pace": 1,
+       "intensity": 0.75,
+       "complexity": 0.25
+      }
+     },
      {
       "kind": "era_fit"
      }
@@ -3828,11 +3829,11 @@
    },
    {
     "filmId": "Q174284",
-    "score": 0.899703,
+    "score": 0.904613,
     "components": {
      "taste": 0.5,
      "mood": 0.96875,
-     "quality": 0.978723,
+     "quality": 1,
      "popularity": 0.978723,
      "novelty": 0.021277,
      "era": 0
@@ -3851,26 +3852,19 @@
     ]
    },
    {
-    "filmId": "Q105598",
-    "score": 0.809667,
+    "filmId": "Q208263",
+    "score": 0.82321,
     "components": {
      "taste": 0.5,
-     "mood": 0.85625,
-     "quality": 0.882979,
+     "mood": 0.7125,
+     "quality": 0.84375,
      "popularity": 0.882979,
      "novelty": 0.117021,
-     "era": 0
+     "era": 0.1
     },
     "reasons": [
      {
-      "kind": "mood_match",
-      "moodId": "epic",
-      "axes": {
-       "tone": 0.5,
-       "pace": 0.75,
-       "intensity": 0.75,
-       "complexity": 0.25
-      }
+      "kind": "era_fit"
      }
     ]
    }
@@ -3962,11 +3956,11 @@
    },
    {
     "filmId": "Q484048",
-    "score": 0.796072,
+    "score": 0.787562,
     "components": {
      "taste": 0.007548,
      "mood": 0.7725,
-     "quality": 0.882979,
+     "quality": 0.84375,
      "popularity": 0.882979,
      "novelty": 0.117021,
      "era": 0.076923
@@ -3981,16 +3975,46 @@
        "intensity": 0.25,
        "complexity": 0.5
       }
+     },
+     {
+      "kind": "era_fit"
+     }
+    ]
+   },
+   {
+    "filmId": "Q1757288",
+    "score": 0.806637,
+    "components": {
+     "taste": 0.003744,
+     "mood": 0.865,
+     "quality": 0.805556,
+     "popularity": 0.617021,
+     "novelty": 0.382979,
+     "era": 0.076923
+    },
+    "reasons": [
+     {
+      "kind": "mood_match",
+      "moodId": "epic",
+      "axes": {
+       "tone": 0.5,
+       "pace": 1,
+       "intensity": 0.75,
+       "complexity": 0.25
+      }
+     },
+     {
+      "kind": "era_fit"
      }
     ]
    },
    {
     "filmId": "Q174284",
-    "score": 0.849633,
+    "score": 0.854249,
     "components": {
      "taste": 0.065206,
      "mood": 0.96875,
-     "quality": 0.978723,
+     "quality": 1,
      "popularity": 0.978723,
      "novelty": 0.021277,
      "era": 0
@@ -4009,29 +4033,12 @@
     ]
    },
    {
-    "filmId": "Q208263",
-    "score": 0.769219,
-    "components": {
-     "taste": 0.066153,
-     "mood": 0.7125,
-     "quality": 0.882979,
-     "popularity": 0.882979,
-     "novelty": 0.117021,
-     "era": 0.076923
-    },
-    "reasons": [
-     {
-      "kind": "era_fit"
-     }
-    ]
-   },
-   {
     "filmId": "Q60834962",
-    "score": 0.767197,
+    "score": 0.81053,
     "components": {
      "taste": 0.473244,
      "mood": 0.89125,
-     "quality": 0.744681,
+     "quality": 0.944444,
      "popularity": 0.744681,
      "novelty": 0.255319,
      "era": 0
@@ -4125,11 +4132,11 @@
   "items": [
    {
     "filmId": "Q484048",
-    "score": 0.918417,
+    "score": 0.909364,
     "components": {
      "taste": 0.5,
      "mood": 0.8725,
-     "quality": 0.882979,
+     "quality": 0.84375,
      "popularity": 0.882979,
      "novelty": 0.117021,
      "era": 0.1
@@ -4149,11 +4156,11 @@
    },
    {
     "filmId": "Q208263",
-    "score": 0.845724,
+    "score": 0.836671,
     "components": {
      "taste": 0.5,
      "mood": 0.7375,
-     "quality": 0.882979,
+     "quality": 0.84375,
      "popularity": 0.882979,
      "novelty": 0.117021,
      "era": 0.1
@@ -4162,11 +4169,11 @@
    },
    {
     "filmId": "Q270385",
-    "score": 0.860693,
+    "score": 0.833995,
     "components": {
      "taste": 0.5,
      "mood": 0.95375,
-     "quality": 0.553191,
+     "quality": 0.4375,
      "popularity": 0.553191,
      "novelty": 0.446809,
      "era": 0.1
@@ -4185,14 +4192,31 @@
     ]
    },
    {
-    "filmId": "Q127367",
-    "score": 0.740385,
+    "filmId": "Q20382729",
+    "score": 0.789136,
     "components": {
      "taste": 0.5,
-     "mood": 0.475,
-     "quality": 1,
-     "popularity": 1,
-     "novelty": 0,
+     "mood": 0.65875,
+     "quality": 0.888889,
+     "popularity": 0.680851,
+     "novelty": 0.319149,
+     "era": 0.1
+    },
+    "reasons": [
+     {
+      "kind": "era_fit"
+     }
+    ]
+   },
+   {
+    "filmId": "Q595",
+    "score": 0.814803,
+    "components": {
+     "taste": 0.5,
+     "mood": 0.75125,
+     "quality": 0.805556,
+     "popularity": 0.617021,
+     "novelty": 0.382979,
      "era": 0.1
     },
     "reasons": [
@@ -4200,29 +4224,12 @@
       "kind": "mood_match",
       "moodId": "calm_beautiful",
       "axes": {
-       "tone": 0.5,
+       "tone": 0.25,
        "pace": 0.5,
-       "intensity": 0.5,
-       "complexity": 0.5
+       "intensity": 0.25,
+       "complexity": 0.25
       }
      },
-     {
-      "kind": "era_fit"
-     }
-    ]
-   },
-   {
-    "filmId": "Q20382729",
-    "score": 0.741127,
-    "components": {
-     "taste": 0.5,
-     "mood": 0.65875,
-     "quality": 0.680851,
-     "popularity": 0.680851,
-     "novelty": 0.319149,
-     "era": 0.1
-    },
-    "reasons": [
      {
       "kind": "era_fit"
      }
@@ -4314,11 +4321,11 @@
   "items": [
    {
     "filmId": "Q484048",
-    "score": 0.846687,
+    "score": 0.838178,
     "components": {
      "taste": 0.007548,
      "mood": 0.8725,
-     "quality": 0.882979,
+     "quality": 0.84375,
      "popularity": 0.882979,
      "novelty": 0.117021,
      "era": 0.076923
@@ -4338,11 +4345,11 @@
    },
    {
     "filmId": "Q208263",
-    "score": 0.781873,
+    "score": 0.773363,
     "components": {
      "taste": 0.066153,
      "mood": 0.7375,
-     "quality": 0.882979,
+     "quality": 0.84375,
      "popularity": 0.882979,
      "novelty": 0.117021,
      "era": 0.076923
@@ -4351,11 +4358,11 @@
    },
    {
     "filmId": "Q270385",
-    "score": 0.791975,
+    "score": 0.766879,
     "components": {
      "taste": 0,
      "mood": 0.95375,
-     "quality": 0.553191,
+     "quality": 0.4375,
      "popularity": 0.553191,
      "novelty": 0.446809,
      "era": 0.076923
@@ -4375,11 +4382,11 @@
    },
    {
     "filmId": "Q60834962",
-    "score": 0.69507,
+    "score": 0.738403,
     "components": {
      "taste": 0.473244,
      "mood": 0.74875,
-     "quality": 0.744681,
+     "quality": 0.944444,
      "popularity": 0.744681,
      "novelty": 0.255319,
      "era": 0
@@ -4394,17 +4401,31 @@
     ]
    },
    {
-    "filmId": "Q47221",
-    "score": 0.70384,
+    "filmId": "Q595",
+    "score": 0.748838,
     "components": {
-     "taste": 0.069912,
-     "mood": 0.7125,
-     "quality": 0.946809,
-     "popularity": 0.946809,
-     "novelty": 0.053191,
-     "era": -0.007143
+     "taste": 0,
+     "mood": 0.75125,
+     "quality": 0.805556,
+     "popularity": 0.617021,
+     "novelty": 0.382979,
+     "era": 0.076923
     },
-    "reasons": []
+    "reasons": [
+     {
+      "kind": "mood_match",
+      "moodId": "calm_beautiful",
+      "axes": {
+       "tone": 0.25,
+       "pace": 0.5,
+       "intensity": 0.25,
+       "complexity": 0.25
+      }
+     },
+     {
+      "kind": "era_fit"
+     }
+    ]
    }
   ],
   "catalogVersion": "fixture-1",
@@ -4498,11 +4519,11 @@
   "items": [
    {
     "filmId": "Q174284",
-    "score": 0.63374,
+    "score": 0.637286,
     "components": {
      "taste": 0.5,
      "mood": 0.541036,
-     "quality": 0.978723,
+     "quality": 1,
      "popularity": 0.978723,
      "novelty": 0.021277
     },
@@ -4510,49 +4531,49 @@
    },
    {
     "filmId": "Q729788",
-    "score": 0.418024,
+    "score": 0.408494,
     "components": {
      "taste": 0.5,
      "mood": 0.462142,
-     "quality": 0.244681,
+     "quality": 0.1875,
      "popularity": 0.244681,
      "novelty": 0.755319
     },
     "reasons": []
    },
    {
-    "filmId": "Q484048",
-    "score": 0.360106,
-    "components": {
-     "taste": 0.5,
-     "mood": 0.1625,
-     "quality": 0.882979,
-     "popularity": 0.882979,
-     "novelty": 0.117021
-    },
-    "reasons": []
-   },
-   {
     "filmId": "Q5815826",
-    "score": 0.351891,
+    "score": 0.383806,
     "components": {
      "taste": 0.5,
      "mood": 0.175,
-     "quality": 0.808511,
+     "quality": 1,
      "popularity": 0.808511,
      "novelty": 0.191489
     },
     "reasons": []
    },
    {
-    "filmId": "Q39571",
-    "score": 0.316312,
+    "filmId": "Q484048",
+    "score": 0.353568,
     "components": {
      "taste": 0.5,
-     "mood": 0.15,
-     "quality": 0.723404,
-     "popularity": 0.723404,
-     "novelty": 0.276596
+     "mood": 0.1625,
+     "quality": 0.84375,
+     "popularity": 0.882979,
+     "novelty": 0.117021
+    },
+    "reasons": []
+   },
+   {
+    "filmId": "Q595",
+    "score": 0.340761,
+    "components": {
+     "taste": 0.5,
+     "mood": 0.175,
+     "quality": 0.805556,
+     "popularity": 0.617021,
+     "novelty": 0.382979
     },
     "reasons": []
    }
@@ -4564,11 +4585,11 @@
   "items": [
    {
     "filmId": "Q183081",
-    "score": 0.777968,
+    "score": 0.776416,
     "components": {
      "taste": 0.5,
      "mood": 0.768015,
-     "quality": 0.946809,
+     "quality": 0.9375,
      "popularity": 0.946809,
      "novelty": 0.053191
     },
@@ -4582,11 +4603,11 @@
    },
    {
     "filmId": "Q190525",
-    "score": 0.728669,
+    "score": 0.715593,
     "components": {
      "taste": 0.5,
      "mood": 0.754351,
-     "quality": 0.765957,
+     "quality": 0.6875,
      "popularity": 0.765957,
      "novelty": 0.234043
     },
@@ -4600,11 +4621,11 @@
    },
    {
     "filmId": "Q1139454",
-    "score": 0.706442,
+    "score": 0.69536,
     "components": {
      "taste": 0.5,
      "mood": 0.9125,
-     "quality": 0.191489,
+     "quality": 0.125,
      "popularity": 0.191489,
      "novelty": 0.808511
     },
@@ -4622,11 +4643,11 @@
    },
    {
     "filmId": "Q186341",
-    "score": 0.685303,
+    "score": 0.658117,
     "components": {
      "taste": 0.5,
      "mood": 0.668026,
-     "quality": 0.829787,
+     "quality": 0.666667,
      "popularity": 0.829787,
      "novelty": 0.170213
     },
@@ -4640,11 +4661,11 @@
    },
    {
     "filmId": "Q3404003",
-    "score": 0.594521,
+    "score": 0.631755,
     "components": {
      "taste": 0.5,
      "mood": 0.716249,
-     "quality": 0.276596,
+     "quality": 0.5,
      "popularity": 0.276596,
      "novelty": 0.723404
     },
@@ -4664,11 +4685,11 @@
   "items": [
    {
     "filmId": "Q47221",
-    "score": 0.864842,
+    "score": 0.855188,
     "components": {
      "taste": 0.5,
      "mood": 0.898326,
-     "quality": 0.946809,
+     "quality": 0.888889,
      "popularity": 0.946809,
      "novelty": 0.053191
     },
@@ -4676,11 +4697,11 @@
    },
    {
     "filmId": "Q190525",
-    "score": 0.850768,
+    "score": 0.837692,
     "components": {
      "taste": 0.5,
      "mood": 0.9375,
-     "quality": 0.765957,
+     "quality": 0.6875,
      "popularity": 0.765957,
      "novelty": 0.234043
     },
@@ -4693,11 +4714,11 @@
    },
    {
     "filmId": "Q25136235",
-    "score": 0.756964,
+    "score": 0.791144,
     "components": {
      "taste": 0.5,
      "mood": 0.888992,
-     "quality": 0.489362,
+     "quality": 0.694444,
      "popularity": 0.489362,
      "novelty": 0.510638
     },
@@ -4705,11 +4726,11 @@
    },
    {
     "filmId": "Q186341",
-    "score": 0.768607,
+    "score": 0.741421,
     "components": {
      "taste": 0.5,
      "mood": 0.792982,
-     "quality": 0.829787,
+     "quality": 0.666667,
      "popularity": 0.829787,
      "novelty": 0.170213
     },
@@ -4717,11 +4738,11 @@
    },
    {
     "filmId": "Q3404003",
-    "score": 0.685637,
+    "score": 0.722871,
     "components": {
      "taste": 0.5,
      "mood": 0.852924,
-     "quality": 0.276596,
+     "quality": 0.5,
      "popularity": 0.276596,
      "novelty": 0.723404
     },
@@ -4735,11 +4756,11 @@
   "items": [
    {
     "filmId": "Q484048",
-    "score": 0.773379,
+    "score": 0.766841,
     "components": {
      "taste": 0.5,
      "mood": 0.782409,
-     "quality": 0.882979,
+     "quality": 0.84375,
      "popularity": 0.882979,
      "novelty": 0.117021
     },
@@ -4747,11 +4768,11 @@
    },
    {
     "filmId": "Q21819857",
-    "score": 0.65383,
+    "score": 0.652451,
     "components": {
      "taste": 0.5,
      "mood": 0.876135,
-     "quality": 0.06383,
+     "quality": 0.055556,
      "popularity": 0.06383,
      "novelty": 0.93617
     },
@@ -4759,11 +4780,11 @@
    },
    {
     "filmId": "Q17014394",
-    "score": 0.576055,
+    "score": 0.574676,
     "components": {
      "taste": 0.5,
      "mood": 0.759472,
-     "quality": 0.06383,
+     "quality": 0.055556,
      "popularity": 0.06383,
      "novelty": 0.93617
     },
@@ -4771,11 +4792,11 @@
    },
    {
     "filmId": "Q190908",
-    "score": 0.481827,
+    "score": 0.475621,
     "components": {
      "taste": 0.5,
      "mood": 0.376996,
-     "quality": 0.787234,
+     "quality": 0.75,
      "popularity": 0.787234,
      "novelty": 0.212766
     },
@@ -4783,11 +4804,11 @@
    },
    {
     "filmId": "Q820753",
-    "score": 0.420676,
+    "score": 0.412697,
     "components": {
      "taste": 0.5,
      "mood": 0.44839,
-     "quality": 0.297872,
+     "quality": 0.25,
      "popularity": 0.297872,
      "novelty": 0.702128
     },
@@ -4801,11 +4822,11 @@
   "items": [
    {
     "filmId": "Q484048",
-    "score": 0.855319,
+    "score": 0.835705,
     "components": {
      "taste": 0.5,
      "mood": 0.5,
-     "quality": 0.882979,
+     "quality": 0.84375,
      "popularity": 0.882979,
      "novelty": 0.117021,
      "era": 0.1
@@ -4814,11 +4835,11 @@
    },
    {
     "filmId": "Q595",
-    "score": 0.678014,
+    "score": 0.772282,
     "components": {
      "taste": 0.5,
      "mood": 0.5,
-     "quality": 0.617021,
+     "quality": 0.805556,
      "popularity": 0.617021,
      "novelty": 0.382979,
      "era": 0.1
@@ -4827,11 +4848,11 @@
    },
    {
     "filmId": "Q270385",
-    "score": 0.635461,
+    "score": 0.577615,
     "components": {
      "taste": 0.5,
      "mood": 0.5,
-     "quality": 0.553191,
+     "quality": 0.4375,
      "popularity": 0.553191,
      "novelty": 0.446809,
      "era": 0.1
@@ -4840,11 +4861,11 @@
    },
    {
     "filmId": "Q488655",
-    "score": 0.578014,
+    "score": 0.550754,
     "components": {
      "taste": 0.5,
      "mood": 0.5,
-     "quality": 0.617021,
+     "quality": 0.5625,
      "popularity": 0.617021,
      "novelty": 0.382979,
      "era": 0
@@ -4853,11 +4874,11 @@
    },
    {
     "filmId": "Q27590871",
-    "score": 0.429787,
+    "score": 0.529669,
     "components": {
      "taste": 0.5,
      "mood": 0.5,
-     "quality": 0.244681,
+     "quality": 0.444444,
      "popularity": 0.244681,
      "novelty": 0.755319,
      "era": 0.1
@@ -4872,11 +4893,11 @@
   "items": [
    {
     "filmId": "Q5815826",
-    "score": 0.901891,
+    "score": 0.933806,
     "components": {
      "taste": 0.5,
      "mood": 1,
-     "quality": 0.808511,
+     "quality": 1,
      "popularity": 0.808511,
      "novelty": 0.191489
     },
@@ -4901,35 +4922,35 @@
    },
    {
     "filmId": "Q183081",
-    "score": 0.286632,
+    "score": 0.28508,
     "components": {
      "taste": 0.5,
      "mood": 0.031011,
-     "quality": 0.946809,
+     "quality": 0.9375,
      "popularity": 0.946809,
      "novelty": 0.053191
     },
     "reasons": []
    },
    {
-    "filmId": "Q484048",
-    "score": 0.258436,
+    "filmId": "Q60834962",
+    "score": 0.320789,
     "components": {
      "taste": 0.5,
-     "mood": 0.009995,
-     "quality": 0.882979,
-     "popularity": 0.882979,
-     "novelty": 0.117021
+     "mood": 0.099682,
+     "quality": 0.944444,
+     "popularity": 0.744681,
+     "novelty": 0.255319
     },
     "reasons": []
    },
    {
-    "filmId": "Q208263",
-    "score": 0.288915,
+    "filmId": "Q484048",
+    "score": 0.251898,
     "components": {
      "taste": 0.5,
-     "mood": 0.055713,
-     "quality": 0.882979,
+     "mood": 0.009995,
+     "quality": 0.84375,
      "popularity": 0.882979,
      "novelty": 0.117021
     },
@@ -4943,11 +4964,11 @@
   "items": [
    {
     "filmId": "Q208263",
-    "score": 0.933224,
+    "score": 0.924171,
     "components": {
      "taste": 0.5,
      "mood": 0.9,
-     "quality": 0.882979,
+     "quality": 0.84375,
      "popularity": 0.882979,
      "novelty": 0.117021,
      "era": 0.1
@@ -4955,12 +4976,25 @@
     "reasons": []
    },
    {
-    "filmId": "Q183081",
-    "score": 0.885557,
+    "filmId": "Q20382729",
+    "score": 0.851732,
     "components": {
      "taste": 0.5,
      "mood": 0.775,
-     "quality": 0.946809,
+     "quality": 0.888889,
+     "popularity": 0.680851,
+     "novelty": 0.319149,
+     "era": 0.1
+    },
+    "reasons": []
+   },
+   {
+    "filmId": "Q183081",
+    "score": 0.883408,
+    "components": {
+     "taste": 0.5,
+     "mood": 0.775,
+     "quality": 0.9375,
      "popularity": 0.946809,
      "novelty": 0.053191,
      "era": 0.1
@@ -4985,27 +5019,14 @@
     ]
    },
    {
-    "filmId": "Q47221",
-    "score": 0.843578,
+    "filmId": "Q19864603",
+    "score": 0.814294,
     "components": {
      "taste": 0.5,
      "mood": 0.9,
-     "quality": 0.946809,
-     "popularity": 0.946809,
-     "novelty": 0.053191,
-     "era": -0.009286
-    },
-    "reasons": []
-   },
-   {
-    "filmId": "Q20382729",
-    "score": 0.803723,
-    "components": {
-     "taste": 0.5,
-     "mood": 0.775,
-     "quality": 0.680851,
-     "popularity": 0.680851,
-     "novelty": 0.319149,
+     "quality": 0.555556,
+     "popularity": 0.319149,
+     "novelty": 0.680851,
      "era": 0.1
     },
     "reasons": [
@@ -5022,11 +5043,11 @@
   "items": [
    {
     "filmId": "Q183081",
-    "score": 0.90499,
+    "score": 0.902842,
     "components": {
      "taste": 0.5,
      "mood": 0.93875,
-     "quality": 0.946809,
+     "quality": 0.9375,
      "popularity": 0.946809,
      "novelty": 0.053191,
      "era": 0.1
@@ -5045,36 +5066,12 @@
     ]
    },
    {
-    "filmId": "Q190525",
-    "score": 0.871109,
-    "components": {
-     "taste": 0.5,
-     "mood": 0.9275,
-     "quality": 0.765957,
-     "popularity": 0.765957,
-     "novelty": 0.234043,
-     "era": 0.1
-    },
-    "reasons": [
-     {
-      "kind": "mood_match",
-      "moodId": "tense",
-      "axes": {
-       "tone": 0.75,
-       "pace": 0.5,
-       "intensity": 0.75,
-       "complexity": 1
-      }
-     }
-    ]
-   },
-   {
     "filmId": "Q25136235",
-    "score": 0.839998,
+    "score": 0.887325,
     "components": {
      "taste": 0.5,
      "mood": 0.94875,
-     "quality": 0.489362,
+     "quality": 0.694444,
      "popularity": 0.489362,
      "novelty": 0.510638,
      "era": 0.1
@@ -5093,12 +5090,60 @@
     ]
    },
    {
+    "filmId": "Q17337292",
+    "score": 0.901999,
+    "components": {
+     "taste": 0.5,
+     "mood": 0.995,
+     "quality": 0.611111,
+     "popularity": 0.37234,
+     "novelty": 0.62766,
+     "era": 0.1
+    },
+    "reasons": [
+     {
+      "kind": "mood_match",
+      "moodId": "tense",
+      "axes": {
+       "tone": 0.75,
+       "pace": 0.5,
+       "intensity": 0.75,
+       "complexity": 0.5
+      }
+     }
+    ]
+   },
+   {
+    "filmId": "Q5540479",
+    "score": 0.835498,
+    "components": {
+     "taste": 0.5,
+     "mood": 0.8525,
+     "quality": 0.694444,
+     "popularity": 0.489362,
+     "novelty": 0.510638,
+     "era": 0.1
+    },
+    "reasons": [
+     {
+      "kind": "mood_match",
+      "moodId": "tense",
+      "axes": {
+       "tone": 0.75,
+       "pace": 0.5,
+       "intensity": 1,
+       "complexity": 0.25
+      }
+     }
+    ]
+   },
+   {
     "filmId": "Q208263",
-    "score": 0.837958,
+    "score": 0.828905,
     "components": {
      "taste": 0.5,
      "mood": 0.8325,
-     "quality": 0.882979,
+     "quality": 0.84375,
      "popularity": 0.882979,
      "novelty": 0.117021,
      "era": 0.1
@@ -5118,33 +5163,6 @@
       "kind": "era_fit"
      }
     ]
-   },
-   {
-    "filmId": "Q220741",
-    "score": 0.80677,
-    "components": {
-     "taste": 0.5,
-     "mood": 0.82625,
-     "quality": 0.702128,
-     "popularity": 0.702128,
-     "novelty": 0.297872,
-     "era": 0.1
-    },
-    "reasons": [
-     {
-      "kind": "mood_match",
-      "moodId": "tense",
-      "axes": {
-       "tone": 0.75,
-       "pace": 0.75,
-       "intensity": 1,
-       "complexity": 0.75
-      }
-     },
-     {
-      "kind": "era_fit"
-     }
-    ]
    }
   ],
   "catalogVersion": "fixture-1",
@@ -5154,11 +5172,11 @@
   "items": [
    {
     "filmId": "Q192073",
-    "score": 0.717852,
+    "score": 0.708646,
     "components": {
      "taste": 0.5,
      "mood": 0.7675,
-     "quality": 0.414894,
+     "quality": 0.375,
      "popularity": 0.414894,
      "novelty": 0.585106,
      "era": 0.1
@@ -5168,19 +5186,16 @@
       "kind": "runtime_fit",
       "minutes": 98,
       "limit": 100
-     },
-     {
-      "kind": "era_fit"
      }
     ]
    },
    {
     "filmId": "Q25043",
-    "score": 0.70387,
+    "score": 0.667863,
     "components": {
      "taste": 0.5,
      "mood": 0.90625,
-     "quality": 0.489362,
+     "quality": 0.333333,
      "popularity": 0.489362,
      "novelty": 0.510638,
      "era": -0.011607
@@ -5205,11 +5220,11 @@
    },
    {
     "filmId": "Q471169",
-    "score": 0.673044,
+    "score": 0.602941,
     "components": {
      "taste": 0.5,
      "mood": 0.87,
-     "quality": 0.414894,
+     "quality": 0.111111,
      "popularity": 0.414894,
      "novelty": 0.585106,
      "era": 0
@@ -5234,11 +5249,11 @@
    },
    {
     "filmId": "Q39571",
-    "score": 0.598355,
+    "score": 0.559621,
     "components": {
      "taste": 0.5,
      "mood": 0.555,
-     "quality": 0.723404,
+     "quality": 0.555556,
      "popularity": 0.723404,
      "novelty": 0.276596,
      "era": 0
@@ -5263,11 +5278,11 @@
    },
    {
     "filmId": "Q659609",
-    "score": 0.476201,
+    "score": 0.462392,
     "components": {
      "taste": 0.5,
      "mood": 0.52875,
-     "quality": 0.37234,
+     "quality": 0.3125,
      "popularity": 0.37234,
      "novelty": 0.62766,
      "era": 0
@@ -5288,13 +5303,61 @@
   "items": [
    {
     "filmId": "Q208263",
-    "score": 0.956782,
+    "score": 0.947729,
     "components": {
      "taste": 0.5,
      "mood": 0.94375,
-     "quality": 0.882979,
+     "quality": 0.84375,
      "popularity": 0.882979,
      "novelty": 0.117021,
+     "era": 0.1
+    },
+    "reasons": [
+     {
+      "kind": "mood_match",
+      "moodId": "moving",
+      "axes": {
+       "tone": 0.75,
+       "pace": 0.25,
+       "intensity": 1,
+       "complexity": 0.5
+      }
+     }
+    ]
+   },
+   {
+    "filmId": "Q20382729",
+    "score": 0.867886,
+    "components": {
+     "taste": 0.5,
+     "mood": 0.805,
+     "quality": 0.888889,
+     "popularity": 0.680851,
+     "novelty": 0.319149,
+     "era": 0.1
+    },
+    "reasons": [
+     {
+      "kind": "mood_match",
+      "moodId": "moving",
+      "axes": {
+       "tone": 0.5,
+       "pace": 0.25,
+       "intensity": 0.5,
+       "complexity": 1
+      }
+     }
+    ]
+   },
+   {
+    "filmId": "Q19864603",
+    "score": 0.851313,
+    "components": {
+     "taste": 0.5,
+     "mood": 0.96875,
+     "quality": 0.555556,
+     "popularity": 0.319149,
+     "novelty": 0.680851,
      "era": 0.1
     },
     "reasons": [
@@ -5312,26 +5375,30 @@
    },
    {
     "filmId": "Q484048",
-    "score": 0.84909,
+    "score": 0.840037,
     "components": {
      "taste": 0.5,
      "mood": 0.74375,
-     "quality": 0.882979,
+     "quality": 0.84375,
      "popularity": 0.882979,
      "novelty": 0.117021,
      "era": 0.1
     },
-    "reasons": []
+    "reasons": [
+     {
+      "kind": "era_fit"
+     }
+    ]
    },
    {
-    "filmId": "Q20382729",
-    "score": 0.819877,
+    "filmId": "Q5815826",
+    "score": 0.79027,
     "components": {
      "taste": 0.5,
-     "mood": 0.805,
-     "quality": 0.680851,
-     "popularity": 0.680851,
-     "novelty": 0.319149,
+     "mood": 0.595,
+     "quality": 1,
+     "popularity": 0.808511,
+     "novelty": 0.191489,
      "era": 0.1
     },
     "reasons": [
@@ -5339,64 +5406,10 @@
       "kind": "mood_match",
       "moodId": "moving",
       "axes": {
-       "tone": 0.5,
-       "pace": 0.25,
+       "tone": 0.25,
+       "pace": 0.5,
        "intensity": 0.5,
-       "complexity": 1
-      }
-     },
-     {
-      "kind": "era_fit"
-     }
-    ]
-   },
-   {
-    "filmId": "Q19864603",
-    "score": 0.796757,
-    "components": {
-     "taste": 0.5,
-     "mood": 0.96875,
-     "quality": 0.319149,
-     "popularity": 0.319149,
-     "novelty": 0.680851,
-     "era": 0.1
-    },
-    "reasons": [
-     {
-      "kind": "mood_match",
-      "moodId": "moving",
-      "axes": {
-       "tone": 0.75,
-       "pace": 0.25,
-       "intensity": 1,
        "complexity": 0.5
-      }
-     },
-     {
-      "kind": "era_fit"
-     }
-    ]
-   },
-   {
-    "filmId": "Q220741",
-    "score": 0.802193,
-    "components": {
-     "taste": 0.5,
-     "mood": 0.76,
-     "quality": 0.702128,
-     "popularity": 0.702128,
-     "novelty": 0.297872,
-     "era": 0.1
-    },
-    "reasons": [
-     {
-      "kind": "mood_match",
-      "moodId": "moving",
-      "axes": {
-       "tone": 0.75,
-       "pace": 0.75,
-       "intensity": 1,
-       "complexity": 0.75
       }
      },
      {

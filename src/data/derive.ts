@@ -1,6 +1,7 @@
 import { sql } from 'drizzle-orm';
 import type { Db } from '../db/client.ts';
 import { film, filmEmbedding, filmMood, moodCentroid, type CriticScore } from '../db/schema.ts';
+import { eraOf } from '../engine/about.ts';
 import type { MoodId } from '../engine/types.ts';
 import { continuousFits } from './axes/mood-fits.ts';
 import { percentiles } from './axes/zero-shot.ts';
@@ -16,6 +17,7 @@ export const CENTROID_MIN_FILMS = 20;
 
 export interface SignalInput {
   id: string;
+  year: number | null;
   sitelinks: number;
   awardWins: number;
   awardNoms: number;
@@ -34,7 +36,29 @@ export function bayesianQuality(prior: number, scores: readonly number[]): numbe
   return (scores.reduce((s, v) => s + v, 0) + M * prior) / (scores.length + M);
 }
 
-/** Notability, acclaim, prior, quality and popularity, all from Wikidata facts. */
+/**
+ * Percentiles of `values` inside each group of `groupOf` (one call per group), so a film is ranked
+ * only against the films of its group.
+ */
+function percentilesWithin<K>(values: readonly number[], groupOf: (i: number) => K): number[] {
+  const groups = new Map<K, number[]>();
+  values.forEach((_, i) => {
+    const key = groupOf(i);
+    groups.set(key, [...(groups.get(key) ?? []), i]);
+  });
+  const out = new Array<number>(values.length);
+  for (const members of groups.values()) {
+    const pct = percentiles(members.map((i) => values[i]!));
+    members.forEach((i, k) => (out[i] = pct[k]!));
+  }
+  return out;
+}
+
+/**
+ * Notability, acclaim, prior, quality and popularity, all from Wikidata facts. The quality
+ * percentile ranks a film against the films of its release band (the "About you" eras; films with
+ * no year form their own group), so each band's best films rank as high as any other band's.
+ */
 export function deriveSignals(films: readonly SignalInput[]): Signals[] {
   const pctSl = percentiles(films.map((f) => Math.log1p(f.sitelinks)));
   const pctAw = percentiles(films.map((f) => Math.log1p(f.awardWins + 0.3 * f.awardNoms)));
@@ -44,7 +68,7 @@ export function deriveSignals(films: readonly SignalInput[]): Signals[] {
       f.criticScores.map((s) => s.value),
     ),
   );
-  const qualityPct = percentiles(quality);
+  const qualityPct = percentilesWithin(quality, (i) => eraOf(films[i]!.year));
   return films.map((f, i) => ({ id: f.id, quality: quality[i]!, qualityPct: qualityPct[i]!, popPct: pctSl[i]! }));
 }
 
@@ -79,7 +103,7 @@ export async function deriveMoodFits(db: Db, ids?: readonly string[]): Promise<v
   }
 }
 
-const signalColumns = { id: film.id, sitelinks: film.sitelinks, awardWins: film.awardWins, awardNoms: film.awardNoms, criticScores: film.criticScores };
+const signalColumns = { id: film.id, year: film.year, sitelinks: film.sitelinks, awardWins: film.awardWins, awardNoms: film.awardNoms, criticScores: film.criticScores };
 
 async function writeSignals(db: Db, signals: readonly Signals[]): Promise<void> {
   for (let i = 0; i < signals.length; i += 2000) {

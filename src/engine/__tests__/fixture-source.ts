@@ -21,7 +21,7 @@ export const fixtureTags: FilmTag[] = tagFilms(
 );
 
 /** The fixture has no awards or critic scores, so quality comes from sitelinks alone. */
-const signals = deriveSignals(fixtureFilms.map((f) => ({ id: f.id, sitelinks: f.sitelinks, awardWins: 0, awardNoms: 0, criticScores: [] })));
+const signals = deriveSignals(fixtureFilms.map((f) => ({ id: f.id, year: f.year, sitelinks: f.sitelinks, awardWins: 0, awardNoms: 0, criticScores: [] })));
 
 type Mood = NonNullable<Candidate['mood']>;
 
