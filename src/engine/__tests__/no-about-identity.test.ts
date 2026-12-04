@@ -1,15 +1,16 @@
 import { describe, it } from 'vitest';
 import { MOODS } from '../moods.ts';
 import { recommend } from '../recommend.ts';
-import type { RecommendInput, RecommendProfile, SeedModifier, Viewer } from '../types.ts';
+import type { CandidateSource, RecommendInput, RecommendProfile, SeedModifier, Viewer } from '../types.ts';
 import { normalize } from '../vector.ts';
-import { byTitle, fixtureSource, fixtureVector, input } from './fixture-source.ts';
+import { byTitle, fixtureSource, fixtureTaggedCandidates, fixtureTaggedSource, fixtureVector, input } from './fixture-source.ts';
 import { expectSnapshotRows } from './snapshot-rows.ts';
 
 /**
  * Without "About you" answers the engine answers exactly as before they existed, for viewers with
  * a year of birth too. The snapshot was written once on the engine before that change and is never
- * edited; rows the kids rule acts on are checked by property (`expectSnapshotRows`).
+ * edited; rows the kids rule acts on are checked by property (`expectSnapshotRows`). The tagged
+ * fixture has its own snapshot, written once when the tag file was first applied.
  */
 const loved = ['Arrival', 'Paddington 2', 'Memento'].map(byTitle);
 const taste = normalize(loved.reduce((sum, id) => sum.map((x, i) => x + fixtureVector(id)[i]!), new Float32Array(fixtureVector(loved[0]!).length)));
@@ -33,15 +34,22 @@ function requests(viewer: Viewer): Array<[string, RecommendInput]> {
   ];
 }
 
+async function rowsOn(source: CandidateSource) {
+  const rows = [];
+  for (const birthYear of [1990, 2016]) {
+    for (const [name, req] of requests({ birthYear, refYear: 2026 })) {
+      rows.push({ name: `born ${birthYear}: ${name}`, input: req, result: await recommend(req, { source }) });
+    }
+  }
+  return rows;
+}
+
 describe('no "About you" answers', () => {
   it('gives the same picks, scores, components and reasons as the engine before the answers existed', async () => {
-    const source = fixtureSource();
-    const rows = [];
-    for (const birthYear of [1990, 2016]) {
-      for (const [name, req] of requests({ birthYear, refYear: 2026 })) {
-        rows.push({ name: `born ${birthYear}: ${name}`, input: req, result: await recommend(req, { source }) });
-      }
-    }
-    expectSnapshotRows(new URL('./fixtures/no-about-snapshot.json', import.meta.url), rows);
+    expectSnapshotRows(new URL('./fixtures/no-about-snapshot.json', import.meta.url), await rowsOn(fixtureSource()));
+  });
+
+  it('gives the same answers on the tagged fixture as when its tags were first applied', async () => {
+    expectSnapshotRows(new URL('./fixtures/no-about-snapshot-tagged.json', import.meta.url), await rowsOn(fixtureTaggedSource()), fixtureTaggedCandidates);
   });
 });

@@ -29,7 +29,8 @@ const vectorOf = (text: string) => {
 
 beforeAll(async () => {
   h = await openDb('memory:');
-  await loadFixtureCatalog(h.db);
+  // These jobs write zero-shot tags, which never replace a tag-file row: the fixture keeps zero-shot tags.
+  await loadFixtureCatalog(h.db, { tags: false });
   const model = (await h.db.execute<{ model: string }>(sql`select model from film_embedding limit 1`)).rows[0]!.model;
   embedder = { model, dim: EMBEDDING_DIM, embed: async (texts) => texts.map(vectorOf) };
   rt = await createRuntime({ db: h.db, source: createPgSource(h.db), cookieSecret: 'test-secret-test-secret-test-secret', loadEmbedder: async () => embedder });

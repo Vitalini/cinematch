@@ -2,10 +2,8 @@ import { readFileSync } from 'node:fs';
 import { expect } from 'vitest';
 import { minorRule } from '../age.ts';
 import { familyFilm } from '../filters.ts';
-import type { RecommendInput, RecommendResult } from '../types.ts';
+import type { Candidate, RecommendInput, RecommendResult } from '../types.ts';
 import { fixtureCandidates } from './fixture-source.ts';
-
-const byId = new Map(fixtureCandidates.map((c) => [c.id, c]));
 
 /** The whole result except the engine version and the weights, which may change. */
 const comparable = ({ engineVersion: _version, weights: _weights, ...rest }: RecommendResult) => rest;
@@ -16,9 +14,14 @@ const kidsRule = (i: RecommendInput) => i.request.company === 'kids' || minorRul
 /**
  * Compares each row with the frozen snapshot file, which is read and never written. A row the kids
  * rule acts on changed by design when "kids" became the family signal, so it is checked by
- * property instead: at most five picks, no film twice, every pick a family film.
+ * property instead: at most five picks, no film twice, every pick a family film of `candidates`.
  */
-export function expectSnapshotRows(file: URL, rows: ReadonlyArray<{ name: string; input: RecommendInput; result: RecommendResult }>): void {
+export function expectSnapshotRows(
+  file: URL,
+  rows: ReadonlyArray<{ name: string; input: RecommendInput; result: RecommendResult }>,
+  candidates: readonly Candidate[] = fixtureCandidates,
+): void {
+  const byId = new Map(candidates.map((c) => [c.id, c]));
   const snapshot = JSON.parse(readFileSync(file, 'utf8')) as Record<string, unknown>;
   expect(rows.map((r) => r.name).sort()).toEqual(Object.keys(snapshot).sort());
   for (const { name, input, result } of rows) {

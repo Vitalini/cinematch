@@ -4,8 +4,9 @@ import { EMBEDDING_DIM, type Embedder } from '../../data/embed/model.ts';
 import { openDb, type DbHandle } from '../../db/client.ts';
 import { loadFixtureCatalog } from '../../db/fixture-catalog.ts';
 import { profile, recommendationLog } from '../../db/schema.ts';
-import { byTitle, fixtureCandidates } from '../../engine/__tests__/fixture-source.ts';
+import { byTitle, fixtureTaggedCandidates } from '../../engine/__tests__/fixture-source.ts';
 import { familyFilm } from '../../engine/filters.ts';
+import { MOOD_IDS } from '../../engine/moods.ts';
 import { readFixtureSeries } from '../../db/load-fixture.ts';
 import { handleBadges, handleHealth, handleLists, handleOnboardingGet, handleOnboardingPost, handleProfile, handleProfileDelete, handleProfilePatch, handleReactionPost, handleRecommend, handleSearch, handleSeriesWatchDelete, handleSeriesWatchPut, handleStats, handleTitleSearch } from '../api.ts';
 import { createPgSource } from '../candidates.ts';
@@ -410,7 +411,7 @@ describe('year of birth', () => {
     await handleProfilePatch(rt, patch({ birthYear: new Date().getUTCFullYear() - 9 }, cookie));
     const { films } = await read(await handleOnboardingGet(rt, get('/onboarding', cookie)));
     expect(films.length).toBeGreaterThan(0);
-    for (const f of films) expect(familyFilm(fixtureCandidates.find((c) => c.id === f.id)!)).toBe(true);
+    for (const f of films) expect(familyFilm(fixtureTaggedCandidates.find((c) => c.id === f.id)!)).toBe(true);
   });
 
   it('says when an age rule filters the picks: family-safe under 13, teen-safe from 13 to 17, nothing for an adult', async () => {
@@ -497,7 +498,7 @@ describe('"About you" answers', () => {
     const cookie = cookieOf(await handleProfile(withLlm, get('/profile')))!;
     await handleProfilePatch(withLlm, patch({ about: { watchWith: ['alone', 'kids'], lovedGenres: [], neverGenres: [], eras: [], intensity: null } }, cookie));
     let seen = 0;
-    for (const moodId of ['cozy', 'moving', 'epic', 'funny', 'tense', 'adrenaline']) {
+    for (const moodId of MOOD_IDS) {
       const { items } = await read(await handleRecommend(withLlm, post('/recommend', { moodId }, cookie)));
       seen += items.filter((i: { reasons: string[] }) => i.reasons.includes(t.reasons.withKids)).length;
     }
@@ -514,7 +515,7 @@ describe('"About you" answers', () => {
     expect(preset.understood.company).toBe('kids');
     expect(preset.items.length).toBeGreaterThan(0);
     for (const i of preset.items as Array<{ film: { id: string }; reasons: string[] }>) {
-      expect(familyFilm(fixtureCandidates.find((c) => c.id === i.film.id)!)).toBe(true);
+      expect(familyFilm(fixtureTaggedCandidates.find((c) => c.id === i.film.id)!)).toBe(true);
       expect(i.reasons).not.toContain(t.reasons.withKids);
     }
     const [log] = await h.db.select().from(recommendationLog).where(eq(recommendationLog.id, preset.requestId));
@@ -571,7 +572,7 @@ describe('"About you" answers', () => {
   });
 
   describe('the Taste grid', () => {
-    const film = (id: string) => fixtureCandidates.find((c) => c.id === id)!;
+    const film = (id: string) => fixtureTaggedCandidates.find((c) => c.id === id)!;
     const grid = async (about: unknown, birthYear?: number) => {
       const cookie = await fresh();
       await handleProfilePatch(rt, patch({ about, ...(birthYear ? { birthYear } : {}) }, cookie));
@@ -581,7 +582,7 @@ describe('"About you" answers', () => {
     const today = async () => (await grid(null)).ids;
 
     it('starts with the loved genre, as many as the catalog holds, then today\'s order', async () => {
-      const comedies = fixtureCandidates.filter((c) => c.genres.includes('comedy')).length;
+      const comedies = fixtureTaggedCandidates.filter((c) => c.genres.includes('comedy')).length;
       const { ids } = await grid({ ...none, lovedGenres: ['comedy'] });
       expect(ids).toHaveLength(30);
       expect(ids.slice(0, comedies).every((id) => film(id).genres.includes('comedy'))).toBe(true);
@@ -592,7 +593,7 @@ describe('"About you" answers', () => {
 
     it('starts with films that have both a loved genre and a liked era', async () => {
       const { ids } = await grid({ ...none, lovedGenres: ['drama'], eras: ['1990s_2000s'] });
-      const both = fixtureCandidates.filter((c) => c.genres.includes('drama') && c.year! >= 1990 && c.year! <= 2009).length;
+      const both = fixtureTaggedCandidates.filter((c) => c.genres.includes('drama') && c.year! >= 1990 && c.year! <= 2009).length;
       expect(both).toBeGreaterThan(0);
       for (const id of ids.slice(0, both)) {
         expect(film(id).genres).toContain('drama');
@@ -605,7 +606,7 @@ describe('"About you" answers', () => {
       const { cookie, ids } = await grid({ ...none, neverGenres: ['drama'] });
       expect(ids.length).toBeGreaterThan(0);
       expect(ids.some((id) => film(id).genres.includes('drama'))).toBe(false);
-      const rated = fixtureCandidates.find((c) => c.genres.includes('drama'))!.id;
+      const rated = fixtureTaggedCandidates.find((c) => c.genres.includes('drama'))!.id;
       await handleReactionPost(rt, post('/reactions', { filmId: rated, kind: 'love' }, cookie));
       const after = (await read(await handleOnboardingGet(rt, get('/onboarding', cookie)))).films.map((f: { id: string }) => f.id);
       expect(after.filter((id: string) => film(id).genres.includes('drama'))).toEqual([rated]);
