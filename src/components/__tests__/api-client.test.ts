@@ -101,7 +101,7 @@ describe('the error views', () => {
   });
 
   it('render the timeout copy with Try again on the picks', () => {
-    const html = renderToStaticMarkup(createElement(PickList, { view: { status: 'error', message: t.errors.timeout }, idle: '', onRefresh: async () => true, onMore: async () => true, onRestart: async () => true, onReplace: async () => null, onRestore: () => {} }));
+    const html = renderToStaticMarkup(createElement(PickList, { view: { status: 'error', message: t.errors.timeout }, idle: '', onRefresh: async () => true, onMore: async () => true, onRestart: async () => true, onReplace: async () => null, onRestore: () => false }));
     expect(html).toMatch(/<div[^>]*role="alert"[^>]*data-testid="picks-error"/);
     expect(html).toContain(t.tonight.errorTitle);
     expect(html).toContain(t.errors.timeout);
@@ -109,7 +109,7 @@ describe('the error views', () => {
   });
 
   it('show no still-loading line on the first paint', () => {
-    const html = renderToStaticMarkup(createElement(PickList, { view: { status: 'loading', slowModel: false }, idle: '', onRefresh: async () => true, onMore: async () => true, onRestart: async () => true, onReplace: async () => null, onRestore: () => {} }));
+    const html = renderToStaticMarkup(createElement(PickList, { view: { status: 'loading', slowModel: false }, idle: '', onRefresh: async () => true, onMore: async () => true, onRestart: async () => true, onReplace: async () => null, onRestore: () => false }));
     expect(html).toContain(t.tonight.loading);
     expect(html).not.toContain('state-slow');
   });

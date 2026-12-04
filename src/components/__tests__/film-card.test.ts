@@ -88,7 +88,7 @@ describe('a pick card', () => {
       onMore: async () => true,
       onRestart: async () => true,
       onReplace: async () => null,
-      onRestore: () => {},
+      onRestore: () => false,
     }),
   );
   const row = html.slice(html.indexOf('class="card-actions"'), html.indexOf('data-testid="card-details"'));

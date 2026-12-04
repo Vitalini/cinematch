@@ -22,7 +22,8 @@ const render = ({
   page = 1,
   more = false,
   replacing = null,
-  noReplacement = false,
+  noReplacement = null,
+  placed,
 }: {
   understood?: Partial<Understood>;
   request?: RecommendRequestBody;
@@ -32,7 +33,9 @@ const render = ({
   page?: number;
   more?: boolean;
   replacing?: string | null;
-  noReplacement?: boolean;
+  /** The slot of a card that left with no film to take its place. */
+  noReplacement?: number | null;
+  placed?: string[];
 }) =>
   renderToStaticMarkup(
     createElement(PickList, {
@@ -46,13 +49,14 @@ const render = ({
         refreshing: false,
         replacing,
         noReplacement,
+        placed,
       },
       idle: '',
       onRefresh: async () => true,
       onMore: async () => true,
       onRestart: async () => true,
       onReplace: async () => null,
-      onRestore: () => {},
+      onRestore: () => false,
       onDidYouMean: () => {},
     }),
   );
@@ -152,15 +156,37 @@ describe('a card replaced in place', () => {
     expect(html.match(/data-testid="film-card"/g)).toHaveLength(5);
   });
 
-  it('says no other film fits under the four cards left', () => {
+  it('says no other film fits in the slot of the card that left, among the four cards left', () => {
     const items = range(1, 5);
-    const html = render({ request: { moodId: 'cozy' }, items, shown: items.filter((i) => i.film.id !== 'Q2'), noReplacement: true });
+    const html = render({ request: { moodId: 'cozy' }, items, shown: items.filter((i) => i.film.id !== 'Q2'), noReplacement: 1 });
     expect(html.match(/data-testid="film-card"/g)).toHaveLength(4);
     expect(html).not.toContain('Film 2<');
     expect(html).toContain(`data-testid="no-replacement">${t.tonight.noReplacement}<`);
-    expect(html.indexOf('no-replacement')).toBeGreaterThan(html.lastIndexOf('</ol>'));
+    // In the second slot: after the first card, before the third, inside the list.
+    expect(html.indexOf('no-replacement')).toBeGreaterThan(html.indexOf('Film 1<'));
+    expect(html.indexOf('no-replacement')).toBeLessThan(html.indexOf('Film 3<'));
+    expect(html.indexOf('no-replacement')).toBeLessThan(html.lastIndexOf('</ol>'));
+    // The last slot: after every card.
+    const last = render({ request: { moodId: 'cozy' }, items, shown: items.slice(0, 4), noReplacement: 4 });
+    expect(last.indexOf('no-replacement')).toBeGreaterThan(last.indexOf('Film 4<'));
+    expect(last.indexOf('no-replacement')).toBeLessThan(last.lastIndexOf('</ol>'));
     // The answer was five films: the page does not claim fewer fit.
     expect(html).not.toContain(t.tonight.fewer(4));
+  });
+
+  it('keeps a card being replaced or put in its slot out of the list announcements, which name the others', () => {
+    const items = range(1, 5);
+    const slotOf = (html: string, title: string) => {
+      const at = html.indexOf(`>${title}</h3>`);
+      return html.slice(Math.max(html.lastIndexOf('<li>', at), html.lastIndexOf('<li ', at)), at);
+    };
+    const busy = render({ request: { moodId: 'cozy' }, items, replacing: 'Q2' });
+    expect(slotOf(busy, 'Film 2')).toContain('aria-live="off"');
+    expect(slotOf(busy, 'Film 3')).not.toContain('aria-live');
+    const placed = render({ request: { moodId: 'cozy' }, items, shown: [items[0]!, pick(9), ...items.slice(2)], placed: ['Q9'] });
+    expect(slotOf(placed, 'Film 9')).toContain('aria-live="off"');
+    expect(slotOf(placed, 'Film 1')).not.toContain('aria-live');
+    expect(placed).toMatch(/^<div aria-live="polite">/);
   });
 
   it('shows the cards on the page, not the answer that first filled it', () => {

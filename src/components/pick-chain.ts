@@ -53,5 +53,17 @@ export function capExclude(required: readonly string[], optional: readonly strin
 export const replacementOf = <T extends { film: { id: string } }>(items: readonly T[], onPage: readonly string[]): T | null =>
   items.find((i) => !onPage.includes(i.film.id)) ?? null;
 
+/**
+ * The cards once Undo puts `old` back: in the place of `next`, the film that took its slot, when
+ * that is still on the page, else in `slot` while the page has room. Null when it cannot go back:
+ * it is on the page already, or the page is full.
+ */
+export function restoredItems<T extends { film: { id: string } }>(items: readonly T[], r: { old: T; slot: number; next: T | null }): T[] | null {
+  if (items.some((i) => i.film.id === r.old.film.id)) return null;
+  const at = r.next ? items.findIndex((i) => i.film.id === r.next!.film.id) : -1;
+  if (at >= 0) return items.map((i, n) => (n === at ? r.old : i));
+  return items.length < PICKS_K ? [...items.slice(0, r.slot), r.old, ...items.slice(r.slot)] : null;
+}
+
 /** A next page can be asked for: the last one was full, and the films to leave out fit the API's limit. */
 export const canAskMore = (chain: Chain, shown: number): boolean => shown >= PICKS_K && unique([...chain.pages.flat(), ...chain.rejected]).length <= MAX_EXCLUDE;

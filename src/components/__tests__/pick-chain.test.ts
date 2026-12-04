@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { MAX_EXCLUDE as API_MAX_EXCLUDE } from '../../server/recommend-service.ts';
-import { canAskMore, capExclude, excludeFor, MAX_EXCLUDE, newChain, replacementOf, requestKey, withPage, withRejected, type Chain } from '../pick-chain.ts';
+import { canAskMore, capExclude, excludeFor, MAX_EXCLUDE, newChain, replacementOf, requestKey, restoredItems, withPage, withRejected, type Chain } from '../pick-chain.ts';
 
 const ids = (from: number, to: number) => Array.from({ length: to - from + 1 }, (_, i) => `Q${from + i}`);
 /** A chain with `n` full pages shown: Q1-Q5, Q6-Q10 and so on. */
@@ -84,6 +84,20 @@ describe('a card replaced in place', () => {
     expect(capped).toHaveLength(MAX_EXCLUDE);
     expect(capped.slice(-5)).toEqual(ids(101, 105));
     expect(capped).not.toContain('Q1');
+  });
+
+  it('puts an undone film back in its slot, never as a sixth card or twice', () => {
+    const card = (id: string) => ({ film: { id } });
+    const five = ['Q1', 'Q9', 'Q3', 'Q4', 'Q5'].map(card);
+    const back = { old: card('Q2'), slot: 1, next: card('Q9') };
+    expect(restoredItems(five, back)?.map((i) => i.film.id)).toEqual(['Q1', 'Q2', 'Q3', 'Q4', 'Q5']);
+    // The film that took the slot left the page (it was asked again): no room, no sixth card.
+    const other = ['Q1', 'Q3', 'Q4', 'Q5', 'Q6'].map(card);
+    expect(restoredItems(other, back)).toBeNull();
+    // A card that left with no film to take its place comes back in its slot.
+    const four = ['Q1', 'Q3', 'Q4', 'Q5'].map(card);
+    expect(restoredItems(four, { ...back, next: null })?.map((i) => i.film.id)).toEqual(['Q1', 'Q2', 'Q3', 'Q4', 'Q5']);
+    expect(restoredItems([card('Q2'), ...four], { ...back, next: null })).toBeNull();
   });
 
   it('adds optional ids after the required ones, once each, while they fit', () => {

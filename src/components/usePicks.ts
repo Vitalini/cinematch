@@ -4,7 +4,7 @@ import { useCallback, useRef, useState } from 'react';
 import { t } from '../i18n/index.ts';
 import type { Pick, RecommendBody, RecommendResponse } from '../server/recommend-service.ts';
 import { api, ApiError, isAbort } from './api-client.ts';
-import { canAskMore, capExclude, excludeFor, newChain, PICKS_K, replacementOf, requestKey, withPage, withRejected, type Chain } from './pick-chain.ts';
+import { canAskMore, capExclude, excludeFor, newChain, PICKS_K, replacementOf, requestKey, restoredItems, withPage, withRejected, type Chain } from './pick-chain.ts';
 import { askForMood, noteShown, sessionIds, sessionMood } from './session-picks.ts';
 
 export type RecommendRequestBody = Partial<RecommendBody>;
@@ -23,7 +23,9 @@ export type PicksView =
    * `request`: the body `data` answers, without `exclude`. `items`: the cards on the page, which a
    * replacement changes in place. `page`: 1 for the first five. `more`: a next page can be asked
    * for. `refreshing`: the cards stay on screen while the list is rebuilt. `replacing`: the film
-   * whose card is being replaced. `noReplacement`: a rejected card left with no film to take its place.
+   * whose card is being replaced. `noReplacement`: the slot of a rejected card that left with no
+   * film to take its place. `placed`: the films put on the page in place (a replacement, an undone
+   * one), which the status line names instead of the list.
    */
   | {
       status: 'done';
@@ -34,7 +36,8 @@ export type PicksView =
       more: boolean;
       refreshing: boolean;
       replacing?: string | null;
-      noReplacement?: boolean;
+      noReplacement?: number | null;
+      placed?: readonly string[];
     }
   | { status: 'error'; message: string };
 
@@ -78,10 +81,13 @@ export function usePicks() {
     inFlight.current = ctrl;
     return ctrl;
   };
-  /** Puts a changed page on screen; a view that is no longer the page keeps its state. */
-  const show = (next: Asked, extra: { replacing: string | null; noReplacement?: boolean }) => {
+  /**
+   * Puts a changed page on screen, `placed` the film put in a slot; a view that is no longer the
+   * page keeps its state.
+   */
+  const show = (next: Asked, extra: { replacing?: string | null; noReplacement?: number | null }, placed?: string) => {
     last.current = next;
-    setView((v) => (v.status === 'done' ? { ...v, items: next.items, more: next.more, ...extra } : v));
+    setView((v) => (v.status === 'done' ? { ...v, items: next.items, more: next.more, ...extra, ...(placed ? { placed: [...(v.placed ?? []), placed] } : {}) } : v));
   };
 
   const load = useCallback(async (body: RecommendRequestBody, chain: Chain, index: number, opts: { slowModel?: boolean; refresh?: boolean } = {}): Promise<boolean> => {
@@ -171,25 +177,28 @@ export function usePicks() {
     if (ctrl.signal.aborted) return null;
     if (found && mood) noteShown(mood, [found.film.id]);
     const cur = last.current!;
+    const at = cur.items.findIndex((i) => i.film.id === filmId);
     const items = found ? cur.items.map((i) => (i.film.id === filmId ? found : i)) : cur.items.filter((i) => i.film.id !== filmId);
     const shown = found ? withPage(cur.chain, cur.index, [found.film.id]) : cur.chain;
-    show({ ...cur, chain: shown, items, more: canAskMore(shown, items.length) }, { replacing: null, noReplacement: !found && !failed });
+    const noReplacement = found || failed ? null : at >= 0 ? at : slot;
+    show({ ...cur, chain: shown, items, more: canAskMore(shown, items.length) }, { replacing: null, noReplacement }, found?.film.id);
     return failed ? { ...base, next: null, failed: true } : { ...base, next: found };
   }, []);
 
   /**
    * Undo of a replacement, once the reaction is removed: the film goes back to its slot and the
    * film that took it leaves, with no request. "Not this" lets the film back into later pages.
-   * A page that has changed since keeps its cards.
+   * A page that has changed since keeps its cards, and a full page takes no sixth; a replacement
+   * running for another card keeps running. True when the film is back on the page.
    */
-  const restore = useCallback((r: Replaced) => {
+  const restore = useCallback((r: Replaced): boolean => {
     const cur = last.current;
-    if (!cur) return;
+    if (!cur) return false;
     const chain = r.kind === 'not_this' ? withRejected(cur.chain, { restore: r.old.film.id }) : cur.chain;
-    const samePage = cur.chain.key === r.key && cur.index === r.index && !cur.items.some((i) => i.film.id === r.old.film.id);
-    const at = r.next ? cur.items.findIndex((i) => i.film.id === r.next!.film.id) : -1;
-    const items = !samePage ? cur.items : at >= 0 ? cur.items.map((i, n) => (n === at ? r.old : i)) : [...cur.items.slice(0, r.slot), r.old, ...cur.items.slice(r.slot)];
-    show({ ...cur, chain, items, more: canAskMore(chain, items.length) }, { replacing: null, noReplacement: false });
+    const restored = cur.chain.key === r.key && cur.index === r.index ? restoredItems(cur.items, r) : null;
+    const items = restored ?? cur.items;
+    show({ ...cur, chain, items, more: canAskMore(chain, items.length) }, restored ? { noReplacement: null } : {}, restored ? r.old.film.id : undefined);
+    return restored != null;
   }, []);
 
   /** Drops the cards and any request in flight, for when the request they answered is gone. */

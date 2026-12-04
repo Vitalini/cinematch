@@ -545,9 +545,12 @@
   margin-top: var(--space-3);
 }
 
-/* "No other film fits": under the cards, after one left with no film to take its place. */
+/* "No other film fits": in the slot of a card that left with no film to take its place. */
 .picks-no-replacement {
-  margin-top: var(--space-4);
+  margin: 0;
+  padding: var(--space-4);
+  border: 1px dashed var(--rule-strong);
+  border-radius: var(--radius-m);
 }
 
 /* "Five more", under the cards across the column. */

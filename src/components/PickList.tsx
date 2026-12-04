@@ -2,7 +2,7 @@
 
 import { Bookmark, BookmarkCheck, CircleAlert, Clapperboard, EyeOff, SearchX, ThumbsDown } from 'lucide-react';
 import Link from 'next/link';
-import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { t } from '../i18n/index.ts';
 import type { FilmView } from '../server/films.ts';
 import type { Understood } from '../server/recommend-service.ts';
@@ -70,7 +70,7 @@ export function PickList({
   onMore(): Promise<boolean>;
   onRestart(): Promise<boolean>;
   onReplace(filmId: string, kind: ReplaceKind): Promise<Replaced | null>;
-  onRestore(r: Replaced): void;
+  onRestore(r: Replaced): boolean;
   onDidYouMean?(d: DidYouMean): void;
 }) {
   const [listed, setListed] = useState<ReadonlySet<string>>(new Set());
@@ -84,9 +84,17 @@ export function PickList({
     top.current = el;
   }, []);
   const paged = useRef(false);
+  /** "No other film fits", where the card that left was. */
+  const note = useRef<HTMLParagraphElement | null>(null);
+  /** A "Not this" or "Hide" from its tap until its card is replaced: one at a time. */
+  const replacingNow = useRef(false);
+  const [pending, setPending] = useState(false);
 
   const data = view.status === 'done' ? view.data : null;
-  const ratings = useRatings({ say: setToast, onSaved: onRated, requestId: data?.requestId });
+  const items = view.status === 'done' ? view.items : null;
+  // A rating is saved with the request that brought its card: a replaced card came from a later one.
+  const requestIdOf = (id: string) => items?.find((i) => i.film.id === id)?.requestId ?? data?.requestId;
+  const ratings = useRatings({ say: setToast, onSaved: onRated, requestIdOf });
   useEffect(() => {
     const focus = paged.current;
     paged.current = false;
@@ -104,7 +112,8 @@ export function PickList({
     const el = 'filmId' in focusTo ? document.getElementById(`film-${focusTo.filmId}`) : top.current;
     if (!el) return;
     el.focus({ preventScroll: true });
-    el.scrollIntoView({ block: 'nearest' });
+    // With no film to take its place, the note in the card's slot comes into view.
+    ((!('filmId' in focusTo) && note.current) || el).scrollIntoView({ block: 'nearest' });
     setFocusTo(null);
   }, [focusTo, view]);
   const asks = useRef(0);
@@ -141,8 +150,7 @@ export function PickList({
   const undone = () => setToast(toastOf({ text: t.actions.undoneOnly }));
   const undoReplace = (r: Replaced) =>
     unsave(r.old.film, r.kind, () => {
-      onRestore(r);
-      setFocusTo({ filmId: r.old.film.id });
+      if (onRestore(r)) setFocusTo({ filmId: r.old.film.id });
       undone();
     });
 
@@ -162,6 +170,20 @@ export function PickList({
   };
 
   const react = async (item: ShownItem, kind: PickReaction) => {
+    if (kind === 'watchlist') return save(item, kind);
+    // From the tap on, so a second tap while the first is saved does not start another.
+    if (replacingNow.current) return;
+    replacingNow.current = true;
+    setPending(true);
+    try {
+      await save(item, kind);
+    } finally {
+      replacingNow.current = false;
+      setPending(false);
+    }
+  };
+
+  const save = async (item: ShownItem, kind: PickReaction) => {
     const { film } = item;
     setBusy(film.id);
     if (kind === 'watchlist' && listed.has(film.id)) {
@@ -183,11 +205,11 @@ export function PickList({
     else await replaceCard(film, kind);
   };
 
-  const locked = view.status === 'done' && (view.replacing != null || view.refreshing);
+  const locked = pending || (view.status === 'done' && (view.replacing != null || view.refreshing));
   return (
     <>
       <div aria-live="polite">
-        <Picks view={view} idle={idle} top={setTop} onRetry={() => void onRefresh()} onMore={page(onMore)} onRestart={page(onRestart)} onDidYouMean={onDidYouMean}>
+        <Picks view={view} idle={idle} top={setTop} note={note} onRetry={() => void onRefresh()} onMore={page(onMore)} onRestart={page(onRestart)} onDidYouMean={onDidYouMean}>
           {(item, replacing) => {
             const { film } = item;
             const isBusy = busy === film.id || replacing;
@@ -260,6 +282,7 @@ function Picks({
   view,
   idle,
   top,
+  note,
   onRetry,
   onMore,
   onRestart,
@@ -269,6 +292,7 @@ function Picks({
   view: PicksView;
   idle: string;
   top(el: HTMLElement | null): void;
+  note: RefObject<HTMLParagraphElement | null>;
   onRetry(): void;
   onMore(): void;
   onRestart(): void;
@@ -310,7 +334,7 @@ function Picks({
         </div>
       );
     case 'done': {
-      const { request, data, items, page, more, refreshing, replacing, noReplacement } = view;
+      const { request, data, items, page, more, refreshing, replacing, noReplacement, placed } = view;
       const { understood } = data;
       if (data.items.length === 0 && page === 1) return <NoPicks understood={understood} text={request.text} onDidYouMean={onDidYouMean} />;
       if (data.items.length === 0)
@@ -341,21 +365,20 @@ function Picks({
           )}
           {!refreshing && page === 1 && data.items.length < PICKS_K && <p className="note">{t.tonight.fewer(data.items.length)}</p>}
           <ol className="card-list" start={first + 1} aria-label={t.tonight.resultsTitle} ref={top} tabIndex={-1}>
-            {items.map((item) => {
+            {items.flatMap((item, n) => {
               const isReplaced = replacing === item.film.id;
               const card = controls(item, isReplaced);
-              return (
-                <li key={item.film.id}>
+              // A card being replaced or put in a slot is named by the status line, so the list does not read it too.
+              const quiet = isReplaced || placed?.includes(item.film.id);
+              const slot = (
+                <li key={item.film.id} aria-live={quiet ? 'off' : undefined}>
                   <FilmCard film={item.film} why={item.why} reasons={item.reasons} actions={card.actions} details={card.details} replacing={isReplaced} />
                 </li>
               );
+              return n === noReplacement ? [noFilmFits(note), slot] : [slot];
             })}
+            {noReplacement != null && noReplacement >= items.length && noFilmFits(note)}
           </ol>
-          {noReplacement && (
-            <p className="note picks-no-replacement" data-testid="no-replacement">
-              {t.tonight.noReplacement}
-            </p>
-          )}
           {more && (
             <button type="button" className="button button-ghost picks-more" aria-disabled={refreshing} onClick={refreshing ? undefined : onMore} data-testid="more-picks">
               {t.tonight.more}
@@ -366,6 +389,15 @@ function Picks({
     }
   }
 }
+
+/** "No other film fits", in the slot of the card that left. */
+const noFilmFits = (note: RefObject<HTMLParagraphElement | null>) => (
+  <li key="no-replacement">
+    <p className="note picks-no-replacement" ref={note} data-testid="no-replacement">
+      {t.tonight.noReplacement}
+    </p>
+  </li>
+);
 
 /**
  * Why a request has no picks. A series, a close title and unread text are answered with no picks on
