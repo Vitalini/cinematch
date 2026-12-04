@@ -5,6 +5,8 @@ import { t } from '../../i18n/index.ts';
 import type { SearchHit } from '../../server/api.ts';
 import type { FilmView } from '../../server/films.ts';
 import { AddedStatus, FilmSearch } from '../FilmSearch.tsx';
+import { titleAndYear } from '../film-label.ts';
+import { SuggestionText } from '../SimilarFilms.tsx';
 import { SearchResults } from '../SearchResults.tsx';
 
 const film = (id: string, title: string, year: number): FilmView => ({ id, title, year, runtimeMin: 116, genres: ['science_fiction'], primaryGenre: 'science_fiction', excerpt: null, wikipediaUrl: null });
@@ -48,5 +50,14 @@ describe('adding a film from search', () => {
 
   it('drops the year when the catalog has none', () => {
     expect(t.filmSearch.added('Amélie', null)).toBe('Added Amélie.');
+  });
+});
+
+describe('films of one title in the pickers', () => {
+  const frozen = [film('Q246283', 'Frozen', 2013), film('Q887961', 'Frozen', 2010)];
+
+  it('shows every hit with its year in the search picker and the Similar picker', () => {
+    expect(frozen.map(titleAndYear)).toEqual(['Frozen · 2013', 'Frozen · 2010']);
+    for (const f of frozen) expect(renderToStaticMarkup(createElement(SuggestionText, { film: f }))).toContain(`>${f.year} · ${t.card.minutes(116)}<`);
   });
 });

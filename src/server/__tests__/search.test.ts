@@ -3,6 +3,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { openDb, type DbHandle } from '../../db/client.ts';
 import { loadFixtureCatalog } from '../../db/fixture-catalog.ts';
 import { buildIndex, loadIndex, normalizeTitle, onlyClosest, queryIndex, trigramSimilarity, type CreditRow, type SearchIndex, type TitleRow } from '../search.ts';
+import { textNames } from '../text-names.ts';
 
 let h: DbHandle;
 let index: SearchIndex;
@@ -152,6 +153,20 @@ describe('exact, then prefix, then the closest titles', () => {
     expect(onlyClosest([])).toBe(false);
     expect(onlyClosest([{ match: 'person' }])).toBe(false);
     expect(onlyClosest([{ match: 'fuzzy' }, { match: 'prefix' }])).toBe(false);
+  });
+});
+
+describe('films of one title', () => {
+  const row = (id: string, title: string, sitelinks: number): TitleRow => ({ id, kind: 'film', title, sitelinks, embedded: true, hidden: false });
+  const equal = buildIndex([row('Q887961', 'Frozen', 22), row('Q246283', 'Frozen', 110), row('Q1941360', 'Moana', 17), row('Q118996994', 'Moana', 33), row('Q18647981', 'Moana', 90)], []);
+  const ids = (q: string) => queryIndex(equal, q, { limit: 10 }).map((hit) => `${hit.id} ${hit.match}`);
+
+  it('lists the better-known film first, both as exact hits, and the title resolver takes it', () => {
+    expect(ids('frozen')).toEqual(['Q246283 exact', 'Q887961 exact']);
+    expect(ids('Moana')).toEqual(['Q18647981 exact', 'Q118996994 exact', 'Q1941360 exact']);
+    const names = textNames(equal);
+    expect(names.title('Frozen')?.id).toBe('Q246283');
+    expect(names.title('moana')?.id).toBe('Q18647981');
   });
 });
 

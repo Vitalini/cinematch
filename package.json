@@ -64,6 +64,7 @@
     "embed:report": "tsx src/data/embed/embed.ts",
     "axes:report": "tsx src/data/axes/zero-shot.ts",
     "fixture:check-copy": "tsx scripts/fixture-copy-check.ts",
+    "swap:check": "tsx scripts/swap-check.ts",
     "icons": "tsx scripts/icons.ts",
     "recommend": "tsx scripts/recommend-cli.ts",
     "golden:check": "tsx src/eval/run.ts --check",

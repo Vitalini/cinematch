@@ -5,6 +5,7 @@ import { t } from '../i18n/index.ts';
 import type { FilmView } from '../server/films.ts';
 import { api, isAbort } from './api-client.ts';
 import { FilmCover } from './FilmCover.tsx';
+import { titleAndYear } from './film-label.ts';
 
 interface FilmSearchProps {
   label: string;
@@ -108,7 +109,7 @@ export function FilmSearch({ label, labelShown, placeholder, action, actionLabel
             return (
               <li key={f.id}>
                 <FilmCover film={f} variant="thumb" />
-                <span className="search-result-title">{[f.title, f.year].filter(Boolean).join(' · ')}</span>
+                <span className="search-result-title">{titleAndYear(f)}</span>
                 <button type="button" className="button button-ghost button-small" disabled={picked || full} aria-label={actionLabel(f.title)} onClick={() => pick(f)} data-testid={testIds?.add}>
                   {picked ? doneLabel : action}
                 </button>
