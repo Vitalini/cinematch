@@ -489,31 +489,31 @@ Resume: a stopped session leaves its claim; the next `tags:next` of the same ses
 
 ### Plot-only retry as built (2026-12-03)
 
-T4 on the first run: `validation: NO-GO (layer 3 i two or more)` (intensity two or more 6.3%, threshold 5%) and `layer 3 strata: known 1 passes, known 0 fails; plot-only retry applies`. The first report is kept at `data/plan-b/film-tags-report-run1.txt`. This section is the KTD8 retry as the code takes it, committed before any retry tagging. No threshold, checker rule or rubric line changed; the checker stays version 2.
+T4 on the first run: `validation: NO-GO (layer 3 i two or more)` (intensity two or more 6.3%, threshold 5%) and `layer 3 strata: known 1 passes, known 0 fails; plot-only retry applies`. The first report is kept at `data/plan-b/film-tags-report-run1.txt`. This section is the KTD8 retry as the code takes it; "Retry rules fixed before any retry tagging" below states its rules. Both were committed before any retry tagging. No threshold, checker rule or rubric line changed; the checker stays version 2. A first build of the retry (batches sized by words, a 1,200-word plot cap, only the films whose input changed) was replaced before any tagging used it.
 
 **Folders.** The first run stays as it is: `data/plan-b/tagging` and `data/plan-b/second`. The retry run is `data/plan-b/tagging-retry`; the second tagger's retry files are `data/plan-b/second-retry`.
 
 **Export** (`tags:export --full-plot --only-unknown`, on `data/plan-b/cat-b`):
 
-- Films: every catalogue film whose first accepted row in the first run has `known` 0: 4,089 films (the 4,268 accepted rows with `known` 0 include anchor repeats).
-- Input: the first run's fields, and the text built by the same function as the stored text, with the full plot section of the English article (plot cache under `CINEMATCH_CACHE_ROOT=data/plan-b/cache-live`) in place of its first 250 words. Input code `pfull`. The same function with the 250-word cap gives all 3,973 stored texts of these films with a plot section byte for byte.
-- Word cap: 1,200 plot words. 3,955 of the 3,973 plot sections fit whole; 18 are cut at the last full sentence before the cap.
-- Kept, not tagged again (the first-run row stays): 116 films without a plot section and 847 films whose full-plot text is not longer than the stored text (a plot section of up to 250 words is in the stored text whole). Re-exported: 3,126 films.
-- Batches by words: a batch holds its 2 anchors and as many films as fit 10,290 words (the median first-run batch, counting title, directors, genres and text). 206 batches of 11 to 21 films (mean 17); the largest has 10,275 words.
-- Anchors (the plan is silent here): the retry draws its own 40 with seed 41, 8 per sitelinks quintile of the re-exported films, never a fixture, rubric-anchor, smoke-alarm or second-sample film; 2 per batch in the same cycle, so each repeats about 10 times. Layer 2 of the retry is a report line; the blocking layer 2 stays the first run's anchors.
-- Fetch: the Wikipedia client and its plot cache, serial, a 250 ms pause after a request that misses the cache, a progress line every 200 films; a stopped export resumes from the cache. The real export made 0 requests (4,089 cached). The tagger input has no rating; `check-facts.json` holds the checker's ratings and genres for the re-exported films. `plan.json` records `retry: { of, wordCap, batchWords }`. The export refuses an existing folder and a rubric that changed since the first run.
+- Films: every film whose first accepted row in the first run has `known` 0: 4,089 films, all of them catalogue films (the 4,268 accepted rows with `known` 0 include anchor repeats). Every one is tagged again.
+- Input: the first run's fields, and the text built by the same function as the stored text, with the whole plot section of the English article (plot cache under `CINEMATCH_CACHE_ROOT=data/plan-b/cache-live`) in place of its first 250 words. No word cap. Input code `pfull`: 3,126 films.
+- Same input as the first run: 963 films, 116 without a plot section and 847 with a plot of 250 words or fewer (whole in the stored text already). Their retry input is their first-run input byte for byte, input code `p250` included: the stored text is what they see. They are tagged again like every other retry film.
+- Batches: as in the first run, 38 films and 2 anchors, shuffled inside the batch; the films shuffled with seed 42 (the batch-order seed of KTD8), recorded in `plan.json` as `retry: { of, seed }`. 107 batches; the last holds 21 films. Batch input (title, directors, genres and text of its 40 films): median 19,553 words, largest 23,418.
+- Anchors: the retry draws its own 40 with seed 41, 8 per sitelinks quintile of the retry films, never a fixture, rubric-anchor, smoke-alarm or second-sample film; 2 per batch in the same cycle (period 20 batches). Layer 2 of the retry is a report line; the binding layer 2 stays the first run's anchors.
+- Fetch: the Wikipedia client and its plot cache, serial, a 250 ms pause after a request that misses the cache, a progress line every 200 films; a stopped export resumes from the cache. The real export made 0 requests (4,089 cached). The tagger input has no rating; `check-facts.json` holds the checker's ratings and genres for the retry films. The tagger model id and the rubric hash (`8e66758d3aaf`) are the first run's; the export refuses an existing folder and a rubric that changed since the first run.
 
-**Second tagger.** Of the 150 plot-only films of the first run's sample, 119 were re-exported. They get exactly the retry input, in the first run's part format, 75 to a part: `part-1.txt` (75 films, 43,676 words with the rubric) and `part-2.txt` (44 films, 27,095 words); the output is `part-1.out.txt` and `part-2.out.txt` in the same line format. The other 31 kept their input and keep their first-run second-tagger line.
+**Second tagger.** All 150 plot-only films of the first run's sample, in sample order, with exactly the input the retry run gives them, in the first run's part format, 50 to a part: `part-1.txt` (23,868 words with the rubric), `part-2.txt` (25,816) and `part-3.txt` (27,509); the output is `part-1.out.txt` to `part-3.out.txt` in the same line format. 31 of the 150 have the same input as in the first run. `tags:validate --check-inputs` compares, per film, the SHA-256 of the retry run's input (written as the second tagger's block) with that of the block in the part files and exits 1 on a difference: `retry inputs: 150 of 150 identical OK` on the real export.
 
-**Validation.** For a re-tagged film the retry row replaces the first-run row, and the second tagger's retry line replaces its first-run line. A film's stratum stays its first-run `known` (a plot-only film the retry tags `known` 1 stays in the plot-only stratum). The threshold constants are the same. Layer 1 checks the retry folder by the same rule (`layer 1 retry accepted batches`, `layer 1 retry films without a row`). The first run's layer 3 is listed with the prefix `first run`, for the record; the verdict comes from the merged rows. A failing merged layer 3 prints `plot-only retry already used (one retry)`, never "applies". `tags:validate` refuses `--retry` with `--second` but without `--second-retry`, and a second-retry folder that does not hold exactly the 119 films. `tags:assemble --retry` writes the retry row (`in` `pfull`) for every re-tagged film and refuses while a re-exported film has no accepted retry row.
+**Validation.** `tags:validate --retry` needs `--second` and `--second-retry`. It refuses to score while a retry batch has no accepted output, or while a second-tagger retry line is missing or out of place (all 150, in sample order). The report then starts with `retry freeze:` lines: the SHA-256 of the retry rows (each retry film's first accepted retry row, one JSON line each in numeric id order) and of each `part-N.out.txt`. For every retry film the retry row replaces the first-run row, and for every plot-only sample film the second tagger's retry line replaces its first-run line. A film's stratum stays its first-run `known`. The threshold constants and the scoring code are the same; with the retry the two-or-more lines also print the count (for example `6.3% (19 of 300)`). Layer 1 checks the retry folder by the same rule and adds `layer 1 retry statistics rejects` (R3 and R4 rejects of the retry run; a pooled-drift reopen counts as R3). The first run's layer 3 is listed with the prefix `first run`, for the record; the verdict comes from the merged rows. `layer 3 sensitivity (report only, ...)` gives layer 3 with the 31 same-input sample films on their first-run rows and second-tagger lines. A failing merged layer 3 prints `plot-only retry already used (one retry)`, never "applies". `tags:assemble --retry` writes the retry row for every retry film and refuses while a retry film has no accepted retry row.
 
-**Risk seen at export (a simulation, not a check).** Batches of about 17 films are small for R4 (per axis one level at most 70% and at least 3 levels). Scored with the first-run tags of the same films, checker version 2 would reject 54 of the 206 retry batches on R4 (mostly complexity with 2 levels) and 4 on R3. Batches of 38 films plus 2 anchors on the same films give none; a budget of 20,000 words (about 34 films) gives 4. A statistics reject releases the batch to another session.
+**Statistics rejects at export (a simulation, not a check).** Scored with the first-run tags of the same films in batch order, checker version 2 would reject 2 of the 107 retry batches on R4 (pace in batch 76 and complexity in batch 83, one level for 30 of 40 films) and none on R3, the pooled check of batches 1-10 included.
 
 ```text
 export CINEMATCH_CACHE_ROOT=data/plan-b/cache-live
 npm run --silent tags:export -- --full-plot --only-unknown --dir data/plan-b/cat-b --second data/plan-b/second
 #   defaults: --run data/plan-b/tagging, --out data/plan-b/tagging-retry, --model the first run's model
 npm run --silent tags:validate -- --retry data/plan-b/tagging-retry --second data/plan-b/second --second-export data/plan-b/second-retry
+npm run --silent tags:validate -- --retry data/plan-b/tagging-retry --second data/plan-b/second --second-retry data/plan-b/second-retry --check-inputs
 # one worker session, message file C.1 with the retry folder (session ids r001, r002, ...):
 npm run --silent tags:next -- --run data/plan-b/tagging-retry --session r001
 #   the worker writes data/plan-b/tagging-retry/batches/N.out.txt
@@ -521,10 +521,32 @@ npm run --silent tags:save -- N --run data/plan-b/tagging-retry
 npm run --silent tags:save -- --recheck --run data/plan-b/tagging-retry
 npm run --silent tags:reopen -- N [N ...] --reason <text> --run data/plan-b/tagging-retry
 npm run tags:validate -- --run data/plan-b/tagging-retry --sessions
-# second tagger: data/plan-b/second-retry/part-1.txt and part-2.txt -> part-1.out.txt and part-2.out.txt
+# second tagger: data/plan-b/second-retry/part-1.txt ... part-3.txt -> part-1.out.txt ... part-3.out.txt
 npm run tags:validate -- --dir data/plan-b/cat-b --second data/plan-b/second --retry data/plan-b/tagging-retry --second-retry data/plan-b/second-retry --report catalog/film-tags-report.txt
 npm run tags:assemble -- --retry data/plan-b/tagging-retry
 ```
+
+### Retry rules fixed before any retry tagging (2026-12-03)
+
+Fixed after an independent methodology check and committed before any retry tagging; the section above is the code that follows them.
+
+- **Batches.** As in the first run: 38 films and 2 hidden anchors, formed by a shuffle of the retry films with seed 42. No batches sized by words. The checker is version 2 and unchanged byte for byte, its R3 and R4 constants included (R3: an axis mean at most 0.6 from the reference mean, batches 1-10 against their pooled mean; R4: one level on at most 70% of a batch and at least 3 levels per axis).
+- **Scope.** By the letter of KTD8, as the first paragraph below states. The 963 films whose retry input is their first-run input keep the stored text and get the input code that is true for what they see, `p250`.
+- **No word cap.** The whole plot section.
+- **Frozen from the first run:** the 300 sample ids; the `known` flag (a retry `known` value never moves a film between strata); the thresholds and the scoring code path; the rubric file (same hash); the tagger model id; the second tagger's part-file format.
+- **Layer 2.** The first run's anchor measurement stays the binding line. The retry's own blind anchors (seed 41, none from the 300 sample films) give a report-only line.
+- **Verdict.** One run of `tags:validate` on the merged 300, every layer 3 line checked again, not only intensity. A new failure on any line is NO-GO. Only the full-300 result binds; the strata are report lines. After the retry a NO-GO never prints "retry applies".
+- **Sensitivity.** Report only, never binding: the layer 3 result with the 31 same-input sample films held on their first-run rows, main tags and second tagger both.
+
+Retry scope, fixed before any retry tagging: T1 re-tags every catalogue film with known 0 in run 1 (4,089) and T2 re-tags all 150 plot-only sample films, including the 963 (31 in the sample) whose retry input is byte-identical to run 1 because the article has no plot section or a plot of 250 words or fewer. Retry rows replace run-1 rows for all of them. The verdict with those 31 held on run-1 rows is reported as a non-binding sensitivity line.
+
+One retry means one accepted row per film. A crashed session, or a batch rejected by the checker, is re-run under the run-1 rule and is not a second retry. An accepted batch is final and is never re-tagged.
+
+T2 sees no T1 tags of either run, none of its own run-1 rows and no list of disagreements. T1 sessions cannot tell sample films from other films: sample films sit in ordinary batches. T1 and T2 may run in any order. The scoring command runs once, after both outputs are complete and their hashes are in the report; there is no interim look.
+
+A second NO-GO, by any margin, means the tags do not ship (the NO-GO path of B10). The 300 sample films are not scored a third time.
+
+**The run-1 rule for a statistics reject, as the code has it.** On an R3 or R4 reject, `tags:save` prints only `REJECT statistics`, keeps the detail in the journal, releases the batch (journal event `release`; its output and claim move to `discarded/`) and exits 1. The batch is open again. `tags:next` gives a session the lowest-numbered open batch that has no live claim and that this session never started, so a released batch goes to another session, never back to the one that started it. Once batches 1-10 are all accepted, each is compared with their pooled mean, and one that drifts is reopened the same way (event `pooled`). The code has no cap on how often one batch is rejected on statistics; the driver's stop rule applies instead: three sessions in a row without a PASS stop the run. A structure reject (R1, R2) keeps the claim, and the same session tags the batch again.
 
 ### Tagging and validation
 
