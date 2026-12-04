@@ -10,6 +10,12 @@
  * 38 films plus 2 anchors per batch, shuffled inside the batch. The 40 anchors are drawn with seed 41,
  * 8 per sitelinks quintile, from films with full text that are not fixture, rubric-anchor or
  * smoke-alarm films, and cycle in that order with a period of 20 batches.
+ *
+ * `npm run tags:export -- --full-plot --only-unknown --dir <catalogue copy> --second <second tagger folder>
+ *   [--run data/plan-b/tagging] [--out data/plan-b/tagging-retry]`
+ *
+ * The plot-only retry (`retry.ts`): every catalogue film whose accepted row in `--run` has `known` 0, with
+ * the full plot section of its article, into a new run folder of word-sized batches.
  */
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -22,11 +28,14 @@ import { fixtureText, readFixture, type FixtureFilm } from '../../../db/load-fix
 import { shuffle } from '../../../eval/prng.ts';
 import { minAgeFor } from '../../film-facts.ts';
 import { byQid } from '../../wikidata/queries.ts';
+import { plotClient } from '../../wikipedia/plot.ts';
+import { wordCount } from '../../wikipedia/text.ts';
 import type { INPUT_CODES } from '../tagfile.ts';
 import type { CheckFacts } from './check.ts';
 import { matchListed, RUBRIC_FILE, rubricAnchors, SMOKE_ALARM } from './lists.ts';
 
 export const DEFAULT_RUN = join('data', 'plan-b', 'tagging');
+export const DEFAULT_RETRY = join('data', 'plan-b', 'tagging-retry');
 export const BATCH_FILMS = 38;
 export const ANCHOR_COUNT = 40;
 export const ANCHORS_PER_BATCH = 2;
@@ -56,6 +65,8 @@ export interface RunPlan {
   rubric: string;
   model: string;
   batches: RunBatch[];
+  /** Set on a plot-only retry folder: the run it retries, the plot word cap and the batch word budget. */
+  retry?: { of: string; wordCap: number; batchWords: number };
 }
 
 export const runPaths = (dir: string) => ({
@@ -84,6 +95,9 @@ export interface Run {
   facts: Record<string, CheckFacts>;
 }
 
+/** Words of a film's tagger input as `tags:next` prints it: title, directors, genres and text. */
+export const inputWords = (f: TagInput) => wordCount([f.title, ...f.directors, ...f.genres, f.text].join(' '));
+
 export function readRun(dir: string): Run {
   const p = runPaths(dir);
   if (!existsSync(p.plan)) throw new Error(`${dir} is not a tagging run folder (no plan.json); run tags:export first`);
@@ -92,6 +106,13 @@ export function readRun(dir: string): Run {
     .filter((l) => l.trim() !== '')
     .map((l) => JSON.parse(l) as TagInput);
   return { dir, plan: JSON.parse(readFileSync(p.plan, 'utf8')) as RunPlan, films: new Map(films.map((f) => [f.id, f])), facts: JSON.parse(readFileSync(p.facts, 'utf8')) as Record<string, CheckFacts> };
+}
+
+/** A plot-only retry folder; refuses a folder that `tags:export --full-plot` did not write. */
+export function readRetry(dir: string): Run {
+  const run = readRun(dir);
+  if (!run.plan.retry) throw new Error(`${dir} is not a plot-only retry folder (tags:export --full-plot)`);
+  return run;
 }
 
 interface CatalogueFilm {
@@ -105,15 +126,48 @@ interface CatalogueFilm {
   full: boolean;
   sitelinks: number;
   rating: number | null;
+  /** For the model text of the retry: the article, the description and the genre labels. */
+  enwikiTitle: string | null;
+  description: string | null;
+  genreLabels: string[];
 }
 
-async function readCatalogue(db: Db): Promise<CatalogueFilm[]> {
-  const res = await db.execute<{ id: string; title: string; year: number | null; runtime_min: number | null; genre_buckets: string[]; directors: string[] | null; text_en: string | null; text_quality: string | null; sitelinks: number; min_age: number | null }>(sql`
-    select f.id, f.title, f.year, f.runtime_min, f.genre_buckets, f.sitelinks, f.min_age, t.text_en, t.text_quality,
-      (select array_agg(p.name order by d.ord) from unnest(f.director_qids) with ordinality d(qid, ord) join person p on p.id = d.qid) as directors
+export async function readCatalogue(db: Db): Promise<CatalogueFilm[]> {
+  const res = await db.execute<{
+    id: string;
+    title: string;
+    year: number | null;
+    runtime_min: number | null;
+    genre_buckets: string[];
+    directors: string[] | null;
+    text_en: string | null;
+    text_quality: string | null;
+    sitelinks: number;
+    min_age: number | null;
+    enwiki_title: string | null;
+    description: string | null;
+    genre_labels: string[] | null;
+  }>(sql`
+    select f.id, f.title, f.year, f.runtime_min, f.genre_buckets, f.sitelinks, f.min_age, f.enwiki_title, f.description, t.text_en, t.text_quality,
+      (select array_agg(p.name order by d.ord) from unnest(f.director_qids) with ordinality d(qid, ord) join person p on p.id = d.qid) as directors,
+      (select array_agg(g.label order by q.ord) from unnest(f.genre_qids) with ordinality q(qid, ord) join genre g on g.id = q.qid) as genre_labels
     from film f left join film_text t on t.film_id = f.id`);
   return res.rows
-    .map((r) => ({ id: r.id, title: r.title, year: r.year, runtime: r.runtime_min, genres: r.genre_buckets, directors: r.directors ?? [], text: r.text_en, full: r.text_quality === 'full', sitelinks: r.sitelinks, rating: r.min_age }))
+    .map((r) => ({
+      id: r.id,
+      title: r.title,
+      year: r.year,
+      runtime: r.runtime_min,
+      genres: r.genre_buckets,
+      directors: r.directors ?? [],
+      text: r.text_en,
+      full: r.text_quality === 'full',
+      sitelinks: r.sitelinks,
+      rating: r.min_age,
+      enwikiTitle: r.enwiki_title,
+      description: r.description,
+      genreLabels: r.genre_labels ?? [],
+    }))
     .sort((a, b) => byQid(a.id, b.id));
 }
 
@@ -137,15 +191,27 @@ export function drawAnchors(films: readonly CatalogueFilm[], excluded: ReadonlyS
   return out;
 }
 
+/** A batch's own films: a fixed count, or as many as fit a word budget together with the batch's anchors. */
+export type BatchSize = number | { words: ReadonlyMap<string, number>; budget: number };
+
 /** Fixture films first, then the rest shuffled with seed 42; anchors cycle through the batches. */
-export function planBatches(fixtureIds: readonly string[], otherIds: readonly string[], anchors: readonly string[], batchFilms = BATCH_FILMS): RunBatch[] {
+export function planBatches(fixtureIds: readonly string[], otherIds: readonly string[], anchors: readonly string[], size: BatchSize = BATCH_FILMS): RunBatch[] {
   const queue = [...fixtureIds, ...shuffle([...otherIds].sort(byQid), SEED_ORDER)];
   const perBatch = anchors.length === 0 ? 0 : ANCHORS_PER_BATCH;
   const out: RunBatch[] = [];
-  for (let k = 0; k < queue.length; k += batchFilms) {
+  for (let k = 0; k < queue.length; ) {
     const n = out.length + 1;
     const own = Array.from({ length: perBatch }, (_, j) => anchors[((n - 1) * perBatch + j) % anchors.length]!);
-    out.push({ n, ids: shuffle([...queue.slice(k, k + batchFilms), ...own], SEED_ORDER * 1000 + n), anchors: own });
+    let end = k + 1;
+    if (typeof size === 'number') end = k + size;
+    else {
+      // The first film always goes in; the next ones while the batch stays within the budget.
+      const words = (id: string) => size.words.get(id)!;
+      let total = [...own, queue[k]!].reduce((s, id) => s + words(id), 0);
+      while (end < queue.length && total + words(queue[end]!) <= size.budget) total += words(queue[end++]!);
+    }
+    out.push({ n, ids: shuffle([...queue.slice(k, end), ...own], SEED_ORDER * 1000 + n), anchors: own });
+    k = end;
   }
   return out;
 }
@@ -188,10 +254,15 @@ export async function exportRun(
   const fixtureOrder = [...fixtureIds].sort(byQid);
   const others = inputs.map((f) => f.id).filter((id) => !fixtureIds.has(id) && !anchorSet.has(id));
   const plan: RunPlan = { rubric: rubricSha(rubric), model: opts.model, batches: planBatches(fixtureOrder, others, anchors, opts.batchFilms ?? BATCH_FILMS) };
+  writeRunFolder(out, inputs, anchors, plan, facts);
+  return { films: inputs.length, fromFixture: extra.length, anchors: anchors.length, batches: plan.batches.length };
+}
+
+/** Writes a new run folder; refuses anchors that the run's batches cannot hold. */
+export function writeRunFolder(out: string, inputs: readonly TagInput[], anchors: readonly string[], plan: RunPlan, facts: Record<string, CheckFacts>): void {
   if (anchors.length > plan.batches.length * ANCHORS_PER_BATCH) {
     throw new Error(`${anchors.length} anchors need ${anchors.length / ANCHORS_PER_BATCH} batches and this run has ${plan.batches.length}; use fewer anchors`);
   }
-
   const p = runPaths(out);
   mkdirSync(join(out, 'batches'), { recursive: true });
   mkdirSync(p.claims);
@@ -201,22 +272,40 @@ export async function exportRun(
   writeFileSync(p.rubric, plan.rubric + '\n');
   writeFileSync(p.facts, JSON.stringify(facts) + '\n');
   writeFileSync(p.journal, '');
-  return { films: inputs.length, fromFixture: extra.length, anchors: anchors.length, batches: plan.batches.length };
 }
 
 async function main() {
   const { values } = parseArgs({
-    options: { dir: { type: 'string' }, out: { type: 'string', default: DEFAULT_RUN }, model: { type: 'string' }, 'batch-size': { type: 'string' }, anchors: { type: 'string' } },
+    options: {
+      dir: { type: 'string' },
+      out: { type: 'string' },
+      model: { type: 'string' },
+      'batch-size': { type: 'string' },
+      anchors: { type: 'string' },
+      'full-plot': { type: 'boolean', default: false },
+      'only-unknown': { type: 'boolean', default: false },
+      run: { type: 'string', default: DEFAULT_RUN },
+      second: { type: 'string' },
+    },
   });
-  if (!values.dir || !values.model) throw new Error('usage: tags:export -- --dir <catalogue copy> --model <tagger model id> [--out <run folder>] [--batch-size 38] [--anchors 40]');
+  const retry = values['full-plot'] || values['only-unknown'];
+  if (retry && !(values.dir && values['full-plot'] && values['only-unknown'] && values.second)) {
+    throw new Error('usage: tags:export -- --full-plot --only-unknown --dir <catalogue copy> --second <second tagger folder> [--run <run folder>] [--out <retry folder>] [--model <tagger model id>]');
+  }
+  if (!retry && !(values.dir && values.model)) throw new Error('usage: tags:export -- --dir <catalogue copy> --model <tagger model id> [--out <run folder>] [--batch-size 38] [--anchors 40]');
+  const out = values.out ?? (retry ? DEFAULT_RETRY : DEFAULT_RUN);
+  const anchorCount = values.anchors ? Number(values.anchors) : undefined;
   const { db, close } = await openDb(`pglite:${values.dir}`);
   try {
-    const r = await exportRun(db, values.out, {
-      model: values.model,
-      batchFilms: values['batch-size'] ? Number(values['batch-size']) : undefined,
-      anchorCount: values.anchors ? Number(values.anchors) : undefined,
-    });
-    console.log(`tags:export: ${r.films} films (${r.fromFixture} from the fixture), ${r.anchors} anchors, ${r.batches} batches in ${values.out}`);
+    if (retry) {
+      // Loaded here: the retry reads accepted rows through modules that import this one.
+      const { exportRetry, retryLines } = await import('./retry.ts');
+      const r = await exportRetry(db, out, { from: readRun(values.run), client: plotClient(), secondDir: values.second!, model: values.model, anchorCount, log: (l) => console.log(l) });
+      for (const l of retryLines(r, out)) console.log(l);
+    } else {
+      const r = await exportRun(db, out, { model: values.model!, batchFilms: values['batch-size'] ? Number(values['batch-size']) : undefined, anchorCount });
+      console.log(`tags:export: ${r.films} films (${r.fromFixture} from the fixture), ${r.anchors} anchors, ${r.batches} batches in ${out}`);
+    }
   } finally {
     await close();
   }

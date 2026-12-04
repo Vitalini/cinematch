@@ -2,6 +2,9 @@
  * `npm run tags:validate -- [--run data/plan-b/tagging] --dir <catalogue copy> [--second data/plan-b/second] [--report catalog/film-tags-report.txt]`
  * `npm run tags:validate -- [--run ...] --second-export data/plan-b/second`
  * `npm run tags:validate -- [--run ...] --sessions`
+ * The plot-only retry (one retry):
+ * `npm run tags:validate -- --retry data/plan-b/tagging-retry --second data/plan-b/second --second-export data/plan-b/second-retry`
+ * `npm run tags:validate -- --dir <catalogue copy> --second data/plan-b/second --retry data/plan-b/tagging-retry --second-retry data/plan-b/second-retry [--report ...]`
  *
  * The validation of the tag run (pre-registered). Layer 1: the checker passed every accepted batch;
  * flags, the smoke-alarm table and the age-against-rating shares are listed. Layer 2: anchors tagged
@@ -9,20 +12,26 @@
  * on 300 films agrees with the main tags (weighted kappa, within one, two or more per axis; Cohen's
  * kappa on `family`; almost no main `family` 1 among films the second tagger ages 13 or more). The
  * verdict line is `validation: GO` or `validation: NO-GO (<failed checks>)`.
+ *
+ * With the retry, the retry's row replaces the first run's row of every film it re-tagged and the second
+ * tagger's retry line replaces its first-run line; the strata stay those of the first run. The first
+ * run's layer 3 is listed for the record, the verdict comes from the merged rows with the same thresholds,
+ * and a failing merged layer 3 gets no second retry.
  */
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { parseArgs } from 'node:util';
 import { sql } from 'drizzle-orm';
 import { isMain, runCli } from '../../../cli.ts';
-import { openDb } from '../../../db/client.ts';
+import { openDb, type Db } from '../../../db/client.ts';
 import { readFixture } from '../../../db/load-fixture.ts';
 import { shuffle } from '../../../eval/prng.ts';
 import { byQid } from '../../wikidata/queries.ts';
+import { wordCount } from '../../wikipedia/text.ts';
 import type { TagRow } from '../tagfile.ts';
 import { firstRows } from './assemble.ts';
 import { AXES, parseLine, type Axis, type TagLine } from './check.ts';
-import { DEFAULT_RUN, readRun, type Run } from './export.ts';
+import { DEFAULT_RUN, readRetry, readRun, type Run, type TagInput } from './export.ts';
 import { matchListed, RUBRIC_FILE, rubricAnchors, SMOKE_ALARM } from './lists.ts';
 import { readJournal, type JournalLine } from './next.ts';
 import { acceptedRows } from './save.ts';
@@ -30,6 +39,8 @@ import { acceptedRows } from './save.ts';
 export const SEED_SECOND = 43;
 export const SECOND_PER_STRATUM = 150;
 export const SECOND_PART_SIZE = 100;
+/** The retry's films carry the full plot, so a part holds fewer of them. */
+export const SECOND_RETRY_PART_SIZE = 75;
 /** Age-rating shares (Reading 5): within this many years, and more than this many years below. */
 export const AGE_GAP = 4;
 
@@ -134,25 +145,47 @@ function secondCandidates(run: Run, first: ReadonlyMap<string, TagRow>) {
   return films.filter((f) => first.has(f.id) && !excluded.has(f.id)).map((f) => ({ id: f.id, year: f.year, known: first.get(f.id)!.known }));
 }
 
-/** Writes the second tagger's three input files and the sample. */
-export function secondExport(run: Run, out: string): { films: number; parts: number } {
+/** Writes the sample and the second tagger's part files (the rubric, then one block per film); returns the words of each part. */
+function writeSecondParts(out: string, sample: readonly string[], films: ReadonlyMap<string, TagInput>, partSize: number): number[] {
   if (existsSync(out)) throw new Error(`${out} exists; the second sample is exported once`);
-  const first = firstRows(run);
-  const sample = shuffle(drawSecondSample(secondCandidates(run, first)), SEED_SECOND);
   mkdirSync(out, { recursive: true });
   writeFileSync(join(out, 'sample.json'), JSON.stringify(sample, null, 1) + '\n');
   const rubric = readFileSync(RUBRIC_FILE, 'utf8');
-  let parts = 0;
-  for (let k = 0; k < sample.length; k += SECOND_PART_SIZE) {
-    const n = ++parts;
-    const blocks = sample.slice(k, k + SECOND_PART_SIZE).map((id) => {
-      const f = run.films.get(id)!;
+  const words: number[] = [];
+  for (let k = 0; k < sample.length; k += partSize) {
+    const n = words.length + 1;
+    const blocks = sample.slice(k, k + partSize).map((id) => {
+      const f = films.get(id)!;
       return `=== ${id}\nTitle: ${f.title} (${f.year ?? 'unknown'}), ${f.runtime ?? 'unknown'} min\nDirectors: ${f.directors.join(', ')}\nGenres: ${f.genres.join(', ')}\nText: ${f.text}`;
     });
     const top = `Tag every film by the rubric. Write ${join(out, `part-${n}.out.txt`)} with one line per film in the input order. Read no other file.`;
-    writeFileSync(join(out, `part-${n}.txt`), `${top}\n\n${rubric}\n${blocks.join('\n\n')}\n`);
+    const text = `${top}\n\n${rubric}\n${blocks.join('\n\n')}\n`;
+    writeFileSync(join(out, `part-${n}.txt`), text);
+    words.push(wordCount(text));
   }
-  return { films: sample.length, parts };
+  return words;
+}
+
+/** Writes the second tagger's three input files and the sample. */
+export function secondExport(run: Run, out: string): { films: number; parts: number } {
+  const sample = shuffle(drawSecondSample(secondCandidates(run, firstRows(run))), SEED_SECOND);
+  return { films: sample.length, parts: writeSecondParts(out, sample, run.films, SECOND_PART_SIZE).length };
+}
+
+const readSample = (dir: string) => JSON.parse(readFileSync(join(dir, 'sample.json'), 'utf8')) as string[];
+
+/** The sample films of the plot-only stratum (first-run `known` 0), in sample order. */
+const plotOnlySample = (first: ReadonlyMap<string, TagRow>, secondDir: string) => readSample(secondDir).filter((id) => first.get(id)?.known === 0);
+
+/**
+ * The second tagger's input for the retry: the plot-only sample films that the retry re-tagged, with the
+ * retry's input, 75 to a part. The other plot-only sample films kept their stored text and keep their
+ * first-run line.
+ */
+export function secondRetryExport(run: Run, retry: Run, secondDir: string, out: string): { films: number; kept: number; words: number[] } {
+  const plotOnly = plotOnlySample(firstRows(run), secondDir);
+  const films = plotOnly.filter((id) => retry.films.has(id));
+  return { films: films.length, kept: plotOnly.length - films.length, words: writeSecondParts(out, films, retry.films, SECOND_RETRY_PART_SIZE) };
 }
 
 export interface Check {
@@ -260,13 +293,13 @@ export function sessionsCheck(run: Run): string[] {
 }
 
 /** Reads the second tagger's output files of the exported sample. */
-export function readSecond(dir: string): TagLine[] {
-  const sample = JSON.parse(readFileSync(join(dir, 'sample.json'), 'utf8')) as string[];
+export function readSecond(dir: string, partSize = SECOND_PART_SIZE): TagLine[] {
+  const sample = readSample(dir);
   const out: TagLine[] = [];
-  for (let n = 1; (n - 1) * SECOND_PART_SIZE < sample.length; n++) {
+  for (let n = 1; (n - 1) * partSize < sample.length; n++) {
     const file = join(dir, `part-${n}.out.txt`);
     if (!existsSync(file)) throw new Error(`no ${file}`);
-    const ids = sample.slice((n - 1) * SECOND_PART_SIZE, n * SECOND_PART_SIZE);
+    const ids = sample.slice((n - 1) * partSize, n * partSize);
     const lines = readFileSync(file, 'utf8')
       .split('\n')
       .filter((l) => l.trim() !== '')
@@ -289,21 +322,19 @@ export function verdict(checks: readonly Check[]): string {
   return failed.length === 0 ? 'validation: GO' : `validation: NO-GO (${failed.join('; ')})`;
 }
 
-export async function validateRun(run: Run, opts: { catalogue: string; second?: string }): Promise<string[]> {
-  const first = firstRows(run);
-  const lines: string[] = [];
-  const checks: Check[] = [];
+const checkLine = (c: Check) => `${c.name}: ${c.value} ${c.ok === true ? 'OK' : c.ok === false ? 'FAIL' : 'MISSING'}`;
 
-  // Layer 1.
+/** Layer 1 of one run folder: every batch accepted and every film with a row; saves, checker versions and flags. */
+function layer1(run: Run, rows: ReadonlyMap<string, TagRow>, films: Iterable<string>, prefix: string): { checks: Check[]; lines: string[] } {
   const acceptedBatches = run.plan.batches.filter((b) => acceptedRows(run.dir, b.n) != null).map((b) => b.n);
-  const accepted = acceptedBatches.length;
   const journal = readJournal(run.dir);
   const saves = journal.filter((l) => l.event === 'save');
   const reopens = journal.filter((l) => l.event === 'pooled' || l.event === 'reopen' || l.event === 'release').length;
-  checks.push({ name: 'layer 1 accepted batches', value: `${accepted} of ${run.plan.batches.length}`, ok: accepted === run.plan.batches.length });
-  const missing = [...new Set([...run.films.keys(), ...readFixture().map((f) => f.id)])].filter((id) => !first.has(id)).length;
-  checks.push({ name: 'layer 1 films without a row', value: String(missing), ok: missing === 0 });
-  lines.push(`layer 1: saves ${saves.length}, rejected ${saves.filter((l) => l.result === 'REJECT').length}; reopened or released ${reopens}; tagged films ${first.size}`);
+  const missing = [...new Set(films)].filter((id) => !rows.has(id)).length;
+  const checks: Check[] = [
+    { name: `${prefix} accepted batches`, value: `${acceptedBatches.length} of ${run.plan.batches.length}`, ok: acceptedBatches.length === run.plan.batches.length },
+    { name: `${prefix} films without a row`, value: String(missing), ok: missing === 0 },
+  ];
   // A batch's flags and checker version are those of its last save or recheck, unless it was reopened since.
   const last = new Map(journal.filter((l) => l.event !== 'start').map((l) => [l.batch, l]));
   const flags = [...last.values()].flatMap((l) => (l.result === 'PASS' ? (l.flags ?? []) : []));
@@ -312,49 +343,102 @@ export async function validateRun(run: Run, opts: { catalogue: string; second?: 
     for (const l of ls) n.set(l.checker ?? 1, (n.get(l.checker ?? 1) ?? 0) + 1);
     return [...n].sort((a, b) => a[0] - b[0]).map(([v, k]) => `version ${v} ${k}`).join(', ');
   };
-  lines.push(`layer 1 checker: journal lines ${byVersion(journal)}; accepted batches last checked by ${byVersion(acceptedBatches.map((n) => last.get(n)!))}`);
-  lines.push(`layer 1 flags: ${flags.length}`);
-  for (const f of flags) lines.push(`  flag ${f}`);
-  const rated = [...first.values()].filter((r) => run.facts[r.id]?.rating != null);
+  const lines = [
+    `${prefix}: saves ${saves.length}, rejected ${saves.filter((l) => l.result === 'REJECT').length}; reopened or released ${reopens}; tagged films ${rows.size}`,
+    `${prefix} checker: journal lines ${byVersion(journal)}; accepted batches last checked by ${byVersion(acceptedBatches.map((n) => last.get(n)!))}`,
+    `${prefix} flags: ${flags.length}`,
+    ...flags.map((f) => `  flag ${f}`),
+  ];
+  return { checks, lines };
+}
+
+/** Layer 3 on one set of main rows; when a check fails, whether each stratum (`known` as given) passes on its own. */
+function layer3(main: ReadonlyMap<string, TagRow>, second: readonly TagLine[], known: ReadonlyMap<string, 0 | 1>, prefix = 'layer 3') {
+  const g = agreement(main, second);
+  const checks = layer3Checks(g, prefix);
+  const report = `${prefix} report only: exact ${AXES.map((a) => `${a} ${p(g.axes[a].exact)}`).join(', ')}; min_age mean absolute difference ${g.ageMad.toFixed(2)}; mood overlap ${g.moodOverlap.toFixed(2)}`;
+  if (checks.every((c) => c.ok)) return { checks, report, strata: null, applies: false };
+  const passes = (k: 0 | 1) => layer3Checks(agreement(main, second.filter((s) => known.get(s.id) === k)), `known ${k}`).every((c) => c.ok);
+  const [k1, k0] = [passes(1), passes(0)];
+  return { checks, report, strata: `${prefix} strata: known 1 ${k1 ? 'passes' : 'fails'}, known 0 ${k0 ? 'passes' : 'fails'}`, applies: k1 && !k0 };
+}
+
+export interface ValidateOptions {
+  /** The catalogue copy, for the smoke-alarm table. */
+  db: Db;
+  /** The second tagger's folder of the first run. */
+  second?: string;
+  /** The plot-only retry folder; with `second`, the second tagger's retry folder is needed too. */
+  retry?: Run;
+  secondRetry?: string;
+}
+
+export async function validateRun(run: Run, opts: ValidateOptions): Promise<string[]> {
+  if (opts.secondRetry && !(opts.retry && opts.second)) throw new Error('--second-retry needs --retry and --second');
+  if (opts.retry && opts.second && !opts.secondRetry) throw new Error('with --retry, --second needs --second-retry: the plot-only sample films were tagged again with the full plot');
+  const first = firstRows(run);
+  const retried = opts.retry ? firstRows(opts.retry) : new Map<string, TagRow>();
+  // The retry's row replaces the first run's row of every film it re-tagged.
+  const rows = new Map([...first, ...retried]);
+  const lines: string[] = [];
+  const checks: Check[] = [];
+  const add = (part: { checks: Check[]; lines: string[] }) => {
+    checks.push(...part.checks);
+    lines.push(...part.lines);
+  };
+
+  // Layer 1.
+  add(layer1(run, first, [...run.films.keys(), ...readFixture().map((f) => f.id)], 'layer 1'));
+  const rated = [...rows.values()].filter((r) => run.facts[r.id]?.rating != null);
   const gap = (r: TagRow) => r.age - run.facts[r.id]!.rating!;
   lines.push(`layer 1 ages: rated films ${rated.length}; within ${AGE_GAP} years of the rating age ${p(share(rated.map((r) => Math.abs(gap(r)) <= AGE_GAP)))}; more than ${AGE_GAP} years below ${p(share(rated.map((r) => gap(r) < -AGE_GAP)))}`);
-  const { db, close } = await openDb(`pglite:${opts.catalogue}`);
-  try {
-    const stored = await db.execute<{ id: string; title: string; year: number | null; tone: number | null; pace: number | null; intensity: number | null; complexity: number | null }>(
-      sql`select f.id, f.title, f.year, m.tone, m.pace, m.intensity, m.complexity from film f left join film_mood m on m.film_id = f.id`,
-    );
-    const smoke = matchListed(stored.rows, SMOKE_ALARM);
-    lines.push(`layer 1 smoke-alarm films: ${smoke.size} of ${SMOKE_ALARM.length} in the catalogue (stored t p i c -> tags t p i c, family, age, known)`);
-    for (const r of stored.rows.filter((x) => smoke.has(x.id)).sort((a, b) => byQid(a.id, b.id))) {
-      const t = first.get(r.id);
-      lines.push(`  smoke ${r.id} ${r.year ?? ''}: ${r.tone} ${r.pace} ${r.intensity} ${r.complexity} -> ${t ? `${t.t} ${t.p} ${t.i} ${t.c}, ${t.fam}, ${t.age}, ${t.known}` : 'no row'}`);
-    }
-  } finally {
-    await close();
+  const stored = await opts.db.execute<{ id: string; title: string; year: number | null; tone: number | null; pace: number | null; intensity: number | null; complexity: number | null }>(
+    sql`select f.id, f.title, f.year, m.tone, m.pace, m.intensity, m.complexity from film f left join film_mood m on m.film_id = f.id`,
+  );
+  const smoke = matchListed(stored.rows, SMOKE_ALARM);
+  lines.push(`layer 1 smoke-alarm films: ${smoke.size} of ${SMOKE_ALARM.length} in the catalogue (stored t p i c -> tags t p i c, family, age, known)`);
+  for (const r of stored.rows.filter((x) => smoke.has(x.id)).sort((a, b) => byQid(a.id, b.id))) {
+    const t = rows.get(r.id);
+    lines.push(`  smoke ${r.id} ${r.year ?? ''}: ${r.tone} ${r.pace} ${r.intensity} ${r.complexity} -> ${t ? `${t.t} ${t.p} ${t.i} ${t.c}, ${t.fam}, ${t.age}, ${t.known}` : 'no row'}`);
+  }
+  if (opts.retry) {
+    add(layer1(opts.retry, retried, opts.retry.films.keys(), 'layer 1 retry'));
+    const unknown = [...first.values()].filter((r) => r.known === 0).length;
+    lines.push(`layer 1 retry films: ${opts.retry.films.size} of ${unknown} plot-only films re-exported with the full plot section; the other ${unknown - opts.retry.films.size} keep their first-run row`);
   }
 
   // Layer 2.
   const anchors = anchorAgreement(run);
   checks.push({ name: 'layer 2 anchors within one', value: `${p(anchors.withinOne)} of ${anchors.pairs} pairs`, ok: anchors.pairs > 0 && anchors.withinOne >= THRESHOLDS.anchorWithinOne });
   checks.push({ name: 'layer 2 anchors exact', value: p(anchors.exact), ok: anchors.pairs > 0 && anchors.exact >= THRESHOLDS.anchorExact });
+  if (opts.retry) {
+    const a = anchorAgreement(opts.retry);
+    lines.push(`layer 2 retry anchors (report only): within one ${p(a.withinOne)} of ${a.pairs} pairs, exact ${p(a.exact)}`);
+  }
 
-  // Layer 3.
+  // Layer 3. A film's stratum is its first-run `known`, with or without the retry.
   if (opts.second) {
-    const second = readSecond(opts.second);
-    const g = agreement(first, second);
-    const layer3 = layer3Checks(g);
-    checks.push(...layer3);
-    lines.push(`layer 3 report only: exact ${AXES.map((a) => `${a} ${p(g.axes[a].exact)}`).join(', ')}; min_age mean absolute difference ${g.ageMad.toFixed(2)}; mood overlap ${g.moodOverlap.toFixed(2)}`);
-    if (layer3.some((c) => !c.ok)) {
-      const stratum = (known: 0 | 1) => layer3Checks(agreement(first, second.filter((s) => first.get(s.id)?.known === known)), `known ${known}`);
-      const [k1, k0] = [stratum(1), stratum(0)];
-      const retry = k1.every((c) => c.ok) && k0.some((c) => !c.ok);
-      lines.push(`layer 3 strata: known 1 ${k1.every((c) => c.ok) ? 'passes' : 'fails'}, known 0 ${k0.every((c) => c.ok) ? 'passes' : 'fails'}; plot-only retry ${retry ? 'applies' : 'does not apply'}`);
+    const known = new Map([...first].map(([id, r]) => [id, r.known]));
+    let second = readSecond(opts.second);
+    let note = (applies: boolean) => `plot-only retry ${applies ? 'applies' : 'does not apply'}`;
+    if (opts.retry) {
+      const firstRun = layer3(first, second, known, 'first run layer 3');
+      lines.push(firstRun.report, ...(firstRun.strata ? [firstRun.strata] : []), ...firstRun.checks.map(checkLine));
+      const again = readSecond(opts.secondRetry!, SECOND_RETRY_PART_SIZE);
+      const expected = plotOnlySample(first, opts.second).filter((id) => opts.retry!.films.has(id));
+      if (again.map((l) => l.id).join() !== expected.join()) throw new Error(`${opts.secondRetry} must hold the ${expected.length} plot-only sample films that the retry re-tagged, in sample order`);
+      const byId = new Map(again.map((l) => [l.id, l]));
+      second = second.map((l) => byId.get(l.id) ?? l);
+      note = () => 'plot-only retry already used (one retry)';
     }
+    const l3 = layer3(rows, second, known);
+    checks.push(...l3.checks);
+    lines.push(l3.report);
+    if (l3.strata) lines.push(`${l3.strata}; ${note(l3.applies)}`);
   } else {
     checks.push({ name: 'layer 3', value: 'not run', ok: null });
   }
-  for (const c of checks) lines.push(`${c.name}: ${c.value} ${c.ok === true ? 'OK' : c.ok === false ? 'FAIL' : 'MISSING'}`);
+  for (const c of checks) lines.push(checkLine(c));
   lines.push(verdict(checks));
   return lines;
 }
@@ -368,20 +452,36 @@ async function main() {
       'second-export': { type: 'string' },
       sessions: { type: 'boolean', default: false },
       report: { type: 'string' },
+      retry: { type: 'string' },
+      'second-retry': { type: 'string' },
     },
   });
   const run = readRun(values.run);
-  if (values['second-export']) {
-    const r = secondExport(run, values['second-export']);
-    console.log(`tags:validate: ${r.films} films in ${r.parts} parts in ${values['second-export']}`);
+  const retry = values.retry ? readRetry(values.retry) : undefined;
+  const out = values['second-export'];
+  if (out && retry) {
+    if (!values.second) throw new Error('usage: tags:validate -- --retry <retry folder> --second <second tagger folder> --second-export <new folder>');
+    const r = secondRetryExport(run, retry, values.second, out);
+    console.log(`tags:validate: ${r.films} plot-only sample films in ${r.words.length} parts (${r.words.join(', ')} words) in ${out}; ${r.kept} keep their first-run second-tagger line`);
+    return;
+  }
+  if (out) {
+    const r = secondExport(run, out);
+    console.log(`tags:validate: ${r.films} films in ${r.parts} parts in ${out}`);
     return;
   }
   if (values.sessions) {
     for (const l of sessionsCheck(run)) console.log(l);
     return;
   }
-  if (!values.dir) throw new Error('usage: tags:validate -- --dir <catalogue copy> [--second <folder>] [--report <file>]');
-  const lines = await validateRun(run, { catalogue: values.dir, second: values.second });
+  if (!values.dir) throw new Error('usage: tags:validate -- --dir <catalogue copy> [--second <folder>] [--retry <folder> --second-retry <folder>] [--report <file>]');
+  const { db, close } = await openDb(`pglite:${values.dir}`);
+  let lines: string[];
+  try {
+    lines = await validateRun(run, { db, second: values.second, retry, secondRetry: values['second-retry'] });
+  } finally {
+    await close();
+  }
   for (const l of lines) console.log(l);
   if (values.report) writeFileSync(values.report, lines.join('\n') + '\n');
 }

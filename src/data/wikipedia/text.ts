@@ -72,14 +72,14 @@ export function cutWords(text: string, n: number): string {
  * {directors}.`, then what the film is about: the first `PLOT_WORDS` words of the article's
  * plot section, or the lead when the article has no plot section. The lead describes
  * production, cast and awards more than the story, so films with the same kind of acclaim
- * looked alike. Empty parts are left out.
+ * looked alike. Empty parts are left out. `plotWords` raises the plot cap (the plot-only tagging retry).
  */
-export function modelText(facts: TextFacts, lead: string | null, plot: string | null = null): string {
+export function modelText(facts: TextFacts, lead: string | null, plot: string | null = null, plotWords = PLOT_WORDS): string {
   const parts = [sentence(facts.year != null ? `${facts.title} (${facts.year})` : facts.title)];
   if (facts.description) parts.push(sentence(facts.description.charAt(0).toUpperCase() + facts.description.slice(1)));
   if (facts.genres.length > 0) parts.push(`Genres: ${facts.genres.join(', ')}.`);
   if (facts.directors.length > 0) parts.push(`Directed by ${facts.directors.join(', ')}.`);
-  const about = plot ? cutWords(cleanLead(plot), PLOT_WORDS) : lead;
+  const about = plot ? cutWords(cleanLead(plot), plotWords) : lead;
   if (about) parts.push(about);
   return parts.join(' ');
 }
