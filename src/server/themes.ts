@@ -103,13 +103,13 @@ function packTiers(id: ThemeId, rule: SQL, family: 'only' | 'first' | null): SQL
   return [sql`f.primary_genre = ${id}`, sql`${rule} and f.primary_genre is distinct from ${id}`];
 }
 /**
- * The ids of a film theme's pack, up to `PACK_SIZE`: visible, embedded films that pass the rule
+ * The ids of a film theme's pack, up to `size` (`PACK_SIZE`): visible, embedded films that pass the rule
  * and have none of the never genres, tier by tier (`packTiers`), each tier by sitelinks, then
  * popularity, then id. A later tier is read only while the pack is not full. A film that shares a
  * series or a franchise with a film already in the pack is left out. With Kids as the only company
  * answer, the Animation pack holds family films only.
  */
-export async function themePack(db: Db, id: ThemeId, rule: Suitability, about: Partial<Pick<AboutYou, 'neverGenres' | 'watchWith'>> = {}): Promise<string[]> {
+export async function themePack(db: Db, id: ThemeId, rule: Suitability, about: Partial<Pick<AboutYou, 'neverGenres' | 'watchWith'>> = {}, size = PACK_SIZE): Promise<string[]> {
   const theme = filmTheme.get(id);
   if (!theme) return [];
   const kids = about.watchWith?.includes('kids') === true;
@@ -117,13 +117,13 @@ export async function themePack(db: Db, id: ThemeId, rule: Suitability, about: P
   const base = sql`not f.hidden and ${suitabilitySql(id === 'animation' && family === 'only' ? { ...rule, kids: true } : rule)} and ${withoutNeverSql(about.neverGenres)}`;
   const pack = onePerGroup();
   for (const tier of packTiers(id, theme.rule, family)) {
-    if (pack.ids.length >= PACK_SIZE) break;
+    if (pack.ids.length >= size) break;
     const res = await db.execute<GroupedFilm>(sql`
       select f.id, f.series_qid, f.franchise_qid from ${filmEffective} f join film_embedding e on e.film_id = f.id left join ${moodEffective} m on m.film_id = f.id
       where ${base} and ${tier}
       order by f.sitelinks desc, f.pop_pct desc nulls last, substring(f.id from 2)::bigint
       limit ${TIER_ROWS}`);
-    pack.add(res.rows, PACK_SIZE);
+    pack.add(res.rows, size);
   }
   return pack.ids;
 }

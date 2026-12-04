@@ -14,6 +14,7 @@ import { writeOverride } from '../overrides.ts';
 import { createRuntime, type Runtime } from '../runtime.ts';
 import { EMPTY_ABOUT, type AboutYou } from '../about-answers.ts';
 import { badgeProgress, MIN_THEME_TITLES, orderThemes, PACK_SIZE, THEME_IDS, themeOffers, themePack, visibleThemes, type ThemeId } from '../themes.ts';
+import { GENRE_THEME_IDS } from '../theme-ids.ts';
 
 const stub: Embedder = { model: 'stub', dim: EMBEDDING_DIM, embed: async (texts) => texts.map(() => new Float32Array(EMBEDDING_DIM)) };
 let h: DbHandle;
@@ -69,6 +70,27 @@ describe('themes on the fixture catalog', () => {
       const links = part.map((id) => byId.get(id)!.sitelinks);
       expect(links).toEqual([...links].sort((a, b) => b - a));
     }
+  });
+
+  it('reads the other films of a genre bucket only while its primary-genre films leave the pack short', async () => {
+    // The fixture has no genre with 24 primary-genre films, so a pack sized to its primary-genre
+    // films stands in for a full one; the full catalogue's counts are checked on a copy of it.
+    const primaryOf = async (ids: readonly string[], g: string) => {
+      const res = await h.db.execute<{ id: string }>(sql`select id from film where primary_genre = ${g} and id = any(${`{${ids.join(',')}}`}::text[])`);
+      const primary = new Set(res.rows.map((r) => r.id));
+      return ids.filter((id) => primary.has(id));
+    };
+    let checked = 0;
+    for (const g of GENRE_THEME_IDS.filter((id) => id !== 'animation')) {
+      const pack = await themePack(h.db, g, NO_RULE);
+      const primary = await primaryOf(pack, g);
+      expect(pack.slice(0, primary.length), g).toEqual(primary);
+      if (primary.length === 0 || primary.length === pack.length) continue;
+      checked++;
+      expect(await themePack(h.db, g, NO_RULE, {}, primary.length), g).toEqual(primary);
+      expect(await themePack(h.db, g, NO_RULE, {}, primary.length + 1), g).toEqual(pack.slice(0, primary.length + 1));
+    }
+    expect(checked).toBeGreaterThan(0);
   });
 
   it("gives a child's pack only kids-safe films, or offers no pack", async () => {
