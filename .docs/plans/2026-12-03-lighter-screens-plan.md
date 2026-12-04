@@ -884,3 +884,15 @@ Animation, first 10. No answers: Avatar, The Three Caballeros, Mary Poppins, Who
 11. The 92-query cache proof runs both the memory scales and the SQL scales through the cache, because the evaluation reads the memory source.
 12. To reach 1,000 px, About you hides its eyebrow on a phone (as Tonight does) and its lead is one line. Found on the captures (1,034 px) and fixed.
 13. The no-replacement capture is simulated: the answers after the tap came back with no items. No real request in the catalogue runs dry at five.
+
+## Review fixes (U18)
+
+These change items of the deviation lists above.
+
+- Hover styles apply only on devices that can hover (`@media (hover: hover)`), so a replaced card's "Not this" under the finger shows no hover tone.
+- "No other film fits" takes the slot of the card that left, as a list item, and scrolls into view; the list keeps the focus (part B deviation 4 unchanged).
+- One announcement after a replacement: a card being replaced and a card put in a slot (a replacement, an undone one) carry `aria-live="off"`, so the status line alone names them (part B deviation 7 removed).
+- Stats: the rating split is at most 30rem wide, so a lone split across the laptop row keeps each count near its label.
+- Scale cache: at most 50,000 entries, least recently used first out (part B deviation 10 removed). The stamp adds the sum of row versions, so an update committed after a newer transaction (a Postgres server with several writers) also clears it.
+- The pack fill rule is a gate test on the fixture (`themes.test.ts`), with the pack size as a parameter: the fixture has no genre with 24 primary-genre films, so a pack sized to its primary-genre films stands in for a full one. The full-catalogue counts stay a scratch check (`m6c-packs-b.ts`) (part B deviation 8 narrowed).
+- "Not this" and "Hide" lock every card from the tap, not from the saved reaction, so two fast taps start one replacement. Undo never adds a sixth card and leaves a running replacement alone. A rating on a replaced card is saved with the request that brought that card.
