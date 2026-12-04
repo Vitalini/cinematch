@@ -255,6 +255,18 @@ describe('a title typed alone', () => {
     }
     expect((await parseAlone('like Le Salaire de la peur')).request.seed).toMatchObject({ filmId: 'Q20' });
   });
+
+  it('reads a one-word alternate title, or one the rules read a request from, as typed', async () => {
+    const alts = { grave: 'Q21', 'piccoli gangsters': 'Q22', 'summer of the 1980s': 'Q23', 'family plot': 'Q24', 'short cuts': 'Q25', 'not too dark': 'Q26', 'no westerns here': 'Q27' };
+    const rows = Object.entries(alts).map(([key, id]): TitleRow => ({ id, kind: 'film', title: `Film ${id}`, sitelinks: 10, embedded: true, hidden: false, altKeys: [key] }));
+    const plainNames = textNames(buildIndex(rows.map((r) => ({ ...r, altKeys: [] })), []));
+    const altNames = textNames(buildIndex(rows, []));
+    for (const text of Object.keys(alts)) {
+      const read = await parseText(text, { embedder: cozy, names: altNames });
+      expect(read.altTitle, text).toBeUndefined();
+      expect(read, text).toEqual(await parseText(text, { embedder: cozy, names: plainNames }));
+    }
+  });
 });
 
 describe('the surname rule on typed requests', () => {

@@ -530,12 +530,37 @@ function readPerson(out: ParsedText, names: TextNames): void {
  * word: so a topic never borrows an unrelated mood. Feel words ("gritty", "sad", "slow",
  * "makes me think", "tired") set the axes they name, next to a mood when there is one; "slow",
  * "fast-paced" and "not depressing" also bound an axis, and the target stays inside the bound.
- * A text that is only a film's original or alternate title ("Le Salaire de la peur") reads as
- * the film's own title, as a typed title does.
+ * A text of two or more words that is only a film's original or alternate title ("Le Salaire de
+ * la peur") reads as the film's own title, as a typed title does, unless the rules read a mood,
+ * genre, era, person, company, length or negation from it ("Piccoli gangsters" stays a crime request).
  */
 export async function parseText(text: string, deps: ParseDeps): Promise<ParsedText> {
+  const plain = await readText(text, deps);
   const alt = deps.names.altTitle(text);
-  if (alt) return { ...(await parseText(alt.title, deps)), altTitle: { filmId: alt.id, title: alt.title } };
+  if (!alt || readsStructure(text, plain)) return plain;
+  return { ...(await readText(alt.title, deps)), altTitle: { filmId: alt.id, title: alt.title } };
+}
+
+/** True when the rules read a mood, genre, era, person, company, length or negation from the text. */
+function readsStructure(text: string, parsed: ParsedText): boolean {
+  const r = parsed.request;
+  const negations = readNegations(text);
+  return Boolean(
+    r.moodId ||
+      r.genres?.length ||
+      r.namedGenres?.length ||
+      r.years ||
+      parsed.person ||
+      r.company ||
+      r.maxRuntimeMin != null ||
+      negations.applied.length ||
+      negations.dropped.length ||
+      negations.genres.length,
+  );
+}
+
+/** The rules and the embedded rest of one text, as `parseText` describes them. */
+async function readText(text: string, deps: ParseDeps): Promise<ParsedText> {
   const negations = readNegations(text);
   const out = parseRules(negations.text, deps.names);
   readTopic(negations.text, out.request);

@@ -33,7 +33,10 @@ export interface TextNames {
    * spelling of an alternate title.
    */
   title(phrase: string): TitleHit | null;
-  /** The film whose original or alternate title is the whole phrase, when no title is. Never a prefix or a close spelling. */
+  /**
+   * The film whose original or alternate title is the whole phrase of two or more words, when no
+   * title is. Never one word ("grave", "victory"), a prefix or a close spelling.
+   */
   altTitle(phrase: string): TitleHit | null;
   /** The film whose title is closest in spelling, at a trigram similarity of at least `CLOSE_TITLE_MIN_SIMILARITY`. */
   closeTitle(phrase: string): TitleHit | null;
@@ -154,7 +157,7 @@ export function textNames(index: SearchIndex): TextNames {
     },
     altTitle(phrase) {
       const [exact, altExact] = tiers(phrase);
-      const e = exact && !best(exact) && best(altExact!);
+      const e = exact && normalizeTitle(phrase).includes(' ') && !best(exact) && best(altExact!);
       return e ? titleHit(e) : null;
     },
     closeTitle(phrase) {
