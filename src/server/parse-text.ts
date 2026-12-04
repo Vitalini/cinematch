@@ -41,6 +41,8 @@ export interface ParsedText {
   series?: { id: string; title: string };
   /** The seed phrase names no title but is spelled close to a film: no picks, only the offer. */
   didYouMean?: { phrase: string; filmId: string; title: string };
+  /** The whole text is this film's original or alternate title: it reads as the film's own title. */
+  altTitle?: { filmId: string; title: string };
 }
 
 export interface ParseDeps {
@@ -528,8 +530,12 @@ function readPerson(out: ParsedText, names: TextNames): void {
  * word: so a topic never borrows an unrelated mood. Feel words ("gritty", "sad", "slow",
  * "makes me think", "tired") set the axes they name, next to a mood when there is one; "slow",
  * "fast-paced" and "not depressing" also bound an axis, and the target stays inside the bound.
+ * A text that is only a film's original or alternate title ("Le Salaire de la peur") reads as
+ * the film's own title, as a typed title does.
  */
 export async function parseText(text: string, deps: ParseDeps): Promise<ParsedText> {
+  const alt = deps.names.altTitle(text);
+  if (alt) return { ...(await parseText(alt.title, deps)), altTitle: { filmId: alt.id, title: alt.title } };
   const negations = readNegations(text);
   const out = parseRules(negations.text, deps.names);
   readTopic(negations.text, out.request);

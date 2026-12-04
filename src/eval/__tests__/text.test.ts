@@ -44,6 +44,13 @@ describe('the text labels', () => {
       'Cidade de Deus',
     ]);
   });
+
+  it('holds 5 titles typed alone, each named by id and year, and 2 texts that are no title', () => {
+    const alone = loadTextLabels()['whole-titles'];
+    expect(alone.filter((l) => 'film' in l.expect).map((l) => l.text)).toEqual(['Le Salaire de la peur', 'Sen to Chihiro no Kamikakushi', '千と千尋の神隠し', 'Das Leben der Anderen', 'Les Amants']);
+    expect(alone.filter((l) => 'none' in l.expect).map((l) => l.text)).toEqual(['Le Salaire', 'Das Leben']);
+    expect(() => parseTextLabels('whole-titles', '{"text":"Les Amants","expect":{"film":"The Lovers"}}')).toThrow(/whole-titles\.jsonl:1/);
+  });
 });
 
 describe('the frozen parses', () => {

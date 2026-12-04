@@ -82,6 +82,35 @@ describe('the title rule', () => {
     expect(alt.title('salaire de la peor')).toBeNull();
     expect(alt.closeTitle('le salaire de la peor')).toBeNull();
   });
+
+  it('lets a whole alternate title beat the start of another title', () => {
+    const lovers = film('The Lovers', 20, { altKeys: ['les amants'] });
+    const pontNeuf = film('Les Amants du Pont-Neuf', 30);
+    const alt = textNames(buildIndex([lovers, pontNeuf], []));
+    expect(alt.title('Les Amants')?.id).toBe(lovers.id);
+    expect(alt.title('Les Amants du')?.id).toBe(pontNeuf.id);
+  });
+
+  it('names the film of a whole alternate title only when no title is the phrase', () => {
+    const wages = film('The Wages of Fear', 40, { altKeys: ['le salaire de la peur'] });
+    const lovers = film('The Lovers', 20, { altKeys: ['les amants'] });
+    const pontNeuf = film('Les Amants du Pont-Neuf', 30);
+    const professional = film('The Professional', 10);
+    const leon = film('Léon: The Professional', 90, { altKeys: ['the professional'] });
+    const spirited = film('Spirited Away', 100, { altKeys: ['千と千尋の神隠し'] });
+    const alt = textNames(buildIndex([wages, lovers, pontNeuf, professional, leon, spirited], []));
+    expect(alt.altTitle('Le Salaire de la peur')).toEqual({ kind: 'film', id: wages.id, title: 'The Wages of Fear' });
+    expect(alt.altTitle('salaire de la peur')?.id).toBe(wages.id);
+    expect(alt.altTitle('千と千尋の神隠し')?.id).toBe(spirited.id);
+    expect(alt.altTitle('Les Amants')?.id).toBe(lovers.id);
+    for (const phrase of ['Le Salaire', 'le salaire de la peor', 'The Wages of Fear', 'The Professional', 'Les Amants du', '']) expect(alt.altTitle(phrase), phrase).toBeNull();
+  });
+
+  it('names the better-known film when two share a whole alternate title', () => {
+    const older = film('Nosferatu', 50, { altKeys: ['nosferatu eine symphonie des grauens'] });
+    const twin = film('Nosferatu the Remake', 5, { altKeys: ['nosferatu eine symphonie des grauens'] });
+    expect(textNames(buildIndex([twin, older], [])).altTitle('Nosferatu, eine Symphonie des Grauens')?.id).toBe(older.id);
+  });
 });
 
 describe('the person rule', () => {
