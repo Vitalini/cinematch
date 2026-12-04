@@ -5,6 +5,7 @@ import { t } from '../i18n/index.ts';
 import type { Pick, RecommendBody, RecommendResponse } from '../server/recommend-service.ts';
 import { api, ApiError, isAbort } from './api-client.ts';
 import { canAskMore, capExclude, excludeFor, newChain, PICKS_K, replacementOf, requestKey, withPage, withRejected, type Chain } from './pick-chain.ts';
+import { askForMood, noteShown, sessionIds, sessionMood } from './session-picks.ts';
 
 export type RecommendRequestBody = Partial<RecommendBody>;
 
@@ -63,7 +64,8 @@ const ask = (body: RecommendRequestBody, exclude: readonly string[], signal: Abo
 /**
  * One pick list: asks for picks and pages through them ("Five more"), keeps the last request, and
  * replaces one card in place after "Not this" or "Hide". The same request again is the next page;
- * any other request starts a new chain. A newer request aborts an older one.
+ * any other request starts a new chain. A newer request aborts an older one. A mood request also
+ * leaves out the films other moods showed in this visit (`session-picks.ts`).
  */
 export function usePicks() {
   const [view, setView] = useState<PicksView>({ status: 'idle' });
@@ -86,11 +88,15 @@ export function usePicks() {
     const ctrl = start();
     last.current = { body, chain, index, more: false, items: [] };
     setView((v) => (opts.refresh && v.status === 'done' ? { ...v, refreshing: true } : { status: 'loading', slowModel: opts.slowModel === true }));
+    const mood = sessionMood(body);
+    const chainIds = excludeFor(chain, index);
+    const send = (exclude: string[]) => ask(body, exclude, ctrl.signal, opts.slowModel);
     try {
-      const data = await ask(body, excludeFor(chain, index), ctrl.signal, opts.slowModel);
+      const data = mood ? await askForMood(chain.key, mood, index, chainIds, send) : await send(chainIds);
       // An abort while the body was read can still resolve: a newer request owns the view.
       if (ctrl.signal.aborted) return false;
       const items = shownItems(data);
+      if (mood) noteShown(mood, items.map((i) => i.film.id));
       const shown = withPage(chain, index, items.map((i) => i.film.id));
       const more = canAskMore(shown, items.length);
       last.current = { body, chain: shown, index, more, items };
@@ -149,17 +155,21 @@ export function usePicks() {
     const onPage = prev.items.map((i) => i.film.id);
     let found: ShownItem | null = null;
     let failed = false;
+    // A mood request leaves out what other moods showed in this visit, as its pages do.
+    const mood = sessionMood(prev.body);
+    const chainIds = excludeFor(chain, prev.index);
+    const session = mood ? sessionIds(chain.key, mood, chainIds) : [];
     try {
-      const first = capExclude(excludeFor(chain, prev.index));
-      const answer = await ask(prev.body, first, ctrl.signal);
+      const answer = await ask(prev.body, capExclude(chainIds, session), ctrl.signal);
       let next = replacementOf(shownItems(answer), onPage);
-      if (!next && answer.items.length >= PICKS_K) next = replacementOf(shownItems(await ask(prev.body, capExclude([...first, ...onPage]), ctrl.signal)), onPage);
+      if (!next && answer.items.length >= PICKS_K) next = replacementOf(shownItems(await ask(prev.body, capExclude([...chainIds, ...onPage], session), ctrl.signal)), onPage);
       found = next;
     } catch (err) {
       if (isAbort(err)) return null;
       failed = true;
     }
     if (ctrl.signal.aborted) return null;
+    if (found && mood) noteShown(mood, [found.film.id]);
     const cur = last.current!;
     const items = found ? cur.items.map((i) => (i.film.id === filmId ? found : i)) : cur.items.filter((i) => i.film.id !== filmId);
     const shown = found ? withPage(cur.chain, cur.index, [found.film.id]) : cur.chain;
