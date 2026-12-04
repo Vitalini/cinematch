@@ -1,3 +1,6 @@
+import { mkdtempSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
   agesText,
@@ -11,8 +14,12 @@ import {
   judgeRow,
   kidsAgesIds,
   kidsViolations,
+  mergeAges,
+  nextAgesIds,
   pairedBootstrap,
   parseAges,
+  poolKeyPath,
+  readPoolKeys,
   scoreArm,
   unjudgedPairs,
   withoutPooled,
@@ -116,6 +123,31 @@ describe('pool', () => {
     const row = judgeRow(key[0]!.k, 'Cozy', { title: 'A film', year: 1999, runtime: 90, genres: ['comedy'], directors: ['X'], about: 'About.' });
     expect(Object.keys(JSON.parse(row))).toEqual(['k', 'request', 'film']);
     expect(row).not.toMatch(/"arm"|control|expected|"[ABCD]"/);
+  });
+
+  it('draws the controls of a later round from the labels no earlier round pooled', () => {
+    const s = sets();
+    const first = buildPoolKey(unjudgedPairs([armA, armD], s), drawControls(s));
+    // The first round's judged pairs are appended to the labels, as the ingest does.
+    const judged = (set: GoldenSet) => first.filter((r) => !r.control && r.set === set).map((r) => label(r.query_id, r.film_id, 'fit'));
+    const after = Object.fromEntries(Object.entries(s).map(([set, l]) => [set, setOf(l.queries, [...l.labels, ...judged(set as GoldenSet)])])) as Record<GoldenSet, SetLabels>;
+    const pooled = new Set(first.filter((r) => !r.control).map((r) => `${r.query_id} ${r.film_id}`));
+    const again = drawControls(after, undefined, pooled);
+    for (const c of again) expect(pooled.has(`${c.query_id} ${c.film_id}`)).toBe(false);
+    expect(again).toEqual(drawControls(s));
+    expect(unjudgedPairs([armA, armD], after)).toEqual([]);
+  });
+
+  it('keeps one key file per round and counts only the judged round in the agreement', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'pool-key-'));
+    const round1 = [{ k: 'j0001', set: 'main' as const, query_id: 'q01', film_id: 'Q1', control: true, expected: 'fit' as const }];
+    const round2 = [{ k: 'j0002', set: 'main' as const, query_id: 'q01', film_id: 'Q1', control: true, expected: 'fit' as const }];
+    writeFileSync(poolKeyPath(1, dir), JSON.stringify(round1));
+    writeFileSync(poolKeyPath(2, dir), JSON.stringify(round2));
+    expect(poolKeyPath(1, dir)).toBe(join(dir, 'pool-key.json'));
+    expect(poolKeyPath(2, dir)).toBe(join(dir, 'pool-key-2.json'));
+    expect(readPoolKeys(dir)).toEqual([round1, round2]);
+    expect(controlAgreement(readPoolKeys(dir).flat(), [{ k: 'j0001', label: 'fit' }])).toEqual({ agree: 1, total: 1 });
   });
 });
 
@@ -223,6 +255,24 @@ describe('kids ages', () => {
     const ages = parseAges('Q1 1 6\nQ2 0 12\n');
     expect(kidsViolations({ cozy: ['Q1', 'Q2', 'Q3'] }, new Map([['Q3', 13]]), ages)).toEqual(['cozy Q2: second-tagger age 12', 'cozy Q3: rating age 13']);
     expect(() => parseAges('Q1 1 19')).toThrow(/ages line 1/);
+  });
+
+  it('asks a later ages file only for picks without an age, with about half as many films that have none', () => {
+    const catalog = Array.from({ length: 40 }, (_, i) => `Q${i + 1}`);
+    const ages = parseAges('Q1 1 6\nQ2 1 7\nQ30 0 12\nQ31 0 16\n');
+    const ids = nextAgesIds(['Q1', 'Q2', 'Q3', 'Q4', 'Q5', 'Q6', 'Q7', 'Q3'], catalog, ages);
+    expect(ids).toEqual(nextAgesIds(['Q1', 'Q2', 'Q3', 'Q4', 'Q5', 'Q6', 'Q7'], catalog, ages));
+    expect(ids.filter((id) => ['Q3', 'Q4', 'Q5', 'Q6', 'Q7'].includes(id)).sort()).toEqual(['Q3', 'Q4', 'Q5', 'Q6', 'Q7']);
+    expect(ids).toHaveLength(5 + 3);
+    for (const id of ids) expect(ages.has(id)).toBe(false);
+    expect(ids).not.toEqual(kidsAgesIds(['Q3', 'Q4', 'Q5', 'Q6', 'Q7'], catalog.filter((id) => !ages.has(id)), undefined, 3));
+    expect(nextAgesIds(['Q1', 'Q2'], catalog, ages)).toEqual([]);
+  });
+
+  it('reads several ages outputs, the first winning for a film in more than one', () => {
+    const merged = mergeAges([parseAges('Q1 1 6\nQ2 1 10\n'), parseAges('Q2 1 7\nQ3 0 12\n')]);
+    expect([...merged]).toEqual([['Q1', 6], ['Q2', 10], ['Q3', 12]]);
+    expect(kidsViolations({ cozy: ['Q1', 'Q2', 'Q3'] }, new Map(), merged)).toEqual(['cozy Q2: second-tagger age 10', 'cozy Q3: second-tagger age 12']);
   });
 
   it('keeps the lead and the plot words without the fact line', () => {

@@ -7,17 +7,20 @@
  *   npx tsx src/eval/arms.ts --freeze A --dir data/plan-b/arm-a     # writes eval/arms/A.json and A.top20.json
  *   npx tsx src/eval/arms.ts --guard B --dir data/plan-b/cat-b      # freezes again and compares both files
  *   npx tsx src/eval/arms.ts --pool --dir <catalogue> --out data/plan-b/judge
+ *   npx tsx src/eval/arms.ts --pool --append --dir <catalogue> --out data/plan-b/judge/round-2   # next round, key eval/arms/pool-key-2.json
  *   npx tsx src/eval/arms.ts --kids-ages --dir <catalogue> --out data/plan-b/judge
+ *   npx tsx src/eval/arms.ts --kids-ages --dir <catalogue> --out data/plan-b/judge --ages data/plan-b/judge/ages.out.txt   # ages-2.txt
  *   npx tsx src/eval/arms.ts --ingest data/plan-b/judge/part-1.out.jsonl data/plan-b/judge/part-2.out.jsonl
- *   npx tsx src/eval/arms.ts --score [--judge-dir data/plan-b/judge] [--dir <catalogue> --ages <file>]
+ *   npx tsx src/eval/arms.ts --score [--judge-dir data/plan-b/judge] [--dir <catalogue> --ages <file> [--ages <file> ...]]
  *
  * An arm file holds no commit hash and no time, so freezing again on the same catalogue and the
  * same ranking code writes the same bytes. The guard compares the picks section byte for byte
  * (blocking) and the top-20 file with scores. The judge files never name an arm or a control.
- * Labels are appended; no existing row changes.
+ * Labels are appended; no existing row changes. A later judging round writes its own key file and
+ * leaves the earlier keys as they are; the controls of the first round stay the binding agreement.
  */
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { resolve } from 'node:path';
+import { basename, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import { sql } from 'drizzle-orm';
 import { z } from 'zod';
@@ -43,8 +46,11 @@ const KIDS_TOP = 10;
 /** The depth of the second guard file, with scores. */
 export const GUARD_TOP = 20;
 
-/** Pre-registered seeds and thresholds (the plan's KTD9). */
-export const SEEDS = { controls: 44, rejudgeControls: 47, poolOrder: 45, bootstrap: 46, kidsOthers: 48 } as const;
+/**
+ * Pre-registered seeds and thresholds (the plan's KTD9). `kidsOthersAgain` draws the other films of
+ * a later ages file, after the With-kids rule was made stricter.
+ */
+export const SEEDS = { controls: 44, rejudgeControls: 47, poolOrder: 45, bootstrap: 46, kidsOthers: 48, kidsOthersAgain: 49 } as const;
 export const BOOTSTRAP_ITERATIONS = 10_000;
 export const COVERAGE_MIN = 0.95;
 export const CONTROL_AGREEMENT_MIN = 0.8;
@@ -189,7 +195,11 @@ export const poolKeyRowSchema = z
   .object({ k: z.string().regex(/^j\d{4,}$/), set: z.enum(SETS as [GoldenSet, ...GoldenSet[]]), query_id: z.string(), film_id: z.string().regex(/^Q\d+$/), control: z.boolean(), expected: z.enum(['fit', 'miss']).optional() })
   .strict();
 export type PoolKeyRow = z.infer<typeof poolKeyRowSchema>;
-export const POOL_KEY_FILE = resolve(ARMS_DIR, 'pool-key.json');
+/** The key of judging round `round`: `pool-key.json` for the first, `pool-key-<round>.json` after it. */
+export const poolKeyPath = (round: number, dir: string = ARMS_DIR) => resolve(dir, round === 1 ? 'pool-key.json' : `pool-key-${round}.json`);
+export const POOL_KEY_FILE = poolKeyPath(1);
+/** The (query, film) pairs a key sent to the judge, without its controls. */
+const pooledPairs = (key: readonly PoolKeyRow[]) => new Set(key.filter((r) => !r.control).map((r) => pairKey(r.query_id, r.film_id)));
 
 /**
  * Every (query, film) pair in any arm's engine top 5 or main-set baseline top 5 that no label
@@ -211,10 +221,15 @@ export function unjudgedPairs(arms: readonly ArmFile[], sets: Record<GoldenSet, 
   return out;
 }
 
-/** The controls: labelled pairs drawn per set and label with one seed, never a pair the pool holds. */
-export function drawControls(sets: Record<GoldenSet, SetLabels>, seed: number = SEEDS.controls): Array<PoolPair & { expected: 'fit' | 'miss' }> {
+/**
+ * The controls: labelled pairs drawn per set and label with one seed, never a pair the pool holds
+ * and never a pair an earlier round pooled (`pooled`), whose label came from the judge itself.
+ */
+export function drawControls(sets: Record<GoldenSet, SetLabels>, seed: number = SEEDS.controls, pooled: ReadonlySet<string> = new Set()): Array<PoolPair & { expected: 'fit' | 'miss' }> {
   return CONTROL_DRAW.flatMap(([set, label, n], i) => {
-    const candidates = sets[set].labels.filter((l) => l.label === label).map((l) => ({ set, query_id: l.query_id, film_id: l.film_id, expected: label }));
+    const candidates = sets[set].labels
+      .filter((l) => l.label === label && !pooled.has(pairKey(l.query_id, l.film_id)))
+      .map((l) => ({ set, query_id: l.query_id, film_id: l.film_id, expected: label }));
     const unique = [...new Map(candidates.map((c) => [pairKey(c.query_id, c.film_id), c])).values()];
     return shuffle(unique, seed + i * 1000).slice(0, n);
   });
@@ -285,11 +300,14 @@ async function writePool(db: Db, out: string, opts: { append: boolean; rejudge: 
   const sets = loadSets();
   const arms = readArms();
   if (arms.length === 0) throw new Error('no arm file in eval/arms; freeze arm A first');
-  const previous = existsSync(POOL_KEY_FILE) ? readPoolKey() : null;
-  if (previous && !opts.append) throw new Error(`${POOL_KEY_FILE} exists; --append adds a new round to it`);
+  const rounds = readPoolKeys();
+  if (rounds.length > 0 && !opts.append) throw new Error(`${POOL_KEY_FILE} exists; --append writes the key of the next round`);
+  const previous = rounds.flat();
+  const keyFile = poolKeyPath(rounds.length + 1);
+  refuseExisting(keyFile);
   const pairs = unjudgedPairs(arms, sets);
-  const controls = drawControls(sets, opts.rejudge ? SEEDS.rejudgeControls : SEEDS.controls);
-  const key = buildPoolKey(pairs, controls, (previous?.length ?? 0) + 1);
+  const controls = drawControls(sets, opts.rejudge ? SEEDS.rejudgeControls : SEEDS.controls, pooledPairs(previous));
+  const key = buildPoolKey(pairs, controls, previous.length + 1);
   const films = await cards(db, [...new Set(key.map((r) => r.film_id))]);
   const lines = key.map((r) => {
     const card = films.get(r.film_id);
@@ -302,18 +320,26 @@ async function writePool(db: Db, out: string, opts: { append: boolean; rejudge: 
   writeFileSync(resolve(out, 'part-2.jsonl'), lines.slice(half).join('\n') + '\n');
   writeFileSync(resolve(out, 'README.txt'), JUDGE_README);
   mkdirSync(ARMS_DIR, { recursive: true });
-  writeFileSync(POOL_KEY_FILE, JSON.stringify([...(previous ?? []), ...key], null, 1) + '\n');
-  console.log(`pool: ${pairs.length} unjudged pairs from ${arms.map((a) => a.arm).join(', ')} and ${controls.length} controls -> ${out}/part-1.jsonl (${half}), part-2.jsonl (${lines.length - half}); key ${POOL_KEY_FILE}`);
+  writeFileSync(keyFile, JSON.stringify(key, null, 1) + '\n');
+  console.log(`pool round ${rounds.length + 1}: ${pairs.length} unjudged pairs from ${arms.map((a) => a.arm).join(', ')} and ${controls.length} controls -> ${out}/part-1.jsonl (${half}), part-2.jsonl (${lines.length - half}); key ${keyFile}`);
 }
 
 export function readPoolKey(file: string = POOL_KEY_FILE): PoolKeyRow[] {
   return z.array(poolKeyRowSchema).parse(JSON.parse(readFileSync(file, 'utf8')));
 }
 
+/** The keys of every judging round so far, the first round first. */
+export function readPoolKeys(dir: string = ARMS_DIR): PoolKeyRow[][] {
+  const rounds: PoolKeyRow[][] = [];
+  while (existsSync(poolKeyPath(rounds.length + 1, dir))) rounds.push(readPoolKey(poolKeyPath(rounds.length + 1, dir)));
+  return rounds;
+}
+
 // ---------- kids ages ----------
 
-const AGES_HEADER =
-  'Tag every film below by the rubric, but write only "<id> <family> <min_age>" for each film. Write ages.out.txt next to this file with one line per film in the input order. Read no other file.';
+/** The first instruction line of an ages file whose output is `outName`. */
+const agesHeader = (outName: string) =>
+  `Tag every film below by the rubric, but write only "<id> <family> <min_age>" for each film. Write ${outName} next to this file with one line per film in the input order. Read no other file.`;
 
 /**
  * The lead and the first 100 words of the plot: the stored model text without its fact line.
@@ -328,30 +354,52 @@ export function agesText(c: Pick<CardRow, 'title' | 'year' | 'description' | 'ge
   return `${lead} ${cutWords(about, plotWords)}`;
 }
 
-/** The With-kids picks of arm D mixed with other catalogue films, in one shuffled order, with no hint of origin. */
-export function kidsAgesIds(kidsPicks: readonly string[], catalogIds: readonly string[], seed: number = SEEDS.kidsOthers): string[] {
+/** The With-kids picks of arm D mixed with `others` other catalogue films, in one shuffled order, with no hint of origin. */
+export function kidsAgesIds(kidsPicks: readonly string[], catalogIds: readonly string[], seed: number = SEEDS.kidsOthers, others = KIDS_OTHERS): string[] {
   const picks = [...new Set(kidsPicks)];
   const inPicks = new Set(picks);
-  const others = shuffle(catalogIds.filter((id) => !inPicks.has(id)).sort(), seed).slice(0, KIDS_OTHERS);
-  return shuffle([...picks, ...others].sort(), seed);
+  const drawn = shuffle(catalogIds.filter((id) => !inPicks.has(id)).sort(), seed).slice(0, others);
+  return shuffle([...picks, ...drawn].sort(), seed);
 }
 
-async function writeKidsAges(db: Db, out: string): Promise<void> {
+/**
+ * A later ages file: only the With-kids picks without a second-tagger age in `ages`, mixed with
+ * about half as many other films that have no age either, so no film is tagged twice. Empty when
+ * every pick has an age.
+ */
+export function nextAgesIds(kidsPicks: readonly string[], catalogIds: readonly string[], ages: ReadonlyMap<string, number>): string[] {
+  const fresh = [...new Set(kidsPicks)].filter((id) => !ages.has(id));
+  if (fresh.length === 0) return [];
+  return kidsAgesIds(fresh, catalogIds.filter((id) => !ages.has(id)), SEEDS.kidsOthersAgain, Math.round(fresh.length / 2));
+}
+
+/**
+ * Writes `ages.txt`, or with the outputs of earlier ages files (`known`) the next file
+ * `ages-<n>.txt` for the With-kids picks that have no second-tagger age yet.
+ */
+async function writeKidsAges(db: Db, out: string, known: readonly string[]): Promise<void> {
   const d = readArms().find((a) => a.arm === 'D');
   if (!d) throw new Error('eval/arms/D.json is missing; freeze arm D first');
-  const file = resolve(out, 'ages.txt');
+  const picks = Object.values(d.picks.kids).flat();
+  const all = (await db.execute<{ id: string }>(sql`select id from film`)).rows.map((r) => r.id);
+  const ages = mergeAges(known.map((f) => parseAges(readFileSync(f, 'utf8'))));
+  const ids = known.length ? nextAgesIds(picks, all, ages) : kidsAgesIds(picks, all);
+  if (ids.length === 0) {
+    console.log(`kids ages: every With-kids pick of arm D has a second-tagger age in ${known.join(', ')}; nothing written`);
+    return;
+  }
+  const file = resolve(out, known.length ? `ages-${known.length + 1}.txt` : 'ages.txt');
   refuseExisting(file);
   const rubric = readFileSync(RUBRIC_FILE, 'utf8');
-  const all = await db.execute<{ id: string }>(sql`select id from film`);
-  const ids = kidsAgesIds(Object.values(d.picks.kids).flat(), all.rows.map((r) => r.id));
   const films = await cards(db, ids);
   const blocks = ids.map((id) => {
     const c = films.get(id)!;
     return [`=== ${id}`, `Title: ${c.title} (${c.year ?? 'year unknown'}), ${c.runtime_min ?? '?'} min`, `Directors: ${(c.directors ?? []).join(', ')}`, `Genres: ${judgeFilm(c).genres.join(', ')}`, `Text: ${agesText(c)}`].join('\n');
   });
   mkdirSync(out, { recursive: true });
-  writeFileSync(file, [AGES_HEADER, rubric.trim(), ...blocks].join('\n\n') + '\n');
-  console.log(`kids ages: ${ids.length} films (${new Set(Object.values(d.picks.kids).flat()).size} With-kids picks of arm D) -> ${file}`);
+  writeFileSync(file, [agesHeader(basename(file, '.txt') + '.out.txt'), rubric.trim(), ...blocks].join('\n\n') + '\n');
+  const asked = ids.filter((id) => picks.includes(id)).length;
+  console.log(`kids ages: ${ids.length} films (${asked} With-kids picks of arm D, ${ids.length - asked} other films) -> ${file}`);
 }
 
 /** Second-tagger ages from lines `<id> <family> <min_age>`. */
@@ -363,6 +411,13 @@ export function parseAges(text: string): Map<string, number> {
     if (!m || Number(m[3]) > 18) throw new Error(`ages line ${i + 1}: expected "<id> <family 0|1> <min_age 0-18>"`);
     out.set(m[1]!, Number(m[3]));
   });
+  return out;
+}
+
+/** The ages of several ages outputs; for a film in more than one, the first output wins. */
+export function mergeAges(outputs: ReadonlyArray<ReadonlyMap<string, number>>): Map<string, number> {
+  const out = new Map<string, number>();
+  for (const ages of outputs) for (const [id, age] of ages) if (!out.has(id)) out.set(id, age);
   return out;
 }
 
@@ -405,7 +460,7 @@ const labelsFile = (set: GoldenSet) => resolve(GOLDEN_DIR, GOLDEN_SETS[set] + LA
 const readJudged = (files: readonly string[]) => files.flatMap((f) => parseJsonl(readFileSync(f, 'utf8'), judgedSchema, f));
 
 function ingest(files: readonly string[]): void {
-  const key = readPoolKey();
+  const key = readPoolKeys().flat();
   const judged = readJudged(files);
   const sets = loadSets();
   for (const set of SETS) {
@@ -464,7 +519,7 @@ export function pairedBootstrap(a: ReadonlyMap<string, number>, d: ReadonlyMap<s
 
 /** Labels without the pooled pairs: the old-label scores, report only. */
 export function withoutPooled(sets: Record<GoldenSet, SetLabels>, key: readonly PoolKeyRow[]): Record<GoldenSet, Pick<SetLabels, 'queries' | 'index'>> {
-  const pooled = new Set(key.filter((r) => !r.control).map((r) => pairKey(r.query_id, r.film_id)));
+  const pooled = pooledPairs(key);
   return Object.fromEntries(
     SETS.map((set) => {
       const index: LabelIndex = new Map();
@@ -567,11 +622,11 @@ export function formatScores(scores: readonly ArmScore[], title: string): string
   return out;
 }
 
-async function score(opts: { judgeDir?: string; dir?: string; ages?: string }): Promise<void> {
+async function score(opts: { judgeDir?: string; dir?: string; ages: readonly string[] }): Promise<void> {
   const arms = readArms();
   if (arms.length === 0) throw new Error('no arm file in eval/arms');
   const sets = loadSets();
-  const key = existsSync(POOL_KEY_FILE) ? readPoolKey() : [];
+  const key = readPoolKeys().flat();
   const pooled = arms.map((a) => scoreArm(a, sets));
   console.log(formatScores(pooled, key.length ? 'pooled labels' : 'labels (nothing pooled yet)').join('\n'));
   if (key.length) console.log(['', ...formatScores(arms.map((a) => scoreArm(a, withoutPooled(sets, key))), 'old labels (report only)')].join('\n'));
@@ -583,19 +638,20 @@ async function score(opts: { judgeDir?: string; dir?: string; ages?: string }): 
       console.log(`bootstrap ${set}: D - A ${f3(b.mean)} [${f3(b.lo)}, ${f3(b.hi)}]`);
     }
   }
+  // The outputs directly in the judge folder: a later round's controls in a subfolder never count here.
   let controls: { agree: number; total: number } | undefined;
   if (opts.judgeDir) {
     const files = readdirSync(opts.judgeDir).filter((f) => /^part-\d+\.out\.jsonl$/.test(f)).map((f) => resolve(opts.judgeDir!, f));
     controls = controlAgreement(key, readJudged(files));
   }
   let kids: string[] | undefined;
-  if (d && opts.dir && opts.ages) {
+  if (d && opts.dir && opts.ages.length) {
     const armD = arms.find((x) => x.arm === 'D')!;
     const { db, close } = await openDb(`pglite:${opts.dir}`);
     try {
       const ids = [...new Set(Object.values(armD.picks.kids).flat())];
       const res = await db.execute<{ id: string; min_age: number | null }>(sql`select id, min_age from film where id = any(${`{${ids.join(',')}}`}::text[])`);
-      kids = kidsViolations(armD.picks.kids, new Map(res.rows.map((r) => [r.id, r.min_age])), parseAges(readFileSync(opts.ages, 'utf8')));
+      kids = kidsViolations(armD.picks.kids, new Map(res.rows.map((r) => [r.id, r.min_age])), mergeAges(opts.ages.map((f) => parseAges(readFileSync(f, 'utf8')))));
     } finally {
       await close();
     }
@@ -619,7 +675,7 @@ async function main(): Promise<void> {
       rejudge: { type: 'boolean', default: false },
       'judge-dir': { type: 'string' },
       guard: { type: 'string' },
-      ages: { type: 'string' },
+      ages: { type: 'string', multiple: true, default: [] },
     },
   });
   if (values.ingest) return ingest(positionals);
@@ -646,7 +702,7 @@ async function main(): Promise<void> {
     } else if (values.pool) {
       await writePool(db, values.out ?? fromRoot('data', 'plan-b', 'judge'), { append: values.append, rejudge: values.rejudge });
     } else if (values['kids-ages']) {
-      await writeKidsAges(db, values.out ?? fromRoot('data', 'plan-b', 'judge'));
+      await writeKidsAges(db, values.out ?? fromRoot('data', 'plan-b', 'judge'), values.ages);
     } else throw new Error('name one of --freeze, --guard, --pool, --kids-ages, --ingest, --score');
   } finally {
     await close();
