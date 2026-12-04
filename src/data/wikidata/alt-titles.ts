@@ -2,7 +2,8 @@
  * The `alt-titles` setup step: every film's original titles (P1476) and original-language labels,
  * folded the way the search index folds titles, in `film.alt_keys` when they differ from the key of
  * the film's own title. It takes the films whose `alt_keys` is still null in chunks of 300, one
- * transaction per chunk, so a stopped run resumes at the next chunk. Search does not read the column.
+ * transaction per chunk, so a stopped run resumes at the next chunk. Search and the title resolver read
+ * the column (`alt-exact`, `alt-prefix`).
  */
 import { asc, eq, isNull } from 'drizzle-orm';
 import type { Db } from '../../db/client.ts';

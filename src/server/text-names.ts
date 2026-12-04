@@ -27,7 +27,10 @@ export interface PersonHit {
 }
 
 export interface TextNames {
-  /** The film, else the series, whose title is the phrase, else one that starts with it at a word boundary. */
+  /**
+   * The film, else the series, whose title is the phrase, else one that starts with it at a word
+   * boundary; then the same on the films' alternate titles. Never a close spelling of an alternate title.
+   */
   title(phrase: string): TitleHit | null;
   /** The film whose title is closest in spelling, at a trigram similarity of at least `CLOSE_TITLE_MIN_SIMILARITY`. */
   closeTitle(phrase: string): TitleHit | null;
@@ -127,7 +130,9 @@ export function textNames(index: SearchIndex): TextNames {
       const keys = [...new Set([qk, bareOf(qk)])];
       const exact = (e: TitleEntry) => keys.includes(e.key) || keys.includes(e.bare);
       const prefix = (e: TitleEntry) => [e.key, e.bare].some((k) => keys.some((q) => k.startsWith(`${q} `)));
-      for (const match of qk.includes(' ') || qk.length >= PREFIX_MIN_CHARS ? [exact, prefix] : [exact]) {
+      const altExact = (e: TitleEntry) => e.alts.some((a) => keys.includes(a.key) || keys.includes(a.bare));
+      const altPrefix = (e: TitleEntry) => e.alts.some((a) => [a.key, a.bare].some((k) => keys.some((q) => k.startsWith(`${q} `))));
+      for (const match of qk.includes(' ') || qk.length >= PREFIX_MIN_CHARS ? [exact, prefix, altExact, altPrefix] : [exact, altExact]) {
         const found = titles.filter(match).sort(byFame);
         const best = found.find((e) => e.kind === 'film') ?? found[0];
         if (best) return titleHit(best);

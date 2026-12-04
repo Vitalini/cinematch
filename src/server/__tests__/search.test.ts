@@ -155,6 +155,35 @@ describe('exact, then prefix, then the closest titles', () => {
   });
 });
 
+describe('alternate titles', () => {
+  const row = (id: string, title: string, sitelinks: number, altKeys: string[]): TitleRow => ({ id, kind: 'film', title, sitelinks, embedded: true, hidden: false, altKeys });
+  const alt = buildIndex(
+    [row('Q1', 'The Wages of Fear', 44, ['le salaire de la peur']), row('Q2', 'The Professional', 10, ['le professionnel']), row('Q3', 'Léon: The Professional', 90, ['leon', 'the professional'])],
+    [],
+  );
+  const hits = (q: string) => queryIndex(alt, q, { limit: 10 }).map((hit) => `${hit.id} ${hit.match}`);
+
+  it('finds a film by its original title, whole or as a prefix, with or without its leading article', () => {
+    expect(hits('Le Salaire de la peur')).toEqual(['Q1 alt-exact']);
+    expect(hits('salaire de la peur')).toEqual(['Q1 alt-prefix']);
+    expect(hits('le salaire')).toEqual(['Q1 alt-prefix']);
+  });
+
+  it('ranks a film by its own title before a film by an alternate title', () => {
+    expect(hits('the professional')).toEqual(['Q2 exact', 'Q3 alt-exact']);
+  });
+
+  it('never matches an alternate title by a word inside it, a substring or a close spelling', () => {
+    expect(hits('de la peur')).toEqual([]);
+    expect(hits('salaire de la peor')).toEqual([]);
+  });
+
+  it('counts an alternate hit as a real match, not only the closest titles', () => {
+    expect(onlyClosest(queryIndex(alt, 'salaire de la peur', { limit: 10 }))).toBe(false);
+    expect(onlyClosest([{ match: 'alt-exact' }])).toBe(false);
+  });
+});
+
 describe('queryIndex speed', () => {
   it('answers on 15,000 titles and 70,000 names with a p95 under 20 ms', () => {
     const rand = fc.sample(fc.stringMatching(/^[a-z]{3,9}( [a-z]{2,9}){0,3}$/), { numRuns: 85_000, seed: 7 });

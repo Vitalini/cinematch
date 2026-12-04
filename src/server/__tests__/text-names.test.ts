@@ -68,6 +68,20 @@ describe('the title rule', () => {
     expect(names.closeTitle('Upp')).toBeNull();
     expect(names.title('Arival')).toBeNull();
   });
+
+  it('takes a film by an alternate title after the titles, whole or from a word boundary, never by a close spelling', () => {
+    const wages = film('The Wages of Fear', 40, { altKeys: ['le salaire de la peur'] });
+    const professional = film('The Professional', 10, { altKeys: ['le professionnel'] });
+    const leon = film('Léon: The Professional', 90, { altKeys: ['leon', 'the professional'] });
+    const alt = textNames(buildIndex([wages, professional, leon], []));
+    expect(alt.title('Le Salaire de la peur')?.id).toBe(wages.id);
+    expect(alt.title('salaire de la peur')?.id).toBe(wages.id);
+    expect(alt.title('le salaire de')?.id).toBe(wages.id);
+    expect(alt.title('the professional')?.id).toBe(professional.id);
+    expect(alt.title('Leon')?.id).toBe(leon.id);
+    expect(alt.title('salaire de la peor')).toBeNull();
+    expect(alt.closeTitle('le salaire de la peor')).toBeNull();
+  });
 });
 
 describe('the person rule', () => {
