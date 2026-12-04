@@ -245,7 +245,7 @@ Baselines: main popular 0.204, genre 0.525; relevance 0.110, 0.280; mood 0.125, 
   - Fix 2 (U11c, only if after fix 1, or without it, any bare mood on catalogue C still has 3+ of 5 picks in one band): `maxPerEra` 2 in `breaksCap`. Off when the request names an era, and off when the About-you answers name 1 or 2 bands; when the answers name 3 or 4 bands, the spread stays on among those bands (Reading 11).
   - Each fix is one switch commit with both snapshot sets. `catalog:report` prints the median and band shares after each.
 - **KTD12. Seed similarity (B8).** For "like X" with a tagged seed: (a) the seed's cap key admits at most 1 pick; (b) audience distance: when the seed's `family` is true, a candidate whose `max(ageMin, rating age)` exceeds the seed's by more than 4 years loses 0.1 of score; (c) shared mood: candidates whose top-3 tag moods share none with the seed's top 3 rank after those that share one; if fewer than 5 share, the rest fill by score; (d) `SEED_AXIS_SHARE` 0.35 or 0.4. Measure: hits = expected neighbours (T1) in the top 5 of "like <seed>" (empty profile, solo), summed over 20 seeds, for share 0.2 without (b)-(c) (the arm-C state), 0.35 and 0.4 with (a)-(c). Choose the share with more hits (tie → 0.35). Ship (a)-(d) only if its hits ≥ the arm-C hits; else ship (a) only and report. The commit lists the primary-genre mix of the 100 picks (the "generic light comedies" risk).
-- **KTD13. Alternate titles (B9).** Migration `drizzle/0007_alt_titles.sql`: `film.alt_keys text[] not null default '{}'`. Setup step `alt-titles` (after `extra`): chunks of 300 ids, P1476 and the label in the original language (P364 → P424), folded with `normalizeTitle`, kept when different from the primary key; resumable by chunk; `fetchTitle` does the same for one film. Search: new tiers after `prefix`: `alt-exact`, `alt-prefix`; `onlyClosest` treats them as real hits; a hit shows the canonical title and year. Resolver (`textNames().title`): exact, prefix, alt exact, alt prefix; no fuzzy match on alternate keys. Rule: on catalogue C with the U3 and U13a labels, X2 with the resolver must keep wrong 0, series → film 0, false seeds ≤ 1, misses not above X2 without the resolver, and resolve the 6 alternate-title probes; else the resolver part is reverted in the same unit and search keeps alternate matching.
+- **KTD13. Alternate titles (B9).** Migration `drizzle/0007_alt_titles.sql`: `film.alt_keys text[]`, nullable like every migration of this plan: null until the step has run for the film, empty when no alternate title differs. Setup step `alt-titles` (after `extra`): the films with null keys, chunks of 300 ids, P1476 and the label in the original language (P364 → P424), folded with `normalizeTitle`, kept when different from the primary key; resumable by chunk; `fetchTitle` does the same for one film. Search: new tiers after `prefix`: `alt-exact`, `alt-prefix`; `onlyClosest` treats them as real hits; a hit shows the canonical title and year. Resolver (`textNames().title`): exact, prefix, alt exact, alt prefix; no fuzzy match on alternate keys. Rule: on catalogue C with the U3 and U13a labels, X2 with the resolver must keep wrong 0, series → film 0, false seeds ≤ 1, misses not above X2 without the resolver, and resolve the 6 alternate-title probes; else the resolver part is reverted in the same unit and search keeps alternate matching.
 - **KTD14. Equal titles (B12).** No ranking change (Reading 9). Tests: an index with Frozen 2013 (110 sitelinks) and Frozen 2010 (22): search "frozen" lists 2013 first; the resolver returns 2013; Moana 2016 before 2026 and 1926; every film hit in the search and Similar pickers shows the year.
 - **KTD15. Commit order and arms.** See the table below. Zero-shot snapshot files change only in rows marked "switch". The data file is committed by the orchestrator, alone in its commit.
 - **KTD16. Rollout (B11).** See "Data rollout". `scripts/swap-check.ts` opens both folders with PGlite directly (no migrations, read-only transaction) and compares the profile-side tables.
@@ -411,6 +411,58 @@ Every code unit: `bash scripts/gate.sh` prints `PASS` (on a busy machine `search
 - **Done by:** offline worker; the orchestrator commits `eval/arms/B.json` and the plan section.
 - **Steps:** follow "Part A as built" for the exact commands; every network step reads the clean cache `data/plan-b/cache-live` (decision E). `cp -R data/pglite-full data/plan-b/cat-b`; with `DATABASE_URL=pglite:data/plan-b/cat-b`: `npm run catalog:add` (its log lists the films with no English label, Reading 8), `npm run setup -- --only alt-titles`, `npm run setup -- --only genres`, `npm run setup -- --only derive`; `npm run catalog:report` (the 40 named titles present); `npx tsx src/eval/arms.ts --freeze B --dir data/plan-b/cat-b`; golden main, relevance, mood (old labels), eval:about, eval:age, eval:text. Append "Catalogue as built (part A)" to this plan: counts, the report, the eval lines, X2.
 - **Acceptance:** films 12,528; 40 of 40 named titles; eval:about and eval:age OK; X2 OK on the U3a labels.
+
+### Part A as built
+
+Runbook for W1 and the tag run, with the commands as the code takes them. Every command runs in the repository folder, on a copy under `data/plan-b/`, one process per data folder; `data/pglite-full` is only ever copied. Every step that can reach the network reads the clean cache: `export CINEMATCH_CACHE_ROOT=data/plan-b/cache-live`. A build refuses a genre tree of fewer than 200 genres and any cache entry that holds an id of the recorded test range (decision E).
+
+**What part A built, and where it differs from the units above**
+
+- `genres` step (U4a, U4b): scope as decision A; it saves the genre tree with the run date in its step record and prints the genres moved since the last saved tree. It also replaces a studio-canon series on every stored film by the film's real series, or clears it (one relations query for those films). On a copy of the full data with the clean cache: 83 films in scope, 78 changed; the primary genre changed for 65 films, all from `animation` (fantasy 28, science fiction 7, comedy 7, music 7, adventure 7, mystery 3, war 2, family 2, documentary 1, none 1); 13 films changed buckets only (9 lose `animation`, which they had only through live-action/animated; 4 gain it from the class); 0 films changed outside the scope; `text` then `embed` re-embedded 0 of 12,000 films. The film with no primary genre is Arthur 3: The War of the Two Worlds: its only genre is live-action/animated and it is not typed an animated film, so it has no bucket (362 films had none before). 5 stored films had a canon series; all 5 are cleared and none has a real film series. Frozen (2013) carries only the Disney canon among film-series values, so the canon test uses Lady and the Tramp (the canon and its own series).
+- Genre-tree drift, re-counted on clean trees: the old rule on the tree of the clean cache (438 genres) gives the stored values of all 12,000 films (0 differ); on a tree fetched on 2026-12-03 (441 genres, 5 genres moved) 25 primary genres and 25 more bucket lists would differ. Those films are outside the step's scope.
+- New films (decision C): of the 528 new films, 13 have `animation` as their only bucket and get it as the primary genre.
+- `alt-titles` (U5): nullable column (KTD13 above). The admin add of one title stores the same keys.
+- Kids fallback (U6): `familyFilm` admits 372 films on the full data (9 fewer); against arm A only the With-kids picks of mind_bending change.
+- Tag run tools (U7): `tags:export` also writes `check-facts.json` (hidden rating ages and genre buckets for the checker; the worker never reads it), takes `--model <tagger model id>` (written into every row), and refuses an anchor count that the run's batches cannot hold (2 anchors per batch; 40 anchors need 20 batches). `--batch-size` and `--anchors` exist for dry runs only. `tags:next` needs `--session <id>` (C.1 above), prints `WAIT` when every open batch is claimed and `SESSION FULL` after `--max` batches (default 3). The plot-only retry export of KTD8 (`--full-plot --only-unknown`) is not built; the retry needs it only after a NO-GO of that kind.
+- Validation (U8): `tags:validate -- --dir <catalogue> [--second <folder>] [--report <file>]`, `--second-export <folder>`, `--sessions`. `eval:seeds -- --input` writes the judge's seed file; `--score` measures the share the code has (0.2 until U12 adds the others).
+
+**W1: catalogue B and arm B**
+
+```text
+export CINEMATCH_CACHE_ROOT=data/plan-b/cache-live
+rm -rf data/plan-b/cat-b && cp -R data/pglite-full data/plan-b/cat-b
+export DATABASE_URL=pglite:data/plan-b/cat-b
+npm run catalog:add                      # 528 films; prints each film with no English label (about 119)
+npm run setup -- --only alt-titles       # about 42 requests, all films
+npm run setup -- --only genres           # scope: animation bucket and the 532 listed films; canon series
+npm run setup -- --only derive
+npm run catalog:report -- --dir data/plan-b/cat-b       # films 12,528; named titles 40 of 40
+npm run eval:arms -- --freeze B --dir data/plan-b/cat-b # eval/arms/B.json and B.top20.json
+for s in main relevance mood; do npx tsx src/eval/run.ts --dir data/plan-b/cat-b --set $s; done
+npm run eval:about -- --dir data/plan-b/cat-b
+npm run eval:age -- --dir data/plan-b/cat-b
+npm run eval:text -- --dir data/plan-b/cat-b            # X2 green on the U3a labels
+```
+
+A stopped `catalog:add` resumes at its next chunk when run again. The genres step prints `genre tree saved` on its first run; a later run prints the genres moved since. The rebase guard is `npm run eval:arms -- --guard B --dir data/plan-b/cat-b` (exit 1 when the picks or the top 20 differ).
+
+**The tag run (T1-T5)**
+
+```text
+npm run tags:export -- --dir data/plan-b/cat-b --out data/plan-b/tagging --model <tagger model id>
+# one worker session, message file C.1 with a new session id each time (s001, s002, ...):
+npm run --silent tags:next -- --session s001     # BATCH N and 40 JSON lines | DONE | WAIT | SESSION FULL
+#   the worker writes data/plan-b/tagging/batches/N.out.txt
+npm run --silent tags:save -- N                  # PASS, or REJECT with reasons (exit 1); flags are listed
+npm run tags:validate -- --sessions              # the run-length rule after the first 10 sessions
+npm run tags:validate -- --second-export data/plan-b/second    # T3 input: part-1..3.txt, sample.json
+npm run tags:validate -- --dir data/plan-b/cat-b --second data/plan-b/second --report catalog/film-tags-report.txt
+npm run tags:assemble                            # catalog/film-tags.jsonl; refuses while a film has no row
+npm run eval:seeds -- --input --dir data/plan-b/cat-b           # data/plan-b/seeds/input.txt for T1
+npm run eval:seeds -- --resolve --dir data/plan-b/cat-b         # eval/seeds/neighbours.jsonl
+```
+
+Resume: a stopped session leaves its claim; the next `tags:next` of the same session gets the batch back, and after 30 minutes any session takes it over and redoes it. A lost accepted output is handed out again. Batches 1-10 get their drift check together once all ten are in; a batch that drifts is reopened and listed in the journal. Run folder: `films.jsonl`, `plan.json`, `anchors.json`, `rubric.sha`, `check-facts.json`, `claims/`, `batches/<n>.out.txt` and `<n>.tags.jsonl`, `journal.jsonl`, `pooled-check.json`.
 
 ### Tagging and validation
 
@@ -683,11 +735,12 @@ MINIMUM AGE (min_age): the youngest age at which a typical child can watch witho
 Task: tag films for CineMatch. One session = at most 3 batches. Work only in this repository folder.
 Do not change any tracked file. Do not open data/pglite-full or any data folder. No network.
 1. Read src/data/axes/rubric.txt in full. Follow it exactly for every film.
-2. Run: npm run tags:next
-   It prints a batch number N and 40 films as JSON lines. If it prints DONE, stop and answer "DONE".
+2. Run: npm run --silent tags:next -- --session <session id>
+   It prints "BATCH N" and 40 films as JSON lines. If it prints DONE, stop and answer "DONE".
+   If it prints WAIT or SESSION FULL, stop and answer with that line.
 3. Write data/plan-b/tagging/batches/N.out.txt: one line per film, in the input order, in the rubric's line format.
    Judge each film on its own. Do not read earlier batches, other files or the network.
-4. Run: npm run tags:save -- N
+4. Run: npm run --silent tags:save -- N
    PASS: go to step 2 (at most 3 batches in this session).
    REJECT: read the reasons, delete N.out.txt, tag the batch again once, run tags:save again.
    A second REJECT: stop and answer with the reasons.
