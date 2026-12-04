@@ -84,7 +84,7 @@ describe('applying the tag file', () => {
       await tagCatalog(h.db, promptEmbedder);
       expect((await rows())[tagged!]).toMatchObject({ method: 'tags', intensity: 5 });
       await tagCatalog(h.db, promptEmbedder, { overwriteTags: true });
-      expect((await rows())[tagged!]).toMatchObject({ method: 'zero_shot', family: true });
+      expect((await rows())[tagged!]).toMatchObject({ method: 'zero_shot', family: null, tagMinAge: null, known: null });
     } finally {
       await h.close();
     }

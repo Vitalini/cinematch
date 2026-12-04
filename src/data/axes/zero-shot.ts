@@ -191,7 +191,8 @@ export async function tagCatalog(
       ? insert.onConflictDoNothing({ target: filmMood.filmId })
       : insert.onConflictDoUpdate({
           target: filmMood.filmId,
-          set: excludedSet(filmMood, ['tone', 'pace', 'intensity', 'complexity', 'moods', 'familyOk', 'method', 'methodVersion', 'textHash', 'taggedAt']),
+          // A zero-shot row carries no tag-file columns: a `tags` row it overwrites stops counting as tagged.
+          set: excludedSet(filmMood, ['tone', 'pace', 'intensity', 'complexity', 'moods', 'familyOk', 'family', 'tagMinAge', 'known', 'method', 'methodVersion', 'textHash', 'taggedAt']),
           ...(kept.length ? { setWhere: notInArray(filmMood.method, kept) } : {}),
         }));
   }
