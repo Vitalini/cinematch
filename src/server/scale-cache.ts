@@ -27,7 +27,7 @@ export const scaleKey = (ref: ScaleRef): string =>
  * re-embedded film) or a delete changes it, whatever path wrote it: an updated row gets a newer
  * version, and a table that only lost rows has fewer of them.
  */
-export async function embeddingStamp(db: Db): Promise<string> {
+async function embeddingStamp(db: Db): Promise<string> {
   const res = await db.execute<{ n: number; v: string | null }>(sql`select count(*)::int as n, max(xmin::text::bigint)::text as v from film_embedding`);
   const row = res.rows[0];
   return `${row?.n ?? 0}:${row?.v ?? ''}`;
@@ -58,17 +58,21 @@ export function createScaleCache(): ScaleCache {
       }
       const keys = refs.map(scaleKey);
       const found = new Map<string, SimilarityScale>();
-      const missing: number[] = [];
-      keys.forEach((key, i) => {
+      const missing = new Map<string, ScaleRef>();
+      refs.forEach((ref, i) => {
+        const key = keys[i]!;
         const hit = entries.get(key);
         if (hit) found.set(key, hit);
-        else if (!missing.some((j) => keys[j] === key)) missing.push(i);
+        else if (!missing.has(key)) missing.set(key, ref);
       });
-      if (missing.length > 0) {
-        const measured = await measure(missing.map((i) => refs[i]!));
-        missing.forEach((i, n) => found.set(keys[i]!, measured[n]!));
+      if (missing.size > 0) {
+        const measured = await measure([...missing.values()]);
         // Kept only when no lookup has seen a newer table since this one started.
-        if (stamp === now) missing.forEach((i) => entries.set(keys[i]!, found.get(keys[i]!)!));
+        const keep = stamp === now;
+        [...missing.keys()].forEach((key, n) => {
+          found.set(key, measured[n]!);
+          if (keep) entries.set(key, measured[n]!);
+        });
       }
       return keys.map((key) => found.get(key)!);
     },

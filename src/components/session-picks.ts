@@ -25,9 +25,11 @@ export function sessionIds(key: string, mood: MoodId, chainIds: readonly string[
   if (kept) return kept;
   const taken = new Set(chainIds);
   const ids: string[] = [];
-  for (let i = shown.length - 1; i >= 0 && taken.size + ids.length < MAX_EXCLUDE; i--) {
+  for (let i = shown.length - 1; i >= 0 && taken.size < MAX_EXCLUDE; i--) {
     const { mood: m, id } = shown[i]!;
-    if (m !== mood && !taken.has(id) && !ids.includes(id)) ids.push(id);
+    if (m === mood || taken.has(id)) continue;
+    taken.add(id);
+    ids.push(id);
   }
   firstExclude.set(key, ids);
   return ids;
