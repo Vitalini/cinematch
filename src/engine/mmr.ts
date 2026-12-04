@@ -1,15 +1,23 @@
 import { eraOf, implicitRequest } from './about.ts';
 import { compareQids, seriesCapKey } from './filters.ts';
 import type { Candidate, EraId, MoodId, RecommendInput } from './types.ts';
-import { round6, type Scored } from './score.ts';
+import { round6, seedRules, topMoods, type Scored } from './score.ts';
 import { dot } from './vector.ts';
 import type { Weights } from './weights.ts';
 
 /** Higher score first; ties by QID, ascending. */
 export const byScore = (a: Scored, b: Scored) => b.score - a.score || compareQids(a.candidate.id, b.candidate.id);
 
-/** True when taking `s` would put a third film of one series, one primary genre or one release band into `picked`. */
-export function breaksCap(s: Scored, picked: readonly Scored[], weights: Weights): boolean {
+/** The caps of a request: the weights' caps and, under the seed rules, the seed's series or franchise. */
+export type Caps = Weights & { seedSeries?: string | null };
+/** A "like X" request with a tagged seed takes at most this many films of the seed's series or franchise. */
+export const SEED_SERIES_MAX = 1;
+
+/**
+ * True when taking `s` would put a third film of one series, one primary genre or one release band
+ * into `picked`, or a second film of the seed's series.
+ */
+export function breaksCap(s: Scored, picked: readonly Scored[], weights: Caps): boolean {
   const series = seriesCapKey(s.candidate);
   const genre = s.candidate.primaryGenre;
   const era = eraOf(s.candidate.year);
@@ -21,7 +29,8 @@ export function breaksCap(s: Scored, picked: readonly Scored[], weights: Weights
     if (genre != null && p.candidate.primaryGenre === genre) sameGenre++;
     if (era != null && eraOf(p.candidate.year) === era) sameEra++;
   }
-  return sameSeries >= weights.maxPerSeries || sameGenre >= weights.maxPerGenre || sameEra >= weights.maxPerEra;
+  const seriesMax = series != null && series === weights.seedSeries ? SEED_SERIES_MAX : weights.maxPerSeries;
+  return sameSeries >= seriesMax || sameGenre >= weights.maxPerGenre || sameEra >= weights.maxPerEra;
 }
 
 /** "About you" answers naming at least one and fewer than this many bands turn the era spread off. */
@@ -31,13 +40,19 @@ export const ERA_SPREAD_MIN_BANDS = 3;
  * The caps of one request. A person's films keep the series cap but not the genre or era cap: a
  * director's films often share one genre and one period. The era spread is also off when the
  * request bounds the years (a decade, or newer than the seed) and, on an implicit request, when
- * the "About you" answers name 1 or 2 bands, which the stated-era quota fills on purpose.
+ * the "About you" answers name 1 or 2 bands, which the stated-era quota fills on purpose. Under the
+ * seed rules (`seedRules`) the seed's own series or franchise admits one film.
  */
-export function requestCaps(input: RecommendInput, weights: Weights): Weights {
+export function requestCaps(input: RecommendInput, weights: Weights, seed?: Candidate | null): Caps {
   const { request, profile } = input;
   const bands = implicitRequest(request) ? (profile.stated?.eras.length ?? 0) : 0;
   const spread = !request.onlyIds && !request.years && !request.seed?.modifiers.includes('newer') && (bands === 0 || bands >= ERA_SPREAD_MIN_BANDS);
-  return { ...weights, ...(request.onlyIds && { maxPerGenre: Infinity }), ...(!spread && { maxPerEra: Infinity }) };
+  return {
+    ...weights,
+    ...(request.onlyIds && { maxPerGenre: Infinity }),
+    ...(!spread && { maxPerEra: Infinity }),
+    ...(seedRules(input, seed) && { seedSeries: seriesCapKey(seed) }),
+  };
 }
 
 /**
@@ -45,7 +60,7 @@ export function requestCaps(input: RecommendInput, weights: Weights): Weights {
  * picks `argmax lambda * score - (1 - lambda) * max cos(e_i, e_picked)`, skipping any film that
  * breaks a cap. Returns fewer than `k` films rather than break a cap.
  */
-export function selectDiverse(scored: readonly Scored[], k: number, weights: Weights): Scored[] {
+export function selectDiverse(scored: readonly Scored[], k: number, weights: Caps): Scored[] {
   const pool = [...scored].sort(byScore).slice(0, weights.mmrPool);
   const maxSim = new Array<number>(pool.length).fill(0);
   const taken = new Array<boolean>(pool.length).fill(false);
@@ -69,6 +84,22 @@ export function selectDiverse(scored: readonly Scored[], k: number, weights: Wei
     for (let i = 0; i < pool.length; i++) {
       if (!taken[i]) maxSim[i] = Math.max(maxSim[i]!, dot(pool[i]!.candidate.embedding, chosen.candidate.embedding));
     }
+  }
+  return picked;
+}
+
+/**
+ * The picks of a "like X" request under the seed rules: the films whose best moods share one with
+ * the seed's (`topMoods`) first, by `selectDiverse`; when fewer than `k` share one, the rest fill
+ * by score under the caps.
+ */
+export function sharedMoodFirst(pool: readonly Scored[], seed: Candidate, k: number, caps: Caps): Scored[] {
+  const seedMoods = topMoods(seed);
+  const shares = (s: Scored) => topMoods(s.candidate).some((m) => seedMoods.includes(m));
+  const picked = selectDiverse(pool.filter(shares), k, caps);
+  for (const s of [...pool].sort(byScore)) {
+    if (picked.length >= k) break;
+    if (!shares(s) && !breaksCap(s, picked, caps)) picked.push(s);
   }
   return picked;
 }

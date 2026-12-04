@@ -100,7 +100,7 @@ export function buildFilters(input: RecommendInput, seed?: Candidate | null): Fi
 type Suitable = Pick<Candidate, 'minAge' | 'mood' | 'genres'>;
 
 /** A film from the tag file: its mood row carries the family flag and the estimated minimum age. */
-const tagged = (c: Suitable): c is Suitable & { mood: NonNullable<Candidate['mood']> & { family: boolean; ageMin: number } } =>
+export const tagged = (c: Suitable): c is Suitable & { mood: NonNullable<Candidate['mood']> & { family: boolean; ageMin: number } } =>
   c.mood?.family != null && c.mood.ageMin != null;
 const childSafeGenres = (c: Pick<Candidate, 'genres'>) => !c.genres.some((g) => NOT_FOR_CHILDREN_GENRES.includes(g));
 /** A second sign that a tagged film is made for children: a family genre bucket, or a G or PG rating. */

@@ -2,10 +2,10 @@ import { createHash } from 'node:crypto';
 import { statedPrior } from './about.ts';
 import { childrenRule } from './age.ts';
 import { buildFilters, compareQids, familyFilm, passesFilters } from './filters.ts';
-import { CLOSE_MOODS, closeMoodFill, fitsMood, keepStatedEras, keepTastePick, KIDS_FILL_BELOW, moodFitSets, requestCaps, selectDiverse, wellFitting } from './mmr.ts';
+import { CLOSE_MOODS, closeMoodFill, fitsMood, keepStatedEras, keepTastePick, KIDS_FILL_BELOW, moodFitSets, requestCaps, selectDiverse, sharedMoodFirst, wellFitting } from './mmr.ts';
 import { closeToLiked, reasonFacts } from './reasons.ts';
 import { catalogScale, type Scales, type SimilarityScale } from './scale.ts';
-import { requestTarget, scoreCandidate, scoringContext, type Scored, type ScoringContext } from './score.ts';
+import { requestTarget, scoreCandidate, scoringContext, seedRules, type Scored, type ScoringContext } from './score.ts';
 import type { Candidate, CandidateQuery, CandidateSource, Filters, MoodId, RankContext, RecommendInput, RecommendResult } from './types.ts';
 import { dot, normalize } from './vector.ts';
 import { DEFAULT_WEIGHTS, ENGINE_VERSION, type Weights } from './weights.ts';
@@ -89,7 +89,7 @@ function choose(eligible: readonly Candidate[], input: RecommendInput, filters: 
     const fitting = eligible.filter((c) => fitsMood(c, moodId));
     if (fitting.length < KIDS_FILL_BELOW) {
       const first = pick(fitting, input, weights, refs);
-      const fill = closeMoodFill(first.picked, eligible.map((c) => scoreCandidate(c, first.ctx)), moodId, requestK(input), requestCaps(input, weights));
+      const fill = closeMoodFill(first.picked, eligible.map((c) => scoreCandidate(c, first.ctx)), moodId, requestK(input), requestCaps(input, weights, refs.seed));
       const close = new Map(fill.map((f) => [f.scored.candidate.id, f.moodId]));
       return { picked: [...first.picked, ...fill.map((f) => f.scored)], ctx: first.ctx, fill: { fit: first.picked.length, close } };
     }
@@ -102,7 +102,8 @@ function pick(eligible: readonly Candidate[], input: RecommendInput, weights: We
   const { scales, liked } = refs;
   const ctx = scoringContext(input, weights, refs.seed, scales);
   const k = requestK(input);
-  const caps = requestCaps(input, weights);
+  const caps = requestCaps(input, weights, refs.seed);
+  const sharedSeed = seedRules(input, refs.seed) ? refs.seed : null;
   let pool: Scored[] = [];
   let diverse: Scored[] = [];
   for (const films of refs.seed && scales.seed ? seedNeighbourhoods(eligible, refs.seed, scales.seed) : [eligible]) {
@@ -110,7 +111,7 @@ function pick(eligible: readonly Candidate[], input: RecommendInput, weights: We
     // A bare mood ranks only the films that fit it well, so taste orders them but never brings
     // a poor fit in; the set widens only when it leaves fewer than k picks under the caps.
     for (pool of ctx.focus === 'mood' ? moodFitSets(scored, ctx.stated?.kidsWeight ? familyFilm : undefined) : [scored]) {
-      diverse = selectDiverse(pool, k, caps);
+      diverse = sharedSeed ? sharedMoodFirst(pool, sharedSeed, k, caps) : selectDiverse(pool, k, caps);
       if (diverse.length >= k) break;
     }
     if (diverse.length >= k) break;

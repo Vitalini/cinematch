@@ -177,6 +177,8 @@ export interface Components {
   company?: number;
   /** The kids lean: its weight for a family film (`familyFilm`), else 0; present only on a request that names no company and no topic, for Kids among other company. */
   withKids?: number;
+  /** The audience term of a tagged family seed: minus `AUDIENCE_PENALTY` for a film far older in audience, else 0; present only for "like X" with such a seed. */
+  audience?: number;
 }
 
 export interface RecommendItem {

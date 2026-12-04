@@ -17,7 +17,7 @@ import { isMain, runCli } from '../cli.ts';
 import { SEED_FILMS } from '../data/axes/tagfile/lists.ts';
 import { openDb, type Db } from '../db/client.ts';
 import { recommend } from '../engine/recommend.ts';
-import { SEED_AXIS_SHARE } from '../engine/score.ts';
+import { TAGGED_SEED_AXIS_SHARE } from '../engine/score.ts';
 import { DEFAULT_WEIGHTS } from '../engine/weights.ts';
 import { fromRoot } from '../paths.ts';
 import { buildProfile } from '../server/profile.ts';
@@ -133,7 +133,7 @@ async function score(db: Db, file: string) {
     }
     console.log(`${s.title} (${s.year}): ${h} of ${HITS_AT}`);
   }
-  console.log(`eval:seeds: share ${SEED_AXIS_SHARE}: hits@${HITS_AT} ${hits} over ${seeds.length} seeds`);
+  console.log(`eval:seeds: tagged-seed share ${TAGGED_SEED_AXIS_SHARE}: hits@${HITS_AT} ${hits} over ${seeds.length} seeds`);
   console.log(`primary genres of the picks: ${[...genres].sort((a, b) => b[1] - a[1]).map(([g, n]) => `${g} ${n}`).join(', ')}`);
 }
 
