@@ -1,0 +1,29 @@
+---
+title: Pool frozen ranking arms for blind judging
+module: evaluation
+date: 2026-12-04
+problem_type: best_practice
+component: testing_framework
+severity: high
+symptoms: []
+root_cause: inadequate_documentation
+resolution_type: test_fix
+tags: [evaluation, ranking, coverage]
+---
+
+# Pool frozen ranking arms for blind judging
+
+**Lesson:** pool unlabelled pairs from frozen ranking arms and hide their origin during judging. Report coverage beside precision.
+
+## Practice
+- Arms A through D freeze the original catalogue, added films, tags and new rules as separate files. Guards compare picks and a separate top-20 file with scores.
+- `src/eval/arms.ts` pools request-film pairs without existing labels. Judging input identifies neither the arm nor the hidden controls.
+- The two rounds judged 650 pairs. The first round's control agreement, 53 of 60, remained binding; the second round was report-only.
+- An unlabelled pick counts as a miss. Old mood labels gave arm D both precision and coverage of 0.475; that is not a quality measurement of all picks.
+- Pooled coverage was 1.000 in every arm and set. The pooled labels remain provisional, from one blind judging pass per pair.
+
+## Detect it again
+Check frozen files, hidden control agreement and coverage before reading score changes as quality changes.
+
+## See also
+For missing labels, see `golden-set-discipline-2026-11-16.md`. For unchanged paths, see `freeze-ranking-baseline-before-engine-change-2026-12-02.md`.
