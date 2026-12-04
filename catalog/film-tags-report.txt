@@ -1,0 +1,660 @@
+retry freeze: retry rows sha256 638c2a942d7ab6a0f835b478e9a4e05f30ba4e5ddad4c0d71c4c70994647e655 (4089 films, 107 batches accepted)
+retry freeze: second tagger part-1.out.txt sha256 eba07efd93eef337d810893641a35044dfa296f347057f9944bb4e08e46b8678
+retry freeze: second tagger part-2.out.txt sha256 0893df916e07e3317edbff3f69c574ea05449a608f8dd5716cc10c29551dc942
+retry freeze: second tagger part-3.out.txt sha256 feae9714de19f0c3d8b1f216503b5c90457d0d94d3a30701a6a40c9f55c18915
+layer 1: saves 374, rejected 19; reopened or released 29; tagged films 12528
+layer 1 checker: journal lines version 1 104, version 2 688; accepted batches last checked by version 2 329
+layer 1 flags: 435
+  flag Q634810: moods put best first
+  flag Q550558: moods put best first
+  flag Q328442: moods put best first
+  flag Q106740037: moods put best first
+  flag Q705669: moods put best first
+  flag Q3137753: moods put best first
+  flag Q212098: moods put best first
+  flag Q39970: moods put best first
+  flag Q725842: family 1 with horror
+  flag Q30607974: moods put best first
+  flag Q2296139: moods put best first
+  flag Q471842: moods put best first
+  flag Q543365: horror with intensity 2
+  flag Q1591051: moods put best first
+  flag Q28016163: moods put best first
+  flag Q26720598: moods put best first
+  flag Q495850: moods put best first
+  flag Q115890: moods put best first
+  flag Q581318: moods put best first
+  flag Q612174: moods put best first
+  flag Q2306752: moods put best first
+  flag Q1578341: moods put best first
+  flag Q980223: moods put best first
+  flag Q1169837: rated PG, tagged age 16
+  flag Q2299344: moods put best first
+  flag Q1334782: rated G, tagged age 13
+  flag Q960349: moods put best first
+  flag Q596965: rated PG, tagged age 16
+  flag Q6271842: moods put best first
+  flag Q1813582: moods put best first
+  flag Q59631075: moods put best first
+  flag Q27985123: moods put best first
+  flag Q1620549: moods put best first
+  flag Q2089577: moods put best first
+  flag Q222939: moods put best first
+  flag Q510657: rated PG, tagged age 17
+  flag Q678306: moods put best first
+  flag Q228244: moods put best first
+  flag Q490300: moods put best first
+  flag Q406290: moods put best first
+  flag Q208632: moods put best first
+  flag Q662163: rated PG, tagged age 18
+  flag Q1123629: moods put best first
+  flag Q55080203: moods put best first
+  flag Q2005019: moods put best first
+  flag Q258204: moods put best first
+  flag Q1462822: moods put best first
+  flag Q783461: rated PG, tagged age 16
+  flag Q1196370: horror with intensity 2
+  flag Q470073: moods put best first
+  flag Q99688807: moods put best first
+  flag Q471720: moods put best first
+  flag Q860287: rated PG, tagged age 16
+  flag Q251335: family 1 with horror
+  flag Q26665: moods put best first
+  flag Q2515935: moods put best first
+  flag Q852391: moods put best first
+  flag Q663990: moods put best first
+  flag Q151705: moods put best first
+  flag Q1616747: family 1 with horror
+  flag Q1197672: moods put best first
+  flag Q51822263: moods put best first
+  flag Q550520: moods put best first
+  flag Q41156544: moods put best first
+  flag Q43401863: moods put best first
+  flag Q506418: moods put best first
+  flag Q195949: moods put best first
+  flag Q658009: moods put best first
+  flag Q1133316: moods put best first
+  flag Q1213589: rated G, tagged age 13
+  flag Q732130: moods put best first
+  flag Q30726990: moods put best first
+  flag Q1326619: moods put best first
+  flag Q582281: moods put best first
+  flag Q1215976: moods put best first
+  flag Q174513: moods put best first
+  flag Q15270647: moods put best first
+  flag Q56064745: moods put best first
+  flag Q2421650: moods put best first
+  flag Q951966: moods put best first
+  flag Q212689: moods put best first
+  flag Q1676240: moods put best first
+  flag Q463938: moods put best first
+  flag Q56850065: moods put best first
+  flag Q20814850: moods put best first
+  flag Q1424099: moods put best first
+  flag Q378736: horror with intensity 2
+  flag Q799202: rated PG, tagged age 16
+  flag Q4109506: moods put best first
+  flag Q496654: moods put best first
+  flag Q541707: rated PG, tagged age 16
+  flag Q60683357: moods put best first
+  flag Q2003850: moods put best first
+  flag Q588011: family 1 with horror
+  flag Q1547395: moods put best first
+  flag Q27343: moods put best first
+  flag Q140447: moods put best first
+  flag Q29169280: moods put best first
+  flag Q18154625: moods put best first
+  flag Q1412513: moods put best first
+  flag Q14522920: moods put best first
+  flag Q740528: moods put best first
+  flag Q764639: moods put best first
+  flag Q605518: moods put best first
+  flag Q67456281: moods put best first
+  flag Q2336169: horror with intensity 2
+  flag Q2368678: moods put best first
+  flag Q96506972: moods put best first
+  flag Q586410: family 1 with age 12
+  flag Q2368465: moods put best first
+  flag Q634493: moods put best first
+  flag Q2035143: moods put best first
+  flag Q21528105: moods put best first
+  flag Q300552: moods put best first
+  flag Q918689: moods put best first
+  flag Q20022643: moods put best first
+  flag Q471864: rated PG, tagged age 17
+  flag Q428617: horror with intensity 2
+  flag Q15916752: moods put best first
+  flag Q22674122: moods put best first
+  flag Q11909982: moods put best first
+  flag Q1196108: moods put best first
+  flag Q438272: moods put best first
+  flag Q2627558: moods put best first
+  flag Q1445444: moods put best first
+  flag Q17155559: moods put best first
+  flag Q645169: moods put best first
+  flag Q932505: rated PG, tagged age 16
+  flag Q1426248: moods put best first
+  flag Q1518589: moods put best first
+  flag Q1581710: moods put best first
+  flag Q171861: moods put best first
+  flag Q27450567: moods put best first
+  flag Q1595568: moods put best first
+  flag Q16458: moods put best first
+  flag Q3384891: moods put best first
+  flag Q3201653: moods put best first
+  flag Q23755501: moods put best first
+  flag Q1138425: moods put best first
+  flag Q8594: moods put best first
+  flag Q20856821: moods put best first
+  flag Q485803: moods put best first
+  flag Q499050: horror with intensity 2
+  flag Q718917: rated G, tagged age 13
+  flag Q55762016: moods put best first
+  flag Q329316: moods put best first
+  flag Q83161: moods put best first
+  flag Q656357: horror with intensity 2
+  flag Q656357: family 1 with horror
+  flag Q17512617: moods put best first
+  flag Q106577763: moods put best first
+  flag Q202371: moods put best first
+  flag Q387414: moods put best first
+  flag Q853718: moods put best first
+  flag Q776302: moods put best first
+  flag Q245465: moods put best first
+  flag Q105584511: moods put best first
+  flag Q20762674: moods put best first
+  flag Q222868: moods put best first
+  flag Q93512: moods put best first
+  flag Q115537: moods put best first
+  flag Q1151947: moods put best first
+  flag Q1444750: family 1 with horror
+  flag Q867294: horror with intensity 2
+  flag Q85760113: moods put best first
+  flag Q39722: moods put best first
+  flag Q609170: moods put best first
+  flag Q726464: moods put best first
+  flag Q221594: moods put best first
+  flag Q1018487: moods put best first
+  flag Q465478: moods put best first
+  flag Q304030: moods put best first
+  flag Q214723: moods put best first
+  flag Q1183268: moods put best first
+  flag Q1304692: moods put best first
+  flag Q133273688: moods put best first
+  flag Q1622379: moods put best first
+  flag Q543860: moods put best first
+  flag Q645168: moods put best first
+  flag Q1594303: moods put best first
+  flag Q1004433: moods put best first
+  flag Q498577: family 1 with war
+  flag Q280928: moods put best first
+  flag Q940014: moods put best first
+  flag Q43370937: moods put best first
+  flag Q13522800: moods put best first
+  flag Q16253705: moods put best first
+  flag Q647316: rated PG, tagged age 16
+  flag Q125422231: moods put best first
+  flag Q1470370: horror with intensity 2
+  flag Q166960: moods put best first
+  flag Q1660031: moods put best first
+  flag Q547189: moods put best first
+  flag Q384397: moods put best first
+  flag Q9358033: moods put best first
+  flag Q722682: moods put best first
+  flag Q1253366: moods put best first
+  flag Q1444768: horror with intensity 2
+  flag Q1444768: family 1 with horror
+  flag Q858467: moods put best first
+  flag Q1424099: moods put best first
+  flag Q1749974: moods put best first
+  flag Q1144330: moods put best first
+  flag Q101091774: moods put best first
+  flag Q1577763: moods put best first
+  flag Q1304355: moods put best first
+  flag Q108586: moods put best first
+  flag Q701483: moods put best first
+  flag Q2698650: moods put best first
+  flag Q2452327: moods put best first
+  flag Q8885676: family 1 with war
+  flag Q115057826: moods put best first
+  flag Q38685497: moods put best first
+  flag Q1212923: moods put best first
+  flag Q1888138: moods put best first
+  flag Q102438: moods put best first
+  flag Q28193328: moods put best first
+  flag Q152857: moods put best first
+  flag Q54489141: moods put best first
+  flag Q1159199: moods put best first
+  flag Q241482: moods put best first
+  flag Q19365749: moods put best first
+  flag Q371456: moods put best first
+  flag Q2016342: moods put best first
+  flag Q19806501: moods put best first
+  flag Q1458649: moods put best first
+  flag Q1968656: moods put best first
+  flag Q935105: moods put best first
+  flag Q629570: moods put best first
+  flag Q428372: moods put best first
+  flag Q1244791: moods put best first
+  flag Q153886: moods put best first
+  flag Q16994327: moods put best first
+  flag Q938851: moods put best first
+  flag Q885302: moods put best first
+  flag Q2566505: moods put best first
+  flag Q2529345: moods put best first
+  flag Q949879: moods put best first
+  flag Q549908: moods put best first
+  flag Q653518: moods put best first
+  flag Q1321370: moods put best first
+  flag Q598818: rated PG, tagged age 16
+  flag Q1032889: moods put best first
+  flag Q173804: moods put best first
+  flag Q1062362: moods put best first
+  flag Q774229: rated PG, tagged age 16
+  flag Q1211778: family 1 with horror
+  flag Q65924931: horror with intensity 2
+  flag Q284362: moods put best first
+  flag Q156394: moods put best first
+  flag Q2138984: moods put best first
+  flag Q1637390: moods put best first
+  flag Q1514850: moods put best first
+  flag Q2439201: moods put best first
+  flag Q1418326: moods put best first
+  flag Q1319155: moods put best first
+  flag Q17150529: moods put best first
+  flag Q15055043: moods put best first
+  flag Q1137856: moods put best first
+  flag Q98079445: moods put best first
+  flag Q1356241: moods put best first
+  flag Q778755: moods put best first
+  flag Q1216738: horror with intensity 2
+  flag Q1199834: moods put best first
+  flag Q684471: moods put best first
+  flag Q1549954: moods put best first
+  flag Q477630: rated PG, tagged age 16
+  flag Q200432: family 1 with horror
+  flag Q1254472: rated G, tagged age 13
+  flag Q7820305: moods put best first
+  flag Q378311: moods put best first
+  flag Q1196027: moods put best first
+  flag Q1198541: moods put best first
+  flag Q653462: moods put best first
+  flag Q1764277: moods put best first
+  flag Q20942819: moods put best first
+  flag Q100801718: moods put best first
+  flag Q2731453: moods put best first
+  flag Q2755755: moods put best first
+  flag Q917248: moods put best first
+  flag Q1304902: moods put best first
+  flag Q464252: moods put best first
+  flag Q464252: horror with intensity 2
+  flag Q2054677: moods put best first
+  flag Q1212854: moods put best first
+  flag Q431140: family 1 with horror
+  flag Q950865: moods put best first
+  flag Q32942298: moods put best first
+  flag Q1321370: moods put best first
+  flag Q129895: rated PG, tagged age 16
+  flag Q657075: moods put best first
+  flag Q632668: family 1 with horror
+  flag Q1063525: moods put best first
+  flag Q719823: moods put best first
+  flag Q272036: moods put best first
+  flag Q1780808: moods put best first
+  flag Q1780808: family 1 with horror
+  flag Q269887: moods put best first
+  flag Q1479235: moods put best first
+  flag Q300345: moods put best first
+  flag Q757250: moods put best first
+  flag Q171300: moods put best first
+  flag Q3178853: moods put best first
+  flag Q1296385: moods put best first
+  flag Q1852729: moods put best first
+  flag Q496316: rated PG, tagged age 16
+  flag Q65973230: horror with intensity 2
+  flag Q65973230: family 1 with horror
+  flag Q2622313: moods put best first
+  flag Q1066749: moods put best first
+  flag Q1166240: moods put best first
+  flag Q525415: moods put best first
+  flag Q550581: moods put best first
+  flag Q15985075: moods put best first
+  flag Q249967: horror with intensity 2
+  flag Q249967: family 1 with horror
+  flag Q2306978: moods put best first
+  flag Q2003337: moods put best first
+  flag Q4341553: moods put best first
+  flag Q1660388: moods put best first
+  flag Q374526: moods put best first
+  flag Q1127184: moods put best first
+  flag Q517652: moods put best first
+  flag Q781870: moods put best first
+  flag Q928019: moods put best first
+  flag Q2009674: family 1 with war
+  flag Q59595: moods put best first
+  flag Q1009788: rated PG, tagged age 16
+  flag Q1210947: horror with intensity 2
+  flag Q1210947: family 1 with horror
+  flag Q1199715: moods put best first
+  flag Q1444720: family 1 with horror
+  flag Q664020: moods put best first
+  flag Q873186: moods put best first
+  flag Q543860: moods put best first
+  flag Q2712854: moods put best first
+  flag Q19824702: moods put best first
+  flag Q759448: moods put best first
+  flag Q1321814: moods put best first
+  flag Q160060: moods put best first
+  flag Q945138: moods put best first
+  flag Q4499813: moods put best first
+  flag Q945138: family 1 with war
+  flag Q23999306: moods put best first
+  flag Q29011: family 1 with war
+  flag Q324262: moods put best first
+  flag Q608370: moods put best first
+  flag Q645405: moods put best first
+  flag Q287708: moods put best first
+  flag Q669622: rated PG, tagged age 16
+  flag Q39070972: moods put best first
+  flag Q1306317: moods put best first
+  flag Q23999279: family 1 with horror
+  flag Q2031626: moods put best first
+  flag Q212129: rated PG, tagged age 16
+  flag Q634582: horror with intensity 2
+  flag Q682549: moods put best first
+  flag Q271189: moods put best first
+  flag Q2738606: moods put best first
+  flag Q136524973: moods put best first
+  flag Q1756526: moods put best first
+  flag Q1094125: moods put best first
+  flag Q466423: moods put best first
+  flag Q1764174: moods put best first
+  flag Q2308266: moods put best first
+  flag Q2604288: moods put best first
+  flag Q151923: moods put best first
+  flag Q402645: rated PG, tagged age 16
+  flag Q608079: moods put best first
+  flag Q15040678: moods put best first
+  flag Q258647: moods put best first
+  flag Q1117936: moods put best first
+  flag Q861202: family 1 with age 12
+  flag Q185834: moods put best first
+  flag Q852963: moods put best first
+  flag Q598558: rated PG, tagged age 16
+  flag Q198028: moods put best first
+  flag Q60737736: moods put best first
+  flag Q39073132: moods put best first
+  flag Q785072: moods put best first
+  flag Q198028: family 1 with horror
+  flag Q1200483: moods put best first
+  flag Q492093: moods put best first
+  flag Q216153: moods put best first
+  flag Q697501: moods put best first
+  flag Q1217234: moods put best first
+  flag Q257515: horror with intensity 2
+  flag Q502876: moods put best first
+  flag Q1473596: family 1 with war
+  flag Q538600: moods put best first
+  flag Q59249: family 1, age 8, intensity 4
+  flag Q85740993: moods put best first
+  flag Q941542: moods put best first
+  flag Q429934: moods put best first
+  flag Q1133723: moods put best first
+  flag Q1139016: moods put best first
+  flag Q1479868: moods put best first
+  flag Q15220568: moods put best first
+  flag Q368674: moods put best first
+  flag Q169322: moods put best first
+  flag Q651923: horror with intensity 2
+  flag Q1631404: horror with intensity 2
+  flag Q961138: moods put best first
+  flag Q570271: moods put best first
+  flag Q855020: family 1 with horror
+  flag Q215518: moods put best first
+  flag Q18152555: family 1 with war
+  flag Q1199837: moods put best first
+  flag Q1631607: moods put best first
+  flag Q483852: moods put best first
+  flag Q635632: moods put best first
+  flag Q1471965: moods put best first
+  flag Q128854: moods put best first
+  flag Q1305705: moods put best first
+  flag Q652069: moods put best first
+  flag Q1259427: rated PG, tagged age 16
+  flag Q375512: moods put best first
+  flag Q1193937: moods put best first
+  flag Q102180106: moods put best first
+  flag Q1604818: rated G, tagged age 13
+  flag Q64110: family 1 with war
+  flag Q59572: moods put best first
+  flag Q1580503: moods put best first
+  flag Q970746: moods put best first
+  flag Q198557: moods put best first
+  flag Q1580503: horror with intensity 2
+  flag Q1424099: moods put best first
+  flag Q1217263: moods put best first
+  flag Q29406094: moods put best first
+  flag Q700765: rated PG, tagged age 16
+  flag Q122652: moods put best first
+  flag Q87220906: moods put best first
+  flag Q1742061: horror with intensity 2
+  flag Q1742061: family 1 with horror
+  flag Q2275539: family 1 with horror
+layer 1 ages: rated films 4009; within 4 years of the rating age 90.7%; more than 4 years below 0.3%
+layer 1 smoke-alarm films: 53 of 54 in the catalogue (stored t p i c -> tags t p i c, family, age, known)
+  smoke Q24871 2009: 4 4 4 4 -> 3 4 3 3, 0, 13, 1
+  smoke Q39571 1988: 3 1 3 5 -> 2 2 2 1, 1, 5, 1
+  smoke Q44578 1997: 4 3 4 3 -> 3 3 4 3, 0, 13, 1
+  smoke Q47703 1972: 3 2 2 2 -> 4 2 4 4, 0, 17, 1
+  smoke Q62665 1973: 3 5 4 1 -> 2 3 3 4, 0, 12, 1
+  smoke Q93701 2007: 2 2 3 4 -> 3 2 3 4, 0, 12, 1
+  smoke Q102754 1962: 4 5 2 4 -> 3 3 3 2, 0, 12, 1
+  smoke Q107270 2003: 2 2 2 3 -> 3 2 2 3, 0, 16, 1
+  smoke Q109135 1996: 5 2 3 3 -> 4 4 4 3, 0, 18, 1
+  smoke Q151945 2001: 3 3 3 2 -> 4 2 4 3, 0, 16, 1
+  smoke Q165699 2011: 5 1 5 5 -> 5 1 4 4, 0, 16, 1
+  smoke Q183063 1999: 5 1 4 4 -> 3 3 4 4, 0, 13, 1
+  smoke Q186323 2006: 2 3 2 4 -> 2 4 2 2, 0, 18, 1
+  smoke Q186341 1980: 4 1 2 2 -> 4 2 5 4, 0, 17, 1
+  smoke Q188845 1988: 2 1 2 3 -> 3 2 3 2, 0, 13, 1
+  smoke Q189505 1975: 5 5 4 3 -> 3 3 4 2, 0, 13, 1
+  smoke Q200827 2006: 5 2 3 4 -> 4 3 4 3, 0, 16, 1
+  smoke Q202548 1958: 4 2 3 4 -> 4 2 4 4, 0, 13, 1
+  smoke Q204191 1946: 1 1 1 1 -> 2 3 3 3, 0, 10, 1
+  smoke Q209170 1964: 1 1 1 1 -> 1 3 2 2, 1, 5, 1
+  smoke Q209481 1999: 2 1 2 3 -> 4 2 4 4, 0, 18, 1
+  smoke Q221103 1978: 5 2 4 3 -> 4 3 4 2, 0, 16, 1
+  smoke Q238211 1931: 1 1 1 1 -> 2 3 2 2, 0, 8, 1
+  smoke Q375855 1973: 1 4 1 2 -> 2 3 2 3, 0, 13, 1
+  smoke Q458656 1975: 2 4 1 1 -> 4 3 4 3, 0, 16, 1
+  smoke Q470375 1967: 2 1 2 2 -> 4 2 3 4, 0, 18, 1
+  smoke Q475693 2003: 3 4 3 3 -> 4 4 5 4, 0, 18, 1
+  smoke Q483941 1993: 5 3 5 5 -> 4 3 5 3, 0, 17, 1
+  smoke Q484048 2001: 1 1 1 3 -> 2 3 2 3, 0, 15, 1
+  smoke Q497256 1980: 1 4 2 1 -> 1 4 2 1, 0, 13, 1
+  smoke Q497622 1982: 4 2 2 3 -> 3 4 4 2, 0, 13, 1
+  smoke Q502629 1984: 2 4 1 1 -> 2 4 3 2, 0, 13, 1
+  smoke Q506418 1987: 2 2 1 2 -> 2 3 2 2, 1, 8, 1
+  smoke Q540624 1948: 4 1 5 3 -> 5 2 5 3, 0, 15, 1
+  smoke Q577757 1958: 1 2 1 1 -> 1 2 1 2, 0, 12, 1
+  smoke Q643263 1995: 2 1 1 1 -> 2 2 2 3, 0, 10, 1
+  smoke Q656118 1999: 2 3 3 4 -> 2 4 3 3, 0, 17, 1
+  smoke Q660950 1986: 5 2 4 4 -> 4 2 4 4, 0, 18, 1
+  smoke Q733677 2005: 1 2 1 1 -> 4 2 3 3, 0, 16, 1
+  smoke Q799202 1973: 5 4 5 5 -> 4 2 3 3, 0, 16, 1
+  smoke Q830874 1972: 5 1 5 4 -> 5 1 5 4, 0, 18, 1
+  smoke Q949879 2003: 1 3 1 2 -> 1 3 2 1, 1, 6, 1
+  smoke Q1077690 1968: 1 2 1 2 -> 2 2 2 2, 0, 10, 1
+  smoke Q1122281 1982: 1 3 1 1 -> 4 2 3 4, 0, 15, 1
+  smoke Q1205051 1997: 3 1 2 2 -> 4 4 5 5, 0, 18, 1
+  smoke Q1216160 1972: 5 2 2 3 -> 4 3 4 4, 0, 17, 1
+  smoke Q1345920 1946: 2 1 2 2 -> 2 3 2 2, 1, 8, 1
+  smoke Q1757288 2015: 4 5 5 5 -> 3 5 4 2, 0, 16, 1
+  smoke Q1905968 1988: 4 5 5 5 -> 4 4 5 4, 0, 17, 1
+  smoke Q2165639 1978: 1 1 1 2 -> 4 3 4 3, 1, 10, 1
+  smoke Q27590871 2017: 1 4 1 4 -> 1 3 2 2, 1, 6, 1
+  smoke Q56148489 2018: 3 4 3 4 -> 2 4 3 2, 1, 10, 0
+  smoke Q113380226 2024: 2 3 4 3 -> 4 4 5 3, 0, 18, 1
+layer 1 retry: saves 219, rejected 5; reopened or released 109; tagged films 4089
+layer 1 retry checker: journal lines version 2 1759; accepted batches last checked by version 2 107
+layer 1 retry flags: 121
+  flag Q769599: moods put best first
+  flag Q1877764: moods put best first
+  flag Q938401: moods put best first
+  flag Q1634780: moods put best first
+  flag Q1479235: moods put best first
+  flag Q127430: family 1 with horror
+  flag Q64019350: moods put best first
+  flag Q581318: moods put best first
+  flag Q1629592: moods put best first
+  flag Q763446: moods put best first
+  flag Q1257247: moods put best first
+  flag Q932505: rated PG, tagged age 16
+  flag Q19961230: moods put best first
+  flag Q180638: moods put best first
+  flag Q1457891: moods put best first
+  flag Q18811589: moods put best first
+  flag Q903798: moods put best first
+  flag Q22674122: moods put best first
+  flag Q287096: family 1 with age 12
+  flag Q1196712: family 1 with age 12
+  flag Q118996994: moods put best first
+  flag Q65939784: moods put best first
+  flag Q1033304: moods put best first
+  flag Q585821: moods put best first
+  flag Q27964403: moods put best first
+  flag Q1193937: moods put best first
+  flag Q313884: moods put best first
+  flag Q118904382: moods put best first
+  flag Q228244: moods put best first
+  flag Q29034531: moods put best first
+  flag Q392287: moods put best first
+  flag Q502876: moods put best first
+  flag Q718917: rated G, tagged age 15
+  flag Q22674122: moods put best first
+  flag Q1119142: rated PG, tagged age 16
+  flag Q55635487: moods put best first
+  flag Q2089577: moods put best first
+  flag Q24175118: moods put best first
+  flag Q15110422: moods put best first
+  flag Q1171611: moods put best first
+  flag Q1475800: family 1 with age 12
+  flag Q1499699: moods put best first
+  flag Q126897811: moods put best first
+  flag Q124457266: moods put best first
+  flag Q1506263: moods put best first
+  flag Q1506824: moods put best first
+  flag Q22674122: moods put best first
+  flag Q22000483: moods put best first
+  flag Q586410: family 1 with age 12
+  flag Q533638: moods put best first
+  flag Q701973: moods put best first
+  flag Q697646: moods put best first
+  flag Q378736: horror with intensity 2
+  flag Q3264200: moods put best first
+  flag Q84147: moods put best first
+  flag Q101863729: moods put best first
+  flag Q428617: moods put best first
+  flag Q2270457: moods put best first
+  flag Q428617: horror with intensity 2
+  flag Q1971674: moods put best first
+  flag Q1494230: moods put best first
+  flag Q4109506: moods put best first
+  flag Q232032: moods put best first
+  flag Q374526: moods put best first
+  flag Q634582: horror with intensity 2
+  flag Q151529: moods put best first
+  flag Q2003337: moods put best first
+  flag Q325538: moods put best first
+  flag Q2627558: moods put best first
+  flag Q85760113: moods put best first
+  flag Q467262: moods put best first
+  flag Q2481884: moods put best first
+  flag Q74568: moods put best first
+  flag Q212493: moods put best first
+  flag Q1168227: moods put best first
+  flag Q282372: moods put best first
+  flag Q738399: moods put best first
+  flag Q929151: moods put best first
+  flag Q194702: moods put best first
+  flag Q1214560: moods put best first
+  flag Q1862822: moods put best first
+  flag Q1213266: moods put best first
+  flag Q80557: rated PG, tagged age 16
+  flag Q5926651: moods put best first
+  flag Q22674122: moods put best first
+  flag Q104821313: moods put best first
+  flag Q3209050: moods put best first
+  flag Q2393215: moods put best first
+  flag Q1334782: rated G, tagged age 14
+  flag Q122652: moods put best first
+  flag Q290730: moods put best first
+  flag Q1284393: moods put best first
+  flag Q3520333: moods put best first
+  flag Q232250: moods put best first
+  flag Q400101: moods put best first
+  flag Q175607: moods put best first
+  flag Q886190: moods put best first
+  flag Q83161: moods put best first
+  flag Q105560479: moods put best first
+  flag Q1057433: moods put best first
+  flag Q673437: rated G, tagged age 13
+  flag Q93670: moods put best first
+  flag Q29346759: moods put best first
+  flag Q28369636: moods put best first
+  flag Q1534778: moods put best first
+  flag Q74014: moods put best first
+  flag Q281301: moods put best first
+  flag Q1217057: moods put best first
+  flag Q1219026: moods put best first
+  flag Q1756526: moods put best first
+  flag Q1755114: moods put best first
+  flag Q22674122: moods put best first
+  flag Q3118162: moods put best first
+  flag Q1445444: moods put best first
+  flag Q18152555: family 1 with war
+  flag Q517910: moods put best first
+  flag Q2613318: moods put best first
+  flag Q1296385: moods put best first
+  flag Q400218: moods put best first
+  flag Q26665: moods put best first
+  flag Q804434: moods put best first
+layer 1 retry films: 4089 of 4089 plot-only films tagged again; 3126 with the whole plot section, 963 with their first-run input
+layer 1 retry statistics rejects: R3 drift 0 (0 by the pooled check of batches 1-10), R4 laziness 2
+layer 1 retry delivery: 107 of 107 accepted batches have a complete read record
+layer 2 retry anchors (report only): within one 100.0% of 696 pairs, exact 88.9%
+first run layer 3 report only: exact t 67.3%, p 67.7%, i 42.7%, c 35.3%; min_age mean absolute difference 1.11; mood overlap 0.76
+first run layer 3 strata: known 1 passes, known 0 fails
+first run layer 3 t kappa: 0.844 OK
+first run layer 3 t within one: 100.0% OK
+first run layer 3 t two or more: 0.0% (0 of 300) OK
+first run layer 3 p kappa: 0.777 OK
+first run layer 3 p within one: 100.0% OK
+first run layer 3 i kappa: 0.656 OK
+first run layer 3 i within one: 93.7% OK
+first run layer 3 i two or more: 6.3% (19 of 300) FAIL
+first run layer 3 c kappa: 0.537 OK
+first run layer 3 c within one: 96.3% OK
+first run layer 3 family kappa: 0.959 OK
+first run layer 3 family 1 at second age 13+: 0.0% of 169 OK
+layer 3 report only: exact t 68.7%, p 66.0%, i 41.3%, c 37.0%; min_age mean absolute difference 1.32; mood overlap 0.76
+layer 3 sensitivity (report only, the 31 identical-input sample films on their first-run rows and lines): passes
+layer 1 accepted batches: 329 of 329 OK
+layer 1 films without a row: 0 OK
+layer 1 retry accepted batches: 107 of 107 OK
+layer 1 retry films without a row: 0 OK
+layer 2 anchors within one: 100.0% of 2472 pairs OK
+layer 2 anchors exact: 90.8% OK
+layer 3 t kappa: 0.853 OK
+layer 3 t within one: 100.0% OK
+layer 3 t two or more: 0.0% (0 of 300) OK
+layer 3 p kappa: 0.754 OK
+layer 3 p within one: 99.3% OK
+layer 3 i kappa: 0.672 OK
+layer 3 i within one: 95.0% OK
+layer 3 i two or more: 5.0% (15 of 300) OK
+layer 3 c kappa: 0.525 OK
+layer 3 c within one: 95.3% OK
+layer 3 family kappa: 0.959 OK
+layer 3 family 1 at second age 13+: 0.0% of 164 OK
+validation: GO
