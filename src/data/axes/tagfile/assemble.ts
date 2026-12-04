@@ -3,9 +3,9 @@
  *
  * Builds the tag file from the accepted batches: each film's first accepted tagging by batch number
  * (an anchor's first occurrence), sorted by numeric id. With `--retry`, the plot-only retry's row
- * (input code `pfull`) replaces the first run's row of every film the retry re-tagged. It refuses to
- * write while any film of the run (every catalogue film and every fixture film) or of the retry has no
- * accepted row.
+ * replaces the first run's row of every film the retry tagged again (every film with `known` 0 in the
+ * first run). It refuses to write while any film of the run (every catalogue film and every fixture
+ * film) or of the retry has no accepted row.
  */
 import { writeFileSync } from 'node:fs';
 import { parseArgs } from 'node:util';
@@ -23,8 +23,15 @@ export function firstRows(run: Run): Map<string, TagRow> {
   return first;
 }
 
+/** Rows as the tag file holds them: one JSON line each, sorted by numeric id. */
+export const rowsText = (rows: Iterable<TagRow>) =>
+  [...rows]
+    .sort((a, b) => byQid(a.id, b.id))
+    .map((r) => JSON.stringify(r))
+    .join('\n') + '\n';
+
 const noRow = (ids: readonly string[], rows: ReadonlyMap<string, TagRow>) => ids.filter((id) => !rows.has(id)).sort(byQid);
-const listed = (ids: readonly string[]) => `${ids.slice(0, 10).join(' ')}${ids.length > 10 ? ' ...' : ''}`;
+export const listed = (ids: readonly (string | number)[]) => `${ids.slice(0, 10).join(' ')}${ids.length > 10 ? ' ...' : ''}`;
 
 export function assembleRun(dir: string, fixtureIds: readonly string[] = readFixture().map((f) => f.id), retryDir?: string): { text: string; rows: number } {
   const run = readRun(dir);
@@ -35,11 +42,10 @@ export function assembleRun(dir: string, fixtureIds: readonly string[] = readFix
     const retry = readRetry(retryDir);
     const again = firstRows(retry);
     const open = noRow([...retry.films.keys()], again);
-    if (open.length > 0) throw new Error(`tags:assemble: ${open.length} re-exported films have no accepted retry row (${listed(open)}); nothing written`);
+    if (open.length > 0) throw new Error(`tags:assemble: ${open.length} retry films have no accepted retry row (${listed(open)}); nothing written`);
     for (const [id, r] of again) first.set(id, r);
   }
-  const rows = [...first.values()].sort((a, b) => byQid(a.id, b.id));
-  return { text: rows.map((r) => JSON.stringify(r)).join('\n') + '\n', rows: rows.length };
+  return { text: rowsText(first.values()), rows: first.size };
 }
 
 async function main() {

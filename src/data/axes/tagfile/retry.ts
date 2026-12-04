@@ -1,16 +1,16 @@
 /**
  * The plot-only retry of the tag validation (pre-registered, one retry): when layer 3 fails on the
- * plot-only stratum alone, every catalogue film whose first accepted row has `known` 0 is tagged again
- * with the full plot section of its English Wikipedia article (input code `pfull`), in a run folder of
- * its own. `tags:next`, `tags:save`, `tags:reopen` and `tags:validate --sessions` take that folder with
- * `--run`.
+ * plot-only stratum alone, every film whose first accepted row has `known` 0 is tagged again, in a run
+ * folder of its own. `tags:next`, `tags:save`, `tags:reopen` and `tags:validate --sessions` take that
+ * folder with `--run`.
  *
- * A film keeps its stored text and its first-run row when its article has no plot section, or when the
- * full plot section gives no longer text than the stored one (a plot of up to 250 words is whole in it
- * already). The plot is cut at `RETRY_WORD_CAP` words. A batch holds its 2 anchors and as many films as
- * fit the word size of a median first-run batch. The retry draws its own 40 anchors (seed 41, 8 per
- * sitelinks quintile of the re-exported films, none from the second tagger's sample), so layer 2 can be
- * reported for it.
+ * A film's input is its first-run input with the text built by the same function as the stored text,
+ * with the whole plot section of its English Wikipedia article (input code `pfull`, no word cap). A
+ * film whose article has no plot section, or a plot of 250 words or fewer, gets that text unchanged:
+ * its retry input is its first-run input, input code included, and it is tagged again all the same.
+ * Batches are those of the first run: 38 films and 2 anchors, the films shuffled with seed 42. The
+ * retry draws its own 40 anchors (seed 41, 8 per sitelinks quintile of the retry films, none from the
+ * second tagger's sample), so layer 2 can be reported for it.
  */
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -19,37 +19,32 @@ import { readFixture } from '../../../db/load-fixture.ts';
 import { realSleep } from '../../http-cache.ts';
 import { byQid } from '../../wikidata/queries.ts';
 import type { WikipediaClient } from '../../wikipedia/client.ts';
-import { cleanLead, modelText, wordCount } from '../../wikipedia/text.ts';
+import { modelText } from '../../wikipedia/text.ts';
 import { firstRows } from './assemble.ts';
-import { ANCHOR_COUNT, drawAnchors, inputWords, planBatches, readCatalogue, rubricSha, writeRunFolder, type Run, type RunPlan, type TagInput } from './export.ts';
+import { ANCHOR_COUNT, BATCH_FILMS, drawAnchors, inputWords, planBatches, readCatalogue, rubricSha, SEED_ORDER, writeRunFolder, type Run, type RunPlan, type TagInput } from './export.ts';
 import { matchListed, RUBRIC_FILE, rubricAnchors, SMOKE_ALARM } from './lists.ts';
 
-/** Plot words kept per film: 3,955 of the 3,973 plot sections of the first run's plot-only films fit whole. */
-export const RETRY_WORD_CAP = 1200;
 /** The pause after a request that missed the cache: at most 4 requests a second. */
 export const REQUEST_GAP_MS = 250;
 export const PROGRESS_EVERY = 200;
 
 export interface RetryResult {
-  /** Films whose first-run row has `known` 0. */
-  unknown: number;
-  reExported: number;
-  /** Kept their stored text and first-run row: no plot section (or not a catalogue film). */
+  /** Films whose first-run row has `known` 0; every one is tagged again. */
+  films: number;
+  /** Films whose retry input is their first-run input: no plot section, or a plot of 250 words or fewer. */
+  identical: number;
+  /** Of those, films without a plot section. */
   noPlot: number;
-  /** Kept their stored text and first-run row: the full plot gives no longer text than the stored one. */
-  notLonger: number;
-  /** Re-exported films whose plot section is cut at the cap. */
-  capped: number;
   anchors: number;
   batches: number;
-  batchWords: number;
-  largest: number;
+  /** The seed of the batch order. */
+  seed: number;
+  /** Words of a batch's input (title, directors, genres and text of its films and anchors). */
+  medianWords: number;
+  largestWords: number;
   requests: number;
   cached: number;
 }
-
-const sum = (xs: readonly number[]) => xs.reduce((s, x) => s + x, 0);
-const median = (xs: readonly number[]) => [...xs].sort((a, b) => a - b)[Math.floor(xs.length / 2)]!;
 
 export async function exportRetry(
   db: Db,
@@ -61,7 +56,6 @@ export async function exportRetry(
     secondDir: string;
     model?: string;
     anchorCount?: number;
-    batchWords?: number;
     log?: (l: string) => void;
     sleep?: (ms: number) => Promise<void>;
   },
@@ -80,30 +74,22 @@ export async function exportRetry(
     .map((r) => r.id)
     .sort(byQid);
   const inputs: TagInput[] = [];
+  let identical = 0;
   let noPlot = 0;
-  let notLonger = 0;
-  let capped = 0;
   for (const [k, id] of unknown.entries()) {
     const f = catalogue.get(id);
     const requests = client.stats.requests;
     const plot = f?.enwikiTitle ? ((await client.plot(f.enwikiTitle))?.plot ?? null) : null;
     if (client.stats.requests > requests) await sleep(REQUEST_GAP_MS);
     if ((k + 1) % PROGRESS_EVERY === 0) log(`tags:export: ${k + 1} of ${unknown.length} plot-only films, ${client.stats.requests} requests, ${client.stats.cacheHits} cached`);
-    if (!f || !plot) {
-      noPlot++;
-      continue;
-    }
     const stored = from.films.get(id)!;
-    const text = modelText({ title: f.title, year: f.year, description: f.description, genres: f.genreLabels, directors: f.directors }, null, plot, RETRY_WORD_CAP);
-    if (wordCount(text) <= wordCount(stored.text)) {
-      notLonger++;
-      continue;
-    }
-    if (wordCount(cleanLead(plot)) > RETRY_WORD_CAP) capped++;
-    inputs.push({ ...stored, in: 'pfull', text });
+    const text = f && plot ? modelText({ title: f.title, year: f.year, description: f.description, genres: f.genreLabels, directors: f.directors }, null, plot, Infinity) : stored.text;
+    if (!plot) noPlot++;
+    if (text === stored.text) identical++;
+    inputs.push(text === stored.text ? stored : { ...stored, in: 'pfull', text });
   }
 
-  const retried = inputs.map((f) => catalogue.get(f.id)!);
+  const retried = inputs.flatMap((f) => catalogue.get(f.id) ?? []);
   const excluded = new Set([
     ...readFixture().map((f) => f.id),
     ...matchListed(retried, SMOKE_ALARM),
@@ -112,37 +98,30 @@ export async function exportRetry(
   ]);
   const anchors = drawAnchors(retried, excluded, opts.anchorCount ?? ANCHOR_COUNT);
   const anchorSet = new Set(anchors);
-  const words = new Map(inputs.map((f) => [f.id, inputWords(f)]));
-  const batchWords = opts.batchWords ?? median(from.plan.batches.map((b) => sum(b.ids.map((id) => inputWords(from.films.get(id)!)))));
   const plan: RunPlan = {
     rubric: from.plan.rubric,
     model: opts.model ?? from.plan.model,
-    batches: planBatches(
-      [],
-      inputs.map((f) => f.id).filter((id) => !anchorSet.has(id)),
-      anchors,
-      { words, budget: batchWords },
-    ),
-    retry: { of: from.dir, wordCap: RETRY_WORD_CAP, batchWords },
+    batches: planBatches([], inputs.map((f) => f.id).filter((id) => !anchorSet.has(id)), anchors),
+    retry: { of: from.dir, seed: SEED_ORDER },
   };
   writeRunFolder(out, inputs, anchors, plan, Object.fromEntries(inputs.map((f) => [f.id, from.facts[f.id]!])));
+  const byId = new Map(inputs.map((f) => [f.id, f]));
+  const words = plan.batches.map((b) => b.ids.reduce((s, id) => s + inputWords(byId.get(id)!), 0)).sort((a, b) => a - b);
   return {
-    unknown: unknown.length,
-    reExported: inputs.length,
+    films: inputs.length,
+    identical,
     noPlot,
-    notLonger,
-    capped,
     anchors: anchors.length,
     batches: plan.batches.length,
-    batchWords,
-    largest: Math.max(...plan.batches.map((b) => sum(b.ids.map((id) => words.get(id)!)))),
+    seed: SEED_ORDER,
+    medianWords: words[Math.floor(words.length / 2)]!,
+    largestWords: words.at(-1)!,
     requests: client.stats.requests,
     cached: client.stats.cacheHits,
   };
 }
 
 export const retryLines = (r: RetryResult, out: string) => [
-  `tags:export: ${r.unknown} plot-only films; ${r.reExported} re-exported with the full plot section (input pfull, cap ${RETRY_WORD_CAP} words, ${r.capped} cut at the cap)`,
-  `tags:export: kept their stored text and first-run row: ${r.noPlot} without a plot section, ${r.notLonger} whose plot section is not longer than the stored text`,
-  `tags:export: ${r.anchors} anchors; ${r.batches} batches of at most ${r.batchWords} words, the largest ${r.largest} words; ${r.requests} requests, ${r.cached} cached; in ${out}`,
+  `tags:export: ${r.films} plot-only films, every one tagged again; ${r.films - r.identical} with the whole plot section (input pfull); ${r.identical} with their first-run input (${r.noPlot} without a plot section, ${r.identical - r.noPlot} with a plot of 250 words or fewer)`,
+  `tags:export: ${r.anchors} anchors; ${r.batches} batches of ${BATCH_FILMS} films and 2 anchors, films shuffled with seed ${r.seed}; batch input ${r.medianWords} words median, ${r.largestWords} largest; ${r.requests} requests, ${r.cached} cached; in ${out}`,
 ];

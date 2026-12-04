@@ -14,8 +14,8 @@
  * `npm run tags:export -- --full-plot --only-unknown --dir <catalogue copy> --second <second tagger folder>
  *   [--run data/plan-b/tagging] [--out data/plan-b/tagging-retry]`
  *
- * The plot-only retry (`retry.ts`): every catalogue film whose accepted row in `--run` has `known` 0, with
- * the full plot section of its article, into a new run folder of word-sized batches.
+ * The plot-only retry (`retry.ts`): every film whose accepted row in `--run` has `known` 0, with the
+ * whole plot section of its article, into a new run folder with the batches of the first run.
  */
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -65,8 +65,8 @@ export interface RunPlan {
   rubric: string;
   model: string;
   batches: RunBatch[];
-  /** Set on a plot-only retry folder: the run it retries, the plot word cap and the batch word budget. */
-  retry?: { of: string; wordCap: number; batchWords: number };
+  /** Set on a plot-only retry folder: the run it retries and the seed of its batch order. */
+  retry?: { of: string; seed: number };
 }
 
 export const runPaths = (dir: string) => ({
@@ -191,27 +191,15 @@ export function drawAnchors(films: readonly CatalogueFilm[], excluded: ReadonlyS
   return out;
 }
 
-/** A batch's own films: a fixed count, or as many as fit a word budget together with the batch's anchors. */
-export type BatchSize = number | { words: ReadonlyMap<string, number>; budget: number };
-
 /** Fixture films first, then the rest shuffled with seed 42; anchors cycle through the batches. */
-export function planBatches(fixtureIds: readonly string[], otherIds: readonly string[], anchors: readonly string[], size: BatchSize = BATCH_FILMS): RunBatch[] {
+export function planBatches(fixtureIds: readonly string[], otherIds: readonly string[], anchors: readonly string[], batchFilms = BATCH_FILMS): RunBatch[] {
   const queue = [...fixtureIds, ...shuffle([...otherIds].sort(byQid), SEED_ORDER)];
   const perBatch = anchors.length === 0 ? 0 : ANCHORS_PER_BATCH;
   const out: RunBatch[] = [];
-  for (let k = 0; k < queue.length; ) {
+  for (let k = 0; k < queue.length; k += batchFilms) {
     const n = out.length + 1;
     const own = Array.from({ length: perBatch }, (_, j) => anchors[((n - 1) * perBatch + j) % anchors.length]!);
-    let end = k + 1;
-    if (typeof size === 'number') end = k + size;
-    else {
-      // The first film always goes in; the next ones while the batch stays within the budget.
-      const words = (id: string) => size.words.get(id)!;
-      let total = [...own, queue[k]!].reduce((s, id) => s + words(id), 0);
-      while (end < queue.length && total + words(queue[end]!) <= size.budget) total += words(queue[end++]!);
-    }
-    out.push({ n, ids: shuffle([...queue.slice(k, end), ...own], SEED_ORDER * 1000 + n), anchors: own });
-    k = end;
+    out.push({ n, ids: shuffle([...queue.slice(k, k + batchFilms), ...own], SEED_ORDER * 1000 + n), anchors: own });
   }
   return out;
 }
