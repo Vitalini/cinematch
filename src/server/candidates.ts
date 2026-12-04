@@ -102,8 +102,8 @@ export function toCandidate(r: FilmRow): Candidate {
 }
 
 const CHILD_SAFE_GENRES = sql`not (f.genre_buckets && ${textArray(NOT_FOR_CHILDREN_GENRES)})`;
-/** A film from the tag file: its mood row carries the family flag. */
-const TAGGED = sql`m.family is not null`;
+/** A film from the tag file: its mood row carries the family flag and the estimated minimum age (it mirrors `tagged`). */
+const TAGGED = sql`m.family is not null and m.tag_min_age is not null`;
 /** A second sign that a tagged film is made for children (it mirrors `secondSignal`). */
 const SECOND_SIGNAL = sql`(${FAMILY_GENRE} = any(f.genre_buckets) or f.min_age = ${G_MIN_AGE} or f.min_age = ${KIDS_MAX_AGE})`;
 const MILD_FOR_CHILDREN = sql`(m.intensity - 1) / 4.0 < ${CHILD_INTENSITY_BELOW}`;

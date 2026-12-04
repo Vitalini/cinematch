@@ -204,18 +204,20 @@ describe('the kids rules on the tagged fixture DB: SQL and engine agree', () => 
   const sqlIds = async (filters: Filters) => ids(await createPgSource(tagged.db).candidates({ vector: null, target: null, moodId: null, filters, limit: 1000 })).sort();
 
   it('admits the same films in SQL as the engine, for the fixture rows and rows changed to reach each branch', async () => {
-    // Plot-only, intensity 5, a non-family film at age 10 and an unrated family film at age 6, on four mild films.
-    const changes: Array<{ known?: boolean; intensity?: number; family?: boolean; tagMinAge?: number; minAge?: number | null }> = [
+    // Plot-only, intensity 5, a non-family film at age 10, an unrated family film at age 6 and an
+    // unrated row with a family flag but no tag age (untagged in both), on five mild films.
+    const changes: Array<{ known?: boolean; intensity?: number; family?: boolean; tagMinAge?: number | null; minAge?: number | null }> = [
       { known: false, family: true, tagMinAge: 6, minAge: null },
       { known: true, family: true, tagMinAge: 6, intensity: 5 },
       { known: true, family: false, tagMinAge: 10, minAge: null },
       { known: true, family: true, tagMinAge: 6, minAge: null },
+      { known: true, family: false, tagMinAge: null, minAge: null },
     ];
     const base = fixtureTaggedCandidates.filter((c) => !c.genres.some((g) => ['horror', 'war', 'family'].includes(g)) && c.mood!.axes.intensity < 0.75).slice(0, changes.length);
     expect(base).toHaveLength(changes.length);
     const changed = base.map((c, i) => {
       const x = changes[i]!;
-      const mood = { ...c.mood!, family: x.family ?? c.mood!.family, ageMin: x.tagMinAge ?? c.mood!.ageMin, known: x.known ?? c.mood!.known };
+      const mood = { ...c.mood!, family: x.family ?? c.mood!.family, ageMin: x.tagMinAge === undefined ? c.mood!.ageMin : x.tagMinAge, known: x.known ?? c.mood!.known };
       if (x.intensity != null) mood.axes = { ...mood.axes, intensity: (x.intensity - 1) / 4 };
       return { ...c, minAge: x.minAge === undefined ? c.minAge : x.minAge, mood };
     });
