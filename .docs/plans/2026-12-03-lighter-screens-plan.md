@@ -738,3 +738,63 @@ Before U11 and U13: confirm that P2, P3 and P1 were accepted; otherwise follow t
 
 - Catalogue pull request: re-tagged primary genres; the final acceptance of the card genre and the rating packs against them.
 - A later ranking pull request: taste weight on bare moods and a line saying how many picks changed because of the ratings.
+
+---
+
+## UI as built (part A)
+
+Measured on a production build over a throwaway copy of `data/pglite-full`, installed Chrome, phone 390x844 (light and dark give the same numbers) and laptop 1440x900 (light). Captures: `data/plan-c/shots-a/` (local, not committed).
+
+### Numbers against the targets
+
+| Target | Built |
+|---|---|
+| Collapsed card ≤ 216 px | 202 px (all five) |
+| Five picks ≤ 1,130 px on the phone | 1,058 px, 1.25 screens |
+| First tile y ≤ 220 | 213 |
+| 12 tiles end above y 779 | 601 (tile 167x58) |
+| First-run line ≤ 48 px | 44 px |
+| Accent fill on the phone home, before and after a mood tap | 0 px², 0 px² (laptop 0 px²) |
+| Interface font sizes ≤ 6 | phone 5 (12, 14, 16, 20, 28 px); laptop 6 (+40 px) |
+| Radii ⊆ {4, 8, 999} px plus radio inputs | {4, 8, 999} px, 50% on radios |
+| Weights ⊆ {400, 500, 600} | {400, 500, 600} |
+| Nav label 12 px | 12 px |
+| Controls under 44 px | 0 on Tonight (closed, picks, a card open, filters open), search, About you, Taste, Stats, History, My list, Similar |
+| Nothing under the sticky bars | 0 elements at the end of each screen above; About-you favourite search 0 |
+| No sideways scroll at 390 px | 0 px |
+| Laptop: tiles and cards end y ≤ 900, no mood label wraps | tiles 811, cards 885 (2 columns, 340x202), no wrap |
+| Same five films per mood as `m1.json` | 12/12 moods with an empty profile, 2/2 with 30 ratings |
+| Hard rule | top 5 of 92 queries byte-identical to `top5-before.json`; P@5 0.650 / 0.560 / 0.433; `eval:gate` exit 0; identity fixtures identical; no diff under `src/engine` or `src/eval` |
+| Reason lines, 12 moods, empty profile | largest group sharing a word set 2; words restating the mood 0; 5 distinct lines in 12/12 moods; with 30 ratings "Fast pace" leads 2 cards under Edge of the seat |
+
+### Components and tokens
+
+- Tokens: six sizes `--text-xs|s|m|l|xl|2xl` (12-40 px), `--weight-regular|medium|semibold`, `--radius-s|m|pill`; `--text-3xl` and `--radius-l` are gone. `tokens.test.ts` guards sizes, weights, radii, the ink selected state on seven selectors and the accent-fill list.
+- Reason line: `src/server/reason-line.ts` (new) builds `Pick.why` per page; `directorNames()` in `films.ts`; `openAxes()` and `PRIVATE_FACTS` in `reason-templates.ts`, where a mood line with no open-axis word is dropped; `axisWordList(axes, { max, only })` in `i18n/index.ts`. The LLM rewords `why` only, never a line with a private part; `reasons` keep the template lines.
+- `FilmCard`: 80x120 poster, title, "year · runtime · genre", the reason line, a row of actions and More/Less; the details hold every reason line, the plot, the source and `details` (the rating and Hide). Same card for picks, Similar and search. `WatchlistButton`, `NotThisButton`, `HideButton` and `CardControls` in `PickList.tsx`.
+- Tonight: the eyebrow and the lead are visually hidden under 640 px and from 1000 px; "New here?" is one line; `TonightFilters` (new) holds the typed request, Runtime and Watching behind one row whose second line names the runtime and company. Mood hints are visually hidden under 640 px.
+- Layout: from 640 px a tile stands up (icon on top, hint shown; 4 columns, 2 in the rail); from 1000 px a 380 px rail with a 2.5rem gap and the title row; a card list has two columns once its own box is 600 px wide (container `card-grid` on the list's parent).
+- States: `api(path, { timeoutMs })` fails with code `timeout`; picks 30 s (90 s with the model line), lists and Stats 10 s; "Still working" after 8 s on picks and 5 s on lists and Stats; `LoadState.tsx` (new: `useSlow`, `SlowNote`, `LoadError`, `loadErrorText`). Search results and opened card details scroll with `block: 'nearest'`.
+
+### Test ids
+
+- New: `card-more`, `card-details`, `filters-toggle`, `filters-summary`, `filters-panel`, `state-slow`, `picks-error`, `lists-error`.
+- Renamed: none. Removed: none.
+
+### Copy keys
+
+- New: `reasons.directedBy`, `reasons.feel`, `reasons.part`, `card.whyIntro`, `card.more`, `card.less`, `card.aboutTitle`, `card.moreAbout`, `tonight.filters`, `tonight.filtersSummary`, `tonight.filtersGroup`, `tonight.slow`, `errors.timeout`.
+- Removed: `card.firstPick`, `tonight.firstRunBody`.
+
+### Deviations
+
+1. The filters row is two lines, the name over the summary (12 px), 51 px high. On one 44 px line the name wrapped on the phone and in the 380 px rail.
+2. Phone tiles are 58 px high (56 plus the border), so they end at y 601 and the filters row starts at y 617, not 583 and 599.
+3. The laptop content is 1,116 px wide inside the shell padding, so the results column is 696 px and a card 340 px. The header stays 76 px; everything ends above y 900 without the 64 px header.
+4. On Tonight the eyebrow is also visually hidden from 1000 px, with the lead, to keep the title row and the y 900 budget.
+5. The "still working" flag is computed in the views (`useSlow`), not in `usePicks`; a refresh with the cards on screen shows no slow line.
+6. The card-grid query container is the list's parent, not `.results`: `.results` holds the fixed status line, and a container must not become its containing block.
+7. The film part of the reason line (director or loved film) also leads at most 2 cards per page.
+8. `tonight.slow` also serves the lists and Stats (one line for one state).
+9. With the banner CSS gone, `.banner-actions` keeps its 8 px top margin at every width.
+10. Found on the captures and fixed: the series banner ratio drew the film poster as a strip (scoped to the series card); a status line now keeps a gap above the card list; the taste line keeps "Edit" on its last line.
