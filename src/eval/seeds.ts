@@ -14,12 +14,13 @@ import { dirname, join } from 'node:path';
 import { parseArgs } from 'node:util';
 import { sql } from 'drizzle-orm';
 import { isMain, runCli } from '../cli.ts';
-import { SEEDS } from '../data/axes/tagfile/lists.ts';
+import { SEED_FILMS } from '../data/axes/tagfile/lists.ts';
 import { openDb, type Db } from '../db/client.ts';
 import { recommend } from '../engine/recommend.ts';
 import { SEED_AXIS_SHARE } from '../engine/score.ts';
 import { DEFAULT_WEIGHTS } from '../engine/weights.ts';
 import { fromRoot } from '../paths.ts';
+import { buildProfile } from '../server/profile.ts';
 import { normalizeTitle } from '../server/search.ts';
 import { loadEvalCatalog } from './run.ts';
 
@@ -75,7 +76,7 @@ const titleRows = async (db: Db) => (await db.execute<TitleRow>(sql`select id, t
 async function writeInput(db: Db, file: string) {
   const rows = await titleRows(db);
   const lines: string[] = [];
-  for (const [title, year] of SEEDS) {
+  for (const [title, year] of SEED_FILMS) {
     const id = resolveTitle(rows, title, year);
     if (!id) throw new Error(`seed ${title} (${year}) is not in the catalogue`);
     const f = (
@@ -115,7 +116,7 @@ async function score(db: Db, file: string) {
   if (!existsSync(file)) throw new Error(`no ${file}; run --resolve first`);
   const seeds = readFileSync(file, 'utf8').trim().split('\n').map((l) => JSON.parse(l) as SeedNeighbours);
   const cat = await loadEvalCatalog(db);
-  const profile = { taste: null, ratedCount: 0, excludeIds: new Set<string>(), notThisIds: new Set<string>(), likedIds: new Set<string>() };
+  const profile = buildProfile([], new Map());
   let hits = 0;
   const genres = new Map<string, number>();
   for (const s of seeds) {

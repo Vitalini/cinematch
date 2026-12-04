@@ -84,7 +84,6 @@ export function driftReasons(rows: readonly TagLine[], reference: Record<Axis, n
 }
 
 export interface CheckInput {
-  batch: number;
   /** The batch's ids in order, anchors included. */
   ids: readonly string[];
   anchors: ReadonlySet<string>;

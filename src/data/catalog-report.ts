@@ -18,14 +18,15 @@ import { axisMatch } from '../engine/score.ts';
 import type { Candidate, MoodId } from '../engine/types.ts';
 import { DEFAULT_WEIGHTS } from '../engine/weights.ts';
 import { loadEvalCatalog } from '../eval/run.ts';
+import { buildProfile } from '../server/profile.ts';
 import { NAMED_TITLES } from './axes/tagfile/lists.ts';
 
 /** A film "fits" a mood for the kids pool at this continuous fit. */
 export const KIDS_POOL_FIT = 0.5;
 const BANDS = ['to 1969', '1970-89', '1990-2009', '2010 on'] as const;
-export const bandOf = (year: number) => (year <= 1969 ? BANDS[0] : year <= 1989 ? BANDS[1] : year <= 2009 ? BANDS[2] : BANDS[3]);
+const bandOf = (year: number) => (year <= 1969 ? BANDS[0] : year <= 1989 ? BANDS[1] : year <= 2009 ? BANDS[2] : BANDS[3]);
 
-export function median(xs: readonly number[]): number {
+function median(xs: readonly number[]): number {
   const s = [...xs].sort((a, b) => a - b);
   return s.length % 2 ? s[(s.length - 1) / 2]! : (s[s.length / 2 - 1]! + s[s.length / 2]!) / 2;
 }
@@ -72,8 +73,8 @@ export async function catalogReport(db: Db, say: (line: string) => void): Promis
   say(`films per mood centroid: ${centroids.rows.map((r) => `${r.mood_id} ${r.n_films.toLocaleString('en-US')}`).join(', ')}`);
 
   // B7: era of the bare moods; B6: the kids pool.
+  const profile = buildProfile([], new Map());
   const top = async (moodId: MoodId, company: 'solo' | 'kids', k = 10) => {
-    const profile = { taste: null, ratedCount: 0, excludeIds: new Set<string>(), notThisIds: new Set<string>(), likedIds: new Set<string>() };
     return (await recommend({ request: { moodId, company, k }, profile, catalogVersion: cat.catalogVersion }, { source: cat.source, weights: DEFAULT_WEIGHTS })).items.map((i) => cat.byId.get(i.filmId)!);
   };
   const shares = (years: number[]) => BANDS.map((b) => `${b} ${(years.filter((y) => bandOf(y) === b).length / Math.max(years.length, 1)).toFixed(2)}`).join(', ');

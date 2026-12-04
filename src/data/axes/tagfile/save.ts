@@ -79,7 +79,7 @@ export function saveBatch(dir: string, n: number, opts: { now?: Date } = {}): Sa
 
   const others = run.plan.batches.map((b) => b.n).filter((k) => k !== n);
   const reference = n <= POOLED_BATCHES && !pooledDone(dir) ? null : [...ownRows(run, others).values()].flat();
-  const check = checkBatch({ batch: n, ids: batch.ids, anchors: new Set(batch.anchors), text: readFileSync(p.out(n), 'utf8'), facts: run.facts, reference });
+  const check = checkBatch({ ids: batch.ids, anchors: new Set(batch.anchors), text: readFileSync(p.out(n), 'utf8'), facts: run.facts, reference });
 
   if (check.result === 'PASS') {
     const date = now.toISOString().slice(0, 10);

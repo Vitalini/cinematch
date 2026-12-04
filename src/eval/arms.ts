@@ -22,6 +22,7 @@ import { parseArgs } from 'node:util';
 import { sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { isMain, runCli } from '../cli.ts';
+import { RUBRIC_FILE } from '../data/axes/tagfile/lists.ts';
 import { cutWords, modelText } from '../data/wikipedia/text.ts';
 import { openDb, type Db } from '../db/client.ts';
 import { MOOD_IDS } from '../engine/moods.ts';
@@ -148,12 +149,11 @@ export interface GuardResult {
 export function guardArm(committed: ArmFile, committedTop20: string, fresh: { file: ArmFile; top20: ArmTop20 }): GuardResult {
   const a = committed.picks;
   const b = fresh.file.picks;
-  const differ = [
-    ...Object.keys({ ...a.engine, ...b.engine }).filter((q) => JSON.stringify(a.engine[q]) !== JSON.stringify(b.engine[q])),
-    ...Object.keys({ ...a.baselines.popular, ...b.baselines.popular }).filter((q) => JSON.stringify(a.baselines.popular[q]) !== JSON.stringify(b.baselines.popular[q])).map((q) => `popular ${q}`),
-    ...Object.keys({ ...a.baselines.genre, ...b.baselines.genre }).filter((q) => JSON.stringify(a.baselines.genre[q]) !== JSON.stringify(b.baselines.genre[q])).map((q) => `genre ${q}`),
-    ...Object.keys({ ...a.kids, ...b.kids }).filter((m) => JSON.stringify(a.kids[m]) !== JSON.stringify(b.kids[m])).map((m) => `kids ${m}`),
-  ];
+  const changed = (x: Record<string, string[]>, y: Record<string, string[]>, prefix = '') =>
+    Object.keys({ ...x, ...y })
+      .filter((q) => JSON.stringify(x[q]) !== JSON.stringify(y[q]))
+      .map((q) => prefix + q);
+  const differ = [...changed(a.engine, b.engine), ...changed(a.baselines.popular, b.baselines.popular, 'popular '), ...changed(a.baselines.genre, b.baselines.genre, 'genre '), ...changed(a.kids, b.kids, 'kids ')];
   return { picks: picksJson(committed) === picksJson(fresh.file), differ, top20: committedTop20 === armJson(fresh.top20), checksum: committed.catalogChecksum === fresh.file.catalogChecksum };
 }
 
@@ -271,7 +271,7 @@ const judgeFilm = (c: CardRow): JudgeFilm => ({
   title: c.title,
   year: c.year,
   runtime: c.runtime_min,
-  genres: c.genre_buckets.filter((g) => g !== 'other'),
+  genres: c.genre_buckets,
   directors: c.directors ?? [],
   about: [c.description ? `${c.description.charAt(0).toUpperCase()}${c.description.slice(1)}.` : '', c.lead ? cutWords(c.lead, 60) : ''].filter(Boolean).join(' '),
 });
@@ -312,7 +312,6 @@ export function readPoolKey(file: string = POOL_KEY_FILE): PoolKeyRow[] {
 
 // ---------- kids ages ----------
 
-export const RUBRIC_FILE = fromRoot('src', 'data', 'axes', 'rubric.txt');
 const AGES_HEADER =
   'Tag every film below by the rubric, but write only "<id> <family> <min_age>" for each film. Write ages.out.txt next to this file with one line per film in the input order. Read no other file.';
 

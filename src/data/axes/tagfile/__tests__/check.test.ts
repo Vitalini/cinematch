@@ -56,13 +56,13 @@ const line = (id: string, k: number, over: Partial<{ axes: string; fam: number; 
   return `${id} ${over.axes ?? `${level}${level}${level}${level}`} 1 ${over.fam ?? 0} ${over.age ?? facts[id]!.rating ?? 10} cozy:0.80`;
 };
 const good = ids.map((id, k) => line(id, k)).join('\n') + '\n';
-const check = (text: string, over: Partial<Parameters<typeof checkBatch>[0]> = {}) => checkBatch({ batch: 1, ids, anchors: new Set(), text, facts, reference: null, ...over });
+const check = (text: string, over: Partial<Parameters<typeof checkBatch>[0]> = {}) => checkBatch({ ids, anchors: new Set(), text, facts, reference: null, ...over });
 const reference: TagLine[] = ids.map((id, k) => parseLine(line(id, k)));
 
 describe('the checker', () => {
   it('passes a good batch', () => {
     expect(check(good)).toMatchObject({ result: 'PASS', reasons: [], flags: [] });
-    expect(check(good, { batch: 11, reference })).toMatchObject({ result: 'PASS' });
+    expect(check(good, { reference })).toMatchObject({ result: 'PASS' });
   });
 
   it('R1 rejects a line out of the schema', () => {
@@ -81,9 +81,9 @@ describe('the checker', () => {
   it('R3 rejects a batch whose axis mean drifts from the accepted rows', () => {
     const darker = ids.map((id, k) => line(id, k, { axes: `${Math.min(5, (k % 5) + 2)}${(k % 5) + 1}${(k % 5) + 1}${(k % 5) + 1}` })).join('\n');
     // Tone mean 3.8 against 3.0: drift 0.8.
-    expect(check(darker, { batch: 11, reference }).reasons).toEqual(['R3 drift: tone mean 3.80 is more than 0.6 from 3.00 (all accepted rows)']);
+    expect(check(darker, { reference }).reasons).toEqual(['R3 drift: tone mean 3.80 is more than 0.6 from 3.00 (all accepted rows)']);
     // Batches 1-10 have no drift check at save time.
-    expect(check(darker, { batch: 3, reference: null }).result).toBe('PASS');
+    expect(check(darker, { reference: null }).result).toBe('PASS');
   });
 
   it('R4 rejects lazy tagging: one level for most films, or fewer than three levels', () => {

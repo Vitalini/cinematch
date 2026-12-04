@@ -332,9 +332,10 @@ export async function validateRun(run: Run, opts: { catalogue: string; second?: 
   if (opts.second) {
     const second = readSecond(opts.second);
     const g = agreement(first, second);
-    checks.push(...layer3Checks(g));
+    const layer3 = layer3Checks(g);
+    checks.push(...layer3);
     lines.push(`layer 3 report only: exact ${AXES.map((a) => `${a} ${p(g.axes[a].exact)}`).join(', ')}; min_age mean absolute difference ${g.ageMad.toFixed(2)}; mood overlap ${g.moodOverlap.toFixed(2)}`);
-    if (layer3Checks(g).some((c) => !c.ok)) {
+    if (layer3.some((c) => !c.ok)) {
       const stratum = (known: 0 | 1) => layer3Checks(agreement(first, second.filter((s) => first.get(s.id)?.known === known)), `known ${known}`);
       const [k1, k0] = [stratum(1), stratum(0)];
       const retry = k1.every((c) => c.ok) && k0.some((c) => !c.ok);

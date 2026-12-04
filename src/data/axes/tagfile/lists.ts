@@ -40,7 +40,7 @@ export const NAMED_TITLES: ReadonlyArray<readonly [id: string, title: string, ye
 ];
 
 /** The 20 seeds of the "like X" measure. */
-export const SEEDS: readonly Listed[] = [
+export const SEED_FILMS: readonly Listed[] = [
   ['Arrival', 2016], ['Alien', 1979], ['The Godfather', 1972], ['Notting Hill', 1999], ['Casablanca', 1942],
   ['The Shining', 1980], ['Heat', 1995], ['Die Hard', 1988], ['When Harry Met Sally...', 1989], ['The Silence of the Lambs', 1991],
   ['Inception', 2010], ['Jurassic Park', 1993], ['The Grand Budapest Hotel', 2014], ['Paddington 2', 2017], ['E.T. the Extra-Terrestrial', 1982],
