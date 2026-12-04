@@ -343,29 +343,9 @@
   opacity: 0.45;
 }
 
-.action-primary {
-  border-color: var(--accent);
-  color: var(--accent);
-}
-
-.action-primary:hover:not(:disabled) {
-  border-color: var(--accent);
-  background: var(--accent-soft);
-  color: var(--accent-strong);
-}
-
-.action-primary[aria-pressed='true'] {
-  background: var(--accent);
-  color: var(--accent-ink);
-}
-
-.action-primary[aria-pressed='true']:hover:not(:disabled) {
-  background: var(--accent-strong);
-  border-color: var(--accent-strong);
-  color: var(--accent-ink);
-}
-
-/* "Seen in full" on a series: outlined until pressed, then filled in ink with a check. */
+/* "On your list" and "Seen in full" on a series: outlined until pressed, then filled in ink. */
+.action-primary[aria-pressed='true'],
+.action-primary[aria-pressed='true']:hover:not(:disabled),
 .action-seen[aria-pressed='true'],
 .action-seen[aria-pressed='true']:hover:not(:disabled) {
   border-color: var(--ink);
@@ -498,8 +478,8 @@
   box-shadow: none;
 }
 
-/* The rating: three equal segments on a tray, an icon over a label. Loved it fills in the accent,
-   the other two in ink; the icon of the chosen level pops in. */
+/* The rating: three equal segments on a tray, an icon over a label. The chosen level fills with
+   ink, and its icon pops in. */
 .rating-choice {
   display: grid;
   gap: var(--space-1);
@@ -562,12 +542,6 @@
 .rating-choice-option[aria-checked='true'] {
   background: var(--ink);
   color: var(--bg);
-  box-shadow: var(--shadow-s);
-}
-
-.rating-choice-option[data-level='loved'][aria-checked='true'] {
-  background: var(--accent);
-  color: var(--accent-ink);
 }
 
 .rating-choice-option[aria-checked='true'] .icon {

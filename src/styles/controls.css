@@ -233,7 +233,7 @@ legend {
 }
 
 .mood:hover {
-  border-color: var(--rule-strong);
+  background: var(--surface-2);
 }
 
 .mood:hover .mood-icon {
@@ -244,22 +244,22 @@ legend {
   transform: scale(0.985);
 }
 
+/* Selected: an ink fill, the same on every control that can be chosen. */
 .mood[aria-pressed='true'] {
-  border-color: var(--accent);
-  background: var(--accent-soft);
-  box-shadow: inset 0 0 0 1px var(--accent);
+  border-color: var(--ink);
+  background: var(--ink);
+  color: var(--bg);
 }
 
-.mood[aria-pressed='true'] .mood-icon {
-  color: var(--accent);
-}
-
+.mood[aria-pressed='true'] .mood-icon,
 .mood[aria-pressed='true'] .mood-hint {
-  color: var(--ink);
+  color: inherit;
 }
 
 .mood:disabled {
-  opacity: 0.5;
+  border-style: dashed;
+  background: var(--surface);
+  color: var(--ink-muted);
 }
 
 /* Segmented choices: radios drawn as segments; each invisible input covers its segment. */
@@ -294,7 +294,7 @@ legend {
   min-height: var(--tap);
   padding: 0 var(--space-3);
   border-radius: var(--radius-s);
-  color: var(--ink-muted);
+  color: var(--ink);
   font-size: var(--text-s);
   font-weight: var(--weight-medium);
   white-space: nowrap;
@@ -303,13 +303,12 @@ legend {
 }
 
 .segment:hover span {
-  color: var(--ink);
+  background: var(--surface);
 }
 
 .segment input:checked + span {
-  background: var(--surface);
-  color: var(--ink);
-  box-shadow: var(--shadow-s), inset 0 0 0 1px var(--rule-strong);
+  background: var(--ink);
+  color: var(--bg);
 }
 
 .segment input:focus-visible + span {
@@ -318,7 +317,7 @@ legend {
 }
 
 /* Toggle chips that answer a question: they wrap onto more rows, never sideways. A chosen chip
-   takes the accent and a check; a live note (a count) sits at the end of the legend's line. */
+   fills with ink and shows a check; a live note (a count) sits at the end of the legend's line. */
 .choice-question legend {
   width: 100%;
 }
@@ -359,21 +358,21 @@ legend {
 }
 
 .choice-chip[aria-pressed='true'] {
-  border-color: var(--accent);
-  background: var(--accent-soft);
-  box-shadow: inset 0 0 0 1px var(--accent);
+  border-color: var(--ink);
+  background: var(--ink);
+  color: var(--bg);
 }
 
 .choice-chip .icon {
   width: 16px;
   height: 16px;
   margin-left: calc(-1 * var(--space-1));
-  color: var(--accent);
   stroke-width: 2.5;
 }
 
 .choice-chip:disabled {
-  opacity: 0.45;
+  border-style: dashed;
+  color: var(--ink-muted);
 }
 
 /* What the server understood, as chips. */

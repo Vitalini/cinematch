@@ -64,3 +64,41 @@ describe('the type scale, weights and radii', () => {
     expect(off.map(where)).toEqual([]);
   });
 });
+
+/** The rules whose selector list holds `selector`, across the interface stylesheets. */
+const rulesFor = (selector: string) => SHEETS.flatMap((sheet) => rules(read(sheet)).filter((r) => r.selector.split(/\s*,\s*/).includes(selector)));
+
+describe('one selected state and little accent', () => {
+  /** Every control that can be chosen shows it the same way: an ink fill with the page colour as text. */
+  const SELECTED = [
+    ".mood[aria-pressed='true']",
+    '.segment input:checked + span',
+    ".choice-chip[aria-pressed='true']",
+    ".theme-chip[aria-pressed='true']",
+    ".rating-choice-option[aria-checked='true']",
+    ".action-primary[aria-pressed='true']",
+    '.theme-option:has(input:checked)',
+  ];
+
+  it.each(SELECTED)('fills %s with ink', (selector) => {
+    const set = Object.fromEntries(rulesFor(selector).flatMap((r) => r.declarations.map((d) => [d.property, d.value])));
+    expect(set).toMatchObject({ background: 'var(--ink)', color: 'var(--bg)' });
+  });
+
+  /** The only fills in the accent: the primary button, the skip link, the Taste progress and the nav current marker. */
+  const ACCENT_FILLS = new Set([
+    '.button',
+    '.button:disabled:hover',
+    '.skip-link',
+    '.progress-bar span',
+    ".site-nav > ul > li > a[aria-current='page']::before",
+    '.nav-more-button[data-current]::before',
+  ]);
+
+  it('fills nothing else with the accent', () => {
+    const fills = all.filter((d) => /^background(-color)?$/.test(d.property) && /var\(--accent\)/.test(d.value));
+    expect(fills.length).toBeGreaterThan(0);
+    const off = fills.filter((d) => !d.selector.split(/\s*,\s*/).every((s) => ACCENT_FILLS.has(s)));
+    expect(off.map(where)).toEqual([]);
+  });
+});
