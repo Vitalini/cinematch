@@ -32,7 +32,7 @@ test('With kids and Funny labels the fill and keeps every card in the family poo
   await page.goto('/');
   await page.getByTestId('filters-toggle').click();
   await page.getByRole('radio', { name: 'With kids', exact: true }).check();
-  await page.getByRole('button', { name: /^Funny/ }).click();
+  await page.getByRole('button', { name: /^Make me laugh/ }).click();
   await expect(page.getByTestId('kids-fill')).toHaveText('Only 1 film fits this mood with kids. Close ones follow.');
   await expect(cards(page).first().getByRole('heading')).toHaveText('Paddington 2');
   const totoro = cards(page).filter({ has: page.getByRole('heading', { name: 'My Neighbor Totoro', exact: true }) });

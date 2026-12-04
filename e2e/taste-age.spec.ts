@@ -49,19 +49,21 @@ test('save the About you year, then change and remove it on History', async ({ p
   await expect(step).toHaveCount(0);
 });
 
-test('History year enables family-safe cozy picks; changing and removing it persists', async ({ page }) => {
+test('History year enables child-safe cozy picks; changing and removing it persists', async ({ page }) => {
   await page.goto('/history');
   const field = page.getByTestId('history-age');
-  await field.getByTestId('birth-year-input').fill('2016');
+  const childYear = String(new Date().getUTCFullYear() - 11);
+  await field.getByTestId('birth-year-input').fill(childYear);
   await field.getByTestId('age-save').click();
-  await expect(field.getByRole('status')).toHaveText(t.age.saved(2016));
+  await expect(field.getByRole('status')).toHaveText(t.age.saved(Number(childYear)));
   await page.reload();
-  await expect(field.getByTestId('birth-year-input')).toHaveValue('2016');
+  await expect(field.getByTestId('birth-year-input')).toHaveValue(childYear);
   await page.goto('/');
   await page.getByRole('button', { name: /^Cozy/ }).click();
   await expect(page.getByTestId('film-card').first()).toBeVisible();
-  await expect(page.getByTestId('understood-suitability')).toHaveText(t.understood.suitability.family);
-  const familyTitles = ['Paddington 2', 'My Neighbor Totoro', "Kiki's Delivery Service", 'The Straight Story'];
+  await expect(page.getByTestId('understood-suitability')).toHaveText(t.understood.suitability.child);
+  const familyTitles = ['Paddington 2', 'My Neighbor Totoro', "Kiki's Delivery Service", 'Coco', 'Groundhog Day', 'Pride & Prejudice', 'Perfect Days', 'The Straight Story', 'Still Walking'];
+  await expect(page.getByTestId('film-card')).toHaveCount(5);
   for (const title of await page.getByTestId('film-card').getByRole('heading').allTextContents()) {
     expect(familyTitles).toContain(title);
   }
@@ -99,7 +101,7 @@ test('Drama loads its pack and ten ratings earn Drama Explorer on Taste and Stat
     return film!;
   });
   const primary = ordered.filter((f) => f.primary_genre === 'drama');
-  expect(primary).toHaveLength(6);
+  expect(primary).toHaveLength(7);
   expect(ordered.slice(0, primary.length)).toEqual(primary);
   for (const tier of [primary, ordered.slice(primary.length)]) {
     for (let i = 1; i < tier.length; i++) expect(tier[i - 1]!.sitelinks).toBeGreaterThanOrEqual(tier[i]!.sitelinks);
