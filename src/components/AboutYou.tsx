@@ -178,7 +178,7 @@ export function AboutYou({ initial, mode, onDone }: { initial: { birthYear: numb
             }
           />
           <div className="about-more">
-            <button type="button" className="filters-toggle" aria-expanded={more} aria-controls={`${id}-more`} onClick={() => setMore((m) => !m)} data-testid="about-more">
+            <button type="button" className="filters-toggle" aria-expanded={more} aria-controls={more ? `${id}-more` : undefined} onClick={() => setMore((m) => !m)} data-testid="about-more">
               <span className="filters-text">
                 <span>{t.aboutYou.more}</span>
                 <span className="filters-summary">{t.aboutYou.moreHint}</span>

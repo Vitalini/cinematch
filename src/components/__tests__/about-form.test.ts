@@ -83,8 +83,8 @@ describe('the About you form', () => {
     expect(chipsOf(html, 'about-loved')).toHaveLength(11);
     const more = html.match(/<button[^>]*data-testid="about-more"[^>]*>/)![0];
     expect(more).toContain('aria-expanded="false"');
-    const controls = more.match(/aria-controls="([^"]+)"/)![1];
-    expect(html).not.toContain(`id="${controls}"`);
+    // The panel is not on the page while closed, so the button names no element it controls.
+    expect(more).not.toContain('aria-controls');
     expect(html).toContain(`<span>${t.aboutYou.more}</span><span class="filters-summary">${t.aboutYou.moreHint}</span>`);
     expect(html).not.toContain('about-more-panel');
     expect(chipsOf(html, 'about-never')).toEqual([]);
