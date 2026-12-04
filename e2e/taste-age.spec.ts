@@ -1,12 +1,14 @@
 import { expect, test, type Page } from '@playwright/test';
 import { aboutSentence } from '../src/components/about-sentence.ts';
 import { t } from '../src/i18n/index.ts';
+import { readFixture } from '../src/db/load-fixture.ts';
 import type { AboutYou } from '../src/server/about-answers.ts';
 
 test('skip the optional About you form once and continue with zero ratings', async ({ page }) => {
   await page.goto('/onboarding');
   const step = page.getByTestId('about-step');
   await expect(step).toContainText(t.aboutYou.lead);
+  await expect(step.locator('.lead')).toHaveText(t.aboutYou.lead);
   await step.getByTestId('about-skip').click();
   await expect(page.getByTestId('onboarding-film')).toHaveCount(30);
   await expect(page.getByTestId('progress')).toHaveText(t.onboarding.progress(0, 10));
@@ -90,6 +92,20 @@ test('Drama loads its pack and ten ratings earn Drama Explorer on Taste and Stat
   expect(response.ok()).toBe(true);
   const pack = await response.json() as { films: { id: string }[] };
   expect(pack.films).toHaveLength(22);
+  const fixture = readFixture();
+  const ordered = pack.films.map(({ id }) => {
+    const film = fixture.find((f) => f.id === id);
+    expect(film).toBeDefined();
+    return film!;
+  });
+  const primary = ordered.filter((f) => f.primary_genre === 'drama');
+  expect(primary).toHaveLength(6);
+  expect(ordered.slice(0, primary.length)).toEqual(primary);
+  for (const tier of [primary, ordered.slice(primary.length)]) {
+    for (let i = 1; i < tier.length; i++) expect(tier[i - 1]!.sitelinks).toBeGreaterThanOrEqual(tier[i]!.sitelinks);
+  }
+  const groups = ordered.flatMap((f) => f.series_qid ? [f.series_qid] : []);
+  expect(new Set(groups).size).toBe(groups.length);
   const tiles = page.getByTestId('onboarding-film');
   await expect(tiles).toHaveCount(pack.films.length);
   expect(await tiles.evaluateAll((els) => els.map((el) => el.getAttribute('data-film-id')))).toEqual(pack.films.map((film) => film.id));

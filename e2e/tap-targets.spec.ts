@@ -42,9 +42,10 @@ test('every control is at least 44 px in its smaller side on a 390 px phone', as
 
   await page.goto('/onboarding');
   await expect(page.getByTestId('about-step')).toBeVisible();
+  await page.getByTestId('about-more').click();
   await expectTapTargets(page, 'About you form');
-  const targets = page.getByTestId('about-step').locator('[data-testid="about-chip"], [data-testid="about-intensity"] .segment, [data-testid="about-year-input"], [data-testid="about-film-search"], [data-testid="about-continue"], [data-testid="about-skip"]');
-  expect(await targets.count()).toBe(37);
+  const targets = page.getByTestId('about-step').locator('[data-testid="about-chip"], [data-testid="about-intensity"] .segment, [data-testid="about-year-input"], [data-testid="about-film-search"], [data-testid="about-continue"], [data-testid="about-skip"], [data-testid="about-more"]');
+  expect(await targets.count()).toBe(38);
   for (const target of await targets.all()) expect((await target.boundingBox())!.height).toBeGreaterThanOrEqual(MIN_TAP);
   await page.getByTestId('about-step').getByTestId('about-skip').click();
   const rows = page.getByTestId('onboarding-film');
@@ -63,11 +64,12 @@ test('every control is at least 44 px in its smaller side on a 390 px phone', as
   await cards.nth(0).getByRole('button', { name: 'Add to list' }).click();
   await expect(page.getByTestId('toast')).toBeVisible();
   await expectTapTargets(page, 'picks with a status line');
+  await cards.nth(1).getByTestId('card-more').click();
   await expect(cards.nth(1).getByTestId('rating-choice')).toBeVisible();
   await expectTapTargets(page, 'rating choices');
   await cards.nth(1).getByRole('radio', { name: t.rating.ok, exact: true }).click();
   await expect(page.getByTestId('toast')).toContainText(t.rating.ok);
-  await expect(page.locator('.results.is-refreshing')).toHaveCount(0);
+  await expect(cards.nth(1).getByRole('radio', { name: t.rating.ok, exact: true })).toHaveAttribute('aria-checked', 'true');
 
   await page.goto('/list');
   await expect(page.getByTestId('watchlist').getByTestId('list-film')).toHaveCount(1);

@@ -2,8 +2,6 @@ import { expect, test, type Page } from '@playwright/test';
 
 /** Tablet, the narrow desktop just past the tab bar, and wide desktops. */
 const WIDTHS = [768, 900, 1024, 1100, 1280, 1440, 1680];
-/** Widths where the first-run banner must reach the right edge of the content. */
-const BANNER_WIDTHS = new Set([1024, 1280, 1440]);
 
 /** The header row as rendered: link labels on more than one line, overflow, and the search placeholder. */
 const measureHeader = (page: Page) =>
@@ -37,7 +35,7 @@ for (const width of WIDTHS) {
   test.describe(`at ${width} px`, () => {
     test.use({ viewport: { width, height: 900 }, isMobile: false, hasTouch: false });
 
-    test('the header fits on one row and the first-run banner spans the content', async ({ page }) => {
+    test('the header fits on one row and the first-run invitation stays on one line', async ({ page }) => {
       await page.goto('/');
       const banner = page.getByTestId('first-run');
       await expect(banner).toBeVisible();
@@ -55,14 +53,7 @@ for (const width of WIDTHS) {
       expect(header.placeholderRoom, 'search placeholder fits its field').not.toBeNull();
       expect(header.placeholderRoom!, 'search placeholder fits its field').toBeGreaterThanOrEqual(0);
 
-      if (BANNER_WIDTHS.has(width)) {
-        const edges = await banner.evaluate((el) => {
-          const shell = el.closest<HTMLElement>('.shell')!;
-          const right = shell.getBoundingClientRect().right - parseFloat(getComputedStyle(shell).paddingRight);
-          return { banner: el.getBoundingClientRect().right, content: right };
-        });
-        expect(Math.abs(edges.banner - edges.content), 'banner right edge against the content edge').toBeLessThanOrEqual(1);
-      }
+      expect((await banner.boundingBox())!.height, 'one-line first-run invitation').toBeLessThanOrEqual(48);
     });
   });
 }

@@ -15,6 +15,7 @@ async function profile(page: Page) {
   return response.json();
 }
 async function fillAnswers(page: Page) {
+  await page.getByTestId('about-more').click();
   await page.getByTestId('about-year-input').fill('1990');
   for (const [question, values] of [
     ['about-watch', answers.watchWith], ['about-loved', answers.lovedGenres],
@@ -78,7 +79,11 @@ test('the form has its own page head; the Taste head comes back with the grid an
   await expect(h1).toHaveCount(1);
   await expect(h1).toHaveText(t.aboutYou.title);
   await expect(step).toHaveAccessibleName(t.aboutYou.title);
-  await expect(step.getByText(t.aboutYou.eyebrow, { exact: true })).toBeVisible();
+  const eyebrow = step.getByText(t.aboutYou.eyebrow, { exact: true });
+  await expect(eyebrow).toHaveClass(/visually-hidden-narrow/);
+  expect((await eyebrow.boundingBox())!.height).toBe(1);
+  const lead = step.getByText(t.aboutYou.lead, { exact: true });
+  expect(await lead.evaluate((el) => el.getBoundingClientRect().height / parseFloat(getComputedStyle(el).lineHeight))).toBe(1);
   await expect(step.getByText(t.aboutYou.lead, { exact: true })).toBeVisible();
   await expect(page.getByText(t.onboarding.title, { exact: true })).toHaveCount(0);
   await expect(page.getByText(t.onboarding.lead, { exact: true })).toHaveCount(0);
@@ -146,6 +151,7 @@ test('Enter in the film search does not send the form', async ({ page }) => {
 
 test('genres are disjoint in both directions and at most five can be loved', async ({ page }) => {
   await page.goto('/onboarding');
+  await page.getByTestId('about-more').click();
   await chip(page, 'about-loved', 'comedy').click();
   await expect(chip(page, 'about-never', 'comedy')).toBeDisabled();
   await chip(page, 'about-never', 'thriller').click();
@@ -300,6 +306,7 @@ for (const colorScheme of ['light', 'dark'] as const) {
       await page.evaluate(() => document.fonts.ready);
       const taste = (await page.locator('.hero').boundingBox())!;
       release();
+      await expect(page.getByTestId('about-step')).toBeVisible();
       const head = (await page.getByTestId('about-step').locator('.hero').boundingBox())!;
       expect(head.height).toBeLessThanOrEqual(taste.height);
       expect(head.width).toBeLessThanOrEqual(390);

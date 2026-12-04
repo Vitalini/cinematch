@@ -1,3 +1,4 @@
+import { readFixture } from '../src/db/load-fixture.ts';
 import { t } from '../src/i18n/index.ts';
 import { expect, test } from '@playwright/test';
 
@@ -9,6 +10,14 @@ test('an un-mark made through "Edit" is kept at once, even under ten marks', asy
   await page.getByTestId('about-step').getByTestId('about-skip').click();
   const rows = page.getByTestId('onboarding-film');
   await expect(rows).toHaveCount(30);
+  const fixture = readFixture();
+  const ids = await rows.evaluateAll((els) => els.map((el) => el.getAttribute('data-film-id')));
+  const groups = ids.flatMap((id) => {
+    const film = fixture.find((f) => f.id === id);
+    expect(film).toBeDefined();
+    return film!.series_qid ? [film!.series_qid] : [];
+  });
+  expect(new Set(groups).size).toBe(groups.length);
   for (let i = 0; i < 10; i++) await rows.nth(i).getByRole('radio', { name: i < 3 ? t.rating.loved : t.rating.ok, exact: true }).click();
   await page.getByTestId('onboarding-continue').click();
   await expect(page).toHaveURL(/\/$/);

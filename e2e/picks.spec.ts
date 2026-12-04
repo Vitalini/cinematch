@@ -38,6 +38,7 @@ test('a first visit goes through onboarding, then a mood gives five cards with r
 
 test('free text with a runtime limit returns films inside the limit', async ({ page }) => {
   await page.goto('/');
+  await page.getByTestId('filters-toggle').click();
   await page.getByRole('radio', { name: '≤ 120 min' }).check();
   await page.getByLabel('Or describe it').fill('a dark thriller');
   await page.getByRole('button', { name: 'Find films' }).click();

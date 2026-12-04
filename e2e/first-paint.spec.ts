@@ -42,14 +42,14 @@ test.describe('on a 1440 px desktop', () => {
     await page.addInitScript(() => {
       const w = window as unknown as { firstRun: unknown };
       addEventListener('DOMContentLoaded', () => requestAnimationFrame(() => {
-        w.firstRun = [...document.querySelectorAll('.first-run .banner-actions > *')].map((el) => el.getBoundingClientRect().toJSON());
+        w.firstRun = [...document.querySelectorAll('.first-run a, .first-run button')].map((el) => el.getBoundingClientRect().toJSON());
       }));
     });
     expect(await heroShift(page)).toBe(0);
     await page.evaluate(() => document.fonts.ready);
     const { first, last } = await page.evaluate(() => ({
       first: (window as unknown as { firstRun: unknown }).firstRun,
-      last: [...document.querySelectorAll('.first-run .banner-actions > *')].map((el) => el.getBoundingClientRect().toJSON()),
+      last: [...document.querySelectorAll('.first-run a, .first-run button')].map((el) => el.getBoundingClientRect().toJSON()),
     }));
     expect(last).toHaveLength(2);
     expect(last).toEqual(first);
@@ -61,6 +61,7 @@ test('a rating from a pick prevents a first-run banner flash on the next home lo
   await page.getByRole('button', { name: /^Cozy/ }).click();
   const card = page.getByTestId('film-card').first();
   await expect(card).toBeVisible();
+  await card.getByTestId('card-more').click();
   await card.getByRole('radio', { name: t.rating.ok, exact: true }).click();
   await expect(page.getByTestId('toast')).toContainText(t.rating.ok);
   await page.addInitScript(() => {

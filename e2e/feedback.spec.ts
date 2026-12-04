@@ -14,29 +14,39 @@ async function cozyPicks(page: Page) {
   await expect(page.getByTestId('loading')).toHaveCount(0);
 }
 
-/** Waits until a reaction has rebuilt the list. */
+/** Waits until the single-card replacement has settled. */
 async function settled(page: Page) {
-  await expect(page.locator('.results.is-refreshing')).toHaveCount(0);
+  await expect(page.getByTestId('card-replacing')).toHaveCount(0);
   await expect(cards(page).first()).toBeVisible();
 }
 
-test('hide and "not this" rebuild the picks, and a hidden film can be unhidden', async ({ page }) => {
+test('hide and "not this" replace one pick, and a hidden film can be unhidden', async ({ page }) => {
   await cozyPicks(page);
   const before = await titles(page);
   const hidden = before[0]!;
 
-  await cards(page).first().getByRole('button', { name: 'Hide', exact: true }).click();
+  await cards(page).first().getByTestId('card-more').click();
+  await cards(page).first().getByRole('button', { name: t.actions.hide, exact: true }).click();
   await expect(toast(page)).toContainText(`${hidden} is hidden`);
   await settled(page);
   const afterHide = await titles(page);
   expect(afterHide).not.toContain(hidden);
   expect(afterHide).not.toEqual(before);
+  expect(afterHide.slice(1)).toEqual(before.slice(1));
+  await expect(cards(page)).toHaveCount(5);
+  await expect(toast(page)).toContainText(t.actions.hiddenReplaced(hidden, afterHide[0]!));
+  await expect(cards(page).first().getByRole('heading')).toBeFocused();
 
   const notThis = afterHide[0]!;
   await cards(page).first().getByRole('button', { name: 'Not this', exact: true }).click();
   await expect(toast(page)).toContainText(`Fewer films like ${notThis}`);
   await settled(page);
-  expect((await titles(page))[0]).not.toBe(notThis);
+  const afterNotThis = await titles(page);
+  expect(afterNotThis[0]).not.toBe(notThis);
+  expect(afterNotThis.slice(1)).toEqual(afterHide.slice(1));
+  await expect(cards(page)).toHaveCount(5);
+  await expect(toast(page)).toContainText(t.actions.replaced(notThis, afterNotThis[0]!));
+  await expect(cards(page).first().getByRole('heading')).toBeFocused();
 
   await page.getByRole('link', { name: 'History' }).click();
   const hiddenList = page.getByTestId('hidden');
@@ -52,13 +62,17 @@ test('hide and "not this" rebuild the picks, and a hidden film can be unhidden',
 test('the hide undo on the status line brings the film back', async ({ page }) => {
   await cozyPicks(page);
   const hidden = (await titles(page))[0]!;
-  await cards(page).first().getByRole('button', { name: 'Hide', exact: true }).click();
+  await cards(page).first().getByTestId('card-more').click();
+  await cards(page).first().getByRole('button', { name: t.actions.hide, exact: true }).click();
+  await expect(cards(page).first().getByRole('heading')).not.toHaveText(hidden);
   await settled(page);
   expect(await titles(page)).not.toContain(hidden);
   await toast(page).getByRole('button', { name: 'Undo' }).click();
   await expect(toast(page)).toContainText('Undone');
   await settled(page);
   expect(await titles(page)).toContain(hidden);
+  await expect(cards(page).first().getByRole('heading')).toHaveText(hidden);
+  await expect(cards(page).first().getByRole('heading')).toBeFocused();
 });
 
 test('watchlist add and remove, and a seen film with its rating in the history', async ({ page }) => {
@@ -70,6 +84,7 @@ test('watchlist add and remove, and a seen film with its rating in the history',
   await expect(cards(page).nth(0).getByRole('button', { name: 'On your list' })).toHaveAttribute('aria-pressed', 'true');
   await expect(toast(page)).toContainText(`Added ${listed} to your list.`);
 
+  await cards(page).nth(1).getByTestId('card-more').click();
   await cards(page).nth(1).getByRole('radio', { name: t.rating.loved, exact: true }).click();
   await expect(toast(page)).toContainText(t.rating.saved(seen!, t.rating.loved));
   await settled(page);
@@ -108,7 +123,8 @@ test('similar to a film: title suggestions, five cards with reasons, and a modif
   await expect(page.getByTestId('seed-chosen')).toContainText('Arrival');
   await expect(cards(page)).toHaveCount(5);
   // Only a pick among the seed's closest films names it; every card still says why it is there.
-  await expect(page.getByTestId('film-why').first()).toContainText('In the spirit of Arrival');
+  await cards(page).first().getByTestId('card-more').click();
+  await expect(cards(page).first().locator('.card-reasons')).toContainText(t.reasons.similarToSeed('Arrival'));
   for (const why of await page.getByTestId('film-why').allTextContents()) expect(why.trim()).not.toBe('');
 
   await page.getByRole('button', { name: /^Shorter/ }).click();
@@ -119,7 +135,10 @@ test('similar to a film: title suggestions, five cards with reasons, and a modif
     expect(Number(meta.match(/(\d+) min/)![1])).toBeLessThanOrEqual(106);
   }
   // The 48-film fixture has no film close to Arrival under 106 minutes, so the true reason is the runtime.
-  await expect(page.getByTestId('film-why').first()).toContainText('inside your 106-minute limit');
+  const shorter = cards(page).first();
+  if (await shorter.getByTestId('card-more').getAttribute('aria-expanded') === 'false') await shorter.getByTestId('card-more').click();
+  const minutes = Number((await shorter.locator('.card-meta').textContent())!.match(/(\d+) min/)![1]);
+  await expect(shorter.locator('.card-reasons')).toContainText(t.reasons.runtimeFit(minutes, 106));
 
   // A new film starts without the modifiers set for the last one.
   await page.getByRole('button', { name: 'Change film' }).click();
