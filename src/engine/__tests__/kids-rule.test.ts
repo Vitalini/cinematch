@@ -1,0 +1,97 @@
+import { describe, expect, it } from 'vitest';
+import { childOk, familyFilm } from '../filters.ts';
+import { CLOSE_MOODS, fitsMood } from '../mmr.ts';
+import { normaliseAxis } from '../moods.ts';
+import { recommend } from '../recommend.ts';
+import type { Candidate, MoodId, RecommendResult } from '../types.ts';
+import { fixtureCandidates, fixtureSource, fixtureTaggedCandidates, fixtureTaggedSource, input } from './fixture-source.ts';
+
+/** A film with genre buckets, a rating age, an intensity level of 1-5 and a tag row (or none). */
+function film(genres: string[], minAge: number | null, intensity: number, tag: { family: boolean; age: number; known: boolean } | null): Candidate {
+  const axes = { tone: normaliseAxis(2), pace: 0.5, intensity: normaliseAxis(intensity), complexity: 0.5 };
+  const mood = tag ? { family: tag.family, ageMin: tag.age, known: tag.known } : { family: null, ageMin: null, known: null };
+  return { ...fixtureTaggedCandidates[0]!, genres, minAge, mood: { axes, fits: {}, familyOk: false, ...mood } };
+}
+const familyKnown = (age: number) => ({ family: true, age, known: true });
+
+describe('the With-kids rule', () => {
+  it('admits a tagged film made for families at PG or younger, known or with a second sign, below intensity 5', () => {
+    expect(familyFilm(film(['comedy'], null, 2, familyKnown(6)))).toBe(true);
+    // The tone or intensity level-4 cut is dropped for tagged films; level 5 stays out.
+    expect(familyFilm(film(['comedy'], null, 4, familyKnown(6)))).toBe(true);
+    expect(familyFilm(film(['comedy'], null, 5, familyKnown(6)))).toBe(false);
+    // Tagged from the plot alone: it needs a family bucket or a G or PG rating.
+    expect(familyFilm(film(['comedy'], null, 2, { family: true, age: 6, known: false }))).toBe(false);
+    expect(familyFilm(film(['family'], null, 2, { family: true, age: 6, known: false }))).toBe(true);
+    expect(familyFilm(film(['comedy'], 8, 2, { family: true, age: 6, known: false }))).toBe(true);
+    // A G rating alone no longer admits a tagged film.
+    expect(familyFilm(film(['drama'], 0, 2, { family: false, age: 0, known: true }))).toBe(false);
+    expect(familyFilm(film(['family'], 17, 2, familyKnown(6)))).toBe(false);
+    expect(familyFilm(film(['family', 'war'], null, 2, familyKnown(6)))).toBe(false);
+    expect(familyFilm(film(['family'], null, 2, familyKnown(10)))).toBe(false);
+  });
+
+  it('keeps the untagged rule for a film without tags', () => {
+    expect(familyFilm(film(['animation', 'fantasy'], null, 2, null))).toBe(false);
+    expect(familyFilm(film(['animation', 'fantasy'], 8, 2, null))).toBe(true);
+    expect(familyFilm(film(['drama'], 0, 2, null))).toBe(true);
+    expect(familyFilm(film(['family'], null, 4, null))).toBe(false);
+  });
+});
+
+describe('the child rule', () => {
+  const nonFamily10 = film(['comedy'], null, 3, { family: false, age: 10, known: true });
+  it('reads the age at 10 to 12 and asks for a family film under 10', () => {
+    expect(childOk(nonFamily10, 11)).toBe(true);
+    expect(childOk(nonFamily10, 7)).toBe(false);
+    expect(childOk(film(['comedy'], null, 3, familyKnown(6)), 7)).toBe(true);
+    expect(childOk(film(['comedy'], null, 3, { family: true, age: 6, known: false }), 7)).toBe(false);
+  });
+
+  it('takes the higher of the tag age and the rating age, vetoes horror and war and intensity 5 at every age', () => {
+    expect(childOk(film(['war'], null, 3, { family: false, age: 10, known: true }), 11)).toBe(false);
+    expect(childOk(film(['comedy'], 13, 3, { family: false, age: 10, known: true }), 11)).toBe(false);
+    expect(childOk(film(['comedy'], null, 5, { family: false, age: 10, known: true }), 12)).toBe(false);
+    expect(childOk(film(['family'], 8, 3, familyKnown(9)), 8)).toBe(false);
+  });
+
+  it('keeps the untagged rule, and from 10 admits a rated film at the age without horror or war', () => {
+    expect(childOk(film(['drama'], 8, 3, null), 7)).toBe(false);
+    expect(childOk(film(['drama'], 8, 3, null), 11)).toBe(true);
+    expect(childOk(film(['drama', 'horror'], 8, 3, null), 11)).toBe(false);
+    expect(childOk(film(['drama'], 13, 3, null), 12)).toBe(false);
+    expect(childOk(film(['family'], null, 2, null), 7)).toBe(true);
+  });
+});
+
+/** Checks a kids fill: the films that fit `moodId` first, then films that fit its close moods, each labelled, all in the kids pool. */
+function expectFill(result: RecommendResult, films: readonly Candidate[], moodId: MoodId): void {
+  const byId = new Map(films.map((c) => [c.id, c]));
+  const fitting = films.filter((c) => familyFilm(c) && fitsMood(c, moodId));
+  expect(fitting.length).toBeLessThan(5);
+  expect(result.kidsFill).toBeDefined();
+  const { fit, moods } = result.kidsFill!;
+  expect(fit).toBe(Math.min(fitting.length, result.items.length));
+  for (const item of result.items.slice(0, fit)) expect(fitsMood(byId.get(item.filmId)!, moodId)).toBe(true);
+  const fill = result.items.slice(fit).map((item) => ({ item, close: item.reasons.find((r) => r.kind === 'close_mood') }));
+  expect(fill.length).toBeGreaterThan(0);
+  for (const { item, close } of fill) {
+    expect(close?.kind === 'close_mood' && CLOSE_MOODS[moodId].includes(close.moodId)).toBe(true);
+    if (close?.kind === 'close_mood') expect(fitsMood(byId.get(item.filmId)!, close.moodId)).toBe(true);
+    expect(item.reasons.some((r) => r.kind === 'mood_match')).toBe(false);
+  }
+  expect(moods).toEqual([...new Set(fill.map(({ close }) => (close?.kind === 'close_mood' ? close.moodId : null)))]);
+  for (const item of result.items) expect(familyFilm(byId.get(item.filmId)!)).toBe(true);
+}
+
+describe('the kids fill', () => {
+  it('shows the films that fit the mood with kids first, then films that fit its close moods, labelled', async () => {
+    expectFill(await recommend(input({ moodId: 'funny', company: 'kids' }), { source: fixtureTaggedSource() }), fixtureTaggedCandidates, 'funny');
+    expectFill(await recommend(input({ moodId: 'scary', company: 'kids' }), { source: fixtureSource() }), fixtureCandidates, 'scary');
+  });
+
+  it('leaves a request without a kids rule, and a mood with enough fitting films, as it was', async () => {
+    expect((await recommend(input({ moodId: 'scary' }), { source: fixtureTaggedSource() })).kidsFill).toBeUndefined();
+    expect((await recommend(input({ moodId: 'cozy', company: 'kids' }, { viewer: { birthYear: 2014, refYear: 2026 } }), { source: fixtureSource() })).kidsFill).toBeUndefined();
+  });
+});

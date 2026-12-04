@@ -414,9 +414,9 @@ describe('year of birth', () => {
     for (const f of films) expect(familyFilm(fixtureTaggedCandidates.find((c) => c.id === f.id)!)).toBe(true);
   });
 
-  it('says when an age rule filters the picks: family-safe under 13, teen-safe from 13 to 17, nothing for an adult', async () => {
+  it('says when an age rule filters the picks: child-safe under 13, teen-safe from 13 to 17, nothing for an adult', async () => {
     const thisYear = new Date().getUTCFullYear();
-    for (const [birthYear, suitability] of [[thisYear - 10, 'family'], [thisYear - 16, 'teen'], [thisYear - 40, undefined]] as const) {
+    for (const [birthYear, suitability] of [[thisYear - 10, 'child'], [thisYear - 16, 'teen'], [thisYear - 40, undefined]] as const) {
       const cookie = cookieOf(await handleProfile(rt, get('/profile')))!;
       await handleProfilePatch(rt, patch({ birthYear }, cookie));
       const { understood } = await read(await handleRecommend(rt, post('/recommend', { moodId: 'cozy', company: 'solo' }, cookie)));
@@ -424,6 +424,15 @@ describe('year of birth', () => {
     }
     const anyone = await read(await handleRecommend(rt, post('/recommend', { moodId: 'cozy', company: 'kids' })));
     expect(anyone.understood).not.toHaveProperty('suitability');
+  });
+
+  it('says how many picks fit a mood with kids, and labels the picks that fit a close mood', async () => {
+    const { items, understood } = await read(await handleRecommend(rt, post('/recommend', { moodId: 'funny', company: 'kids' })));
+    expect(understood.kidsFill).toEqual({ fit: 1, moods: ['cozy'] });
+    const close = t.reasons.closeMood(t.moods.cozy.label);
+    expect(items.slice(understood.kidsFill.fit).every((i: { why: string; reasons: string[] }) => i.reasons.includes(close) && i.why.includes(close))).toBe(true);
+    expect(items[0].reasons).not.toContain(close);
+    expect((await read(await handleRecommend(rt, post('/recommend', { moodId: 'funny' })))).understood).not.toHaveProperty('kidsFill');
   });
 
   it('leaves the era line out of what the optional LLM sees and rewords, and never sends a pick whose card line holds it', async () => {

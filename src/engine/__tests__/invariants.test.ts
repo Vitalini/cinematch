@@ -2,12 +2,12 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
-import { buildFilters, familyFilm, passesFilters, seriesCapKey, teenOk } from '../filters.ts';
+import { buildFilters, childOk, familyFilm, passesFilters, seriesCapKey, teenOk } from '../filters.ts';
 import { ERA_IDS, eraOf, INTENSITIES, requestCompany, WATCH_WITH } from '../about.ts';
 import { minorRule } from '../age.ts';
 import { MOODS } from '../moods.ts';
 import { rank, recommend } from '../recommend.ts';
-import { MOOD_FIT_POOL, selectDiverse } from '../mmr.ts';
+import { CLOSE_MOODS, fitsMood, KIDS_FILL_BELOW, MOOD_FIT_POOL, selectDiverse } from '../mmr.ts';
 import { axisMatch, scoreCandidate, scoringContext } from '../score.ts';
 import type { Candidate, CandidateSource, RecommendInput, RecommendResult, SeedModifier, StatedTaste } from '../types.ts';
 import { catalogScale } from '../scale.ts';
@@ -140,7 +140,7 @@ function checkResult(r: RecommendResult, i: RecommendInput): void {
     if (filters.maxRuntimeMin != null) expect(c.runtimeMin!).toBeLessThanOrEqual(filters.maxRuntimeMin);
     if (requestCompany(i.request, i.profile.stated) === 'kids') expect(familyFilm(c)).toBe(true);
     const rule = minorRule(i.profile.viewer);
-    if (rule.kids) expect(familyFilm(c)).toBe(true);
+    if (rule.childAge != null) expect(childOk(c, rule.childAge)).toBe(true);
     if (rule.teenAge != null) expect(teenOk(c, rule.teenAge)).toBe(true);
     if (i.request.genres) expect(c.genres.some((g) => i.request.genres!.includes(g))).toBe(true);
   }
@@ -150,7 +150,11 @@ function checkResult(r: RecommendResult, i: RecommendInput): void {
   const eligible = fixtureCandidates.filter((c) => passesFilters(c, filters));
   expect(r.items.length).toBeLessThanOrEqual(Math.min(k, eligible.length));
   if (r.items.length < Math.min(k, eligible.length)) {
-    for (const c of eligible) if (!items.includes(c)) expect(blockedByCap(c, items)).toBe(true);
+    // Under a kids rule a mood that fewer than five films fit takes only those and films that fit its close moods.
+    const mood = i.request.moodId;
+    const filled = mood != null && (filters.kids || filters.childAge != null) && eligible.filter((c) => fitsMood(c, mood)).length < KIDS_FILL_BELOW;
+    const fillable = (c: Candidate) => !filled || [mood, ...CLOSE_MOODS[mood]].some((m) => fitsMood(c, m));
+    for (const c of eligible) if (!items.includes(c) && fillable(c)) expect(blockedByCap(c, items)).toBe(true);
   }
   expect(new Set(r.items.map((it) => it.filmId)).size).toBe(r.items.length);
   for (const it of r.items) {

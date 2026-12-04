@@ -3,13 +3,14 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { derive } from '../../data/derive.ts';
 import { EMBEDDING_DIM, type Embedder } from '../../data/embed/model.ts';
 import { openDb, type DbHandle } from '../../db/client.ts';
+import { loadFixtureCatalog } from '../../db/fixture-catalog.ts';
 import { loadFixture } from '../../db/load-fixture.ts';
 import { film, filmMood, profile, reaction } from '../../db/schema.ts';
-import { byTitle, fixtureCandidates, fixtureTags, fixtureVector, input } from '../../engine/__tests__/fixture-source.ts';
+import { byTitle, fixtureCandidates, fixtureTaggedCandidates, fixtureTags, fixtureVector, input } from '../../engine/__tests__/fixture-source.ts';
 import { buildFilters, familyFilm, passesFilters } from '../../engine/filters.ts';
 import { createMemorySource } from '../../engine/memory-source.ts';
 import { recommend } from '../../engine/recommend.ts';
-import type { CandidateQuery, CandidateSource, RecommendInput, StatedTaste } from '../../engine/types.ts';
+import type { CandidateQuery, CandidateSource, Filters, RecommendInput, StatedTaste } from '../../engine/types.ts';
 import { moodTarget } from '../../engine/score.ts';
 import { MOOD_GENRES } from '../../engine/moods.ts';
 import { createMemoryBackedSource, createPgSource, vectorLiteral } from '../candidates.ts';
@@ -182,6 +183,70 @@ describe('candidate source: SQL and engine filters agree on the fixture DB', () 
     expect((await pg.moodCentroid('cozy'))?.length).toBe(EMBEDDING_DIM);
     expect(await pg.moodCentroid('unknown' as 'cozy')).toBeNull();
     expect(ids(await pg.films([arrival(), 'Q1']))).toEqual([arrival()]);
+  });
+});
+
+describe('the kids rules on the tagged fixture DB: SQL and engine agree', () => {
+  let tagged: DbHandle;
+  beforeAll(async () => {
+    tagged = await openDb('memory:');
+    await loadFixtureCatalog(tagged.db);
+  }, 60_000);
+  afterAll(async () => {
+    await tagged.close();
+  });
+
+  const rules: Array<[string, RecommendInput]> = [
+    ['With kids', input({ company: 'kids' })],
+    ['a child of 7', input({}, { viewer: { birthYear: 2018, refYear: 2026 } })],
+    ['a child of 11', input({}, { viewer: { birthYear: 2014, refYear: 2026 } })],
+  ];
+  const sqlIds = async (filters: Filters) => ids(await createPgSource(tagged.db).candidates({ vector: null, target: null, moodId: null, filters, limit: 1000 })).sort();
+
+  it('admits the same films in SQL as the engine, for the fixture rows and rows changed to reach each branch', async () => {
+    // Plot-only, intensity 5, a non-family film at age 10 and an unrated family film at age 6, on four mild films.
+    const changes: Array<{ known?: boolean; intensity?: number; family?: boolean; tagMinAge?: number; minAge?: number | null }> = [
+      { known: false, family: true, tagMinAge: 6, minAge: null },
+      { known: true, family: true, tagMinAge: 6, intensity: 5 },
+      { known: true, family: false, tagMinAge: 10, minAge: null },
+      { known: true, family: true, tagMinAge: 6, minAge: null },
+    ];
+    const base = fixtureTaggedCandidates.filter((c) => !c.genres.some((g) => ['horror', 'war', 'family'].includes(g)) && c.mood!.axes.intensity < 0.75).slice(0, changes.length);
+    expect(base).toHaveLength(changes.length);
+    const changed = base.map((c, i) => {
+      const x = changes[i]!;
+      const mood = { ...c.mood!, family: x.family ?? c.mood!.family, ageMin: x.tagMinAge ?? c.mood!.ageMin, known: x.known ?? c.mood!.known };
+      if (x.intensity != null) mood.axes = { ...mood.axes, intensity: (x.intensity - 1) / 4 };
+      return { ...c, minAge: x.minAge === undefined ? c.minAge : x.minAge, mood };
+    });
+    const all = fixtureTaggedCandidates.map((c) => changed.find((x) => x.id === c.id) ?? c);
+    for (const [name, req] of rules) {
+      const filters = buildFilters(req);
+      const expected = fixtureTaggedCandidates.filter((c) => passesFilters(c, filters)).map((c) => c.id).sort();
+      expect(expected.length, name).toBeGreaterThan(0);
+      expect(await sqlIds(filters), name).toEqual(expected);
+    }
+    const saved = {
+      films: await tagged.db.select({ id: film.id, minAge: film.minAge }).from(film).where(inArray(film.id, ids(base))),
+      moods: await tagged.db.select().from(filmMood).where(inArray(filmMood.filmId, ids(base))),
+    };
+    try {
+      for (const [i, c] of base.entries()) {
+        const x = changes[i]!;
+        if (x.minAge !== undefined) await tagged.db.update(film).set({ minAge: x.minAge }).where(eq(film.id, c.id));
+        await tagged.db
+          .update(filmMood)
+          .set({ known: x.known, family: x.family, tagMinAge: x.tagMinAge, ...(x.intensity != null && { intensity: x.intensity }) })
+          .where(eq(filmMood.filmId, c.id));
+      }
+      for (const [name, req] of rules) {
+        const filters = buildFilters(req);
+        expect(await sqlIds(filters), `${name}, changed rows`).toEqual(all.filter((c) => passesFilters(c, filters)).map((c) => c.id).sort());
+      }
+    } finally {
+      for (const r of saved.films) await tagged.db.update(film).set({ minAge: r.minAge }).where(eq(film.id, r.id));
+      for (const r of saved.moods) await tagged.db.update(filmMood).set(r).where(eq(filmMood.filmId, r.filmId));
+    }
   });
 });
 

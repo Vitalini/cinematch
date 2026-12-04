@@ -153,7 +153,9 @@ export type ReasonFact =
   /** An era the viewer said they like brought this pick in: it is not in the ranking without that term. */
   | { kind: 'liked_era'; era: EraId }
   /** Watching with kids brought this pick in: it is not in the ranking without that term. */
-  | { kind: 'with_kids' };
+  | { kind: 'with_kids' }
+  /** Under a kids rule too few films fit the requested mood: this pick fits a close one. */
+  | { kind: 'close_mood'; moodId: MoodId };
 
 export interface Components {
   taste: number;
@@ -186,6 +188,8 @@ export interface RecommendItem {
 
 export interface RecommendResult {
   items: RecommendItem[];
+  /** Under a kids rule fewer than five films fit the requested mood: how many picks fit it, and the close moods the others fit. */
+  kidsFill?: { fit: number; moods: MoodId[] };
   engineVersion: string;
   weights: Weights;
   catalogVersion: string;
@@ -203,8 +207,10 @@ export interface Filters {
   axisMin: Partial<Axes>;
   /** Highest axis values a film may have: `lighter` strictly below the seed, "slow" and "not depressing" text. Needs a mood row. */
   axisMax: Partial<Axes>;
-  /** Company "kids", or a viewer under 13. */
+  /** Company "kids" (the With-kids rule). */
   kids: boolean;
+  /** The age floor of a viewer under 13 (the child rule), else null. */
+  childAge: number | null;
   /** The age floor of a viewer from 13 to 17 (the teen rule), else null. */
   teenAge: number | null;
   /** Films that must not appear: the profile's exclusions, its liked films, the seed itself and the films the request excludes. */

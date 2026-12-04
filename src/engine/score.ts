@@ -2,7 +2,7 @@ import { eraOf, implicitRequest, statedPrior, type StatedPrior } from './about.t
 import { agePrior, eraAffinity, familyLeaning, kidsMoodPrior, type AgePrior } from './age.ts';
 import { MOODS, normalisePoint, targetAxes } from './moods.ts';
 import { clamp01, relativeSimilarity, type Scales, type SimilarityScale } from './scale.ts';
-import { familyFilm } from './filters.ts';
+import { FAMILY_REQUIRED_BELOW, familyFilm } from './filters.ts';
 import type { Axes, Candidate, Components, MoodId, RecommendInput, SeedModifier, WatchWith } from './types.ts';
 import { dot } from './vector.ts';
 import { effectiveWeights, requestFocus, tasteAlpha, type Focus, type Weights } from './weights.ts';
@@ -167,12 +167,14 @@ export interface Scored {
 
 /**
  * The age terms of a film: the era term, and under 13 the kids-mood term (0 without a mood row)
- * and the family term (minus `kidsFamily` without a family-leaning genre, else 0).
+ * and the family term (minus `kidsFamily` without a family-leaning genre, else 0; from 10 a tagged
+ * film is read by its family flag instead of its genres).
  */
 function ageTerms(c: Candidate, age: AgePrior): Pick<Components, 'era' | 'kidsMood' | 'kidsFamily'> {
   const era = age.eraWeight ? age.eraWeight * eraAffinity(c.year, age.birthYear, age.age) : 0;
   if (age.kidsWeight == null || age.familyWeight == null) return { era };
-  return { era, kidsMood: c.mood ? age.kidsWeight * kidsMoodPrior(c.mood.axes) : 0, kidsFamily: familyLeaning(c) ? 0 : -age.familyWeight };
+  const leans = age.age >= FAMILY_REQUIRED_BELOW && c.mood?.family != null ? c.mood.family : familyLeaning(c);
+  return { era, kidsMood: c.mood ? age.kidsWeight * kidsMoodPrior(c.mood.axes) : 0, kidsFamily: leans ? 0 : -age.familyWeight };
 }
 
 /**

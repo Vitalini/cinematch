@@ -364,6 +364,11 @@ function Picks({
             </div>
           )}
           {!refreshing && page === 1 && data.items.length < PICKS_K && <p className="note">{t.tonight.fewer(data.items.length)}</p>}
+          {page === 1 && understood.kidsFill && (
+            <p className="note" data-testid="kids-fill">
+              {t.tonight.kidsFill(understood.kidsFill.fit)}
+            </p>
+          )}
           <ol className="card-list" start={first + 1} aria-label={t.tonight.resultsTitle} ref={top} tabIndex={-1}>
             {items.flatMap((item, n) => {
               const isReplaced = replacing === item.film.id;

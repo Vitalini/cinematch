@@ -1,5 +1,5 @@
 import { compareQids, seriesCapKey } from './filters.ts';
-import type { Candidate } from './types.ts';
+import type { Candidate, MoodId } from './types.ts';
 import { round6, type Scored } from './score.ts';
 import { dot } from './vector.ts';
 import type { Weights } from './weights.ts';
@@ -109,4 +109,49 @@ export function keepTastePick(
     .slice(0, weights.mmrPool)
     .find((s) => close(s) && !picked.includes(s) && !breaksCap(s, kept, weights));
   return swap ? [...kept, swap] : [...picked];
+}
+
+/** The continuous mood fit at which a film fits a mood under a kids rule. */
+export const KIDS_FIT_MIN = 0.5;
+/** Under a kids rule a mood request with fewer fitting films than this is filled from close moods. */
+export const KIDS_FILL_BELOW = 5;
+/** The moods closest to each mood, nearest first (by target distance, ties in mood order): the kids fill takes them in this order. */
+export const CLOSE_MOODS: Readonly<Record<MoodId, readonly MoodId[]>> = {
+  cozy: ['funny', 'feel_good', 'romantic'],
+  funny: ['cozy', 'feel_good', 'epic'],
+  feel_good: ['cozy', 'funny', 'romantic'],
+  romantic: ['feel_good', 'epic', 'calm_beautiful'],
+  adrenaline: ['tense', 'epic', 'romantic'],
+  tense: ['dark_gritty', 'scary', 'moving'],
+  scary: ['dark_gritty', 'tense', 'moving'],
+  mind_bending: ['tense', 'epic', 'romantic'],
+  moving: ['tense', 'romantic', 'scary'],
+  dark_gritty: ['tense', 'scary', 'moving'],
+  epic: ['romantic', 'feel_good', 'adrenaline'],
+  calm_beautiful: ['romantic', 'feel_good', 'epic'],
+};
+
+/** True when a film fits a mood under a kids rule. */
+export const fitsMood = (c: Candidate, moodId: MoodId) => (c.mood?.fits[moodId] ?? 0) >= KIDS_FIT_MIN;
+
+/**
+ * The kids fill after `picked`: for each close mood of `moodId` in turn, the best-scored films of
+ * `scored` that fit it and keep the caps, until there are `k` picks. Each fill pick comes with the
+ * close mood it fits.
+ */
+export function closeMoodFill(picked: readonly Scored[], scored: readonly Scored[], moodId: MoodId, k: number, weights: Weights): Array<{ scored: Scored; moodId: MoodId }> {
+  const taken = [...picked];
+  const ids = new Set(picked.map((s) => s.candidate.id));
+  const fill: Array<{ scored: Scored; moodId: MoodId }> = [];
+  const ranked = [...scored].sort(byScore);
+  for (const close of CLOSE_MOODS[moodId]) {
+    for (const s of ranked) {
+      if (taken.length >= k) return fill;
+      if (ids.has(s.candidate.id) || !fitsMood(s.candidate, close) || breaksCap(s, taken, weights)) continue;
+      taken.push(s);
+      ids.add(s.candidate.id);
+      fill.push({ scored: s, moodId: close });
+    }
+  }
+  return fill;
 }

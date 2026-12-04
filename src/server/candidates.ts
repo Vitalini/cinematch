@@ -3,7 +3,17 @@ import type { Db } from '../db/client.ts';
 import type { CriticScore, MoodFit } from '../db/schema.ts';
 import { INTENSE_GENRES, INTENSITY_MAX } from '../engine/about.ts';
 import { FAMILY_GENRES, type Suitability } from '../engine/age.ts';
-import { ANIMATION_FORMAT, FAMILY_AXIS_BELOW, FAMILY_GENRE, G_MIN_AGE, KIDS_MAX_AGE, NOT_FOR_CHILDREN_GENRES, TEEN_MAX_INTENSITY } from '../engine/filters.ts';
+import {
+  ANIMATION_FORMAT,
+  CHILD_INTENSITY_BELOW,
+  FAMILY_AXIS_BELOW,
+  FAMILY_GENRE,
+  FAMILY_REQUIRED_BELOW,
+  G_MIN_AGE,
+  KIDS_MAX_AGE,
+  NOT_FOR_CHILDREN_GENRES,
+  TEEN_MAX_INTENSITY,
+} from '../engine/filters.ts';
 import { createMemorySource } from '../engine/memory-source.ts';
 import { AXES, normalisePoint, targetAxes } from '../engine/moods.ts';
 import { SCALE_QUANTILES, scaleFrom, SELF_COS, type SimilarityScale } from '../engine/scale.ts';
@@ -90,19 +100,40 @@ export function toCandidate(r: FilmRow): Candidate {
   };
 }
 
-/** A film made for children or families as SQL over `f` and its effective mood row `m` (it mirrors `familyFilm`). */
-const FAMILY_FILM_SQL = sql`(${FAMILY_GENRE} = any(f.genre_buckets) or f.min_age = ${G_MIN_AGE} or (${ANIMATION_FORMAT} = any(f.genre_buckets) and f.min_age = ${KIDS_MAX_AGE}))
+const CHILD_SAFE_GENRES = sql`not (f.genre_buckets && ${textArray(NOT_FOR_CHILDREN_GENRES)})`;
+/** A film from the tag file: its mood row carries the family flag. */
+const TAGGED = sql`m.family is not null`;
+/** A second sign that a tagged film is made for children (it mirrors `secondSignal`). */
+const SECOND_SIGNAL = sql`(${FAMILY_GENRE} = any(f.genre_buckets) or f.min_age = ${G_MIN_AGE} or f.min_age = ${KIDS_MAX_AGE})`;
+const MILD_FOR_CHILDREN = sql`(m.intensity - 1) / 4.0 < ${CHILD_INTENSITY_BELOW}`;
+/** The rule for a film without tags as SQL over `f` and `m` (it mirrors the untagged branch of `familyFilm`). */
+const UNTAGGED_FAMILY_SQL = sql`(${FAMILY_GENRE} = any(f.genre_buckets) or f.min_age = ${G_MIN_AGE} or (${ANIMATION_FORMAT} = any(f.genre_buckets) and f.min_age = ${KIDS_MAX_AGE}))
   and (f.min_age is null or f.min_age <= ${KIDS_MAX_AGE})
   and m.film_id is not null and (m.tone - 1) / 4.0 < ${FAMILY_AXIS_BELOW} and (m.intensity - 1) / 4.0 < ${FAMILY_AXIS_BELOW}
-  and not (f.genre_buckets && ${textArray(NOT_FOR_CHILDREN_GENRES)})`;
+  and ${CHILD_SAFE_GENRES}`;
+/** A film made for children or families as SQL over `f` and its effective mood row `m` (it mirrors `familyFilm`). */
+const FAMILY_FILM_SQL = sql`(case when ${TAGGED} then m.family and m.tag_min_age <= ${KIDS_MAX_AGE} and (m.known or ${SECOND_SIGNAL})
+  and (f.min_age is null or f.min_age <= ${KIDS_MAX_AGE}) and ${CHILD_SAFE_GENRES} and ${MILD_FOR_CHILDREN}
+  else ${UNTAGGED_FAMILY_SQL} end)`;
+
+/** The child rule at age floor `age` as SQL over `f` and `m` (it mirrors `childOk`). */
+function childSql(age: number): SQL {
+  const taggedOk = sql`greatest(m.tag_min_age, coalesce(f.min_age, 0)) <= ${age} and ${CHILD_SAFE_GENRES} and ${MILD_FOR_CHILDREN}`;
+  if (age >= FAMILY_REQUIRED_BELOW) {
+    return sql`(case when ${TAGGED} then ${taggedOk} else (${UNTAGGED_FAMILY_SQL}) or (f.min_age is not null and f.min_age <= ${age} and ${CHILD_SAFE_GENRES}) end)`;
+  }
+  return sql`(case when ${TAGGED} then ${taggedOk} and m.family and (m.known or ${SECOND_SIGNAL}) else ${UNTAGGED_FAMILY_SQL} end)`;
+}
 
 /**
- * The kids and teen rules as SQL over `f` (the effective film) and `m` (its effective mood row), as
- * `familyFilm` and `teenOk` read them. The candidate query, the Taste grid and the theme packs share it.
+ * The With-kids, child and teen rules as SQL over `f` (the effective film) and `m` (its effective
+ * mood row), as `familyFilm`, `childOk` and `teenOk` read them. The candidate query, the Taste grid
+ * and the theme packs share it.
  */
 export function suitabilitySql(rule: Suitability): SQL {
   const parts: SQL[] = [sql`true`];
   if (rule.kids) parts.push(sql`(${FAMILY_FILM_SQL})`);
+  if (rule.childAge != null) parts.push(childSql(rule.childAge));
   if (rule.teenAge != null) {
     const mild = sql`m.film_id is not null and (m.intensity - 1) / 4.0 <= ${TEEN_MAX_INTENSITY} and not ('horror' = any(f.genre_buckets))`;
     parts.push(sql`(f.min_age <= ${rule.teenAge} or (f.min_age is null and ${mild}))`);

@@ -2,7 +2,7 @@ import { eraOf } from './about.ts';
 import { compareQids } from './filters.ts';
 import type { Scales, SimilarityScale } from './scale.ts';
 import { axisMatch, type Scored, type ScoringContext } from './score.ts';
-import type { Candidate, Filters, RankContext, ReasonFact, RecommendInput } from './types.ts';
+import type { Candidate, Filters, MoodId, RankContext, ReasonFact, RecommendInput } from './types.ts';
 import { dot } from './vector.ts';
 
 /**
@@ -52,9 +52,10 @@ export interface DecidedBy {
 /**
  * Typed facts behind a pick, in a fixed order. Templates turn them into words later. A prior term
  * that decided the pick (`decided`) and is positive for it adds its fact at the end: the loved
- * genre, the liked era, watching with kids, then the era of the viewer's formative years.
+ * genre, the liked era, watching with kids, then the era of the viewer's formative years. A kids
+ * fill pick (`closeMood`) names the close mood it fits in place of the requested mood.
  */
-export function reasonFacts(s: Scored, input: RecommendInput, ctx: ScoringContext, filters: Filters, refs: RankContext, decided: DecidedBy = {}): ReasonFact[] {
+export function reasonFacts(s: Scored, input: RecommendInput, ctx: ScoringContext, filters: Filters, refs: RankContext, decided: DecidedBy = {}, closeMood?: MoodId): ReasonFact[] {
   const c: Candidate = s.candidate;
   const { request, profile } = input;
   const out: ReasonFact[] = [];
@@ -65,7 +66,9 @@ export function reasonFacts(s: Scored, input: RecommendInput, ctx: ScoringContex
 
   if (request.seed && refs.seed && isClose(c, refs.seed.embedding, scales.seed)) out.push({ kind: 'similar_to_seed', filmId: request.seed.filmId });
 
-  if (request.moodId && ctx.target && c.mood && axisMatch(c.mood.axes, ctx.target) >= MOOD_MATCH_MIN) {
+  // A kids fill pick fits a close mood, not the requested one, and says which.
+  if (closeMood) out.push({ kind: 'close_mood', moodId: closeMood });
+  else if (request.moodId && ctx.target && c.mood && axisMatch(c.mood.axes, ctx.target) >= MOOD_MATCH_MIN) {
     out.push({ kind: 'mood_match', moodId: request.moodId, axes: c.mood.axes });
   }
 

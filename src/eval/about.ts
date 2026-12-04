@@ -16,9 +16,8 @@
  * A6 (blocking) fade: the loved share at 0 ratings is higher than at 40.
  * A7 (reported) eras: the median release year moves toward the liked eras.
  * A8 (reported) company: the watch company moves the picks its way.
- * A9 (blocking) child: every pick of a viewer under 13 is a family film (`familyFilm`: made for
- *   children or families: a family genre, a G rating, or animation rated PG; animation alone, unrated
- *   or rated above PG, is not enough).
+ * A9 (blocking) child: every pick of a viewer under 13 passes the child rule at the viewer's age
+ *   (`childOk`).
  * A10 (blocking) kids only: with Kids as the only company, at least 0.6 of the generic picks are
  *   family films (the preset kids filter makes them all family films), and with "solo" named no
  *   pick, generic or explicit, has the kids lean or its line.
@@ -49,7 +48,8 @@ import { isMain, runCli } from '../cli.ts';
 import { getEmbedder, type Embedder } from '../data/embed/model.ts';
 import { openDb } from '../db/client.ts';
 import { activeNeverGenres, ceilingOf, presetCompany, withinCeiling } from '../engine/about.ts';
-import { familyFilm } from '../engine/filters.ts';
+import { ageFloor } from '../engine/age.ts';
+import { childOk, familyFilm } from '../engine/filters.ts';
 import { recommend } from '../engine/recommend.ts';
 import type { Candidate, Company, RecommendItem, RecommendProfile, RecommendRequest, StatedTaste } from '../engine/types.ts';
 import { DEFAULT_WEIGHTS, type Weights } from '../engine/weights.ts';
@@ -245,7 +245,7 @@ export async function runAboutEval(
       repeated: second.reduce((n, picks, i) => n + picks.filter((c) => firstPages[i]!.some((f) => f.id === c.id)).length, 0),
       never: adult && passing(second.flatMap((picks, i) => picks.map((c) => ({ c, q: asked[i]! }))), ({ c, q }) => neverMisses([c], activeNeverGenres(adult, q.request, seedGenresOf(q))).length === 0),
       ceiling: ceilingRule ? passing(second.slice(0, generic.length).flat(), (c) => withinCeiling(c, ceilingRule)) : null,
-      child: p.birthYear ? passing(second.flat(), familyFilm) : null,
+      child: p.birthYear ? passing(second.flat(), (c) => childOk(c, ageFloor(p.birthYear!, REF_YEAR))) : null,
       kidsChip: passing(chipSecond, familyFilm),
     };
     const onceVariants = p === emptyProfile ? (['couple', 'solo', undefined] as const) : p.stated && presetCompany(p.stated.watchWith) === 'couple' ? (['couple', undefined] as const) : null;
@@ -329,7 +329,8 @@ export async function runAboutEval(
 
     if (p.birthYear) {
       const picks = [...answers.generic, ...answers.explicit].flat();
-      row.child = { checked: picks.length, passed: picks.filter(familyFilm).length };
+      const age = ageFloor(p.birthYear, REF_YEAR);
+      row.child = { checked: picks.length, passed: picks.filter((c) => childOk(c, age)).length };
       row.a9 = row.child.passed === row.child.checked;
     }
 

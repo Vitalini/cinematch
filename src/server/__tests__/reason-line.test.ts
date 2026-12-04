@@ -89,6 +89,8 @@ describe('the card lines of real picks on the fixture catalog', () => {
     return fit && fit.toLowerCase().split(t.reasons.and).sort().join('+');
   };
 
+  const closeMoodLines = new Set(MOODS.map((m) => t.reasons.closeMood(m.label)));
+
   it('lead no word set on more than two cards, name no word on an axis the mood sets, and leave no card without a line', async () => {
     const source = fixtureSource();
     let pages = 0;
@@ -103,7 +105,8 @@ describe('the card lines of real picks on the fixture catalog', () => {
           for (const why of whys) {
             expect(why, label).not.toBe('');
             const key = fitKey(why);
-            if (key) counts.set(key, (counts.get(key) ?? 0) + 1);
+            // A kids fill pick names its close mood on every card; that label is not a word set.
+            if (key && !closeMoodLines.has(why.split(t.reasons.part).at(-1)!)) counts.set(key, (counts.get(key) ?? 0) + 1);
             const set = WORDS.filter(({ axis, word }) => m.target[axis] !== 3 && why.toLowerCase().includes(word));
             expect(set, `${label}: ${why}`).toEqual([]);
           }
