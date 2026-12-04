@@ -31,7 +31,8 @@ function rules(text: string) {
   }));
 }
 
-const all = SHEETS.flatMap((sheet) => rules(read(sheet)).flatMap((r) => r.declarations.map((d) => ({ sheet, selector: r.selector, ...d }))));
+const parsed = SHEETS.map((sheet) => ({ sheet, rules: rules(read(sheet)) }));
+const all = parsed.flatMap(({ sheet, rules }) => rules.flatMap((r) => r.declarations.map((d) => ({ sheet, selector: r.selector, ...d }))));
 const where = (d: { sheet: string; selector: string; property: string; value: string }) => `${d.sheet} ${d.selector} { ${d.property}: ${d.value} }`;
 
 describe('the type scale, weights and radii', () => {
@@ -66,7 +67,7 @@ describe('the type scale, weights and radii', () => {
 });
 
 /** The rules whose selector list holds `selector`, across the interface stylesheets. */
-const rulesFor = (selector: string) => SHEETS.flatMap((sheet) => rules(read(sheet)).filter((r) => r.selector.split(/\s*,\s*/).includes(selector)));
+const rulesFor = (selector: string) => parsed.flatMap(({ rules }) => rules.filter((r) => r.selector.split(/\s*,\s*/).includes(selector)));
 
 describe('one selected state and little accent', () => {
   /** Every control that can be chosen shows it the same way: an ink fill with the page colour as text. */

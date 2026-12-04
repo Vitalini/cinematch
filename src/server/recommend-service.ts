@@ -129,7 +129,6 @@ async function engineRequest(rt: Runtime, body: RecommendBody): Promise<{ reques
 const unclearText = async (rt: Runtime, body: RecommendBody, parsed: ParsedText | null) =>
   body.text != null && !body.moodId && !body.seed && parsed != null && (await unreadText(rt, body.text, parsed.request));
 
-
 /**
  * Runs the engine for one profile, renders the reasons and logs the call. The year of birth and
  * the "About you" answers are read here for each call and reach only the engine and the

@@ -104,13 +104,11 @@ export function Tonight() {
   return (
     <>
       <section className="hero hero-compact hero-tonight" aria-labelledby="tonight-title">
-        <div className="hero-text">
-          <p className="eyebrow visually-hidden-narrow">{t.app.tagline}</p>
-          <h1 className="page-title" id="tonight-title">
-            {t.tonight.title}
-          </h1>
-          <p className="lead visually-hidden-narrow">{t.tonight.lead}</p>
-        </div>
+        <p className="eyebrow visually-hidden-narrow">{t.app.tagline}</p>
+        <h1 className="page-title" id="tonight-title">
+          {t.tonight.title}
+        </h1>
+        <p className="lead visually-hidden-narrow">{t.tonight.lead}</p>
         {/* Both blocks are always rendered; `data-visitor` on <html> shows at most one (screens.css). */}
         <p className="first-run" data-testid="first-run">
           <span>{t.tonight.firstRunTitle}</span>
