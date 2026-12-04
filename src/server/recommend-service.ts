@@ -9,13 +9,14 @@ import type { Axes, Ceiling, Company, MoodId, ReasonFact, RecommendRequest, Seed
 import { genreLabel } from '../i18n/index.ts';
 import { llmExplain } from '../llm/explain.ts';
 import { llmParseText } from '../llm/parse-query.ts';
-import { filmViews, type FilmView } from './films.ts';
+import { directorNames, filmViews, type FilmView } from './films.ts';
 import { textNames } from './text-names.ts';
 import { parseText, unreadText, type AppliedWord, type DroppedPhrase, type ParsedText } from './parse-text.ts';
 import { loadAboutYou, statedOf } from './about-store.ts';
 import { loadProfile, viewerOf } from './profile.ts';
 import { latestReactions } from './reactions.ts';
-import { renderReasons } from './reason-templates.ts';
+import { cardLines } from './reason-line.ts';
+import { PRIVATE_FACTS, renderReasons } from './reason-templates.ts';
 import type { Runtime } from './runtime.ts';
 
 /** A Wikidata QID; the length cap keeps a long digit string out of the regex and the query. */
@@ -82,7 +83,9 @@ export interface Understood {
 
 export interface Pick {
   film: FilmView;
-  /** English reason lines, the strongest first. */
+  /** The card's reason line: a fact about this film first, then why it fits the request. */
+  why: string;
+  /** English reason lines in the engine's order, for the card's details. */
   reasons: string[];
   score: number;
   /** True when the film is on the profile's watchlist. */
@@ -126,12 +129,6 @@ async function engineRequest(rt: Runtime, body: RecommendBody): Promise<{ reques
 const unclearText = async (rt: Runtime, body: RecommendBody, parsed: ParsedText | null) =>
   body.text != null && !body.moodId && !body.seed && parsed != null && (await unreadText(rt, body.text, parsed.request));
 
-/**
- * Facts that come from what the viewer told about themselves. Their lines show on the cards but
- * never reach the optional LLM, and a pick that one of them leads is not reworded.
- */
-const PRIVATE_FACTS: ReadonlySet<ReasonFact['kind']> = new Set(['era_fit', 'loved_genre', 'liked_era', 'with_kids']);
-const isPrivate = (f: ReasonFact | undefined) => f != null && PRIVATE_FACTS.has(f.kind);
 
 /**
  * Runs the engine for one profile, renders the reasons and logs the call. The year of birth and
@@ -164,18 +161,23 @@ export async function recommendForProfile(rt: Runtime, profileId: string, body: 
   const modifiers = request.seed?.modifiers ?? [];
 
   const ctx = { title, modifiers };
-  const rendered = result.items.flatMap((i) => {
-    const film = views.get(i.filmId);
-    return film ? [{ pick: { film, reasons: renderReasons(i.reasons, ctx), score: i.score, onList: listed.has(i.filmId) }, facts: i.reasons }] : [];
-  });
+  const shownItems = result.items.filter((i) => views.has(i.filmId));
+  const directors = await directorNames(rt.db, shownItems.map((i) => i.filmId));
+  const lines = cardLines(shownItems.map((i) => ({ facts: i.reasons, directors: directors.get(i.filmId) ?? [] })), ctx);
+  const rendered = shownItems.map((i, n) => ({
+    pick: { film: views.get(i.filmId)!, why: lines[n]!.why, reasons: renderReasons(i.reasons, ctx), score: i.score, onList: listed.has(i.filmId) },
+    facts: i.reasons,
+    private: lines[n]!.private,
+  }));
   const items = rendered.map((r) => r.pick);
-  // With the optional LLM on, the first reason line is reworded when the reworded line passes the fact check.
-  const rewordable = rendered.filter((r) => !isPrivate(r.facts[0]));
-  const shared = (facts: readonly ReasonFact[]) => renderReasons(facts.filter((f) => !isPrivate(f)), ctx);
+  // With the optional LLM on, a card line is reworded when the reworded line passes the fact check.
+  // A line that carries the viewer's own answers keeps them: it is not reworded.
+  const rewordable = rendered.filter((r) => !r.private);
+  const shared = (facts: readonly ReasonFact[]) => renderReasons(facts.filter((f) => !PRIVATE_FACTS.has(f.kind)), ctx);
   const reworded = rt.llm ? await llmExplain(rewordable.map((r) => ({ ...pickFacts(r.pick), reasons: shared(r.facts) })), rt.llm) : null;
   for (const { pick } of rewordable) {
     const why = reworded?.get(pick.film.id);
-    if (why) pick.reasons = [why, ...pick.reasons.slice(1)];
+    if (why) pick.why = why;
   }
 
   // The log keeps the text, not its 768-d vector.

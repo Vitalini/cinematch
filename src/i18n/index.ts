@@ -1,4 +1,4 @@
-import { AXES } from '../engine/moods.ts';
+import { AXES, type Axis } from '../engine/moods.ts';
 import type { Axes } from '../engine/types.ts';
 import { en } from './en.ts';
 
@@ -18,13 +18,23 @@ export const genreLabel = (bucket: string) => t.genres[bucket] ?? bucket.replace
 /** An axis is worth naming when it sits at least this far from the middle. */
 const AXIS_WORD_MIN = 0.2;
 
-/** Words for the most marked axes, strongest first: "light tone and slow pace". */
-export function axisWords(axes: Partial<Axes>, max = 2): string {
-  const marked = AXES.flatMap((a) => (axes[a] != null && Math.abs(axes[a] - 0.5) >= AXIS_WORD_MIN ? [{ a, d: axes[a] - 0.5 }] : []))
-    .sort((x, y) => Math.abs(y.d) - Math.abs(x.d))
-    .slice(0, max);
-  return joinWords(marked.map(({ a, d }) => (d < 0 ? t.axes[a].low : t.axes[a].high)));
+/** Which axes may be named and how many words at most; `only` leaves every other axis out. */
+export interface AxisWordOptions {
+  max?: number;
+  only?: readonly Axis[];
 }
+
+/** Words for the most marked axes, strongest first: ["light tone", "slow pace"]. */
+export function axisWordList(axes: Partial<Axes>, { max = 2, only = AXES }: AxisWordOptions = {}): string[] {
+  return only
+    .flatMap((a) => (axes[a] != null && Math.abs(axes[a] - 0.5) >= AXIS_WORD_MIN ? [{ a, d: axes[a] - 0.5 }] : []))
+    .sort((x, y) => Math.abs(y.d) - Math.abs(x.d))
+    .slice(0, max)
+    .map(({ a, d }) => (d < 0 ? t.axes[a].low : t.axes[a].high));
+}
+
+/** The same words joined: "light tone and slow pace". */
+export const axisWords = (axes: Partial<Axes>, options?: AxisWordOptions) => joinWords(axisWordList(axes, options));
 
 const MINUTES_PER_DAY = 1440;
 

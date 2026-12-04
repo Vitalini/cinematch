@@ -347,6 +347,11 @@ export const en = {
     lovedGenre: (what: string) => `You said you love ${what}`,
     likedEra: (phrase: string) => `You said you like ${phrase}`,
     withKids: 'You said you watch with kids',
+    directedBy: (names: string) => `Directed by ${names}`,
+    /** Mood words as a line of their own: "Dark tone and slow pace". */
+    feel: (words: string) => `${words.charAt(0).toUpperCase()}${words.slice(1)}`,
+    /** Joins the parts of a card's reason line. */
+    part: ' · ',
     fallback: 'A strong all-round match for tonight',
     and: ' and ',
     list: ', ',

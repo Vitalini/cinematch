@@ -8,6 +8,7 @@ import type { RecommendRequestBody } from '../usePicks.ts';
 
 const pick = (n: number): Pick => ({
   film: { id: `Q${n}`, title: `Film ${n}`, year: 2000 + n, runtimeMin: 100, genres: ['drama'], primaryGenre: 'drama', excerpt: null, wikipediaUrl: null },
+  why: 'A reason',
   reasons: ['A reason'],
   score: 1,
   onList: false,

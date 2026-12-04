@@ -113,7 +113,7 @@ describe('recommend with the optional LLM', () => {
     expect(api.calls).toHaveLength(0);
   });
 
-  it('rewords first lines that pass the fact check, keeps the template for a foreign title, and sends no TMDB data', async () => {
+  it('rewords card lines that pass the fact check, keeps the template for a foreign title, and sends no TMDB data', async () => {
     const expected = await recommendForProfile(plain, profileId, { company: 'solo', moodId: 'tense', k: 5 });
     const [first, second] = expected.items;
     await h.db.insert(tmdbDisplay).values(expected.items.map((i, n) => ({ filmId: i.film.id, tmdbId: 500 + n, posterPath: `/p${n}.jpg`, voteAverage: 7.1, voteCount: 50 })));
@@ -131,9 +131,11 @@ describe('recommend with the optional LLM', () => {
     await h.db.execute(sql`delete from tmdb_display`);
 
     expect(got.items.map((i) => i.film.id)).toEqual(expected.items.map((i) => i.film.id));
-    expect(got.items[0]!.reasons).toEqual([`A tense night with ${first!.film.title}.`, ...first!.reasons.slice(1)]);
-    expect(got.items[1]!.reasons).toEqual(second!.reasons);
-    expect(got.items.slice(2).map((i) => i.reasons)).toEqual(expected.items.slice(2).map((i) => i.reasons));
+    expect(got.items[0]!.why).toBe(`A tense night with ${first!.film.title}.`);
+    expect(got.items[1]!.why).toBe(second!.why);
+    expect(got.items.slice(2).map((i) => i.why)).toEqual(expected.items.slice(2).map((i) => i.why));
+    // The details keep the template lines.
+    expect(got.items.map((i) => i.reasons)).toEqual(expected.items.map((i) => i.reasons));
 
     const sent = JSON.stringify(api.calls.map((c) => c.body));
     expect(got.items[0]!.film.tmdb).toBeDefined();

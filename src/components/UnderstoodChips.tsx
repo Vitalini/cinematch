@@ -19,7 +19,7 @@ function understoodChips(u: Understood): Chip[] {
   if (u.person) add(u.person.role === 'director' ? t.understood.director(u.person.name) : t.understood.actor(u.person.name), 'understood-person');
   if (u.moodId) add(t.understood.mood(t.moods[u.moodId].label));
   if (u.axes) {
-    const words = axisWords(u.axes, 4);
+    const words = axisWords(u.axes, { max: 4 });
     if (words) add(t.understood.axes(words));
   }
   if (u.genres?.length) add(t.understood.genres(joinWords(u.genres.map(genreLabel))));

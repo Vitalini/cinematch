@@ -78,6 +78,22 @@ export async function filmViews(db: Db, ids: readonly string[]): Promise<FilmVie
   return ids.flatMap((id) => byId.get(id) ?? []);
 }
 
+/** The first two director names of each film, in stored order, by film id; films with none are left out. */
+export async function directorNames(db: Db, ids: readonly string[]): Promise<Map<string, string[]>> {
+  const names = new Map<string, string[]>();
+  if (ids.length === 0) return names;
+  const res = await db.execute<{ film_id: string; name: string }>(sql`
+    select f.id as film_id, p.name
+    from film f cross join unnest(f.director_qids) with ordinality as d(person_id, n) join person p on p.id = d.person_id
+    where f.id = any(${textArray(ids)})
+    order by f.id, d.n`);
+  for (const r of res.rows) {
+    const list = names.get(r.film_id) ?? [];
+    if (list.length < 2) names.set(r.film_id, [...list, r.name]);
+  }
+  return names;
+}
+
 /** The era id of the effective film `f` from its year, as SQL; null for an unknown year. */
 const eraSql = sql`(case ${sql.join(
   ERA_IDS.map((id) => (ERA_YEARS[id].to != null ? sql`when f.year <= ${ERA_YEARS[id].to} then ${id}` : sql`when f.year is not null then ${id}`)),
