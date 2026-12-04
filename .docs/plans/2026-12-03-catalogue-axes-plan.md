@@ -548,6 +548,33 @@ A second NO-GO, by any margin, means the tags do not ship (the NO-GO path of B10
 
 **The run-1 rule for a statistics reject, as the code has it.** On an R3 or R4 reject, `tags:save` prints only `REJECT statistics`, keeps the detail in the journal, releases the batch (journal event `release`; its output and claim move to `discarded/`) and exits 1. The batch is open again. `tags:next` gives a session the lowest-numbered open batch that has no live claim and that this session never started, so a released batch goes to another session, never back to the one that started it. Once batches 1-10 are all accepted, each is compared with their pooled mean, and one that drifts is reopened the same way (event `pooled`). The code has no cap on how often one batch is rejected on statistics; the driver's stop rule applies instead: three sessions in a row without a PASS stop the run. A structure reject (R1, R2) keeps the claim, and the same session tags the batch again.
 
+### Retry delivery amendment (2026-12-03), before any scoring
+
+Deviation (dated, before any scoring): the T1 retry message differs from run 1 in the delivery paragraph only. The batch is delivered in parts by a command that logs every part it prints; the worker reads every part and returns no rows for the batch if any film's text was not read to its end. Reason: a session reported cut command output on a batch of about 20,000 words; the measured limit of one command's output is about 10,000 tokens. Tagging instructions, scales and output format are byte-identical.
+
+Amended rule: an accepted batch is final unless void by a rating-free delivery criterion declared before scoring. The criterion: the journal holds a read line for every part of the batch, by the session that saved it, before the save. Every batch accepted without that record is void and is re-tagged; every retry row in the verdict comes from a batch with the record. Void rows are kept in `discarded/` with their hashes and are never scored before the binding verdict.
+
+Limitation: run-1 rows were delivered as one command output of about 10,000 words per batch. Whether every film's text arrived whole is not verified for run 1, and run 1 is not reopened: that would be a new intervention outside the retry clause. After the retry every film tagged from its text alone (`known` 0 in run 1) has a row with proven delivery; run-1 rows remain for films the tagger marked as known.
+
+T2 read its part files from disk; they are complete, hashed and unchanged.
+
+```text
+# mark the retry folder: adds "delivery": "parts" to plan.json; batches, claims and journal unchanged
+npm run --silent tags:part -- --mark --run data/plan-b/tagging-retry
+# accepted batches without a complete read record (void), then reopen them
+npm run --silent tags:validate -- --run data/plan-b/tagging-retry --delivery
+npm run --silent tags:reopen -- N [N ...] --reason <text> --run data/plan-b/tagging-retry
+# one worker session (session ids r001, r002, ...):
+npm run --silent tags:next -- --run data/plan-b/tagging-retry --session r001
+#   BATCH N, films 40, parts K, and the command that prints a part
+npm run --silent tags:part -- N K --run data/plan-b/tagging-retry --session r001
+#   part K of batch N, at most 14,000 characters; the last line is END PART K of <parts>; journal line "read"
+npm run --silent tags:save -- N --run data/plan-b/tagging-retry
+#   REJECT batch N unread: parts <list> of <parts> while a part has no read line by the saving session
+npm run tags:validate -- --dir data/plan-b/cat-b --second data/plan-b/second --retry data/plan-b/tagging-retry --second-retry data/plan-b/second-retry --report catalog/film-tags-report.txt
+#   layer 1 retry delivery: X of Y accepted batches have a complete read record; refuses to score while one is void
+```
+
 ### Tagging and validation
 
 #### T1. Seed neighbours
