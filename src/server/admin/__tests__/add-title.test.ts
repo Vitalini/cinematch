@@ -10,6 +10,7 @@ import { openDb, type DbHandle } from '../../../db/client.ts';
 import { loadFixtureCatalog } from '../../../db/fixture-catalog.ts';
 import { adminTitle, film, filmEmbedding, filmMood, filmText, tvSeries } from '../../../db/schema.ts';
 import { createPgSource } from '../../candidates.ts';
+import { createScaleCache } from '../../scale-cache.ts';
 import { createRuntime, type Runtime } from '../../runtime.ts';
 import { queryIndex } from '../../search.ts';
 import { addTitle, lookup, previewTitle } from '../add-title.ts';
@@ -82,6 +83,14 @@ describe('add a title', () => {
 
   it('adds a film with text, vector and axes, makes it searchable, and moves no other film', async () => {
     const before = await snapshot();
+    // A warm scale cache follows the new film with no call to clear it.
+    const cached = createPgSource(h.db, createScaleCache());
+    const [prisoners] = await rt.source.films([PRISONERS]);
+    const refs = [
+      { vector: prisoners!.embedding, film: true },
+      { vector: prisoners!.embedding, film: false },
+    ];
+    const warm = await cached.similarityScales(refs);
     const job = await add(rt, FILM);
     expect(job).toMatchObject({ status: 'done', result: { kind: 'film', id: FILM, title: 'Die Hard', embedded: true } });
     expect(queryIndex(await rt.searchIndex(), 'die hard', { limit: 5 }).map((x) => x.id)).toContain(FILM);
@@ -94,6 +103,9 @@ describe('add a title', () => {
     expect((await rt.source.films([FILM]))[0]?.mood).not.toBeNull();
     expect(await h.db.select({ input: adminTitle.input }).from(adminTitle).where(eq(adminTitle.titleId, FILM))).toEqual([{ input: 'qid' }]);
     expect(await snapshot()).toEqual(before);
+    const after = await cached.similarityScales(refs);
+    expect(after).toEqual(await createPgSource(h.db).similarityScales(refs));
+    expect(after).not.toEqual(warm);
   });
 
   it('answers already_in_catalog for a stored id', async () => {

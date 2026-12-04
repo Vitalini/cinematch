@@ -1,4 +1,4 @@
-import { inArray } from 'drizzle-orm';
+import { inArray, sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { derive } from '../../data/derive.ts';
 import { EMBEDDING_DIM, type Embedder } from '../../data/embed/model.ts';
@@ -12,7 +12,8 @@ import { recommend } from '../../engine/recommend.ts';
 import type { CandidateQuery, CandidateSource, RecommendInput, StatedTaste } from '../../engine/types.ts';
 import { moodTarget } from '../../engine/score.ts';
 import { MOOD_GENRES } from '../../engine/moods.ts';
-import { createMemoryBackedSource, createPgSource } from '../candidates.ts';
+import { createMemoryBackedSource, createPgSource, vectorLiteral } from '../candidates.ts';
+import { createScaleCache, scaleKey, type ScaleRef } from '../scale-cache.ts';
 import { catalogKnowsAWord, contentWords, namedGenres, namesTopic, nothingRead, parseText, wordAxes } from '../parse-text.ts';
 import { loadTextNames, type TextNames } from '../text-names.ts';
 import { buildProfile, loadProfile } from '../profile.ts';
@@ -163,6 +164,83 @@ describe('candidate source: SQL and engine filters agree on the fixture DB', () 
     expect((await pg.moodCentroid('cozy'))?.length).toBe(EMBEDDING_DIM);
     expect(await pg.moodCentroid('unknown' as 'cozy')).toBeNull();
     expect(ids(await pg.films([arrival(), 'Q1']))).toEqual([arrival()]);
+  });
+});
+
+describe('the similarity scale cache', () => {
+  const ref = (title: string, film = true) => ({ vector: fixtureVector(byTitle(title)), film });
+  /** A measure that counts its calls and the references it was asked for. */
+  const counted = () => {
+    const calls: number[] = [];
+    const measure = async (refs: ScaleRef[]) => {
+      calls.push(refs.length);
+      return pg.similarityScales(refs);
+    };
+    return { calls, measure };
+  };
+
+  it('gives the same scales cold and warm, and a warm lookup measures nothing', async () => {
+    const refs = [ref('Arrival'), ref('Arrival', false), ref('Sicario')];
+    const cache = createScaleCache();
+    const cached = createPgSource(h.db, cache);
+    const plain = await pg.similarityScales(refs);
+    expect(await cached.similarityScales(refs)).toEqual(plain);
+    expect(cache.size).toBe(3);
+    const { calls, measure } = counted();
+    expect(await cache.scales(h.db, refs, measure)).toEqual(plain);
+    expect(calls).toEqual([]);
+  });
+
+  it('measures only the misses, once each, and keeps the input order', async () => {
+    const cache = createScaleCache();
+    await cache.scales(h.db, [ref('Arrival'), ref('Dune')], pg.similarityScales);
+    const { calls, measure } = counted();
+    const refs = [ref('Prisoners'), ref('Dune'), ref('Prisoners'), ref('Prisoners', false), ref('Arrival')];
+    expect(await cache.scales(h.db, refs, measure)).toEqual(await pg.similarityScales(refs));
+    expect(calls).toEqual([2]);
+  });
+
+  it('keys a vector by its bytes: the same film read again hits, a re-embedded film misses', async () => {
+    const cache = createScaleCache();
+    const [arrivalFilm] = await pg.films([byTitle('Arrival')]);
+    await cache.scales(h.db, [ref('Arrival')], pg.similarityScales);
+    const { calls, measure } = counted();
+    await cache.scales(h.db, [{ vector: arrivalFilm!.embedding, film: true }], measure);
+    expect(calls).toEqual([]);
+    const moved = Float32Array.from(arrivalFilm!.embedding, (x, i) => (i === 0 ? x + 1e-3 : x));
+    expect(scaleKey({ vector: moved, film: true })).not.toBe(scaleKey(ref('Arrival')));
+    expect(scaleKey(ref('Arrival', false))).not.toBe(scaleKey(ref('Arrival')));
+  });
+
+  it('drops every entry when a film is re-embedded or removed, so warm scales equal cold ones', async () => {
+    const cache = createScaleCache();
+    const cached = createPgSource(h.db, cache);
+    const refs = [ref('Arrival'), ref('Arrival', false), ref('Prisoners')];
+    const before = await cached.similarityScales(refs);
+    const id = byTitle('Sicario');
+    const stored = (await h.db.execute<{ v: string }>(sql`select embedding::text as v from film_embedding where film_id = ${id}`)).rows[0]!.v;
+    try {
+      // Re-embedded: the row changes, the row count does not.
+      await h.db.execute(sql`update film_embedding set embedding = ${vectorLiteral(fixtureVector(byTitle('Arrival')))}::vector where film_id = ${id}`);
+      const reembedded = await cached.similarityScales(refs);
+      expect(reembedded).toEqual(await pg.similarityScales(refs));
+      expect(reembedded).not.toEqual(before);
+      await h.db.execute(sql`update film_embedding set embedding = ${stored}::vector where film_id = ${id}`);
+      expect(await cached.similarityScales(refs)).toEqual(before);
+    } finally {
+      await h.db.execute(sql`update film_embedding set embedding = ${stored}::vector where film_id = ${id}`);
+    }
+    // Removed: the row count drops.
+    const row = (await h.db.execute<{ model: string; text_hash: string }>(sql`select model, text_hash from film_embedding where film_id = ${id}`)).rows[0]!;
+    await h.db.execute(sql`delete from film_embedding where film_id = ${id}`);
+    try {
+      const removed = await cached.similarityScales(refs);
+      expect(removed).toEqual(await pg.similarityScales(refs));
+      expect(removed).not.toEqual(before);
+    } finally {
+      await h.db.execute(sql`insert into film_embedding (film_id, model, embedding, text_hash) values (${id}, ${row.model}, ${stored}::vector, ${row.text_hash})`);
+    }
+    expect(await cached.similarityScales(refs)).toEqual(before);
   });
 });
 
