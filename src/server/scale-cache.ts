@@ -23,14 +23,26 @@ export const scaleKey = (ref: ScaleRef): string =>
     .digest('base64');
 
 /**
- * The row count of `film_embedding` and its newest row version. An insert, an update (a
- * re-embedded film) or a delete changes it, whatever path wrote it: an updated row gets a newer
- * version, and a table that only lost rows has fewer of them.
+ * At most this many entries are kept; the least recently used goes first. Far above what the
+ * catalog fills (one film entry per embedded film, about 12,000 in the full catalog, at about
+ * 275 bytes each): it only stops the taste and text vectors of a long-running server from growing
+ * the map without end.
+ */
+export const SCALE_CACHE_MAX_ENTRIES = 50_000;
+
+/**
+ * The row count of `film_embedding`, its newest row version and the sum of its row versions. An
+ * insert, an update (a re-embedded film) or a delete changes it, whatever path wrote it: an updated
+ * row gets a new version, and a table that only lost rows has fewer of them. The sum also catches an
+ * update committed after a newer transaction (a Postgres server with several writers), which leaves
+ * the count and the newest version as they were.
  */
 async function embeddingStamp(db: Db): Promise<string> {
-  const res = await db.execute<{ n: number; v: string | null }>(sql`select count(*)::int as n, max(xmin::text::bigint)::text as v from film_embedding`);
+  const res = await db.execute<{ n: number; v: string | null; s: string | null }>(
+    sql`select count(*)::int as n, max(xmin::text::bigint)::text as v, sum(xmin::text::bigint)::text as s from film_embedding`,
+  );
   const row = res.rows[0];
-  return `${row?.n ?? 0}:${row?.v ?? ''}`;
+  return `${row?.n ?? 0}:${row?.v ?? ''}:${row?.s ?? ''}`;
 }
 
 export interface ScaleCache {
@@ -43,7 +55,8 @@ export interface ScaleCache {
   readonly size: number;
 }
 
-export function createScaleCache(): ScaleCache {
+export function createScaleCache(maxEntries = SCALE_CACHE_MAX_ENTRIES): ScaleCache {
+  // A Map iterates in insertion order: a hit is moved to the end, so the first key is the least recently used.
   const entries = new Map<string, SimilarityScale>();
   let stamp: string | null = null;
   return {
@@ -62,8 +75,11 @@ export function createScaleCache(): ScaleCache {
       refs.forEach((ref, i) => {
         const key = keys[i]!;
         const hit = entries.get(key);
-        if (hit) found.set(key, hit);
-        else if (!missing.has(key)) missing.set(key, ref);
+        if (hit) {
+          found.set(key, hit);
+          entries.delete(key);
+          entries.set(key, hit);
+        } else if (!missing.has(key)) missing.set(key, ref);
       });
       if (missing.size > 0) {
         const measured = await measure([...missing.values()]);
@@ -73,6 +89,10 @@ export function createScaleCache(): ScaleCache {
           found.set(key, measured[n]!);
           if (keep) entries.set(key, measured[n]!);
         });
+        for (const oldest of entries.keys()) {
+          if (entries.size <= maxEntries) break;
+          entries.delete(oldest);
+        }
       }
       return keys.map((key) => found.get(key)!);
     },

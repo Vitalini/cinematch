@@ -13,7 +13,7 @@ import type { CandidateQuery, CandidateSource, RecommendInput, StatedTaste } fro
 import { moodTarget } from '../../engine/score.ts';
 import { MOOD_GENRES } from '../../engine/moods.ts';
 import { createMemoryBackedSource, createPgSource, vectorLiteral } from '../candidates.ts';
-import { createScaleCache, scaleKey, type ScaleRef } from '../scale-cache.ts';
+import { createScaleCache, SCALE_CACHE_MAX_ENTRIES, scaleKey, type ScaleRef } from '../scale-cache.ts';
 import { catalogKnowsAWord, contentWords, namedGenres, namesTopic, nothingRead, parseText, wordAxes } from '../parse-text.ts';
 import { loadTextNames, type TextNames } from '../text-names.ts';
 import { buildProfile, loadProfile } from '../profile.ts';
@@ -241,6 +241,39 @@ describe('the similarity scale cache', () => {
       await h.db.execute(sql`insert into film_embedding (film_id, model, embedding, text_hash) values (${id}, ${row.model}, ${stored}::vector, ${row.text_hash})`);
     }
     expect(await cached.similarityScales(refs)).toEqual(before);
+  });
+
+  it('keeps at most its bound, dropping the least recently used, and still answers every reference', async () => {
+    expect(SCALE_CACHE_MAX_ENTRIES).toBeGreaterThan(2 * 12_000);
+    const cache = createScaleCache(2);
+    const [arrivalRef, duneRef, prisonersRef] = [ref('Arrival'), ref('Dune'), ref('Prisoners')];
+    const all = [arrivalRef, duneRef, prisonersRef];
+    // One lookup with more misses than the bound answers them all, in order, and keeps the last two.
+    expect(await cache.scales(h.db, all, pg.similarityScales)).toEqual(await pg.similarityScales(all));
+    expect(cache.size).toBe(2);
+    const { calls, measure } = counted();
+    await cache.scales(h.db, [duneRef], measure);
+    expect(calls).toEqual([]);
+    // Arrival was dropped; measuring it again drops Prisoners, the least recently used, not Dune.
+    expect(await cache.scales(h.db, [arrivalRef], measure)).toEqual(await pg.similarityScales([arrivalRef]));
+    expect(calls).toEqual([1]);
+    await cache.scales(h.db, [duneRef, arrivalRef], measure);
+    expect(calls).toEqual([1]);
+    expect(cache.size).toBe(2);
+  });
+
+  it('drops every entry when only the sum of row versions changes (an update committed out of order)', async () => {
+    let stampRow = { n: 2, v: '101', s: '201' };
+    const fakeDb = { execute: async () => ({ rows: [stampRow] }) } as unknown as DbHandle['db'];
+    const cache = createScaleCache();
+    const { calls, measure } = counted();
+    await cache.scales(fakeDb, [ref('Arrival')], measure);
+    await cache.scales(fakeDb, [ref('Arrival')], measure);
+    expect(calls).toEqual([1]);
+    // An older transaction re-embedded a row: the count and the newest version stay, the sum moves.
+    stampRow = { n: 2, v: '101', s: '200' };
+    await cache.scales(fakeDb, [ref('Arrival')], measure);
+    expect(calls).toEqual([1, 1]);
   });
 });
 
