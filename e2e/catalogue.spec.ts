@@ -20,7 +20,7 @@ test('search shows My Neighbor Totoro with its year', async ({ page }) => {
   await expect(first.locator('.card-meta')).toContainText('1988');
 });
 
-// The fixture has no Wages of Fear or alternate-title keys. Check a normalised title spelling.
+// The fixture has no Wages of Fear. Check a normalised title spelling.
 test('search finds Kiki’s Delivery Service with a curly apostrophe', async ({ page }) => {
   await page.goto(`/search?q=${encodeURIComponent('Kiki’s Delivery Service')}`);
   await expect(cards(page).first().getByRole('heading')).toHaveText("Kiki's Delivery Service");
@@ -37,9 +37,32 @@ test('With kids and Funny labels the fill and keeps every card in the family poo
   await expect(cards(page).first().getByRole('heading')).toHaveText('Paddington 2');
   const totoro = cards(page).filter({ has: page.getByRole('heading', { name: 'My Neighbor Totoro', exact: true }) });
   await expect(totoro.getByTestId('film-why')).toContainText('Close to ‘Cozy’');
+  await expect(totoro.locator('.card-meta')).toHaveText(/ · Animation$/);
   for (const title of await cards(page).getByRole('heading').allTextContents()) {
     expect(familyTitles).toContain(title);
   }
+});
+
+/** The card titles Tonight shows for a text typed alone on a fresh page. */
+async function typedAlone(page: Page, text: string): Promise<string[]> {
+  await page.goto('/');
+  const filters = page.getByTestId('filters-toggle');
+  if ((await filters.getAttribute('aria-expanded')) === 'false') await filters.click();
+  await page.getByLabel('Or describe it').fill(text);
+  const answered = page.waitForResponse((r) => r.url().endsWith('/api/v1/recommend') && r.request().method() === 'POST');
+  await page.getByRole('button', { name: 'Find films', exact: true }).click();
+  await answered;
+  await expect(cards(page)).toHaveCount(5);
+  return cards(page).getByRole('heading').allTextContents();
+}
+
+// City of God is the fixture film with an original title (Cidade de Deus).
+test('an original title typed alone on Tonight reads as the film, as its English title does', async ({ page }) => {
+  const english = await typedAlone(page, 'City of God');
+  const original = await typedAlone(page, 'Cidade de Deus');
+  expect(original[0]).toBe('City of God');
+  expect(original).toEqual(english);
+  await expect(page.getByTestId('understood-semantic')).toBeVisible();
 });
 
 test('a 2010-on About-you profile gets at least three recent Cozy picks', async ({ page }) => {
