@@ -2,6 +2,7 @@ import { jsonFileCache } from '../http-cache.ts';
 import { createApiGet, getAll, titleResolver, type ApiOptions, type ApiPage, type ApiResponse, type ClientStats } from './client.ts';
 
 export const VIEW_DAYS = 30;
+const TOP_ENDPOINT = 'https://wikimedia.org/api/rest_v1/metrics/pageviews/top/en.wikipedia/all-access';
 const TITLES_PER_REQUEST = 50;
 
 /** The views of one article; both are null when the article is missing or has no record. */
@@ -23,9 +24,12 @@ export interface ViewsClient {
    * over fewer days.
    */
   views(titles: readonly string[], today: string): Promise<Map<string, ArticleViews>>;
+  /** The titles of the 1,000 most viewed articles of a month (`YYYY-MM`), the most viewed first. Not cached. */
+  top(month: string): Promise<string[]>;
   readonly stats: ClientStats;
 }
 
+type TopAnswer = { items: Array<{ articles: Array<{ article: string }> }> };
 type ViewsPage = ApiPage & { pageviews?: Record<string, number | null> };
 
 function viewsParams(titles: string[]): Record<string, string> {
@@ -104,6 +108,11 @@ export function createViewsClient(opts: ViewsClientOptions = {}): ViewsClient {
         });
       }
       return found;
+    },
+    async top(month) {
+      const getTop = createApiGet({ ...opts, endpoint: `${TOP_ENDPOINT}/${month.replace('-', '/')}/all-days` }, stats);
+      const answer = (await getTop({})) as unknown as TopAnswer;
+      return answer.items[0]!.articles.map((a) => a.article.replaceAll('_', ' '));
     },
   };
 }

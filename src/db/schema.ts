@@ -69,9 +69,9 @@ export const film = pgTable(
     lane: text('lane').$type<FilmLane>(),
     /** English Wikipedia views of the 30 full days up to `viewsDay`; null when never read. */
     views30d: integer('views_30d'),
-    /** The day the views were read. */
+    /** The last day the views cover: the day before they were read, or earlier when it was not counted yet. */
     viewsDay: date('views_day'),
-    /** When the refresh added the film; null for the films of the main build. */
+    /** The refresh day that added the film (midnight UTC); null for the films of the main build. */
     addedAt: timestamp('added_at', { withTimezone: true }),
   },
   (t) => [

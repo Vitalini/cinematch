@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { seriesCapKey } from '../../film-facts.ts';
 import type { Row } from '../client.ts';
 import { bucketOfRoot, bucketsFor, primaryGenreFor, type GenreBucket } from '../genres.ts';
-import { normalizeScore, parseAwards, parseCore, parseLabels, parseRelations, parseReviews, strictestMpa } from '../queries.ts';
+import { normalizeScore, parseAwards, parseCore, parseLabels, parseRelations, parseReleased, parseReviews, releasedQuery, strictestMpa } from '../queries.ts';
 
 const recorded = JSON.parse(readFileSync(new URL('./fixtures/wdqs-recorded.json', import.meta.url), 'utf8')) as Record<string, Row[]>;
 
@@ -107,5 +107,29 @@ describe('film facts', () => {
     expect(seriesCapKey({ seriesQid: 'Q1', franchiseQid: 'Q2' })).toBe('Q1');
     expect(seriesCapKey({ seriesQid: null, franchiseQid: 'Q2' })).toBe('Q2');
     expect(seriesCapKey({ seriesQid: null, franchiseQid: null })).toBeNull();
+  });
+});
+
+describe('films by release date', () => {
+  const row = (film: string, date: string, precision: number, over: Row = {}): Row => ({ film, title: film, date: `${date}T00:00:00Z`, precision: String(precision), dur: '100', label: film, ...over });
+
+  it('takes the earliest date, and a more precise date of the same year over a bare year', () => {
+    const rows = [
+      row('Q1', '2023-05-19', 11),
+      row('Q1', '2022-09-01', 11),
+      row('Q2', '2023-01-01', 9),
+      row('Q2', '2023-06-01', 10),
+      row('Q3', '2022-01-01', 9),
+      row('Q3', '2023-06-01', 11),
+    ];
+    expect(parseReleased(rows).map((f) => [f.id, f.releaseDate])).toEqual(expect.arrayContaining([['Q1', '2022-09-01'], ['Q2', '2023-06-01'], ['Q3', '2022-01-01']]));
+  });
+
+  it('keeps a film without a runtime or a label', () => {
+    expect(parseReleased([{ film: 'Q1', title: 'One', date: '2023-05-19T00:00:00Z', precision: '11' }])).toEqual([{ id: 'Q1', enwikiTitle: 'One', releaseDate: '2023-05-19', runtimeMin: null, labelled: false }]);
+  });
+
+  it('joins the article inside the named subquery', () => {
+    expect(releasedQuery('2023-05-01', '2023-06-01')).toMatch(/WITH \{[^%]*\?any < "2023-06-01T[^%]*schema:about \?film[^%]*\} AS %released/);
   });
 });
