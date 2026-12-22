@@ -19,7 +19,7 @@ import { createMemorySource } from '../engine/memory-source.ts';
 import { AXES, normalisePoint, targetAxes } from '../engine/moods.ts';
 import { SCALE_QUANTILES, scaleFrom, SELF_COS, type SimilarityScale } from '../engine/scale.ts';
 import { MOOD_AXIS_SHARE } from '../engine/score.ts';
-import type { Axes, Candidate, CandidateQuery, CandidateSource, Ceiling, Filters, MoodId } from '../engine/types.ts';
+import type { Axes, Candidate, CandidateQuery, CandidateSource, Ceiling, FilmLane, Filters, MoodId } from '../engine/types.ts';
 import { filmEffective, moodEffective } from './overrides.ts';
 import type { ScaleCache, ScaleRef } from './scale-cache.ts';
 
@@ -30,6 +30,8 @@ type FilmRow = {
   v: string;
   runtime_min: number | null;
   year: number | null;
+  release_date: string | null;
+  lane: FilmLane | null;
   min_age: number | null;
   series_qid: string | null;
   franchise_qid: string | null;
@@ -55,7 +57,7 @@ type FilmRow = {
 };
 
 /** Columns of one candidate. Reads only `film`, `film_embedding`, `film_mood` and the overrides, never the TMDB display table. */
-const COLUMNS = sql.raw(`f.id, e.embedding::text as v, f.runtime_min, f.year, f.min_age, f.series_qid, f.franchise_qid, f.primary_genre, f.genre_buckets,
+const COLUMNS = sql.raw(`f.id, e.embedding::text as v, f.runtime_min, f.year, f.release_date::text as release_date, f.lane, f.min_age, f.series_qid, f.franchise_qid, f.primary_genre, f.genre_buckets,
   'documentary' = any(f.genre_buckets) as documentary, f.quality_pct, f.pop_pct, f.award_wins, f.critic_scores, m.film_id is not null as has_mood,
   m.tone, m.pace, m.intensity, m.complexity, m.moods, m.mood_fits, m.family_ok, m.family, m.tag_min_age, m.known`);
 const RAW_FROM = sql.raw('film f join film_embedding e on e.film_id = f.id left join film_mood m on m.film_id = f.id');
@@ -77,6 +79,9 @@ export function toCandidate(r: FilmRow): Candidate {
     embedding: parseVector(r.v),
     runtimeMin: r.runtime_min,
     year: r.year,
+    releaseDate: r.release_date,
+    lane: r.lane,
+    tagged: r.family != null && r.tag_min_age != null,
     minAge: r.min_age,
     seriesQid: r.series_qid,
     franchiseQid: r.franchise_qid,

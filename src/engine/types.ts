@@ -108,7 +108,15 @@ export interface RecommendInput {
   request: RecommendRequest;
   profile: RecommendProfile;
   catalogVersion: string;
+  /**
+   * The day of the request, `YYYY-MM-DD`. Left undefined, never null, when the caller gives none:
+   * no fresh-film rule runs, and the input and the picks stay as they were.
+   */
+  today?: string;
 }
+
+/** The part of the catalogue a film came in through; null for the main build. */
+export type FilmLane = 'fresh';
 
 /** Everything the engine knows about one film. No TMDB field exists here by design. */
 export interface Candidate {
@@ -117,6 +125,11 @@ export interface Candidate {
   embedding: Float32Array;
   runtimeMin: number | null;
   year: number | null;
+  /** The earliest publication date, `YYYY-MM-DD`; 1 January means that only the year is known. */
+  releaseDate: string | null;
+  lane: FilmLane | null;
+  /** Its mood row comes from the committed tag file. */
+  tagged: boolean;
   minAge: number | null;
   seriesQid: string | null;
   franchiseQid: string | null;

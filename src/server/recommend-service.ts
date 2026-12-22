@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { loadEnv } from '../config/env.ts';
 import { recommendationLog } from '../db/schema.ts';
 import { activeNeverGenres, ceilingOf, implicitRequest, requestCompany } from '../engine/about.ts';
 import { minorRule } from '../engine/age.ts';
@@ -131,6 +132,9 @@ async function engineRequest(rt: Runtime, body: RecommendBody): Promise<{ reques
 const unclearText = async (rt: Runtime, body: RecommendBody, parsed: ParsedText | null) =>
   body.text != null && !body.moodId && !body.seed && parsed != null && (await unreadText(rt, body.text, parsed.request));
 
+/** The day of the request in UTC. */
+const requestDay = () => loadEnv().CINEMATCH_TODAY ?? new Date().toISOString().slice(0, 10);
+
 /**
  * Runs the engine for one profile, renders the reasons and logs the call. The year of birth and
  * the "About you" answers are read here for each call and reach only the engine and the
@@ -148,7 +152,7 @@ export async function recommendForProfile(rt: Runtime, profileId: string, body: 
   const result: Omit<RecommendResult, 'inputHash'> =
     named || unclear
       ? { items: [], engineVersion: ENGINE_VERSION, weights: DEFAULT_WEIGHTS, catalogVersion: rt.catalogVersion }
-      : await recommend({ request, profile, catalogVersion: rt.catalogVersion }, { source: rt.source });
+      : await recommend({ request, profile, catalogVersion: rt.catalogVersion, today: requestDay() }, { source: rt.source });
 
   const referenced = result.items.flatMap((i) => i.reasons.flatMap((f) => (f.kind === 'similar_to_liked' ? f.filmIds : f.kind === 'similar_to_seed' ? [f.filmId] : [])));
   const seedId = request.seed?.filmId;

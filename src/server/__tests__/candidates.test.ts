@@ -186,6 +186,25 @@ describe('candidate source: SQL and engine filters agree on the fixture DB', () 
   });
 });
 
+describe('the release date, the lane and the tagged flag of a candidate', () => {
+  it('reads them the same way in both sources, and tells a committed tag from a zero-shot one', async () => {
+    const [fresh, coco] = [byTitle('Perfect Days'), byTitle('Coco')];
+    const own = await openDb('memory:');
+    try {
+      await loadFixtureCatalog(own.db);
+      await own.db.update(film).set({ lane: 'fresh' }).where(eq(film.id, fresh));
+      await own.db.update(filmMood).set({ method: 'zero_shot', family: null, tagMinAge: null, known: null }).where(eq(filmMood.filmId, fresh));
+      for (const source of [createPgSource(own.db), await createMemoryBackedSource(own.db)]) {
+        const films = new Map((await source.films([fresh, coco])).map((c) => [c.id, c]));
+        expect(films.get(fresh)).toMatchObject({ releaseDate: '2023-05-25', lane: 'fresh', tagged: false });
+        expect(films.get(coco)).toMatchObject({ releaseDate: '2017-11-22', lane: null, tagged: true });
+      }
+    } finally {
+      await own.close();
+    }
+  });
+});
+
 describe('the kids rules on the tagged fixture DB: SQL and engine agree', () => {
   let tagged: DbHandle;
   beforeAll(async () => {

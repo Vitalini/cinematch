@@ -27,6 +27,8 @@ export const envSchema = z.object({
   /** The folder of cached network answers (default `data/cache`); unused while recorded answers are on. */
   CINEMATCH_CACHE_ROOT: optional(z.string()),
   ADMIN_TEST_JOBS: flag(),
+  /** The request date in place of the server date (tests and e2e only). */
+  CINEMATCH_TODAY: optional(z.iso.date()),
 });
 
 export type Env = z.infer<typeof envSchema>;
