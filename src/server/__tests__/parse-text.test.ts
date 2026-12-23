@@ -320,7 +320,7 @@ describe('the surname rule on typed requests', () => {
 
 describe('recency words', () => {
   const film = (id: string, title: string): TitleRow => ({ id, kind: 'film', title, sitelinks: 50, hidden: false, embedded: true });
-  const catalogue = textNames(buildIndex([film('Q1', '2001: A Space Odyssey'), film('Q2', 'Blade Runner 2049'), film('Q3', 'New York, New York'), film('Q4', 'Something New'), film('Q5', '2012'), film('Q6', 'Last Year at Marienbad'), film('Q7', 'The New Romantic')], []));
+  const catalogue = textNames(buildIndex([film('Q1', '2001: A Space Odyssey'), film('Q2', 'Blade Runner 2049'), film('Q3', 'New York, New York'), film('Q4', 'Something New'), film('Q5', '2012'), film('Q6', 'Last Year at Marienbad'), film('Q7', 'The New Romantic'), film('Q8', 'The New Mutants'), film('Q9', 'The New World')], []));
   const read = (text: string) => parseText(text, { embedder: moodEmbedder('cozy'), names: catalogue });
   const bound = async (text: string) => {
     const { request } = withReleaseBound(await read(text), '2026-12-23');
@@ -331,6 +331,26 @@ describe('recency words', () => {
 
   it.each(['new comedy', 'recent thrillers', 'the latest horror', 'brand new films', 'new scary movies', 'a new family movie', 'something new', 'Something New', 'anything new?', "what's new", 'whats new in horror'])('reads "%s" as new films', async (text) => {
     expect(await bound(text)).toEqual(NEW);
+  });
+
+  it.each([
+    ...['new French comedy', 'a new, funny film', 'a new and scary film', 'recent Korean thriller', 'a new South Korean crime drama', 'new French-language films', 'a recent critically acclaimed drama'],
+    ...['a new psychological thriller', 'new superhero comedy', 'new kids movie', 'a new vampire movie', 'the latest Nolan film', 'his latest film', 'how about a new comedy'],
+  ])('reads "%s" as new films, over the word between', async (text) => {
+    expect(await bound(text)).toEqual(NEW);
+  });
+
+  it.each([
+    ...['a drama about a new French teacher', 'a film about a new romance', 'the new girl comedy', 'a new girl movie', 'a new kind of western', 'for her 2 new kids, a comedy', 'I am new, comedy please', 'no new French comedies'],
+    ...['a New York comedy', 'a New York film', 'a New Zealand film', "a New Year's Eve comedy", 'French New Wave films', 'The New World', 'The New Mutants film', 'New Mutants movie', 'a documentary on recent history'],
+  ])('reads no "new film" in "%s"', async (text) => {
+    expect(await bound(text)).toBeNull();
+  });
+
+  it('leaves no comma or "and" behind the word it takes out', async () => {
+    expect((await read('a new, funny film')).rest).toBe('a funny film');
+    expect((await read('a new and scary film')).rest).toBe('a scary film');
+    expect((await read('a new, French 80s comedy')).dropped).toEqual([{ phrase: 'new', reason: 'conflict', with: '80s' }]);
   });
 
   it('takes the word out of the embedded text: it is no topic and no meaning match', async () => {
