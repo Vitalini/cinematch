@@ -97,9 +97,10 @@ export function untaggedPicks(lists: ChildLists, byId: ReadonlyMap<string, Pick<
   );
 }
 
-/** The gate verdict: throws when a list for children holds an untagged fresh-lane film. */
+/** The gate verdict: throws when a list for children holds an untagged fresh-lane film. It says how many such films the catalogue holds: with none, nothing was tried. */
 export function checkUntagged(lists: ChildLists, byId: Parameters<typeof untaggedPicks>[1]): string {
   const found = untaggedPicks(lists, byId);
   if (found.length) throw new Error(`untagged fresh-lane films in lists for children: ${found.join(', ')}`);
-  return `untagged fresh-lane films in ${Object.keys(lists).length} lists for children: 0, OK`;
+  const held = [...byId.values()].filter((c) => c.lane === 'fresh' && !c.tagged).length;
+  return `untagged fresh-lane films in ${Object.keys(lists).length} lists for children: 0 of the ${held} in the catalogue, OK`;
 }

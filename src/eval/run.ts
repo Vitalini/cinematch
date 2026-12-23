@@ -9,6 +9,7 @@ import { resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import { sql } from 'drizzle-orm';
 import { isMain, runCli } from '../cli.ts';
+import { parseTagFile, readTagFile } from '../data/axes/tagfile.ts';
 import { getEmbedder } from '../data/embed/model.ts';
 import { openDb, type Db } from '../db/client.ts';
 import { createMemorySource } from '../engine/memory-source.ts';
@@ -21,7 +22,7 @@ import { parseText, type ParseDeps } from '../server/parse-text.ts';
 import { loadTextNames } from '../server/text-names.ts';
 import { buildProfile } from '../server/profile.ts';
 import { genreOnly, mostPopular, requestGenres, type BaselineFilm } from './baselines.ts';
-import { assertCoverage, EXPECTED_QUERIES, goldenPrecision, indexLabels, judgedCoverage, loadGolden, GOLDEN_DIR, GOLDEN_SETS, type GoldenQuery, type GoldenSet, type LabelIndex, type Ranking } from './golden.ts';
+import { assertCoverage, EXPECTED_QUERIES, goldenPrecision, indexLabels, judgedCoverage, loadGolden, GOLDEN_DIR, GOLDEN_SETS, type GoldenLabel, type GoldenQuery, type GoldenSet, type LabelIndex, type Ranking } from './golden.ts';
 import { fromRoot } from '../paths.ts';
 
 export const REPORTS_DIR = fromRoot('eval', 'reports');
@@ -176,6 +177,18 @@ export async function prepareGolden(db: Db, set: GoldenSet, catalog: EvalCatalog
   return prepareQueries(loadGolden(GOLDEN_DIR, set).queries, catalog, { embedder: await getEmbedder(), names: await loadTextNames(db) });
 }
 
+/**
+ * The labels of a golden set that name a film the catalogue does not hold, or null. A new catalogue
+ * holds other recent films than the one the labels were written on, so such a label is no error
+ * while the tag file knows the film: the film cannot be picked, and the coverage check still
+ * finds a pick without a label.
+ */
+export function absentLabels(set: GoldenSet, labels: readonly Pick<GoldenLabel, 'film_id'>[], catalog: ReadonlyMap<string, unknown>): string | null {
+  const absent = labels.filter((l) => !catalog.has(l.film_id)).map((l) => l.film_id);
+  if (absent.length === 0) return null;
+  return `${set}: ${absent.length} labels name films that this catalogue does not hold (${[...new Set(absent)].join(', ')}); they count for no pick`;
+}
+
 /** Everything a golden run needs: the catalog, the parsed queries and the label index. */
 export async function openGoldenRun(
   db: Db,
@@ -184,7 +197,9 @@ export async function openGoldenRun(
 ): Promise<{ catalog: EvalCatalog; prepared: PreparedQuery[]; labels: LabelIndex; queries: GoldenQuery[] }> {
   const golden = loadGolden(GOLDEN_DIR, set);
   const catalog = loaded ?? (await loadEvalCatalog(db));
-  const labels = indexLabels(golden.labels, golden.queries, new Set(catalog.info.keys()));
+  const labels = indexLabels(golden.labels, golden.queries, new Set([...catalog.info.keys(), ...parseTagFile(readTagFile() ?? '').map((t) => t.id)]));
+  const absent = absentLabels(set, golden.labels, catalog.info);
+  if (absent) console.log(absent);
   const prepared = await prepareGolden(db, set, catalog);
   return { catalog, prepared, labels, queries: golden.queries };
 }

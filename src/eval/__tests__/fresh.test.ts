@@ -3,7 +3,7 @@ import { byTitle, fixtureTaggedCandidates, fixtureTaggedSource, input } from '..
 import { recommend } from '../../engine/recommend.ts';
 import type { Candidate, CandidateSource } from '../../engine/types.ts';
 import { checkUntagged, childLists, datedDifferences, freshFirst, freshMoods, untaggedPicks } from '../fresh.ts';
-import type { PreparedQuery } from '../run.ts';
+import { absentLabels, type PreparedQuery } from '../run.ts';
 
 const TODAY = '2026-12-22';
 const catalogOf = (films: readonly Candidate[], source: CandidateSource = fixtureTaggedSource(films)) => ({ source, byId: new Map(films.map((f) => [f.id, f])), catalogVersion: 'fixture-1' });
@@ -59,7 +59,9 @@ describe('untagged new films in lists for children', () => {
     const catalog = catalogOf(fixtureTaggedCandidates);
     const lists = await childLists(catalog, TODAY);
     expect(Object.keys(lists)).toHaveLength(12 * 4);
-    expect(checkUntagged(lists, catalog.byId)).toMatch(/48 lists.*OK/);
+    expect(checkUntagged(lists, catalog.byId)).toMatch(/48 lists.*0 of the 0 in the catalogue, OK/);
+    const waiting = new Map([...catalog.byId, ['Q1', { lane: 'fresh', tagged: false } as Candidate]]);
+    expect(checkUntagged(lists, waiting)).toMatch(/0 of the 1 in the catalogue, OK/);
 
     const id = lists['kids cozy']![0]!;
     const only = (over: Partial<Candidate>) => new Map([[id, { ...catalog.byId.get(id)!, ...over }]]);
@@ -68,5 +70,13 @@ describe('untagged new films in lists for children', () => {
     expect(() => checkUntagged(one, only({ lane: 'fresh', tagged: false }))).toThrow(/kids cozy/);
     expect(untaggedPicks(one, only({ lane: 'fresh', tagged: true }))).toEqual([]);
     expect(untaggedPicks(one, only({ lane: null, tagged: false }))).toEqual([]);
+  });
+});
+
+describe('labels of films another catalogue holds', () => {
+  it('names each absent film once and is silent without one', () => {
+    const labels = ['Q1', 'Q2', 'Q2'].map((film_id) => ({ film_id }));
+    expect(absentLabels('mood', labels, new Map([['Q1', {}]]))).toMatch(/^mood: 2 labels.*\(Q2\)/);
+    expect(absentLabels('mood', labels, new Map([['Q1', {}], ['Q2', {}]]))).toBeNull();
   });
 });

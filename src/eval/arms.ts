@@ -895,6 +895,7 @@ async function score(opts: { judgeDir?: string; dir?: string; ages: readonly str
     console.log(`films F brings in, ${set}: ${fit} of ${total} fit`);
   }
   if (fresh) console.log(fresh.report.join('\n'));
+  console.log(['', 'The gate below judges arm F, a record: its rule for a fresh film failed the mood line and is removed, so FAIL is the expected result.', 'It is VOID without --judge-dir, whose files are not committed. The engine ships as arm E.'].join('\n'));
   print(freshGateLines({ scores: pooled, controls, gain, kids, evidence: fresh?.evidence, changed: frozenChanges(readFrozenTexts()) }));
 }
 

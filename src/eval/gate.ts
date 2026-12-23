@@ -15,7 +15,6 @@ import { openDb } from '../db/client.ts';
 import { loadTextNames } from '../server/text-names.ts';
 import { checkAboutProperties, formatAboutTable, loadAboutQueries, runAboutEval } from './about.ts';
 import { checkAgeProperties, formatAgeTable, loadAgeQueries, runAgeEval } from './age.ts';
-import { readArms } from './arms.ts';
 import { checkUntagged, childLists } from './fresh.ts';
 import { assertCoverage } from './golden.ts';
 import { runMovieLens } from './movielens.ts';
@@ -61,8 +60,7 @@ async function main(): Promise<void> {
     const text = await runTextEval(catalog, db, deps, loadFrozen());
     console.log(formatTextTable(text));
     console.log(checkTextProperties(text));
-    const today = readArms().find((a) => a.arm === 'F')?.today;
-    console.log(checkUntagged(await childLists(catalog, today), catalog.byId));
+    console.log(checkUntagged(await childLists(catalog), catalog.byId));
   } finally {
     await close();
   }
