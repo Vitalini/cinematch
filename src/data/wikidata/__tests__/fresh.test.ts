@@ -133,8 +133,10 @@ describe('the refresh', () => {
     expect(await stored(enters.id)).toMatchObject({ lane: 'fresh', views30d: FLOOR, viewsDay: LAST_DAY, addedAt: new Date('2024-06-01T00:00:00Z'), releaseDate: '2023-08-10' });
   });
 
-  it('adds nothing without a measured floor', async () => {
-    expect(await refresh(network([made(1, { views: 9_000_000 })]), { floor: undefined })).toMatchObject({ added: 0, aboveFloor: 0 });
+  it('uses the measured floor when none is given', async () => {
+    const net = network([made(1, { views: 53_999 }), made(2, { views: 54_000 })]);
+    expect(await refresh(net, { floor: undefined })).toMatchObject({ added: 1, aboveFloor: 1 });
+    expect(await stored(made(2).id)).toMatchObject({ lane: 'fresh' });
   });
 
   it('adds the 300 most viewed of 301 films, and a second run on the same day adds 0 and does not derive', async () => {

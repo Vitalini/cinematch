@@ -39,9 +39,10 @@ import { byQid, parseReleased, parseReleaseDates, preciseDateIn, releasedQuery, 
 export const STEP = 'fresh';
 /**
  * The 30-day views a film needs to enter: the median of the stored fresh films, rounded to the
- * nearest 1,000 (`--floor-report`). Not measured yet, so no film enters.
+ * nearest 1,000 (`--floor-report`). Measured once, on 2026-12-23, over 226 films: 53,863. Later
+ * refreshes do not measure it again.
  */
-export const VIEWS_FLOOR = Infinity;
+export const VIEWS_FLOOR = 54_000;
 /** At most this many films enter per refresh day, the most viewed first. */
 export const DAILY_CAP = 300;
 
