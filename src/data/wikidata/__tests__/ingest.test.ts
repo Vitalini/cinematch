@@ -1,11 +1,11 @@
 import { readFileSync } from 'node:fs';
-import { asc } from 'drizzle-orm';
+import { asc, eq } from 'drizzle-orm';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { openDb, type DbHandle } from '../../../db/client.ts';
 import { film, genre, person } from '../../../db/schema.ts';
 import { readStep } from '../../setup-state.ts';
 import { QueryTimeoutError, type Row, type WikidataClient } from '../client.ts';
-import { ingest } from '../ingest.ts';
+import { ingest, upsertFilms } from '../ingest.ts';
 import { reconcile } from '../reconcile.ts';
 
 const recorded = JSON.parse(readFileSync(new URL('./fixtures/wdqs-recorded.json', import.meta.url), 'utf8')) as Record<string, Row[]>;
@@ -132,6 +132,20 @@ describe('ingest', () => {
 
     await ingest(h.db, fakeClient(), { target: 2, now, prune: true });
     expect(await ids()).toEqual(['Q127367', 'Q17738']);
+  });
+
+  it('keeps a stored precise date when the new one names only its year', async () => {
+    const dates = async (stored: string, incoming: string) => {
+      const [row] = await h.db.select().from(film).where(eq(film.id, 'Q17738'));
+      await h.db.update(film).set({ releaseDate: stored }).where(eq(film.id, 'Q17738'));
+      await upsertFilms(h.db, [{ ...row!, releaseDate: incoming }]);
+      return (await h.db.select({ d: film.releaseDate }).from(film).where(eq(film.id, 'Q17738')))[0]!.d;
+    };
+    await ingest(h.db, fakeClient(), { target: 2, now });
+    expect(await dates('2025-10-02', '2025-01-01')).toBe('2025-10-02');
+    expect(await dates('2025-10-02', '2024-01-01')).toBe('2024-01-01');
+    expect(await dates('2025-10-02', '2025-09-12')).toBe('2025-09-12');
+    expect(await dates('2025-01-01', '2025-09-12')).toBe('2025-09-12');
   });
 
   it('splits a pool window that hits the server deadline', async () => {

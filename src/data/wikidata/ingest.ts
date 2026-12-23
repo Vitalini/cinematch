@@ -1,4 +1,4 @@
-import { count, notInArray } from 'drizzle-orm';
+import { count, notInArray, sql } from 'drizzle-orm';
 import type { Db } from '../../db/client.ts';
 import { film, genre, person } from '../../db/schema.ts';
 import { excludedSet } from '../../db/upsert.ts';
@@ -256,12 +256,20 @@ export async function detailRows(
   return rows;
 }
 
+/**
+ * The release date an upsert leaves. The core query gives the earliest date, and a date known only by
+ * its year is 1 January. Such a date never replaces the precise one of the same year that a refresh of
+ * the fresh films stored: the film would lose its Fresh mark.
+ */
+const keptReleaseDate = sql`case when to_char(excluded.release_date, 'MM-DD') = '01-01' and date_trunc('year', ${film.releaseDate}) = excluded.release_date then ${film.releaseDate} else excluded.release_date end`;
+
 export async function upsertFilms(db: Db, rows: FilmRow[]): Promise<void> {
   if (rows.length === 0) return;
+  const set = excludedSet(film, Object.keys(rows[0]!).filter((k) => k !== 'id') as Array<keyof FilmRow & string>);
   await db
     .insert(film)
     .values(rows)
-    .onConflictDoUpdate({ target: film.id, set: excludedSet(film, Object.keys(rows[0]!).filter((k) => k !== 'id') as Array<keyof FilmRow & string>) });
+    .onConflictDoUpdate({ target: film.id, set: { ...set, ...('releaseDate' in set && { releaseDate: keptReleaseDate }) } });
 }
 
 export async function labelsFor(client: WikidataClient, qids: string[]): Promise<Map<string, string>> {
