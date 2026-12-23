@@ -147,21 +147,23 @@ export function familyFilm(c: Suitable): boolean {
   );
 }
 
+/** False when the mood row holds an estimated minimum age above `age`; a row without one sets no limit. */
+const tagAgeFits = (c: Pick<Candidate, 'mood'>, age: number) => (c.mood?.ageMin ?? 0) <= age;
+
 /**
  * The child rule at age floor `age` (under 13). A tagged film: the higher of its estimated minimum
  * age and its rating age at most `age`, never horror or war, an intensity below level 5, and
  * under 10 also made for families, judged from memory or with a second sign. A film without tags
  * follows the untagged rule; from 10 a rated film at most `age` without horror or war also passes.
+ * An estimated minimum age above `age` keeps a film out even when its row holds no family flag.
  */
 export function childOk(c: Suitable, age: number): boolean {
+  if (!tagAgeFits(c, age)) return false;
   if (!tagged(c)) return untaggedFamilyFilm(c) || (age >= FAMILY_REQUIRED_BELOW && c.minAge != null && c.minAge <= age && childSafeGenres(c));
   const { mood } = c;
-  if (Math.max(mood.ageMin, c.minAge ?? 0) > age || !childSafeGenres(c) || mood.axes.intensity >= CHILD_INTENSITY_BELOW) return false;
+  if ((c.minAge ?? 0) > age || !childSafeGenres(c) || mood.axes.intensity >= CHILD_INTENSITY_BELOW) return false;
   return age >= FAMILY_REQUIRED_BELOW || (mood.family && (mood.known === true || secondSignal(c)));
 }
-
-/** False when the mood row holds an estimated minimum age above `age`; a row without one sets no limit. */
-const tagAgeFits = (c: Pick<Candidate, 'mood'>, age: number) => (c.mood?.ageMin ?? 0) <= age;
 
 /**
  * Teen rule at age floor `age`: never a film with an estimated minimum age above it. Of the rest,

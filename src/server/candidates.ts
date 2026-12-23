@@ -125,9 +125,9 @@ const FAMILY_FILM_SQL = sql`(case when ${TAGGED} then m.family and m.tag_min_age
 /** No estimated minimum age above `age` in the mood row (it mirrors `tagAgeFits`). */
 const tagAgeSql = (age: number): SQL => sql`coalesce(m.tag_min_age, 0) <= ${age}`;
 
-/** The child rule at age floor `age` as SQL over `f` and `m` (it mirrors `childOk`). */
+/** The child rule at age floor `age` as SQL over `f` and `m`; with `tagAgeSql` it mirrors `childOk`. */
 function childSql(age: number): SQL {
-  const taggedOk = sql`greatest(m.tag_min_age, coalesce(f.min_age, 0)) <= ${age} and ${CHILD_SAFE_GENRES} and ${MILD_FOR_CHILDREN}`;
+  const taggedOk = sql`coalesce(f.min_age, 0) <= ${age} and ${CHILD_SAFE_GENRES} and ${MILD_FOR_CHILDREN}`;
   if (age >= FAMILY_REQUIRED_BELOW) {
     return sql`(case when ${TAGGED} then ${taggedOk} else (${UNTAGGED_FAMILY_SQL}) or (f.min_age is not null and f.min_age <= ${age} and ${CHILD_SAFE_GENRES}) end)`;
   }
@@ -144,7 +144,7 @@ export function suitabilitySql(rule: Suitability): SQL {
   const parts: SQL[] = [sql`true`];
   if (anyRule(rule)) parts.push(sql`(f.lane is distinct from 'fresh' or (${TAGGED}))`);
   if (rule.kids) parts.push(sql`(${FAMILY_FILM_SQL})`);
-  if (rule.childAge != null) parts.push(childSql(rule.childAge));
+  if (rule.childAge != null) parts.push(tagAgeSql(rule.childAge), childSql(rule.childAge));
   if (rule.teenAge != null) {
     const mild = sql`m.film_id is not null and (m.intensity - 1) / 4.0 <= ${TEEN_MAX_INTENSITY} and not ('horror' = any(f.genre_buckets))`;
     parts.push(tagAgeSql(rule.teenAge), sql`(f.min_age <= ${rule.teenAge} or (f.min_age is null and ${mild}))`);

@@ -14,6 +14,18 @@ function film(genres: string[], minAge: number | null, intensity: number, tag: {
 }
 const familyKnown = (age: number) => ({ family: true, age, known: true });
 
+describe('the tag age under the child rule', () => {
+  it('hides a film above the age of the child, also when its row holds no family flag', () => {
+    const half = (age: number | null) => {
+      const c = film(['family'], 0, 2, null);
+      return { ...c, mood: { ...c.mood!, ageMin: age } };
+    };
+    expect(childOk(half(12), 11)).toBe(false);
+    expect(childOk(half(12), 12)).toBe(true);
+    expect(childOk(half(null), 7)).toBe(true);
+  });
+});
+
 describe('the With-kids rule', () => {
   it('admits a tagged film made for families at PG or younger, known or with a second sign, below intensity 5', () => {
     expect(familyFilm(film(['comedy'], null, 2, familyKnown(6)))).toBe(true);

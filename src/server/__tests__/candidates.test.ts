@@ -307,7 +307,7 @@ describe('the kids rules on the tagged fixture DB: SQL and engine agree', () => 
     }
   });
 
-  it('hides a fresh-lane film without tags from kids and minors, and a film with a higher tag age from teens, on every mix of lane, family, tag age and rating', async () => {
+  it('hides a fresh-lane film without tags from kids and minors, and a film with a higher tag age from minors, on every mix of lane, family, tag age and rating', async () => {
     const id = byTitle('Perfect Days');
     const base = fixtureTaggedCandidates.find((c) => c.id === id)!;
     const cells = ([null, 'fresh'] as const).flatMap((lane) =>
@@ -335,7 +335,7 @@ describe('the kids rules on the tagged fixture DB: SQL and engine agree', () => 
           const shown = (await sqlIds(filters)).length === 1;
           expect(shown, cell).toBe(passesFilters(c, filters));
           if (guarded && lane === 'fresh' && !isTagged) expect(shown, cell).toBe(false);
-          if (ageMin != null && filters.teenAge != null && ageMin > filters.teenAge) expect(shown, cell).toBe(false);
+          if (ageMin != null && ageMin > (filters.childAge ?? filters.teenAge ?? Infinity)) expect(shown, cell).toBe(false);
           if (shown) admitted.set(name, admitted.get(name)! + 1);
         }
       }
