@@ -34,6 +34,9 @@ async function storedTarget(db: Db, step: string): Promise<number> {
   return n;
 }
 
+/** Films per transaction when the server itself adds them. PGlite has one connection, so requests wait for a whole chunk. */
+const LIVE_CHUNK = 10;
+
 const backupFirst = z.boolean().default(true);
 const noParams = z.object({ backupFirst }).strict();
 
@@ -146,6 +149,7 @@ export function registerCatalogJobs(): void {
           views: articleViews(),
           wikipedia: wikipedia(),
           embedder: await yieldingEmbedder(ctx),
+          chunk: LIVE_CHUNK,
           log: (l) => ctx.log(l),
           between: () => ctx.yieldToLoop(),
         });
