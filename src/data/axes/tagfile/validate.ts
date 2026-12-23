@@ -7,6 +7,9 @@
  * `npm run tags:validate -- --retry data/plan-b/tagging-retry --second data/plan-b/second --second-retry data/plan-b/second-retry --check-inputs`
  * `npm run tags:validate -- --dir <catalogue copy> --second data/plan-b/second --retry data/plan-b/tagging-retry --second-retry data/plan-b/second-retry [--report ...]`
  * `npm run tags:validate -- --run data/plan-b/tagging-retry --delivery`
+ * The films new to the catalogue (`untagged.ts`): the second tagger's input, and the anchors against their committed rows:
+ * `npm run tags:validate -- --run data/fresh/tagging --second-export <new folder>`
+ * `npm run tags:validate -- --merge-check [--run data/fresh/tagging] [--report <file>]`
  *
  * The validation of the tag run (pre-registered). Layer 1: the checker passed every accepted batch;
  * flags, the smoke-alarm table and the age-against-rating shares are listed. Layer 2: anchors tagged
@@ -39,11 +42,11 @@ import { readFixture } from '../../../db/load-fixture.ts';
 import { shuffle } from '../../../eval/prng.ts';
 import { byQid } from '../../wikidata/queries.ts';
 import { wordCount } from '../../wikipedia/text.ts';
-import type { TagRow } from '../tagfile.ts';
+import { parseTagFile, type TagRow } from '../tagfile.ts';
 import { firstRows, listed, rowsText } from './assemble.ts';
 import { AXES, parseLine, POOLED_BATCHES, type Axis, type TagLine } from './check.ts';
 import { batchParts, unreadParts } from './delivery.ts';
-import { DEFAULT_RUN, readRetry, readRun, runPaths, type Run, type TagInput } from './export.ts';
+import { DEFAULT_RUN, DEFAULT_UNTAGGED, readRetry, readRun, runPaths, type Run, type TagInput } from './export.ts';
 import { matchListed, RUBRIC_FILE, rubricAnchors, SMOKE_ALARM } from './lists.ts';
 import { readJournal, type JournalLine } from './next.ts';
 import { acceptedRows } from './save.ts';
@@ -163,7 +166,7 @@ const secondBlock = (f: TagInput) =>
   `=== ${f.id}\nTitle: ${f.title} (${f.year ?? 'unknown'}), ${f.runtime ?? 'unknown'} min\nDirectors: ${f.directors.join(', ')}\nGenres: ${f.genres.join(', ')}\nText: ${f.text}`;
 
 /** Writes the sample and the second tagger's part files (the rubric, then one block per film); returns the words of each part. */
-function writeSecondParts(out: string, sample: readonly string[], films: ReadonlyMap<string, TagInput>, partSize: number): number[] {
+export function writeSecondParts(out: string, sample: readonly string[], films: ReadonlyMap<string, TagInput>, partSize = SECOND_PART_SIZE): number[] {
   if (existsSync(out)) throw new Error(`${out} exists; the second sample is exported once`);
   mkdirSync(out, { recursive: true });
   writeFileSync(join(out, 'sample.json'), JSON.stringify(sample, null, 1) + '\n');
@@ -183,7 +186,7 @@ function writeSecondParts(out: string, sample: readonly string[], films: Readonl
 /** Writes the second tagger's three input files and the sample. */
 export function secondExport(run: Run, out: string): { films: number; parts: number } {
   const sample = shuffle(drawSecondSample(secondCandidates(run, firstRows(run))), SEED_SECOND);
-  return { films: sample.length, parts: writeSecondParts(out, sample, run.films, SECOND_PART_SIZE).length };
+  return { films: sample.length, parts: writeSecondParts(out, sample, run.films).length };
 }
 
 const readSample = (dir: string) => JSON.parse(readFileSync(join(dir, 'sample.json'), 'utf8')) as string[];
@@ -298,8 +301,17 @@ export function layer3Checks(g: Agreement, prefix = 'layer 3', counts = false): 
   return out;
 }
 
+/** The number of compared axis values and the shares within one level and exact, from their distances. */
+export const distances = (d: readonly number[]) => ({ pairs: d.length, withinOne: share(d.map((x) => x <= 1)), exact: share(d.map((x) => x === 0)) });
+
+/** The thresholds on anchors tagged again. */
+export const anchorChecks = (a: ReturnType<typeof distances>, prefix: string): Check[] => [
+  { name: `${prefix} anchors within one`, value: `${p(a.withinOne)} of ${a.pairs} pairs`, ok: a.pairs > 0 && a.withinOne >= THRESHOLDS.anchorWithinOne },
+  { name: `${prefix} anchors exact`, value: p(a.exact), ok: a.pairs > 0 && a.exact >= THRESHOLDS.anchorExact },
+];
+
 /** Anchors tagged again against their first tagging (by batch number): every (repeat, axis) pair in the given batches. */
-export function anchorAgreement(run: Run, batches: readonly number[] = run.plan.batches.map((b) => b.n)): { pairs: number; withinOne: number; exact: number } {
+export function anchorAgreement(run: Run, batches: readonly number[] = run.plan.batches.map((b) => b.n)): ReturnType<typeof distances> {
   const reference = new Map<string, { n: number; row: TagRow }>();
   for (const b of run.plan.batches) for (const r of acceptedRows(run.dir, b.n) ?? []) if (b.anchors.includes(r.id) && !reference.has(r.id)) reference.set(r.id, { n: b.n, row: r });
   const d: number[] = [];
@@ -311,7 +323,7 @@ export function anchorAgreement(run: Run, batches: readonly number[] = run.plan.
       for (const a of AXES) d.push(Math.abs(ref.row[a] - r[a]));
     }
   }
-  return { pairs: d.length, withinOne: share(d.map((x) => x <= 1)), exact: share(d.map((x) => x === 0)) };
+  return distances(d);
 }
 
 /** The run-length rule over the first sessions: anchor agreement on their batches and the batch-3 minus batch-1 shift. */
@@ -370,10 +382,10 @@ export function verdict(checks: readonly Check[]): string {
   return failed.length === 0 ? 'validation: GO' : `validation: NO-GO (${failed.join('; ')})`;
 }
 
-const checkLine = (c: Check) => `${c.name}: ${c.value} ${c.ok === true ? 'OK' : c.ok === false ? 'FAIL' : 'MISSING'}`;
+export const checkLine = (c: Check) => `${c.name}: ${c.value} ${c.ok === true ? 'OK' : c.ok === false ? 'FAIL' : 'MISSING'}`;
 
 /** Layer 1 of one run folder: every batch accepted and every film with a row; saves, checker versions and flags. */
-function layer1(run: Run, rows: ReadonlyMap<string, TagRow>, films: Iterable<string>, prefix: string): { checks: Check[]; lines: string[] } {
+export function layer1(run: Run, rows: ReadonlyMap<string, TagRow>, films: Iterable<string>, prefix: string): { checks: Check[]; lines: string[] } {
   const acceptedBatches = run.plan.batches.filter((b) => acceptedRows(run.dir, b.n) != null).map((b) => b.n);
   const journal = readJournal(run.dir);
   const saves = journal.filter((l) => l.event === 'save');
@@ -514,9 +526,7 @@ export async function validateRun(run: Run, opts: ValidateOptions): Promise<stri
   }
 
   // Layer 2.
-  const anchors = anchorAgreement(run);
-  checks.push({ name: 'layer 2 anchors within one', value: `${p(anchors.withinOne)} of ${anchors.pairs} pairs`, ok: anchors.pairs > 0 && anchors.withinOne >= THRESHOLDS.anchorWithinOne });
-  checks.push({ name: 'layer 2 anchors exact', value: p(anchors.exact), ok: anchors.pairs > 0 && anchors.exact >= THRESHOLDS.anchorExact });
+  checks.push(...anchorChecks(anchorAgreement(run), 'layer 2'));
   if (retry) {
     const a = anchorAgreement(retry);
     lines.push(`layer 2 retry anchors (report only): within one ${p(a.withinOne)} of ${a.pairs} pairs, exact ${p(a.exact)}`);
@@ -565,7 +575,8 @@ export async function validateRun(run: Run, opts: ValidateOptions): Promise<stri
 async function main() {
   const { values } = parseArgs({
     options: {
-      run: { type: 'string', default: DEFAULT_RUN },
+      run: { type: 'string' },
+      'merge-check': { type: 'boolean', default: false },
       dir: { type: 'string' },
       second: { type: 'string' },
       'second-export': { type: 'string' },
@@ -577,7 +588,17 @@ async function main() {
       delivery: { type: 'boolean', default: false },
     },
   });
-  const run = readRun(values.run);
+  const print = (lines: readonly string[]) => {
+    for (const l of lines) console.log(l);
+    if (values.report) writeFileSync(values.report, lines.join('\n') + '\n');
+  };
+  if (values['merge-check']) {
+    // Loaded here: `untagged.ts` uses the checks of this module.
+    const { committedText, mergeCheck, readUntagged } = await import('./untagged.ts');
+    print(mergeCheck(readUntagged(values.run ?? DEFAULT_UNTAGGED), parseTagFile(committedText())));
+    return;
+  }
+  const run = readRun(values.run ?? DEFAULT_RUN);
   if (values.delivery) {
     const v = voidBatches(run);
     console.log(`void: ${v.length > 0 ? v.join(' ') : 'none'}`);
@@ -602,7 +623,7 @@ async function main() {
     return;
   }
   if (out) {
-    const r = secondExport(run, out);
+    const r = run.plan.untagged ? (await import('./untagged.ts')).secondUntaggedExport(run, out) : secondExport(run, out);
     console.log(`tags:validate: ${r.films} films in ${r.parts} parts in ${out}`);
     return;
   }
@@ -618,8 +639,7 @@ async function main() {
   } finally {
     await close();
   }
-  for (const l of lines) console.log(l);
-  if (values.report) writeFileSync(values.report, lines.join('\n') + '\n');
+  print(lines);
 }
 
 if (isMain(import.meta.url)) runCli(main);

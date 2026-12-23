@@ -6,6 +6,12 @@
  * replaces the first run's row of every film the retry tagged again (every film with `known` 0 in the
  * first run). It refuses to write while any film of the run (every catalogue film and every fixture
  * film) or of the retry has no accepted row.
+ *
+ * `npm run tags:assemble -- --merge [--run data/fresh/tagging] [--second <second tagger folder>] [--out catalog/film-tags.jsonl]`
+ *
+ * Adds the rows of a `tags:export --untagged` run to the committed tag file (`untagged.ts`); every
+ * committed line stays as it is. It refuses to write while a new film has no accepted row or a
+ * kids-relevant one has no second rating.
  */
 import { writeFileSync } from 'node:fs';
 import { parseArgs } from 'node:util';
@@ -13,7 +19,7 @@ import { isMain, runCli } from '../../../cli.ts';
 import { readFixture } from '../../../db/load-fixture.ts';
 import { byQid } from '../../wikidata/queries.ts';
 import { TAG_FILE, type TagRow } from '../tagfile.ts';
-import { DEFAULT_RUN, readRetry, readRun, type Run } from './export.ts';
+import { DEFAULT_RUN, DEFAULT_UNTAGGED, readRetry, readRun, type Run } from './export.ts';
 import { acceptedRows } from './save.ts';
 
 /** Each film's first accepted tagging, by batch number. */
@@ -30,7 +36,7 @@ export const rowsText = (rows: Iterable<TagRow>) =>
     .map((r) => JSON.stringify(r))
     .join('\n') + '\n';
 
-const noRow = (ids: readonly string[], rows: ReadonlyMap<string, TagRow>) => ids.filter((id) => !rows.has(id)).sort(byQid);
+export const noRow = (ids: readonly string[], rows: ReadonlyMap<string, TagRow>) => ids.filter((id) => !rows.has(id)).sort(byQid);
 export const listed = (ids: readonly (string | number)[]) => `${ids.slice(0, 10).join(' ')}${ids.length > 10 ? ' ...' : ''}`;
 
 export function assembleRun(dir: string, fixtureIds: readonly string[] = readFixture().map((f) => f.id), retryDir?: string): { text: string; rows: number } {
@@ -49,8 +55,18 @@ export function assembleRun(dir: string, fixtureIds: readonly string[] = readFix
 }
 
 async function main() {
-  const { values } = parseArgs({ options: { run: { type: 'string', default: DEFAULT_RUN }, retry: { type: 'string' }, out: { type: 'string', default: TAG_FILE } } });
-  const r = assembleRun(values.run, undefined, values.retry);
+  const { values } = parseArgs({ options: { run: { type: 'string' }, retry: { type: 'string' }, out: { type: 'string', default: TAG_FILE }, merge: { type: 'boolean', default: false }, second: { type: 'string' } } });
+  if (values.merge ? values.retry : values.second) throw new Error('usage: tags:assemble -- [--run <run folder>] [--retry <retry folder>] | --merge [--run <run folder>] [--second <second tagger folder>]');
+  if (values.merge) {
+    // Loaded here: these modules read accepted rows through this one.
+    const { committedText, mergeRun, readUntagged } = await import('./untagged.ts');
+    const { readSecond } = await import('./validate.ts');
+    const r = mergeRun(readUntagged(values.run ?? DEFAULT_UNTAGGED), committedText(), values.second ? readSecond(values.second) : []);
+    writeFileSync(values.out, r.text);
+    console.log(`tags:assemble: ${r.added} rows added (${r.secondRated} with a second rating) in ${values.out}`);
+    return;
+  }
+  const r = assembleRun(values.run ?? DEFAULT_RUN, undefined, values.retry);
   writeFileSync(values.out, r.text);
   console.log(`tags:assemble: ${r.rows} rows in ${values.out}`);
 }
