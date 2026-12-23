@@ -302,9 +302,9 @@ These are measured readings, not a claim that every request is understood.
 | X6 unread | Unread probes stay unread; golden read 18/18, mood texts read 22/22 |
 | X7 frozen | 35/35 unchanged |
 
-The allowed false seed is Moana, an exact title homonym. Arival, Casablanka and Inceptoin are
-missed titles; only Arival gets a correction. Inside Out and "nothing too long" also get a close
-film suggestion, but no picks until the person accepts it. A title typed alone in its original
+Moana and Inside Out, which several films share, read as the best-known film. Arival, Casablanka
+and Inceptoin are missed titles; one of the three gets the right correction. "nothing too long"
+also gets a close film suggestion, but no picks until the person accepts it. A title typed alone in its original
 language reads as the film's own title: "Le Salaire de la peur" gets the picks of "The Wages of Fear".
 A romanised title the catalogue does not store, such as "Sen to Chihiro no Kamikakushi", is not read.
 
