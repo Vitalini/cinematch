@@ -28,6 +28,8 @@ export function minorRule(viewer: Viewer | undefined): Suitability {
 
 /** True when a rule keeps to films for children: the With-kids rule or the child rule. */
 export const childrenRule = (rule: Pick<Suitability, 'kids' | 'childAge'>) => rule.kids || rule.childAge != null;
+/** True when any suitability rule applies: With kids, or a viewer under 18. */
+export const anyRule = (rule: Suitability) => childrenRule(rule) || rule.teenAge != null;
 
 /** The ages whose films shape a viewer's taste: a film released then gets the full era boost. */
 export const FORMATIVE_AGES = { from: 8, to: 30 } as const;

@@ -2,7 +2,7 @@ import { sql, type SQL } from 'drizzle-orm';
 import type { Db } from '../db/client.ts';
 import type { CriticScore, MoodFit } from '../db/schema.ts';
 import { INTENSE_GENRES, INTENSITY_MAX } from '../engine/about.ts';
-import { FAMILY_GENRES, type Suitability } from '../engine/age.ts';
+import { anyRule, FAMILY_GENRES, type Suitability } from '../engine/age.ts';
 import {
   ANIMATION_FORMAT,
   CHILD_INTENSITY_BELOW,
@@ -133,11 +133,13 @@ function childSql(age: number): SQL {
 
 /**
  * The With-kids, child and teen rules as SQL over `f` (the effective film) and `m` (its effective
- * mood row), as `familyFilm`, `childOk` and `teenOk` read them. The candidate query, the Taste grid
+ * mood row), as `familyFilm`, `childOk` and `teenOk` read them. Under any of them a fresh-lane film
+ * needs committed tags (it mirrors `awaitsTags`). The candidate query, the Taste grid
  * and the theme packs share it.
  */
 export function suitabilitySql(rule: Suitability): SQL {
   const parts: SQL[] = [sql`true`];
+  if (anyRule(rule)) parts.push(sql`(f.lane is distinct from 'fresh' or (${TAGGED}))`);
   if (rule.kids) parts.push(sql`(${FAMILY_FILM_SQL})`);
   if (rule.childAge != null) parts.push(childSql(rule.childAge));
   if (rule.teenAge != null) {

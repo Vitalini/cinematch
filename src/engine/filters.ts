@@ -1,5 +1,5 @@
 import { activeNeverGenres, ceilingOf, implicitRequest, neverOk, requestCompany, withinCeiling } from './about.ts';
-import { minorRule } from './age.ts';
+import { anyRule, minorRule } from './age.ts';
 import type { Axes, Candidate, Filters, RecommendInput, SeedModifier } from './types.ts';
 
 /** The highest `min_age` of a film for children (PG). */
@@ -166,6 +166,12 @@ export function teenOk(c: Pick<Candidate, 'minAge' | 'mood' | 'genres'>, age: nu
   return c.mood != null && c.mood.axes.intensity <= TEEN_MAX_INTENSITY && !c.genres.includes('horror');
 }
 
+/**
+ * A fresh-lane film without committed tags: its axes are estimates, so no suitability rule admits
+ * it. The release date is not read, so the film stays out until its tags arrive.
+ */
+const awaitsTags = (c: Suitable & Pick<Candidate, 'lane'>) => c.lane === 'fresh' && !tagged(c);
+
 /** A film with an unknown runtime fails any runtime limit. */
 export function passesFilters(c: Candidate, f: Filters): boolean {
   if (f.excludeIds.has(c.id)) return false;
@@ -173,6 +179,7 @@ export function passesFilters(c: Candidate, f: Filters): boolean {
   if (f.maxRuntimeMin != null && (c.runtimeMin == null || c.runtimeMin > f.maxRuntimeMin)) return false;
   if (f.afterYear != null && (c.year == null || c.year <= f.afterYear)) return false;
   if (f.beforeYear != null && (c.year == null || c.year >= f.beforeYear)) return false;
+  if (anyRule(f) && awaitsTags(c)) return false;
   if (f.kids && !familyFilm(c)) return false;
   if (f.childAge != null && !childOk(c, f.childAge)) return false;
   if (f.teenAge != null && !teenOk(c, f.teenAge)) return false;
