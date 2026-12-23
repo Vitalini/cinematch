@@ -106,7 +106,9 @@ median with 30 ratings fell from 2,932 ms to 165 ms; the taste vector still upda
 **The age layer is optional.** With no year of birth, rankings and scores are unchanged.
 For minors, suitability rules apply to every request, the default Taste grid and theme packs.
 Below 13 the child rule below applies; from 13 to 17, known age ratings take priority over a
-low-intensity, non-horror proxy for unrated films. Age uses the current UTC year minus the birth
+low-intensity, non-horror proxy for unrated films.
+No viewer under 18 gets a film with a tag age above their own, whatever its rating; at 13, 15 and
+17 this hides 1,766, 957 and 429 more films. Age uses the current UTC year minus the birth
 year minus one, so it does not assume a birthday has passed. Generic mood requests get a mild
 boost for films from ages 8–30 and a penalty for much older films. Children also get a small
 preference for lower complexity and a livelier pace. The weights are 0.1 for era and 0.05 for
@@ -266,7 +268,7 @@ Unlabelled picks count as misses.
 The current checks pass P1 (suitability), P3 (explicit-request equality) and P4 (family-leaning
 child picks); these block the full gate. P2 reports the release-year shift and remains report-only.
 Suitability means passing the app's rule, not a human assessment of each film. The child rule now
-uses the strict family signal; the teen rule is unchanged. The report is `eval/reports/age.json`.
+uses the strict family signal; the teen rule also reads the tag age. The report is `eval/reports/age.json`.
 
 ### About you
 

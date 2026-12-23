@@ -121,6 +121,7 @@ no releases yet.
 
 ### Fixed
 
+- Viewers under 18 no longer get films with an estimated minimum age above their own, whatever the rating and intensity.
 - An original or alternate title typed alone, such as "Le Salaire de la peur", reads as the film's own title.
 - Pick cards and Taste tiles show Animation for an animated film instead of its primary genre.
 - Never genres are strict: naming one genre lifts only that genre, not other never genres on the same film.

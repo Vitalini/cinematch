@@ -274,6 +274,7 @@ flowchart TB
 | U13 | Kept place, release reason, Fresh mark | `src/engine/`, `src/server/`, `src/components/` | code | U6, U9, U11, U12 |
 | U14 | Arm F, judging, verdict, `moodTaste` | `eval/` | data only | U13 |
 | U15 | README, About, NOTICE, CHANGELOG | documents | docs only | U14 |
+| U16 | Tag age for minors | `src/engine/filters.ts`, `src/server/candidates.ts` | code | review of U1 to U15 |
 
 ### U1. Date-bound test repair, in-range dependency updates
 
@@ -572,6 +573,23 @@ flowchart TB
   - CHANGELOG "Unreleased", Changed: "Films with equal titles are ordered by popularity, then acclaim." and "Dependencies updated within their ranges."
 - **Test scenarios:** none; no behaviour changes.
 - **Verification:** the quiet gate prints PASS; every number equals its command output.
+
+### U16. Tag age for minors
+
+- **Goal:** a viewer under 18 never gets a film with a tag age above their own, whatever its rating and intensity. The review of this pull request found the gap; it is older than this work.
+- **Dependencies:** U6
+- **Files:** `src/engine/filters.ts`, `src/server/candidates.ts` and their tests, `README.md`, `CHANGELOG.md`
+- **Approach:** one condition, `tagAgeFits` in the engine and `tagAgeSql` in SQL, in front of the teen rule and the child rule. Both rules only become stricter. A row without a tag age keeps its behaviour. The With-kids rule and the untagged guard do not change.
+- **As built, the effect on `cat-e`** (12,584 films, documentaries included; the engine and SQL give the same sets and no film is added). "Rated" means that the film has a rating age:
+
+| Age | Shown before | Shown now | Hidden | Unrated / rated | Best-known examples (tag age) |
+|---|---|---|---|---|---|
+| 13 | 7,390 | 5,624 | 1,766 | 1,522 / 244 | Bad Cat (17), Shakespeare in Love (15), Million Dollar Baby (15), Casino Royale (15), Love Actually (16) |
+| 15 | 7,390 | 6,433 | 957 | 890 / 67 | Bad Cat (17), Love Actually (16), The Usual Suspects (16), La Dolce Vita (16), Pretty Woman (16) |
+| 17 | 9,269 | 8,840 | 429 | 82 / 347 | Pulp Fiction, Fight Club, Apocalypse Now, The Departed, Inglourious Basterds (all 18) |
+
+- **As built, the child rule:** it read the tag age only for a row with a family flag. A row with a tag age and no flag passed as untagged. No film of `cat-e` has such a row, so no pick changes; the fix closes the case.
+- **As built, age evaluation on `cat-e`:** P1 150/150 for ages 14 and 17 and 75/75 for age 9; P3 and P4 OK; P2 holds for every birth year. The lists of ages 14 and 17 changed, because hidden films leave their places to the next ones.
 
 ---
 
