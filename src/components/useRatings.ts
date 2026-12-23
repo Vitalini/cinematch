@@ -30,9 +30,9 @@ export const storedLevel = (level: RatingLevel | null): StoredRating | null => (
 type Titled = { id: string; title: string };
 
 /**
- * The ratings of a set of film cards or tiles. A tap shows the new level at once and saves it
+ * The ratings of a set of film cards or rows. A tap shows the new level at once and saves it
  * through one queue, so saves run in tap order; a failed save puts the level back and shows an
- * error that can send it again. On cards (`toasts`) each save says so (`savedText`, else the film and
+ * error that can send it again. Where `toasts` allows it, a save says so (`savedText`, else the film and
  * its level) with an undo that restores the row as it was, its kind and any old 1-10 rating included. Every save keeps the profile summary for the next
  * first paint and passes it to `onSaved`.
  */
@@ -40,14 +40,15 @@ export function useRatings({
   say,
   requestIdOf,
   onSaved,
-  toasts = true,
+  toasts = () => true,
   savedText,
 }: {
   say(m: CardMessage, filmId: string): void;
   /** The pick request that brought a film's card, saved with its rating. */
   requestIdOf?(filmId: string): string | undefined;
   onSaved?(s: Summary): void;
-  toasts?: boolean;
+  /** Which films get a message with Undo after a save; every film when left out. */
+  toasts?(filmId: string): boolean;
   savedText?: string;
 }) {
   const [shown, setShown] = useState<ReadonlyMap<string, StoredRating | null>>(new Map());
@@ -72,7 +73,7 @@ export function useRatings({
     const requestId = requestIdOf?.(film.id);
     const failed = await save(film, next, before, requestId);
     if (failed) return say({ ...failed, onRetry: () => void rate(film, level, initial) }, film.id);
-    if (!toasts) return;
+    if (!toasts(film.id)) return;
     const undo = async () => say((await save(film, before, next, requestId)) ?? toastOf({ text: t.actions.undoneOnly }), film.id);
     say(toastOf({ text: level ? (savedText ?? t.rating.saved(film.title, t.rating[level])) : t.rating.cleared(film.title), onUndo: () => void undo() }), film.id);
   };
@@ -81,8 +82,9 @@ export function useRatings({
     /** The level a film shows: the last change made here, else `initial`, what the server sent. */
     levelOf: (id: string, initial: StoredRating | null = null) => levelOf(valueOf(id, initial)),
     rate,
-    /** How many films show a level: those changed here and those in `initial` that were not. */
-    countRated: (initial: ReadonlyMap<string, StoredRating | null>) => [...new Set([...initial.keys(), ...shown.keys()])].filter((id) => valueOf(id, initial.get(id) ?? null) != null).length,
+    /** The levels shown now: of the films changed here, and of those in `initial` that were not. */
+    levels: (initial: ReadonlyMap<string, StoredRating | null>): RatingLevel[] =>
+      [...new Set([...initial.keys(), ...shown.keys()])].flatMap((id) => levelOf(valueOf(id, initial.get(id) ?? null)) ?? []),
     settled: queue.settled,
   };
 }

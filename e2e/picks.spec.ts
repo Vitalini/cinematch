@@ -1,5 +1,6 @@
 import { t } from '../src/i18n/index.ts';
 import { expect, test, type Locator } from '@playwright/test';
+import { showAllFilms, tasteRows } from './taste.ts';
 
 /** What a pick card shows, in reading order. */
 const PARTS = ['.card-facts', '.card-name', '.card-feel', '.card-why', '.card-credits', '.card-actions', '.card-more'];
@@ -15,15 +16,15 @@ test('a first visit goes through onboarding, then a mood gives five cards with r
   await expect(page).toHaveURL(/\/onboarding$/);
   await page.getByTestId('about-step').getByTestId('about-skip').click();
 
-  const rows = page.getByTestId('onboarding-film');
-  await expect(rows).toHaveCount(30);
+  const rows = tasteRows(page);
+  await showAllFilms(page);
   const loved: string[] = [];
   for (let i = 0; i < 10; i++) {
     const verdict = i < 5 ? t.rating.loved : i < 8 ? t.rating.not_for_me : t.rating.ok;
     if (i < 5) loved.push((await rows.nth(i).getByRole('heading').textContent())!);
     await rows.nth(i).getByRole('radio', { name: verdict, exact: true }).click();
   }
-  await expect(page.getByTestId('progress')).toHaveText(t.onboarding.progressDone(10));
+  await expect(page.getByTestId('progress')).toHaveText(`10 ${t.onboarding.total(10)}`);
   await page.getByTestId('onboarding-continue').click();
 
   await expect(page).toHaveURL(/\/$/);

@@ -157,7 +157,7 @@ legend {
 }
 
 /* "Find" sits inside the field, at its right end. */
-.text-row .text-input {
+.text-row > input {
   padding-right: 5.5rem;
 }
 

@@ -1,6 +1,7 @@
 import { expect, test, type Locator } from '@playwright/test';
 import { t } from '../src/i18n/index.ts';
 import { CONSUMER_ROUTES, fillProfile, openRoute } from './consumer-routes.ts';
+import { openTaste, ratingOf } from './taste.ts';
 
 /** Every control is a full target, inside its card, and holds its whole label. */
 async function expectWhole(controls: Locator, card: Locator) {
@@ -53,6 +54,24 @@ for (const width of [360, 320]) {
       await page.getByTestId('filters-toggle').click();
       await expect(page.getByTestId('filters-panel')).toBeVisible();
       await expectNoOverflow('open limits');
+    });
+
+    test('a Taste row holds the three whole words and the packs wrap', async ({ page }) => {
+      const rows = await openTaste(page);
+      await page.evaluate(() => document.fonts.ready);
+      const row = rows.first();
+      await expect(row.getByRole('radio')).toHaveText([t.rating.loved, t.rating.ok, t.rating.not_for_me]);
+      await ratingOf(row, t.rating.not_for_me).click();
+      await expectWhole(row.getByRole('radio'), row);
+      // Side by side from 300 px of control width, stacked under it.
+      const [first, second] = (await Promise.all([0, 1].map((i) => row.getByRole('radio').nth(i).boundingBox()))) as { y: number }[];
+      const control = (await row.getByTestId('rating-choice').boundingBox())!;
+      expect(first!.y === second!.y).toBe(control.width >= 300);
+      await page.getByTestId('all-packs').click();
+      const chips = page.getByTestId('pack-chips');
+      await expectWhole(chips.getByRole('button'), chips);
+      expect(await chips.evaluate((el) => el.scrollWidth - el.clientWidth)).toBe(0);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
     });
 
     test('the card actions, the rating words and the detail are whole', async ({ page }) => {

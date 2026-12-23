@@ -196,7 +196,6 @@ export function AboutYou({ initial, mode, onDone }: { initial: { birthYear: numb
           <div className="about-films" data-testid="about-films">
             <FilmSearch
               label={t.aboutYou.films.label}
-              labelShown
               placeholder={t.aboutYou.films.placeholder}
               action={t.aboutYou.films.add}
               actionLabel={t.aboutYou.films.addLabel}

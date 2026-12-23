@@ -127,6 +127,14 @@ Not in this pull request:
 | U5: editing About you | Save and Cancel both go to You | The form opens from You. The Taste tab leaves it for the films. |
 | U5: the lead of Taste | hidden from sight on a phone over the films, still read aloud; shown over the first questions | Two lines of lead cost the first screen a row of films (two whole films, not four). |
 | U5: the listed specs | also `consumer-routes.ts` (the three You screens and a hidden film) | Every spec that walks the screens covers the new ones. |
+| U6: the three ratings of a row | the shared control keeps `radiogroup` and `aria-checked` | One control serves Taste, the cards and the lists. Section 5 allows a radio group. |
+| U6: pack progress | read from `/api/v1/badges`; `themes.ts` is unchanged; the onboarding answer also holds `lovedAxes` | The badges already count both numbers of each pack. The scales need the axes. |
+| U6: progress of the starting pack | every rated film counts toward ten; no "Loved" line | It has no badge and no fixed list of films. |
+| U6: Taste on a laptop | "Add a film you know" stands above the scales; the scales and the last rated films show from 1180 px | The focus order follows the page order. A narrower page has no room for a third column. |
+| U6: the lead of Taste | shown on a phone again | Rows replace the grid, so the four whole films no longer apply. |
+| U6: the badge list | no longer on Taste, stays on Stats; a new badge is one line over the rows | The pack progress shows the same counts. |
+| U6: "Show more" | opens all the remaining films at once | One tap, and the focus stays easy to follow. |
+| U6: the listed files | `ChoiceChips.tsx` unchanged; `first-paint.spec.ts` changed too | The pack chips are their own component. The title "Taste" also matches the tab, so the spec looks for the heading. |
 
 #### Deferred to Follow-Up Work
 

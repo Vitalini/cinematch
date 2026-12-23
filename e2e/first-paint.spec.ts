@@ -104,7 +104,7 @@ test('the fresh About you step takes the place of the Taste head and the loading
     // One head at a time: the About you head starts where the Taste head was.
     await expect(page.locator('h1')).toHaveCount(1);
     await expect(page.locator('h1')).toHaveText(t.aboutYou.title);
-    await expect(page.getByText(t.onboarding.title)).toHaveCount(0);
+    await expect(page.getByRole('heading', { name: t.onboarding.title, exact: true })).toHaveCount(0);
     await expect(page.locator('.hero')).toHaveCount(1);
     const head = (await step.locator('.hero').boundingBox())!;
     expect([head.x, head.y]).toEqual([hero.x, hero.y]);

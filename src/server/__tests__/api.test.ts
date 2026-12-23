@@ -468,6 +468,7 @@ describe('year of birth', () => {
     const { liked, lovedAxes } = await read(await handleOnboardingPost(rt, post('/onboarding', { marks: [{ filmId: loved[4]!.id, kind: 'love' }] }, cookie)));
     expect(liked).toBe(5);
     for (const axis of AXES) expect(lovedAxes[axis]).toBeCloseTo(loved.reduce((sum, c) => sum + c.mood!.axes[axis], 0) / 5, 6);
+    expect((await read(await handleOnboardingGet(rt, get('/onboarding', cookie)))).lovedAxes).toEqual(lovedAxes);
   });
 
   it('shows the facts of the card: four axes, directors, critic score and awards', async () => {

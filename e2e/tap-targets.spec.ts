@@ -1,5 +1,6 @@
 import { t } from '../src/i18n/index.ts';
 import { expect, test, type Page } from '@playwright/test';
+import { showAllFilms, tasteRows } from './taste.ts';
 
 /** The smallest hit area a control may have on the phone viewport, in CSS pixels. */
 const MIN_TAP = 44;
@@ -48,9 +49,11 @@ test('every control is at least 44 px in its smaller side on a 390 px phone', as
   expect(await targets.count()).toBe(38);
   for (const target of await targets.all()) expect((await target.boundingBox())!.height).toBeGreaterThanOrEqual(MIN_TAP);
   await page.getByTestId('about-step').getByTestId('about-skip').click();
-  const rows = page.getByTestId('onboarding-film');
-  await expect(rows).toHaveCount(30);
+  await expect(page.getByTestId('onboarding-film')).toHaveCount(6);
+  await page.getByTestId('all-packs').click();
   await expectTapTargets(page, 'onboarding');
+  const rows = tasteRows(page);
+  await showAllFilms(page);
   for (let i = 0; i < 10; i++) await rows.nth(i).getByRole('radio', { name: i < 3 ? t.rating.loved : t.rating.ok, exact: true }).click();
   await page.getByTestId('onboarding-continue').click();
   await expect(page).toHaveURL(/\/$/);

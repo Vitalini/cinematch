@@ -156,8 +156,8 @@ export async function handleOnboardingGet(rt: Runtime, req: Request): Promise<Re
   }
   const films = await onboardingFilms(rt.db, rule, about);
   const shown = new Set(films.map((f) => f.id));
-  const extra = await filmViews(rt.db, ratings.map((m) => m.filmId).filter((id) => !shown.has(id)));
-  return json({ films: [...films, ...extra], ratings, minMarks: ONBOARDING_MIN_MARKS, birthYear, about, themes }, 200, session);
+  const [extra, { lovedAxes }] = await Promise.all([filmViews(rt.db, ratings.map((m) => m.filmId).filter((id) => !shown.has(id))), profileSummary(rt, session.profileId)]);
+  return json({ films: [...films, ...extra], ratings, lovedAxes, minMarks: ONBOARDING_MIN_MARKS, birthYear, about, themes }, 200, session);
 }
 
 /** `GET /api/v1/badges`: two badges per visible theme, counted from the profile's ratings. */

@@ -158,22 +158,112 @@
   transform: rotate(180deg);
 }
 
-/* The Taste screen: the starting point, theme packs, a search, a grid of covers to rate and the
-   badges, with the progress and "Show my picks" pinned at the bottom. A phone keeps the parts above
-   the grid tight, so four whole films show on the first screen. */
+/* The Taste screen: what is rated, a search, the packs, and the films of the chosen pack, one per
+   row, with "Show my picks" pinned at the bottom. A laptop has three columns: the packs, the films,
+   and the search over the scales and the last ratings. */
 .onboarding {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--space-5);
 }
 
-@media (max-width: 639px) {
+.taste-total {
+  max-width: 58ch;
+}
+
+.taste-total strong {
+  font-weight: var(--weight-semibold);
+}
+
+.taste-films {
+  display: grid;
+  gap: var(--space-4);
+}
+
+.taste-films > [role='status']:empty {
+  display: none;
+}
+
+.taste-failure {
+  color: var(--danger);
+}
+
+.taste-side {
+  display: none;
+}
+
+@media (min-width: 1180px) {
   .onboarding {
-    gap: var(--space-4);
+    grid-template:
+      'total total total'
+      'packs films search'
+      'packs films side' 1fr / 190px minmax(0, 1fr) 260px;
+    gap: var(--space-6) var(--space-7);
   }
 
-  .onboarding .search-input {
-    min-height: var(--tap);
+  .taste-total {
+    grid-area: total;
   }
+
+  .onboarding > .search {
+    grid-area: search;
+  }
+
+  .theme-packs {
+    grid-area: packs;
+  }
+
+  .taste-films {
+    grid-area: films;
+    align-content: start;
+  }
+
+  .taste-side {
+    grid-area: side;
+    display: grid;
+    align-content: start;
+    gap: var(--space-6);
+  }
+}
+
+.taste-side-title {
+  margin-bottom: var(--space-3);
+  font-family: var(--font-sans);
+  font-size: var(--text-s);
+  font-weight: var(--weight-semibold);
+}
+
+.taste-last li {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-2) 0;
+  border-top: 1px solid var(--rule);
+  font-size: var(--text-s);
+}
+
+.taste-last .note {
+  flex: none;
+}
+
+/* The two badges of the chosen pack: their numbers in one line, each over a thin bar. */
+.pack-progress {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-4);
+  max-width: 420px;
+  font-size: var(--text-s);
+  font-weight: var(--weight-semibold);
+  font-variant-numeric: tabular-nums;
+}
+
+.pack-progress-part {
+  display: grid;
+  gap: var(--space-1);
+}
+
+.pack-progress .progress-bar {
+  height: 4px;
 }
 
 .progress {
@@ -254,84 +344,49 @@
   margin-top: var(--space-2);
 }
 
-/* The Taste grid: compact tiles, a small cover beside the title, the year and the genre, and the
-   three levels as icons below, so a phone shows eight films at once. Under 360 px one column. */
-.film-tiles {
+/* One film per row: the title, the year and genre, then the rating; side by side from a tablet. */
+.taste-row,
+.taste-row-skeleton {
+  border-top: 1px solid var(--rule);
+}
+
+.taste-row {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--space-4) var(--space-3);
-  margin-top: var(--space-3);
-}
-
-.film-tile {
-  display: grid;
-  gap: var(--space-2);
-  align-content: start;
-  min-width: 0;
-}
-
-.film-tile-skeleton {
-  height: 130px;
-  border-radius: var(--radius-m);
-}
-
-.film-tile-head {
-  display: flex;
-  align-items: center;
   gap: var(--space-3);
-  min-width: 0;
+  padding: var(--space-4) 0;
 }
 
-.film-tile[data-level] .cover-thumb {
-  outline: 2px solid var(--mark-ring, var(--ink-muted));
-  outline-offset: 2px;
+.taste-row-skeleton {
+  height: 128px;
+  margin-bottom: var(--space-2);
 }
 
-.film-tile[data-level='loved'] {
-  --mark-ring: var(--accent);
-}
-
-.film-tile-text {
-  display: grid;
-  gap: 2px;
-  min-width: 0;
-}
-
-.film-tile-title {
+.taste-row-title {
   font-family: var(--font-sans);
-  font-size: var(--text-s);
+  font-size: var(--text-m);
   font-weight: var(--weight-semibold);
-  line-height: 1.25;
+  line-height: var(--leading-m);
   overflow-wrap: break-word;
 }
 
-.film-tile-meta {
-  color: var(--ink-muted);
-  font-size: var(--text-xs);
-}
-
-/* A pack on its way: the grid it replaces dims. */
-.film-tiles.is-loading {
+/* A pack on its way: the rows it replaces dim. */
+.taste-rows.is-loading {
   opacity: 0.55;
   transition: opacity var(--dur-fast) var(--ease);
 }
 
-@media (max-width: 359px) {
-  .film-tiles {
-    grid-template-columns: minmax(0, 1fr);
-  }
-}
-
 @media (min-width: 640px) {
-  .film-tiles {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: var(--space-5);
+  .taste-row {
+    grid-template-columns: minmax(0, 1fr) 340px;
+    align-items: center;
   }
-}
 
-@media (min-width: 1000px) {
-  .film-tiles {
-    grid-template-columns: repeat(5, minmax(0, 1fr));
+  .taste-row-message {
+    grid-column: 1 / -1;
+  }
+
+  .taste-row-skeleton {
+    height: 80px;
   }
 }
 
@@ -371,58 +426,22 @@ html:has(.about-bar) {
   }
 }
 
-/* The Taste bar: the progress beside "Show my picks". The status line rises above the bar. */
-.taste-bar {
-  flex-wrap: nowrap;
-  justify-content: space-between;
-}
-
-.taste-bar .progress {
-  flex: 1;
-  max-width: 320px;
-}
-
+/* The Taste bar holds "Show my picks" alone. */
 .taste-bar .button {
-  flex: none;
+  flex: 1;
 }
 
-@media (min-width: 1000px) {
-  .onboarding .toast-region {
-    bottom: 96px;
+@media (min-width: 640px) {
+  .taste-bar .button {
+    flex: none;
   }
 }
 
-/* Theme packs: chips that wrap. A phone keeps them in one row that scrolls sideways, edge to edge,
-   so the first films show without scrolling; the padding keeps the focus ring inside the row. */
-.theme-packs {
-  display: grid;
-  gap: var(--space-2);
-}
-
+/* The packs: chips that wrap, on every width below the laptop; there a ruled list with counts. */
 .theme-chips {
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-2);
-}
-
-@media (max-width: 639px) {
-  .theme-chips {
-    flex-wrap: nowrap;
-    margin: calc(-1 * var(--space-2)) calc(-1 * var(--gutter));
-    padding: var(--space-2) var(--gutter);
-    overflow-x: auto;
-    overscroll-behavior-x: contain;
-    scroll-padding-inline: var(--gutter);
-    scrollbar-width: none;
-  }
-
-  .theme-chips::-webkit-scrollbar {
-    display: none;
-  }
-
-  .theme-chips > li {
-    flex: none;
-  }
 }
 
 .theme-chip {
@@ -454,25 +473,38 @@ html:has(.about-bar) {
   font-weight: var(--weight-semibold);
 }
 
-.theme-chip .icon {
-  width: 16px;
-  height: 16px;
-  color: var(--ink-muted);
-}
-
-.theme-chip[aria-pressed='true'] .icon {
-  color: inherit;
-}
-
 .theme-chip-count {
-  color: var(--ink-muted);
+  display: none;
   font-size: var(--text-xs);
-  font-weight: var(--weight-medium);
+  font-weight: var(--weight-regular);
   font-variant-numeric: tabular-nums;
 }
 
-.theme-chip[aria-pressed='true'] .theme-chip-count {
-  color: inherit;
+@media (min-width: 1180px) {
+  .theme-chips {
+    display: grid;
+    gap: 0;
+  }
+
+  .theme-chips > li {
+    border-top: 1px solid var(--rule);
+  }
+
+  .theme-chip {
+    display: grid;
+    gap: 0;
+    align-content: center;
+    width: 100%;
+    min-height: 56px;
+    padding: var(--space-1) var(--space-3);
+    border-color: transparent;
+    background: transparent;
+    text-align: left;
+  }
+
+  .theme-chip-count {
+    display: block;
+  }
 }
 
 /* About you: its own page head, seven short questions, chips that wrap, and a sticky bar. A wide
@@ -611,8 +643,7 @@ html:has(.about-bar) {
   min-width: var(--tap);
 }
 
-/* Badges: an icon, the name, what it asks and a meter. An earned badge turns to ink; a badge
-   earned just now stands on the soft accent. */
+/* Badges: an icon, the name, what it asks and a meter. An earned badge turns to ink. */
 .badges {
   display: grid;
   gap: var(--space-3);
@@ -722,11 +753,6 @@ html:has(.about-bar) {
 
 .badges-item[data-earned='true'] .badges-meter span {
   background: var(--ink);
-}
-
-.badges-item[data-celebrate] {
-  border-color: var(--accent);
-  background: var(--accent-soft);
 }
 
 @media (min-width: 640px) {

@@ -211,7 +211,7 @@ test('About you and Taste label close film search results', async ({ page }) => 
   await expect(page.getByRole('button', { name: 'Add Arrival as loved', exact: true })).toBeVisible();
   await phone(page);
   await page.getByTestId('about-skip').click();
-  await expect(page.getByTestId('onboarding-film')).toHaveCount(30);
+  await expect(page.getByTestId('onboarding-film')).toHaveCount(6);
   await page.getByRole('searchbox', { name: 'Add a film you know', exact: true }).fill('Arival');
   await expect(page.getByTestId('film-search-closest')).toHaveText('No film called “Arival”. Closest titles:');
   await phone(page);

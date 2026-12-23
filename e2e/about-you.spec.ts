@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { showAllFilms } from './taste.ts';
 import { t } from '../src/i18n/index.ts';
 import { aboutShort } from '../src/components/about-sentence.ts';
 import { EMPTY_ABOUT, type AboutYou } from '../src/server/about-answers.ts';
@@ -58,9 +59,9 @@ test('Skip discards all entered answers and films and never asks again', async (
   const writes: string[] = [];
   page.on('request', (r) => { if (['PATCH', 'POST'].includes(r.method())) writes.push(r.url()); });
   await page.getByTestId('about-skip').click();
-  await expect(page.getByTestId('onboarding-film')).toHaveCount(30);
+  await expect(page.getByTestId('onboarding-film')).toHaveCount(6);
   await page.reload();
-  await expect(page.getByTestId('onboarding-film')).toHaveCount(30);
+  await expect(page.getByTestId('onboarding-film')).toHaveCount(6);
   await expect(page.getByTestId('about-step')).toHaveCount(0);
   expect(await profile(page)).toMatchObject({ about: null, birthYear: null, marked: 0 });
   expect(writes).toEqual([]);
@@ -84,7 +85,7 @@ test('all seven answers save, You shows them and no answers enter localStorage',
     .getByRole('radio', { name: t.rating.loved, exact: true })).toHaveAttribute('aria-checked', 'true');
 });
 
-test('the form has its own page head; the Taste head comes back with the grid and takes the focus, and Cancel in an edit goes back to You', async ({ page }) => {
+test('the form has its own page head; the Taste head comes back with the films and takes the focus, and Cancel in an edit goes back to You', async ({ page }) => {
   await page.goto('/onboarding');
   const step = page.getByTestId('about-step');
   const h1 = page.locator('h1');
@@ -99,7 +100,7 @@ test('the form has its own page head; the Taste head comes back with the grid an
   // One line: the box is one line height tall, give or take sub-pixel rounding.
   expect(Math.round(await lead.evaluate((el) => el.getBoundingClientRect().height / parseFloat(getComputedStyle(el).lineHeight)))).toBe(1);
   await expect(step.getByText(t.aboutYou.lead, { exact: true })).toBeVisible();
-  await expect(page.getByText(t.onboarding.title, { exact: true })).toHaveCount(0);
+  await expect(page.getByRole('heading', { name: t.onboarding.title, exact: true })).toHaveCount(0);
   await expect(page.getByText(t.onboarding.lead, { exact: true })).toHaveCount(0);
   await page.getByTestId('about-skip').click();
   await expect(page.getByTestId('onboarding-film').first()).toBeVisible();
@@ -110,7 +111,7 @@ test('the form has its own page head; the Taste head comes back with the grid an
   await expect(h1).toHaveCount(1);
   await expect(h1).toHaveText(t.aboutYou.editTitle);
   await expect(h1).toBeFocused();
-  await expect(page.getByText(t.onboarding.title, { exact: true })).toHaveCount(0);
+  await expect(page.getByRole('heading', { name: t.onboarding.title, exact: true })).toHaveCount(0);
   await expect(page.getByTestId('back-link')).toHaveText(t.nav.you);
   await page.getByTestId('about-skip').click();
   await expect(page).toHaveURL(/\/you$/);
@@ -229,6 +230,7 @@ test('edit pre-fills all answers, saves changes and orders the Taste themes', as
   await expect(themes.nth(0)).toHaveAttribute('data-testid', 'pack-default');
   await expect(themes.nth(1)).toHaveAttribute('data-theme', 'comedy');
   await expect(themes.nth(2)).toHaveAttribute('data-theme', 'drama');
+  await page.getByTestId('all-packs').click();
   await expect(page.getByTestId('theme-chip').and(page.locator('[data-theme="crime"]'))).toHaveCount(0);
 });
 
@@ -248,7 +250,7 @@ test('URL edit can cancel without saving or clear the year on Save', async ({ pa
   expect(await profile(page)).toMatchObject({ birthYear: null, about: answers });
 });
 
-test('never genres leave the Taste grid and packs and explicit naming lifts the pick filter', async ({ page }) => {
+test('never genres leave the Taste films and packs and explicit naming lifts the pick filter', async ({ page }) => {
   await seed(page, { ...EMPTY_ABOUT, neverGenres: ['thriller'] });
   await page.reload();
   const response = await page.request.get('/api/v1/onboarding');
@@ -256,7 +258,7 @@ test('never genres leave the Taste grid and packs and explicit naming lifts the 
   const data = await response.json() as { films: { id: string; genres: string[] }[] };
   expect(data.films.length).toBeGreaterThan(0);
   for (const film of data.films) expect(film.genres).not.toContain('thriller');
-  await expect(page.getByTestId('onboarding-film')).toHaveCount(data.films.length);
+  await showAllFilms(page, data.films.length);
   expect(await page.getByTestId('onboarding-film').evaluateAll((els) => els.map((el) => el.getAttribute('data-film-id')))).toEqual(data.films.map((f) => f.id));
   const pack = await page.request.get('/api/v1/onboarding?pack=drama');
   expect(pack.ok()).toBe(true);

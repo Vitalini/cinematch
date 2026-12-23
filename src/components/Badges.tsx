@@ -30,10 +30,9 @@ export function newlyEarned(before: readonly Badge[], after: readonly Badge[]): 
 }
 
 /**
- * The theme badges with their progress ("7/10"): six, then "Show all". The keys in `celebrate`
- * were just earned and play a short celebration, which reduced motion turns into a still highlight.
+ * The theme badges with their progress ("7/10"): six, then "Show all".
  */
-export function Badges({ badges, celebrate }: { badges: readonly Badge[]; celebrate?: ReadonlySet<string> }) {
+export function Badges({ badges }: { badges: readonly Badge[] }) {
   const id = useId();
   const [all, setAll] = useState(false);
   if (badges.length === 0) return null;
@@ -54,7 +53,7 @@ export function Badges({ badges, celebrate }: { badges: readonly Badge[]; celebr
           const key = badgeKey(b);
           const Icon = b.kind === 'loved' ? Heart : Award;
           return (
-            <li key={key} className="badges-item" data-testid="badge" data-badge={key} data-earned={b.earned} data-celebrate={celebrate?.has(key) || undefined}>
+            <li key={key} className="badges-item" data-testid="badge" data-badge={key} data-earned={b.earned}>
               <span className="badges-icon" aria-hidden="true">
                 <Icon className="icon" />
               </span>

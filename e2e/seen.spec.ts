@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { t } from '../src/i18n/index.ts';
+import { openTaste } from './taste.ts';
 
 const cards = (page: Page) => page.getByTestId('film-card');
 const toast = (page: Page) => page.getByTestId('toast');
@@ -79,15 +80,12 @@ test('rating a watchlisted film moves it to History; clearing restores My list',
 });
 
 test('an OK rating on Taste counts in the saved profile summary', async ({ page }) => {
-  await page.goto('/onboarding');
-  await page.getByTestId('about-step').getByTestId('about-skip').click();
-  const rows = page.getByTestId('onboarding-film');
-  await expect(rows).toHaveCount(30);
+  const rows = await openTaste(page);
   const saved = page.waitForResponse((r) => r.url().endsWith('/api/v1/reactions') && r.request().method() === 'POST');
   await rows.first().getByRole('radio', { name: t.rating.ok, exact: true }).click();
   expect(await (await saved).json()).toMatchObject({ marked: 1 });
   await expect(rows.first().getByRole('radio', { name: t.rating.ok, exact: true })).toHaveAttribute('aria-checked', 'true');
-  await expect(page.getByTestId('progress')).toHaveText(t.onboarding.progress(1, 10));
+  await expect(page.getByTestId('progress')).toHaveText(`1 ${t.onboarding.total(1)}`);
 });
 
 test('undo of the first rating leaves all three levels unchecked', async ({ page }) => {

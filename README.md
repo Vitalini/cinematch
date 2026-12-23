@@ -41,7 +41,7 @@ baselines, and every step runs on your laptop from open data. No account, no API
   shorter or newer.
 - **Search** every title by name, or a director or an actor. It ignores case and accents and
   tolerates a typo or two.
-- **Three one-tap ratings** on cards, list rows and Taste tiles: Loved it, It was OK, Not for me.
+- **Three one-tap ratings** on cards, list rows and Taste rows: Loved it, It was OK, Not for me.
   Tap the checked level to clear it. Rated films count as seen and leave the next picks.
 - **Taste**: about 30 well-known films, title search and theme packs of up to 24 films. Every tap
   saves at once; Show my picks works at any count. Each theme has badges for 10 rated and 10 loved.

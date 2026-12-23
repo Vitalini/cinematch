@@ -21,9 +21,9 @@ describe('theme badges', () => {
 
   it('shows the name, the progress capped at the goal and the earned state, six at first', () => {
     const many = [...badges, badge('crime', 'rated', 1), badge('crime', 'loved', 0)];
-    const html = renderToStaticMarkup(createElement(Badges, { badges: many, celebrate: new Set(['drama:rated']) }));
+    const html = renderToStaticMarkup(createElement(Badges, { badges: many }));
     expect(html.match(/data-testid="badge"/g)).toHaveLength(6);
-    expect(html).toContain('data-badge="drama:rated" data-earned="true" data-celebrate="true"');
+    expect(html).toContain('data-badge="drama:rated" data-earned="true"');
     expect(html).toContain('data-badge="drama:loved" data-earned="false"');
     expect(html).toContain('>Drama Explorer<');
     expect(html).toContain('>Rate 10 dramas<');
