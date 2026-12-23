@@ -21,5 +21,12 @@ tags: [ranking, snapshots, regression]
 - Compare picks, scores, components and reasons. Both tests exclude the engine version and weights from the comparison; those may change.
 - Cover moods, profiles with and without taste, company, seeds, genres, query vectors, axis targets and constraints. The About test includes birth years 1990 and 2016.
 
+## When the baseline was rebuilt
+The strict guard for arm D failed despite identical picks. The checksum includes row timestamps and appears in the top-20 file. A rebuild can change both without moving a score. The original folder was gone, so row equality was unknown.
+
+Before measuring the admission floor or seeing any new pick, the plan recorded what D had to prove: the ranking must reproduce. Strict comparison stays the default in `src/eval/arms.ts`.
+
+Run `npm run eval:arms -- --guard D --checksum-apart --dir data/fresh/cat-d`. Require identical picks and top 20 with scores. Only the checksum is reported separately. Never use this result as proof of identical data.
+
 ## Detect it again
 Run both identity tests without regenerating their fixtures. The merged changes also left the empty-answer golden scores unchanged: main 0.642, relevance 0.560 and mood 0.433.

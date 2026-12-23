@@ -22,6 +22,14 @@ tags: [evaluation, validation, hashes]
 - Complete outputs were hashed before one merged scoring run. Every validation line bound the verdict, not just the previously failing intensity line.
 - Counts accompany percentages. The retry passed exactly at the limit: 5.0%, or 15 of 300. A second failure would prevent shipping, not trigger another remedy.
 
+## When the remedy fails too
+Before seeing picks, the fresh-film plan fixed the mood P@5 limit, a paired 95% bootstrap interval (10,000 resamples, seed 46) and one remedy.
+- Reserving a top-two place for a fresh film gave F minus D of -0.025. The lower bound was -0.058, below the blocking limit of -0.050. The mean was not the test.
+- Catalogue-only arm E matched D on mood precision. Raising the minimum fit to the median excluded good matches. The lower bound fell to -0.083 and matching replacements fell from 17/21 to 11/17.
+- Remove the rule, not just its default. Keep the frozen results, not a switch. Do not re-judge one arm, change the seed or narrow the interval.
+
+Check both G4 results in `.docs/plans/2026-12-22-fresh-films-plan.md`. Guard E with and without `--day 2026-12-23`: none of the 92 queries changed with the date.
+
 ## Detect it again
 Require the scope, input comparison and output hashes before the verdict. Keep the unchanged-input sensitivity result report-only.
 
