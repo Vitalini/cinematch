@@ -45,3 +45,33 @@
 {"text":"something newer","expect":{"era":null,"release":null,"dropped":[{"reason":"needs_film"}]}}
 {"text":"from 2010 to 2015","expect":{"era":null,"release":null,"dropped":[{"phrase":"from 2010 to 2015","reason":"not_supported"}]}}
 {"text":"new 1980s comedy","expect":{"era":{"from":1980,"to":1989},"release":null,"dropped":[{"phrase":"new","reason":"conflict","with":"1980s"}]}}
+{"text":"new French comedy","expect":{"release":{"from":"2024-12-23","to":"2026-12-23"},"era":null,"genres":["comedy"],"dropped":[]}}
+{"text":"a new, funny film","expect":{"release":{"from":"2024-12-23","to":"2026-12-23"},"era":null,"genres":["comedy"],"dropped":[]}}
+{"text":"recent Korean thriller","expect":{"release":{"from":"2024-12-23","to":"2026-12-23"},"era":null,"genres":["thriller"],"dropped":[]}}
+{"text":"a new and scary film","expect":{"release":{"from":"2024-12-23","to":"2026-12-23"},"era":null,"dropped":[]}}
+{"text":"a new psychological thriller","expect":{"release":{"from":"2024-12-23","to":"2026-12-23"},"era":null,"genres":["thriller"],"dropped":[]}}
+{"text":"a new vampire movie","expect":{"release":{"from":"2024-12-23","to":"2026-12-23"},"era":null,"dropped":[]}}
+{"text":"the latest Nolan film","expect":{"release":{"from":"2024-12-23","to":"2026-12-23"},"era":null,"dropped":[]}}
+{"text":"a recent critically acclaimed drama","expect":{"release":{"from":"2024-12-23","to":"2026-12-23"},"era":null,"genres":["drama"],"dropped":[]}}
+{"text":"how about a new comedy","expect":{"release":{"from":"2024-12-23","to":"2026-12-23"},"era":null,"genres":["comedy"],"dropped":[]}}
+{"text":"a drama about a new French teacher","expect":{"era":null,"release":null}}
+{"text":"a film about a new romance","expect":{"era":null,"release":null}}
+{"text":"the new girl comedy","expect":{"era":null,"release":null}}
+{"text":"a New York comedy","expect":{"era":null,"release":null}}
+{"text":"a New Zealand film","expect":{"era":null,"release":null}}
+{"text":"a New Year's Eve comedy","expect":{"era":null,"release":null}}
+{"text":"French New Wave films","expect":{"era":null,"release":null}}
+{"text":"a new kind of western","expect":{"era":null,"release":null}}
+{"text":"The New World","expect":{"era":null,"release":null}}
+{"text":"a documentary on recent history","expect":{"era":null,"release":null}}
+{"text":"a war film set in 1944","expect":{"era":null,"release":null}}
+{"text":"a thriller about the 2008 crisis","expect":{"era":null,"release":null}}
+{"text":"no films from 2025","expect":{"era":null,"release":null,"dropped":[{"phrase":"no films from 2025","reason":"not_supported"}]}}
+{"text":"nothing from this year","expect":{"era":null,"release":null,"dropped":[{"phrase":"nothing from this year","reason":"not_supported"}]}}
+{"text":"anything except 2025","expect":{"era":null,"release":null,"dropped":[{"phrase":"except 2025","reason":"not_supported"}]}}
+{"text":"films up to 2000","expect":{"era":null,"release":null,"dropped":[{"phrase":"up to 2000","reason":"not_supported"}]}}
+{"text":"I don't want new movies","expect":{"era":null,"release":null}}
+{"text":"anything but new films","expect":{"era":null,"release":null}}
+{"text":"something new to me","expect":{"era":null,"release":null}}
+{"text":"a film set during 1944","expect":{"era":null,"release":null}}
+{"text":"a film for my son born in 2015","expect":{"era":null,"release":null}}
