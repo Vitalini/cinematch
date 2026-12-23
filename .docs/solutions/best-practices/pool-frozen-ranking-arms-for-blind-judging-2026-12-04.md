@@ -22,6 +22,13 @@ tags: [evaluation, ranking, coverage]
 - An unlabelled pick counts as a miss. Old mood labels gave arm D both precision and coverage of 0.475; that is not a quality measurement of all picks.
 - Pooled coverage was 1.000 in every arm and set. The pooled labels remain provisional, from one blind judging pass per pair.
 
+## When the judge changes
+In the fresh-film comparison, D already had labels. Only the F side needed new mood labels. A stricter new judge could look like a worse ranking even with complete coverage.
+
+Hidden controls check agreement with old labels. Round 3 passed at 52/60 against a minimum of 48. Round 4 scored 50/60 on the same controls. Neither result compares the two judges on the new pairs.
+
+For the next comparison, pool **all** top-five pairs from both arms, including previously labelled pairs. Remove duplicates and hide the arm. Have one judge label every pair. Check that both scores use that same label set, not just that each pair has some label.
+
 ## Detect it again
 Check frozen files, hidden control agreement and coverage before reading score changes as quality changes.
 
