@@ -11,7 +11,8 @@ no releases yet.
 
 - Fresh films: the Admin job and `npm run fresh:refresh` add recent releases based on English
   Wikipedia article views. The first refresh added 56 films. Cards mark recent releases as Fresh.
-- Typed requests read "new", "recent", "latest" and a year as release limits.
+- Typed requests read "new", "recent", "latest" and a year as release limits, and leave a refused year
+  or refused new films out of the limits.
 - Animated and anime catalogue additions: 528 new films.
 - Committed mood axes, mood fits, family flags and estimated ages for all 12,584 films.
 - Alternate titles in search and typed requests; title choices show years.
@@ -65,7 +66,7 @@ no releases yet.
 ### Changed
 
 - Films with equal titles are ordered by popularity, then acclaim within 10% of the top sitelink count.
-- Fresh films without tags are excluded from With kids picks and picks for viewers under 18.
+- Films that the refresh added are excluded, until they have tags, from With kids picks and picks for viewers under 18.
 - Updated dependencies within their ranges: Next.js 16.5, ESLint 10.17 and Playwright 1.66.
   TypeScript stays at 6.
 

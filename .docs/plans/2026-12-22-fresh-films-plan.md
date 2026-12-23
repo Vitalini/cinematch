@@ -648,6 +648,7 @@ G4 is strict: with 24 mood queries it passes when about 3 or fewer of the brough
 - **The success line is not met in this pull request.** G10 asks for a fresh film in the first two cards on at least 10 of 12 bare moods. The ranking that ships shows one on 0 of 12. On a mood tap a fresh film appears only when its score alone brings it in; typed recency words and search reach the fresh films directly.
 - G7, G8, G9 and G11 are OK for the ranking that ships; G7 now covers every golden query, and G8 covers the picks of E and F. G6 tested the removed rule and is no longer printed. `--score` still ends with `gate: FAIL`, because it reads G4 from the frozen arm F.
 - The files of F, F-taste0 and F-taste2 and the labels of rounds 3 and 4 stay as the record. The tool refuses to freeze or guard these arms, because the engine no longer holds their rule. Commit `8c91ed3` holds the first freeze and `1577a47` the second.
+- After the review of this pull request the parser also reads adjectives between "new" and the genre, and sets no bound for a refused year or refused new films. `eval:text` on `cat-e`: X4 77/77 phrases, X5 181/181 picks of 38 bound cases, X7 35/35 with no new allowed difference.
 - Future work: another rule for fresh films on mood requests, with its thresholds fixed in its own plan before any pick is seen.
 
 The rest of this section is the record of the experiment.

@@ -240,8 +240,9 @@ See [Evaluation as built](.docs/plans/2026-12-03-catalogue-axes-plan.md#evaluati
 ### Fresh films
 
 Arm E adds 56 films to D, bringing the catalogue to 12,584. Precision@5 was unchanged
-on every set. Mood buttons returned the same picks. None of the 12 moods showed a fresh
-film in the first two cards. The target was at least 10 of 12.
+on every set. Of 92 golden queries, 86 kept the same five picks. Four got one different film,
+among them the Adrenaline and Scary buttons, and two changed only the order. None of the 12 moods
+showed a fresh film in the first two cards. The target was at least 10 of 12.
 
 Arm F tested putting a matching fresh film on the first or second card. The minimum
 allowed lower bound for the mood Precision@5 difference from D was -0.05.
@@ -466,8 +467,9 @@ running database; stop the server before using a terminal command that opens the
 | Backups | Create, download, delete and restore database copies; manage the folders kept before a restore |
 
 Use **Jobs → Add fresh films** or run `npm run fresh:refresh`. With the server running,
-the command submits the job to it. Each job automatically backs up about 420 MB.
-CineMatch keeps the last five backups.
+the command submits the job to it. The job first makes a backup of about 420 MB, and CineMatch
+keeps the last five. Without a running server, the command makes no backup.
+`npm run setup` alone adds no fresh films: run the refresh after it.
 
 The refresh admits films with at least 54,000 English Wikipedia article views over 30 days.
 The floor is the rounded median for fresh films already in the catalogue. On 2026-12-23,
@@ -647,7 +649,7 @@ fixture catalog unchanged. Rebuild them offline with
 - **Catalogue coverage is limited.** The main catalogue requires at least 16 Wikidata sitelinks
   for films and 20 for animated films. The fresh film refresh uses article views instead.
   Films without a runtime on Wikidata are not admitted. A festival date can count as the release.
-- **Fresh films without tags** never appear in With kids picks or picks for viewers under 18.
+- **Films that the refresh added** and that have no tags yet never appear in With kids picks or picks for viewers under 18.
 - **Age is not a parental control.** The year is self-reported and editable, with no lock or PIN.
   Search, title pages and History are not age-filtered. Series do not enter the picks.
 - **Suitability data are incomplete.** Ratings do not cover every film. Estimated ages can differ
