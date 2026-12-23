@@ -1,4 +1,4 @@
-import { count, notInArray, sql } from 'drizzle-orm';
+import { and, count, isNull, notInArray, sql } from 'drizzle-orm';
 import type { Db } from '../../db/client.ts';
 import { film, genre, person } from '../../db/schema.ts';
 import { excludedSet } from '../../db/upsert.ts';
@@ -117,13 +117,14 @@ export async function ingest(db: Db, client: WikidataClient, opts: IngestOptions
   await writePeople(db, client, kept);
   await writeGenres(db, client, kept, closure);
 
-  // 5. Films outside this selection: dropped only on request.
+  // 5. Films outside this selection: dropped only on request. The fresh films came from another
+  // selection (`fresh:refresh`), so this one says nothing about them.
   const keptIds = kept.map((r) => r.id);
+  const outsideSelection = and(isNull(film.lane), keptIds.length > 0 ? notInArray(film.id, keptIds) : undefined);
   if (opts.prune) {
-    if (keptIds.length > 0) await db.delete(film).where(notInArray(film.id, keptIds));
-    else await db.delete(film);
+    await db.delete(film).where(outsideSelection);
   } else {
-    const [outside] = await db.select({ n: count() }).from(film).where(keptIds.length > 0 ? notInArray(film.id, keptIds) : undefined);
+    const [outside] = await db.select({ n: count() }).from(film).where(outsideSelection);
     if (outside!.n > 0) log(`ingest: kept ${outside!.n} stored films outside this selection (prune removes them)`);
   }
 

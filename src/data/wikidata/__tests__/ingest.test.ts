@@ -130,8 +130,10 @@ describe('ingest', () => {
     await ingest(h.db, fakeClient(), { target: 2, now });
     expect(await ids()).toEqual(five);
 
+    // A film that `fresh:refresh` added belongs to no selection of the ingest.
+    await h.db.update(film).set({ lane: 'fresh' }).where(eq(film.id, 'Q27590871'));
     await ingest(h.db, fakeClient(), { target: 2, now, prune: true });
-    expect(await ids()).toEqual(['Q127367', 'Q17738']);
+    expect(await ids()).toEqual(['Q127367', 'Q17738', 'Q27590871']);
   });
 
   it('keeps a stored precise date when the new one names only its year', async () => {
