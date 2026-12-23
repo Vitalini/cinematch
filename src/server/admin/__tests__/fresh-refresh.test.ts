@@ -24,10 +24,15 @@ const DAY = '2024-06-01';
 const SECRET = 'test-secret-test-secret-test-secret';
 const TOKEN = 'a-test-token-of-24-characters-or-more';
 
+/** Runs inside the job right after it logs a line, so a test can act at an exact point of the run. */
+let onJobLog: (line: string) => void = () => {};
+
 /** The server takes the measured floor and whole chunks; the test needs films to enter, one per chunk. */
 vi.mock('../../../data/wikidata/fresh.ts', async (load) => {
   const real = await load<typeof import('../../../data/wikidata/fresh.ts')>();
-  return { ...real, refreshFresh: (db: Parameters<typeof real.refreshFresh>[0], opts: RefreshOptions) => real.refreshFresh(db, { ...opts, floor: 1000, chunk: 1 }) };
+  const refreshFresh = (db: Parameters<typeof real.refreshFresh>[0], opts: RefreshOptions) =>
+    real.refreshFresh(db, { ...opts, floor: 1000, chunk: 1, log: (line) => (opts.log?.(line), onJobLog(line)) });
+  return { ...real, refreshFresh };
 });
 vi.mock('../../../data/embed/model.ts', async (load) => {
   const real = await load<typeof import('../../../data/embed/model.ts')>();
@@ -115,6 +120,7 @@ beforeEach(() => {
   films = [];
   refused = false;
   genres = 200;
+  onJobLog = () => {};
   setAccessConfig({ token: null, local: true, secret: SECRET });
 });
 
@@ -144,12 +150,11 @@ describe('the refresh on a running server', () => {
 
   it('a cancel stops between two films, keeps the first whole, and the next run adds the second', async () => {
     films = ['Q8000003', 'Q8000004'];
-    const added = () => currentJob()!.log.some((l) => l.startsWith('fresh: 1/2'));
-    // The poll of the command cancels as soon as the first film is in.
-    const { error } = await command(async () => {
-      await new Promise((done) => setImmediate(done));
-      if (added()) cancelJob(currentJob()!.id);
-    });
+    // The job itself cancels when the first film is in: a cancel from the poll can come while the second is written, and that film is then kept.
+    onJobLog = (line) => {
+      if (line.startsWith('fresh: 1/2')) cancelJob(currentJob()!.id);
+    };
+    const { error } = await command();
     await settled();
     expect(error?.message).toContain('The job on the server was cancelled.');
     expect(error?.message).toContain('To resume: npm run fresh:refresh --');
