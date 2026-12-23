@@ -27,11 +27,15 @@ const TOKEN = 'a-test-token-of-24-characters-or-more';
 /** Runs inside the job right after it logs a line, so a test can act at an exact point of the run. */
 let onJobLog: (line: string) => void = () => {};
 
+let jobChunk: number | undefined;
+
 /** The server takes the measured floor and whole chunks; the test needs films to enter, one per chunk. */
 vi.mock('../../../data/wikidata/fresh.ts', async (load) => {
   const real = await load<typeof import('../../../data/wikidata/fresh.ts')>();
-  const refreshFresh = (db: Parameters<typeof real.refreshFresh>[0], opts: RefreshOptions) =>
-    real.refreshFresh(db, { ...opts, floor: 1000, chunk: 1, log: (line) => (opts.log?.(line), onJobLog(line)) });
+  const refreshFresh = (db: Parameters<typeof real.refreshFresh>[0], opts: RefreshOptions) => {
+    jobChunk = opts.chunk;
+    return real.refreshFresh(db, { ...opts, floor: 1000, chunk: 1, log: (line) => (opts.log?.(line), onJobLog(line)) });
+  };
   return { ...real, refreshFresh };
 });
 vi.mock('../../../data/embed/model.ts', async (load) => {
@@ -146,6 +150,8 @@ describe('the refresh on a running server', () => {
     expect(job.log[0]).toMatch(/^backup: cinematch-.*-auto$/);
     expect(lines.at(-1)).toBe(`fresh:refresh ${DAY}: 2 added, 0 added earlier that day, derive done`);
     expect(await lanes(films)).toEqual(['fresh', 'fresh']);
+    // A chunk is one transaction, and every request of the server waits for it.
+    expect(jobChunk).toBeLessThanOrEqual(10);
   });
 
   it('a cancel stops between two films, keeps the first whole, and the next run adds the second', async () => {
