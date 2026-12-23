@@ -2,7 +2,7 @@ import { sql, type SQL } from 'drizzle-orm';
 import type { Db } from '../db/client.ts';
 import type { CriticScore, MoodFit } from '../db/schema.ts';
 import { INTENSE_GENRES, INTENSITY_MAX } from '../engine/about.ts';
-import { FAMILY_GENRES, type Suitability } from '../engine/age.ts';
+import { anyRule, FAMILY_GENRES, type Suitability } from '../engine/age.ts';
 import {
   ANIMATION_FORMAT,
   CHILD_INTENSITY_BELOW,
@@ -19,7 +19,7 @@ import { createMemorySource } from '../engine/memory-source.ts';
 import { AXES, normalisePoint, targetAxes } from '../engine/moods.ts';
 import { SCALE_QUANTILES, scaleFrom, SELF_COS, type SimilarityScale } from '../engine/scale.ts';
 import { MOOD_AXIS_SHARE } from '../engine/score.ts';
-import type { Axes, Candidate, CandidateQuery, CandidateSource, Ceiling, Filters, MoodId } from '../engine/types.ts';
+import type { Axes, Candidate, CandidateQuery, CandidateSource, Ceiling, FilmLane, Filters, MoodId, ReleaseWindow } from '../engine/types.ts';
 import { filmEffective, moodEffective } from './overrides.ts';
 import type { ScaleCache, ScaleRef } from './scale-cache.ts';
 
@@ -30,6 +30,8 @@ type FilmRow = {
   v: string;
   runtime_min: number | null;
   year: number | null;
+  release_date: string | null;
+  lane: FilmLane | null;
   min_age: number | null;
   series_qid: string | null;
   franchise_qid: string | null;
@@ -55,7 +57,7 @@ type FilmRow = {
 };
 
 /** Columns of one candidate. Reads only `film`, `film_embedding`, `film_mood` and the overrides, never the TMDB display table. */
-const COLUMNS = sql.raw(`f.id, e.embedding::text as v, f.runtime_min, f.year, f.min_age, f.series_qid, f.franchise_qid, f.primary_genre, f.genre_buckets,
+const COLUMNS = sql.raw(`f.id, e.embedding::text as v, f.runtime_min, f.year, f.release_date::text as release_date, f.lane, f.min_age, f.series_qid, f.franchise_qid, f.primary_genre, f.genre_buckets,
   'documentary' = any(f.genre_buckets) as documentary, f.quality_pct, f.pop_pct, f.award_wins, f.critic_scores, m.film_id is not null as has_mood,
   m.tone, m.pace, m.intensity, m.complexity, m.moods, m.mood_fits, m.family_ok, m.family, m.tag_min_age, m.known`);
 const RAW_FROM = sql.raw('film f join film_embedding e on e.film_id = f.id left join film_mood m on m.film_id = f.id');
@@ -77,6 +79,9 @@ export function toCandidate(r: FilmRow): Candidate {
     embedding: parseVector(r.v),
     runtimeMin: r.runtime_min,
     year: r.year,
+    releaseDate: r.release_date,
+    lane: r.lane,
+    tagged: r.family != null && r.tag_min_age != null,
     minAge: r.min_age,
     seriesQid: r.series_qid,
     franchiseQid: r.franchise_qid,
@@ -117,9 +122,12 @@ const FAMILY_FILM_SQL = sql`(case when ${TAGGED} then m.family and m.tag_min_age
   and (f.min_age is null or f.min_age <= ${KIDS_MAX_AGE}) and ${CHILD_SAFE_GENRES} and ${MILD_FOR_CHILDREN}
   else ${UNTAGGED_FAMILY_SQL} end)`;
 
-/** The child rule at age floor `age` as SQL over `f` and `m` (it mirrors `childOk`). */
+/** No estimated minimum age above `age` in the mood row (it mirrors `tagAgeFits`). */
+const tagAgeSql = (age: number): SQL => sql`coalesce(m.tag_min_age, 0) <= ${age}`;
+
+/** The child rule at age floor `age` as SQL over `f` and `m`; with `tagAgeSql` it mirrors `childOk`. */
 function childSql(age: number): SQL {
-  const taggedOk = sql`greatest(m.tag_min_age, coalesce(f.min_age, 0)) <= ${age} and ${CHILD_SAFE_GENRES} and ${MILD_FOR_CHILDREN}`;
+  const taggedOk = sql`coalesce(f.min_age, 0) <= ${age} and ${CHILD_SAFE_GENRES} and ${MILD_FOR_CHILDREN}`;
   if (age >= FAMILY_REQUIRED_BELOW) {
     return sql`(case when ${TAGGED} then ${taggedOk} else (${UNTAGGED_FAMILY_SQL}) or (f.min_age is not null and f.min_age <= ${age} and ${CHILD_SAFE_GENRES}) end)`;
   }
@@ -128,16 +136,18 @@ function childSql(age: number): SQL {
 
 /**
  * The With-kids, child and teen rules as SQL over `f` (the effective film) and `m` (its effective
- * mood row), as `familyFilm`, `childOk` and `teenOk` read them. The candidate query, the Taste grid
+ * mood row), as `familyFilm`, `childOk` and `teenOk` read them. Under any of them a fresh-lane film
+ * needs committed tags (it mirrors `awaitsTags`). The candidate query, the Taste grid
  * and the theme packs share it.
  */
 export function suitabilitySql(rule: Suitability): SQL {
   const parts: SQL[] = [sql`true`];
+  if (anyRule(rule)) parts.push(sql`(f.lane is distinct from 'fresh' or (${TAGGED}))`);
   if (rule.kids) parts.push(sql`(${FAMILY_FILM_SQL})`);
-  if (rule.childAge != null) parts.push(childSql(rule.childAge));
+  if (rule.childAge != null) parts.push(tagAgeSql(rule.childAge), childSql(rule.childAge));
   if (rule.teenAge != null) {
     const mild = sql`m.film_id is not null and (m.intensity - 1) / 4.0 <= ${TEEN_MAX_INTENSITY} and not ('horror' = any(f.genre_buckets))`;
-    parts.push(sql`(f.min_age <= ${rule.teenAge} or (f.min_age is null and ${mild}))`);
+    parts.push(tagAgeSql(rule.teenAge), sql`(f.min_age <= ${rule.teenAge} or (f.min_age is null and ${mild}))`);
   }
   return sql.join(parts, sql` and `);
 }
@@ -164,6 +174,7 @@ export function filterSql(f: Filters): SQL {
   if (f.maxRuntimeMin != null) parts.push(sql`f.runtime_min <= ${f.maxRuntimeMin}`);
   if (f.afterYear != null) parts.push(sql`f.year > ${f.afterYear}`);
   if (f.beforeYear != null) parts.push(sql`f.year < ${f.beforeYear}`);
+  if (f.released) parts.push(releasedSql(f.released));
   if (f.excludeIds.size > 0) parts.push(sql`f.id <> all(${textArray(f.excludeIds)})`);
   if (f.onlyIds) parts.push(sql`f.id = any(${textArray(f.onlyIds)})`);
   if (f.excludeDocumentaries) parts.push(sql`not ('documentary' = any(f.genre_buckets))`);
@@ -188,6 +199,11 @@ function targetMatchSql(target: Partial<Axes>, moodId: MoodId | null): SQL {
   if (!moodId) return match;
   const fit = sql`coalesce((m.mood_fits->>${moodId})::float8, (select (x->>'fit')::float8 from jsonb_array_elements(m.moods) x where x->>'id' = ${moodId}), 0)`;
   return sql`(${MOOD_AXIS_SHARE} * ${match} + ${1 - MOOD_AXIS_SHARE} * ${fit})`;
+}
+
+/** Released inside a window, as SQL over `f` (it mirrors `releasedIn`). */
+function releasedSql({ from, to }: ReleaseWindow): SQL {
+  return sql`f.release_date between ${from}::date and ${to}::date and to_char(f.release_date, 'MM-DD') <> '01-01'`;
 }
 
 async function selectRows(db: Db, where: SQL): Promise<Candidate[]> {

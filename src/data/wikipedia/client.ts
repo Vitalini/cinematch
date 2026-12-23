@@ -13,16 +13,26 @@ export interface Lead {
   revid: number | null;
 }
 
-export interface WikipediaClientOptions {
+/** How requests are sent, for every client of the English Wikipedia API. */
+export interface ApiOptions {
   endpoint?: string;
   userAgent?: string;
   fetch?: typeof fetch;
   sleep?: (ms: number) => Promise<void>;
+  maxRetries?: number;
+  timeoutMs?: number;
+}
+
+export interface WikipediaClientOptions extends ApiOptions {
   cacheDir?: string | null;
   /** Folder for plot sections; defaults to `<cacheDir>-plot`. */
   plotCacheDir?: string | null;
-  maxRetries?: number;
-  timeoutMs?: number;
+}
+
+export interface ClientStats {
+  requests: number;
+  cacheHits: number;
+  rateLimited: number;
 }
 
 /** The plot section of one requested title; `plot` is null when the article has no such section. */
@@ -42,17 +52,17 @@ export interface WikipediaClient {
   plot(title: string, opts?: { cacheOnly?: boolean }): Promise<Plot | undefined>;
   /** The Wikidata item of an article, following redirects; null when the page or its item is missing. Not cached. */
   wikibaseItem(title: string): Promise<string | null>;
-  readonly stats: { requests: number; cacheHits: number; rateLimited: number };
+  readonly stats: ClientStats;
 }
 
-interface ApiPage {
+export interface ApiPage {
   title: string;
   extract?: string;
   lastrevid?: number;
   missing?: boolean;
   invalid?: boolean;
 }
-interface ApiResponse {
+export interface ApiResponse {
   error?: { code: string; info?: string };
   continue?: Record<string, string>;
   query?: {
@@ -112,12 +122,24 @@ export function plotSection(extract: string): string | null {
   return body === '' ? null : body;
 }
 
-/** Maps every requested title to its page through the `normalized` and `redirects` lists. */
-export function mapLeads(titles: string[], responses: ApiResponse[]): Lead[] {
+/** The page title a requested title leads to, through the `normalized` and `redirects` lists. */
+export function titleResolver(responses: ApiResponse[]): (title: string) => string {
   const step = new Map<string, string>();
-  const pages = new Map<string, ApiPage>();
   for (const r of responses) {
     for (const n of [...(r.query?.normalized ?? []), ...(r.query?.redirects ?? [])]) step.set(n.from, n.to);
+  }
+  return (title) => {
+    let t = title;
+    for (let hops = 0; step.has(t) && hops < 4; hops++) t = step.get(t)!;
+    return t;
+  };
+}
+
+/** The lead of every requested title, in the order of the request. */
+export function mapLeads(titles: string[], responses: ApiResponse[]): Lead[] {
+  const resolve = titleResolver(responses);
+  const pages = new Map<string, ApiPage>();
+  for (const r of responses) {
     for (const p of r.query?.pages ?? []) {
       const prev = pages.get(p.title);
       // A continued response repeats a page; keep the copy that carries the extract.
@@ -125,31 +147,26 @@ export function mapLeads(titles: string[], responses: ApiResponse[]): Lead[] {
     }
   }
   return titles.map((title) => {
-    let t = title;
-    for (let hops = 0; step.has(t) && hops < 4; hops++) t = step.get(t)!;
-    const page = pages.get(t);
+    const page = pages.get(resolve(title));
     const ok = page && !page.missing && !page.invalid;
     return { title, extract: ok && page.extract ? page.extract : null, revid: ok ? (page.lastrevid ?? null) : null };
   });
 }
 
 /**
- * A serial client for English Wikipedia leads: one request at a time, the project User-Agent,
- * `maxlag=5` with a wait on lag errors, Retry-After on 429 and a stop after 3 in a row.
+ * One API request with the project User-Agent, a wait on lag errors, Retry-After on 429 and a stop
+ * after 3 in a row. Callers send `maxlag=5` and await each request before the next.
  */
-export function createWikipediaClient(opts: WikipediaClientOptions = {}): WikipediaClient {
+export function createApiGet(opts: ApiOptions, stats: ClientStats): (params: Record<string, string>) => Promise<ApiResponse> {
   const endpoint = opts.endpoint ?? WP_ENDPOINT;
   const userAgent = opts.userAgent ?? defaultUserAgent();
   const doFetch = opts.fetch ?? fetch;
   const sleep = opts.sleep ?? realSleep;
   const maxRetries = opts.maxRetries ?? 5;
   const timeoutMs = opts.timeoutMs ?? 30_000;
-  const cache = jsonFileCache(opts.cacheDir ?? null);
-  const plotCache = jsonFileCache(opts.plotCacheDir ?? (opts.cacheDir ? `${opts.cacheDir}-plot` : null));
-  const stats = { requests: 0, cacheHits: 0, rateLimited: 0 };
   let consecutive429 = 0;
 
-  async function get(params: Record<string, string>): Promise<ApiResponse> {
+  return async function get(params) {
     let failures = 0;
     for (;;) {
       stats.requests++;
@@ -186,7 +203,27 @@ export function createWikipediaClient(opts: WikipediaClientOptions = {}): Wikipe
       if (body.error) throw new Error(`Wikipedia API error ${body.error.code}: ${body.error.info ?? ''}`);
       return body;
     }
+  };
+}
+
+/** Every answer of one query, following `continue` to its end. */
+export async function getAll(get: (params: Record<string, string>) => Promise<ApiResponse>, params: Record<string, string>): Promise<ApiResponse[]> {
+  const responses: ApiResponse[] = [];
+  let cont: Record<string, string> | undefined = {};
+  while (cont) {
+    const r = await get({ ...params, ...cont });
+    responses.push(r);
+    cont = r.continue;
   }
+  return responses;
+}
+
+/** A serial client for English Wikipedia leads, plot sections and items: one request at a time. */
+export function createWikipediaClient(opts: WikipediaClientOptions = {}): WikipediaClient {
+  const cache = jsonFileCache(opts.cacheDir ?? null);
+  const plotCache = jsonFileCache(opts.plotCacheDir ?? (opts.cacheDir ? `${opts.cacheDir}-plot` : null));
+  const stats: ClientStats = { requests: 0, cacheHits: 0, rateLimited: 0 };
+  const get = createApiGet(opts, stats);
 
   return {
     stats,
@@ -199,13 +236,7 @@ export function createWikipediaClient(opts: WikipediaClientOptions = {}): Wikipe
         stats.cacheHits++;
         return mapLeads(titles, hit);
       }
-      const responses: ApiResponse[] = [];
-      let cont: Record<string, string> | undefined = {};
-      while (cont) {
-        const r = await get({ ...base, ...cont });
-        responses.push(r);
-        cont = r.continue;
-      }
+      const responses = await getAll(get, base);
       cache.set(key, responses);
       return mapLeads(titles, responses);
     },

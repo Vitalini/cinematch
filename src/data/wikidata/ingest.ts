@@ -1,4 +1,4 @@
-import { count, notInArray } from 'drizzle-orm';
+import { and, count, isNull, notInArray, sql } from 'drizzle-orm';
 import type { Db } from '../../db/client.ts';
 import { film, genre, person } from '../../db/schema.ts';
 import { excludedSet } from '../../db/upsert.ts';
@@ -117,13 +117,14 @@ export async function ingest(db: Db, client: WikidataClient, opts: IngestOptions
   await writePeople(db, client, kept);
   await writeGenres(db, client, kept, closure);
 
-  // 5. Films outside this selection: dropped only on request.
+  // 5. Films outside this selection: dropped only on request. The fresh films came from another
+  // selection (`fresh:refresh`), so this one says nothing about them.
   const keptIds = kept.map((r) => r.id);
+  const outsideSelection = and(isNull(film.lane), keptIds.length > 0 ? notInArray(film.id, keptIds) : undefined);
   if (opts.prune) {
-    if (keptIds.length > 0) await db.delete(film).where(notInArray(film.id, keptIds));
-    else await db.delete(film);
+    await db.delete(film).where(outsideSelection);
   } else {
-    const [outside] = await db.select({ n: count() }).from(film).where(keptIds.length > 0 ? notInArray(film.id, keptIds) : undefined);
+    const [outside] = await db.select({ n: count() }).from(film).where(outsideSelection);
     if (outside!.n > 0) log(`ingest: kept ${outside!.n} stored films outside this selection (prune removes them)`);
   }
 
@@ -256,12 +257,20 @@ export async function detailRows(
   return rows;
 }
 
+/**
+ * The release date an upsert leaves. The core query gives the earliest date, and a date known only by
+ * its year is 1 January. Such a date never replaces the precise one of the same year that a refresh of
+ * the fresh films stored: the film would lose its Fresh mark.
+ */
+const keptReleaseDate = sql`case when to_char(excluded.release_date, 'MM-DD') = '01-01' and date_trunc('year', ${film.releaseDate}) = excluded.release_date then ${film.releaseDate} else excluded.release_date end`;
+
 export async function upsertFilms(db: Db, rows: FilmRow[]): Promise<void> {
   if (rows.length === 0) return;
+  const set = excludedSet(film, Object.keys(rows[0]!).filter((k) => k !== 'id') as Array<keyof FilmRow & string>);
   await db
     .insert(film)
     .values(rows)
-    .onConflictDoUpdate({ target: film.id, set: excludedSet(film, Object.keys(rows[0]!).filter((k) => k !== 'id') as Array<keyof FilmRow & string>) });
+    .onConflictDoUpdate({ target: film.id, set: { ...set, ...('releaseDate' in set && { releaseDate: keptReleaseDate }) } });
 }
 
 export async function labelsFor(client: WikidataClient, qids: string[]): Promise<Map<string, string>> {

@@ -25,7 +25,7 @@ const checksums = async () => {
   for (const table of TABLES) {
     // Columns that later migrations add are null on the old rows; the comparison leaves them out.
     const res = await db.execute<{ h: string | null }>(
-      sql`select md5(string_agg(r, ',' order by r)) as h from (select (to_jsonb(x) - array['family', 'tag_min_age', 'known', 'alt_keys'])::text r from ${sql.identifier(table)} x) t`,
+      sql`select md5(string_agg(r, ',' order by r)) as h from (select (to_jsonb(x) - array['family', 'tag_min_age', 'known', 'alt_keys', 'lane', 'views_30d', 'views_day', 'added_at'])::text r from ${sql.identifier(table)} x) t`,
     );
     out[table] = res.rows[0]!.h ?? '';
   }
@@ -46,11 +46,11 @@ beforeAll(async () => {
   client = new PGlite({ extensions: { vector, pg_trgm } });
   db = drizzle(client, { schema });
   await migrate(db, { migrationsFolder: tmp });
-  // The fixture loader names every film column of today's schema; the later film column exists only
+  // The fixture loader names every film column of today's schema; the later film columns exist only
   // while the fixture loads, so the full migration below runs as on an old database.
-  await db.execute(sql`alter table film add column alt_keys text[]`);
+  await db.execute(sql`alter table film add column alt_keys text[], add column lane text, add column views_30d integer, add column views_day date, add column added_at timestamptz`);
   await loadFixture(db);
-  await db.execute(sql`alter table film drop column alt_keys`);
+  await db.execute(sql`alter table film drop column alt_keys, drop column lane, drop column views_30d, drop column views_day, drop column added_at`);
   await loadFixtureSeries(db);
   // Raw SQL: the typed insert would name the new column, which does not exist yet.
   await db.execute(sql`with p as (insert into profile default values returning id) insert into reaction (profile_id, film_id, kind) select id, 'Q190525', 'love' from p`);

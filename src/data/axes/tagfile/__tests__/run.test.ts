@@ -1,4 +1,4 @@
-import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -16,6 +16,13 @@ const FIXTURE_IDS = fixture.map((f) => f.id);
 let h: DbHandle;
 let tmp: string;
 let dir: string;
+
+/** The run's clock: every claim and save passes one of these times, so no claim turns stale by today's date. */
+const t0 = new Date('2026-12-06T10:00:00Z');
+/** Just after the claims of `t0` are stale. */
+const later = new Date(t0.getTime() + STALE_MS + 1000);
+/** Late enough after `later` to reopen a batch; the claims of `later` still hold. */
+const reopened = new Date(later.getTime() + BUSY_MS + 1000);
 
 /** Valid lines for a batch: levels 1-5 in turn on every axis, ages at the hidden rating age (10 when unrated). */
 function tagBatch(n: number) {
@@ -81,8 +88,6 @@ describe('tags:export', () => {
 });
 
 describe('a tagging session', () => {
-  const t0 = new Date('2026-12-06T10:00:00Z');
-
   it('gives two sessions two batches, and a session its own batch again', () => {
     const a = claimNext(dir, 'a', { now: t0 });
     const b = claimNext(dir, 'b', { now: t0 });
@@ -115,7 +120,6 @@ describe('a tagging session', () => {
   });
 
   it('lets another session take over a stale claim and redo the batch from scratch', () => {
-    const later = new Date(t0.getTime() + STALE_MS + 1000);
     expect(claimNext(dir, 'c', { now: later })).toMatchObject({ kind: 'batch', batch: 2, attempt: 2, again: false });
     expect(existsSync(runPaths(dir).out(2))).toBe(false);
     expect(claimNext(dir, 'b', { now: later })).toMatchObject({ kind: 'batch', batch: 3 });
@@ -124,21 +128,22 @@ describe('a tagging session', () => {
   it('ends a session at its batch limit', () => {
     for (const n of [2]) {
       tagBatch(n);
-      expect(saveBatch(dir, n).result).toBe('PASS');
+      expect(saveBatch(dir, n, { now: later }).result).toBe('PASS');
     }
-    expect(claimNext(dir, 'c', { max: 1 })).toEqual({ kind: 'full', batches: 1 });
+    expect(claimNext(dir, 'c', { now: later, max: 1 })).toEqual({ kind: 'full', batches: 1 });
   });
 
   it('reopens an accepted batch for a fresh tagging, and refuses one written in the last 3 minutes', () => {
-    expect(() => reopenBatches(dir, [1], 'test')).toThrow('less than 3 minutes');
-    const later = new Date(Date.now() + BUSY_MS + 1000);
-    reopenBatches(dir, [1], 'a reason', { now: later });
+    // The refusal compares the files' own times, so they move onto the run's clock too.
+    for (const file of [runPaths(dir).out(1), runPaths(dir).tags(1)]) utimesSync(file, later, later);
+    expect(() => reopenBatches(dir, [1], 'test', { now: later })).toThrow('less than 3 minutes');
+    reopenBatches(dir, [1], 'a reason', { now: reopened });
     expect(existsSync(runPaths(dir).tags(1))).toBe(false);
     expect(existsSync(runPaths(dir).out(1))).toBe(false);
-    expect(readdirSync(runPaths(dir).discarded).sort()).toEqual([`1-${later.getTime()}.out.txt`, `1-${later.getTime()}.tags.jsonl`]);
-    expect(readJournal(dir).at(-1)).toEqual({ event: 'reopen', batch: 1, ended: later.toISOString(), reasons: ['a reason'], checker: 2 });
-    expect(() => reopenBatches(dir, [1], 'again', { now: later })).toThrow('no output, accepted rows or claim');
-    expect(claimNext(dir, 'e', { now: later })).toMatchObject({ kind: 'batch', batch: 1, attempt: 2, again: false });
+    expect(readdirSync(runPaths(dir).discarded).sort()).toEqual([`1-${reopened.getTime()}.out.txt`, `1-${reopened.getTime()}.tags.jsonl`]);
+    expect(readJournal(dir).at(-1)).toEqual({ event: 'reopen', batch: 1, ended: reopened.toISOString(), reasons: ['a reason'], checker: 2 });
+    expect(() => reopenBatches(dir, [1], 'again', { now: reopened })).toThrow('no output, accepted rows or claim');
+    expect(claimNext(dir, 'e', { now: reopened })).toMatchObject({ kind: 'batch', batch: 1, attempt: 2, again: false });
   });
 
   it('saves a batch with moods out of order, best first', () => {
@@ -147,25 +152,25 @@ describe('a tagging session', () => {
     lines[0] = lines[0]!.replace(' cozy:0.80', ' cozy:0.70 funny:0.80');
     writeFileSync(runPaths(dir).out(1), lines.join('\n'));
     const id = lines[0]!.split(' ')[0]!;
-    expect(saveBatch(dir, 1)).toMatchObject({ result: 'PASS', reasons: [], flags: [`${id}: moods put best first`] });
+    expect(saveBatch(dir, 1, { now: reopened })).toMatchObject({ result: 'PASS', reasons: [], flags: [`${id}: moods put best first`] });
     const row = JSON.parse(readFileSync(runPaths(dir).tags(1), 'utf8').split('\n')[0]!);
     expect(row).toMatchObject({ id, m: [['funny', 0.8], ['cozy', 0.7]] });
   });
 
   it('releases a batch rejected on statistics for another session, and never hands it back to the first', () => {
-    expect(claimNext(dir, 'f')).toMatchObject({ kind: 'batch', batch: 4 });
+    expect(claimNext(dir, 'f', { now: reopened })).toMatchObject({ kind: 'batch', batch: 4 });
     tagBatch(4);
     const lazy = readFileSync(runPaths(dir).out(4), 'utf8').replace(/ \d{4} 1 0 /g, ' 3333 1 0 ');
     writeFileSync(runPaths(dir).out(4), lazy);
-    expect(saveBatch(dir, 4)).toMatchObject({ result: 'REJECT', kind: 'statistics' });
+    expect(saveBatch(dir, 4, { now: reopened })).toMatchObject({ result: 'REJECT', kind: 'statistics' });
     expect(existsSync(runPaths(dir).claim(4))).toBe(false);
     expect(existsSync(runPaths(dir).out(4))).toBe(false);
     expect(readJournal(dir).slice(-2).map((l) => [l.event, l.batch, l.result, l.checker])).toEqual([
       ['save', 4, 'REJECT', 2],
       ['release', 4, undefined, 2],
     ]);
-    expect(claimNext(dir, 'f')).toMatchObject({ kind: 'batch', batch: 5 });
-    expect(claimNext(dir, 'g')).toMatchObject({ kind: 'batch', batch: 4, attempt: 2 });
+    expect(claimNext(dir, 'f', { now: reopened })).toMatchObject({ kind: 'batch', batch: 5 });
+    expect(claimNext(dir, 'g', { now: reopened })).toMatchObject({ kind: 'batch', batch: 4, attempt: 2 });
   });
 });
 
@@ -173,11 +178,11 @@ describe('tags:assemble', () => {
   it('refuses while a film has no accepted row, then writes the same file every time', () => {
     expect(() => assembleRun(dir, FIXTURE_IDS)).toThrow(/films have no accepted row/);
     for (const n of [3, 4, 5]) {
-      if (!existsSync(runPaths(dir).claim(n))) expect(claimNext(dir, `s${n}`)).toMatchObject({ batch: n });
+      if (!existsSync(runPaths(dir).claim(n))) expect(claimNext(dir, `s${n}`, { now: reopened })).toMatchObject({ batch: n });
       tagBatch(n);
-      expect(saveBatch(dir, n).result).toBe('PASS');
+      expect(saveBatch(dir, n, { now: reopened }).result).toBe('PASS');
     }
-    expect(claimNext(dir, 'd')).toEqual({ kind: 'done' });
+    expect(claimNext(dir, 'd', { now: reopened })).toEqual({ kind: 'done' });
     const first = assembleRun(dir, FIXTURE_IDS);
     expect(first.rows).toBe(168);
     expect(assembleRun(dir, FIXTURE_IDS).text).toBe(first.text);

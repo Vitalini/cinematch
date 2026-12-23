@@ -120,6 +120,12 @@ export interface AddOptions {
   /** Needed by `full`. */
   embedder?: Embedder;
   chunk?: number;
+  /** The setup step that holds the cursor and names the log lines; `extra` by default. */
+  step?: string;
+  /** Runs in the transaction of each chunk, after its films are written. */
+  onWritten?: (tx: Db, ids: readonly string[]) => Promise<void>;
+  /** Runs after each committed chunk; a throw stops the run there. */
+  between?: () => Promise<void>;
   now?: () => Date;
   log?: (line: string) => void;
 }
@@ -136,26 +142,30 @@ export interface AddResult {
   /** The list position this run started at (0, or the cursor of a stopped run). */
   resumedAt: number;
   chunks: number;
+  /** `derive` ran after the chunks (the full pipeline only). */
+  derived: boolean;
 }
 
 /**
  * Adds the films of `ids` that are not stored yet, in chunks; each chunk is written in one
- * transaction together with the cursor in the `extra` step row, so a stopped run resumes at the
+ * transaction together with the cursor in the step row (`extra` by default), so a stopped run resumes at the
  * next chunk and never writes a film twice. Stored films are never rewritten.
  */
 export async function addFilms(db: Db, ids: readonly string[], opts: AddOptions): Promise<AddResult> {
   const log = opts.log ?? (() => {});
   const now = opts.now ?? (() => new Date());
   const size = opts.chunk ?? CHUNK;
+  const step = opts.step ?? STEP;
   if (opts.pipeline === 'full' && (!opts.wikipedia || !opts.embedder)) throw new Error('the full pipeline needs a Wikipedia client and the embedder');
   const hash = idsHash(ids);
-  const row = await readStep(db, STEP);
+  const row = await readStep(db, step);
   const cursor = row?.cursor as { done?: number; ids?: string } | null;
   // A stopped run of the same list resumes; a finished one starts over and finds every film stored.
-  const resumedAt = row?.status !== 'done' && cursor?.ids === hash ? Math.min(cursor.done ?? 0, ids.length) : 0;
-  const result: AddResult = { added: 0, present: 0, noArticle: [], noEnglishLabel: [], resumedAt, chunks: 0 };
+  const stopped = row != null && row.status !== 'done';
+  const resumedAt = stopped && cursor?.ids === hash ? Math.min(cursor.done ?? 0, ids.length) : 0;
+  const result: AddResult = { added: 0, present: 0, noArticle: [], noEnglishLabel: [], resumedAt, chunks: 0, derived: false };
   const counts = () => ({ list: hash, listed: ids.length, added: result.added, present: result.present, no_article: result.noArticle.length, no_english_label: result.noEnglishLabel.length });
-  if (resumedAt > 0) log(`extra: resuming at ${resumedAt}/${ids.length}`);
+  if (resumedAt > 0) log(`${step}: resuming at ${resumedAt}/${ids.length}`);
   const started = Date.now();
   let closure: Awaited<ReturnType<typeof genreClosure>> | null = null;
   const catalogVersion = `wd-${now().toISOString().slice(0, 10)}`;
@@ -176,7 +186,7 @@ export async function addFilms(db: Db, ids: readonly string[], opts: AddOptions)
       const english = new Set((await opts.wikidata.query(coreQuery(entries.map((e) => e.id)))).filter((r) => r.labelEn).map((r) => r.film!));
       for (const r of rows.filter((r) => !english.has(r.id))) {
         result.noEnglishLabel.push({ id: r.id, title: r.title });
-        log(`extra: no English label: ${r.id} ${r.title}`);
+        log(`${step}: no English label: ${r.id} ${r.title}`);
       }
       // The text step reads plot sections from the cache only.
       if (opts.pipeline === 'full') await fetchPlots(rows.flatMap((r) => (r.enwikiTitle ? [r.enwikiTitle] : [])), opts.wikipedia!);
@@ -194,17 +204,22 @@ export async function addFilms(db: Db, ids: readonly string[], opts: AddOptions)
           await embedFilms(tx, opts.embedder!, { ids: written });
           await tagCatalog(tx, opts.embedder!, { ids: written });
         }
+        await opts.onWritten?.(tx, rows.map((r) => r.id));
       }
       result.added += rows.length;
-      await writeStep(tx, STEP, 'running', { cursor: { done, ids: hash }, counts: counts() });
+      await writeStep(tx, step, 'running', { cursor: { done, ids: hash }, counts: counts() });
     });
     result.chunks++;
-    log(`extra: ${done}/${ids.length} listed films, ${result.added} added, ${result.present} already stored, ${fmt((Date.now() - started) / 1000)}`);
+    log(`${step}: ${done}/${ids.length} listed films, ${result.added} added, ${result.present} already stored, ${fmt((Date.now() - started) / 1000)}`);
+    await opts.between?.();
   }
-  // A resumed run derives too: the stopped run may have written its last chunk and stopped before this.
-  if (opts.pipeline === 'full' && (result.added > 0 || resumedAt > 0)) await derive(db, { log });
-  await writeStep(db, STEP, 'done', { cursor: { done: ids.length, ids: hash }, counts: counts() });
-  if (result.noArticle.length) log(`extra: no English article, skipped: ${result.noArticle.join(', ')}`);
+  // A run after a stopped one derives too, whatever its list: the stopped run may have written films and stopped before this.
+  if (opts.pipeline === 'full' && (result.added > 0 || stopped)) {
+    await derive(db, { log });
+    result.derived = true;
+  }
+  await writeStep(db, step, 'done', { cursor: { done: ids.length, ids: hash }, counts: counts() });
+  if (result.noArticle.length) log(`${step}: no English article, skipped: ${result.noArticle.join(', ')}`);
   return result;
 }
 

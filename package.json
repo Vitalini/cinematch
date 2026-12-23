@@ -48,6 +48,7 @@
     "catalog:reconcile": "tsx src/data/wikidata/reconcile.ts",
     "catalog:list": "tsx src/data/wikidata/extra.ts list",
     "catalog:add": "tsx src/data/wikidata/extra.ts add",
+    "fresh:refresh": "tsx src/data/wikidata/fresh.ts",
     "tags:export": "tsx src/data/axes/tagfile/export.ts",
     "tags:next": "tsx src/data/axes/tagfile/next.ts",
     "tags:save": "tsx src/data/axes/tagfile/save.ts",

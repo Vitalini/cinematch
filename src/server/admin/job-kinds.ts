@@ -8,6 +8,7 @@ import { derive, deriveMoodFits } from '../../data/derive.ts';
 import { embedFilms } from '../../data/embed/embed.ts';
 import type { Embedder } from '../../data/embed/model.ts';
 import { readStep } from '../../data/setup-state.ts';
+import { checkFreshClosure, freshSummary, refreshFresh } from '../../data/wikidata/fresh.ts';
 import { ingest } from '../../data/wikidata/ingest.ts';
 import { refreshFacts, REFRESH_STEP } from '../../data/wikidata/refresh.ts';
 import { ingestSeries, pruneSeasonItems, SERIES_STEP } from '../../data/wikidata/series.ts';
@@ -15,8 +16,9 @@ import { fetchPlots, plotTitles, STEP as PLOT_STEP } from '../../data/wikipedia/
 import { buildText } from '../../data/wikipedia/text.ts';
 import type { Db } from '../../db/client.ts';
 import { film } from '../../db/schema.ts';
+import { requestDay } from '../request-day.ts';
 import { registerJobKind, type JobContext } from './jobs.ts';
-import { cachedWikidata, jobDeps, wikidata, wikipedia } from './net.ts';
+import { articleViews, cachedWikidata, jobDeps, wikidata, wikipedia } from './net.ts';
 
 /** The server's embedder with a yield before each batch, so requests run between batches. */
 async function yieldingEmbedder(ctx: JobContext): Promise<Embedder> {
@@ -31,6 +33,9 @@ async function storedTarget(db: Db, step: string): Promise<number> {
   const [{ n }] = (await db.select({ n: count() }).from(film)) as [{ n: number }];
   return n;
 }
+
+/** Films per transaction when the server itself adds them. PGlite has one connection, so requests wait for a whole chunk. */
+const LIVE_CHUNK = 10;
 
 const backupFirst = z.boolean().default(true);
 const noParams = z.object({ backupFirst }).strict();
@@ -124,6 +129,32 @@ export function registerCatalogJobs(): void {
         ctx.step(REFRESH_STEP);
         const r = await refreshFacts(ctx.rt.db, wikidata(dir), { log: (l) => ctx.log(l), between: () => ctx.yieldToLoop() });
         return { refreshed: r.updated, ...(await afterFacts(ctx)) };
+      }),
+  });
+
+  registerJobKind('fresh-refresh', {
+    label: 'Add fresh films',
+    params: z.object({ day: z.iso.date().optional(), backupFirst }).strict(),
+    needsModel: true,
+    network: true,
+    changesCatalog: true,
+    run: (ctx, { day = requestDay() }) =>
+      withFreshCache(ctx, async (dir) => {
+        const wd = wikidata(dir);
+        await checkFreshClosure(wd, day);
+        // No `ctx.step`: a stopped run leaves its step `running`, and the next one resumes from its cursor.
+        const r = await refreshFresh(ctx.rt.db, {
+          day,
+          wikidata: wd,
+          views: articleViews(),
+          wikipedia: wikipedia(),
+          embedder: await yieldingEmbedder(ctx),
+          chunk: LIVE_CHUNK,
+          log: (l) => ctx.log(l),
+          between: () => ctx.yieldToLoop(),
+        });
+        ctx.log(freshSummary(day, r));
+        return r;
       }),
   });
 

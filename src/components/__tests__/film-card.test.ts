@@ -43,6 +43,11 @@ describe('the compact film card', () => {
     expect(card(film({ primaryGenre: null, genres: [] }))).toContain('<p class="card-meta">1960 · 125 min</p>');
   });
 
+  it('marks a fresh film beside its year, and no other film', () => {
+    expect(card(film({ year: 2026, fresh: true }))).toContain('<p class="card-meta">2026 · Fresh · 125 min · Romance</p>');
+    expect(card(film())).not.toContain(t.card.fresh);
+  });
+
   it('shows the reason line, named for assistive tech, and leaves it out when there is none', () => {
     const html = card(film(), 'Directed by Billy Wilder · 94% critic score');
     expect(html).toContain(`data-testid="film-why"><span class="visually-hidden">${t.card.whyIntro}</span>Directed by Billy Wilder · 94% critic score</p>`);

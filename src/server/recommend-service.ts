@@ -11,12 +11,13 @@ import { llmExplain } from '../llm/explain.ts';
 import { llmParseText } from '../llm/parse-query.ts';
 import { directorNames, filmViews, type FilmView } from './films.ts';
 import { textNames } from './text-names.ts';
-import { parseText, unreadText, type AppliedWord, type DroppedPhrase, type ParsedText } from './parse-text.ts';
+import { parseText, unreadText, withReleaseBound, type AppliedWord, type DroppedPhrase, type ParsedText } from './parse-text.ts';
 import { loadAboutYou, statedOf } from './about-store.ts';
 import { loadProfile, viewerOf } from './profile.ts';
 import { latestReactions } from './reactions.ts';
 import { cardLines } from './reason-line.ts';
 import { PRIVATE_FACTS, renderReasons } from './reason-templates.ts';
+import { requestDay } from './request-day.ts';
 import type { Runtime } from './runtime.ts';
 
 /** A Wikidata QID; the length cap keeps a long digit string out of the regex and the query. */
@@ -61,8 +62,10 @@ export interface Understood {
   /** The text asks for films like a title the catalog does not have, spelled close to this film: the picks are empty. */
   didYouMean?: { phrase: string; filmId: string; title: string; year: number | null };
   axes?: Partial<Axes>;
-  /** The decade the text names: every pick is from it. */
+  /** The decade or the year the text names: every pick is from it. */
   era?: { from: number; to: number };
+  /** The text asks for new films: every pick is released on or after this day (`YYYY-MM-DD`). */
+  releasedSince?: string;
   /** The rule words the text applies: "slow", "fast" (a pace bound), "not_dark" (a tone bound), "not_scary" (no horror). */
   applied?: AppliedWord[];
   /** The text has words no rule reads: the picks also rank by their meaning. */
@@ -116,14 +119,15 @@ const minDefined = (a?: number, b?: number) => (a == null ? b : b == null ? a : 
 
 /**
  * The engine request: the form's fields, then whatever the free text adds. With the optional
- * LLM on, it parses the text first; on any failure the rules parse it.
+ * LLM on, it parses the text first; on any failure the rules parse it. A recency word becomes
+ * dates here, counted from the request day.
  */
-async function engineRequest(rt: Runtime, body: RecommendBody): Promise<{ request: RecommendRequest; parsed: ParsedText | null; llmUsed: boolean }> {
+async function engineRequest(rt: Runtime, body: RecommendBody, today: string): Promise<{ request: RecommendRequest; parsed: ParsedText | null; llmUsed: boolean }> {
   const base: RecommendRequest = { company: body.company, moodId: body.moodId, maxRuntimeMin: body.maxRuntimeMin, seed: body.seed, k: body.k, ...(body.exclude?.length && { excludeIds: body.exclude }) };
   if (!body.text) return { request: base, parsed: null, llmUsed: false };
   const deps = { embedder: await rt.embedder(), names: textNames(await rt.searchIndex()) };
   const viaLlm = rt.llm ? await llmParseText(body.text, rt.llm, deps) : null;
-  const parsed = viaLlm ?? (await parseText(body.text, deps));
+  const parsed = withReleaseBound(viaLlm ?? (await parseText(body.text, deps)), today);
   return { request: { ...base, ...parsed.request, maxRuntimeMin: minDefined(body.maxRuntimeMin, parsed.request.maxRuntimeMin), k: body.k }, parsed, llmUsed: viaLlm != null };
 }
 
@@ -137,7 +141,8 @@ const unclearText = async (rt: Runtime, body: RecommendBody, parsed: ParsedText 
  * response's reason lines and chips: never the log or the LLM.
  */
 export async function recommendForProfile(rt: Runtime, profileId: string, body: RecommendBody): Promise<RecommendResponse> {
-  const { request, parsed, llmUsed: parsedByLlm } = await engineRequest(rt, body);
+  const today = requestDay();
+  const { request, parsed, llmUsed: parsedByLlm } = await engineRequest(rt, body, today);
   const [stored, { birthYear, about }] = await Promise.all([loadProfile(rt.db, profileId), loadAboutYou(rt.db, profileId)]);
   const viewer = viewerOf(birthYear);
   const stated = statedOf(about);
@@ -148,13 +153,13 @@ export async function recommendForProfile(rt: Runtime, profileId: string, body: 
   const result: Omit<RecommendResult, 'inputHash'> =
     named || unclear
       ? { items: [], engineVersion: ENGINE_VERSION, weights: DEFAULT_WEIGHTS, catalogVersion: rt.catalogVersion }
-      : await recommend({ request, profile, catalogVersion: rt.catalogVersion }, { source: rt.source });
+      : await recommend({ request, profile, catalogVersion: rt.catalogVersion, today }, { source: rt.source });
 
   const referenced = result.items.flatMap((i) => i.reasons.flatMap((f) => (f.kind === 'similar_to_liked' ? f.filmIds : f.kind === 'similar_to_seed' ? [f.filmId] : [])));
   const seedId = request.seed?.filmId;
   const close = named ? parsed?.didYouMean : undefined;
   const shown = [...result.items.map((i) => i.filmId), ...referenced, ...(seedId ? [seedId] : []), ...(close ? [close.filmId] : [])];
-  const views = new Map((await filmViews(rt.db, [...new Set(shown)])).map((v) => [v.id, v]));
+  const views = new Map((await filmViews(rt.db, [...new Set(shown)], today)).map((v) => [v.id, v]));
   const title = (id: string) => views.get(id)?.title ?? id;
   // Films on the watchlist keep that mark on their cards.
   const latest = result.items.length ? await latestReactions(rt.db, profileId, result.items.map((i) => i.filmId)) : [];
@@ -205,6 +210,7 @@ export async function recommendForProfile(rt: Runtime, profileId: string, body: 
   if (close) understood.didYouMean = { ...close, year: views.get(close.filmId)?.year ?? null };
   if (request.axisTarget && !request.moodId) understood.axes = request.axisTarget;
   if (request.years) understood.era = request.years;
+  if (request.released) understood.releasedSince = request.released.from;
   if (parsed?.applied) understood.applied = parsed.applied;
   // Only ranked picks can be matched by meaning: a series, a "Did you mean" or unread text has none.
   if (parsed?.semantic && !named && !unclear) understood.semantic = true;

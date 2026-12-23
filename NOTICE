@@ -17,6 +17,7 @@ Embedding model (downloaded at setup into .cache/models, not committed)
 
 Data (downloaded and built locally into data/, not committed)
 - Wikidata: structured data under CC0 1.0.
+- Wikimedia article views (English Wikipedia): CC0 1.0. The refresh uses these counts to select new films.
 - Wikipedia: text under CC BY-SA 4.0. The app links each excerpt to its source article.
 - TMDB (optional, off by default): "This product uses TMDB and the TMDB APIs but is not endorsed,
   certified, or otherwise approved by TMDB." TMDB data is display-only and never committed.

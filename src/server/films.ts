@@ -3,15 +3,19 @@ import { posterUrl, TMDB_MAX_AGE_DAYS } from '../data/tmdb/client.ts';
 import type { Db } from '../db/client.ts';
 import { ERA_IDS, ERA_YEARS } from '../engine/about.ts';
 import { NO_RULE, type Suitability } from '../engine/age.ts';
+import { isFresh } from '../engine/fresh.ts';
 import type { AboutYou } from './about-answers.ts';
 import { suitabilitySql, textArray, withoutNeverSql } from './candidates.ts';
 import { filmEffective, moodEffective } from './overrides.ts';
+import { requestDay } from './request-day.ts';
 
 /** What a card shows about a film. Display data only: none of it feeds the ranking. */
 export interface FilmView {
   id: string;
   title: string;
   year: number | null;
+  /** Released in the 24 months before the request day. */
+  fresh?: true;
   runtimeMin: number | null;
   /** Genre buckets, the primary genre first. */
   genres: string[];
@@ -29,6 +33,7 @@ type FilmViewRow = {
   id: string;
   title: string;
   year: number | null;
+  release_date: string | null;
   runtime_min: number | null;
   genre_buckets: string[];
   primary_genre: string | null;
@@ -45,7 +50,7 @@ type FilmViewRow = {
 
 export const wikipediaUrl = (title: string) => `https://en.wikipedia.org/wiki/${encodeURIComponent(title.replace(/ /g, '_'))}`;
 
-function toView(r: FilmViewRow): FilmView {
+function toView(r: FilmViewRow, today: string): FilmView {
   const genres = r.primary_genre ? [r.primary_genre, ...r.genre_buckets.filter((g) => g !== r.primary_genre)] : r.genre_buckets;
   const view: FilmView = {
     id: r.id,
@@ -57,6 +62,7 @@ function toView(r: FilmViewRow): FilmView {
     excerpt: r.lead_excerpt ?? r.description,
     wikipediaUrl: r.enwiki_title ? wikipediaUrl(r.enwiki_title) : null,
   };
+  if (isFresh(r.release_date, today)) view.fresh = true;
   if (r.tone != null && r.intensity != null) view.look = { tone: r.tone, intensity: r.intensity };
   if (r.tmdb_id != null) view.tmdb = { posterUrl: r.poster_path ? posterUrl(r.poster_path) : null, voteAverage: r.vote_average, voteCount: r.vote_count };
   return view;
@@ -66,15 +72,15 @@ function toView(r: FilmViewRow): FilmView {
 const freshTmdb = sql.raw(`fetched_at > now() - interval '${TMDB_MAX_AGE_DAYS} days'`);
 
 /** Film views by id, in the order of `ids`; unknown ids are skipped. */
-export async function filmViews(db: Db, ids: readonly string[]): Promise<FilmView[]> {
+export async function filmViews(db: Db, ids: readonly string[], today = requestDay()): Promise<FilmView[]> {
   if (ids.length === 0) return [];
   const res = await db.execute<FilmViewRow>(sql`
-    select f.id, f.title, f.year, f.runtime_min, f.genre_buckets, f.primary_genre, f.description, f.enwiki_title, t.lead_excerpt,
+    select f.id, f.title, f.year, f.release_date::text as release_date, f.runtime_min, f.genre_buckets, f.primary_genre, f.description, f.enwiki_title, t.lead_excerpt,
       d.tmdb_id, d.poster_path, d.vote_average, d.vote_count, m.tone, m.intensity
     from ${filmEffective} f left join film_text t on t.film_id = f.id left join ${moodEffective} m on m.film_id = f.id
       left join (select * from tmdb_display where ${freshTmdb}) d on d.film_id = f.id
     where f.id = any(${textArray(ids)})`);
-  const byId = new Map(res.rows.map((r) => [r.id, toView(r)]));
+  const byId = new Map(res.rows.map((r) => [r.id, toView(r, today)]));
   return ids.flatMap((id) => byId.get(id) ?? []);
 }
 

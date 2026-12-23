@@ -1,5 +1,5 @@
 import { eq, sql } from 'drizzle-orm';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { EMBEDDING_DIM, type Embedder } from '../../data/embed/model.ts';
 import { openDb, type DbHandle } from '../../db/client.ts';
 import { loadFixtureCatalog } from '../../db/fixture-catalog.ts';
@@ -7,10 +7,12 @@ import { profile, recommendationLog } from '../../db/schema.ts';
 import { byTitle, fixtureTaggedCandidates } from '../../engine/__tests__/fixture-source.ts';
 import { ageFloor } from '../../engine/age.ts';
 import { childOk, familyFilm } from '../../engine/filters.ts';
+import { freshWindow } from '../../engine/fresh.ts';
 import { MOOD_IDS } from '../../engine/moods.ts';
 import { readFixtureSeries } from '../../db/load-fixture.ts';
 import { handleBadges, handleHealth, handleLists, handleOnboardingGet, handleOnboardingPost, handleProfile, handleProfileDelete, handleProfilePatch, handleReactionPost, handleRecommend, handleSearch, handleSeriesWatchDelete, handleSeriesWatchPut, handleStats, handleTitleSearch } from '../api.ts';
 import { createPgSource } from '../candidates.ts';
+import { requestDay } from '../request-day.ts';
 import { createRuntime, type Runtime } from '../runtime.ts';
 import type { Llm } from '../../llm/client.ts';
 import { t } from '../../i18n/index.ts';
@@ -122,6 +124,36 @@ describe('API v1', () => {
     ]);
     expect(dropped.understood).not.toHaveProperty('semantic');
     expect((await ask('something cozy')).understood).not.toHaveProperty('applied');
+  });
+
+  it('gives the same picks on any request day, and marks the fresh films among them', async () => {
+    const ask = async (body: object) => (await read(await handleRecommend(rt, post('/recommend', body)))).items as Array<{ film: { id: string; fresh?: true }; why: string }>;
+    const drama = { text: 'a drama from 2023' };
+    const bodies = [...MOOD_IDS.map((moodId) => ({ moodId })), drama];
+    const shown = (items: Awaited<ReturnType<typeof ask>>) => items.map((i) => [i.film.id, i.why]);
+    const before = [];
+    for (const body of bodies) before.push(shown(await ask(body)));
+    vi.stubEnv('CINEMATCH_TODAY', '2024-06-01');
+    try {
+      for (const [i, body] of bodies.entries()) expect(shown(await ask(body))).toEqual(before[i]);
+      const marked = (await ask(drama)).filter((i) => i.film.fresh);
+      expect(marked.map((i) => i.film.id)).toEqual([byTitle('Perfect Days')]);
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
+  it('bounds the release by a recency word or a year from the request day, and never fills up with older films', async () => {
+    const ask = async (text: string) => read(await handleRecommend(rt, post('/recommend', { text })));
+    const { from } = freshWindow(requestDay());
+    const fresh = await ask('something new');
+    expect(fresh.understood.releasedSince).toBe(from);
+    // The newest fixture film is from 2023.
+    expect(fresh.items).toEqual([]);
+    const dated = await ask('a film from 2016');
+    expect(dated.understood).toMatchObject({ era: { from: 2016, to: 2016 } });
+    expect(dated.items.length).toBeGreaterThan(0);
+    for (const item of dated.items) expect(item.film.year).toBe(2016);
   });
 
   it('serves the next five with the shown films excluded, and rejects a bad exclude list', async () => {

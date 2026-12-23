@@ -1,5 +1,5 @@
 import type { Db } from '../db/client.ts';
-import { bareOf, buildIndex, byFame, jaccard, loadIndex, normalizeTitle, trigrams, type SearchIndex, type TitleEntry } from './search.ts';
+import { bareOf, buildIndex, byRank, jaccard, loadIndex, normalizeTitle, trigrams, type SearchIndex, type TitleEntry } from './search.ts';
 
 /**
  * The titles and people a typed request can name, read from the search index. A seed phrase
@@ -149,7 +149,7 @@ export function textNames(index: SearchIndex): TextNames {
   };
   /** The best-known film one tier takes, else its best-known series. */
   const best = (match: Match) => {
-    const found = titles.filter(match).sort(byFame);
+    const found = titles.filter(match).sort(byRank);
     return found.find((e) => e.kind === 'film') ?? found[0];
   };
 
@@ -173,7 +173,7 @@ export function textNames(index: SearchIndex): TextNames {
       let best: { e: TitleEntry; sim: number } | null = null;
       for (const e of films) {
         const sim = jaccard(e.grams, grams);
-        if (sim >= CLOSE_TITLE_MIN_SIMILARITY && (!best || sim > best.sim || (sim === best.sim && byFame(e, best.e) < 0))) best = { e, sim };
+        if (sim >= CLOSE_TITLE_MIN_SIMILARITY && (!best || sim > best.sim || (sim === best.sim && byRank(e, best.e) < 0))) best = { e, sim };
       }
       return best && titleHit(best.e);
     },

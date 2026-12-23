@@ -417,6 +417,19 @@ describe('engine scenarios', () => {
     expect(teenOk({ ...base, minAge: null, mood: null }, 17)).toBe(false);
   });
 
+  it('hides a film from a teen below its tag age, whatever its rating and intensity', () => {
+    const base = fixtureCandidates.find((c) => c.mood && !c.genres.includes('horror'))!;
+    const aged = (ageMin: number | null, minAge: number | null = null) => ({ ...base, minAge, mood: { ...base.mood!, ageMin, axes: { ...base.mood!.axes, intensity: 0.25 } } });
+    for (const age of [13, 17]) expect(teenOk(aged(18), age)).toBe(false);
+    for (const minAge of [null, 0, 13]) {
+      expect(teenOk(aged(16, minAge), 15)).toBe(false);
+      expect(teenOk(aged(16, minAge), 16)).toBe(true);
+      expect(teenOk(aged(null, minAge), 13)).toBe(true);
+    }
+    // A low tag age opens nothing: the rating still decides.
+    expect(teenOk(aged(10, 17), 16)).toBe(false);
+  });
+
   it('keeps every pick of a viewer under 13 to the kids rule, also on a solo mood, seed or genre request', async () => {
     const viewer = { birthYear: 2016, refYear: 2026 };
     const requests = [input({ moodId: 'adrenaline' }, { viewer }), input({ seed: { filmId: byTitle('Die Hard'), modifiers: [] } }, { viewer }), input({ genres: ['thriller', 'horror', 'comedy'] }, { viewer })];

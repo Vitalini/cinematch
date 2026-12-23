@@ -8,6 +8,7 @@ import { loadFixture } from '../../db/load-fixture.ts';
 import { film, filmMood, profile, reaction } from '../../db/schema.ts';
 import { byTitle, fixtureCandidates, fixtureTaggedCandidates, fixtureTags, fixtureVector, input } from '../../engine/__tests__/fixture-source.ts';
 import { buildFilters, familyFilm, passesFilters } from '../../engine/filters.ts';
+import { freshWindow } from '../../engine/fresh.ts';
 import { createMemorySource } from '../../engine/memory-source.ts';
 import { recommend } from '../../engine/recommend.ts';
 import type { CandidateQuery, CandidateSource, Filters, RecommendInput, StatedTaste } from '../../engine/types.ts';
@@ -186,6 +187,61 @@ describe('candidate source: SQL and engine filters agree on the fixture DB', () 
   });
 });
 
+describe('the release date, the lane and the tagged flag of a candidate', () => {
+  it('reads them the same way in both sources, and tells a committed tag from a zero-shot one', async () => {
+    const [fresh, coco] = [byTitle('Perfect Days'), byTitle('Coco')];
+    const own = await openDb('memory:');
+    try {
+      await loadFixtureCatalog(own.db);
+      await own.db.update(film).set({ lane: 'fresh' }).where(eq(film.id, fresh));
+      await own.db.update(filmMood).set({ method: 'zero_shot', family: null, tagMinAge: null, known: null }).where(eq(filmMood.filmId, fresh));
+      for (const source of [createPgSource(own.db), await createMemoryBackedSource(own.db)]) {
+        const films = new Map((await source.films([fresh, coco])).map((c) => [c.id, c]));
+        expect(films.get(fresh)).toMatchObject({ releaseDate: '2023-05-25', lane: 'fresh', tagged: false });
+        expect(films.get(coco)).toMatchObject({ releaseDate: '2017-11-22', lane: null, tagged: true });
+      }
+    } finally {
+      await own.close();
+    }
+  });
+});
+
+describe('a release bound', () => {
+  it('holds the same films in SQL and in the engine, and is never relaxed to fill the list', async () => {
+    const own = await openDb('memory:');
+    try {
+      await loadFixtureCatalog(own.db);
+      const dates: Array<[title: string, date: string | null, year: number | null]> = [
+        ['Arrival', '2024-12-23', 2024],
+        ['Prisoners', '2026-12-23', 2026],
+        ['Sicario', '2024-12-22', 2024],
+        ['Dune', '2026-12-24', 2026],
+        ['Speed', '2025-01-01', 2025],
+        ['Perfect Days', '2025-05-05', 2025],
+        ['Paddington 2', null, null],
+      ];
+      const changed = new Map(dates.map(([title, releaseDate, year]) => [byTitle(title), { releaseDate, year }]));
+      for (const [id, set] of changed) await own.db.update(film).set(set).where(eq(film.id, id));
+      const films = fixtureCandidates.map((c) => ({ ...c, ...changed.get(c.id) }));
+      const cases: Array<[RecommendInput, string[]]> = [
+        [input({ released: freshWindow('2026-12-23') }), ['Arrival', 'Prisoners', 'Perfect Days']],
+        [input({ years: { from: 2025, to: 2025 } }), ['Speed', 'Perfect Days']],
+      ];
+      for (const source of [createPgSource(own.db), await createMemoryBackedSource(own.db)]) {
+        for (const [req, titles] of cases) {
+          const want = titles.map(byTitle).sort();
+          const filters = buildFilters(req);
+          expect(films.filter((c) => passesFilters(c, filters)).map((c) => c.id).sort()).toEqual(want);
+          expect(ids(await source.candidates({ vector: null, target: null, moodId: null, filters, limit: 1000 })).sort()).toEqual(want);
+          expect((await recommend(req, { source })).items.map((i) => i.filmId).sort()).toEqual(want);
+        }
+      }
+    } finally {
+      await own.close();
+    }
+  }, 60_000);
+});
+
 describe('the kids rules on the tagged fixture DB: SQL and engine agree', () => {
   let tagged: DbHandle;
   beforeAll(async () => {
@@ -248,6 +304,48 @@ describe('the kids rules on the tagged fixture DB: SQL and engine agree', () => 
     } finally {
       for (const r of saved.films) await tagged.db.update(film).set({ minAge: r.minAge }).where(eq(film.id, r.id));
       for (const r of saved.moods) await tagged.db.update(filmMood).set(r).where(eq(filmMood.filmId, r.filmId));
+    }
+  });
+
+  it('hides a fresh-lane film without tags from kids and minors, and a film with a higher tag age from minors, on every mix of lane, family, tag age and rating', async () => {
+    const id = byTitle('Perfect Days');
+    const base = fixtureTaggedCandidates.find((c) => c.id === id)!;
+    const cells = ([null, 'fresh'] as const).flatMap((lane) =>
+      [null, false, true].flatMap((family) => [null, 6, 12, 16, 18].flatMap((ageMin) => [null, 0, 8, 13, 17].map((minAge) => ({ lane, family, ageMin, minAge })))),
+    );
+    const cases: Array<[string, RecommendInput, boolean]> = [
+      ...rules.map(([name, req]): [string, RecommendInput, boolean] => [name, req, true]),
+      ...[13, 15, 16, 17].map((age): [string, RecommendInput, boolean] => [`a viewer of ${age}`, input({}, { viewer: { birthYear: 2025 - age, refYear: 2026 } }), true]),
+      ['a viewer of 18', input({}, { viewer: { birthYear: 2007, refYear: 2026 } }), false],
+      ['no year of birth', input(), false],
+    ];
+    const [savedFilm] = await tagged.db.select({ genreBuckets: film.genreBuckets, minAge: film.minAge, lane: film.lane }).from(film).where(eq(film.id, id));
+    const [savedMood] = await tagged.db.select().from(filmMood).where(eq(filmMood.filmId, id));
+    const admitted = new Map(cases.map(([name]) => [name, 0]));
+    try {
+      for (const { lane, family, ageMin, minAge } of cells) {
+        await tagged.db.update(film).set({ genreBuckets: ['family'], minAge, lane }).where(eq(film.id, id));
+        await tagged.db.update(filmMood).set({ tone: 2, intensity: 2, family, tagMinAge: ageMin, known: true }).where(eq(filmMood.filmId, id));
+        const isTagged = family != null && ageMin != null;
+        const mood = { ...base.mood!, axes: { ...base.mood!.axes, tone: 0.25, intensity: 0.25 }, family, ageMin, known: true };
+        const c = { ...base, genres: ['family'], minAge, lane, tagged: isTagged, mood };
+        for (const [name, req, guarded] of cases) {
+          const filters: Filters = { ...buildFilters(req), onlyIds: new Set([id]) };
+          const cell = `${name}: ${JSON.stringify({ lane, family, ageMin, minAge })}`;
+          const shown = (await sqlIds(filters)).length === 1;
+          expect(shown, cell).toBe(passesFilters(c, filters));
+          if (guarded && lane === 'fresh' && !isTagged) expect(shown, cell).toBe(false);
+          if (ageMin != null && ageMin > (filters.childAge ?? filters.teenAge ?? Infinity)) expect(shown, cell).toBe(false);
+          if (shown) admitted.set(name, admitted.get(name)! + 1);
+        }
+      }
+      for (const [name, , guarded] of cases) {
+        if (guarded) expect(admitted.get(name), name).toBeGreaterThan(0);
+        else expect(admitted.get(name), name).toBe(cells.length);
+      }
+    } finally {
+      await tagged.db.update(film).set(savedFilm!).where(eq(film.id, id));
+      await tagged.db.update(filmMood).set(savedMood!).where(eq(filmMood.filmId, id));
     }
   });
 });

@@ -1,4 +1,5 @@
 import type { CriticScore } from '../../db/schema.ts';
+import { yearOnly } from '../../engine/fresh.ts';
 import type { Row } from './client.ts';
 
 /** Wikidata items the queries rely on. The ingest checks the reviewer labels before it starts. */
@@ -74,6 +75,38 @@ export function entryQuery(qids: readonly string[]): string {
   ?film wikibase:sitelinks ?sl.
   OPTIONAL { ?film p:P2047/psv:P2047 [wikibase:quantityAmount ?d; wikibase:quantityUnit wd:${WD.minute}]. }
 } GROUP BY ?film ?sl ?title`;
+}
+
+const DATES = `?film p:P577 ?st. ?st a wikibase:BestRank; psv:P577 [wikibase:timeValue ?date; wikibase:timePrecision ?precision].`;
+
+/**
+ * Films of every film class with a release in [from, to) (`YYYY-MM-DD`) and an English Wikipedia
+ * article: one row per release date, also the dates outside the range, so the reader sees the
+ * earliest one. The duration and the label are optional. The named subquery runs first; as a plain
+ * subquery the same request hits the server deadline.
+ */
+export function releasedQuery(from: string, to: string): string {
+  return `SELECT ?film ?title ?date ?precision (MIN(?d) AS ?dur) (MIN(?l) AS ?label) WITH {
+  SELECT DISTINCT ?film ?title WHERE {
+    VALUES ?class { ${values(FILM_CLASSES)} }
+    ?film wdt:P31 ?class; wdt:P577 ?any.
+    FILTER(?any >= "${from}T00:00:00Z"^^xsd:dateTime && ?any < "${to}T00:00:00Z"^^xsd:dateTime)
+    ?article schema:about ?film; schema:isPartOf <https://en.wikipedia.org/>; schema:name ?title.
+  }
+} AS %released WHERE {
+  INCLUDE %released.
+  ${DATES}
+  OPTIONAL { ?film p:P2047/psv:P2047 [wikibase:quantityAmount ?d; wikibase:quantityUnit wd:${WD.minute}]. }
+  OPTIONAL { ?film rdfs:label ?l FILTER(LANG(?l) IN ("en", "mul")) }
+} GROUP BY ?film ?title ?date ?precision`;
+}
+
+/** Every release date of the given items with its precision. */
+export function releaseDatesQuery(qids: readonly string[]): string {
+  return `SELECT DISTINCT ?film ?date ?precision WHERE {
+  VALUES ?film { ${values(qids)} }
+  ${DATES}
+}`;
 }
 
 /** The given items that are typed an animated or anime film. */
@@ -182,6 +215,50 @@ export function parsePool(rows: Row[]): PoolEntry[] {
     enwikiTitle: r.title!,
     runtimeMin: Math.round(Number(r.dur)),
   }));
+}
+
+/** Wikidata's precision of a date known to the month; a day is 11 and a year is 9. */
+const MONTH_PRECISION = 10;
+
+/** The release dates of one film. */
+export interface ReleaseDates {
+  /** The earliest date of any precision; a date known only to the year is its 1 January. */
+  first: string;
+  /** The dates known to the month or the day, earliest first. */
+  precise: string[];
+}
+
+export function parseReleaseDates(rows: Row[]): Map<string, ReleaseDates> {
+  const out = new Map<string, ReleaseDates>();
+  for (const r of [...rows].sort((a, b) => a.date!.localeCompare(b.date!))) {
+    const date = r.date!.slice(0, 10);
+    const dates = out.get(r.film!) ?? { first: date, precise: [] };
+    if (Number(r.precision) >= MONTH_PRECISION) dates.precise.push(date);
+    out.set(r.film!, dates);
+  }
+  return out;
+}
+
+/** The earliest date of `year` that is known to the month or the day. */
+export const preciseDateIn = (dates: ReleaseDates, year: string): string | undefined => dates.precise.find((d) => d.startsWith(`${year}-`));
+
+export interface ReleasedFilm {
+  id: string;
+  enwikiTitle: string;
+  /** The earliest release date; a date known only to the year gives way to a more precise one of that year. */
+  releaseDate: string;
+  runtimeMin: number | null;
+  /** Has an English label, or the language-neutral "mul" one that stands in for it. */
+  labelled: boolean;
+}
+
+export function parseReleased(rows: Row[]): ReleasedFilm[] {
+  const facts = new Map(rows.map((r) => [r.film!, r]));
+  return [...parseReleaseDates(rows)].map(([id, dates]) => {
+    const r = facts.get(id)!;
+    const releaseDate = yearOnly(dates.first) ? (preciseDateIn(dates, dates.first.slice(0, 4)) ?? dates.first) : dates.first;
+    return { id, enwikiTitle: r.title!, releaseDate, runtimeMin: r.dur ? Math.round(Number(r.dur)) : null, labelled: Boolean(r.label) };
+  });
 }
 
 export interface CoreFacts {

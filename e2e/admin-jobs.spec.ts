@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { jobFinished, mutation } from './admin-helpers.ts';
+import { FRESH_DAY, jobFinished, mutation } from './admin-helpers.ts';
 
 test('a sleep job shows progress and log after reload, blocks a second job and can be cancelled', async ({ page, baseURL }) => {
   // Sleep is intentionally API-only; the UI lists real maintenance jobs only.
@@ -41,4 +41,24 @@ test('the lightweight prune job starts from its card and finishes with a summary
   await expect(result.getByText('Done', { exact: true })).toBeVisible();
   await expect(result.locator('.admin-job-result')).toContainText('0');
   await expect(result.locator('.admin-log')).not.toHaveText('No log lines yet.');
+});
+
+test('the fresh-films job has a card, runs on recorded answers and shows its counts', async ({ page, baseURL }) => {
+  await page.goto('/admin/jobs');
+  const card = page.locator('.admin-job-card').filter({ has: page.getByRole('heading', { name: 'Add fresh films', exact: true }) });
+  await expect(card.getByRole('button', { name: 'Start job', exact: true })).toBeEnabled();
+  // The answers are recorded for one day, so the job starts through the API, which takes the day.
+  const started = await mutation(page.request, baseURL!, '/jobs', { kind: 'fresh-refresh', params: { day: FRESH_DAY } });
+  // The job needs the embedding model: run `npm run model:fetch` once.
+  expect(started.status(), await started.text()).toBe(202);
+  await jobFinished(page.request, (await started.json()).job.id);
+  await page.reload();
+  const panel = page.getByRole('region', { name: 'Add fresh films', exact: true });
+  await expect(panel.getByText('Done', { exact: true })).toBeVisible();
+  const count = (name: string) => panel.locator('.admin-job-result > div').filter({ has: page.getByText(name, { exact: true }) }).locator('dd');
+  await expect(count('added')).toHaveText('0');
+  await expect(count('with views')).toHaveText('1');
+  await expect(count('candidates')).toHaveText('1');
+  await expect(panel.locator('.admin-log')).toContainText('backup: ');
+  await expect(panel.locator('.admin-log')).toContainText(`fresh:refresh ${FRESH_DAY}: 0 added`);
 });

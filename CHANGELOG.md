@@ -9,8 +9,12 @@ no releases yet.
 
 ### Added
 
-- Animated and anime catalogue additions: 528 new films, bringing the catalogue to 12,528.
-- Committed mood axes, mood fits, family flags and estimated ages for all 12,528 films.
+- Fresh films: the Admin job and `npm run fresh:refresh` add recent releases based on English
+  Wikipedia article views. The first refresh added 56 films. Cards mark recent releases as Fresh.
+- Typed requests read "new", "recent", "latest" and a year as release limits, and leave a refused year
+  or refused new films out of the limits.
+- Animated and anime catalogue additions: 528 new films.
+- Committed mood axes, mood fits, family flags and estimated ages for all 12,584 films.
 - Alternate titles in search and typed requests; title choices show years.
 
 - Typed requests read people, titles, series, eras, pace and negation words, and show dropped words or unread text.
@@ -60,6 +64,11 @@ no releases yet.
   request templates, Dependabot and a CI workflow.
 
 ### Changed
+
+- Films with equal titles are ordered by popularity, then acclaim within 10% of the top sitelink count.
+- Films that the refresh added are excluded, until they have tags, from With kids picks and picks for viewers under 18.
+- Updated dependencies within their ranges: Next.js 16.5, ESLint 10.17 and Playwright 1.66.
+  TypeScript stays at 6.
 
 - With kids requires a tag age of 7 or lower and a family signal. Close-mood fills keep the same limits and carry labels.
 - Stated eras reserve picks when enough films fit. Generic picks spread across eras without leaving avoidable short lists.
@@ -112,6 +121,7 @@ no releases yet.
 
 ### Fixed
 
+- Viewers under 18 no longer get films with an estimated minimum age above their own, whatever the rating and intensity.
 - An original or alternate title typed alone, such as "Le Salaire de la peur", reads as the film's own title.
 - Pick cards and Taste tiles show Animation for an animated film instead of its primary genre.
 - Never genres are strict: naming one genre lifts only that genre, not other never genres on the same film.

@@ -99,6 +99,7 @@ describe('the era spread', () => {
     const off = (req: Parameters<typeof input>[0], profile = {}) => requestCaps(input(req, profile), DEFAULT_WEIGHTS).maxPerEra;
     expect(off({ moodId: 'tense' })).toBe(2);
     expect(off({ years: { from: 1990, to: 1999 } })).toBe(Infinity);
+    expect(off({ released: { from: '2024-12-23', to: '2026-12-23' } })).toBe(Infinity);
     expect(off({ seed: { filmId: 'Q1', modifiers: ['newer'] } })).toBe(Infinity);
     expect(off({ seed: { filmId: 'Q1', modifiers: ['lighter'] } })).toBe(2);
     expect(off({ onlyIds: ['Q1'] })).toBe(Infinity);

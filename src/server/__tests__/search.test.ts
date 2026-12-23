@@ -2,6 +2,7 @@ import fc from 'fast-check';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { openDb, type DbHandle } from '../../db/client.ts';
 import { loadFixtureCatalog } from '../../db/fixture-catalog.ts';
+import { film } from '../../db/schema.ts';
 import { buildIndex, loadIndex, normalizeTitle, onlyClosest, queryIndex, trigramSimilarity, type CreditRow, type SearchIndex, type TitleRow } from '../search.ts';
 import { textNames } from '../text-names.ts';
 
@@ -167,6 +168,64 @@ describe('films of one title', () => {
     const names = textNames(equal);
     expect(names.title('Frozen')?.id).toBe('Q246283');
     expect(names.title('moana')?.id).toBe('Q18647981');
+  });
+});
+
+describe('the order of films with equal titles', () => {
+  const row = (id: string, sitelinks: number, quality: number | null, over: Partial<TitleRow> = {}): TitleRow => ({ id, kind: 'film', title: 'Solaris', sitelinks, quality, embedded: true, hidden: false, ...over });
+  /** The search order; the title resolver and the picker must name the same first film. */
+  const order = (...rows: TitleRow[]) => {
+    const built = buildIndex(rows, []);
+    const ids = queryIndex(built, 'solaris', { limit: 10 }).map((hit) => hit.id);
+    expect(textNames(built).title('Solaris')?.id).toBe(ids[0]);
+    expect(queryIndex(built, 'solaris', { limit: 10, embeddedOnly: true })[0]?.id).toBe(ids[0]);
+    return ids;
+  };
+
+  it('puts the better-rated film first when the popularity is within 10%', () => {
+    expect(order(row('Q1', 43, 0.6), row('Q2', 41, 0.8))).toEqual(['Q2', 'Q1']);
+    expect(order(row('Q1', 100, 0.6), row('Q2', 90, 0.8))).toEqual(['Q2', 'Q1']);
+    expect(order(row('Q1', 43, null), row('Q2', 41, 0.1))).toEqual(['Q2', 'Q1']);
+  });
+
+  it('puts the more popular film first beyond 10%, whatever the rating', () => {
+    expect(order(row('Q1', 41, 0.9), row('Q2', 60, 0.1))).toEqual(['Q2', 'Q1']);
+  });
+
+  it('measures the 10% from the most popular film of the group', () => {
+    expect(order(row('Q1', 85, 0.9), row('Q2', 100, 0.5), row('Q3', 92, 0.7))).toEqual(['Q3', 'Q2', 'Q1']);
+  });
+
+  it('falls back to popularity, then the lower item number', () => {
+    expect(order(row('Q10', 40, 0.5), row('Q9', 40, 0.5))).toEqual(['Q9', 'Q10']);
+    expect(order(row('Q1', 41, 0.5), row('Q2', 43, 0.5))).toEqual(['Q2', 'Q1']);
+  });
+
+  it('does not let a hidden film or a series set the measure', () => {
+    const near = [row('Q1', 43, 0.6), row('Q2', 41, 0.8)];
+    expect(order(...near, row('Q3', 90, 0.1, { hidden: true }))).toEqual(['Q2', 'Q1']);
+    const withSeries = buildIndex([...near, row('Q4', 90, null, { kind: 'series', embedded: false })], []);
+    expect(queryIndex(withSeries, 'solaris', { limit: 10 }).map((hit) => hit.id)).toEqual(['Q4', 'Q2', 'Q1']);
+    expect(textNames(withSeries).title('Solaris')?.id).toBe('Q2');
+  });
+
+  it('keeps films with different titles by popularity', () => {
+    const other = (id: string, title: string, sitelinks: number, quality: number) => row(id, sitelinks, quality, { title });
+    const built = buildIndex([other('Q1', 'Solaris One', 43, 0.1), other('Q2', 'Solaris Two', 42, 0.9), other('Q3', 'Solaris Three', 41, 0.5)], []);
+    expect(queryIndex(built, 'solaris', { limit: 10 }).map((hit) => hit.id)).toEqual(['Q1', 'Q2', 'Q3']);
+  });
+
+  it('reads the rating from the catalog', async () => {
+    const own = await openDb('memory:');
+    try {
+      await own.db.insert(film).values([
+        { id: 'Q1', title: 'Solaris', sitelinks: 43, quality: 0.6 },
+        { id: 'Q2', title: 'Solaris', sitelinks: 41, quality: 0.8 },
+      ]);
+      expect(queryIndex(await loadIndex(own.db), 'solaris', { limit: 10 }).map((hit) => hit.id)).toEqual(['Q2', 'Q1']);
+    } finally {
+      await own.close();
+    }
   });
 });
 

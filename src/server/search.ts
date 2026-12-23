@@ -84,6 +84,8 @@ export type TitleRow = {
   kind: TitleKind;
   title: string;
   sitelinks: number;
+  /** The stored acclaim of a film (`film.quality`); none for a series. */
+  quality?: number | null;
   embedded: boolean;
   /** Hidden in the admin: found only by the admin search. */
   hidden: boolean;
@@ -106,6 +108,8 @@ export interface TitleEntry extends TitleRow {
   /** The trigrams of `bare`. */
   grams: Set<string>;
   qid: number;
+  /** The place in the one popularity order of all titles, 0 first (`rankTitles`). */
+  rank: number;
   /** The alternate keys, each also without its leading article. */
   alts: Array<{ key: string; bare: string }>;
 }
@@ -124,15 +128,43 @@ export interface SearchIndex {
   people: PersonEntry[];
 }
 
-export const byFame = (a: TitleEntry, b: TitleEntry) => b.sitelinks - a.sitelinks || a.qid - b.qid;
+/** The popularity order of titles, for search, typed text and the admin's list by title. */
+export const byRank = (a: TitleEntry, b: TitleEntry) => a.rank - b.rank;
+
+const byFame = (a: TitleEntry, b: TitleEntry) => b.sitelinks - a.sitelinks || a.qid - b.qid;
+const byAcclaim = (a: TitleEntry, b: TitleEntry) => (b.quality ?? -Infinity) - (a.quality ?? -Infinity) || byFame(a, b);
+
+/**
+ * Sets each title's rank: by sitelinks, then by QID. Films with equal titles share out the places
+ * they hold in that order: those within 10% of the group's most sitelinks go first, by acclaim,
+ * then the others by sitelinks. A comparison of two films with a tolerance is not transitive, so
+ * the order is computed once per group. A hidden film or a series keeps its place by sitelinks
+ * and does not count in a group.
+ */
+function rankTitles(entries: readonly TitleEntry[]): void {
+  const groups = new Map<string, TitleEntry[]>();
+  [...entries].sort(byFame).forEach((e, i) => {
+    e.rank = i;
+    if (e.kind !== 'film' || e.hidden) return;
+    const group = groups.get(e.key);
+    if (group) group.push(e);
+    else groups.set(e.key, [e]);
+  });
+  for (const group of groups.values()) {
+    const near = group.filter((e) => e.sitelinks * 10 >= group[0]!.sitelinks * 9);
+    const places = near.map((e) => e.rank);
+    near.sort(byAcclaim).forEach((e, i) => (e.rank = places[i]!));
+  }
+}
 
 export function buildIndex(titles: readonly TitleRow[], credits: readonly CreditRow[]): SearchIndex {
   const entries = titles.map((t): TitleEntry => {
     const key = normalizeTitle(t.title);
     const bare = bareOf(key);
     const alts = [...new Set((t.altKeys ?? []).map(normalizeTitle))].filter(Boolean).map((k) => ({ key: k, bare: altBareOf(k) }));
-    return { ...t, key, bare, spaced: ` ${key}`, grams: trigrams(bare), qid: Number(t.id.slice(1)), alts };
+    return { ...t, key, bare, spaced: ` ${key}`, grams: trigrams(bare), qid: Number(t.id.slice(1)), rank: 0, alts };
   });
+  rankTitles(entries);
   const byId = new Map(entries.map((e) => [e.id, e]));
   const people = new Map<string, { id: string; name: string; roles: Map<string, Role> }>();
   for (const c of credits) {
@@ -144,7 +176,7 @@ export function buildIndex(titles: readonly TitleRow[], credits: readonly Credit
   }
   const list = [...people.values()].map((p): PersonEntry => {
     const key = normalizeTitle(p.name);
-    const films = [...p.roles].map(([id, role]) => ({ entry: byId.get(id)!, role })).sort((a, b) => byFame(a.entry, b.entry));
+    const films = [...p.roles].map(([id, role]) => ({ entry: byId.get(id)!, role })).sort((a, b) => byRank(a.entry, b.entry));
     return { id: p.id, name: p.name, key, spaced: ` ${key}`, films };
   });
   return { titles: entries, people: list.filter((p) => p.key) };
@@ -200,9 +232,9 @@ function matchingPeople(index: SearchIndex, qk: string): PersonEntry[] {
 }
 
 /**
- * Titles that match `q`, ranked by match tier (fuzzy hits by similarity), then by sitelinks, then
- * by QID. The best-known films of up to two people whose name matches come after the title hits
- * and before the fuzzy ones: a name typed in full is a stronger match than a title one typo away.
+ * Titles that match `q`, ranked by match tier (fuzzy hits by similarity), then by popularity
+ * (`rankTitles`). The best-known films of up to two people whose name matches come after the title
+ * hits and before the fuzzy ones: a name typed in full is a stronger match than a title one typo away.
  */
 export function queryIndex(index: SearchIndex, q: string, opts: QueryOptions): Hit[] {
   const qk = queryKey(q);
@@ -217,7 +249,7 @@ export function queryIndex(index: SearchIndex, q: string, opts: QueryOptions): H
     const { tier, sim } = tierOf(e, qk, qb, qGrams);
     if (tier >= 0) found.push({ e, tier, sim });
   }
-  found.sort((a, b) => a.tier - b.tier || b.sim - a.sim || byFame(a.e, b.e));
+  found.sort((a, b) => a.tier - b.tier || b.sim - a.sim || byRank(a.e, b.e));
   const fuzzyFrom = found.findIndex((f) => MATCH_TIERS[f.tier] === 'fuzzy');
   const titleHits = found.map(({ e, tier }): Hit => ({ id: e.id, kind: e.kind, match: MATCH_TIERS[tier]! }));
   const strong = fuzzyFrom < 0 ? titleHits : titleHits.slice(0, fuzzyFrom);
@@ -255,10 +287,10 @@ export const onlyClosest = (hits: ReadonlyArray<Pick<Hit, 'match'>>): boolean =>
 export async function loadIndex(db: Db): Promise<SearchIndex> {
   const [titles, credits] = await Promise.all([
     db.execute<TitleRow>(sql`
-      select f.id, 'film' as kind, f.title, f.sitelinks, (e.film_id is not null) as embedded, f.hidden, f.alt_keys as "altKeys"
+      select f.id, 'film' as kind, f.title, f.sitelinks, f.quality, (e.film_id is not null) as embedded, f.hidden, f.alt_keys as "altKeys"
       from ${filmEffective} f left join film_embedding e on e.film_id = f.id
       union all
-      select id, 'series', title, sitelinks, false, hidden, null from ${seriesEffective} s`),
+      select id, 'series', title, sitelinks, null, false, hidden, null from ${seriesEffective} s`),
     db.execute<CreditRow>(sql`
       select p.id as "personId", p.name, c.film_id as "filmId", c.role from (
         select id as film_id, unnest(director_qids) as person_id, 'director' as role from film

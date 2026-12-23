@@ -44,14 +44,14 @@ export const ERA_SPREAD_MIN_BANDS = 3;
 /**
  * The caps of one request. A person's films keep the series cap but not the genre or era cap: a
  * director's films often share one genre and one period. The era spread is also off when the
- * request bounds the years (a decade, or newer than the seed) and, on an implicit request, when
+ * request bounds the release (a decade, a year, new films, or newer than the seed) and, on an implicit request, when
  * the "About you" answers name 1 or 2 bands, which the stated-era quota fills on purpose. Under the
  * seed rules (`seedRules`) the seed's own series or franchise admits one film.
  */
 export function requestCaps(input: RecommendInput, weights: Weights, seed?: Candidate | null): Caps {
   const { request, profile } = input;
   const bands = implicitRequest(request) ? (profile.stated?.eras.length ?? 0) : 0;
-  const spread = !request.onlyIds && !request.years && !request.seed?.modifiers.includes('newer') && (bands === 0 || bands >= ERA_SPREAD_MIN_BANDS);
+  const spread = !request.onlyIds && !request.years && !request.released && !request.seed?.modifiers.includes('newer') && (bands === 0 || bands >= ERA_SPREAD_MIN_BANDS);
   return {
     ...weights,
     ...(request.onlyIds && { maxPerGenre: Infinity }),

@@ -29,6 +29,7 @@ describe('loadEnv', () => {
 
   it('rejects an unknown database scheme', () => {
     expect(() => loadEnv({ DATABASE_URL: 'mysql://x' })).toThrow();
+    expect(() => loadEnv({ CINEMATCH_TODAY: '2024-6-1' })).toThrow();
   });
 
   it('lists every variable in .env.example with an empty value and a comment', () => {

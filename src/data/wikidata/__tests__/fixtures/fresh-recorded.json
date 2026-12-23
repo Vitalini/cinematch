@@ -1,0 +1,24 @@
+{
+"released": [
+{"film":"Q111940088","title":"Kandahar (2023 film)","date":"2023-06-22T00:00:00Z","precision":"11","label":"Kandahar","dur":"92"},
+{"film":"Q111940088","title":"Kandahar (2023 film)","date":"2023-05-26T00:00:00Z","precision":"11","label":"Kandahar","dur":"92"},
+{"film":"Q116733128","title":"The Pope's Exorcist","date":"2023-05-10T00:00:00Z","precision":"11","label":"The Pope's Exorcist","dur":"103"},
+{"film":"Q116733128","title":"The Pope's Exorcist","date":"2023-05-05T00:00:00Z","precision":"11","label":"The Pope's Exorcist","dur":"103"},
+{"film":"Q116733128","title":"The Pope's Exorcist","date":"2023-04-14T00:00:00Z","precision":"11","label":"The Pope's Exorcist","dur":"103"},
+{"film":"Q116733128","title":"The Pope's Exorcist","date":"2023-04-06T00:00:00Z","precision":"11","label":"The Pope's Exorcist","dur":"103"},
+{"film":"Q115805854","title":"The Kerala Story","date":"2023-05-05T00:00:00Z","precision":"11","label":"The Kerala Story"},
+{"film":"Q31271369","title":"Fast X","date":"2023-05-18T00:00:00Z","precision":"11","label":"Fast X","dur":"141"},
+{"film":"Q31271369","title":"Fast X","date":"2023-05-17T00:00:00Z","precision":"11","label":"Fast X","dur":"141"},
+{"film":"Q31271369","title":"Fast X","date":"2023-05-19T00:00:00Z","precision":"11","label":"Fast X","dur":"141"},
+{"film":"Q108872432","title":"Hypnotic (2023 film)","date":"2023-05-26T00:00:00Z","precision":"11","label":"Hypnotic","dur":"93"},
+{"film":"Q108872432","title":"Hypnotic (2023 film)","date":"2023-05-12T00:00:00Z","precision":"11","label":"Hypnotic","dur":"93"},
+{"film":"Q108872432","title":"Hypnotic (2023 film)","date":"2023-05-11T00:00:00Z","precision":"11","label":"Hypnotic","dur":"93"},
+{"film":"Q108872432","title":"Hypnotic (2023 film)","date":"2023-08-23T00:00:00Z","precision":"11","label":"Hypnotic","dur":"93"},
+{"film":"Q108872432","title":"Hypnotic (2023 film)","date":"2023-06-08T00:00:00Z","precision":"11","label":"Hypnotic","dur":"93"},
+{"film":"Q108872432","title":"Hypnotic (2023 film)","date":"2023-12-07T00:00:00Z","precision":"11","label":"Hypnotic","dur":"93"},
+{"film":"Q108872432","title":"Hypnotic (2023 film)","date":"2023-08-10T00:00:00Z","precision":"11","label":"Hypnotic","dur":"93"},
+{"film":"Q108872432","title":"Hypnotic (2023 film)","date":"2023-03-12T00:00:00Z","precision":"11","label":"Hypnotic","dur":"93"},
+{"film":"Q108872432","title":"Hypnotic (2023 film)","date":"2023-05-24T00:00:00Z","precision":"11","label":"Hypnotic","dur":"93"}
+],
+"top": {"items":[{"project":"en.wikipedia","access":"all-access","year":"2023","month":"06","day":"all-days","articles":[{"article":"Main_Page","views":140348885,"rank":1},{"article":"Special:Search","views":37136289,"rank":2},{"article":"Fast_X","views":3178786,"rank":18},{"article":"Hypnotic_(2023_film)","views":822355,"rank":141},{"article":"The_Kerala_Story","views":697321,"rank":184},{"article":"Kandahar_(2023_film)","views":645331,"rank":217},{"article":"The_Pope's_Exorcist","views":470289,"rank":393}]}]}
+}

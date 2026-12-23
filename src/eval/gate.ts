@@ -5,8 +5,8 @@
  *
  * Blocking: every system's judged top-5 coverage is at least 0.9, the engine's golden
  * Precision@5 beats both baselines, the age properties P1, P3 and P4 hold, the "About you"
- * properties A1-A6 and A9-A15 hold, and the typed-request properties X1-X7 hold. Reported only:
- * P@5 against the 0.6 target (the labels are provisional), the age property P2, the about
+ * properties A1-A6 and A9-A15 hold, the typed-request properties X1-X7 hold, and no list for
+ * children holds an untagged fresh-lane film. Reported only: P@5 against the 0.6 target (the labels are provisional), the age property P2, the about
  * properties A7 and A8, the cinephile requests (X8), and the optional MovieLens check.
  */
 import { isMain, runCli } from '../cli.ts';
@@ -15,6 +15,7 @@ import { openDb } from '../db/client.ts';
 import { loadTextNames } from '../server/text-names.ts';
 import { checkAboutProperties, formatAboutTable, loadAboutQueries, runAboutEval } from './about.ts';
 import { checkAgeProperties, formatAgeTable, loadAgeQueries, runAgeEval } from './age.ts';
+import { checkUntagged, childLists } from './fresh.ts';
 import { assertCoverage } from './golden.ts';
 import { runMovieLens } from './movielens.ts';
 import { checkTextProperties, formatTextTable, loadFrozen, runTextEval } from './text.ts';
@@ -59,6 +60,7 @@ async function main(): Promise<void> {
     const text = await runTextEval(catalog, db, deps, loadFrozen());
     console.log(formatTextTable(text));
     console.log(checkTextProperties(text));
+    console.log(checkUntagged(await childLists(catalog), catalog.byId));
   } finally {
     await close();
   }

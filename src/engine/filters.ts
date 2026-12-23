@@ -1,5 +1,6 @@
 import { activeNeverGenres, ceilingOf, implicitRequest, neverOk, requestCompany, withinCeiling } from './about.ts';
-import { minorRule } from './age.ts';
+import { anyRule, minorRule } from './age.ts';
+import { releasedIn } from './fresh.ts';
 import type { Axes, Candidate, Filters, RecommendInput, SeedModifier } from './types.ts';
 
 /** The highest `min_age` of a film for children (PG). */
@@ -69,7 +70,8 @@ export function requestAxisBounds(input: RecommendInput, seed?: Candidate | null
  * The hard filters of a request. Loved and liked films count as seen: they shape the taste
  * vector but are never picked. A seed adds itself to the exclusions and may tighten the runtime
  * (`shorter`), ask for films released after it (`newer`) or bound an axis (`lighter`, `darker`,
- * `faster`; see `requestAxisBounds`). The text may name a decade, bound an axis and rule a genre
+ * `faster`; see `requestAxisBounds`). The text may name a decade, a
+ * year or new films, bound an axis and rule a genre
  * out. A viewer under 18 adds the rule for their age, whatever the request.
  */
 export function buildFilters(input: RecommendInput, seed?: Candidate | null): Filters {
@@ -89,6 +91,7 @@ export function buildFilters(input: RecommendInput, seed?: Candidate | null): Fi
     maxRuntimeMin,
     afterYear,
     beforeYear: request.years ? request.years.to + 1 : null,
+    released: request.released ?? null,
     ...requestAxisBounds(input, seed),
     kids: requestCompany(request, profile.stated) === 'kids',
     childAge: rule.childAge,
@@ -144,27 +147,40 @@ export function familyFilm(c: Suitable): boolean {
   );
 }
 
+/** False when the mood row holds an estimated minimum age above `age`; a row without one sets no limit. */
+const tagAgeFits = (c: Pick<Candidate, 'mood'>, age: number) => (c.mood?.ageMin ?? 0) <= age;
+
 /**
  * The child rule at age floor `age` (under 13). A tagged film: the higher of its estimated minimum
  * age and its rating age at most `age`, never horror or war, an intensity below level 5, and
  * under 10 also made for families, judged from memory or with a second sign. A film without tags
  * follows the untagged rule; from 10 a rated film at most `age` without horror or war also passes.
+ * An estimated minimum age above `age` keeps a film out even when its row holds no family flag.
  */
 export function childOk(c: Suitable, age: number): boolean {
+  if (!tagAgeFits(c, age)) return false;
   if (!tagged(c)) return untaggedFamilyFilm(c) || (age >= FAMILY_REQUIRED_BELOW && c.minAge != null && c.minAge <= age && childSafeGenres(c));
   const { mood } = c;
-  if (Math.max(mood.ageMin, c.minAge ?? 0) > age || !childSafeGenres(c) || mood.axes.intensity >= CHILD_INTENSITY_BELOW) return false;
+  if ((c.minAge ?? 0) > age || !childSafeGenres(c) || mood.axes.intensity >= CHILD_INTENSITY_BELOW) return false;
   return age >= FAMILY_REQUIRED_BELOW || (mood.family && (mood.known === true || secondSignal(c)));
 }
 
 /**
- * Teen rule at age floor `age`: a rated film from its minimum age (PG-13 from 13, R at 17, NC-17
- * never); an unrated film only with a mood row, a mild intensity and no horror.
+ * Teen rule at age floor `age`: never a film with an estimated minimum age above it. Of the rest,
+ * a rated film from its minimum age (PG-13 from 13, R at 17, NC-17 never); an unrated film only
+ * with a mood row, a mild intensity and no horror.
  */
 export function teenOk(c: Pick<Candidate, 'minAge' | 'mood' | 'genres'>, age: number): boolean {
+  if (!tagAgeFits(c, age)) return false;
   if (c.minAge != null) return c.minAge <= age;
   return c.mood != null && c.mood.axes.intensity <= TEEN_MAX_INTENSITY && !c.genres.includes('horror');
 }
+
+/**
+ * A fresh-lane film without committed tags: its axes are estimates, so no suitability rule admits
+ * it. The release date is not read, so the film stays out until its tags arrive.
+ */
+const awaitsTags = (c: Suitable & Pick<Candidate, 'lane'>) => c.lane === 'fresh' && !tagged(c);
 
 /** A film with an unknown runtime fails any runtime limit. */
 export function passesFilters(c: Candidate, f: Filters): boolean {
@@ -173,6 +189,8 @@ export function passesFilters(c: Candidate, f: Filters): boolean {
   if (f.maxRuntimeMin != null && (c.runtimeMin == null || c.runtimeMin > f.maxRuntimeMin)) return false;
   if (f.afterYear != null && (c.year == null || c.year <= f.afterYear)) return false;
   if (f.beforeYear != null && (c.year == null || c.year >= f.beforeYear)) return false;
+  if (f.released && !releasedIn(c.releaseDate, f.released)) return false;
+  if (anyRule(f) && awaitsTags(c)) return false;
   if (f.kids && !familyFilm(c)) return false;
   if (f.childAge != null && !childOk(c, f.childAge)) return false;
   if (f.teenAge != null && !teenOk(c, f.teenAge)) return false;

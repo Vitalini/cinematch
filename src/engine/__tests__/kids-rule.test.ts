@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { childOk, familyFilm } from '../filters.ts';
+import { buildFilters, childOk, familyFilm, passesFilters } from '../filters.ts';
 import { CLOSE_MOODS, fitsMood } from '../mmr.ts';
 import { normaliseAxis } from '../moods.ts';
 import { recommend } from '../recommend.ts';
-import type { Candidate, MoodId, RecommendResult } from '../types.ts';
+import type { Candidate, MoodId, RecommendInput, RecommendResult } from '../types.ts';
 import { fixtureCandidates, fixtureSource, fixtureTaggedCandidates, fixtureTaggedSource, input } from './fixture-source.ts';
 
 /** A film with genre buckets, a rating age, an intensity level of 1-5 and a tag row (or none). */
@@ -13,6 +13,18 @@ function film(genres: string[], minAge: number | null, intensity: number, tag: {
   return { ...fixtureTaggedCandidates[0]!, genres, minAge, mood: { axes, fits: {}, familyOk: false, ...mood } };
 }
 const familyKnown = (age: number) => ({ family: true, age, known: true });
+
+describe('the tag age under the child rule', () => {
+  it('hides a film above the age of the child, also when its row holds no family flag', () => {
+    const half = (age: number | null) => {
+      const c = film(['family'], 0, 2, null);
+      return { ...c, mood: { ...c.mood!, ageMin: age } };
+    };
+    expect(childOk(half(12), 11)).toBe(false);
+    expect(childOk(half(12), 12)).toBe(true);
+    expect(childOk(half(null), 7)).toBe(true);
+  });
+});
 
 describe('the With-kids rule', () => {
   it('admits a tagged film made for families at PG or younger, known or with a second sign, below intensity 5', () => {
@@ -77,6 +89,40 @@ describe('the child rule', () => {
     expect(childOk(film(['drama', 'horror'], 8, 3, null), 11)).toBe(false);
     expect(childOk(film(['drama'], 13, 3, null), 12)).toBe(false);
     expect(childOk(film(['family'], null, 2, null), 7)).toBe(true);
+  });
+});
+
+describe('a fresh-lane film without committed tags', () => {
+  /** A family film rated PG that the untagged rules admit at every age, in the fresh lane. */
+  const untagged: Candidate = { ...film(['family'], 8, 2, null), lane: 'fresh', tagged: false };
+  const withTag: Candidate = { ...film(['family'], 8, 2, familyKnown(6)), lane: 'fresh', tagged: true };
+  const withKids = input({ company: 'kids' });
+  /** A viewer whose age floor is `age`. */
+  const aged = (age: number) => input({}, { viewer: { birthYear: 2026 - age - 1, refYear: 2026 } });
+  const passes = (c: Candidate, req: RecommendInput) => passesFilters(c, buildFilters(req));
+
+  it('is left out with kids; with a tag it follows the kids rules', () => {
+    expect(passes(untagged, withKids)).toBe(false);
+    expect(passes(withTag, withKids)).toBe(true);
+    expect(passes({ ...film(['family'], 8, 2, familyKnown(10)), lane: 'fresh', tagged: true }, withKids)).toBe(false);
+  });
+
+  it('is left out for a viewer under 18, and shown to an adult and to a viewer without a year of birth', () => {
+    for (const age of [7, 11, 13, 17]) expect(passes(untagged, aged(age)), `age ${age}`).toBe(false);
+    expect(passes(withTag, aged(17))).toBe(true);
+    expect(passes(untagged, aged(18))).toBe(true);
+    expect(passes(untagged, input())).toBe(true);
+  });
+
+  it('counts as untagged with a family flag but no age', () => {
+    const half: Candidate = { ...untagged, mood: { ...untagged.mood!, family: true, known: true } };
+    expect(passes(half, withKids)).toBe(false);
+    expect(passes(half, aged(17))).toBe(false);
+  });
+
+  it('stays out after its release window ends, and outside the lane follows the rules for untagged films', () => {
+    expect(passes({ ...untagged, releaseDate: '1990-05-01' }, withKids)).toBe(false);
+    for (const req of [withKids, aged(7), aged(17)]) expect(passes({ ...untagged, lane: null }, req)).toBe(true);
   });
 });
 

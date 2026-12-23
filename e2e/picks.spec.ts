@@ -37,6 +37,29 @@ test('a first visit goes through onboarding, then a mood gives five cards with r
   }
 });
 
+// The `dated` project runs this on the server whose request day is 2024-06-01; the server without a
+// fixed day listens on the port before it.
+test('a request day changes no pick, and a fresh film among the picks carries the mark @dated', async ({ page, baseURL }) => {
+  const cards = page.getByTestId('film-card');
+  const picks = async (origin: string) => {
+    await page.goto(origin);
+    await page.getByRole('button', { name: new RegExp(`^${t.moods.calm_beautiful.label}`) }).click();
+    await expect(cards).toHaveCount(5);
+    return cards.getByRole('heading').allTextContents();
+  };
+  const undated = new URL(baseURL!);
+  undated.port = String(Number(undated.port) - 1);
+  expect(await picks(baseURL!)).toEqual(await picks(undated.href));
+
+  await page.goto(baseURL!);
+  await page.getByTestId('filters-toggle').click();
+  await page.getByLabel('Or describe it').fill('a drama from 2023');
+  await page.getByRole('button', { name: 'Find films' }).click();
+  const fresh = cards.filter({ has: page.getByRole('heading', { name: 'Perfect Days' }) });
+  await expect(fresh.locator('.card-meta')).toContainText(`2023 · ${t.card.fresh} · `, { timeout: 30_000 });
+  await expect(cards.filter({ hasText: t.card.fresh })).toHaveCount(1);
+});
+
 test('free text with a runtime limit returns films inside the limit', async ({ page }) => {
   await page.goto('/');
   await page.getByTestId('filters-toggle').click();

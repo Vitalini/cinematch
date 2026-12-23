@@ -1,9 +1,11 @@
 import { sql } from 'drizzle-orm';
 import { QUERY_PREFIX, type Embedder } from '../data/embed/model.ts';
 import type { Db } from '../db/client.ts';
+import { freshWindow } from '../engine/fresh.ts';
 import { MOOD_GENRES, MOODS } from '../engine/moods.ts';
 import type { Axes, CandidateSource, Company, MoodId, RecommendRequest, SeedModifier } from '../engine/types.ts';
 import { dot, meanUnit } from '../engine/vector.ts';
+import { normalizeTitle } from './search.ts';
 import type { TextNames, TitleHit } from './text-names.ts';
 import { GENRE_THEME_IDS, type GenreTheme } from './theme-ids.ts';
 
@@ -25,6 +27,9 @@ export interface DroppedPhrase {
   with?: string;
 }
 
+/** When the wanted films came out: a typed year, or a word that only the request day turns into dates (`withReleaseBound`). */
+export type Recency = 'new' | 'this_year' | 'last_year' | number;
+
 export interface ParsedText {
   request: Partial<Omit<RecommendRequest, 'k'>>;
   /** Text left after the rules, embedded into `queryVector` when it carries content. */
@@ -33,6 +38,8 @@ export interface ParsedText {
   applied?: AppliedWord[];
   /** The phrases the rules understood and left out; absent when none. */
   dropped?: DroppedPhrase[];
+  /** The recency word or the year the text names; absent when none. */
+  recency?: Recency;
   /** The embedded text has words no rule reads: the picks also rank by their meaning. */
   semantic?: true;
   /** The person the text names; their films are the request's `onlyIds`. */
@@ -509,17 +516,151 @@ export function otherWords(text: string): string[] {
   return contentWords(left).filter((w) => !CONNECTIVES.has(w) && !MOOD_WORDS.has(w) && !OTHER_FILLER.has(w));
 }
 
+/** The words of the embedded text that no rule reads: a typed year stays in the text but is read. */
+const unreadWords = (out: ParsedText) => otherWords(out.rest).filter((w) => w !== String(out.recency));
+
 /**
  * Reads the person the rest of a text names (`TextNames.person`): their films become the
  * request's `onlyIds`, and their name and the filler around it leave the embedded text.
  */
 function readPerson(out: ParsedText, names: TextNames): void {
-  const person = names.person(out.rest, otherWords(out.rest));
+  const person = names.person(out.rest, unreadWords(out));
   if (!person) return;
   out.request.onlyIds = person.filmIds;
   out.person = { id: person.id, name: person.name, role: person.role };
   const left = `${out.rest.slice(0, person.start)} ${out.rest.slice(person.end)}`;
   out.rest = dropConnectives(left, OTHER_FILLER);
+}
+
+/** Words that stand for a film. */
+const FILM_WORDS = String.raw`\b(?:(?:short|family|feature)\s+)?(?:films?|movies?|pictures?|flicks?|releases?)\b`;
+const NEW_WORDS = String.raw`\b(?:(?:brand[- ])?new|(?:most\s+)?recent|latest)\b`;
+/** A movement, a season and the places whose names start with "New". */
+const NOT_NEW = String.raw`(?!\s+(?:wave|age|hollywood|years?(?:['’]s)?|york|orleans|zealand|england|jersey|mexico|delhi|guinea|hampshire)\b)`;
+/** Words before "new" that make it a subject or a person: "about a new romance", "I am new, a comedy please". Not "how about a new comedy". */
+const NOT_ASKED = String.raw`(?<!(?<!\b(?:how|what)\s+)\babout\s+(?:an?\s+|the\s+)?|\b(?:am|are|someone|somewhere)\s+|\b(?:i['’]m|we['’]re|you['’]re)\s+)`;
+/** Words that refuse what follows: "no films from 2025", "I don't want new movies", "anything but new films". Not "why not a new comedy". */
+const REFUSED = String.raw`(?:(?<!\bwhy\s+)\bnot|\b(?:no|nothing|without|never|avoid|skip|except(?:\s+for)?|excluding|(?:any|every)thing\s+but|(?:other|rather)\s+than|(?:do\s+not|don['’]?t)\s+(?:want|like|need|show(?:\s+me)?)))(?:\s+(?:an?|any|anything|the|really|too|very|so|overly|to\s+(?:see|watch)))*`;
+/** Adjectives of a film that no other rule reads: where it is from, how good it is, what form it has. */
+const FILM_ADJECTIVES = [
+  String.raw`(?:(?:north|south|west|east|latin)\s+)?(?:african|american|asian|european|korean)`,
+  'algerian|arabic|argentin(?:e|ian)|australian|austrian|belgian|bosnian|brazilian|british|bulgarian|canadian|chilean|chinese|colombian|croatian|cuban|czech|danish|dutch|egyptian|english|estonian',
+  'filipino|finnish|french|georgian|german|greek|hungarian|icelandic|indian|indonesian|iranian|iraqi|irish|israeli|italian|japanese|kazakh|lebanese|lithuanian|malaysian|mexican|moroccan|nigerian|nordic|norwegian',
+  'palestinian|persian|peruvian|polish|portuguese|romanian|russian|scandinavian|scottish|senegalese|serbian|singaporean|slovak|spanish|swedish|swiss|taiwanese|thai|tunisian|turkish|ukrainian|vietnamese|welsh',
+  'acclaimed|amazing|award[- ]winning|best|big|big[- ]budget|cool|decent|excellent|foreign|good|great|highly[- ]rated|independent|indie|interesting|international|low[- ]budget|original|popular|short|well[- ](?:made|reviewed)',
+  'absurd(?:ist)?|art[- ]?house|biographical|black[- ]and[- ]white|coming[- ]of[- ]age|dystopian|erotic|experimental|historical|live[- ]action|offbeat|political|post[- ]apocalyptic|psychological|quirky|satirical|silent|supernatural|surreal',
+].join('|');
+/** Nouns that name a kind of film when a genre or a film word follows them at once: "new superhero comedy", but not "her new kids, a comedy". */
+const FILM_NOUNS = String.raw`children['’]?s|christmas|family|halloween|holiday|kids['’]?|martial[- ]arts|monster|noir|period|samurai|spy|superhero|survival|teen(?:age)?|vampire|zombie`;
+/** Words that "new" describes in a story, or that start another phrase: "the new girl film", "new to films". */
+const NOT_A_FILM_KIND = 'a|an|the|and|or|but|to|in|at|on|for|with|of|from|by|as|about|than|that|who|which|this|here|there|is|are|not|no|baby|beginning|boy|boyfriend|car|city|dad|events?|father|friends?|girl|girlfriend|guy|history|home|house|husband|job|kid|kind|life|love|man|marriage|mom|mother|mum|neighbou?rs?|parents?|past|place|relationship|school|start|student|teacher|times?|town|types?|way|wife|woman|world';
+/**
+ * "new" before a film word, a genre, a mood word or a decade: "new comedy", but not "new kids".
+ * Adjectives and a comma may stand between ("new French comedy", "a new, funny film"), and one
+ * other word before a film word ("a new vampire movie", "the latest Nolan film").
+ */
+const NEW_FILM_RE = new RegExp(
+  [
+    String.raw`(?<!${REFUSED}\s+)${NOT_ASKED}(?<new>${NEW_WORDS})${NOT_NEW}(?:\s*,|\s+and\b)?(?=\s+(?:`,
+    String.raw`(?:(?:critically\s+|really\s+|very\s+)?(?:${FILM_ADJECTIVES})(?:[- ]language)?(?:\s*,\s*(?:and\s+)?|\s+(?:and\s+)?))*(?:(?:${FILM_NOUNS})\s+)?`,
+    `(?:${[FILM_WORDS, ROMCOM, MOOD_CUE_RE.source, ERA_RE.source, ...[...TEXT_GENRES, ...NAMED_ONLY, ...AXIS_WORDS].map(([re]) => re.source)].join('|')})`,
+    String.raw`|(?<kind>(?!(?:${NOT_A_FILM_KIND})\b)[\p{L}'’-]+)\s+${FILM_WORDS}))`,
+  ].join(''),
+  'giu',
+);
+/** "something new", "anything new" and "what's new", which name no film word. Not "new to me": that film may be old. */
+const ASKED_NEW_RE = new RegExp(
+  String.raw`(?:(?<=\b(?:something|anything)\s+)(?<!${REFUSED}\s+(?:something|anything)\s+)${NEW_WORDS}|\bwhat(?:['’]?s|\s+is)\s+new\b)${NOT_NEW}(?!\s+to\s+(?:me|us|him|her|them)\b)`,
+  'gi',
+);
+/**
+ * A year from 1920, "this year" or "last year", with the words that join it. The groups before and
+ * after it say when it is no single release year: a setting or a subject ("set in 1944", "about
+ * the 2008 crisis", "the war of 1944", "born in 2015"), one end of a range ("before 2010", "2015 or
+ * later") or a year that is not wanted ("no films from 2025").
+ */
+const DATE_RE = new RegExp(
+  [
+    String.raw`(?<setting>\b(?:(?:set|place|happens|happening)\s+(?:in|during|around)|about|born\s+in|(?:war|crisis|revolution|uprising|battle|spring|summer|autumn|fall|winter)\s+of)\s+(?:the\s+)?(?:year\s+)?)?`,
+    String.raw`(?<from>(?:\b(?:before|after|since|until|till|than|by|pre|post|up\s+to|through|prior\s+to)|${REFUSED}(?:\s+${NEW_WORDS})?(?:\s+${FILM_WORDS})?)(?:\s+(?:from|in))?[\s-]+)?`,
+    String.raw`(?:\b(?:released|from|in|of|the\s+year)\s+)*`,
+    String.raw`(?:(?<![\w'’$£€])(?<!\d[.,])(?<year>19[2-9]\d|20\d\d)(?![\w'’])|(?<!\bthe\s+)\b(?<word>this|last)\s+year(?:['’]s)?\b(?!\s+of\b))`,
+    String.raw`(?<onwards>\s*(?:\+|onwards?\b|(?:or|and)\s+(?:later|newer|after|older|earlier|before)\b))?`,
+  ].join(''),
+  'gi',
+);
+
+/** True when the phrase is the title of a catalogue title, not only the start of one. */
+function isTitle(phrase: string, names: TextNames): boolean {
+  const hit = names.title(phrase);
+  return (hit != null && normalizeTitle(hit.title) === normalizeTitle(phrase)) || names.altTitle(phrase) != null;
+}
+
+/** Where the text writes a title: its seed phrase, or the whole text when it is only a catalogue title. */
+function titleSpans(text: string, names: TextNames): { seed: [number, number] | null; whole: [number, number] | null } {
+  const spanOf = (phrase: string): [number, number] | null => {
+    const m = text.match(new RegExp(words(phrase).map(escapeRegExp).join('\\s+'), 'i'));
+    return m && [m.index!, m.index! + m[0].length];
+  };
+  // A capitalised seed phrase or a bare number is a title also when the catalogue lacks it ("like 1984").
+  const unknown = parseSeed(text)?.titles.at(-1);
+  const seed = titleSpan(text, names) ?? (unknown && /\p{Lu}|^\d+$/u.test(unknown) ? spanOf(unknown) : null);
+  const alone = [text.trim(), text.replace(MODIFIER_RE, ' ').replace(CLAUSE_RE, '').trim()].find((p) => p !== '' && isTitle(p, names));
+  return { seed, whole: alone ? spanOf(alone) : null };
+}
+
+/**
+ * Reads when the wanted films came out. "New", "recent" and "latest" count before a film word, a
+ * genre or a mood word, with or without adjectives between, and in "something new", "anything new" and "what's new"; "this year", "last
+ * year" and a four-digit year name one year. A title never holds one ("like 1984", "Blade Runner
+ * 2049"). Two different years, an open range and an unwanted year are dropped, not guessed. A decade wins over
+ * the others, and a year over "new". The words read leave the text; a typed year stays, as a decade does.
+ */
+export function readRecency(text: string, names: TextNames): { text: string } & Pick<ParsedText, 'recency' | 'dropped'> {
+  const asked = [...text.matchAll(ASKED_NEW_RE)];
+  // "something new, new comedy" has two words; in "something new comedy" both rules read the same one.
+  const found = [...text.matchAll(NEW_FILM_RE)].filter((m) => !asked.some((a) => m.index >= a.index && m.index < a.index + a[0].length));
+  const dated = [...text.matchAll(DATE_RE)].filter((m) => !m.groups!.setting);
+  if (asked.length + found.length + dated.length === 0) return { text };
+
+  const { seed, whole } = titleSpans(text, names);
+  const outside = (span: [number, number] | null) => (m: RegExpExecArray) => !span || m.index + m[0].length <= span[0] || m.index >= span[1];
+  // "Something New" is also a film; typed alone it asks for new films.
+  // "The New Mutants film" names a film: the word between is the end of its title.
+  const inTitle = ({ groups: g }: RegExpExecArray) => g!.kind != null && ['', 'the '].some((the) => isTitle(`${the}${g!.new} ${g!.kind}`, names));
+  const news = [...asked, ...found.filter(outside(whole)).filter((m) => !inTitle(m))].filter(outside(seed));
+  // "Death Race 2000 tonight": the year is the end of a title the text holds.
+  const endsTitle = (m: RegExpExecArray) => {
+    const before = words(text.slice(0, m.index + m[0].length));
+    return m.groups!.year != null && [2, 3, 4, 5].some((n) => before.length >= n && isTitle(before.slice(-n).join(' '), names));
+  };
+  const dates = dated.filter(outside(whole)).filter((m) => outside(seed)(m) && !endsTitle(m));
+
+  const era = text.match(ERA_RE)?.[0];
+  const years = [...new Set(dates.map(({ groups: g }): Recency => (g!.year ? Number(g!.year) : g!.word!.toLowerCase() === 'this' ? 'this_year' : 'last_year')))];
+  const range = years.length > 1 || dates.some(({ groups: g }) => g!.from || g!.onwards);
+  const last = dates.at(-1);
+  const span = last && text.slice(dates[0]!.index, last.index + last[0].length).trim();
+
+  const dropped: DroppedPhrase[] = [];
+  if (range) dropped.push({ phrase: span!, reason: 'not_supported' });
+  else if (span && era) dropped.push({ phrase: span, reason: 'conflict', with: era });
+  const rival = era ?? (range ? span : undefined);
+  if (rival) for (const m of news.slice(0, 1)) dropped.push({ phrase: m.groups?.new ?? m[0], reason: 'conflict', with: rival });
+
+  const recency = rival ? undefined : (years[0] ?? (news.length ? 'new' : undefined));
+  const read = [...news, ...(rival ? [] : dates.filter((m) => m.groups!.word))].sort((a, b) => b.index - a.index);
+  return { text: read.reduce(cut, text), ...(recency != null && { recency }), ...(dropped.length && { dropped }) };
+}
+
+/** The parse with its recency word turned into dates from the request day. A year after the next one is no release year. */
+export function withReleaseBound(parsed: ParsedText, today: string): ParsedText {
+  const { recency } = parsed;
+  if (recency == null) return parsed;
+  if (recency === 'new') return { ...parsed, request: { ...parsed.request, released: freshWindow(today) } };
+  const thisYear = Number(today.slice(0, 4));
+  const year = recency === 'this_year' ? thisYear : recency === 'last_year' ? thisYear - 1 : recency;
+  return year > thisYear + 1 ? parsed : { ...parsed, request: { ...parsed.request, years: { from: year, to: year } } };
 }
 
 /**
@@ -541,7 +682,7 @@ export async function parseText(text: string, deps: ParseDeps): Promise<ParsedTe
   return { ...(await readText(alt.title, deps)), altTitle: { filmId: alt.id, title: alt.title } };
 }
 
-/** True when the rules read a mood, genre, era, person, company, length or negation from the text. */
+/** True when the rules read a mood, genre, era, recency word, person, company, length or negation from the text. */
 function readsStructure(text: string, parsed: ParsedText): boolean {
   const r = parsed.request;
   const negations = readNegations(text);
@@ -550,6 +691,7 @@ function readsStructure(text: string, parsed: ParsedText): boolean {
       r.genres?.length ||
       r.namedGenres?.length ||
       r.years ||
+      parsed.recency != null ||
       parsed.person ||
       r.company ||
       r.maxRuntimeMin != null ||
@@ -562,8 +704,9 @@ function readsStructure(text: string, parsed: ParsedText): boolean {
 /** The rules and the embedded rest of one text, as `parseText` describes them. */
 async function readText(text: string, deps: ParseDeps): Promise<ParsedText> {
   const negations = readNegations(text);
-  const out = parseRules(negations.text, deps.names);
-  readTopic(negations.text, out.request);
+  const { text: undated, dropped: undatable = [], recency } = readRecency(negations.text, deps.names);
+  const out: ParsedText = { ...parseRules(undated, deps.names), ...(recency != null && { recency }) };
+  readTopic(undated, out.request);
   if (!out.series && !out.didYouMean) readPerson(out, deps.names);
   // A genre word inside the seed's title or the person's name ("like Space Jam") names no genre: it lifts no never genre.
   if (out.request.seed || out.person) {
@@ -572,7 +715,7 @@ async function readText(text: string, deps: ParseDeps): Promise<ParsedText> {
     else delete out.request.namedGenres;
   }
   const applied = [...negations.applied];
-  const dropped = [...negations.dropped, ...(out.dropped ?? [])];
+  const dropped = [...negations.dropped, ...undatable, ...(out.dropped ?? [])];
   if (hasContent(out.rest)) {
     const [queryVector] = await deps.embedder.embed([QUERY_PREFIX + out.rest]);
     out.request.queryVector = queryVector!;
@@ -588,7 +731,7 @@ async function readText(text: string, deps: ParseDeps): Promise<ParsedText> {
     const topical = genres.length > 0 || out.request.includeDocumentaries === true;
     const cued = topical ? moodId != null && MOOD_GENRES[moodId].some((g) => genres.includes(g)) : MOOD_CUE_RE.test(out.rest) || feel.axes != null;
     if (moodId && cued) out.request.moodId = moodId;
-    if (otherWords(out.rest).length) out.semantic = true;
+    if (unreadWords(out).length) out.semantic = true;
   }
   const left = leftOutGenres(negations, out.rest);
   if (left.without.length) out.request.withoutGenres = left.without;

@@ -4,7 +4,8 @@ import { dirname } from 'node:path';
 import { sql } from 'drizzle-orm';
 import { loadEnv } from '../config/env.ts';
 import { getEmbedder, modelCached, type Embedder } from '../data/embed/model.ts';
-import { openDb, type Db, type DbHandle } from '../db/client.ts';
+import { DEFAULT_DATABASE_URL, openDb, pgliteDir, type Db, type DbHandle } from '../db/client.ts';
+import { removeServerMarker, writeServerMarker } from '../db/server-marker.ts';
 import type { Suitability } from '../engine/age.ts';
 import { compareQids } from '../engine/filters.ts';
 import type { CandidateSource } from '../engine/types.ts';
@@ -165,13 +166,21 @@ let signalsHooked = false;
 
 async function openRuntime(): Promise<Runtime> {
   const env = loadEnv();
-  const handle = await openDb(env.DATABASE_URL);
+  const dataDir = pgliteDir(env.DATABASE_URL ?? DEFAULT_DATABASE_URL);
+  // Next.js sets PORT to the port it listens on. Written before the folder opens, so no command opens it meanwhile.
+  if (dataDir && process.env.PORT) writeServerMarker(dataDir, Number(process.env.PORT));
+  const handle = await openDb(env.DATABASE_URL).catch((err: unknown) => {
+    if (dataDir) removeServerMarker(dataDir);
+    throw err;
+  });
   shared.handle = handle;
   if (!signalsHooked) {
     signalsHooked = true;
     const close = () => void (shared.handle?.close() ?? Promise.resolve()).finally(() => process.exit(0));
     process.once('SIGINT', close);
     process.once('SIGTERM', close);
+    // Next.js handles the signals too and may exit first, so the marker goes at the exit itself.
+    if (dataDir) process.once('exit', () => removeServerMarker(dataDir));
   }
   console.log(`[cinematch] database open (${env.DATABASE_URL ?? 'pglite:data/pglite'}, pid ${process.pid})`);
   await interruptRunningJobs(handle.db);

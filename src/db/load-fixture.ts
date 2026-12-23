@@ -18,6 +18,8 @@ export const fixtureFilmSchema = z.object({
   id: z.string().regex(/^Q\d+$/),
   title: z.string().min(1),
   year: z.number().int().min(1900),
+  /** The earliest day-precise publication date of `year` on Wikidata. */
+  release_date: z.iso.date(),
   runtime_min: z.number().int().min(60).max(300),
   mpa_rating: z.string().nullable(),
   enwiki_title: z.string().min(1),
@@ -137,6 +139,7 @@ export async function loadFixture(db: Db, films: FixtureFilm[] = readFixture()):
         description: f.synopsis,
         enwikiTitle: f.enwiki_title,
         year: f.year,
+        releaseDate: f.release_date,
         runtimeMin: f.runtime_min,
         genreBuckets: f.genre_buckets,
         primaryGenre: f.primary_genre,

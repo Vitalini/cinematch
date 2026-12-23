@@ -19,6 +19,7 @@ import {
   vector,
 } from 'drizzle-orm/pg-core';
 import { EMBEDDING_DIM } from '../data/embed/model.ts';
+import type { FilmLane } from '../engine/types.ts';
 import type { AboutYou } from '../server/about-answers.ts';
 
 export type CriticScore = { source: 'rotten_tomatoes' | 'metacritic'; value: number };
@@ -64,6 +65,14 @@ export const film = pgTable(
     catalogVersion: text('catalog_version'),
     /** Folded original titles and original-language labels that differ from the title's key; null until the `alt-titles` step ran. */
     altKeys: text('alt_keys').array(),
+    /** `fresh` when the refresh of new films added it; null for the main build. */
+    lane: text('lane').$type<FilmLane>(),
+    /** English Wikipedia views of the 30 full days up to `viewsDay`; null when never read. */
+    views30d: integer('views_30d'),
+    /** The last day the views cover: the day before they were read, or earlier when it was not counted yet. */
+    viewsDay: date('views_day'),
+    /** The refresh day that added the film (midnight UTC); null for the films of the main build. */
+    addedAt: timestamp('added_at', { withTimezone: true }),
   },
   (t) => [
     index('film_runtime_idx').on(t.runtimeMin),
@@ -72,6 +81,7 @@ export const film = pgTable(
     index('film_franchise_idx').on(t.franchiseQid),
     index('film_genre_buckets_idx').using('gin', t.genreBuckets),
     index('film_title_trgm_idx').using('gin', t.title.op('gin_trgm_ops')),
+    check('film_lane_valid', sql`${t.lane} is null or ${t.lane} = 'fresh'`),
   ],
 );
 

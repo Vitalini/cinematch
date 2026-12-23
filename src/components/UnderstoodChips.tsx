@@ -23,7 +23,8 @@ function understoodChips(u: Understood): Chip[] {
     if (words) add(t.understood.axes(words));
   }
   if (u.genres?.length) add(t.understood.genres(joinWords(u.genres.map(genreLabel))));
-  if (u.era) add(t.understood.era(u.era.from), 'understood-era');
+  if (u.era) add(u.era.from === u.era.to ? t.understood.year(u.era.from) : t.understood.era(u.era.from), 'understood-era');
+  if (u.releasedSince) add(t.understood.releasedSince(u.releasedSince), 'understood-released');
   for (const word of u.applied ?? []) add(t.understood.applied[word], 'understood-applied', word);
   if (u.maxRuntimeMin != null) add(t.understood.runtime(u.maxRuntimeMin));
   add(t.company[u.company]);

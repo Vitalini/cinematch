@@ -316,6 +316,9 @@ export const en = {
     director: (name: string) => `Director: ${name}`,
     actor: (name: string) => `Actor: ${name}`,
     era: (from: number) => `The ${from}s`,
+    year: (year: number) => `From ${year}`,
+    /** `day` is `YYYY-MM-DD`; the chip names its month. */
+    releasedSince: (day: string) => `Released since ${new Date(day).toLocaleDateString('en-GB', { month: 'long', year: 'numeric', timeZone: 'UTC' })}`,
     applied: { slow: 'Slow pace', fast: 'Fast pace', not_dark: 'Not dark or depressing', not_scary: 'Not scary' } satisfies Record<AppliedWord, string>,
     semantic: 'Other words matched by meaning',
     documentaries: 'Documentaries included',
@@ -368,6 +371,8 @@ export const en = {
   },
   card: {
     minutes: (min: number) => `${min} min`,
+    /** The mark of a film released in the last 24 months. */
+    fresh: 'Fresh',
     unknownRuntime: 'Runtime unknown',
     why: 'Why this film',
     whyIntro: 'Why this film: ',
@@ -529,7 +534,7 @@ export const en = {
     privacy: 'Your marks are stored on this server under an anonymous device cookie. There is no sign-in, and nothing leaves this machine.',
     sourcesTitle: 'Sources and licences',
     wikipediaTitle: 'Wikipedia',
-    wikipedia: 'Film descriptions and the text the model reads come from the English Wikipedia, available under the Creative Commons Attribution-ShareAlike 4.0 License. Each card links to its article.',
+    wikipedia: 'Film descriptions and the text the model reads come from the English Wikipedia, available under the Creative Commons Attribution-ShareAlike 4.0 License. Each card links to its article. CineMatch uses Wikimedia article views for English Wikipedia (CC0 1.0) to select new films for the catalog.',
     wikipediaLicence: 'CC BY-SA 4.0',
     wikidataTitle: 'Wikidata',
     wikidata: 'Titles, years, runtimes, genres, ratings, awards and people come from Wikidata, available under Creative Commons CC0 1.0 (public domain dedication).',
@@ -631,6 +636,7 @@ export const en = {
       kinds: {
         'series-refresh': { label: 'Refresh series', text: 'Fetch series facts, seasons and episodes again.' },
         'facts-refresh': { label: 'Refresh film facts', text: 'Fetch current facts for existing films and update derived data.' },
+        'fresh-refresh': { label: 'Add fresh films', text: 'Add the most read films of the last 24 months and update their article views.' },
         grow: { label: 'Grow film catalog', text: 'Add films and their text, vectors and mood axes.' },
         'axes-recompute': { label: 'Recompute mood axes', text: 'Recalculate mood axes across the film catalog.' },
         'embed-pending': { label: 'Embed pending titles', text: 'Create missing vectors so pending films can join picks.' },

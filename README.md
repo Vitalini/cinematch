@@ -85,6 +85,13 @@ The engine in `src/engine/` is pure: no database, model, network, clock or rando
 input gives the same five films. `src/server/recommend-service.ts` wires the parser, the
 candidates and the engine together for the API.
 
+**Fresh** marks a film released in the last 24 months. The mark does not change its rank.
+Mood buttons still use the same ranking rules.
+
+For films with the same title, popularity (Wikidata sitelinks) decides the order.
+Among films within 10% of the highest sitelink count for that title, acclaim decides.
+"Ghost in the Shell" (1995) now comes before the 2017 film.
+
 **The reason line starts with a film fact:** a film you loved that it resembles, or its director.
 At most two cards share a word set, and no word restates the chosen mood. Open More for the full
 reasons, plot, sources and rating controls. A card names one genre: Animation for an animated film,
@@ -99,7 +106,9 @@ median with 30 ratings fell from 2,932 ms to 165 ms; the taste vector still upda
 **The age layer is optional.** With no year of birth, rankings and scores are unchanged.
 For minors, suitability rules apply to every request, the default Taste grid and theme packs.
 Below 13 the child rule below applies; from 13 to 17, known age ratings take priority over a
-low-intensity, non-horror proxy for unrated films. Age uses the current UTC year minus the birth
+low-intensity, non-horror proxy for unrated films.
+No viewer under 18 gets a film with a tag age above their own, whatever its rating; at 13, 15 and
+17 this hides 1,766, 957 and 429 more films. Age uses the current UTC year minus the birth
 year minus one, so it does not assume a birthday has passed. Generic mood requests get a mild
 boost for films from ages 8–30 and a penalty for much older films. Children also get a small
 preference for lower complexity and a livelier pace. The weights are 0.1 for era and 0.05 for
@@ -130,7 +139,8 @@ appears only when the loved-genre or era term brought the film into the picks.
 
 **With kids is a hard family filter.** A tagged film needs a family flag, a tag age of 7 or lower,
 no rating above PG, no horror or war genre, and intensity below level 5. A film tagged from text
-alone also needs a family genre or a G or PG rating. Films without tags keep the fallback rule.
+alone also needs a family genre or a G or PG rating. The fallback for films without tags
+does not apply to fresh films in With kids or for viewers under 18.
 For children, the higher of the tag age and rating age must fit the viewer's age. Under 10,
 the family signal is required too. Horror, war and intensity level 5 stay out below 13.
 When too few films fit a mood, close moods can fill the list. The note and each fill card say so;
@@ -140,9 +150,11 @@ Stated eras aim for at least 3 of 5 picks when enough films fit; generic picks s
 with the era cap relaxed when it would leave a short list.
 "Like X" uses shared moods and audience age for tagged seeds; its similarity share is 0.35.
 
-Mood axes, moods, a family flag and a minimum age come from one offline language-model pass.
-It used its own knowledge and the stored Wikipedia excerpt. No human reviewed these tags.
-Of 12,528 films, 4,089 (32.6%) were tagged from the text alone. The minimum age is an estimate, not a rating.
+Mood axes, moods, a family flag and a minimum age come from offline tagging.
+The tagger used its own knowledge and the stored Wikipedia excerpt. No human reviewed these tags.
+Of 12,584 films, 3,992 have text-only tags in the committed file. The same offline tools
+tagged all 56 additions from text. A second tagger rated the films relevant to children.
+The minimum age is an estimate, not a rating.
 A second independent tagger checked 300 films. Weighted agreement was 0.853 for tone, 0.754 for pace,
 0.672 for intensity and 0.525 for complexity; family agreement was κ 0.959.
 
@@ -179,7 +191,8 @@ TMDB posters. TMDB data is display-only and never reaches the ranking.
 
 ## Quality
 
-Precision@5 and coverage on the 12,528-film catalogue, using pooled labels for arms A–D.
+The earlier comparison measured Precision@5 and coverage for arms A–D.
+Arm D had 12,528 films.
 A is the starting catalogue; B adds catalogue changes; C adds tags; D adds the ranking rules.
 The old-label scores are report-only. They do not set the gate.
 
@@ -219,22 +232,43 @@ bootstrap mood: D - A 0.150 [0.075, 0.233]
 ```
 
 Bootstrap lines show the D minus A difference and its interval.
-All arms and sets have pooled coverage 1.000. The final evaluation gate passed.
+All arms and sets have pooled coverage 1.000. The A–D evaluation passed.
 No With-kids pick exceeded the checked limits. The first score failed only that property;
 the stricter tag-age rule removed the two films before the final score.
 The judging rounds covered 637 pairs plus 60 controls, then 13 pairs plus the same controls.
 Control agreement was 53 of 60 (binding); round 2 was 51 of 60 (report-only).
 See [Evaluation as built](.docs/plans/2026-12-03-catalogue-axes-plan.md#evaluation-as-built).
 
-Labels are provisional and come from one judge. Treat these numbers as a regression signal,
-not an independent benchmark. Unlabelled picks count as misses.
+### Fresh films
+
+Arm E adds 56 films to D, bringing the catalogue to 12,584. Precision@5 was unchanged
+on every set. Of 92 golden queries, 86 kept the same five picks. Four got one different film,
+among them the Adrenaline and Scary buttons, and two changed only the order. None of the 12 moods
+showed a fresh film in the first two cards. The target was at least 10 of 12.
+
+Arm F tested putting a matching fresh film on the first or second card. The minimum
+allowed lower bound for the mood Precision@5 difference from D was -0.05.
+
+| Experiment | Fresh cards in the first two slots across all moods | Lower bound |
+|---|---|---|
+| F, minimum mood fit in the candidate set | 11/24 | -0.058 |
+| F, median mood fit (the only planned retry) | 9/24 | -0.083 |
+
+Both attempts failed. The preset failure rule required removal, so **E ships, not F**.
+Testing `moodTaste` at 0 and 0.2 did not improve mood precision. It stays at 0.1.
+See the [fresh film evaluation](.docs/plans/2026-12-22-fresh-films-plan.md#evaluation-as-built).
+
+Different judges assessed the 650 earlier pairs and the 93 new pairs in separate rounds.
+In the binding round for the new pairs, 52 of 60 hidden controls agreed with earlier labels.
+Treat these provisional labels as a regression check, not an independent benchmark.
+Unlabelled picks count as misses.
 
 ### Age prior
 
 The current checks pass P1 (suitability), P3 (explicit-request equality) and P4 (family-leaning
 child picks); these block the full gate. P2 reports the release-year shift and remains report-only.
 Suitability means passing the app's rule, not a human assessment of each film. The child rule now
-uses the strict family signal; the teen rule is unchanged. The report is `eval/reports/age.json`.
+uses the strict family signal; the teen rule also reads the tag age. The report is `eval/reports/age.json`.
 
 ### About you
 
@@ -252,22 +286,27 @@ checked by property, and every other row still matches its snapshot.
 
 ### Typed requests
 
+"New", "recent", "latest" and a release year limit picks by release date.
+Adjectives and commas may stand between "new" and the genre ("new French comedy", "a new, funny film").
+A refused year ("no films from 2025") and an open range ("up to 2000") are named as not used.
+The word lists are fixed: "a new Lisbon thriller" sets no limit.
+
 `eval:text` uses fixed labels. X1–X7 block `npm run eval:gate`; X8 reports the cinephile requests.
 These are measured readings, not a claim that every request is understood.
 
 | Check | Result |
 |---|---|
 | X1 people | Surnames 24/24, full names 4/4, no person 23/23 |
-| X2 titles | Right 33/36, wrong 0, series as film 0, false seeds 1/23, misses 3, did you mean 1/3 |
+| X2 titles | Right 46/49, wrong 0, series as film 0, false seeds 0/16, misses 3, did you mean 1/3 |
 | X3 moods | Right 18/42, wrong 0, dropped though acceptable 4, rightly none 20 |
-| X4 phrases | 24/24 |
-| X5 bounds | 85/85 picks of 17 bound cases |
+| X4 phrases | 77/77 |
+| X5 bounds | 181/181 picks of 38 bound cases |
 | X6 unread | Unread probes stay unread; golden read 18/18, mood texts read 22/22 |
 | X7 frozen | 35/35 unchanged |
 
-The allowed false seed is Moana, an exact title homonym. Arival, Casablanka and Inceptoin are
-missed titles; only Arival gets a correction. Inside Out and "nothing too long" also get a close
-film suggestion, but no picks until the person accepts it. A title typed alone in its original
+Moana and Inside Out, which several films share, read as the best-known film. Arival, Casablanka
+and Inceptoin are missed titles; one of the three gets the right correction. "nothing too long"
+also gets a close film suggestion, but no picks until the person accepts it. A title typed alone in its original
 language reads as the film's own title: "Le Salaire de la peur" gets the picks of "The Wages of Fear".
 A romanised title the catalogue does not store, such as "Sen to Chihiro no Kamikakushi", is not read.
 
@@ -425,9 +464,19 @@ running database; stop the server before using a terminal command that opens the
 | Overview | Catalog and profile counts, field coverage, model state and the last job |
 | Titles | Search and filter films and series; edit facts and film mood axes; hide, reset or delete a title |
 | Add title | Preview a Wikidata name, Q-id or English Wikipedia link, then add a film or series |
-| Jobs | Refresh series or film facts, grow the film catalog, recompute axes, embed pending titles and prune season items; show progress and logs, or cancel |
+| Jobs | Add fresh films, refresh series or film facts, grow the film catalog, recompute axes, embed pending titles and prune season items; show progress and logs, or cancel |
 | Profiles | Rename, export or import marks, reset, delete and use a profile on this device |
 | Backups | Create, download, delete and restore database copies; manage the folders kept before a restore |
+
+Use **Jobs → Add fresh films** or run `npm run fresh:refresh`. With the server running,
+the command submits the job to it. The job first makes a backup of about 420 MB, and CineMatch
+keeps the last five. Without a running server, the command makes no backup.
+`npm run setup` alone adds no fresh films: run the refresh after it.
+
+The refresh admits films with at least 54,000 English Wikipedia article views over 30 days.
+The floor is the rounded median for fresh films already in the catalogue. On 2026-12-23,
+only 29 days of counts were available. The refresh added 56 films, bringing the number
+of fresh films to 282. A second run that day added 0.
 
 Edits are overrides: source refreshes do not erase them. Hidden titles leave picks, onboarding
 and public search but keep old marks. Titles used by evaluation sets cannot be deleted; hide
@@ -462,6 +511,8 @@ PGlite folder as a pre-restore copy. Downloads are `.tar.gz` archives. PostgreSQ
 restore are not available here; use `pg_dump` and PostgreSQL restore tools.
 
 ### What stays in the terminal
+
+Unlike `npm run fresh:refresh`, the following tasks have no Admin equivalent:
 
 - Full `npm run setup` into a new folder: it needs a separate database and a folder swap.
 - `npm run setup -- --prune`: film deletion can remove profile marks and evaluation titles.
@@ -525,12 +576,15 @@ ratings and badges. Film covers without a poster are generated from each film's 
 | [Wikidata](https://www.wikidata.org/wiki/Wikidata:Licensing) | films, series, people, genres, ids | CC0 1.0 | facts in the fixture and catalogue id lists |
 | `catalog/animated-films.json` | Wikidata ids for animated and anime films | CC0 1.0 | yes |
 | `catalog/film-tags.jsonl` | numbers and ids from the offline pass | CC0 1.0 | yes |
+| Wikimedia article views (English Wikipedia) | which new films enter the catalogue | CC0 1.0 | no |
 | [English Wikipedia](https://en.wikipedia.org/wiki/Wikipedia:Copyrights) | leads and plot sections for the model text; excerpts on cards, linked to the article | CC BY-SA 4.0 | no (built locally) |
 | [`BAAI/bge-base-en-v1.5`](https://huggingface.co/BAAI/bge-base-en-v1.5) | text embeddings | MIT | no (downloaded at setup) |
 | TMDB (optional) | posters and a rating badge, display only | TMDB API terms, non-commercial | never |
 | MovieLens `ml-latest-small` (optional) | an extra offline check | GroupLens, research use | never |
 | Newsreader, Inter (`@fontsource-variable`) | typefaces | SIL Open Font License 1.1 | via npm |
 | Lucide (`lucide-react`) | icons | ISC | via npm |
+
+The refresh sends one article-view request at a time with a User-Agent.
 
 The MIT licence covers the source code only, not data. The committed tag numbers and ids are released under CC0 1.0. Downloaded and derived data stay under
 their own licences in the git-ignored `data/` and `.cache/` folders. The fixture in
@@ -574,6 +628,9 @@ the type check, the linter and the unit tests. It needs no network and no catalo
 on every pull request. `gate:full` adds the evaluation gate on your local catalog and the e2e
 specs on a fresh fixture catalog (`npx playwright install chromium` once first).
 
+The Admin jobs browser spec needs the embedding model. Run `npm run model:fetch` once
+in this checkout before running that spec or the full gate.
+
 Run only the admin browser specs (including phone target checks):
 
 ```bash
@@ -591,6 +648,10 @@ fixture catalog unchanged. Rebuild them offline with
 
 ## Limitations
 
+- **Catalogue coverage is limited.** The main catalogue requires at least 16 Wikidata sitelinks
+  for films and 20 for animated films. The fresh film refresh uses article views instead.
+  Films without a runtime on Wikidata are not admitted. A festival date can count as the release.
+- **Films that the refresh added** and that have no tags yet never appear in With kids picks or picks for viewers under 18.
 - **Age is not a parental control.** The year is self-reported and editable, with no lock or PIN.
   Search, title pages and History are not age-filtered. Series do not enter the picks.
 - **Suitability data are incomplete.** Ratings do not cover every film. Estimated ages can differ
@@ -616,7 +677,7 @@ fixture catalog unchanged. Rebuild them offline with
 - **Series are not in the picks.** They appear in search, History and Stats only.
 - **Episode runtime is estimated for about half of the series**: Wikidata has no runtime for
   about 46% of them, so the app uses a genre default and labels the time "about".
-- English only, one device profile per browser, labels from one judge.
+- English only, one device profile per browser. Evaluation judges differed between rounds.
 
 ## Roadmap
 

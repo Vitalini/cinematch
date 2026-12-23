@@ -3,6 +3,9 @@ import { expect, type APIRequestContext, type Locator, type Page } from '@playwr
 /** Public test value, never a deployment credential. Shared with the token server config. */
 export const ADMIN_TEST_TOKEN = 'cinematch-e2e-only-admin-token';
 
+/** The refresh day of the recorded answers in e2e/fixtures/admin-http.json. */
+export const FRESH_DAY = '2024-06-01';
+
 /** Admin mutations require a same-origin header even in APIRequestContext. */
 export function mutation(request: APIRequestContext, baseURL: string, path: string, data: unknown = {}, method = 'POST') {
   return request.fetch(`/api/admin${path}`, { method, headers: { Origin: baseURL, 'Content-Type': 'application/json' }, data });

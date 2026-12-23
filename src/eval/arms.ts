@@ -6,19 +6,30 @@
  *
  *   npx tsx src/eval/arms.ts --freeze A --dir data/plan-b/arm-a     # writes eval/arms/A.json and A.top20.json
  *   npx tsx src/eval/arms.ts --guard B --dir data/plan-b/cat-b      # freezes again and compares both files
+ *   npx tsx src/eval/arms.ts --guard D --checksum-apart --dir <catalogue>   # reports the catalogue checksum, does not compare it
  *   npx tsx src/eval/arms.ts --pool --dir <catalogue> --out data/plan-b/judge
  *   npx tsx src/eval/arms.ts --pool --append --dir <catalogue> --out data/plan-b/judge/round-2   # next round, key eval/arms/pool-key-2.json
  *   npx tsx src/eval/arms.ts --kids-ages --dir <catalogue> --out data/plan-b/judge
  *   npx tsx src/eval/arms.ts --kids-ages --dir <catalogue> --out data/plan-b/judge --ages data/plan-b/judge/ages.out.txt   # ages-2.txt
  *   npx tsx src/eval/arms.ts --ingest data/plan-b/judge/part-1.out.jsonl data/plan-b/judge/part-2.out.jsonl
  *   npx tsx src/eval/arms.ts --score [--judge-dir data/plan-b/judge] [--dir <catalogue> --ages <file> [--ages <file> ...]]
+ *   npx tsx src/eval/arms.ts --guard E --day <YYYY-MM-DD> --dir <catalogue>   # the same comparison with a request date set
+ *   npx tsx src/eval/arms.ts --untagged [--day <YYYY-MM-DD>] --dir <catalogue>   # fails on an untagged new film in a list for children
+ *
+ * Arms A to D belong to the catalogue work and E to F-taste2 to the fresh films. Arm F and its two
+ * taste variants hold a rule that did not pass and is not in the engine: they are read and scored,
+ * never frozen again or guarded. The ranking that ships is arm E. With arm F on disk, `--score`
+ * prints the gate of F against D instead of D against A.
  *
  * An arm file holds no commit hash and no time, so freezing again on the same catalogue and the
  * same ranking code writes the same bytes. The guard compares the picks section byte for byte
- * (blocking) and the top-20 file with scores. The judge files never name an arm or a control.
+ * (blocking) and the top-20 file with scores. The top-20 file names the catalogue checksum, which
+ * holds row timestamps, so a rebuilt catalogue differs there although every score is equal:
+ * `--checksum-apart` is for that case. The judge files never name an arm or a control.
  * Labels are appended; no existing row changes. A later judging round writes its own key file and
  * leaves the earlier keys as they are; the controls of the first round stay the binding agreement.
  */
+import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { basename, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
@@ -30,16 +41,20 @@ import { cutWords, modelText } from '../data/wikipedia/text.ts';
 import { openDb, type Db } from '../db/client.ts';
 import { MOOD_IDS } from '../engine/moods.ts';
 import { recommend } from '../engine/recommend.ts';
+import { DEFAULT_WEIGHTS } from '../engine/weights.ts';
 import { fromRoot } from '../paths.ts';
 import { buildProfile } from '../server/profile.ts';
+import { checkUntagged, childLists, datedDifferences, FIRST_CARDS, freshMoods, untaggedPicks, type FreshMood } from './fresh.ts';
 import { GOLDEN_DIR, GOLDEN_SETS, LABELS_FILE, indexLabels, labelSchema, loadGolden, parseJsonl, type GoldenLabel, type GoldenSet, type LabelIndex } from './golden.ts';
 import { bootstrap, mean } from './metrics.ts';
 import { shuffle } from './prng.ts';
-import { loadEvalCatalog, openGoldenRun, runSystems, type EvalCatalog } from './run.ts';
+import { loadEvalCatalog, prepareGolden, runSystems } from './run.ts';
 
 export const ARMS_DIR = fromRoot('eval', 'arms');
-export const ARMS = ['A', 'B', 'C', 'D'] as const;
+export const ARMS = ['A', 'B', 'C', 'D', 'E', 'F', 'F-taste0', 'F-taste2'] as const;
 export type Arm = (typeof ARMS)[number];
+/** The arms of a rule that is not in the engine: their files are a record, and no run can write them again. */
+export const RECORD_ARMS: readonly Arm[] = ['F', 'F-taste0', 'F-taste2'];
 export const SETS = Object.keys(GOLDEN_SETS) as GoldenSet[];
 const TOP = 5;
 const KIDS_TOP = 10;
@@ -57,9 +72,16 @@ export const CONTROL_AGREEMENT_MIN = 0.8;
 export const MAIN_MAX_DROP = 0.02;
 export const RELEVANCE_MAX_DROP = 0.03;
 export const MOOD_MIN_GAIN = 0.05;
-/** The highest known rating age and the highest second-tagger age a With-kids pick of arm D may have. */
+/** The highest known rating age and the highest second-tagger age a With-kids pick may have. */
 export const KIDS_MAX_RATING_AGE = 8;
 export const KIDS_MAX_SECOND_AGE = 9;
+/** Arm F against arm D: the lowest bound of the interval on the main and the mood set, and the lowest mean on the relevance set. */
+export const FRESH_MIN_LOWER_BOUND = -0.05;
+export const FRESH_MIN_RELEVANCE = -0.03;
+/** Controls (of 60) the judge must agree with. */
+export const FRESH_MIN_CONTROLS = 48;
+/** Bare moods (of 12) with a fresh film in the first two cards; a miss stops at a report. */
+export const FRESH_MIN_MOODS = 10;
 /** Controls drawn from existing labels: [set, label, count]. */
 export const CONTROL_DRAW: ReadonlyArray<readonly [GoldenSet, 'fit' | 'miss', number]> = [
   ['main', 'fit', 10],
@@ -83,6 +105,10 @@ export const armFileSchema = z
     arm: z.enum(ARMS),
     catalogVersion: z.string(),
     catalogChecksum: z.string(),
+    /** The request date of a dated arm. */
+    today: z.iso.date().optional(),
+    /** Weights that differ from the defaults. */
+    weights: z.object({ moodTaste: z.number() }).strict().optional(),
     picks: picksSchema,
   })
   .strict();
@@ -117,30 +143,45 @@ const scored = (items: ReadonlyArray<{ filmId: string; score: number }>): Array<
 
 /**
  * The arm on one catalogue: every golden query's top 5, the main-set baselines and the With-kids
- * top 10; and the guard file with the top 20 and scores of the same queries and moods.
+ * top 10; and the guard file with the top 20 and scores of the same queries and moods. `today`
+ * sets a request date, which the file does not name: it changes no pick.
  */
-export async function freezeArm(db: Db, arm: Arm, catalog?: EvalCatalog): Promise<{ file: ArmFile; top20: ArmTop20 }> {
-  const cat = catalog ?? (await loadEvalCatalog(db));
+export async function freezeArm(db: Db, arm: Arm, today?: string): Promise<{ file: ArmFile; top20: ArmTop20 }> {
+  const cat = await loadEvalCatalog(db);
+  const dated = today ? { today } : {};
+  const deps = { source: cat.source };
   const picks: ArmPicks = { engine: {}, baselines: { popular: {}, genre: {} }, kids: {} };
   const top20: ArmTop20 = { arm, catalogVersion: cat.catalogVersion, catalogChecksum: cat.catalogChecksum, engine: {}, kids: {} };
   for (const set of SETS) {
-    const run = await openGoldenRun(db, set, cat);
-    const rankings = await runSystems(run.prepared, cat);
+    const prepared = (await prepareGolden(db, set, cat)).map((p) => ({ ...p, input: { ...p.input, ...dated } }));
+    const rankings = await runSystems(prepared, cat, DEFAULT_WEIGHTS);
     Object.assign(picks.engine, topOf(rankings.engine));
     if (set === 'main') picks.baselines = { popular: topOf(rankings.popular), genre: topOf(rankings.genre) };
-    for (const p of run.prepared) {
-      const result = await recommend({ ...p.input, request: { ...p.input.request, k: GUARD_TOP } }, { source: cat.source });
+    for (const p of prepared) {
+      const result = await recommend({ ...p.input, request: { ...p.input.request, k: GUARD_TOP } }, deps);
       top20.engine[p.query.id] = scored(result.items);
     }
   }
   const profile = buildProfile([], new Map());
   for (const moodId of MOOD_IDS) {
-    const request = { moodId, company: 'kids' as const };
-    const result = await recommend({ request: { ...request, k: KIDS_TOP }, profile, catalogVersion: cat.catalogVersion }, { source: cat.source });
-    picks.kids[moodId] = result.items.map((i) => i.filmId);
-    top20.kids[moodId] = scored((await recommend({ request: { ...request, k: GUARD_TOP }, profile, catalogVersion: cat.catalogVersion }, { source: cat.source })).items);
+    const kids = async (k: number) => (await recommend({ request: { moodId, company: 'kids', k }, profile, catalogVersion: cat.catalogVersion, ...dated }, deps)).items;
+    picks.kids[moodId] = (await kids(KIDS_TOP)).map((i) => i.filmId);
+    top20.kids[moodId] = scored(await kids(GUARD_TOP));
   }
   return { file: { arm, catalogVersion: cat.catalogVersion, catalogChecksum: cat.catalogChecksum, picks }, top20 };
+}
+
+/** The arm named on the command line, when the engine can still produce it. */
+export function liveArm(name: string): Arm {
+  const arm = z.enum(ARMS).parse(name);
+  if (RECORD_ARMS.includes(arm)) throw new Error(`arm ${arm} is a record of a rule that is not in the engine; it cannot be frozen or guarded`);
+  return arm;
+}
+
+/** The value of `--day`, when it is given. */
+export function dayOf(day: string | undefined): string | undefined {
+  if (day !== undefined && !z.iso.date().safeParse(day).success) throw new Error('--day takes <YYYY-MM-DD>');
+  return day;
 }
 
 export interface GuardResult {
@@ -151,8 +192,11 @@ export interface GuardResult {
   checksum: boolean;
 }
 
-/** Compares a fresh freeze with the committed files: the picks section byte for byte, then the top-20 file. */
-export function guardArm(committed: ArmFile, committedTop20: string, fresh: { file: ArmFile; top20: ArmTop20 }): GuardResult {
+/**
+ * Compares a fresh freeze with the committed files: the picks section byte for byte, then the
+ * top-20 file. `checksumApart` leaves the catalogue checksum out of the top-20 comparison.
+ */
+export function guardArm(committed: ArmFile, committedTop20: string, fresh: { file: ArmFile; top20: ArmTop20 }, checksumApart = false): GuardResult {
   const a = committed.picks;
   const b = fresh.file.picks;
   const changed = (x: Record<string, string[]>, y: Record<string, string[]>, prefix = '') =>
@@ -160,7 +204,18 @@ export function guardArm(committed: ArmFile, committedTop20: string, fresh: { fi
       .filter((q) => JSON.stringify(x[q]) !== JSON.stringify(y[q]))
       .map((q) => prefix + q);
   const differ = [...changed(a.engine, b.engine), ...changed(a.baselines.popular, b.baselines.popular, 'popular '), ...changed(a.baselines.genre, b.baselines.genre, 'genre '), ...changed(a.kids, b.kids, 'kids ')];
-  return { picks: picksJson(committed) === picksJson(fresh.file), differ, top20: committedTop20 === armJson(fresh.top20), checksum: committed.catalogChecksum === fresh.file.catalogChecksum };
+  const top20 = checksumApart ? { ...fresh.top20, catalogChecksum: (JSON.parse(committedTop20) as ArmTop20).catalogChecksum } : fresh.top20;
+  return { picks: picksJson(committed) === picksJson(fresh.file), differ, top20: committedTop20 === armJson(top20), checksum: committed.catalogChecksum === fresh.file.catalogChecksum };
+}
+
+/** What the guard prints, and its exit code: 1 when the picks or the top 20 differ. */
+export function guardReport(arm: Arm, r: GuardResult, checksumApart = false): { lines: string[]; exitCode: 0 | 1 } {
+  const picks = r.picks ? 'identical' : `DIFFERENT (${r.differ.join(', ')})`;
+  const top20 = r.top20 ? 'identical' : 'DIFFERENT';
+  const lines = checksumApart
+    ? [`guard ${arm}: picks ${picks}; top 20 with scores ${top20}; catalogue checksum ${r.checksum ? 'same' : 'differs'} (reported, not compared)`]
+    : [`guard ${arm} picks: ${picks}`, `guard ${arm} top 20 with scores: ${top20}`, `guard ${arm} catalogue checksum: ${r.checksum ? 'same' : 'different'}`];
+  return { lines, exitCode: r.picks && r.top20 ? 0 : 1 };
 }
 
 // ---------- labels ----------
@@ -354,7 +409,7 @@ export function agesText(c: Pick<CardRow, 'title' | 'year' | 'description' | 'ge
   return `${lead} ${cutWords(about, plotWords)}`;
 }
 
-/** The With-kids picks of arm D mixed with `others` other catalogue films, in one shuffled order, with no hint of origin. */
+/** The With-kids picks of the judged arms mixed with `others` other catalogue films, in one shuffled order, with no hint of origin. */
 export function kidsAgesIds(kidsPicks: readonly string[], catalogIds: readonly string[], seed: number = SEEDS.kidsOthers, others = KIDS_OTHERS): string[] {
   const picks = [...new Set(kidsPicks)];
   const inPicks = new Set(picks);
@@ -373,18 +428,23 @@ export function nextAgesIds(kidsPicks: readonly string[], catalogIds: readonly s
   return kidsAgesIds(fresh, catalogIds.filter((id) => !ages.has(id)), SEEDS.kidsOthersAgain, Math.round(fresh.length / 2));
 }
 
+/** The With-kids picks the kids limits are checked on: arm D's and, once frozen, arm F's. */
+export function kidsPicks(arms: readonly ArmFile[]): string[] {
+  return arms.filter((a) => a.arm === 'D' || a.arm === 'F').flatMap((a) => Object.values(a.picks.kids).flat());
+}
+
 /**
  * Writes `ages.txt`, or with the outputs of earlier ages files (`known`) the next file
  * `ages-<n>.txt` for the With-kids picks that have no second-tagger age yet.
  */
 async function writeKidsAges(db: Db, out: string, known: readonly string[]): Promise<void> {
-  const d = readArms().find((a) => a.arm === 'D');
-  if (!d) throw new Error('eval/arms/D.json is missing; freeze arm D first');
-  const picks = Object.values(d.picks.kids).flat();
+  const arms = readArms();
+  if (!arms.some((a) => a.arm === 'D')) throw new Error('eval/arms/D.json is missing; freeze arm D first');
+  const picks = kidsPicks(arms);
   const all = (await db.execute<{ id: string }>(sql`select id from film`)).rows.map((r) => r.id);
   const ids = known.length ? nextAgesIds(picks, all, readAges(known)) : kidsAgesIds(picks, all);
   if (ids.length === 0) {
-    console.log(`kids ages: every With-kids pick of arm D has a second-tagger age in ${known.join(', ')}; nothing written`);
+    console.log(`kids ages: every With-kids pick of arms D and F has a second-tagger age in ${known.join(', ')}; nothing written`);
     return;
   }
   const file = resolve(out, known.length ? `ages-${known.length + 1}.txt` : 'ages.txt');
@@ -399,7 +459,7 @@ async function writeKidsAges(db: Db, out: string, known: readonly string[]): Pro
   writeFileSync(file, [agesHeader(basename(file, '.txt') + '.out.txt'), rubric.trim(), ...blocks].join('\n\n') + '\n');
   const inPicks = new Set(picks);
   const asked = ids.filter((id) => inPicks.has(id)).length;
-  console.log(`kids ages: ${ids.length} films (${asked} With-kids picks of arm D, ${ids.length - asked} other films) -> ${file}`);
+  console.log(`kids ages: ${ids.length} films (${asked} With-kids picks of arms D and F, ${ids.length - asked} other films) -> ${file}`);
 }
 
 /** Second-tagger ages from lines `<id> <family> <min_age>`. */
@@ -535,7 +595,7 @@ export function withoutPooled(sets: Record<GoldenSet, SetLabels>, key: readonly 
   ) as Record<GoldenSet, Pick<SetLabels, 'queries' | 'index'>>;
 }
 
-/** With-kids picks of arm D with a known rating above PG or a second-tagger age above 9. */
+/** With-kids picks of one arm with a known rating above PG or a second-tagger age above 9. */
 export function kidsViolations(kids: Readonly<Record<string, readonly string[]>>, ratingAge: ReadonlyMap<string, number | null>, secondAge: ReadonlyMap<string, number>): string[] {
   const out: string[] = [];
   for (const [mood, ids] of Object.entries(kids)) {
@@ -557,21 +617,29 @@ export interface GateInput {
 }
 
 const f3 = (x: number) => x.toFixed(3);
+const signed = (x: number) => `${x >= 0 ? '+' : ''}${f3(x)}`;
 
-/**
- * The blocking gate lines of the plan's KTD9. Void: a coverage below 0.95 in any arm and set, or
- * the judge agreeing with fewer than 80% of the controls. Fail: a blocking threshold on arm D
- * against arm A, or a With-kids pick of arm D above the kids limits.
- */
-export function gateLines({ scores, controls, kids }: GateInput): { lines: string[]; verdict: 'pass' | 'fail' | 'void' } {
+type Verdict = 'pass' | 'miss' | 'fail' | 'void';
+const SEVERITY: readonly Verdict[] = ['pass', 'miss', 'fail', 'void'];
+
+/** Gate lines with their verdict: the worst outcome of any line. */
+function gateLog() {
   const lines: string[] = [];
-  let isVoid = false;
-  let failed = false;
-  const line = (ok: boolean, text: string, kind: 'void' | 'fail') => {
-    lines.push(`${text}: ${ok ? 'OK' : kind.toUpperCase()}`);
-    if (!ok && kind === 'void') isVoid = true;
-    if (!ok && kind === 'fail') failed = true;
+  let verdict: Verdict = 'pass';
+  return {
+    line(ok: boolean, text: string, kind: Exclude<Verdict, 'pass'>) {
+      lines.push(`${text}: ${ok ? 'OK' : kind.toUpperCase()}`);
+      if (!ok && SEVERITY.indexOf(kind) > SEVERITY.indexOf(verdict)) verdict = kind;
+    },
+    result: () => ({ lines, verdict }),
   };
+}
+
+/** A count of found cases with the first ten of them. */
+const listed = (found: readonly string[]) => (found.length ? ` (${found.slice(0, 10).join('; ')})` : '');
+
+/** The coverage line every gate starts with: void when any arm, set and system is judged too thinly. */
+function coverageLine(scores: readonly ArmScore[], line: ReturnType<typeof gateLog>['line']): void {
   const low = scores.flatMap((s) =>
     SETS.flatMap((set) =>
       (['engine', 'popular', 'genre'] as const).flatMap((sys) => {
@@ -581,16 +649,24 @@ export function gateLines({ scores, controls, kids }: GateInput): { lines: strin
     ),
   );
   line(low.length === 0, `coverage >= ${COVERAGE_MIN} in every arm and set${low.length ? ` (${low.join('; ')})` : ''}`, 'void');
-  if (!controls || controls.total === 0) {
-    lines.push('controls: not judged yet: VOID');
-    isVoid = true;
-  } else line(controls.agree / controls.total >= CONTROL_AGREEMENT_MIN, `controls ${controls.agree}/${controls.total} agree (>= ${CONTROL_AGREEMENT_MIN})`, 'void');
+}
+
+/**
+ * The blocking gate lines of the plan's KTD9. Void: a coverage below 0.95 in any arm and set, or
+ * the judge agreeing with fewer than 80% of the controls. Fail: a blocking threshold on arm D
+ * against arm A, or a With-kids pick of arm D above the kids limits.
+ */
+export function gateLines({ scores, controls, kids }: GateInput): { lines: string[]; verdict: Verdict } {
+  const { line, result } = gateLog();
+  coverageLine(scores, line);
+  if (!controls || controls.total === 0) line(false, 'controls: not judged yet', 'void');
+  else line(controls.agree / controls.total >= CONTROL_AGREEMENT_MIN, `controls ${controls.agree}/${controls.total} agree (>= ${CONTROL_AGREEMENT_MIN})`, 'void');
 
   const a = scores.find((s) => s.arm === 'A');
   const d = scores.find((s) => s.arm === 'D');
   if (!a || !d) {
-    lines.push(`arms A and D: ${!a ? 'A' : 'D'} not frozen yet: FAIL`);
-    return { lines, verdict: isVoid ? 'void' : 'fail' };
+    line(false, `arms A and D: ${!a ? 'A' : 'D'} not frozen yet`, 'fail');
+    return result();
   }
   const p = (s: ArmScore, set: GoldenSet) => s.sets[set].engine.p5;
   const main = d.sets.main;
@@ -604,24 +680,164 @@ export function gateLines({ scores, controls, kids }: GateInput): { lines: strin
     if (y > x) better++;
     if (y < x) worse++;
   }
-  line(moodGain >= MOOD_MIN_GAIN - 1e-9 && better > worse, `mood P@5 D - A ${moodGain >= 0 ? '+' : ''}${f3(moodGain)} >= +${MOOD_MIN_GAIN}, improved ${better} > worsened ${worse}`, 'fail');
+  line(moodGain >= MOOD_MIN_GAIN - 1e-9 && better > worse, `mood P@5 D - A ${signed(moodGain)} >= +${MOOD_MIN_GAIN}, improved ${better} > worsened ${worse}`, 'fail');
   line(p(d, 'relevance') >= p(a, 'relevance') - RELEVANCE_MAX_DROP, `relevance P@5 D ${f3(p(d, 'relevance'))} >= A ${f3(p(a, 'relevance'))} - ${RELEVANCE_MAX_DROP}`, 'fail');
-  if (kids == null) {
-    lines.push('kids: not checked (needs --dir and --ages): FAIL');
-    failed = true;
-  } else line(kids.length === 0, `kids: ${kids.length} With-kids picks of arm D above the limits${kids.length ? ` (${kids.slice(0, 10).join('; ')})` : ''}`, 'fail');
-  return { lines, verdict: isVoid ? 'void' : failed ? 'fail' : 'pass' };
+  if (kids == null) line(false, 'kids: not checked (needs --dir and --ages)', 'fail');
+  else line(kids.length === 0, `kids: ${kids.length} With-kids picks of arm D above the limits${listed(kids)}`, 'fail');
+  return result();
+}
+
+// ---------- the gate of arm F against arm D ----------
+
+type Interval = ReturnType<typeof pairedBootstrap>;
+
+/** What the engine that ships shows on the catalogue of arms E and F; it needs `--dir`. */
+export interface FreshEvidence {
+  moods: FreshMood[];
+  dated: { checked: number; changed: string[] };
+  untagged: string[];
+}
+
+export interface FreshGateInput {
+  scores: readonly ArmScore[];
+  controls?: { agree: number; total: number };
+  /** Arm F minus arm D on each set. */
+  gain: Record<GoldenSet, Interval>;
+  /** The kids violations of arms E and F; missing when no ages were given. */
+  kids?: string[];
+  evidence?: FreshEvidence;
+  /** Frozen files and labels that changed (`frozenChanges`). */
+  changed: string[];
+}
+
+const interval = (b: Interval) => `${signed(b.mean)} [${signed(b.lo)}, ${signed(b.hi)}]`;
+
+/**
+ * The gate of the fresh films: G1 to G5 of the plan from the frozen files of arm F, G7 to G11 with
+ * the engine as it ships. G6 checked the rule of arm F and went out with it.
+ * Void: coverage or the controls. Fail: any
+ * blocking line, a check that did not run included. Miss: too few moods show a fresh film (G10);
+ * nothing is tuned then, the work stops at a report.
+ */
+export function freshGateLines({ scores, controls, gain, kids, evidence, changed }: FreshGateInput): { lines: string[]; verdict: Verdict } {
+  const { line, result } = gateLog();
+  const check = <T>(name: string, seen: T | undefined, needs: string, run: (seen: T) => void) => (seen ? run(seen) : line(false, `${name}: not checked (needs ${needs})`, 'fail'));
+  coverageLine(scores, line);
+  line((controls?.agree ?? 0) >= FRESH_MIN_CONTROLS, `controls ${controls?.agree ?? 0}/${controls?.total ?? 0} agree (>= ${FRESH_MIN_CONTROLS})`, 'void');
+  for (const set of ['main', 'mood'] as const) line(gain[set].lo >= FRESH_MIN_LOWER_BOUND - 1e-9, `${set} P@5 F - D ${interval(gain[set])}, lower bound >= ${FRESH_MIN_LOWER_BOUND}`, 'fail');
+  line(gain.relevance.mean >= FRESH_MIN_RELEVANCE - 1e-9, `relevance P@5 F - D ${interval(gain.relevance)}, mean >= ${FRESH_MIN_RELEVANCE}`, 'fail');
+  check('request date', evidence?.dated, '--dir', ({ checked, changed: differ }) => {
+    line(checked > 0 && differ.length === 0, `request date: ${differ.length} of ${checked} queries change with it${listed(differ)}`, 'fail');
+  });
+  check('kids', kids, '--dir and --ages', (found) => line(found.length === 0, `kids: ${found.length} With-kids picks of arms E and F above the limits${listed(found)}`, 'fail'));
+  check('untagged', evidence?.untagged, '--dir', (found) => line(found.length === 0, `untagged: ${found.length} untagged fresh-lane films in lists for children${listed(found)}`, 'fail'));
+  check('fresh moods', evidence?.moods, '--dir', (moods) => {
+    const shown = moods.filter((m) => m.first > 0).map((m) => m.moodId);
+    line(shown.length >= FRESH_MIN_MOODS && shown.includes('funny'), `fresh moods: ${shown.length}/${moods.length} show a fresh film in the first ${FIRST_CARDS} cards (>= ${FRESH_MIN_MOODS}, "funny" ${shown.includes('funny') ? 'included' : 'missing'})`, 'miss');
+  });
+  line(changed.length === 0, `frozen data: ${changed.length} changes in arm D and the labels before this work${listed(changed)}`, 'fail');
+  return result();
+}
+
+/** SHA-256 of arm D's two files and of the label rows that existed on 2026-12-22, before any pick of arms E or F. */
+export const FROZEN = {
+  arm: '40b94cf53ec2400f9fe1bd723689b727117f805b26ef52b7713e560d8c426791',
+  top20: '3170e3bcabfdef2a7cca97ca03a6707a95768c000d1aa050a05c12df1d0374eb',
+  labels: {
+    main: { rows: 6831, hash: '4d6c881a20d90a06d73f69cd60694c4a6a99f04b17e73d9a0a40f27d86e95c26' },
+    relevance: { rows: 1788, hash: 'd2573967350030ad0225fa39724deeab7fabfe87db58438759d893cc2630be77' },
+    mood: { rows: 2232, hash: '3b15e25f8596efc3dfce1ef55dd69c5d198e0c976343df029eb32066d4299356' },
+  } satisfies Record<GoldenSet, { rows: number; hash: string }>,
+} as const;
+
+export interface FrozenTexts {
+  arm: string;
+  top20: string;
+  labels: Record<GoldenSet, string>;
+}
+export const readFrozenTexts = (): FrozenTexts => ({
+  arm: readFileSync(armPath('D'), 'utf8'),
+  top20: readFileSync(top20Path('D'), 'utf8'),
+  labels: Object.fromEntries(SETS.map((set) => [set, readFileSync(labelsFile(set), 'utf8')])) as Record<GoldenSet, string>,
+});
+
+/** What differs from `FROZEN`: arm D's bytes, an earlier label row, or a pair that has two rows. */
+export function frozenChanges(texts: FrozenTexts): string[] {
+  const hash = (text: string) => createHash('sha256').update(text).digest('hex');
+  const out: string[] = [];
+  if (hash(texts.arm) !== FROZEN.arm) out.push('D.json');
+  if (hash(texts.top20) !== FROZEN.top20) out.push('D.top20.json');
+  for (const set of SETS) {
+    const rows = texts.labels[set].trimEnd().split('\n');
+    const { rows: n, hash: want } = FROZEN.labels[set];
+    if (hash(rows.slice(0, n).join('\n') + '\n') !== want) out.push(`${set} labels`);
+    const pairs = rows.map((r) => labelSchema.parse(JSON.parse(r))).map((l) => pairKey(l.query_id, l.film_id));
+    if (new Set(pairs).size !== pairs.length) out.push(`${set} labels hold a pair twice`);
+  }
+  return out;
+}
+
+/** The labelled share that fits, over the first `k` picks of every query of one set. */
+export function precisionAt(picks: ArmPicks['engine'], { queries, index }: Pick<SetLabels, 'queries' | 'index'>, k: number): number {
+  return mean(queries.map((q) => (picks[q] ?? []).slice(0, k).filter((f) => index.get(q)?.get(f) === 'fit').length / k));
+}
+
+/** The labels of the films arm F has in a top 5 and arm E has not: what the kept place brought in. */
+export function broughtIn(e: ArmFile, f: ArmFile, { queries, index }: Pick<SetLabels, 'queries' | 'index'>): { fit: number; total: number } {
+  const labels = queries.flatMap((q) => (f.picks.engine[q] ?? []).filter((id) => !(e.picks.engine[q] ?? []).includes(id)).map((id) => index.get(q)?.get(id)));
+  return { fit: labels.filter((l) => l === 'fit').length, total: labels.length };
+}
+
+/** The first two cards of the 12 bare moods. */
+export function formatFreshMoods(moods: readonly FreshMood[], title: (id: string) => string): string[] {
+  const fresh = moods.reduce((n, m) => n + m.first, 0);
+  const funny = moods.find((m) => m.moodId === 'funny')?.picks[0];
+  return [
+    `fresh films in the first ${FIRST_CARDS} cards of the bare moods: ${fresh}/${moods.length * FIRST_CARDS}`,
+    ...moods.map((m) => `  ${m.moodId.padEnd(16)} ${m.first}`),
+    `first pick of "funny": ${funny ? title(funny) : 'none'}`,
+  ];
 }
 
 export function formatScores(scores: readonly ArmScore[], title: string): string[] {
-  const out = [title, 'arm  set        engine P@5  coverage  popular  genre'];
+  const wide = Math.max(4, ...scores.map((s) => s.arm.length));
+  const out = [title, `${'arm'.padEnd(wide)} set        engine P@5  coverage  popular  genre`];
   for (const s of scores) {
     for (const set of SETS) {
       const r = s.sets[set];
-      out.push(`${s.arm}    ${set.padEnd(10)} ${f3(r.engine.p5)}       ${f3(r.engine.coverage)}     ${r.popular ? f3(r.popular.p5) : '  -  '}    ${r.genre ? f3(r.genre.p5) : '  -'}`);
+      out.push(`${s.arm.padEnd(wide)} ${set.padEnd(10)} ${f3(r.engine.p5)}       ${f3(r.engine.coverage)}     ${r.popular ? f3(r.popular.p5) : '  -  '}    ${r.genre ? f3(r.genre.p5) : '  -'}`);
     }
   }
   return out;
+}
+
+const bootstrapSets = (from: ArmScore, to: ArmScore) =>
+  Object.fromEntries(SETS.map((set) => [set, pairedBootstrap(from.sets[set].engine.perQuery, to.sets[set].engine.perQuery)])) as Record<GoldenSet, Interval>;
+
+/** `moodTaste` changes only when a variant gains on the mood set beyond chance and does not lose on the main set. */
+export const tasteWins = (gain: Record<GoldenSet, Interval>) => gain.mood.lo > 0 && gain.main.lo >= FRESH_MIN_LOWER_BOUND - 1e-9;
+
+async function kidsCheck(db: Db, arms: readonly ArmFile[], ages: readonly string[]): Promise<string[]> {
+  const ids = [...new Set(arms.flatMap((a) => Object.values(a.picks.kids).flat()))];
+  const res = await db.execute<{ id: string; min_age: number | null }>(sql`select id, min_age from film where id = any(${`{${ids.join(',')}}`}::text[])`);
+  const ratings = new Map(res.rows.map((r) => [r.id, r.min_age]));
+  const known = readAges(ages);
+  return arms.flatMap((a) => kidsViolations(a.picks.kids, ratings, known).map((v) => (arms.length > 1 ? `${a.arm} ${v}` : v)));
+}
+
+/** The checks of the engine as it ships on the catalogue of arm F, and the first two cards of the bare moods. */
+async function freshEvidence(db: Db, f: ArmFile): Promise<{ evidence: FreshEvidence; report: string[] }> {
+  const catalog = await loadEvalCatalog(db);
+  if (catalog.catalogChecksum !== f.catalogChecksum) throw new Error(`the catalogue of --dir (${catalog.catalogChecksum}) is not the one arm F was frozen on (${f.catalogChecksum})`);
+  const { today } = f;
+  if (!today) throw new Error('eval/arms/F.json holds no request date');
+  const prepared = [];
+  for (const set of SETS) prepared.push(...(await prepareGolden(db, set, catalog)));
+  const moods = await freshMoods(catalog, today);
+  const kids = Object.fromEntries(Object.entries(f.picks.kids).map(([mood, ids]) => [`arm F kids ${mood}`, ids]));
+  const evidence = { moods, dated: await datedDifferences(catalog, prepared, today), untagged: untaggedPicks({ ...kids, ...(await childLists(catalog, today)) }, catalog.byId) };
+  const title = (id: string) => `${catalog.info.get(id)?.title ?? id} (${catalog.info.get(id)?.year ?? 'year unknown'})`;
+  return { evidence, report: formatFreshMoods(moods, title) };
 }
 
 async function score(opts: { judgeDir?: string; dir?: string; ages: readonly string[] }): Promise<void> {
@@ -632,34 +848,55 @@ async function score(opts: { judgeDir?: string; dir?: string; ages: readonly str
   const pooled = arms.map((a) => scoreArm(a, sets));
   console.log(formatScores(pooled, key.length ? 'pooled labels' : 'labels (nothing pooled yet)').join('\n'));
   if (key.length) console.log(['', ...formatScores(arms.map((a) => scoreArm(a, withoutPooled(sets, key))), 'old labels (report only)')].join('\n'));
-  const a = pooled.find((s) => s.arm === 'A');
-  const d = pooled.find((s) => s.arm === 'D');
-  if (a && d) {
-    for (const set of SETS) {
-      const b = pairedBootstrap(a.sets[set].engine.perQuery, d.sets[set].engine.perQuery);
-      console.log(`bootstrap ${set}: D - A ${f3(b.mean)} [${f3(b.lo)}, ${f3(b.hi)}]`);
-    }
-  }
+  const scoreOf = (arm: Arm) => pooled.find((s) => s.arm === arm);
+  const fileOf = (arm: Arm) => arms.find((a) => a.arm === arm);
+  const compare = (from: Arm, to: Arm) => {
+    const [x, y] = [scoreOf(from), scoreOf(to)];
+    if (!x || !y) return undefined;
+    const gain = bootstrapSets(x, y);
+    for (const set of SETS) console.log(`bootstrap ${set}: ${to} - ${from} ${f3(gain[set].mean)} [${f3(gain[set].lo)}, ${f3(gain[set].hi)}]`);
+    return gain;
+  };
+  compare('A', 'D');
+  compare('D', 'E');
   // The outputs directly in the judge folder: a later round's controls in a subfolder never count here.
   let controls: { agree: number; total: number } | undefined;
   if (opts.judgeDir) {
     const files = readdirSync(opts.judgeDir).filter((f) => /^part-\d+\.out\.jsonl$/.test(f)).map((f) => resolve(opts.judgeDir!, f));
     controls = controlAgreement(key, readJudged(files));
   }
+  const print = (gate: { lines: string[]; verdict: Verdict }) => console.log(['', ...gate.lines, `gate: ${gate.verdict === 'miss' ? 'MISS (stop and report; no tuning)' : gate.verdict.toUpperCase()}`].join('\n'));
+  const f = fileOf('F');
+  const e = fileOf('E');
+  const d = fileOf('D');
+  const judged = f ? [...(e ? [e] : []), f] : d ? [d] : [];
   let kids: string[] | undefined;
-  if (d && opts.dir && opts.ages.length) {
-    const armD = arms.find((x) => x.arm === 'D')!;
+  let fresh: Awaited<ReturnType<typeof freshEvidence>> | undefined;
+  if (judged.length && opts.dir) {
     const { db, close } = await openDb(`pglite:${opts.dir}`);
     try {
-      const ids = [...new Set(Object.values(armD.picks.kids).flat())];
-      const res = await db.execute<{ id: string; min_age: number | null }>(sql`select id, min_age from film where id = any(${`{${ids.join(',')}}`}::text[])`);
-      kids = kidsViolations(armD.picks.kids, new Map(res.rows.map((r) => [r.id, r.min_age])), readAges(opts.ages));
+      if (opts.ages.length) kids = await kidsCheck(db, judged, opts.ages);
+      if (f) fresh = await freshEvidence(db, f);
     } finally {
       await close();
     }
   }
-  const gate = gateLines({ scores: pooled, controls, kids });
-  console.log(['', ...gate.lines, `gate: ${gate.verdict.toUpperCase()}`].join('\n'));
+  if (!f) return print(gateLines({ scores: pooled, controls, kids }));
+
+  const gain = compare('D', 'F');
+  if (!gain) throw new Error('eval/arms/D.json is missing; arm F is scored against it');
+  for (const variant of ['F-taste0', 'F-taste2'] as const) {
+    const taste = compare('F', variant);
+    if (taste) console.log(`moodTaste ${fileOf(variant)!.weights!.moodTaste}: ${tasteWins(taste) ? 'better than the present value' : 'the present value stays'}`);
+  }
+  for (const set of SETS) console.log(`P@${FIRST_CARDS} ${set}: ${arms.filter((a) => !['A', 'B', 'C'].includes(a.arm)).map((a) => `${a.arm} ${f3(precisionAt(a.picks.engine, sets[set], FIRST_CARDS))}`).join(', ')}`);
+  if (e) for (const set of SETS) {
+    const { fit, total } = broughtIn(e, f, sets[set]);
+    console.log(`films F brings in, ${set}: ${fit} of ${total} fit`);
+  }
+  if (fresh) console.log(fresh.report.join('\n'));
+  console.log(['', 'The gate below judges arm F, a record: its rule for a fresh film failed the mood line and is removed, so FAIL is the expected result.', 'It is VOID without --judge-dir, whose files are not committed. The engine ships as arm E.'].join('\n'));
+  print(freshGateLines({ scores: pooled, controls, gain, kids, evidence: fresh?.evidence, changed: frozenChanges(readFrozenTexts()) }));
 }
 
 async function main(): Promise<void> {
@@ -677,35 +914,40 @@ async function main(): Promise<void> {
       rejudge: { type: 'boolean', default: false },
       'judge-dir': { type: 'string' },
       guard: { type: 'string' },
+      'checksum-apart': { type: 'boolean', default: false },
       ages: { type: 'string', multiple: true, default: [] },
+      day: { type: 'string' },
+      untagged: { type: 'boolean', default: false },
     },
   });
   if (values.ingest) return ingest(positionals);
   if (values.score) return score({ judgeDir: values['judge-dir'], dir: values.dir, ages: values.ages });
-  if (!values.dir) throw new Error('usage: arms --freeze <A|B|C|D> --dir <catalogue> | --guard <A|B|C|D> --dir <catalogue> | --pool --dir <catalogue> --out <folder> | --kids-ages --dir <catalogue> --out <folder> | --ingest <files> | --score');
+  if (!values.dir) throw new Error('usage: arms --freeze <arm> --dir <catalogue> | --guard <arm> [--day <YYYY-MM-DD>] [--checksum-apart] --dir <catalogue> | --untagged [--day <YYYY-MM-DD>] --dir <catalogue> | --pool --dir <catalogue> --out <folder> | --kids-ages --dir <catalogue> --out <folder> | --ingest <files> | --score');
   const { db, close } = await openDb(`pglite:${values.dir}`);
   try {
     if (values.freeze) {
-      const arm = z.enum(ARMS).parse(values.freeze);
+      const arm = liveArm(values.freeze);
       const { file, top20 } = await freezeArm(db, arm);
       mkdirSync(ARMS_DIR, { recursive: true });
       writeFileSync(armPath(arm), armJson(file));
       writeFileSync(top20Path(arm), armJson(top20));
       console.log(`arm ${arm}: ${Object.keys(file.picks.engine).length} queries, catalogue ${file.catalogVersion} (${file.catalogChecksum}) -> eval/arms/${arm}.json, ${arm}.top20.json`);
     } else if (values.guard) {
-      const arm = z.enum(ARMS).parse(values.guard);
+      const arm = liveArm(values.guard);
       const committed = readArms().find((a) => a.arm === arm);
       if (!committed || !existsSync(top20Path(arm))) throw new Error(`eval/arms/${arm}.json or ${arm}.top20.json is missing`);
-      const r = guardArm(committed, readFileSync(top20Path(arm), 'utf8'), await freezeArm(db, arm));
-      console.log(`guard ${arm} picks: ${r.picks ? 'identical' : `DIFFERENT (${r.differ.join(', ')})`}`);
-      console.log(`guard ${arm} top 20 with scores: ${r.top20 ? 'identical' : 'DIFFERENT'}`);
-      console.log(`guard ${arm} catalogue checksum: ${r.checksum ? 'same' : 'different'}`);
-      if (!r.picks || !r.top20) process.exitCode = 1;
+      const apart = values['checksum-apart'];
+      const { lines, exitCode } = guardReport(arm, guardArm(committed, readFileSync(top20Path(arm), 'utf8'), await freezeArm(db, arm, dayOf(values.day)), apart), apart);
+      lines.forEach((l) => console.log(l));
+      process.exitCode = exitCode;
     } else if (values.pool) {
       await writePool(db, values.out ?? fromRoot('data', 'plan-b', 'judge'), { append: values.append, rejudge: values.rejudge });
     } else if (values['kids-ages']) {
       await writeKidsAges(db, values.out ?? fromRoot('data', 'plan-b', 'judge'), values.ages);
-    } else throw new Error('name one of --freeze, --guard, --pool, --kids-ages, --ingest, --score');
+    } else if (values.untagged) {
+      const catalog = await loadEvalCatalog(db);
+      console.log(checkUntagged(await childLists(catalog, dayOf(values.day)), catalog.byId));
+    } else throw new Error('name one of --freeze, --guard, --pool, --kids-ages, --ingest, --score, --untagged');
   } finally {
     await close();
   }

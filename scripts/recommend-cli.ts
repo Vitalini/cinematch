@@ -18,7 +18,8 @@ import { MOODS } from '../src/engine/moods.ts';
 import { DEFAULT_K, recommend } from '../src/engine/recommend.ts';
 import type { CandidateSource, Company, ReasonFact, RecommendInput, RecommendRequest, SeedModifier } from '../src/engine/types.ts';
 import { createCandidateSource, textArray, type VectorBackend } from '../src/server/candidates.ts';
-import { parseText } from '../src/server/parse-text.ts';
+import { parseText, withReleaseBound } from '../src/server/parse-text.ts';
+import { requestDay } from '../src/server/request-day.ts';
 import { loadTextNames } from '../src/server/text-names.ts';
 import { buildProfile, filmVectors, viewerOf, type Reaction } from '../src/server/profile.ts';
 
@@ -120,7 +121,7 @@ async function main(): Promise<void> {
 
     let request: RecommendRequest = { company: 'solo' };
     if (args.text) {
-      const parsed = await parseText(args.text, { embedder: await getEmbedder(), names });
+      const parsed = withReleaseBound(await parseText(args.text, { embedder: await getEmbedder(), names }), requestDay());
       request = { ...request, ...parsed.request };
     }
     const mood = oneOf(args.mood, MOODS.map((m) => m.id), 'mood');

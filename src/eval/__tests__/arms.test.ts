@@ -1,4 +1,4 @@
-import { mkdtempSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
@@ -6,26 +6,40 @@ import {
   agesText,
   appendJudged,
   armJson,
+  armPath,
+  broughtIn,
   guardArm,
+  guardReport,
   buildPoolKey,
+  dayOf,
   controlAgreement,
   drawControls,
+  freshGateLines,
+  FROZEN,
+  frozenChanges,
   gateLines,
   judgeRow,
   kidsAgesIds,
+  kidsPicks,
   kidsViolations,
+  liveArm,
   mergeAges,
   nextAgesIds,
   pairedBootstrap,
   parseAges,
   poolKeyPath,
+  precisionAt,
+  readArms,
+  readFrozenTexts,
   readPoolKeys,
   scoreArm,
+  tasteWins,
   unjudgedPairs,
   withoutPooled,
   type ArmFile,
   type ArmTop20,
   type ArmScore,
+  type FreshGateInput,
   type SetLabels,
 } from '../arms.ts';
 import type { GoldenLabel, GoldenSet, LabelIndex } from '../golden.ts';
@@ -86,6 +100,24 @@ describe('arm files', () => {
     expect(armJson(armA)).not.toMatch(/commit|frozenAt/);
   });
 
+  it('writes the committed arms back to their bytes, arm D among them', () => {
+    const arms = readArms();
+    expect(arms.map((a) => a.arm)).toContain('D');
+    for (const a of arms) expect(armJson(a)).toBe(readFileSync(armPath(a.arm), 'utf8'));
+  });
+
+  it('never freezes or guards the arms of the rule that is not in the engine', () => {
+    expect(liveArm('E')).toBe('E');
+    for (const name of ['F', 'F-taste0', 'F-taste2']) expect(() => liveArm(name)).toThrow(/a record/);
+    expect(() => liveArm('G')).toThrow();
+  });
+
+  it('takes a request date that is a day, or none', () => {
+    expect(dayOf('2026-12-22')).toBe('2026-12-22');
+    expect(dayOf(undefined)).toBeUndefined();
+    expect(() => dayOf('2026-13-01')).toThrow(/--day/);
+  });
+
   it('guards the picks byte for byte, the top 20 apart, and ignores the checksum', () => {
     const top20: ArmTop20 = { arm: 'A', catalogVersion: 'wd-test', catalogChecksum: 'abc', engine: { q01: [['Q1', 0.9]] }, kids: { cozy: [['Q1', 0.8]] } };
     const same = guardArm(armA, armJson(top20), { file: { ...structuredClone(armA), catalogChecksum: 'other' }, top20 });
@@ -95,6 +127,16 @@ describe('arm files', () => {
     moved.picks.kids.cozy = ['Q2'];
     const rescored = { ...top20, engine: { q01: [['Q1', 0.91]] as Array<[string, number]> } };
     expect(guardArm(armA, armJson(top20), { file: moved, top20: rescored })).toEqual({ picks: false, differ: ['q01', 'kids cozy'], top20: false, checksum: true });
+  });
+
+  it('reports the catalogue checksum apart from the comparison when asked', () => {
+    const top20: ArmTop20 = { arm: 'A', catalogVersion: armA.catalogVersion, catalogChecksum: armA.catalogChecksum, engine: { q01: [['Q1', 0.9], ['Q2', 0.8]] }, kids: {} };
+    const rebuilt = { file: { ...armA, catalogChecksum: 'other' }, top20: { ...top20, catalogChecksum: 'other' } };
+    const run = (fresh: typeof rebuilt, apart: boolean) => guardReport('A', guardArm(armA, armJson(top20), fresh, apart), apart);
+    expect(run(rebuilt, true)).toEqual({ lines: ['guard A: picks identical; top 20 with scores identical; catalogue checksum differs (reported, not compared)'], exitCode: 0 });
+    expect(run(rebuilt, false)).toEqual({ lines: ['guard A picks: identical', 'guard A top 20 with scores: DIFFERENT', 'guard A catalogue checksum: different'], exitCode: 1 });
+    const rescored = { ...rebuilt, top20: { ...rebuilt.top20, engine: { q01: [['Q1', 0.9], ['Q2', 0.81]] as Array<[string, number]> } } };
+    expect(run(rescored, true)).toEqual({ lines: ['guard A: picks identical; top 20 with scores DIFFERENT; catalogue checksum differs (reported, not compared)'], exitCode: 1 });
   });
 });
 
@@ -122,7 +164,7 @@ describe('pool', () => {
     expect(buildPoolKey(unjudgedPairs([armA, armD], s), controls)).toEqual(key);
     const row = judgeRow(key[0]!.k, 'Cozy', { title: 'A film', year: 1999, runtime: 90, genres: ['comedy'], directors: ['X'], about: 'About.' });
     expect(Object.keys(JSON.parse(row))).toEqual(['k', 'request', 'film']);
-    expect(row).not.toMatch(/"arm"|control|expected|"[ABCD]"/);
+    expect(row).not.toMatch(/"arm"|control|expected|"[ABCDEF]"|taste/);
   });
 
   it('draws the controls of a later round from the labels no earlier round pooled', () => {
@@ -269,6 +311,16 @@ describe('kids ages', () => {
     expect(nextAgesIds(['Q1', 'Q2'], catalog, ages)).toEqual([]);
   });
 
+  it('asks for the picks of arms D and F, and an F pick without an age breaks the limits', () => {
+    const f = { ...structuredClone(armA), arm: 'F' as const };
+    f.picks.kids.cozy = ['Q1', 'Q3'];
+    const arms = [armA, { ...armA, arm: 'D' as const }, { ...armA, arm: 'E' as const, picks: { ...armA.picks, kids: { cozy: ['Q9'] } } }, f];
+    const ages = parseAges('Q1 1 6\nQ2 1 7\n');
+    expect([...new Set(kidsPicks(arms))]).toEqual(['Q1', 'Q2', 'Q3']);
+    expect(nextAgesIds(kidsPicks(arms), ['Q1', 'Q2', 'Q3'], ages)).toEqual(['Q3']);
+    expect(kidsViolations(f.picks.kids, new Map(), ages)).toEqual(['cozy Q3: no second-tagger age']);
+  });
+
   it('reads several ages outputs, the first winning for a film in more than one', () => {
     const merged = mergeAges([parseAges('Q1 1 6\nQ2 1 10\n'), parseAges('Q2 1 7\nQ3 0 12\n')]);
     expect([...merged]).toEqual([['Q1', 6], ['Q2', 10], ['Q3', 12]]);
@@ -279,5 +331,88 @@ describe('kids ages', () => {
     const film = { title: 'Up', year: 2009, description: 'film', genre_labels: ['animated film'], directors: ['Pete Docter'], lead: 'Up is a film.', text_en: 'Up (2009). Film. Genres: animated film. Directed by Pete Docter. An old man flies his house.' };
     expect(agesText(film)).toBe('Up is a film. An old man flies his house.');
     expect(agesText({ ...film, text_en: 'Up (2009). Film. Genres: animated film. Directed by Pete Docter. Up is a film. It won awards.' })).toBe('Up is a film. It won awards.');
+  });
+});
+
+describe('the gate of the fresh films', () => {
+  const sys = (coverage = 1) => ({ p5: 0.5, coverage, perQuery: new Map([['x', 0.5]]) });
+  const armScore = (name: ArmScore['arm'], coverage?: number): ArmScore => ({ arm: name, sets: { main: { engine: sys(coverage) }, relevance: { engine: sys() }, mood: { engine: sys() } } });
+  const even = { mean: 0, lo: -0.02, hi: 0.02 };
+  const mood = (moodId: string, first: number) => ({ moodId, picks: ['Q1'], first }) as NonNullable<FreshGateInput['evidence']>['moods'][number];
+  const moods = (shown: number) => ['funny', ...Array.from({ length: 11 }, (_, i) => `m${i}`)].map((id, i) => mood(id, i < shown ? 1 : 0));
+  const good: FreshGateInput = {
+    scores: [armScore('D'), armScore('E'), armScore('F')],
+    controls: { agree: 48, total: 60 },
+    gain: { main: even, relevance: even, mood: even },
+    kids: [],
+    evidence: { moods: moods(10), dated: { checked: 40, changed: [] }, untagged: [] },
+    changed: [],
+  };
+  const verdict = (over: Partial<FreshGateInput>) => freshGateLines({ ...good, ...over }).verdict;
+  const evidence = (over: Partial<NonNullable<FreshGateInput['evidence']>>) => verdict({ evidence: { ...good.evidence!, ...over } });
+
+  it('passes when all 10 lines hold', () => {
+    const { lines, verdict: v } = freshGateLines(good);
+    expect(v).toBe('pass');
+    expect(lines).toHaveLength(10);
+    expect(lines.every((l) => l.endsWith(': OK'))).toBe(true);
+  });
+
+  it('takes a lower bound of -0.049 and refuses -0.051 on the main and the mood set, and a relevance mean below -0.03', () => {
+    for (const set of ['main', 'mood'] as const) {
+      expect(verdict({ gain: { ...good.gain, [set]: { ...even, lo: -0.049 } } })).toBe('pass');
+      expect(verdict({ gain: { ...good.gain, [set]: { ...even, lo: -0.051 } } })).toBe('fail');
+    }
+    expect(verdict({ gain: { ...good.gain, relevance: { mean: -0.029, lo: -0.2, hi: 0 } } })).toBe('pass');
+    expect(verdict({ gain: { ...good.gain, relevance: { mean: -0.031, lo: -0.04, hi: 0 } } })).toBe('fail');
+  });
+
+  it('is void on a coverage of 0.949 or 47 of 60 controls, before any other failure', () => {
+    expect(verdict({ scores: [armScore('D'), armScore('F', 0.95)] })).toBe('pass');
+    expect(verdict({ scores: [armScore('D'), armScore('F', 0.949)] })).toBe('void');
+    expect(verdict({ controls: { agree: 47, total: 60 }, kids: ['cozy Q1: rating age 13'] })).toBe('void');
+    expect(verdict({ controls: undefined })).toBe('void');
+  });
+
+  it('fails on a dated change, a kids pick, an untagged film or changed frozen data', () => {
+    expect(evidence({ dated: { checked: 40, changed: ['q01'] } })).toBe('fail');
+    expect(evidence({ untagged: ['kids cozy Q1'] })).toBe('fail');
+    expect(verdict({ kids: ['cozy Q1: rating age 13'] })).toBe('fail');
+    expect(verdict({ changed: ['D.json'] })).toBe('fail');
+  });
+
+  it('fails when a check did not run', () => {
+    expect(verdict({ evidence: undefined })).toBe('fail');
+    expect(verdict({ kids: undefined })).toBe('fail');
+    expect(evidence({ dated: { checked: 0, changed: [] } })).toBe('fail');
+  });
+
+  it('is a miss, not a failure, below 10 moods or without "funny"', () => {
+    expect(evidence({ moods: moods(9) })).toBe('miss');
+    expect(evidence({ moods: [mood('funny', 0), ...Array.from({ length: 11 }, (_, i) => mood(`m${i}`, 1))] })).toBe('miss');
+  });
+
+  it('sees a changed byte of arm D, a changed label and a second row of one pair, and allows new rows', () => {
+    const texts = readFrozenTexts();
+    // The rows of 2026-12-22 alone, whatever later rounds appended.
+    texts.labels.mood = texts.labels.mood.split('\n').slice(0, FROZEN.labels.mood.rows).join('\n') + '\n';
+    const withMood = (text: string) => frozenChanges({ ...texts, labels: { ...texts.labels, mood: text } });
+    const added = JSON.stringify(label('m01', 'Q999999999', 'fit')) + '\n';
+    expect(frozenChanges(texts)).toEqual([]);
+    expect(withMood(texts.labels.mood + added)).toEqual([]);
+    expect(withMood(texts.labels.mood + added + added)).toEqual(['mood labels hold a pair twice']);
+    expect(withMood(texts.labels.mood.replace('"fit"', '"miss"'))).toEqual(['mood labels']);
+    expect(frozenChanges({ ...texts, arm: texts.arm + ' ' })).toEqual(['D.json']);
+  });
+
+  it('reports the first cards, the films arm F brought in and when a taste variant wins', () => {
+    const s = sets();
+    const f = { ...structuredClone(armA), arm: 'F' as const };
+    f.picks.engine.q01 = ['Q5', 'Q4', 'Q1', 'Q2', 'Q7'];
+    expect(precisionAt(f.picks.engine, s.main, 2)).toBeCloseTo((0.5 + 1) / 2);
+    expect(broughtIn(armA, f, s.main)).toEqual({ fit: 1, total: 2 });
+    expect(tasteWins({ main: { ...even, lo: -0.05 }, relevance: even, mood: { ...even, lo: 0.01 } })).toBe(true);
+    expect(tasteWins({ main: { ...even, lo: -0.06 }, relevance: even, mood: { ...even, lo: 0.01 } })).toBe(false);
+    expect(tasteWins({ main: even, relevance: even, mood: { ...even, lo: 0 } })).toBe(false);
   });
 });
