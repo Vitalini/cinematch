@@ -541,6 +541,8 @@ flowchart TB
   - With the kids fill on, only films that fit the asked mood count for the place.
   - The reason text has no full stop, as every other reason: "Released in October 2026". The optional rewording skips that line, so the release stays first.
   - The browser test runs on the harness's second server, whose request day is 2024-06-01 (project `dated`); every other spec stays undated, except the token spec that shares this server.
+- **Removed after U14:** the kept place, the release fact and its reason text failed the mood line and are out of the code. The Fresh mark and the request date stay. The engine version is `engine-4` again: the ranking equals the one on main apart from the untagged guard, as arm E. The `dated` browser test now asserts equal picks with and without a request day, and the mark on a fresh film.
+- **Tool change with the removal:** `--fresh-counts` is gone with the fit test. `--guard` takes `--day`. Freezing and guarding no longer read the labels, because the labels of round 3 name films that the catalogue of arm D does not hold.
 
 ### U14. Arm F, judging, verdict, `moodTaste`
 
@@ -586,8 +588,8 @@ A unit that changes a browser spec also runs that spec alone, once, on ports 431
 |---|---|---|---|
 | D | `wd-2026-12-04` | engine-4 | frozen, `eval/arms/D.json` byte-identical |
 | E | `cat-e` | as D, plus the untagged guard; no request date | frozen in U11 |
-| F | `cat-e` | R6 to R8, request date = the day of U10 | frozen in U14 |
-| F-taste0, F-taste2 | `cat-e` | as F with `moodTaste` 0 and 0.2 | frozen in U14 |
+| F | `cat-e` | R6 to R8, request date = the day of U10 | frozen in U14; a record, its rule is removed |
+| F-taste0, F-taste2 | `cat-e` | as F with `moodTaste` 0 and 0.2 | frozen in U14; a record |
 
 ### Thresholds, fixed on 2026-12-22 before any new pick exists
 
@@ -632,6 +634,23 @@ G4 is strict: with 24 mood queries it passes when about 3 or fewer of the brough
 ### Evaluation as built
 
 **Verdict: the kept place does not pass.** The mood line (G4) failed, the one fixed remedy was applied, and it failed again. The rule for this case is "stop and report; the kept place does not ship".
+
+**Outcome: the kept place is removed and the rest ships.**
+
+| Fit floor | F minus D on the mood set | Limit for the lower bound | G4 |
+|---|---|---|---|
+| lowest of the set | -0.025 [-0.058, 0.000] | -0.05 | FAIL |
+| median of the set (the one remedy) | -0.042 [-0.083, 0.000] | -0.05 | FAIL |
+
+- Removed: the ranking step, its fit test and floor, the read of fresh candidates, the release reason line, and their tests. There is no switch for it.
+- Ships: the fresh lane and its refresh job, article views and their floor, the tags of the new films, the untagged guard, the typed recency words and the release bound, the Fresh mark, and the equal-title order.
+- The ranking that ships is arm E. The guard of E on `cat-e` prints identical picks, top 20 and checksum without a request date and with 2026-12-23. The request date changes 0 of 92 golden queries.
+- **The success line is not met in this pull request.** G10 asks for a fresh film in the first two cards on at least 10 of 12 bare moods. The ranking that ships shows one on 0 of 12. On a mood tap a fresh film appears only when its score alone brings it in; typed recency words and search reach the fresh films directly.
+- G7, G8, G9 and G11 are OK for the ranking that ships; G7 now covers every golden query, and G8 covers the picks of E and F. G6 tested the removed rule and is no longer printed. `--score` still ends with `gate: FAIL`, because it reads G4 from the frozen arm F.
+- The files of F, F-taste0 and F-taste2 and the labels of rounds 3 and 4 stay as the record. The tool refuses to freeze or guard these arms, because the engine no longer holds their rule. Commit `8c91ed3` holds the first freeze and `1577a47` the second.
+- Future work: another rule for fresh films on mood requests, with its thresholds fixed in its own plan before any pick is seen.
+
+The rest of this section is the record of the experiment.
 
 - Guards before each freeze: D (`--checksum-apart`) and strict E identical.
 - The record of the earlier rounds calls the judge only "small agent" and names no model. The judge here is a larger model that is neither the first nor the second tagger, with the unchanged instructions. Labels of this round and of the earlier ones may differ in strictness for that reason.
@@ -802,7 +821,7 @@ A failed spec runs once more alone; the report says pass, flake or real.
 
 | Spec | Change |
 |---|---|
-| `e2e/picks.spec.ts` | Fresh mark, release reason, release chip, with the fixed test date; the About credits test names the article views |
+| `e2e/picks.spec.ts` | Fresh mark and equal picks, with the fixed test date; the About credits test names the article views |
 | `e2e/admin-jobs.spec.ts` | the refresh job |
 | all others | unchanged; they run without a fixed date and the fixture has no fresh film at the real date |
 
@@ -811,7 +830,7 @@ A failed spec runs once more alone; the report says pass, flake or real.
 ## Definition of Done
 
 - U1 to U15 are committed on `feat/fresh-films`, each with a quiet gate PASS.
-- Every blocking line of the thresholds table is OK, and G10 is met.
+- Every blocking line of the thresholds table is OK, and G10 is met. As built: G4 failed twice, so the kept place is removed and G10 is not met; see "Evaluation as built". The other blocking lines are OK.
 - The full gate prints PASS on the final branch.
 - One review pass is done, with its fixes. Simplification runs before it.
 - "Evaluation as built" holds the numbers, and README agrees with them.
@@ -832,7 +851,7 @@ Each step runs only on an explicit instruction, after the merge.
 5. `npm run swap:check -- --live "$LIVE/data/pglite" --next data/pglite-next` prints `SWAP OK`. On a difference go back to step 3.
 6. Move the live folder to `data/pglite-before-fresh-<date>` and the next folder to `data/pglite`.
 7. In `LIVE`: fast-forward to main, `npm ci`, `npm run build`, start on port 4310.
-8. Read back: `/api/v1/health` shows the film count of `cat-e`; the "funny" picks have a fresh film at card one or two; a With-kids request shows no film above PG; `npm run fresh:refresh` exits 0 with the server up and its admin access on.
+8. Read back: `/api/v1/health` shows the film count of `cat-e`; the typed request "new comedy" gives only films inside the release window; a With-kids request shows no film above PG; `npm run fresh:refresh` exits 0 with the server up and its admin access on.
 
 The three commands of steps 1 and 4:
 
@@ -844,7 +863,6 @@ DATABASE_URL=pglite:data/pglite-next npm run setup -- --only derive
 
 **Rollback:** stop the server, move the two folders back, check out the main from before the merge, `npm ci`, build, start.
 Ratings written after the swap stay in the set-aside folder; `swap:check` lists the tables that differ.
-To switch off only the kept place, revert U13; the refreshed catalogue can stay.
 
 ---
 
