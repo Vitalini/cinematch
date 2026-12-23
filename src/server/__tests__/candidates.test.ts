@@ -307,15 +307,15 @@ describe('the kids rules on the tagged fixture DB: SQL and engine agree', () => 
     }
   });
 
-  it('hides a fresh-lane film without tags from kids and minors, on every mix of lane, family, tag age and rating', async () => {
+  it('hides a fresh-lane film without tags from kids and minors, and a film with a higher tag age from teens, on every mix of lane, family, tag age and rating', async () => {
     const id = byTitle('Perfect Days');
     const base = fixtureTaggedCandidates.find((c) => c.id === id)!;
     const cells = ([null, 'fresh'] as const).flatMap((lane) =>
-      [null, false, true].flatMap((family) => [null, 6, 12].flatMap((ageMin) => [null, 0, 8, 13, 17].map((minAge) => ({ lane, family, ageMin, minAge })))),
+      [null, false, true].flatMap((family) => [null, 6, 12, 16, 18].flatMap((ageMin) => [null, 0, 8, 13, 17].map((minAge) => ({ lane, family, ageMin, minAge })))),
     );
     const cases: Array<[string, RecommendInput, boolean]> = [
       ...rules.map(([name, req]): [string, RecommendInput, boolean] => [name, req, true]),
-      ['a viewer of 17', input({}, { viewer: { birthYear: 2008, refYear: 2026 } }), true],
+      ...[13, 15, 16, 17].map((age): [string, RecommendInput, boolean] => [`a viewer of ${age}`, input({}, { viewer: { birthYear: 2025 - age, refYear: 2026 } }), true]),
       ['a viewer of 18', input({}, { viewer: { birthYear: 2007, refYear: 2026 } }), false],
       ['no year of birth', input(), false],
     ];
@@ -335,6 +335,7 @@ describe('the kids rules on the tagged fixture DB: SQL and engine agree', () => 
           const shown = (await sqlIds(filters)).length === 1;
           expect(shown, cell).toBe(passesFilters(c, filters));
           if (guarded && lane === 'fresh' && !isTagged) expect(shown, cell).toBe(false);
+          if (ageMin != null && filters.teenAge != null && ageMin > filters.teenAge) expect(shown, cell).toBe(false);
           if (shown) admitted.set(name, admitted.get(name)! + 1);
         }
       }

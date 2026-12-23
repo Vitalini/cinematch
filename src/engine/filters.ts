@@ -160,11 +160,16 @@ export function childOk(c: Suitable, age: number): boolean {
   return age >= FAMILY_REQUIRED_BELOW || (mood.family && (mood.known === true || secondSignal(c)));
 }
 
+/** False when the mood row holds an estimated minimum age above `age`; a row without one sets no limit. */
+const tagAgeFits = (c: Pick<Candidate, 'mood'>, age: number) => (c.mood?.ageMin ?? 0) <= age;
+
 /**
- * Teen rule at age floor `age`: a rated film from its minimum age (PG-13 from 13, R at 17, NC-17
- * never); an unrated film only with a mood row, a mild intensity and no horror.
+ * Teen rule at age floor `age`: never a film with an estimated minimum age above it. Of the rest,
+ * a rated film from its minimum age (PG-13 from 13, R at 17, NC-17 never); an unrated film only
+ * with a mood row, a mild intensity and no horror.
  */
 export function teenOk(c: Pick<Candidate, 'minAge' | 'mood' | 'genres'>, age: number): boolean {
+  if (!tagAgeFits(c, age)) return false;
   if (c.minAge != null) return c.minAge <= age;
   return c.mood != null && c.mood.axes.intensity <= TEEN_MAX_INTENSITY && !c.genres.includes('horror');
 }
