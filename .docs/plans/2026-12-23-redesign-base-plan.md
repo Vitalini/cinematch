@@ -102,6 +102,12 @@ Not in this pull request:
 | U1: style files only | `Tonight.tsx`, `SimilarFilms.tsx` and `PickList.tsx` lose `behavior: 'smooth'` | A smooth scroll set in a script ignores the reduced-motion rule of the stylesheet. |
 | U1: spacing repairs on the not-found page | a new `src/app/not-found.tsx` with three lines of text | The framework's page paints its own white background and sets the serif at 14 px. |
 | 2.2: `--shadow-tint` is not in the list | kept, neutral, without a use outside Admin | The backdrop of the Admin dialogs needs it. |
+| U2: the title is marked in the reason line | in the card line only (`whyTitle`), not in the sentences of the detail | The detail list has no use for the mark yet. |
+| U2: a line per film from the listed forms | one more last form, "Speed is an action film." | Three films without tags can share genre, length and year. No set of the check needs it. |
+| U2: "as you asked" | only when the film meets two words, at most once per card | One word gives no pair. The film then gets a line of its own two words. |
+| U2: critic score and awards | out of the card line and the detail list, only in the film view | They are facts, not reasons. No screen shows them until U3. |
+| U2: the average of the loved films | needs five loved films and averages those with tags | A loved film without tags has no place on the axes. |
+| U2: the listed files | also `candidates.ts`, `cover-art.ts`, `UnderstoodChips.tsx`, `src/llm/try.ts` and `e2e/catalogue.spec.ts` | They use the changed fields, words or lines. The chips name an axis word from 0.4 and 0.6, as the cards do. |
 
 #### Deferred to Follow-Up Work
 
