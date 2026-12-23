@@ -658,3 +658,15 @@ layer 3 c within one: 95.3% OK
 layer 3 family kappa: 0.959 OK
 layer 3 family 1 at second age 13+: 0.0% of 164 OK
 validation: GO
+fresh films, 2026-12-23: 56 films new to the catalogue, 2 batches, 20 anchors; a second tagger rated the 10 films tagged as family films or with age 12 or lower
+merge check: saves 2, rejected 0; reopened or released 0; tagged films 76
+merge check checker: journal lines version 2 14; accepted batches last checked by version 2 2
+merge check flags: 3
+  flag Q1210947: horror with intensity 2
+  flag Q1210947: family 1 with horror
+  flag Q140043180: moods put best first
+merge check accepted batches: 2 of 2 OK
+merge check films without a row: 0 OK
+merge check anchors within one: 100.0% of 80 pairs OK
+merge check anchors exact: 92.5% OK
+validation: GO

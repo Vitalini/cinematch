@@ -483,6 +483,13 @@ flowchart TB
 - **Test scenarios:** none; the unit runs existing commands.
 - **Verification:** the merge check prints GO or the recorded fallback; the committed rows of the 12,528 films are byte-identical; arm E and the set size are committed.
 - **Next unit needs:** the set size and arm E.
+- **As built:** the numbers are in `eval/arms/fresh-rule.json`.
+  - Tags: 56 new films in 2 batches with 20 anchors, by the model of the committed rows. Both batches were accepted at the first save. All 56 films were tagged from the text alone.
+  - Merge check: anchors within one level 100.0% of 80 axis values, exact 92.5%, GO. No second run was needed.
+  - Second rating: 10 films. The family flag agreed on all 10. The merged age is the first tagger's or, for two films, the higher second one. 3 of the 56 are family films.
+  - The 12,528 committed rows are byte-identical. `cat-e` has a tag row for each of its 12,584 films and is derived again.
+  - Arm E is frozen on `cat-e` without a request date; the strict guard E prints identical.
+  - Set size: at 30, 11 of 12 moods have a qualifying fresh film (at 90, 12 of 12), so it stays 30. `calm_beautiful` has none at 30.
 
 ### U12. Typed recency words
 
