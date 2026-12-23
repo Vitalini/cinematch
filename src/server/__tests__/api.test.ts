@@ -344,7 +344,7 @@ describe('onboarding marks', () => {
     expect(await read(await handleOnboardingPost(rt, post('/onboarding', { marks: [{ filmId: a, kind: 'love' }] }, cookie)))).toMatchObject({ marked: 1, tasteFilms: 1 });
     expect(await read(await handleOnboardingPost(rt, post('/onboarding', { marks: [{ filmId: b, kind: 'seen' }] }, cookie)))).toMatchObject({ marked: 2, tasteFilms: 1, liked: 1 });
     const { ratings } = await read(await handleOnboardingGet(rt, get('/onboarding', cookie)));
-    expect(ratings).toContainEqual({ filmId: b, level: 'ok' });
+    expect(ratings).toContainEqual({ filmId: b, level: 'ok', kind: 'seen', rating: null });
   });
 
   it('clears one un-marked film on its own, with no other mark sent', async () => {
@@ -385,7 +385,7 @@ describe('theme packs and badges', () => {
     const pack = await read(await handleOnboardingGet(rt, get('/onboarding?pack=drama', cookie)));
     expect(pack.films.length).toBeGreaterThanOrEqual(10);
     expect(pack.films.every((f: { genres: string[] }) => f.genres.includes('drama'))).toBe(true);
-    expect(pack.ratings).toEqual([{ filmId: first, level: 'loved' }]);
+    expect(pack.ratings).toEqual([{ filmId: first, level: 'loved', kind: 'love', rating: null }]);
     expect(Object.keys(pack).sort()).toEqual(['films', 'ratings']);
   });
 

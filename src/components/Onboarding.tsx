@@ -18,7 +18,8 @@ import { FilmSearch } from './FilmSearch.tsx';
 import type { CardMessage } from './InlineMessage.tsx';
 import { PackChips, PackProgressLine, type PackProgress } from './PackChips.tsx';
 import { TasteRow } from './TasteRow.tsx';
-import { storedLevel, useRatings, type StoredRating } from './useRatings.ts';
+import { noteRating } from './tonight-session.ts';
+import { storedRating, useRatings, type StoredRating } from './useRatings.ts';
 import { aboutAsked, showAboutStep } from './visitor.ts';
 
 type Taste = { films: FilmView[]; ratings: FilmRating[]; lovedAxes?: Axes; minMarks: number; birthYear: number | null; about: Answers | null; themes: ThemeOffer[] };
@@ -103,6 +104,7 @@ export function Onboarding({ editing = false }: { editing?: boolean }) {
       ),
     // A film from search was not asked about, so a wrong pick can be taken back.
     toasts: (id) => added.some((f) => f.id === id),
+    onChanged: noteRating,
     onSaved: (summary) => {
       setLovedAxes(summary.lovedAxes);
       clearTimeout(badgeTimer.current);
@@ -140,7 +142,7 @@ export function Onboarding({ editing = false }: { editing?: boolean }) {
   });
 
   const taste = load.status === 'ready' ? load.taste : null;
-  const initial = useMemo(() => new Map<string, StoredRating | null>(taste?.ratings.map((r) => [r.filmId, storedLevel(r.level)])), [taste]);
+  const initial = useMemo(() => new Map<string, StoredRating | null>(taste?.ratings.map((r) => [r.filmId, storedRating(r.kind, r.rating)])), [taste]);
 
   const head = editing ? (
     <>

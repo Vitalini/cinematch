@@ -418,6 +418,7 @@ per data folder.
 | Route | Does |
 |---|---|
 | `POST /api/v1/recommend` | `{ moodId?, text?, maxRuntimeMin?, company?, seed?, k? }` → five picks with reason lines; `understood.without?` lists active never genres and `understood.ceiling?` reports the intensity ceiling |
+| `POST /api/v1/recommend/changed` | `{ requestId, ratingsBefore }` → `changedByRatings`: the shown films that the same request does not give with the earlier ratings; ranks only, stores nothing |
 | `GET /api/v1/search?q=&limit=` | films, series and the titles of matching people, with the profile's seen state and rating |
 | `GET /api/v1/stats` | counts, time on films and series, ratings, favourites, decades and a 12-month timeline |
 | `GET /api/v1/films/search?q=` | up to eight films by title, for the onboarding and seed pickers |

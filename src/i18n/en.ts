@@ -234,6 +234,13 @@ export const en = {
     changeMood: 'Change',
     editText: 'Edit',
     resultsTitle: 'Five for tonight',
+    /** Over the first set after Taste: how many of its `shown` films the new ratings brought in. */
+    changedByRatings: (n: number, shown: number) =>
+      n > 0
+        ? `Your ratings changed ${n} of these ${shown} ${shown === 1 ? 'pick' : 'picks'}.`
+        : shown === 5
+          ? 'These five are the same as before your new ratings.'
+          : 'This set is the same as before your new ratings.',
     /** Read out when the picks arrive; `subject` is the mood or the quoted sentence. */
     arrived: (n: number, subject?: string) => `${filmCount(n)}${subject ? ` for ${subject}` : ''}`,
     understood: 'Understood',

@@ -13,7 +13,8 @@ import { filmViews, type FilmView } from './films.ts';
 import { textNames } from './text-names.ts';
 import { parseText, unreadText, withReleaseBound, type AppliedWord, type DroppedPhrase, type ParsedText } from './parse-text.ts';
 import { loadAboutYou, statedOf } from './about-store.ts';
-import { loadProfile, viewerOf } from './profile.ts';
+import { loadProfile, viewerOf, type EarlierRating } from './profile.ts';
+import { RATED_KINDS } from './rating.ts';
 import { latestReactions } from './reactions.ts';
 import { cardLines, KEY_RE, opening, type TitleMark } from './reason-line.ts';
 import { askedLevels, renderReasons } from './reason-templates.ts';
@@ -49,6 +50,20 @@ export const recommendBody = z
   })
   .strict();
 export type RecommendBody = z.infer<typeof recommendBody>;
+
+/**
+ * The body of `POST /api/v1/recommend/changed`: an answered request, and the rating each film had
+ * before a visit to Taste changed it (a null kind: none).
+ */
+export const changedBody = z
+  .object({
+    requestId: z.uuid(),
+    ratingsBefore: z
+      .array(z.object({ filmId: qid, kind: z.enum(RATED_KINDS).nullable(), rating: z.number().int().min(1).max(10).nullable() }).strict())
+      .min(1)
+      .max(100),
+  })
+  .strict();
 
 /** What the server took from the request, so the UI can show it back. */
 export interface Understood {
@@ -143,6 +158,31 @@ async function engineRequest(rt: Runtime, body: RecommendBody, today: string): P
 const unclearText = async (rt: Runtime, body: RecommendBody, parsed: ParsedText | null) =>
   body.text != null && !body.moodId && !body.seed && parsed != null && (await unreadText(rt, body.text, parsed.request));
 
+/** The profile the engine reads: the reactions (with `earlier` ratings put back), the viewer and the "About you" answers. */
+async function engineProfile(rt: Runtime, profileId: string, earlier?: readonly EarlierRating[]) {
+  const [stored, { birthYear, about }] = await Promise.all([loadProfile(rt.db, profileId, earlier), loadAboutYou(rt.db, profileId)]);
+  const viewer = viewerOf(birthYear);
+  const stated = statedOf(about);
+  return { viewer, stated, profile: { ...stored, ...(viewer && { viewer }), ...(stated && { stated }) } };
+}
+
+/** How many answered requests the runtime keeps. The second ranking comes right after the first. */
+const ANSWERED_KEPT = 20;
+
+/**
+ * The shown films of an answered request that the same request does not give with the `earlier`
+ * ratings; null when the request is not this profile's or is no longer kept. It only ranks: nothing
+ * is rendered, stored or logged, and no language model is called.
+ */
+export async function changedByRatings(rt: Runtime, profileId: string, requestId: string, earlier: readonly EarlierRating[]): Promise<string[] | null> {
+  const answered = rt.answered.get(requestId);
+  if (answered?.profileId !== profileId) return null;
+  const { profile } = await engineProfile(rt, profileId, earlier);
+  const { items } = await recommend({ request: answered.request, profile, catalogVersion: rt.catalogVersion, today: answered.today }, { source: rt.source });
+  const without = new Set(items.map((i) => i.filmId));
+  return answered.filmIds.filter((id) => !without.has(id));
+}
+
 /**
  * Runs the engine for one profile, renders the reasons and logs the call. The year of birth and
  * the "About you" answers are read here for each call and reach only the engine and the
@@ -151,10 +191,7 @@ const unclearText = async (rt: Runtime, body: RecommendBody, parsed: ParsedText 
 export async function recommendForProfile(rt: Runtime, profileId: string, body: RecommendBody): Promise<RecommendResponse> {
   const today = requestDay();
   const { request, parsed, llmUsed: parsedByLlm } = await engineRequest(rt, body, today);
-  const [stored, { birthYear, about }] = await Promise.all([loadProfile(rt.db, profileId), loadAboutYou(rt.db, profileId)]);
-  const viewer = viewerOf(birthYear);
-  const stated = statedOf(about);
-  const profile = { ...stored, ...(viewer && { viewer }), ...(stated && { stated }) };
+  const { profile, viewer, stated } = await engineProfile(rt, profileId);
   // A series, a "Did you mean" or unread text gets no picks: default picks would look like an answer.
   const named = !body.seed && (parsed?.series != null || parsed?.didYouMean != null);
   const unclear = !named && (await unclearText(rt, body, parsed));
@@ -208,6 +245,10 @@ export async function recommendForProfile(rt: Runtime, profileId: string, body: 
       llmUsed: parsedByLlm || anyReworded,
     })
     .returning({ id: recommendationLog.id });
+  if (result.items.length) {
+    rt.answered.set(log!.id, { profileId, request, today, filmIds: result.items.map((i) => i.filmId) });
+    if (rt.answered.size > ANSWERED_KEPT) rt.answered.delete(rt.answered.keys().next().value!);
+  }
 
   const understood: Understood = { company: requestCompany(request, stated) };
   if (request.moodId) understood.moodId = request.moodId;

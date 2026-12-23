@@ -135,6 +135,13 @@ Not in this pull request:
 | U6: the badge list | no longer on Taste, stays on Stats; a new badge is one line over the rows | The pack progress shows the same counts. |
 | U6: "Show more" | opens all the remaining films at once | One tap, and the focus stays easy to follow. |
 | U6: the listed files | `ChoiceChips.tsx` unchanged; `first-paint.spec.ts` changed too | The pack chips are their own component. The title "Taste" also matches the tab, so the spec looks for the heading. |
+| U7: where the count comes from | its own request, `POST /api/v1/recommend/changed`, sent once the cards are on screen; the recommend body and answer are unchanged | The picks never wait for the second ranking. |
+| U7: the request ranked again | the server keeps the last 20 answered requests in memory; a profile reset drops them | The log leaves out the text vector, and reading the text again could call the language model. |
+| U7: the onboarding answer | each rating also holds its stored kind and 1-10 rating | An old 1-10 row weighs differently from its level, so it must go back exactly. |
+| U7: when the record is written | after each saved rating on Taste, so any way out of Taste keeps it | The line belongs to the first set after the visit, not to one button. |
+| U7: a replaced card | the line goes away after "Not this" and returns on Undo; no line when the comparison fails or more than 100 films changed | The count would no longer be true. |
+| U7: a set of fewer than five | "This set is the same as before your new ratings." | "These five" would be wrong. |
+| U7: the listed files | `usePicks.ts` unchanged; `runtime.ts`, `api.ts`, `save-queue.ts`, `Onboarding.tsx`, `layout.css`, README and `api.test.ts` changed too | They carry the record, the kept requests and the route. |
 
 #### Deferred to Follow-Up Work
 

@@ -4,12 +4,12 @@ export type SaveFailure = 'failed';
 export interface SaveQueue<V> {
   /**
    * Shows `next` for `id` at once and runs `save` after every earlier save has finished, so two
-   * saves never run at the same time and the last tap on a title wins. `before` is what the title
-   * showed before this tap; it is read only the first time the queue sees the title. Resolves to
-   * null once saved, or to the failure key. After a failure the title shows its last saved value
-   * again, unless a later tap on it is still waiting.
+   * saves never run at the same time and the last tap on a title wins. `save` gets the last saved
+   * value. `before` is what the title showed before this tap; it is read only the first time the
+   * queue sees the title. Resolves to null once saved, or to the failure key. After a failure the
+   * title shows its last saved value again, unless a later tap on it is still waiting.
    */
-  set(id: string, next: V | null, before: V | null, save: () => Promise<unknown>): Promise<SaveFailure | null>;
+  set(id: string, next: V | null, before: V | null, save: (saved: V | null) => Promise<unknown>): Promise<SaveFailure | null>;
   /** Resolves once every queued save has finished. */
   settled(): Promise<void>;
 }
@@ -26,7 +26,7 @@ export function createSaveQueue<V>(show: (id: string, value: V | null) => void):
     show(id, next);
     const run = tail.then(async (): Promise<SaveFailure | null> => {
       try {
-        await save();
+        await save(saved.get(id) ?? null);
         saved.set(id, next);
         return null;
       } catch {

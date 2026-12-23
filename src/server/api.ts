@@ -5,9 +5,9 @@ import { filmViews, lovedAverage, onboardingFilms, type FilmView } from './films
 import { minorRule, NO_RULE } from '../engine/age.ts';
 import { aboutSchema, loadAboutYou, normaliseAbout } from './about-store.ts';
 import { loadProfile, viewerOf } from './profile.ts';
-import { RATED_KINDS, ratingLevel, type RatingLevel } from './rating.ts';
+import { RATED_KINDS, ratingLevel, type RatedKind, type RatingLevel } from './rating.ts';
 import { addReaction, latestReactions, profileLists, reactionBody, rebuildTaste, removeBody, removeFromList, titleStates, type TitleState } from './reactions.ts';
-import { recommendBody, recommendForProfile } from './recommend-service.ts';
+import { changedBody, changedByRatings, recommendBody, recommendForProfile } from './recommend-service.ts';
 import { gated } from './gate.ts';
 import { getRuntime, type Runtime } from './runtime.ts';
 import { MAX_QUERY, onlyClosest, queryIndex, type Hit } from './search.ts';
@@ -19,7 +19,7 @@ import { clearCookieHeader, COOKIE_NAME, readCookie, resolveSession, verifyProfi
 /** Rated films a profile needs before onboarding counts as done. */
 export const ONBOARDING_MIN_MARKS = 10;
 
-export type ErrorCode = 'invalid_json' | 'invalid_request' | 'unknown_film' | 'unknown_series' | 'unknown_theme' | 'no_pack' | 'model_unavailable' | 'maintenance' | 'server_error';
+export type ErrorCode = 'invalid_json' | 'invalid_request' | 'unknown_film' | 'unknown_series' | 'unknown_theme' | 'unknown_request' | 'no_pack' | 'model_unavailable' | 'maintenance' | 'server_error';
 
 function json(body: unknown, status = 200, session?: Pick<Session, 'setCookie'>): Response {
   const headers = new Headers({ 'content-type': 'application/json', 'cache-control': 'no-store' });
@@ -41,13 +41,14 @@ async function readBody<T>(req: Request, schema: z.ZodType<T>): Promise<{ ok: tr
   return { ok: true, value: parsed.data };
 }
 
-export type FilmRating = { filmId: string; level: RatingLevel };
+/** The level a rating shows, and what its row stores: old rows hold a 1-10 rating. */
+export type FilmRating = { filmId: string; level: RatingLevel; kind: RatedKind; rating: number | null };
 
 /** The rating of every film a profile has rated, on any screen, from the latest reaction per film. */
 async function ratingsOf(rt: Runtime, profileId: string): Promise<FilmRating[]> {
   return (await latestReactions(rt.db, profileId)).flatMap((r) => {
     const level = ratingLevel(r.kind, r.rating);
-    return level ? [{ filmId: r.film_id, level }] : [];
+    return level ? [{ filmId: r.film_id, level, kind: r.kind as RatedKind, rating: r.rating }] : [];
   });
 }
 
@@ -78,6 +79,15 @@ export async function handleRecommend(rt: Runtime, req: Request): Promise<Respon
     }
   }
   return json(await recommendForProfile(rt, session.profileId, body.value), 200, session);
+}
+
+/** `POST /api/v1/recommend/changed`: the shown films of an answered request that the earlier ratings would not give. */
+export async function handleChanged(rt: Runtime, req: Request): Promise<Response> {
+  const body = await readBody(req, changedBody);
+  if (!body.ok) return body.res;
+  const session = await resolveSession(rt.db, req, rt.cookieSecret);
+  const changed = await changedByRatings(rt, session.profileId, body.value.requestId, body.value.ratingsBefore);
+  return changed ? json({ changedByRatings: changed }, 200, session) : fail(404, 'unknown_request', 'This request is not known.', session);
 }
 
 /** The search text of a request, trimmed and cut to the longest query the index reads. */
@@ -259,6 +269,7 @@ export async function handleProfileDelete(rt: Runtime, req: Request): Promise<Re
   const id = verifyProfileId(readCookie(req.headers.get('cookie'), COOKIE_NAME), rt.cookieSecret);
   // The request log keeps the typed text; it goes with the profile rather than being orphaned.
   if (id) await rt.db.delete(recommendationLog).where(eq(recommendationLog.profileId, id));
+  for (const [requestId, a] of rt.answered) if (a.profileId === id) rt.answered.delete(requestId);
   const deleted = id ? await rt.db.delete(profile).where(eq(profile.id, id)).returning({ id: profile.id }) : [];
   return json({ reset: deleted.length > 0 }, 200, { setCookie: clearCookieHeader() });
 }

@@ -8,7 +8,7 @@ import { DEFAULT_DATABASE_URL, openDb, pgliteDir, type Db, type DbHandle } from 
 import { removeServerMarker, writeServerMarker } from '../db/server-marker.ts';
 import type { Suitability } from '../engine/age.ts';
 import { compareQids } from '../engine/filters.ts';
-import type { CandidateSource } from '../engine/types.ts';
+import type { CandidateSource, RecommendRequest } from '../engine/types.ts';
 import { llmFromEnv, type Llm } from '../llm/client.ts';
 import { fromRoot } from '../paths.ts';
 import { createCandidateSource } from './candidates.ts';
@@ -21,6 +21,14 @@ import { NO_NAMES } from './text-names.ts';
 import { themeCounts, type ThemeCounts } from './themes.ts';
 
 export type ModelState = 'idle' | 'loading' | 'ready' | 'unavailable';
+
+/** A request the engine answered, as it ran: the day, and the text vector the log leaves out. */
+export interface Answered {
+  profileId: string;
+  request: RecommendRequest;
+  today: string;
+  filmIds: string[];
+}
 
 /** Everything a request handler needs. One per server process. */
 export interface Runtime {
@@ -45,6 +53,8 @@ export interface Runtime {
   invalidateIndex(): void;
   /** Follows a catalog change: a new catalog version, a fresh index and, for the memory backend, a new source. */
   refreshCatalog(): Promise<void>;
+  /** The latest answered requests by id, in memory only, so one can be ranked again (`changedByRatings`). */
+  readonly answered: Map<string, Answered>;
   /** The similarity scales the pg source keeps in memory; null for the memory backend and in tests without one. */
   readonly scaleCache: ScaleCache | null;
 }
@@ -122,6 +132,7 @@ export async function createRuntime(opts: {
     searchIndex,
     themeCounts: cachedCounts,
     invalidateIndex,
+    answered: new Map(),
     scaleCache: opts.scaleCache ?? null,
     async refreshCatalog() {
       version = await readVersion(opts.db);

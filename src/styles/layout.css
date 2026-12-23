@@ -259,6 +259,27 @@ main {
   min-width: 0;
 }
 
+/* What the ratings of the last visit to Taste did to the picks. Its line is held while the answer is on its way. */
+.ratings-line {
+  color: var(--ink-muted);
+  font-size: var(--text-s);
+  line-height: var(--leading-s);
+}
+
+.ratings-line:not(:empty),
+.ratings-line[data-waiting] {
+  min-height: calc(var(--leading-s) * 1em);
+  margin-bottom: var(--space-3);
+}
+
+/* On a phone the longer sentence takes two lines. */
+@media (max-width: 479px) {
+  .ratings-line:not(:empty),
+  .ratings-line[data-waiting] {
+    min-height: calc(var(--leading-s) * 2em);
+  }
+}
+
 .results-head {
   display: flex;
   flex-wrap: wrap;

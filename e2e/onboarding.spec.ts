@@ -145,3 +145,63 @@ test('with a mood chosen before, Tonight asks again only after the last save', a
   await expect(page.getByTestId('film-card')).toHaveCount(5);
   expect(order).toEqual(['saved', 'asked']);
 });
+
+test('the first set after new ratings says how many of its picks they changed, and the next set does not', async ({ page }) => {
+  const answers: Array<{ requestId: string; ids: string[] }> = [];
+  let compared = 0;
+  page.on('response', async (r) => {
+    if (r.url().endsWith('/api/v1/recommend/changed')) compared++;
+    if (!r.url().endsWith('/api/v1/recommend')) return;
+    const body = await r.json();
+    answers.push({ requestId: body.requestId, ids: body.items.map((i: { film: { id: string } }) => i.film.id) });
+  });
+  const line = page.getByTestId('ratings-line');
+  await openTaste(page);
+  await page.getByRole('link', { name: t.nav.tonight, exact: true }).click();
+  await page.getByRole('button', { name: /^Cozy/ }).click();
+  await expect(page.getByTestId('film-card')).toHaveCount(5);
+  await expect(line).toBeEmpty();
+
+  // A film rated and cleared again leaves nothing to say.
+  await page.getByRole('link', { name: t.nav.taste, exact: true }).click();
+  const rows = tasteRows(page);
+  const loved = (n: number) => ratingOf(rows.nth(n), t.rating.loved);
+  await loved(0).click();
+  await expect(page.getByTestId('progress')).toHaveText(`1 ${t.onboarding.total(1)}`);
+  await loved(0).click();
+  await page.getByTestId('onboarding-continue').click();
+  await expect(page.getByTestId('film-card')).toHaveCount(5);
+  await expect.poll(() => answers.length).toBe(2);
+  await expect(line).toBeEmpty();
+  expect(compared).toBe(0);
+
+  // The comparison is held back: the cards do not wait for it, and its line moves none of them.
+  await page.getByRole('link', { name: t.nav.taste, exact: true }).click();
+  for (let i = 0; i < 3; i++) await loved(i).click();
+  let release!: () => void;
+  const held = new Promise<void>((r) => (release = r));
+  await page.route('**/api/v1/recommend/changed', async (route) => {
+    await held;
+    await route.continue();
+  });
+  await page.getByTestId('onboarding-continue').click();
+  const cards = page.getByTestId('film-card');
+  await expect(cards).toHaveCount(5);
+  await expect(line).toBeEmpty();
+  await page.evaluate(() => document.fonts.ready);
+  const top = () => cards.first().evaluate((el) => el.getBoundingClientRect().top + window.scrollY);
+  const before = await top();
+  release();
+  await expect.poll(() => answers.length).toBe(3);
+  // The same request without the ratings is the set of the visit before them.
+  const [, without, now] = answers;
+  const changed = now!.ids.filter((id) => !without!.ids.includes(id)).length;
+  await expect(line).toHaveText(t.tonight.changedByRatings(changed, 5));
+  expect(await top()).toBe(before);
+  expect(compared).toBe(1);
+
+  await page.getByRole('button', { name: t.tonight.more, exact: true }).click();
+  await expect.poll(() => answers.length).toBe(4);
+  await expect(line).toBeEmpty();
+  expect(compared).toBe(1);
+});

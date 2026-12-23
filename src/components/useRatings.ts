@@ -40,6 +40,7 @@ export function useRatings({
   say,
   requestIdOf,
   onSaved,
+  onChanged,
   toasts = () => true,
   savedText,
 }: {
@@ -47,6 +48,8 @@ export function useRatings({
   /** The pick request that brought a film's card, saved with its rating. */
   requestIdOf?(filmId: string): string | undefined;
   onSaved?(s: Summary): void;
+  /** A save changed the stored rating of a film. */
+  onChanged?(filmId: string, from: StoredRating | null, to: StoredRating | null): void;
   /** Which films get a message with Undo after a save; every film when left out. */
   toasts?(filmId: string): boolean;
   savedText?: string;
@@ -59,8 +62,9 @@ export function useRatings({
   /** Shows `next` and saves it, answering the message of a failure; an old 1-10 rating goes back as a rated "seen", which the server stores by its band. */
   const save = async (film: Titled, next: StoredRating | null, before: StoredRating | null, requestId = requestIdOf?.(film.id)) => {
     const extra = requestId ? { requestId } : {};
-    const failure = await queue.set(film.id, next, before, async () => {
+    const failure = await queue.set(film.id, next, before, async (from) => {
       const summary = await (next?.rating != null ? sendReaction(film.id, 'seen', { rating: next.rating, ...extra }) : rateFilm(film.id, levelOf(next), extra));
+      onChanged?.(film.id, from, next);
       rememberSummary(summary);
       onSaved?.(summary);
     });

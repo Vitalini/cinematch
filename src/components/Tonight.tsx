@@ -12,7 +12,7 @@ import { MoodPicker } from './MoodPicker.tsx';
 import { PICKS_K } from './pick-chain.ts';
 import { PickList, type DidYouMean } from './PickList.tsx';
 import { companyField, tonightProfile, withTitle, type Preset } from './tonight-request.ts';
-import { keepRequest, lastRequest, type Query } from './tonight-session.ts';
+import { hasEarlierRatings, keepRequest, lastRequest, takeEarlierRatings, type Query } from './tonight-session.ts';
 import { FILTERS_TOGGLE, limitsLine, TonightFilters, type Runtime } from './TonightFilters.tsx';
 import { UnderstoodChips } from './UnderstoodChips.tsx';
 import { usePicks } from './usePicks.ts';
@@ -47,6 +47,9 @@ export function Tonight() {
   const [query, setQuery] = useState<Query | null>(kept?.query ?? null);
   const [folded, setFolded] = useState(kept !== null);
   const { view, run: request, more, restart, retry, replace, restore } = usePicks();
+  /** The line over the first set after Taste. Its place is held from the start, so it moves no card. */
+  const [awaitsChanged, setAwaitsChanged] = useState(hasEarlierRatings);
+  const [changed, setChanged] = useState<{ requestId: string; count: number } | null>(null);
   const [live, setLive] = useState<Summary | null>(null);
   // Until the profile answers, the text follows the summary the head script decided from.
   const stored = useSyncExternalStore(noSubscribe, storedSummary, () => null);
@@ -82,6 +85,19 @@ export function Tonight() {
       })
       .catch(() => {});
   }, []);
+
+  // The second ranking is a request of its own, sent once the cards are on screen: they never wait for it.
+  const answered = view.status === 'done' && !view.failed && !view.refreshing && view.items.length > 0 ? view.data.requestId : null;
+  useEffect(() => {
+    if (!answered || !hasEarlierRatings()) return;
+    api<{ changedByRatings: string[] }>('/api/v1/recommend/changed', { method: 'POST', body: { requestId: answered, ratingsBefore: takeEarlierRatings() } })
+      .then((r) => setChanged({ requestId: answered, count: r.changedByRatings.length }))
+      .catch(() => {})
+      .finally(() => setAwaitsChanged(false));
+  }, [answered]);
+  // A replaced card is not one of the picks the line counts.
+  const changedLine =
+    changed && view.status === 'done' && view.items.every((i) => i.requestId === changed.requestId) ? t.tonight.changedByRatings(changed.count, view.items.length) : '';
 
   const run = async (q: Query, rt: Runtime, co: Company | null) => {
     keepRequest({ query: q, runtime: rt, company: co, preset });
@@ -185,6 +201,9 @@ export function Tonight() {
           </div>
           {query && (
             <section className="results" aria-labelledby="results-title" aria-busy={view.status === 'loading'}>
+              <p className="ratings-line" role="status" data-testid="ratings-line" data-waiting={awaitsChanged || undefined}>
+                {changedLine}
+              </p>
               <div className="results-head">
                 <h2 className="section-title" id="results-title" ref={resultsRef} tabIndex={-1}>
                   {t.tonight.resultsTitle}
