@@ -284,8 +284,9 @@ checked by property, and every other row still matches its snapshot.
 ### Typed requests
 
 "New", "recent", "latest" and a release year limit picks by release date.
-A word between "new" and the genre or film can prevent that limit.
-Neither "new French comedy" nor "a new, funny film" sets a release bound.
+Adjectives and commas may stand between "new" and the genre ("new French comedy", "a new, funny film").
+A refused year ("no films from 2025") and an open range ("up to 2000") are named as not used.
+The word lists are fixed: "a new Lisbon thriller" sets no limit.
 
 `eval:text` uses fixed labels. X1–X7 block `npm run eval:gate`; X8 reports the cinephile requests.
 These are measured readings, not a claim that every request is understood.
@@ -293,10 +294,10 @@ These are measured readings, not a claim that every request is understood.
 | Check | Result |
 |---|---|
 | X1 people | Surnames 24/24, full names 4/4, no person 23/23 |
-| X2 titles | Right 33/36, wrong 0, series as film 0, false seeds 1/23, misses 3, did you mean 1/3 |
+| X2 titles | Right 46/49, wrong 0, series as film 0, false seeds 0/16, misses 3, did you mean 1/3 |
 | X3 moods | Right 18/42, wrong 0, dropped though acceptable 4, rightly none 20 |
-| X4 phrases | 47/47 |
-| X5 bounds | 140/140 picks |
+| X4 phrases | 77/77 |
+| X5 bounds | 181/181 picks of 38 bound cases |
 | X6 unread | Unread probes stay unread; golden read 18/18, mood texts read 22/22 |
 | X7 frozen | 35/35 unchanged |
 

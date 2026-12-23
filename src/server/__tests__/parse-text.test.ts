@@ -320,7 +320,7 @@ describe('the surname rule on typed requests', () => {
 
 describe('recency words', () => {
   const film = (id: string, title: string): TitleRow => ({ id, kind: 'film', title, sitelinks: 50, hidden: false, embedded: true });
-  const catalogue = textNames(buildIndex([film('Q1', '2001: A Space Odyssey'), film('Q2', 'Blade Runner 2049'), film('Q3', 'New York, New York'), film('Q4', 'Something New'), film('Q5', '2012'), film('Q6', 'Last Year at Marienbad'), film('Q7', 'The New Romantic'), film('Q8', 'The New Mutants'), film('Q9', 'The New World')], []));
+  const catalogue = textNames(buildIndex([film('Q1', '2001: A Space Odyssey'), film('Q2', 'Blade Runner 2049'), film('Q3', 'New York, New York'), film('Q4', 'Something New'), film('Q5', '2012'), film('Q6', 'Last Year at Marienbad'), film('Q7', 'The New Romantic'), film('Q8', 'The New Mutants'), film('Q9', 'The New World'), film('Q10', 'Death Race 2000')], []));
   const read = (text: string) => parseText(text, { embedder: moodEmbedder('cozy'), names: catalogue });
   const bound = async (text: string) => {
     const { request } = withReleaseBound(await read(text), '2026-12-23');
@@ -390,11 +390,29 @@ describe('recency words', () => {
     ['a comedy before 2010', 'before 2010'],
     ['a film from 2015 or later', 'from 2015 or later'],
     ['a drama since last year', 'since last year'],
-  ])('leaves the range in "%s" unread and says so', async (text, phrase) => {
+    ['films up to 2000', 'up to 2000'],
+    ['films through 2000', 'through 2000'],
+    ['no films from 2025', 'no films from 2025'],
+    ['nothing from this year', 'nothing from this year'],
+    ['anything except 2025', 'except 2025'],
+    ["I don't want new films from 2025", "don't want new films from 2025"],
+  ])('leaves the range or the unwanted year in "%s" unread and says so', async (text, phrase) => {
     const r = await read(text);
     expect(r.recency).toBeUndefined();
     expect(r.request.years).toBeUndefined();
     expect(r.dropped).toEqual([{ phrase, reason: 'not_supported' }]);
+  });
+
+  it.each([
+    ...["I don't want new movies", "I don't want anything new", 'avoid new films', 'anything but new films', 'not the latest films', 'something new to me'],
+    ...['a film set during 1944', 'the war of 1944', 'for my son born in 2015', 'Death Race 2000 tonight'],
+  ])('sets no bound the text does not ask for: "%s"', async (text) => {
+    expect(await bound(text)).toBeNull();
+  });
+
+  it('still reads a wish next to such words', async () => {
+    for (const text of ['why not a new comedy', 'something new to watch']) expect(await bound(text)).toEqual(NEW);
+    for (const text of ['comedies 2012', 'the best films of 2012']) expect(await bound(text)).toEqual(year(2012));
   });
 
   it('keeps a decade and drops "new" or a year next to it', async () => {

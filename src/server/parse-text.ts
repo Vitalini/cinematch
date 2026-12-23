@@ -539,6 +539,8 @@ const NEW_WORDS = String.raw`\b(?:(?:brand[- ])?new|(?:most\s+)?recent|latest)\b
 const NOT_NEW = String.raw`(?!\s+(?:wave|age|hollywood|years?(?:['’]s)?|york|orleans|zealand|england|jersey|mexico|delhi|guinea|hampshire)\b)`;
 /** Words before "new" that make it a subject or a person: "about a new romance", "I am new, a comedy please". Not "how about a new comedy". */
 const NOT_ASKED = String.raw`(?<!(?<!\b(?:how|what)\s+)\babout\s+(?:an?\s+|the\s+)?|\b(?:am|are|someone|somewhere)\s+|\b(?:i['’]m|we['’]re|you['’]re)\s+)`;
+/** Words that refuse what follows: "no films from 2025", "I don't want new movies", "anything but new films". Not "why not a new comedy". */
+const REFUSED = String.raw`(?:(?<!\bwhy\s+)\bnot|\b(?:no|nothing|without|never|avoid|skip|except(?:\s+for)?|excluding|(?:any|every)thing\s+but|(?:other|rather)\s+than|(?:do\s+not|don['’]?t)\s+(?:want|like|need|show(?:\s+me)?)))(?:\s+(?:an?|any|anything|the|really|too|very|so|overly|to\s+(?:see|watch)))*`;
 /** Adjectives of a film that no other rule reads: where it is from, how good it is, what form it has. */
 const FILM_ADJECTIVES = [
   String.raw`(?:(?:north|south|west|east|latin)\s+)?(?:african|american|asian|european|korean)`,
@@ -559,24 +561,28 @@ const NOT_A_FILM_KIND = 'a|an|the|and|or|but|to|in|at|on|for|with|of|from|by|as|
  */
 const NEW_FILM_RE = new RegExp(
   [
-    String.raw`(?<!${NEG})${NOT_ASKED}(?<new>${NEW_WORDS})${NOT_NEW}(?:\s*,|\s+and\b)?(?=\s+(?:`,
+    String.raw`(?<!${REFUSED}\s+)${NOT_ASKED}(?<new>${NEW_WORDS})${NOT_NEW}(?:\s*,|\s+and\b)?(?=\s+(?:`,
     String.raw`(?:(?:critically\s+|really\s+|very\s+)?(?:${FILM_ADJECTIVES})(?:[- ]language)?(?:\s*,\s*(?:and\s+)?|\s+(?:and\s+)?))*(?:(?:${FILM_NOUNS})\s+)?`,
     `(?:${[FILM_WORDS, ROMCOM, MOOD_CUE_RE.source, ERA_RE.source, ...[...TEXT_GENRES, ...NAMED_ONLY, ...AXIS_WORDS].map(([re]) => re.source)].join('|')})`,
     String.raw`|(?<kind>(?!(?:${NOT_A_FILM_KIND})\b)[\p{L}'’-]+)\s+${FILM_WORDS}))`,
   ].join(''),
   'giu',
 );
-/** "something new", "anything new" and "what's new", which name no film word. */
-const ASKED_NEW_RE = new RegExp(String.raw`(?:(?<=\b(?:something|anything)\s+)${NEW_WORDS}|\bwhat(?:['’]?s|\s+is)\s+new\b)${NOT_NEW}`, 'gi');
+/** "something new", "anything new" and "what's new", which name no film word. Not "new to me": that film may be old. */
+const ASKED_NEW_RE = new RegExp(
+  String.raw`(?:(?<=\b(?:something|anything)\s+)(?<!${REFUSED}\s+(?:something|anything)\s+)${NEW_WORDS}|\bwhat(?:['’]?s|\s+is)\s+new\b)${NOT_NEW}(?!\s+to\s+(?:me|us|him|her|them)\b)`,
+  'gi',
+);
 /**
  * A year from 1920, "this year" or "last year", with the words that join it. The groups before and
  * after it say when it is no single release year: a setting or a subject ("set in 1944", "about
- * the 2008 crisis"), or one end of a range ("before 2010", "2015 or later").
+ * the 2008 crisis", "the war of 1944", "born in 2015"), one end of a range ("before 2010", "2015 or
+ * later") or a year that is not wanted ("no films from 2025").
  */
 const DATE_RE = new RegExp(
   [
-    String.raw`(?<setting>\b(?:(?:set|place|happens|happening)\s+in|about)\s+(?:the\s+)?(?:year\s+)?)?`,
-    String.raw`(?<from>\b(?:before|after|since|until|till|than|by|pre|post|not|no|never|without)(?:\s+(?:from|in))?[\s-]+)?`,
+    String.raw`(?<setting>\b(?:(?:set|place|happens|happening)\s+(?:in|during|around)|about|born\s+in|(?:war|crisis|revolution|uprising|battle|spring|summer|autumn|fall|winter)\s+of)\s+(?:the\s+)?(?:year\s+)?)?`,
+    String.raw`(?<from>(?:\b(?:before|after|since|until|till|than|by|pre|post|up\s+to|through|prior\s+to)|${REFUSED}(?:\s+${NEW_WORDS})?(?:\s+${FILM_WORDS})?)(?:\s+(?:from|in))?[\s-]+)?`,
     String.raw`(?:\b(?:released|from|in|of|the\s+year)\s+)*`,
     String.raw`(?:(?<![\w'’$£€])(?<!\d[.,])(?<year>19[2-9]\d|20\d\d)(?![\w'’])|(?<!\bthe\s+)\b(?<word>this|last)\s+year(?:['’]s)?\b(?!\s+of\b))`,
     String.raw`(?<onwards>\s*(?:\+|onwards?\b|(?:or|and)\s+(?:later|newer|after|older|earlier|before)\b))?`,
@@ -607,7 +613,7 @@ function titleSpans(text: string, names: TextNames): { seed: [number, number] | 
  * Reads when the wanted films came out. "New", "recent" and "latest" count before a film word, a
  * genre or a mood word, with or without adjectives between, and in "something new", "anything new" and "what's new"; "this year", "last
  * year" and a four-digit year name one year. A title never holds one ("like 1984", "Blade Runner
- * 2049"). Two different years and an open range are dropped, not guessed. A decade wins over
+ * 2049"). Two different years, an open range and an unwanted year are dropped, not guessed. A decade wins over
  * the others, and a year over "new". The words read leave the text; a typed year stays, as a decade does.
  */
 export function readRecency(text: string, names: TextNames): { text: string } & Pick<ParsedText, 'recency' | 'dropped'> {
@@ -623,7 +629,12 @@ export function readRecency(text: string, names: TextNames): { text: string } & 
   // "The New Mutants film" names a film: the word between is the end of its title.
   const inTitle = ({ groups: g }: RegExpExecArray) => g!.kind != null && ['', 'the '].some((the) => isTitle(`${the}${g!.new} ${g!.kind}`, names));
   const news = [...asked, ...found.filter(outside(whole)).filter((m) => !inTitle(m))].filter(outside(seed));
-  const dates = dated.filter(outside(whole)).filter(outside(seed));
+  // "Death Race 2000 tonight": the year is the end of a title the text holds.
+  const endsTitle = (m: RegExpExecArray) => {
+    const before = words(text.slice(0, m.index + m[0].length));
+    return m.groups!.year != null && [2, 3, 4, 5].some((n) => before.length >= n && isTitle(before.slice(-n).join(' '), names));
+  };
+  const dates = dated.filter(outside(whole)).filter((m) => outside(seed)(m) && !endsTitle(m));
 
   const era = text.match(ERA_RE)?.[0];
   const years = [...new Set(dates.map(({ groups: g }): Recency => (g!.year ? Number(g!.year) : g!.word!.toLowerCase() === 'this' ? 'this_year' : 'last_year')))];
