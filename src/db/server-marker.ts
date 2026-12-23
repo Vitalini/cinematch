@@ -16,7 +16,21 @@ export function writeServerMarker(dataDir: string, port: number): void {
   writeFileSync(markerFile(dataDir), `${JSON.stringify({ pid: process.pid, port })}\n`);
 }
 
-export const removeServerMarker = (dataDir: string): void => rmSync(markerFile(dataDir), { force: true });
+
+function readMarker(file: string): z.infer<typeof markerSchema> | null {
+  if (!existsSync(file)) return null;
+  try {
+    return markerSchema.parse(JSON.parse(readFileSync(file, 'utf8')));
+  } catch {
+    return null;
+  }
+}
+
+/** Removes this process's marker. After a restart the file can already name the next server, and that one stays. */
+export function removeServerMarker(dataDir: string): void {
+  const file = markerFile(dataDir);
+  if (readMarker(file)?.pid === process.pid) rmSync(file, { force: true });
+}
 
 function isAlive(pid: number): boolean {
   try {
@@ -31,12 +45,6 @@ function isAlive(pid: number): boolean {
 /** The running server that holds the folder; null without a marker or when its process has ended. */
 export function liveServer(dataDir: string): ServerMarker | null {
   const file = markerFile(dataDir);
-  if (!existsSync(file)) return null;
-  let marker: z.infer<typeof markerSchema>;
-  try {
-    marker = markerSchema.parse(JSON.parse(readFileSync(file, 'utf8')));
-  } catch {
-    return null;
-  }
-  return isAlive(marker.pid) ? { ...marker, file } : null;
+  const marker = readMarker(file);
+  return marker && isAlive(marker.pid) ? { ...marker, file } : null;
 }
