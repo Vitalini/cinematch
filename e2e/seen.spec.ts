@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { t } from '../src/i18n/index.ts';
+import { expectInHistory, listRow, openRow } from './lists.ts';
 import { openTaste } from './taste.ts';
 
 const cards = (page: Page) => page.getByTestId('film-card');
@@ -28,9 +29,7 @@ test('one OK tap saves a pick to History and excludes it from the next picks', a
   expect((await refreshed).ok()).toBe(true);
   await expect(cards(page).first()).toBeVisible();
   await expect(card(page, title)).toHaveCount(0);
-  await page.goto('/history');
-  const row = page.getByTestId('history').getByTestId('list-film').filter({ hasText: title });
-  await expect(row.getByRole('radio', { name: t.rating.ok, exact: true })).toHaveAttribute('aria-checked', 'true');
+  await expectInHistory(page, { [title]: t.rating.ok });
 });
 
 test('change a rating, tap the checked level to clear, then undo restores it', async ({ page }) => {
@@ -53,8 +52,7 @@ test('change a rating, tap the checked level to clear, then undo restores it', a
   await page.reload();
   await arrival.getByTestId('card-more').click();
   await expect(loved).toHaveAttribute('aria-checked', 'true');
-  await page.goto('/history');
-  await expect(page.getByTestId('history').getByTestId('list-film').filter({ hasText: 'Arrival' }).getByRole('radio', { name: t.rating.loved, exact: true })).toHaveAttribute('aria-checked', 'true');
+  await expectInHistory(page, { Arrival: t.rating.loved });
 });
 
 test('rating a watchlisted film moves it to History; clearing restores My list', async ({ page }) => {
@@ -62,21 +60,23 @@ test('rating a watchlisted film moves it to History; clearing restores My list',
   await card(page, 'Memento').getByRole('button', { name: 'Add to list' }).click();
   await expect(toast(page)).toContainText('Added Memento to your list.');
   await page.goto('/list');
-  const watchlist = page.getByTestId('watchlist');
-  await watchlist.getByRole('radio', { name: t.rating.ok, exact: true }).click();
-  await expect(toast(page)).toContainText(t.rating.saved('Memento', t.rating.ok));
+  const saved = listRow(page, 'watchlist', 'Memento');
+  await saved.getByRole('button', { name: t.lists.seenLabel('Memento'), exact: true }).click();
+  await saved.getByRole('radio', { name: t.rating.ok, exact: true }).click();
+  await expect(saved.getByTestId('inline-message')).toContainText(t.lists.moved);
   // Rows stay in place until the next visit.
   await page.reload();
-  await expect(watchlist.getByTestId('list-film')).toHaveCount(0);
-  await page.goto('/history');
-  const row = page.getByTestId('history').getByTestId('list-film').filter({ hasText: 'Memento' });
-  await expect(row.getByRole('radio', { name: t.rating.ok, exact: true })).toHaveAttribute('aria-checked', 'true');
+  await expect(page.getByTestId('watchlist')).toContainText(t.lists.savedEmpty);
+  await expectInHistory(page, { Memento: t.rating.ok });
+  const row = listRow(page, 'history', 'Memento');
+  await openRow(row);
   await row.getByRole('radio', { name: t.rating.ok, exact: true }).click();
-  await expect(toast(page)).toContainText(t.rating.cleared('Memento'));
+  await expect(row.getByTestId('inline-message')).toContainText(t.lists.removed);
   await page.reload();
+  await expect(page.getByTestId('history')).toContainText(t.lists.historyEmpty);
   await expect(row).toHaveCount(0);
   await page.goto('/list');
-  await expect(watchlist.getByTestId('list-film').filter({ hasText: 'Memento' })).toBeVisible();
+  await expect(saved).toBeVisible();
 });
 
 test('an OK rating on Taste counts in the saved profile summary', async ({ page }) => {

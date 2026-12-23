@@ -57,7 +57,7 @@ test.describe('on a desktop', () => {
   test.use({ viewport: { width: 1280, height: 800 }, isMobile: false, hasTouch: false });
 
   test('the Search tab opens the field, and the results are in the address', async ({ page }) => {
-    await page.goto('/history');
+    await page.goto('/list?view=history');
     await page.getByRole('link', { name: t.nav.search, exact: true }).click();
     const field = page.getByRole('searchbox', { name: t.search.fieldLabel });
     await expect(field).toBeFocused();

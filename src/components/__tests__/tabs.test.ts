@@ -8,7 +8,6 @@ describe('the current tab', () => {
     ['/similar', 'search'],
     ['/onboarding', 'taste'],
     ['/list', 'list'],
-    ['/history', 'list'],
     ['/you', 'you'],
     ['/you/hidden', 'you'],
     ['/you/data', 'you'],

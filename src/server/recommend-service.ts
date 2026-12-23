@@ -15,7 +15,7 @@ import { parseText, unreadText, withReleaseBound, type AppliedWord, type Dropped
 import { loadAboutYou, statedOf } from './about-store.ts';
 import { loadProfile, viewerOf, type EarlierRating } from './profile.ts';
 import { RATED_KINDS } from './rating.ts';
-import { latestReactions } from './reactions.ts';
+import { latestReactions, type LoggedLines } from './reactions.ts';
 import { cardLines, KEY_RE, opening, type TitleMark } from './reason-line.ts';
 import { askedLevels, renderReasons } from './reason-templates.ts';
 import { requestDay } from './request-day.ts';
@@ -232,8 +232,10 @@ export async function recommendForProfile(rt: Runtime, profileId: string, body: 
     if (pick.whyTitle) pick.whyTitle = { start: leadAt(why, lead[0]!), length: lead[0]!.length };
   }
 
-  // The log keeps the text, not its 768-d vector.
-  const logged = { ...request, queryVector: undefined, text: body.text };
+  // The log keeps the text, not its 768-d vector, and the line of each card for My list. A line
+  // that says one of the viewer's own answers is left out.
+  const saved: LoggedLines = Object.fromEntries(items.flatMap(({ film, why, whyTitle }, n) => (lines[n]!.private ? [] : [[film.id, { why, ...(whyTitle && { whyTitle }) }]])));
+  const logged = { ...request, queryVector: undefined, text: body.text, lines: saved };
   const [log] = await rt.db
     .insert(recommendationLog)
     .values({

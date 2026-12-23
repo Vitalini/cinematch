@@ -136,6 +136,7 @@ describe('two chosen states and little accent', () => {
     '.segment input:checked + span',
     ".choice-chip[aria-pressed='true']",
     ".theme-chip[aria-pressed='true']",
+    ".view-switch a[aria-current='page']",
   ];
 
   it.each(VIEWS)('fills %s with the inverse colour', (selector) => {

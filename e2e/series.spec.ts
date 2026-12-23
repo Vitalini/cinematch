@@ -1,5 +1,6 @@
 import { t } from '../src/i18n/index.ts';
 import { expect, test } from '@playwright/test';
+import { listRow, openRow } from './lists.ts';
 
 test('a series from search: two of five seasons, then the stats split and the history', async ({ page }) => {
   await page.goto('/search?q=breaking%20bad');
@@ -27,21 +28,22 @@ test('a series from search: two of five seasons, then the stats split and the hi
   await expect(page.getByTestId('time-total')).toContainText('about 20 h 38 min');
   await expect(page.getByTestId('stat-films')).toContainText('1 film · 1 series');
 
-  await page.goto('/history');
-  const row = page.getByTestId('history-series').getByTestId('list-series').filter({ hasText: 'Breaking Bad' });
+  // The series stands among the months of History, with its seasons beside the date.
+  await page.goto('/list?view=history');
+  const row = listRow(page, 'history', 'Breaking Bad');
   await expect(row).toContainText('2 of 5 seasons seen');
-  // The three-level rating and Remove fit without overlap at 390 and 360 px.
-  for (const width of [390, 360]) {
-    await page.setViewportSize({ width, height: 844 });
-    const remove = await row.getByRole('button', { name: 'Remove Breaking Bad' }).boundingBox();
-    const rating = await row.getByTestId('rating-choice').boundingBox();
-    expect(rating!.x, `at ${width} px`).toBeGreaterThanOrEqual(0);
-    expect(rating!.x + rating!.width, `at ${width} px`).toBeLessThanOrEqual(width);
-    expect(remove!.y >= rating!.y + rating!.height || remove!.x >= rating!.x + rating!.width || rating!.x >= remove!.x + remove!.width, `no overlap at ${width} px`).toBe(true);
-    expect(remove!.x + remove!.width, `at ${width} px`).toBeLessThanOrEqual(width);
-  }
-  await row.getByRole('button', { name: 'Remove Breaking Bad' }).click();
-  await expect(page.getByTestId('history-series')).toContainText('No series yet');
+  await expect(row.getByTestId('row-rating')).toHaveCount(0);
+  await openRow(row);
+  await row.getByRole('radio', { name: t.rating.loved, exact: true }).click();
+  await expect(row.getByTestId('row-rating')).toHaveText(t.rating.loved);
+  await row.getByRole('button', { name: t.lists.removeSeries, exact: true }).click();
+  await expect(row.getByTestId('inline-message')).toContainText(t.lists.removed);
+  // Undo brings back the seasons and the rating.
+  await row.getByRole('button', { name: t.actions.undo, exact: true }).click();
+  await expect(row.getByTestId('row-rating')).toHaveText(t.rating.loved);
+  await page.reload();
+  await expect(row).toContainText('2 of 5 seasons seen');
+  await expect(row.getByTestId('row-rating')).toHaveText(t.rating.loved);
 });
 
 test('seen in full with a rating, a second tap takes it off', async ({ page }) => {

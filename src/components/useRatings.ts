@@ -43,6 +43,7 @@ export function useRatings({
   onChanged,
   toasts = () => true,
   savedText,
+  clearedText,
 }: {
   say(m: CardMessage, filmId: string): void;
   /** The pick request that brought a film's card, saved with its rating. */
@@ -53,6 +54,8 @@ export function useRatings({
   /** Which films get a message with Undo after a save; every film when left out. */
   toasts?(filmId: string): boolean;
   savedText?: string;
+  /** Said when a rating is taken away, else the film and its history. */
+  clearedText?: string;
 }) {
   const [shown, setShown] = useState<ReadonlyMap<string, StoredRating | null>>(new Map());
   const [queue] = useState(() => createSaveQueue<StoredRating>((id, v) => setShown((m) => new Map(m).set(id, v))));
@@ -78,8 +81,11 @@ export function useRatings({
     const failed = await save(film, next, before, requestId);
     if (failed) return say({ ...failed, onRetry: () => void rate(film, level, initial) }, film.id);
     if (!toasts(film.id)) return;
-    const undo = async () => say((await save(film, before, next, requestId)) ?? toastOf({ text: t.actions.undoneOnly }), film.id);
-    say(toastOf({ text: level ? (savedText ?? t.rating.saved(film.title, t.rating[level])) : t.rating.cleared(film.title), onUndo: () => void undo() }), film.id);
+    const undo = async () => {
+      const kept = await save(film, before, next, requestId);
+      say(kept ? { ...kept, onRetry: () => void undo() } : toastOf({ text: t.actions.undoneOnly }), film.id);
+    };
+    say(toastOf({ text: level ? (savedText ?? t.rating.saved(film.title, t.rating[level])) : (clearedText ?? t.rating.cleared(film.title)), onUndo: () => void undo() }), film.id);
   };
 
   return {

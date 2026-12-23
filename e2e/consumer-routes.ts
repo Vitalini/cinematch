@@ -7,7 +7,7 @@ export const CONSUMER_ROUTES: ReadonlyArray<readonly [path: string, ready: strin
   ['/onboarding', '[data-testid="onboarding-film"]'],
   ['/onboarding?about=edit', '[data-testid="about-step"]'],
   ['/list', '[data-testid="list-film"]'],
-  ['/history', '[data-testid="list-film"]'],
+  ['/list?view=history', '[data-testid="list-film"]'],
   ['/similar', '[role="combobox"]'],
   ['/stats', '[data-testid="stats-film-ratings"]'],
   ['/you', '[data-testid="you"][data-state="ready"]'],

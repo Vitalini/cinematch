@@ -1,5 +1,6 @@
 import { t } from '../src/i18n/index.ts';
 import { expect, test, type Page } from '@playwright/test';
+import { openRow } from './lists.ts';
 import { showAllFilms, tasteRows } from './taste.ts';
 
 /** The smallest hit area a control may have on the phone viewport, in CSS pixels. */
@@ -89,12 +90,18 @@ test('every control is at least 44 px in its smaller side on a 390 px phone', as
   await expect(cards.nth(1).getByRole('radio', { name: t.rating.ok, exact: true })).toHaveAttribute('aria-checked', 'true');
 
   await page.goto('/list');
-  await expect(page.getByTestId('watchlist').getByTestId('list-film')).toHaveCount(1);
-  await expectTapTargets(page, 'my list');
+  const saved = page.getByTestId('watchlist').getByTestId('list-film');
+  await expect(saved).toHaveCount(1);
+  await openRow(saved);
+  await expectTapTargets(page, 'my list, a film open');
+  await saved.locator('[aria-expanded="false"]').click();
+  await expect(saved.getByTestId('rating-choice')).toBeVisible();
+  await expectTapTargets(page, 'my list, a film to rate');
 
-  await page.goto('/history');
-  await expect(page.getByTestId('history').getByTestId('list-film').first()).toBeVisible();
-  await expectTapTargets(page, 'history');
+  await page.goto('/list?view=history');
+  const rated = page.getByTestId('history').getByTestId('list-film');
+  await openRow(rated.first());
+  await expectTapTargets(page, 'history, a film open');
 
   await page.goto('/similar');
   await page.getByRole('combobox', { name: 'A film you liked' }).fill('Arriv');

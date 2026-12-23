@@ -1,12 +1,12 @@
 'use client';
 
-import { Frown, Heart, Meh, type LucideIcon } from 'lucide-react';
+import { CircleMinus, Heart, X, type LucideIcon } from 'lucide-react';
 import type { KeyboardEvent } from 'react';
 import { t } from '../i18n/index.ts';
 import { RATING_LEVELS, type RatingLevel } from '../server/rating.ts';
 
-/** The icon of each level, drawn beside its share on Stats. */
-export const LEVEL_ICONS: Record<RatingLevel, LucideIcon> = { loved: Heart, ok: Meh, not_for_me: Frown };
+/** The icon of each level, drawn beside its word in History and its share on Stats. */
+export const LEVEL_ICONS: Record<RatingLevel, LucideIcon> = { loved: Heart, ok: CircleMinus, not_for_me: X };
 const ARROW_STEP: Record<string, number> = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 };
 
 /** The level after a tap: a tap on the checked level clears the rating. */

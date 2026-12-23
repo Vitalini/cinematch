@@ -1,0 +1,109 @@
+import { expect, test } from '@playwright/test';
+import { t } from '../src/i18n/index.ts';
+import { expectInHistory, listRow, openRow } from './lists.ts';
+
+const ARRIVAL = { filmId: 'Q20382729', kind: 'watchlist' };
+
+test('the address holds the view, and /history opens History', async ({ page }) => {
+  await page.goto('/list');
+  const views = page.getByRole('navigation', { name: t.lists.views.label });
+  const saved = views.getByRole('link', { name: t.lists.views.saved, exact: true });
+  const history = views.getByRole('link', { name: t.lists.views.history, exact: true });
+  await expect(saved).toHaveAttribute('aria-current', 'page');
+  await history.click();
+  await expect(page).toHaveURL(/\/list\?view=history$/);
+  await expect(history).toHaveAttribute('aria-current', 'page');
+  await expect(page).toHaveTitle(t.meta.historyTitle);
+  await page.goto('/history');
+  await expect(page).toHaveURL(/\/list\?view=history$/);
+  await expect(history).toHaveAttribute('aria-current', 'page');
+});
+
+test('each empty view says so and offers one way on', async ({ page }) => {
+  expect((await page.request.post('/api/v1/reactions', { data: { ...ARRIVAL, kind: 'not_this' } })).ok()).toBe(true);
+  await page.goto('/list');
+  await expect(page.getByTestId('watchlist')).toContainText(t.lists.savedEmpty);
+  await expect(page.getByTestId('watchlist').getByRole('link', { name: t.lists.toTonight })).toHaveAttribute('href', '/');
+  await page.goto('/list?view=history');
+  await expect(page.getByTestId('history')).toContainText(t.lists.historyEmpty);
+  await expect(page.getByTestId('history').getByRole('link', { name: t.lists.toTaste })).toHaveAttribute('href', '/onboarding');
+  // The films sent away stand closed at the end; one shown as usual can go back.
+  const sent = listRow(page, 'not-this', 'Arrival');
+  await expect(sent).toBeHidden();
+  await page.getByText(t.lists.notThisTitle, { exact: true }).click();
+  await sent.getByRole('button', { name: t.lists.showAgainLabel('Arrival') }).click();
+  await expect(sent.getByTestId('inline-message')).toContainText(t.lists.shownAgain);
+  await expect(sent.getByRole('button', { name: t.actions.undo })).toBeFocused();
+});
+
+test('the detail ends with "Remove from list", and Undo puts the film back', async ({ page }) => {
+  expect((await page.request.post('/api/v1/reactions', { data: ARRIVAL })).ok()).toBe(true);
+  await page.goto('/list');
+  const row = listRow(page, 'watchlist', 'Arrival');
+  await expect(row.getByTestId('row-line')).toHaveCount(0);
+  await expect(row.locator('.film-row-panel')).toBeHidden();
+  await openRow(row);
+  await expect(row.locator('.feel-scales > li')).toHaveCount(4);
+  // A failure keeps the film and can be sent again.
+  await page.route('**/api/v1/reactions', (route) => route.abort());
+  await row.getByRole('button', { name: t.lists.remove, exact: true }).click();
+  await expect(row.getByRole('alert')).toHaveText(t.actions.failed);
+  await page.unroute('**/api/v1/reactions');
+  await row.getByRole('button', { name: t.actions.tryAgain, exact: true }).click();
+  await expect(row.getByTestId('inline-message')).toContainText(t.lists.removed);
+  await expect(page.getByTestId('saved-count')).toHaveText(t.lists.count(0));
+  const undo = row.getByRole('button', { name: t.actions.undo, exact: true });
+  await expect(undo).toBeFocused();
+  await undo.click();
+  await expect(page.getByTestId('lists-status')).toHaveText(t.actions.undoneOnly);
+  await expect(row.locator('.film-row-open')).toBeFocused();
+  await page.reload();
+  await expect(row).toHaveCount(1);
+});
+
+test('the saved films sort by the chosen order', async ({ page }) => {
+  for (const filmId of ['Q20382729', 'Q190525', 'Q190908']) expect((await page.request.post('/api/v1/reactions', { data: { filmId, kind: 'watchlist' } })).ok()).toBe(true);
+  await page.goto('/list');
+  const titles = page.getByTestId('watchlist').getByRole('heading', { level: 3 });
+  await expect(titles).toHaveCount(3);
+  const newest = await titles.allTextContents();
+  const order = page.getByRole('combobox', { name: t.lists.orderLabel });
+  await order.selectOption(t.lists.orders.oldest);
+  await expect(titles).toHaveText([...newest].reverse());
+  await order.selectOption(t.lists.orders.title);
+  await expect(titles).toHaveText([...newest].sort((a, b) => a.localeCompare(b, 'en')));
+});
+
+for (const width of [390, 320]) {
+  test(`a History row is compact on a ${width} px phone and opens in place`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 844 });
+    // A long title keeps two lines.
+    const long = 'The Lord of the Rings: The Fellowship of the Ring';
+    const marks = { Arrival: t.rating.loved, Memento: t.rating.not_for_me };
+    await page.request.post('/api/v1/reactions', { data: { filmId: 'Q20382729', kind: 'love' } });
+    await page.request.post('/api/v1/reactions', { data: { filmId: 'Q190525', kind: 'dislike' } });
+    expect((await page.request.put('/api/v1/series/watch', { data: { seriesId: 'Q1079', seasonsSeen: 2, rating: 9 } })).ok()).toBe(true);
+    await page.route('**/api/v1/profile/lists', async (route) => {
+      const response = await route.fetch();
+      const lists = await response.json();
+      const [first, ...rest] = lists.history;
+      await route.fulfill({ response, json: { ...lists, history: [first, { ...first, film: { ...first.film, id: 'Q1', title: long } }, ...rest] } });
+    });
+    await expectInHistory(page, marks);
+    const rows = page.getByTestId('history').locator('.film-row');
+    await expect(rows).toHaveCount(4);
+    await page.evaluate(() => document.fonts.ready);
+    const heights = await rows.evaluateAll((els) => els.map((el) => Math.round(el.getBoundingClientRect().height * 10) / 10));
+    console.log(`History rows at ${width} px: ${heights.join(', ')} px`);
+    for (const height of heights) expect(height).toBeLessThanOrEqual(88);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+
+    const row = listRow(page, 'history', 'Arrival');
+    await openRow(row);
+    await expect(row.getByRole('radio', { name: t.rating.loved, exact: true })).toHaveAttribute('aria-checked', 'true');
+    await row.getByRole('button', { name: t.lists.removeRating, exact: true }).click();
+    await expect(row.getByTestId('inline-message')).toContainText(t.lists.removed);
+    await row.getByRole('button', { name: t.actions.undo, exact: true }).click();
+    await expect(row.getByTestId('row-rating')).toHaveText(t.rating.loved);
+  });
+}

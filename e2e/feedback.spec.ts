@@ -1,5 +1,6 @@
 import { t } from '../src/i18n/index.ts';
 import { expect, test, type Locator, type Page } from '@playwright/test';
+import { expectInHistory, listRow, openRow } from './lists.ts';
 
 const cards = (page: Page) => page.getByTestId('film-card');
 const titleOf = async (card: Locator) => (await card.getByRole('heading', { level: 3 }).textContent())!;
@@ -58,7 +59,7 @@ test('"Not this" and Hide put another film in the slot, and only the hidden one 
   await page.getByTestId('you-hidden').click();
   await expect(page.getByTestId('hidden-film')).toHaveCount(1);
   await expect(page.getByTestId('hidden')).toContainText(hidden);
-  await page.goto('/history');
+  await page.goto('/list?view=history');
   await expect(page.getByTestId('not-this')).toContainText(notThis);
   await expect(page.getByTestId('not-this')).not.toContainText(hidden);
   await expect(page.getByTestId('hidden')).toHaveCount(0);
@@ -157,6 +158,7 @@ test('the detail opens inside the card, on the same address', async ({ page }) =
 test('watchlist add and remove, and a seen film with its rating in the history', async ({ page }) => {
   await cozyPicks(page);
   const [listed, seen] = await titles(page);
+  const why = (await cards(page).nth(0).getByTestId('film-why').textContent())!.replace(t.card.whyIntro, '').trim();
 
   const add = cards(page).nth(0).getByRole('button', { name: 'Add to list' });
   const onList = cards(page).nth(0).getByRole('button', { name: t.actions.onList, exact: true });
@@ -183,21 +185,31 @@ test('watchlist add and remove, and a seen film with its rating in the history',
   await expect(cards(page).filter({ has: page.getByRole('heading', { name: seen!, exact: true }) })).toHaveCount(0);
   expect(await titles(page)).not.toContain(seen);
 
-  await page.getByRole('link', { name: 'My list' }).click();
-  const watchlist = page.getByTestId('watchlist');
-  await expect(watchlist.getByTestId('list-film')).toHaveCount(1);
-  await expect(watchlist).toContainText(listed!);
-  await watchlist.getByRole('button', { name: `Remove ${listed}` }).click();
-  await expect(watchlist.getByTestId('list-film')).toHaveCount(0);
-  await expect(watchlist).toContainText('Your list is empty.');
-
-  await page.getByRole('link', { name: 'History' }).click();
-  const row = page.getByTestId('history').getByTestId('list-film').filter({ hasText: seen! });
-  await expect(row.getByRole('radio', { name: t.rating.loved, exact: true })).toHaveAttribute('aria-checked', 'true');
+  // The saved film keeps the line of its card; a rating moves it to History, and Undo brings both back.
+  await page.getByRole('link', { name: t.nav.list, exact: true }).click();
+  const row = listRow(page, 'watchlist', listed!);
+  await expect(page.getByTestId('watchlist').getByTestId('list-film')).toHaveCount(1);
+  await expect(row.getByTestId('row-line')).toHaveText(why);
+  await row.getByRole('button', { name: t.lists.seenLabel(listed!), exact: true }).click();
+  await expect(row.getByRole('radio').first()).toBeFocused();
+  await expect(row.getByTestId('row-line')).toHaveCount(0);
   await row.getByRole('radio', { name: t.rating.ok, exact: true }).click();
-  await expect(toast(page)).toContainText(t.rating.saved(seen!, t.rating.ok));
+  await expect(row.getByTestId('inline-message')).toContainText(t.lists.moved);
+  const undo = row.getByRole('button', { name: t.actions.undo, exact: true });
+  await expect(undo).toBeFocused();
+  await undo.click();
+  await expect(row.getByTestId('row-line')).toHaveText(why);
   await page.reload();
-  await expect(page.getByTestId('history').getByTestId('list-film').filter({ hasText: seen! }).getByRole('radio', { name: t.rating.ok, exact: true })).toHaveAttribute('aria-checked', 'true');
+  await expect(row.getByTestId('row-line')).toHaveText(why);
+
+  await page.getByRole('link', { name: t.lists.views.history, exact: true }).click();
+  const rated = listRow(page, 'history', seen!);
+  await expect(rated.getByTestId('row-rating')).toHaveText(t.rating.loved);
+  await openRow(rated);
+  await rated.getByRole('radio', { name: t.rating.ok, exact: true }).click();
+  await expect(rated.getByTestId('inline-message')).toContainText(t.lists.saved);
+  await expect(toast(page)).toHaveCount(0);
+  await expectInHistory(page, { [seen!]: t.rating.ok });
 });
 
 test('similar to a film: title suggestions, five cards with reasons, and a modifier', async ({ page }) => {

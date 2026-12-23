@@ -357,12 +357,13 @@ test('History times out a silent lists request and Try again loads the lists', a
   await expect(page.getByTestId('stats-empty')).toBeVisible();
   expect((await page.request.post('/api/v1/reactions', { data: { filmId: 'Q20382729', kind: 'seen' } })).ok()).toBe(true);
   await page.route('**/api/v1/profile/lists', () => {});
-  await page.goto('/history');
+  await page.goto('/list?view=history');
   await expect(page.getByTestId('state-slow')).toHaveText(t.tonight.slow, { timeout: 8_000 });
   const error = page.getByTestId('lists-error');
   await expect(error).toContainText(t.errors.timeout, { timeout: 10_000 });
   const retry = error.getByRole('button', { name: t.tonight.retry, exact: true });
   await expect(retry).toBeVisible();
+  await expect(page.locator('main')).not.toContainText(t.lists.historyEmpty);
   await page.unroute('**/api/v1/profile/lists');
   await retry.click();
   await expect(page.getByTestId('history').getByTestId('list-film')).toHaveCount(1);

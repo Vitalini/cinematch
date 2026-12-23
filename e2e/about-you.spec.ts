@@ -3,6 +3,7 @@ import { showAllFilms } from './taste.ts';
 import { t } from '../src/i18n/index.ts';
 import { aboutShort } from '../src/components/about-sentence.ts';
 import { EMPTY_ABOUT, type AboutYou } from '../src/server/about-answers.ts';
+import { expectInHistory } from './lists.ts';
 
 const answers: AboutYou = {
   watchWith: ['partner'], lovedGenres: ['comedy', 'drama'], neverGenres: ['thriller'],
@@ -80,9 +81,7 @@ test('all seven answers save, You shows them and no answers enter localStorage',
   for (const value of values) for (const privateValue of ['comedy', 'drama', 'thriller', 'gentle', 'partner', '1990s', '1990']) {
     expect(value).not.toContain(privateValue);
   }
-  await page.goto('/history');
-  await expect(page.getByTestId('history').getByTestId('list-film').filter({ hasText: 'Paddington 2' })
-    .getByRole('radio', { name: t.rating.loved, exact: true })).toHaveAttribute('aria-checked', 'true');
+  await expectInHistory(page, { 'Paddington 2': t.rating.loved });
 });
 
 test('the form has its own page head; the Taste head comes back with the films and takes the focus, and Cancel in an edit goes back to You', async ({ page }) => {
@@ -199,11 +198,7 @@ test('three favourite films become Loved it ratings and a fourth cannot be added
   await expect(page.getByRole('button', { name: t.aboutYou.films.addLabel('Taxi Driver'), exact: true })).toBeDisabled();
   await save(page);
   expect(await profile(page)).toMatchObject({ marked: 3, about: null });
-  await page.goto('/history');
-  for (const title of ['Paddington 2', 'Arrival', 'Memento']) {
-    await expect(page.getByTestId('history').getByTestId('list-film').filter({ hasText: title })
-      .getByRole('radio', { name: t.rating.loved, exact: true })).toHaveAttribute('aria-checked', 'true');
-  }
+  await expectInHistory(page, { 'Paddington 2': t.rating.loved, Arrival: t.rating.loved, Memento: t.rating.loved });
 });
 
 test('edit pre-fills all answers, saves changes and orders the Taste themes', async ({ page }) => {

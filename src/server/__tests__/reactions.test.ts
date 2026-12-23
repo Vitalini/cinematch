@@ -147,6 +147,35 @@ describe('reactions', () => {
     expect((await read(await handleLists(rt, get('/profile/lists', cookie)))).hidden).toEqual([expect.objectContaining({ film: expect.objectContaining({ id: hidden }) })]);
   });
 
+  it('keeps the card line of a film saved from a pick, through a rating and a removal', async () => {
+    const { cookie, picks } = await start();
+    const pick = picks.items[0];
+    const saved = async () => (await read(await handleLists(rt, get('/profile/lists', cookie)))).watchlist;
+    const save = { filmId: pick.film.id, kind: 'watchlist', requestId: picks.requestId };
+    const line = { requestId: picks.requestId, why: pick.why, ...(pick.whyTitle && { whyTitle: pick.whyTitle }) };
+    await react(cookie, save);
+    expect(await saved()).toEqual([expect.objectContaining(line)]);
+    // A rating moves it to History; clearing the rating brings it back with its line.
+    await react(cookie, { filmId: pick.film.id, kind: 'love' });
+    expect(await saved()).toEqual([]);
+    await handleReactionDelete(rt, send('DELETE', '/reactions', { filmId: pick.film.id, list: 'history' }, cookie));
+    expect(await saved()).toEqual([expect.objectContaining(line)]);
+    // The undo of a removal sends the same request again.
+    await handleReactionDelete(rt, send('DELETE', '/reactions', { filmId: pick.film.id, list: 'watchlist' }, cookie));
+    await react(cookie, save);
+    expect(await saved()).toEqual([expect.objectContaining(line)]);
+  });
+
+  it('gives no line to a film saved outside the picks, or with the request of another profile', async () => {
+    const { cookie } = await start();
+    const other = await start();
+    await react(cookie, { filmId: byTitle('Arrival'), kind: 'watchlist' });
+    await react(cookie, { filmId: ids(other.picks)[0], kind: 'watchlist', requestId: other.picks.requestId });
+    const { watchlist } = await read(await handleLists(rt, get('/profile/lists', cookie)));
+    expect(watchlist).toHaveLength(2);
+    for (const e of watchlist) expect(e).not.toHaveProperty('why');
+  });
+
   it('rejects unknown films, bad kinds and a rating on anything but "seen"', async () => {
     const { cookie } = await start();
     for (const body of [{ filmId: 'Q1', kind: 'hide' }, { filmId: byTitle('Arrival'), kind: 'adore' }, { filmId: byTitle('Arrival'), kind: 'hide', rating: 5 }, { filmId: byTitle('Arrival'), kind: 'seen', rating: 11 }]) {

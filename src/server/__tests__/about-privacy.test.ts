@@ -11,7 +11,7 @@ import type { Llm } from '../../llm/client.ts';
 import { PARSE_TOOL } from '../../llm/parse-query.ts';
 import type { AboutYou } from '../about-answers.ts';
 import { exportMarks, importMarks } from '../admin/marks-io.ts';
-import { handleOnboardingGet, handleProfile, handleProfilePatch, handleReactionPost, handleRecommend, route } from '../api.ts';
+import { handleLists, handleOnboardingGet, handleProfile, handleProfilePatch, handleReactionPost, handleRecommend, route } from '../api.ts';
 import { createPgSource } from '../candidates.ts';
 import { createRuntime, getRuntime, type Runtime } from '../runtime.ts';
 
@@ -103,6 +103,19 @@ describe('the "About you" answers stay in the profile row', () => {
     expect(tools.some((c) => c.tool === PARSE_TOOL.name)).toBe(true);
     const logged = JSON.stringify(await h.db.select().from(recommendationLog));
     for (const line of [...stated, 'about:']) expect(logged).not.toContain(line);
+  });
+
+  it('logs the lines of the other cards only, and My list shows no line for a film saved with one of them', async () => {
+    const { requestId, items } = await (await handleRecommend(rt, send('POST', '/recommend', { moodId: 'romantic' }))).json();
+    const [log] = await h.db.select().from(recommendationLog).where(eq(recommendationLog.id, requestId));
+    const stated = items.filter((i: { whyKey: string }) => i.whyKey.startsWith('about:'));
+    const open = items.filter((i: { whyKey: string }) => !i.whyKey.startsWith('about:'));
+    expect(stated.length).toBeGreaterThan(0);
+    expect(Object.keys((log!.request as { lines: object }).lines).sort()).toEqual(open.map((i: { film: { id: string } }) => i.film.id).sort());
+    await handleReactionPost(rt, send('POST', '/reactions', { filmId: stated[0].film.id, kind: 'watchlist', requestId }));
+    const { watchlist } = await (await handleLists(rt, send('GET', '/profile/lists'))).json();
+    expect(watchlist).toEqual([expect.objectContaining({ film: expect.objectContaining({ id: stated[0].film.id }) })]);
+    expect(watchlist[0]).not.toHaveProperty('why');
   });
 
   it('answers every route that reads them with no-store', async () => {

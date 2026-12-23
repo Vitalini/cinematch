@@ -16,7 +16,7 @@ const TAB: Record<string, string | null> = {
   '/onboarding': t.nav.taste,
   '/onboarding?about=edit': t.nav.you,
   '/list': t.nav.list,
-  '/history': t.nav.list,
+  '/list?view=history': t.nav.list,
   '/you': t.nav.you,
   '/you/hidden': t.nav.you,
   '/you/data': t.nav.you,

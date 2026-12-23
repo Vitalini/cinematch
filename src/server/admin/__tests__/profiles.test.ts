@@ -91,7 +91,7 @@ describe('admin profiles', () => {
     for (const label of ['', '   ', 'x'.repeat(61)]) await expect(renameProfile(h.db, id, { label })).rejects.toMatchObject({ status: 400, code: 'invalid_request' });
   });
 
-  it('resets all marks and taste but keeps the profile and request log', async () => {
+  it('resets all marks, taste and the request log but keeps the profile', async () => {
     await seed();
     await h.db.update(profile).set({ birthYear: 2016, about: { watchWith: [], lovedGenres: [], neverGenres: [], eras: [], intensity: 'gentle' } }).where(eq(profile.id, id));
     expect(await resetMarks(h.db, id)).toEqual({ reset: true });
@@ -99,7 +99,7 @@ describe('admin profiles', () => {
     expect(await h.db.select().from(reaction)).toHaveLength(0);
     expect(await h.db.select().from(tvSeriesWatch)).toHaveLength(0);
     expect(await h.db.select().from(profileTaste)).toHaveLength(0);
-    expect(await h.db.select().from(recommendationLog)).toHaveLength(1);
+    expect(await h.db.select().from(recommendationLog)).toHaveLength(0);
   });
 
   it('deletes the profile, marks, taste and request log without changing another profile', async () => {

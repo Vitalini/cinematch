@@ -36,7 +36,7 @@ test('rename, export, reset, import, switch device and delete a profile with typ
     await expect(row.locator('[data-label="Film marks"]')).toHaveText('1');
     await row.getByRole('button', { name: 'Use on this device' }).click();
     await expect(page.getByTestId('toast')).toContainText('This device now uses the selected profile.');
-    await page.goto('/history');
+    await page.goto('/list?view=history');
     await expect(page.getByTestId('history').getByTestId('list-film').filter({ hasText: 'Arrival' })).toBeVisible();
     await page.goto('/admin/profiles');
     await row.getByRole('button', { name: 'Delete profile' }).click();

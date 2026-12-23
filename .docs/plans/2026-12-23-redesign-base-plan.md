@@ -142,6 +142,13 @@ Not in this pull request:
 | U7: a replaced card | the line goes away after "Not this" and returns on Undo; no line when the comparison fails or more than 100 films changed | The count would no longer be true. |
 | U7: a set of fewer than five | "This set is the same as before your new ratings." | "These five" would be wrong. |
 | U7: the listed files | `usePicks.ts` unchanged; `runtime.ts`, `api.ts`, `save-queue.ts`, `Onboarding.tsx`, `layout.css`, README and `api.test.ts` changed too | They carry the record, the kept requests and the route. |
+| U8: the listed files | also `list-view.ts`, `useRatings.ts`, `RatingChoice.tsx` and `tabs.ts` | They hold the orders and months, the words of a removed rating, the icons and the address inside a tab. |
+| U8: the listed specs | also `lists.spec.ts`, `lists.ts`, `consumer-routes.ts`, `header-fit.spec.ts` and `search.spec.ts` | The checks of the two views have their own file. The others visit History by its new address. |
+| D34: "Remove this rating" on every History row | a series says "Remove from History" | It leaves with its seasons, not only with its rating. |
+| U8: the icons of the ratings | a heart, a circled minus and a cross, on Stats too | One set of icons serves both screens. |
+| U8: a profile with no marks at all | one state for both views, with the ways to Taste and to Tonight | A new visitor needs both ways. With any mark, each view has its own empty text. |
+| U8: the height of a Saved row | 89 px with a reason of one line, 113 px with two | The 88 px rule is for History. The reason is shown whole. |
+| U8: a mark brought back by Undo | takes the time of the Undo, so after a reload it stands first | A mark is a new row in the log of marks. |
 
 #### Deferred to Follow-Up Work
 
