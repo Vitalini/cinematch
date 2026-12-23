@@ -133,7 +133,7 @@ const unclearText = async (rt: Runtime, body: RecommendBody, parsed: ParsedText 
   body.text != null && !body.moodId && !body.seed && parsed != null && (await unreadText(rt, body.text, parsed.request));
 
 /** The day of the request in UTC. */
-const requestDay = () => loadEnv().CINEMATCH_TODAY ?? new Date().toISOString().slice(0, 10);
+export const requestDay = () => loadEnv().CINEMATCH_TODAY ?? new Date().toISOString().slice(0, 10);
 
 /**
  * Runs the engine for one profile, renders the reasons and logs the call. The year of birth and

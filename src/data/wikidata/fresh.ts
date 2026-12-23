@@ -10,18 +10,25 @@
  * The films are added in chunks through `addFilms`. A stopped run is run again with the same
  * command: stored films stay, the answers of the same day come from the cache, and the daily cap
  * counts the films that day already added. The reports write nothing.
+ *
+ * While a server holds the data folder, the command runs the refresh as an admin job there and
+ * prints its log. It exits with 2 when the admin of that server is not open to it.
  */
+import { resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import { and, between as inRange, eq } from 'drizzle-orm';
 import { z } from 'zod';
 import { isMain, runCli } from '../../cli.ts';
-import { openDb, type Db } from '../../db/client.ts';
+import { DEFAULT_DATABASE_URL, openDb, pgliteDir, type Db } from '../../db/client.ts';
 import { film } from '../../db/schema.ts';
+import { liveServer } from '../../db/server-marker.ts';
 import { freshWindow, isFresh, yearOnly } from '../../engine/fresh.ts';
 import { applyTags, parseTagFile, readTagFile } from '../axes/tagfile.ts';
 import { cacheDir } from '../cache-root.ts';
 import { getEmbedder, type Embedder } from '../embed/model.ts';
 import { fixtureFetchFromEnv } from '../fixture-fetch.ts';
+import { realSleep } from '../http-cache.ts';
+import { runServerJob } from '../server-job.ts';
 import { createWikipediaClient, type ApiOptions, type WikipediaClient } from '../wikipedia/client.ts';
 import { createViewsClient, type ArticleViews, type ViewsClient } from '../wikipedia/views.ts';
 import { createWikidataClient, type WikidataClient } from './client.ts';
@@ -73,6 +80,9 @@ export interface RefreshResult {
 
 /** The refresh day is part of every query, and so of its cache key: another day asks again. */
 const forDay = (client: WikidataClient, day: string): WikidataClient => ({ stats: client.stats, query: (q) => client.query(`# refresh day ${day}\n${q}`) });
+
+/** Refuses a refresh on a cut genre answer; it runs before the first film is added. */
+export const checkFreshClosure = (wikidata: WikidataClient, day: string) => checkedClosure(forDay(wikidata, day));
 
 /** The months that [from, to] touches, each as [first day, first day of the next month). */
 function months(from: string, to: string): Array<[string, string]> {
@@ -230,6 +240,22 @@ export async function coverageReport(db: Db, month: string, sources: FreshSource
   return [`coverage ${month}: ${top.length} fresh films among the most viewed articles, ${missing.length} missing`, ...missing.map((f) => `missing: ${f.enwikiTitle} (${f.id}): ${reason(f)}`)];
 }
 
+export const freshSummary = (day: string, r: RefreshResult): string => `fresh:refresh ${day}: ${r.added} added, ${r.addedEarlier} added earlier that day, derive ${r.derived ? 'done' : 'skipped'}`;
+
+const DEFAULT_PORT = 4310;
+
+/** Stops before the default folder opens when a server without a marker (an older version) answers on the default port. */
+async function refuseUnmarkedServer(dataDir: string): Promise<void> {
+  if (resolve(dataDir) !== resolve(pgliteDir(DEFAULT_DATABASE_URL)!)) return;
+  const port = Number(process.env.PORT) || DEFAULT_PORT;
+  const answers = await fetch(`http://127.0.0.1:${port}/api/v1/health`, { signal: AbortSignal.timeout(10_000) }).then(
+    (res) => res.status !== 404,
+    // A server too busy to answer in time is still a server.
+    (err: unknown) => (err as Error).name === 'TimeoutError',
+  );
+  if (answers) throw new Error(`A server answers on port ${port}, and ${dataDir} has no marker of a running server. It may hold the folder, which takes one process at a time. Stop that server, or start it again on this version, and run the command again.`);
+}
+
 /** What the command takes from outside; the network, the model and the measured floor by default. */
 export interface CommandDeps extends Pick<ApiOptions, 'fetch' | 'sleep'> {
   embedder?: Embedder;
@@ -249,23 +275,37 @@ export async function freshCommand(args: string[], deps: CommandDeps = {}): Prom
   const wikidata = createWikidataClient({ cacheDir: cacheDir('wikidata'), ...net });
   const views = createViewsClient({ cacheDir: cacheDir('wikipedia-views'), ...net });
   const sources: FreshSources = { day, wikidata, views, floor: deps.floor, log };
-  const { db, close } = await openDb(values.dir ? `pglite:${values.dir}` : undefined);
+  const again = ['npm run fresh:refresh --', ...args, ...(values.day ? [] : ['--day', day])].join(' ');
+  const stopped = (message: string, cause?: unknown) => new Error(`${message}\nThe catalogue holds every finished chunk. To resume: ${again}`, { cause });
+  const report = values['floor-report'] || month != null;
+
+  const url = values.dir ? `pglite:${values.dir}` : process.env.DATABASE_URL || DEFAULT_DATABASE_URL;
+  const dataDir = pgliteDir(url);
+  if (dataDir) {
+    const server = liveServer(dataDir);
+    if (server && report) throw new Error(`A server (pid ${server.pid}, port ${server.port}) holds ${dataDir}. Stop it for a report, or pass --dir with a copy of a backup.`);
+    if (server) {
+      const job = await runServerJob(server, 'fresh-refresh', { day }, { log, sleep: deps.sleep ?? realSleep });
+      if (job.status !== 'done') throw stopped(job.error ?? `The job on the server was ${job.status}.`);
+      return;
+    }
+    await refuseUnmarkedServer(dataDir);
+  }
+  const { db, close } = await openDb(url);
   try {
-    if (values['floor-report'] || month != null) {
+    if (report) {
       const lines = month != null ? await coverageReport(db, month, sources) : await floorReport(db, sources);
       lines.forEach(log);
       return;
     }
-    await checkedClosure(forDay(wikidata, day));
+    await checkFreshClosure(wikidata, day);
     const wikipedia = createWikipediaClient({ cacheDir: cacheDir('wikipedia'), plotCacheDir: cacheDir('wikipedia-plot'), ...net });
     const r = await refreshFresh(db, { ...sources, wikipedia, embedder: deps.embedder ?? (await getEmbedder()) });
     log(
-      `fresh:refresh ${day}: ${r.added} added, ${r.addedEarlier} added earlier that day, derive ${r.derived ? 'done' : 'skipped'}; ` +
-        `${wikidata.stats.requests} Wikidata and ${wikipedia.stats.requests + views.stats.requests} Wikipedia requests`,
+      `${freshSummary(day, r)}; ${wikidata.stats.requests} Wikidata and ${wikipedia.stats.requests + views.stats.requests} Wikipedia requests`,
     );
   } catch (err) {
-    const again = ['npm run fresh:refresh --', ...args, ...(values.day ? [] : ['--day', day])].join(' ');
-    throw new Error(`${err instanceof Error ? err.message : String(err)}\nThe catalogue holds every finished chunk. To resume: ${again}`, { cause: err });
+    throw stopped(err instanceof Error ? err.message : String(err), err);
   } finally {
     await close();
   }

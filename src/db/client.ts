@@ -37,9 +37,8 @@ export async function openDb(url: string = process.env.DATABASE_URL || DEFAULT_D
     return { db: db as unknown as Db, close: () => pool.end(), dataDir: null };
   }
 
-  let dataDir: string | undefined;
-  if (url.startsWith('pglite:')) {
-    dataDir = url.slice('pglite:'.length);
+  const dataDir = pgliteDir(url) ?? undefined;
+  if (dataDir !== undefined) {
     mkdirSync(dataDir, { recursive: true });
   } else if (url !== 'memory:') {
     throw new Error(`Unsupported DATABASE_URL: ${url}`);
@@ -58,6 +57,9 @@ export async function openDb(url: string = process.env.DATABASE_URL || DEFAULT_D
   }
   return { db, close: () => client.close(), dataDir: dataDir ?? null };
 }
+
+/** The folder of a `pglite:<dir>` URL, or null for any other database. */
+export const pgliteDir = (url: string): string | null => (url.startsWith('pglite:') ? url.slice('pglite:'.length) : null);
 
 /** Parses `--dir <path>` into a pglite URL, else falls back to DATABASE_URL. */
 export function urlFromArgs(argv: string[]): string | undefined {

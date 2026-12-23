@@ -631,6 +631,7 @@ export const en = {
       kinds: {
         'series-refresh': { label: 'Refresh series', text: 'Fetch series facts, seasons and episodes again.' },
         'facts-refresh': { label: 'Refresh film facts', text: 'Fetch current facts for existing films and update derived data.' },
+        'fresh-refresh': { label: 'Add fresh films', text: 'Add the most read films of the last 24 months and update their article views.' },
         grow: { label: 'Grow film catalog', text: 'Add films and their text, vectors and mood axes.' },
         'axes-recompute': { label: 'Recompute mood axes', text: 'Recalculate mood axes across the film catalog.' },
         'embed-pending': { label: 'Embed pending titles', text: 'Create missing vectors so pending films can join picks.' },
