@@ -2,7 +2,7 @@
 .shell {
   max-width: var(--content);
   margin: 0 auto;
-  padding: 0 var(--space-5);
+  padding: 0 var(--gutter);
 }
 
 main {
@@ -48,8 +48,7 @@ main {
 .wordmark-name {
   font-family: var(--font-display);
   font-size: var(--text-l);
-  font-weight: var(--weight-semibold);
-  letter-spacing: -0.02em;
+  font-weight: var(--weight-medium);
 }
 
 .site-nav {
@@ -64,7 +63,7 @@ main {
 
 .site-nav > ul {
   display: grid;
-  grid-template-columns: repeat(6, 1fr);
+  grid-template-columns: repeat(6, minmax(0, 1fr));
   max-width: 640px;
   margin: 0 auto;
 }
@@ -86,7 +85,6 @@ main {
   color: var(--ink-muted);
   font-size: var(--text-xs);
   font-weight: var(--weight-medium);
-  letter-spacing: 0.01em;
   white-space: nowrap;
   text-decoration: none;
   transition: color var(--dur-fast) var(--ease);
@@ -144,8 +142,6 @@ main {
   border: 1px solid var(--rule);
   border-radius: var(--radius-m);
   background: var(--surface);
-  box-shadow: var(--shadow-l);
-  animation: rise var(--dur) var(--ease) both;
 }
 
 .nav-more-panel[hidden] {
@@ -208,11 +204,11 @@ main {
   min-height: var(--tap);
   padding: 0 var(--space-4) 0 40px;
   border: 1px solid var(--rule-strong);
-  border-radius: var(--radius-pill);
+  border-radius: var(--radius-m);
   background: var(--surface);
   color: var(--ink);
   font-size: var(--text-s);
-  transition: border-color var(--dur-fast) var(--ease), box-shadow var(--dur-fast) var(--ease);
+  transition: border-color var(--dur-fast) var(--ease);
 }
 
 .header-search-input::placeholder {
@@ -228,8 +224,6 @@ main {
 
 .header-search-input:focus-visible {
   border-color: var(--accent);
-  outline: none;
-  box-shadow: 0 0 0 3px var(--accent-soft);
 }
 
 .header-search-button {
@@ -238,7 +232,7 @@ main {
   width: var(--tap);
   height: var(--tap);
   border: 1px solid var(--rule);
-  border-radius: var(--radius-pill);
+  border-radius: var(--radius-m);
   background: var(--surface);
   color: var(--ink);
   transition: border-color var(--dur-fast) var(--ease), background-color var(--dur-fast) var(--ease);
@@ -285,7 +279,7 @@ main {
   display: inline-flex;
   padding: 2px;
   border: 1px solid var(--rule);
-  border-radius: var(--radius-pill);
+  border-radius: var(--radius-m);
   background: var(--surface);
 }
 
@@ -295,7 +289,7 @@ main {
   place-items: center;
   width: var(--tap);
   height: var(--tap);
-  border-radius: var(--radius-pill);
+  border-radius: var(--radius-m);
   color: var(--ink-muted);
   transition: color var(--dur-fast) var(--ease), background-color var(--dur-fast) var(--ease);
 }
@@ -315,13 +309,14 @@ main {
 }
 
 .theme-option:has(input:checked) {
-  background: var(--ink);
-  color: var(--bg);
+  background: var(--inverse);
+  color: var(--inverse-ink);
+  font-weight: var(--weight-semibold);
 }
 
 .theme-option:has(input:focus-visible) {
-  outline: 2px solid var(--accent);
-  outline-offset: 1px;
+  outline: var(--focus-ring);
+  outline-offset: var(--focus-offset);
 }
 
 .theme-option .icon {
@@ -330,10 +325,6 @@ main {
 }
 
 @media (min-width: 1000px) {
-  .shell {
-    padding: 0 var(--space-6);
-  }
-
   main {
     padding-bottom: var(--space-8);
   }
@@ -342,8 +333,8 @@ main {
     position: sticky;
     top: 0;
     z-index: 30;
-    margin: 0 calc(-1 * var(--space-6));
-    padding: 0 var(--space-6);
+    margin: 0 calc(-1 * var(--gutter));
+    padding: 0 var(--gutter);
     background: color-mix(in srgb, var(--bg) 90%, transparent);
     backdrop-filter: blur(14px) saturate(1.2);
   }
@@ -414,8 +405,13 @@ main {
   }
 }
 
-/* With the eighth link (Admin) under 1180 px, the links sit a little closer so the row still fits. */
+/* Under 1180 px the links are one size smaller, and with the eighth one (Admin) they sit a little
+   closer, so the row still fits. */
 @media (min-width: 1000px) and (max-width: 1179px) {
+  .site-nav a {
+    font-size: var(--text-xs);
+  }
+
   .site-nav > ul[data-admin] {
     --nav-pad: 6px;
     gap: 2px;
@@ -439,15 +435,12 @@ main {
   color: var(--ink-muted);
   font-size: var(--text-xs);
   font-weight: var(--weight-medium);
-  letter-spacing: 0.16em;
-  text-transform: uppercase;
 }
 
 .page-title {
-  font-size: var(--text-xl);
+  font-size: var(--text-2xl);
   font-weight: var(--weight-medium);
-  line-height: 1.2;
-  letter-spacing: -0.015em;
+  line-height: var(--leading-2xl);
 }
 
 .lead {
@@ -455,28 +448,16 @@ main {
   margin-top: var(--space-3);
   color: var(--ink-muted);
   font-size: var(--text-m);
-  line-height: 1.5;
+  line-height: var(--leading-m);
 }
 
 .section-title {
   font-size: var(--text-l);
 }
 
-@media (min-width: 640px) {
-  .lead {
-    font-size: var(--text-l);
-  }
-}
-
 @media (min-width: 1000px) {
   .hero {
     padding: var(--space-8) 0 var(--space-6);
-  }
-
-  .page-title {
-    font-size: var(--text-2xl);
-    line-height: 1.1;
-    letter-spacing: -0.02em;
   }
 }
 
@@ -529,6 +510,7 @@ main {
 
 .results-head .section-title {
   font-size: var(--text-xl);
+  line-height: var(--leading-xl);
 }
 
 /* A laptop: the moods in a 380 px rail beside the picks, and on Tonight the title and the

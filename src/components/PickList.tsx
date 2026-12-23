@@ -103,7 +103,7 @@ export function PickList({
     setListed(new Set(data.items.filter((i) => i.onList).map((i) => i.film.id)));
     if (focus) {
       top.current?.focus({ preventScroll: true });
-      top.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      top.current?.scrollIntoView({ block: 'start' });
     }
   }, [data]);
   // A replaced or restored card takes the focus once it is on screen.

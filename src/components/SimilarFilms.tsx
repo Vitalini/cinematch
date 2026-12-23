@@ -30,7 +30,7 @@ export function SimilarFilms() {
   const choose = (film: FilmView) => {
     setSeed(film);
     ask(film, modifiers, company);
-    if (window.matchMedia('(max-width: 999px)').matches) requestAnimationFrame(() => resultsRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }));
+    if (window.matchMedia('(max-width: 999px)').matches) requestAnimationFrame(() => resultsRef.current?.scrollIntoView({ block: 'start' }));
   };
   /** The picks and modifiers belong to the film they were made for: a new film starts without them. */
   const changeFilm = () => {

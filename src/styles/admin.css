@@ -1,13 +1,23 @@
 /*
- * The admin screens: the same paper, ink and vermilion as the rest, a calmer density for tables
- * and forms. Colours come from tokens.css only. The table becomes a card list below 640 px.
+ * The admin screens: the same page, ink and accent as the rest, a calmer density for tables
+ * and forms, and its own smaller type scale. Colours come from tokens.css only. The table becomes a card list below 640 px.
  */
 .admin {
+  --text-xs: 0.75rem;
+  --text-s: 0.875rem;
+  --text-m: 1rem;
+  --text-l: 1.25rem;
+  --text-2xl: 2.5rem;
   display: grid;
   /* One track that never grows past the shell: wide children (the tab row, tables) scroll inside. */
   grid-template-columns: minmax(0, 1fr);
   gap: var(--space-5);
   padding-bottom: var(--space-7);
+}
+
+/* Main buttons and fields sit one step up the scale here, which keeps them at 16 px. */
+.admin :is(.button:not(.button-small), .text-input, .search-input) {
+  font-size: var(--text-m);
 }
 
 /* The section tabs and the mode note, under the site header. */
@@ -402,8 +412,8 @@
 }
 
 .admin-chip:focus-visible::before {
-  outline: 2px solid var(--accent);
-  outline-offset: 2px;
+  outline: var(--focus-ring);
+  outline-offset: var(--focus-offset);
 }
 
 .admin-chip[aria-pressed='true'] {
@@ -865,8 +875,8 @@
 }
 
 .admin-switch:focus-visible::before {
-  outline: 2px solid var(--accent);
-  outline-offset: 2px;
+  outline: var(--focus-ring);
+  outline-offset: var(--focus-offset);
 }
 
 .admin-switch:checked::before {

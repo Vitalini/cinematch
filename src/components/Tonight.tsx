@@ -73,7 +73,7 @@ export function Tonight() {
     setQuery(q);
     void run(q, runtime, company);
     // On a phone the results sit below the controls.
-    if (window.matchMedia('(max-width: 999px)').matches) requestAnimationFrame(() => resultsRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }));
+    if (window.matchMedia('(max-width: 999px)').matches) requestAnimationFrame(() => resultsRef.current?.scrollIntoView({ block: 'start' }));
   };
   const changeRuntime = (v: Runtime) => {
     setRuntime(v);

@@ -15,6 +15,12 @@ export const en = {
     description: 'Film picks for tonight from a local catalog built from Wikidata and Wikipedia.',
     skipToContent: 'Skip to content',
   },
+  notFound: {
+    pageTitle: 'Page not found · CineMatch',
+    title: 'Page not found',
+    lead: 'No page has this address.',
+    home: 'Go to Tonight',
+  },
   theme: {
     legend: 'Theme',
     system: 'System',

@@ -7,6 +7,13 @@ no releases yet.
 
 ## [Unreleased]
 
+### Changed
+
+- New look: a neutral page in light and dark, one petrol accent, and red for errors only. Text is
+  larger (14 px at least), nothing is in capitals, every control has a wide focus ring, and nothing
+  moves when the system asks for reduced motion.
+- Pages fit phones down to 320 px, and an unknown address shows a page in the style of the app.
+
 ### Added
 
 - Fresh films: the Admin job and `npm run fresh:refresh` add recent releases based on English

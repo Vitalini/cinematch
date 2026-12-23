@@ -8,7 +8,7 @@ export const THEMES = ['system', 'light', 'dark'] as const;
 export type ThemeChoice = (typeof THEMES)[number];
 
 /** The page background per theme; keep in step with `--bg` in tokens.css and the manifest. */
-export const THEME_BG = { light: '#f4eee4', dark: '#15120f' } as const;
+export const THEME_BG = { light: '#f5f5f1', dark: '#131615' } as const;
 
 /**
  * Runs in <head> before the first paint: applies a stored Light or Dark choice, so the page

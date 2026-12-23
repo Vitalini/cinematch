@@ -12,7 +12,7 @@
 
 <p align="center">
   <a href="https://github.com/Vitalini/cinematch/actions/workflows/ci.yml"><img src="https://github.com/Vitalini/cinematch/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
-  <a href="LICENSE"><img src="https://img.shields.io/badge/licence-MIT-a8321b" alt="Licence: MIT"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/licence-MIT-14565c" alt="Licence: MIT"></a>
   <img src="https://img.shields.io/badge/node-%3E%3D22.13-1d1915?logo=node.js&logoColor=white" alt="Node.js 22.13 or newer">
   <img src="https://img.shields.io/badge/TypeScript-strict-3178c6?logo=typescript&logoColor=white" alt="TypeScript">
   <a href="https://www.wikidata.org/wiki/Wikidata:Licensing"><img src="https://img.shields.io/badge/data-Wikidata%20CC0-339966" alt="Data: Wikidata CC0"></a>
