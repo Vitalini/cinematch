@@ -22,3 +22,26 @@
 {"text":"no musicals","expect":{"without":["music"]}}
 {"text":"a comedy, not a romantic comedy","expect":{"genres":["comedy"],"without":["romance"]}}
 {"text":"not a western","expect":{"genres":[],"without":["western"]}}
+{"text":"new comedy","expect":{"release":{"from":"2024-12-23","to":"2026-12-23"},"era":null,"genres":["comedy"],"dropped":[]}}
+{"text":"recent thrillers","expect":{"release":{"from":"2024-12-23","to":"2026-12-23"},"era":null,"genres":["thriller"],"dropped":[]}}
+{"text":"latest horror","expect":{"release":{"from":"2024-12-23","to":"2026-12-23"},"era":null,"genres":["horror"],"dropped":[]}}
+{"text":"something new","expect":{"release":{"from":"2024-12-23","to":"2026-12-23"},"era":null,"dropped":[]}}
+{"text":"what's new","expect":{"release":{"from":"2024-12-23","to":"2026-12-23"},"era":null,"dropped":[]}}
+{"text":"a new film","expect":{"release":{"from":"2024-12-23","to":"2026-12-23"},"era":null,"dropped":[]}}
+{"text":"new scary movies","expect":{"release":{"from":"2024-12-23","to":"2026-12-23"},"era":null,"dropped":[]}}
+{"text":"a comedy from 2025","expect":{"era":{"from":2025,"to":2025},"release":null,"genres":["comedy"],"dropped":[]}}
+{"text":"a thriller from this year","expect":{"era":{"from":2026,"to":2026},"release":null,"genres":["thriller"]}}
+{"text":"the best films of last year","expect":{"era":{"from":2025,"to":2025},"release":null}}
+{"text":"a horror film from 2027","expect":{"era":{"from":2027,"to":2027},"release":null}}
+{"text":"like 1917","expect":{"era":null,"release":null}}
+{"text":"Iranian new wave","expect":{"era":null,"release":null}}
+{"text":"a romance set in New York","expect":{"era":null,"release":null}}
+{"text":"2001: A Space Odyssey","expect":{"era":null,"release":null}}
+{"text":"Blade Runner 2049","expect":{"era":null,"release":null}}
+{"text":"New York, New York","expect":{"era":null,"release":null}}
+{"text":"a film for her 2 new kids","expect":{"era":null,"release":null}}
+{"text":"I am new here","expect":{"era":null,"release":null}}
+{"text":"a robot story from 2049","expect":{"era":null,"release":null}}
+{"text":"something newer","expect":{"era":null,"release":null,"dropped":[{"reason":"needs_film"}]}}
+{"text":"from 2010 to 2015","expect":{"era":null,"release":null,"dropped":[{"phrase":"from 2010 to 2015","reason":"not_supported"}]}}
+{"text":"new 1980s comedy","expect":{"era":{"from":1980,"to":1989},"release":null,"dropped":[{"phrase":"new","reason":"conflict","with":"1980s"}]}}

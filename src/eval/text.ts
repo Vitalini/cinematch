@@ -15,7 +15,8 @@
  *   alone (`whole-titles.jsonl`): no wrong film and no text that is no title read as one; misses are reported.
  * X3 (blocking) moods: no text keeps a mood outside its labels, and at least 18 of 42 keep a right one.
  * X4 (blocking) phrases: every phrase case parses to its expected applied and dropped words, era,
- *   bounds, axis target, runtime and genres.
+ *   release window, bounds, axis target, runtime and genres. Words such as "new" and "this year"
+ *   are read on the day `REQUEST_DAY`.
  * X5 (blocking) bounds: on the catalog, every pick of every phrase case with a bound keeps it.
  * X6 (blocking) unread: "asdfgh" and "Norstein" read as nothing; no golden text and no text with a
  *   labelled mood does.
@@ -31,6 +32,7 @@ import { z } from 'zod';
 import { isMain, runCli } from '../cli.ts';
 import { getEmbedder } from '../data/embed/model.ts';
 import { openDb, type Db } from '../db/client.ts';
+import { yearOnly } from '../engine/fresh.ts';
 import { AXES, MOOD_IDS } from '../engine/moods.ts';
 import { recommend } from '../engine/recommend.ts';
 import type { Axes, Candidate, MoodId, RecommendRequest } from '../engine/types.ts';
@@ -47,6 +49,8 @@ import { loadEvalCatalog, REPORTS_DIR, writeReport, type EvalCatalog } from './r
 export const TEXT_DIR = fromRoot('eval', 'text');
 export const FROZEN_FILE = resolve(TEXT_DIR, 'golden-parse.json');
 const K = 5;
+/** The request day of the phrase cases, fixed so that "new" and "this year" keep one meaning. */
+export const REQUEST_DAY = '2026-12-23';
 
 const axis = z.enum(AXES as unknown as [keyof Axes, ...Array<keyof Axes>]);
 const LABEL_SCHEMAS = {
@@ -75,7 +79,10 @@ const LABEL_SCHEMAS = {
         .object({
           applied: z.array(z.enum(APPLIED_WORDS)).optional(),
           dropped: z.array(z.object({ phrase: z.string().optional(), reason: z.enum(DROP_REASONS), with: z.string().optional() }).strict()).optional(),
-          era: z.object({ from: z.number().int(), to: z.number().int() }).strict().optional(),
+          /** The years the request is bound to; null for none. */
+          era: z.object({ from: z.number().int(), to: z.number().int() }).strict().nullable().optional(),
+          /** The release window the request is bound to on `REQUEST_DAY`; null for none. */
+          release: z.object({ from: z.iso.date(), to: z.iso.date() }).strict().nullable().optional(),
           axisBounds: z.partialRecord(axis, z.object({ min: z.number().optional(), max: z.number().optional() }).strict()).optional(),
           axes: z.partialRecord(axis, z.number()).optional(),
           maxRuntimeMin: z.number().int().optional(),
@@ -112,6 +119,7 @@ export interface Reading {
   applied: AppliedWord[];
   dropped: DroppedPhrase[];
   era?: { from: number; to: number };
+  release?: { from: string; to: string };
   axisBounds?: Partial<Record<keyof Axes, { min?: number; max?: number }>>;
   axes?: Partial<Axes>;
   maxRuntimeMin?: number;
@@ -230,8 +238,8 @@ export const withoutAltKeys = (index: SearchIndex): SearchIndex => ({ ...index, 
 const fold = (s: string) => normalizeTitle(s);
 type Count = { checked: number; passed: number };
 
-/** The bounds a phrase case asks for, from its label: its axis bounds, era and left-out genres, and those its applied words imply. */
-export function labelBounds(e: PhraseExpect): { axisBounds: NonNullable<PhraseExpect['axisBounds']>; era?: { from: number; to: number }; without: string[] } | null {
+/** The bounds a phrase case asks for, from its label: its axis bounds, era, release window and left-out genres, and those its applied words imply. */
+export function labelBounds(e: PhraseExpect): { axisBounds: NonNullable<PhraseExpect['axisBounds']>; era?: { from: number; to: number }; release?: { from: string; to: string }; without: string[] } | null {
   const axisBounds = structuredClone(e.axisBounds ?? {});
   const bound = (a: keyof Axes, side: 'min' | 'max') => ((axisBounds[a] ??= {})[side] = 0.5);
   for (const word of e.applied ?? []) {
@@ -240,12 +248,13 @@ export function labelBounds(e: PhraseExpect): { axisBounds: NonNullable<PhraseEx
     if (word === 'not_dark') bound('tone', 'max');
   }
   const without = [...new Set([...(e.applied?.includes('not_scary') ? ['horror'] : []), ...(e.without ?? [])])];
-  return Object.keys(axisBounds).length || e.era || without.length ? { axisBounds, ...(e.era && { era: e.era }), without } : null;
+  return Object.keys(axisBounds).length || e.era || e.release || without.length ? { axisBounds, ...(e.era && { era: e.era }), ...(e.release && { release: e.release }), without } : null;
 }
 
 export function keepsBounds(c: Candidate, b: NonNullable<ReturnType<typeof labelBounds>>): boolean {
   if (c.genres.some((g) => b.without.includes(g))) return false;
   if (b.era && (c.year == null || c.year < b.era.from || c.year > b.era.to)) return false;
+  if (b.release && (c.releaseDate == null || yearOnly(c.releaseDate) || c.releaseDate < b.release.from || c.releaseDate > b.release.to)) return false;
   for (const [a, { min, max } = {}] of Object.entries(b.axisBounds) as Array<[keyof Axes, { min?: number; max?: number } | undefined]>) {
     const v = c.mood?.axes[a];
     if (v == null || (min != null && v < min) || (max != null && v > max)) return false;
@@ -258,7 +267,8 @@ export function phraseHolds(r: Reading, e: PhraseExpect): boolean {
   const same = (a: unknown, b: unknown) => canonical(a) === canonical(b);
   if (e.applied && !same([...r.applied].sort(), [...e.applied].sort())) return false;
   if (e.dropped && (r.dropped.length !== e.dropped.length || e.dropped.some((d, i) => Object.entries(d).some(([k, v]) => r.dropped[i]![k as keyof Reading['dropped'][number]] !== v)))) return false;
-  if (e.era && !same(r.era, e.era)) return false;
+  if (e.era !== undefined && !same(r.era ?? null, e.era)) return false;
+  if (e.release !== undefined && !same(r.release ?? null, e.release)) return false;
   if (e.axisBounds && !same(r.axisBounds ?? {}, e.axisBounds)) return false;
   if (e.axes && !same(r.axes ?? {}, e.axes)) return false;
   if (e.maxRuntimeMin != null && r.maxRuntimeMin !== e.maxRuntimeMin) return false;
@@ -368,7 +378,7 @@ export async function runTextEval(catalog: EvalCatalog, db: Db, deps: ParseDeps,
     const parsed = await parse(l.text);
     const r = readingOf(parsed);
     if (phraseHolds(r, l.expect)) phrases.passed++;
-    else phrases.failed.push(`${l.text}: ${JSON.stringify({ applied: r.applied, dropped: r.dropped, era: r.era, axisBounds: r.axisBounds, axes: r.axes, maxRuntimeMin: r.maxRuntimeMin, genres: r.genres })}`);
+    else phrases.failed.push(`${l.text}: ${JSON.stringify({ applied: r.applied, dropped: r.dropped, era: r.era, release: r.release, axisBounds: r.axisBounds, axes: r.axes, maxRuntimeMin: r.maxRuntimeMin, genres: r.genres })}`);
     const b = labelBounds(l.expect);
     if (!b) continue;
     bounds.cases++;
