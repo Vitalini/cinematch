@@ -465,6 +465,13 @@ flowchart TB
   - Probable cause: the running catalogue was rebuilt after the freeze. Its new films and its tags have times of 2026-12-04 08:49 to 08:50 UTC, the freeze was committed at 07:31 UTC, and the checksum reads the row times. The catalogue that arm D was frozen on no longer exists, so the columns were not compared.
   - Decision: guard D is satisfied on this copy. Its purpose is that the baseline arm reproduces on the working catalogue. No threshold, label or pick changes. The decision also holds for the guard D run in U14.
   - `--guard <arm> --checksum-apart` compares the picks and the top 20 with scores, and reports the checksum. The strict mode stays the default.
+- **As built, catalogue E:** the numbers are in `eval/arms/fresh-rule.json`.
+  - Day: 2026-12-23 (UTC) for the floor report and the refresh. 2026-12-22 had no counts yet, so every sum covers the 29 days from 2026-11-23 to 2026-12-21, not 30. The rule of KTD2 is applied unchanged.
+  - Floor: the median of 226 stored fresh films is 53,863 views, so the floor is 54,000. It was committed before the refresh ran.
+  - Refresh: 1,021 candidates, 56 at or above the floor, 56 added (release dates 2025-03-30 to 2026-12-14); the daily cap was not reached. The second run added 0 and did not derive. Three stored films got a more precise date. The catalogue holds 12,584 films, 282 of them fresh.
+  - Coverage of November 2026: 57 fresh films among the 1,000 most viewed articles, 43 stored. The other 14 have no runtime on Wikidata; none is missing for another reason.
+  - Untagged fresh-lane films in the 48 With-kids and minor lists: 0, with and without the request date, while all 56 new films are untagged.
+  - Equal titles on `cat-d`: the first film changed in 40 of 494 groups. "Ghost in the Shell" now gives 1995 before 2017 (41 and 43 sitelinks, quality 0.848 and 0.532).
 
 ### U11. Tags for the new films, arm E frozen
 

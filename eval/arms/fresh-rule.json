@@ -1,0 +1,91 @@
+{
+ "day": "2026-12-23",
+ "floor": {
+  "views": 54000,
+  "median": 53863,
+  "films": 226,
+  "windowDays": 29,
+  "firstDay": "2026-11-23",
+  "lastDay": "2026-12-21"
+ },
+ "refresh": {
+  "catalogVersion": "wd-2026-12-23",
+  "candidates": 1021,
+  "aboveFloor": 56,
+  "added": 56,
+  "secondRunAdded": 0,
+  "redated": 3,
+  "films": 12584,
+  "freshFilms": 282,
+  "addedReleaseDates": [
+   "2025-03-30",
+   "2026-12-14"
+  ],
+  "catalogChecksumBeforeTags": "d3c6e13e0f7b06346f26ea016a0c8bbd"
+ },
+ "coverage": {
+  "month": "2026-11",
+  "freshFilms": 57,
+  "stored": 43,
+  "missingWithRuntime": 0,
+  "withoutRuntime": [
+   {
+    "id": "Q133255153",
+    "title": "Jailer 2"
+   },
+   {
+    "id": "Q137826900",
+    "title": "The Mosquito Bowl"
+   },
+   {
+    "id": "Q141610759",
+    "title": "Baththa"
+   },
+   {
+    "id": "Q141539509",
+    "title": "Yeh Prem Mol Liya"
+   },
+   {
+    "id": "Q141189422",
+    "title": "Guarding Stars"
+   },
+   {
+    "id": "Q129913280",
+    "title": "Madden (film)"
+   },
+   {
+    "id": "Q136757568",
+    "title": "Heartland (2026 film)"
+   },
+   {
+    "id": "Q133126053",
+    "title": "Mookuthi Amman 2"
+   },
+   {
+    "id": "Q123740702",
+    "title": "Toxic (2026 film)"
+   },
+   {
+    "id": "Q140897986",
+    "title": "Dorothy (film)"
+   },
+   {
+    "id": "Q137722359",
+    "title": "Elsinore (film)"
+   },
+   {
+    "id": "Q136502675",
+    "title": "Ghost Soldier (film)"
+   },
+   {
+    "id": "Q131102878",
+    "title": "The Vvaan: Force of the Forrest"
+   },
+   {
+    "id": "Q137610467",
+    "title": "Maatrubhumi: May War Rest in Peace"
+   }
+  ]
+ },
+ "untaggedInListsForChildren": 0
+}
