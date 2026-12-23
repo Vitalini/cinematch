@@ -75,8 +75,9 @@ describe('the requests that keep a place for a fresh film', () => {
     expect(keepsFreshPlace(input({ moodId: 'cozy' }, stated(['classics', '2010s_now'])))).toBe(true);
   });
 
-  it('keeps none for years, a seed, a person, a topic or stated eras without the newest', () => {
+  it('keeps none for years, a release window, a seed, a person, a topic or stated eras without the newest', () => {
     expect(keepsFreshPlace(input({ moodId: 'cozy', years: { from: 1990, to: 1999 } }))).toBe(false);
+    expect(keepsFreshPlace(input({ moodId: 'cozy', released: freshWindow('2026-12-23') }))).toBe(false);
     expect(keepsFreshPlace(input({ seed: { filmId: 'Q1', modifiers: [] } }))).toBe(false);
     expect(keepsFreshPlace(input({ onlyIds: ['Q1'] }))).toBe(false);
     expect(keepsFreshPlace(input({ moodId: 'cozy', namesTopic: true }))).toBe(false);

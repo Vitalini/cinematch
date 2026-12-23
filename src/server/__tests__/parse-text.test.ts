@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { EMBEDDING_DIM, QUERY_PREFIX, type Embedder } from '../../data/embed/model.ts';
 import { MOODS } from '../../engine/moods.ts';
 import type { MoodId } from '../../engine/types.ts';
-import { otherWords, parseText, readEra, readFeel, readNegations, TEXT_AXIS_BOUND } from '../parse-text.ts';
+import { otherWords, parseText, readEra, readFeel, readNegations, TEXT_AXIS_BOUND, withReleaseBound } from '../parse-text.ts';
 import { buildIndex, queryIndex, type CreditRow, type TitleRow } from '../search.ts';
 import { NO_NAMES, textNames } from '../text-names.ts';
 
@@ -315,5 +315,72 @@ describe('the surname rule on typed requests', () => {
     expect(await personOf('Hitchcock thriller')).toBe('Alfred Hitchcock');
     expect(await personOf('a Kubrick film')).toBe('Stanley Kubrick');
     expect(await personOf('a tarantino western')).toBeNull();
+  });
+});
+
+describe('recency words', () => {
+  const film = (id: string, title: string): TitleRow => ({ id, kind: 'film', title, sitelinks: 50, hidden: false, embedded: true });
+  const catalogue = textNames(buildIndex([film('Q1', '2001: A Space Odyssey'), film('Q2', 'Blade Runner 2049'), film('Q3', 'New York, New York'), film('Q4', 'Something New'), film('Q5', '2012'), film('Q6', 'Last Year at Marienbad'), film('Q7', 'The New Romantic')], []));
+  const read = (text: string) => parseText(text, { embedder: moodEmbedder('cozy'), names: catalogue });
+  const bound = async (text: string) => {
+    const { request } = withReleaseBound(await read(text), '2026-12-23');
+    return request.released ?? request.years ?? null;
+  };
+  const NEW = { from: '2024-12-23', to: '2026-12-23' };
+  const year = (y: number) => ({ from: y, to: y });
+
+  it.each(['new comedy', 'recent thrillers', 'the latest horror', 'brand new films', 'new scary movies', 'a new family movie', 'something new', 'Something New', 'anything new?', "what's new", 'whats new in horror'])('reads "%s" as new films', async (text) => {
+    expect(await bound(text)).toEqual(NEW);
+  });
+
+  it('takes the word out of the embedded text: it is no topic and no meaning match', async () => {
+    expect(await read('new comedy')).toMatchObject({ recency: 'new', rest: 'comedy' });
+    expect((await read('something new and scary')).rest).toBe('something and scary');
+    expect((await read("what's new horror")).rest).toBe('horror');
+    expect((await read('something new scary')).rest).toBe('something scary');
+    const r = await read('something new');
+    expect(r).toMatchObject({ recency: 'new', rest: 'something' });
+    expect(r.request).toEqual({});
+    expect(r.semantic).toBeUndefined();
+  });
+
+  it.each([
+    ['a comedy from 2025', 2025],
+    ['this year', 2026],
+    ["last year's thrillers", 2025],
+    ['a film from 1920', 1920],
+    ['a horror film from 2027', 2027],
+    ['new films from 2025', 2025],
+    ['a film like Blade Runner 2049 but from 2025', 2025],
+  ])('reads "%s" as the year %i', async (text, y) => {
+    expect(await bound(text)).toEqual(year(y));
+    expect((await read(text)).dropped).toBeUndefined();
+  });
+
+  it.each([
+    ...['like 1917', 'like 1984', 'like 2012', '2012', '2012 for tonight', '2001: A Space Odyssey', '2001: A Space Odyssey but shorter', 'Blade Runner 2049', 'Last Year at Marienbad', 'The New Romantic', 'like The New Romantic', 'like Something New'],
+    ...['Iranian new wave', 'something new wave', 'set in New York', 'something New York', 'New York, New York', 'something newer', 'her 2 new kids', 'I am new here', 'no new films'],
+    ...['a film from 1919', 'a film from 2028', 'a war film set in 1944', 'about the 2008 crisis', 'the last year of school'],
+  ])('reads no release bound in "%s"', async (text) => {
+    expect(await bound(text)).toBeNull();
+  });
+
+  it.each([
+    ['from 2010 to 2015', 'from 2010 to 2015'],
+    ['a comedy before 2010', 'before 2010'],
+    ['a film from 2015 or later', 'from 2015 or later'],
+    ['a drama since last year', 'since last year'],
+  ])('leaves the range in "%s" unread and says so', async (text, phrase) => {
+    const r = await read(text);
+    expect(r.recency).toBeUndefined();
+    expect(r.request.years).toBeUndefined();
+    expect(r.dropped).toEqual([{ phrase, reason: 'not_supported' }]);
+  });
+
+  it('keeps a decade and drops "new" or a year next to it', async () => {
+    const r = await read('new 80s comedy');
+    expect(r).toMatchObject({ rest: '80s comedy', request: { years: { from: 1980, to: 1989 } }, dropped: [{ phrase: 'new', reason: 'conflict', with: '80s' }] });
+    expect(r.recency).toBeUndefined();
+    expect(await bound('an 80s comedy from 1985')).toEqual({ from: 1980, to: 1989 });
   });
 });

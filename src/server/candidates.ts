@@ -20,7 +20,7 @@ import { createMemorySource } from '../engine/memory-source.ts';
 import { AXES, normalisePoint, targetAxes } from '../engine/moods.ts';
 import { SCALE_QUANTILES, scaleFrom, SELF_COS, type SimilarityScale } from '../engine/scale.ts';
 import { MOOD_AXIS_SHARE } from '../engine/score.ts';
-import type { Axes, Candidate, CandidateQuery, CandidateSource, Ceiling, FilmLane, Filters, MoodId } from '../engine/types.ts';
+import type { Axes, Candidate, CandidateQuery, CandidateSource, Ceiling, FilmLane, Filters, MoodId, ReleaseWindow } from '../engine/types.ts';
 import { filmEffective, moodEffective } from './overrides.ts';
 import type { ScaleCache, ScaleRef } from './scale-cache.ts';
 
@@ -172,6 +172,7 @@ export function filterSql(f: Filters): SQL {
   if (f.maxRuntimeMin != null) parts.push(sql`f.runtime_min <= ${f.maxRuntimeMin}`);
   if (f.afterYear != null) parts.push(sql`f.year > ${f.afterYear}`);
   if (f.beforeYear != null) parts.push(sql`f.year < ${f.beforeYear}`);
+  if (f.released) parts.push(releasedSql(f.released));
   if (f.excludeIds.size > 0) parts.push(sql`f.id <> all(${textArray(f.excludeIds)})`);
   if (f.onlyIds) parts.push(sql`f.id = any(${textArray(f.onlyIds)})`);
   if (f.excludeDocumentaries) parts.push(sql`not ('documentary' = any(f.genre_buckets))`);
@@ -198,9 +199,8 @@ function targetMatchSql(target: Partial<Axes>, moodId: MoodId | null): SQL {
   return sql`(${MOOD_AXIS_SHARE} * ${match} + ${1 - MOOD_AXIS_SHARE} * ${fit})`;
 }
 
-/** Released inside the fresh window of `today`, as SQL over `f` (it mirrors `isFresh`). */
-function freshSql(today: string): SQL {
-  const { from, to } = freshWindow(today);
+/** Released inside a window, as SQL over `f` (it mirrors `releasedIn`). */
+function releasedSql({ from, to }: ReleaseWindow): SQL {
   return sql`f.release_date between ${from}::date and ${to}::date and to_char(f.release_date, 'MM-DD') <> '01-01'`;
 }
 
@@ -233,7 +233,7 @@ export function createPgSource(db: Db, cache?: ScaleCache): CandidateSource {
       return select(q);
     },
     async freshCandidates(q, today) {
-      return select(q, freshSql(today));
+      return select(q, releasedSql(freshWindow(today)));
     },
     async films(ids) {
       return ids.length ? selectRows(db, sql`f.id = any(${textArray(ids)})`) : [];

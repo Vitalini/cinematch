@@ -32,12 +32,12 @@ import { z } from 'zod';
 import { isMain, runCli } from '../cli.ts';
 import { getEmbedder } from '../data/embed/model.ts';
 import { openDb, type Db } from '../db/client.ts';
-import { yearOnly } from '../engine/fresh.ts';
+import { releasedIn } from '../engine/fresh.ts';
 import { AXES, MOOD_IDS } from '../engine/moods.ts';
 import { recommend } from '../engine/recommend.ts';
 import type { Axes, Candidate, MoodId, RecommendRequest } from '../engine/types.ts';
 import { fromRoot } from '../paths.ts';
-import { APPLIED_WORDS, DROP_REASONS, parseText, unreadText, type AppliedWord, type DroppedPhrase, type ParseDeps, type ParsedText } from '../server/parse-text.ts';
+import { APPLIED_WORDS, DROP_REASONS, parseText, unreadText, withReleaseBound, type AppliedWord, type DroppedPhrase, type ParseDeps, type ParsedText } from '../server/parse-text.ts';
 import { textNames } from '../server/text-names.ts';
 import { loadIndex, normalizeTitle, type SearchIndex } from '../server/search.ts';
 import { buildProfile } from '../server/profile.ts';
@@ -140,6 +140,7 @@ export function readingOf(parsed: ParsedText): Reading {
     applied: parsed.applied ?? [],
     dropped: parsed.dropped ?? [],
     ...(r.years && { era: r.years }),
+    ...(r.released && { release: r.released }),
     ...(r.axisBounds && { axisBounds: r.axisBounds }),
     ...(r.axisTarget && { axes: r.axisTarget }),
     ...(r.maxRuntimeMin != null && { maxRuntimeMin: r.maxRuntimeMin }),
@@ -152,11 +153,11 @@ export function readingOf(parsed: ParsedText): Reading {
 export const canonical = (value: unknown): string =>
   JSON.stringify(value, (_k, v: unknown) => (v && typeof v === 'object' && !Array.isArray(v) ? Object.fromEntries(Object.entries(v).sort(([a], [b]) => a.localeCompare(b))) : v));
 
-/** A frozen parse: every request field but the query vector, and the text that was embedded. */
+/** A frozen parse: every request field but the query vector, the recency word, and the text that was embedded. */
 export type ParseSummary = Record<string, unknown>;
 
 export function parseSummary(parsed: ParsedText): ParseSummary {
-  return JSON.parse(JSON.stringify({ ...parsed.request, queryVector: undefined, rest: parsed.rest })) as ParseSummary;
+  return JSON.parse(JSON.stringify({ ...parsed.request, queryVector: undefined, recency: parsed.recency, rest: parsed.rest })) as ParseSummary;
 }
 
 /**
@@ -254,7 +255,7 @@ export function labelBounds(e: PhraseExpect): { axisBounds: NonNullable<PhraseEx
 export function keepsBounds(c: Candidate, b: NonNullable<ReturnType<typeof labelBounds>>): boolean {
   if (c.genres.some((g) => b.without.includes(g))) return false;
   if (b.era && (c.year == null || c.year < b.era.from || c.year > b.era.to)) return false;
-  if (b.release && (c.releaseDate == null || yearOnly(c.releaseDate) || c.releaseDate < b.release.from || c.releaseDate > b.release.to)) return false;
+  if (b.release && !releasedIn(c.releaseDate, b.release)) return false;
   for (const [a, { min, max } = {}] of Object.entries(b.axisBounds) as Array<[keyof Axes, { min?: number; max?: number } | undefined]>) {
     const v = c.mood?.axes[a];
     if (v == null || (min != null && v < min) || (max != null && v > max)) return false;
@@ -375,7 +376,7 @@ export async function runTextEval(catalog: EvalCatalog, db: Db, deps: ParseDeps,
   const phrases = { passed: 0, total: labels.phrases.length, failed: [] as string[] };
   const bounds = { picks: { checked: 0, passed: 0 }, cases: 0, failed: [] as string[] };
   for (const l of labels.phrases) {
-    const parsed = await parse(l.text);
+    const parsed = withReleaseBound(await parse(l.text), REQUEST_DAY);
     const r = readingOf(parsed);
     if (phraseHolds(r, l.expect)) phrases.passed++;
     else phrases.failed.push(`${l.text}: ${JSON.stringify({ applied: r.applied, dropped: r.dropped, era: r.era, release: r.release, axisBounds: r.axisBounds, axes: r.axes, maxRuntimeMin: r.maxRuntimeMin, genres: r.genres })}`);

@@ -1,13 +1,13 @@
 import { implicitRequest } from './about.ts';
 import { byScore } from './mmr.ts';
 import type { Scored, ScoringContext } from './score.ts';
-import type { RecommendInput } from './types.ts';
+import type { RecommendInput, ReleaseWindow } from './types.ts';
 
 /** A film is fresh for this many years (24 months) after its release. */
 const FRESH_YEARS = 2;
 
 /** The first and the last release day that count as fresh on `today`, both inclusive (`YYYY-MM-DD`). */
-export function freshWindow(today: string): { from: string; to: string } {
+export function freshWindow(today: string): ReleaseWindow {
   const monthDay = today.slice(4);
   // Two years before a leap year is never a leap year, so 29 February starts on the 28th.
   return { from: `${Number(today.slice(0, 4)) - FRESH_YEARS}${monthDay === '-02-29' ? '-02-28' : monthDay}`, to: today };
@@ -16,23 +16,23 @@ export function freshWindow(today: string): { from: string; to: string } {
 /** A stored 1 January stands for a date known only to the year. */
 export const yearOnly = (releaseDate: string): boolean => releaseDate.endsWith('-01-01');
 
+/** Released inside a window, by a date that is more than a year. */
+export const releasedIn = (releaseDate: string | null, { from, to }: ReleaseWindow): boolean =>
+  releaseDate != null && !yearOnly(releaseDate) && releaseDate >= from && releaseDate <= to;
+
 /** Released in the 24 months before `today` and not after it, by a date that is more than a year. */
-export function isFresh(releaseDate: string | null, today: string): boolean {
-  if (releaseDate == null || yearOnly(releaseDate)) return false;
-  const { from, to } = freshWindow(today);
-  return releaseDate >= from && releaseDate <= to;
-}
+export const isFresh = (releaseDate: string | null, today: string): boolean => releasedIn(releaseDate, freshWindow(today));
 
 /** The size of the well-fitting set whose lowest member a fresh film must reach. */
 export const FRESH_FIT_SET = 30;
 
 /**
- * Whether a request may keep one place for a fresh film. Off when it names years, a seed, a
- * person's films or a topic, and when the stated eras leave out the newest one.
+ * Whether a request may keep one place for a fresh film. Off when it names years, a
+ * release window, a seed, a person's films or a topic, and when the stated eras leave out the newest one.
  */
 export function keepsFreshPlace({ request, profile }: Pick<RecommendInput, 'request' | 'profile'>): boolean {
   const eras = profile.stated?.eras ?? [];
-  return !request.years && !request.seed && !request.onlyIds && implicitRequest(request) && (eras.length === 0 || eras.includes('2010s_now'));
+  return !request.years && !request.released && !request.seed && !request.onlyIds && implicitRequest(request) && (eras.length === 0 || eras.includes('2010s_now'));
 }
 
 /** What the fit test compares: the mood component, or quality for a request without a mood or a feel. */

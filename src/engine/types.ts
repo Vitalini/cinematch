@@ -20,6 +20,12 @@ export type Axes = { tone: number; pace: number; intensity: number; complexity: 
 export type Company = 'solo' | 'couple' | 'kids';
 export type SeedModifier = 'lighter' | 'darker' | 'shorter' | 'faster' | 'newer';
 
+/** The first and the last release day of a range, both inclusive (`YYYY-MM-DD`). */
+export interface ReleaseWindow {
+  from: string;
+  to: string;
+}
+
 export interface RecommendRequest {
   moodId?: MoodId;
   /** Free text, embedded by the server. */
@@ -38,8 +44,10 @@ export interface RecommendRequest {
   excludeIds?: string[];
   /** The films of the person the free text names: only they may be picked, and the per-genre cap is off. */
   onlyIds?: string[];
-  /** The decade the free text names ("a 1970s thriller"): films released from `from` to `to`. */
+  /** The decade or the year the free text names ("a 1970s thriller", "from 2025"): films released from `from` to `to`. */
   years?: { from: number; to: number };
+  /** The release days "new", "recent" or "latest" asks for (`freshWindow`), both inclusive. A date known only to the year is never inside. */
+  released?: ReleaseWindow;
   /** Genre buckets the free text rules out ("not scary": horror). A film with one fails; nothing lifts them. */
   withoutGenres?: string[];
   maxRuntimeMin?: number;
@@ -218,6 +226,8 @@ export interface Filters {
   afterYear: number | null;
   /** Films must be released before this year (a named decade), or null. */
   beforeYear: number | null;
+  /** Films must be released inside these days, by a date that is more than a year (`releasedIn`), or null. */
+  released: ReleaseWindow | null;
   /** Lowest axis values a film may have: `darker` and `faster` strictly past the seed, "fast-paced" text. Needs a mood row. */
   axisMin: Partial<Axes>;
   /** Highest axis values a film may have: `lighter` strictly below the seed, "slow" and "not depressing" text. Needs a mood row. */

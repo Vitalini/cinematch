@@ -41,6 +41,11 @@ describe('understood chips', () => {
     expect(render({ company: 'solo', seed: { filmId: 'Q2', title: 'Arrival', year: null, modifiers: [] } })).toContain('>Like Arrival<');
   });
 
+  it('names a single year and the month new films start from', () => {
+    expect(render({ company: 'solo', era: { from: 2025, to: 2025 } })).toContain('data-testid="understood-era">From 2025<');
+    expect(render({ company: 'solo', releasedSince: '2024-12-01' })).toContain('data-testid="understood-released">Released since December 2024<');
+  });
+
   it('shows no meaning match on an answer with no picks by design', () => {
     expect(render({ company: 'solo', unclear: true, semantic: true })).not.toContain('understood-semantic');
     expect(render({ company: 'solo', series: { id: 'Q1', title: 'Breaking Bad' }, semantic: true })).not.toContain('understood-semantic');

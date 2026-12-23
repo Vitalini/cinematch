@@ -8,6 +8,7 @@ import { loadFixture } from '../../db/load-fixture.ts';
 import { film, filmMood, profile, reaction } from '../../db/schema.ts';
 import { byTitle, fixtureCandidates, fixtureTaggedCandidates, fixtureTags, fixtureVector, input } from '../../engine/__tests__/fixture-source.ts';
 import { buildFilters, familyFilm, passesFilters } from '../../engine/filters.ts';
+import { freshWindow } from '../../engine/fresh.ts';
 import { createMemorySource } from '../../engine/memory-source.ts';
 import { recommend } from '../../engine/recommend.ts';
 import type { CandidateQuery, CandidateSource, Filters, RecommendInput, StatedTaste } from '../../engine/types.ts';
@@ -235,6 +236,42 @@ describe('the read of fresh films', () => {
         expect(await read(input({ moodId: 'tense' }))).toEqual(['Paddington 2', 'Arrival', 'Prisoners'].map(byTitle).sort());
         expect(await read(input({ company: 'kids' }))).toEqual([byTitle('Paddington 2')]);
         expect(await read(input(), 1), 'the nearest first').toEqual([arrival()]);
+      }
+    } finally {
+      await own.close();
+    }
+  }, 60_000);
+});
+
+describe('a release bound', () => {
+  it('holds the same films in SQL and in the engine, and is never relaxed to fill the list', async () => {
+    const own = await openDb('memory:');
+    try {
+      await loadFixtureCatalog(own.db);
+      const dates: Array<[title: string, date: string | null, year: number | null]> = [
+        ['Arrival', '2024-12-23', 2024],
+        ['Prisoners', '2026-12-23', 2026],
+        ['Sicario', '2024-12-22', 2024],
+        ['Dune', '2026-12-24', 2026],
+        ['Speed', '2025-01-01', 2025],
+        ['Perfect Days', '2025-05-05', 2025],
+        ['Paddington 2', null, null],
+      ];
+      const changed = new Map(dates.map(([title, releaseDate, year]) => [byTitle(title), { releaseDate, year }]));
+      for (const [id, set] of changed) await own.db.update(film).set(set).where(eq(film.id, id));
+      const films = fixtureCandidates.map((c) => ({ ...c, ...changed.get(c.id) }));
+      const cases: Array<[RecommendInput, string[]]> = [
+        [input({ released: freshWindow('2026-12-23') }), ['Arrival', 'Prisoners', 'Perfect Days']],
+        [input({ years: { from: 2025, to: 2025 } }), ['Speed', 'Perfect Days']],
+      ];
+      for (const source of [createPgSource(own.db), await createMemoryBackedSource(own.db)]) {
+        for (const [req, titles] of cases) {
+          const want = titles.map(byTitle).sort();
+          const filters = buildFilters(req);
+          expect(films.filter((c) => passesFilters(c, filters)).map((c) => c.id).sort()).toEqual(want);
+          expect(ids(await source.candidates({ vector: null, target: null, moodId: null, filters, limit: 1000 })).sort()).toEqual(want);
+          expect((await recommend(req, { source })).items.map((i) => i.filmId).sort()).toEqual(want);
+        }
       }
     } finally {
       await own.close();

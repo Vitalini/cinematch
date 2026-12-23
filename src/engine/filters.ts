@@ -1,5 +1,6 @@
 import { activeNeverGenres, ceilingOf, implicitRequest, neverOk, requestCompany, withinCeiling } from './about.ts';
 import { anyRule, minorRule } from './age.ts';
+import { releasedIn } from './fresh.ts';
 import type { Axes, Candidate, Filters, RecommendInput, SeedModifier } from './types.ts';
 
 /** The highest `min_age` of a film for children (PG). */
@@ -69,7 +70,8 @@ export function requestAxisBounds(input: RecommendInput, seed?: Candidate | null
  * The hard filters of a request. Loved and liked films count as seen: they shape the taste
  * vector but are never picked. A seed adds itself to the exclusions and may tighten the runtime
  * (`shorter`), ask for films released after it (`newer`) or bound an axis (`lighter`, `darker`,
- * `faster`; see `requestAxisBounds`). The text may name a decade, bound an axis and rule a genre
+ * `faster`; see `requestAxisBounds`). The text may name a decade, a
+ * year or new films, bound an axis and rule a genre
  * out. A viewer under 18 adds the rule for their age, whatever the request.
  */
 export function buildFilters(input: RecommendInput, seed?: Candidate | null): Filters {
@@ -89,6 +91,7 @@ export function buildFilters(input: RecommendInput, seed?: Candidate | null): Fi
     maxRuntimeMin,
     afterYear,
     beforeYear: request.years ? request.years.to + 1 : null,
+    released: request.released ?? null,
     ...requestAxisBounds(input, seed),
     kids: requestCompany(request, profile.stated) === 'kids',
     childAge: rule.childAge,
@@ -179,6 +182,7 @@ export function passesFilters(c: Candidate, f: Filters): boolean {
   if (f.maxRuntimeMin != null && (c.runtimeMin == null || c.runtimeMin > f.maxRuntimeMin)) return false;
   if (f.afterYear != null && (c.year == null || c.year <= f.afterYear)) return false;
   if (f.beforeYear != null && (c.year == null || c.year >= f.beforeYear)) return false;
+  if (f.released && !releasedIn(c.releaseDate, f.released)) return false;
   if (anyRule(f) && awaitsTags(c)) return false;
   if (f.kids && !familyFilm(c)) return false;
   if (f.childAge != null && !childOk(c, f.childAge)) return false;

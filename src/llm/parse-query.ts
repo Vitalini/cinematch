@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { QUERY_PREFIX } from '../data/embed/model.ts';
 import { MOOD_GENRES, MOOD_IDS, MOODS } from '../engine/moods.ts';
 import type { SeedModifier } from '../engine/types.ts';
-import { hasContent, leftOutGenres, readNegations, readTopic, TEXT_GENRE_BUCKETS, wordAxes, type ParseDeps, type ParsedText } from '../server/parse-text.ts';
+import { hasContent, leftOutGenres, readNegations, readRecency, readTopic, TEXT_GENRE_BUCKETS, wordAxes, type ParseDeps, type ParsedText } from '../server/parse-text.ts';
 import type { Llm } from './client.ts';
 
 const MODIFIERS = ['lighter', 'darker', 'shorter', 'faster', 'newer'] as const satisfies readonly SeedModifier[];
@@ -64,7 +64,9 @@ export async function llmParseText(text: string, llm: Llm, deps: ParseDeps): Pro
   // As in the rules, a negated genre ("no horror", "not a thriller") names nothing, so it lifts no never
   // genre; it leaves the genre out of this request, and out of the model's genres.
   const negations = readNegations(text);
-  readTopic(negations.text, out);
+  // The model returns no dates: the rules read "new", "this year" and a typed year here too.
+  const { text: topic, ...dated } = readRecency(negations.text, deps.names);
+  readTopic(topic, out);
   const left = leftOutGenres(negations, negations.text);
   if (left.without.length) out.withoutGenres = left.without;
   const ruledOut = new Set(left.without);
@@ -81,7 +83,7 @@ export async function llmParseText(text: string, llm: Llm, deps: ParseDeps): Pro
   const rest = (q.descriptive ?? '').trim();
   if (!hasContent(rest)) {
     if (q.moodId) out.moodId = q.moodId;
-    return { request: out, rest };
+    return { request: out, rest, ...dated };
   }
   const [queryVector] = await deps.embedder.embed([QUERY_PREFIX + rest]);
   out.queryVector = queryVector!;
@@ -90,5 +92,5 @@ export async function llmParseText(text: string, llm: Llm, deps: ParseDeps): Pro
   if (q.moodId && (genres.length === 0 || MOOD_GENRES[q.moodId].some((g) => genres.includes(g)))) out.moodId = q.moodId;
   const axisTarget = wordAxes(rest);
   if (axisTarget) out.axisTarget = axisTarget;
-  return { request: out, rest };
+  return { request: out, rest, ...dated };
 }

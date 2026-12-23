@@ -82,6 +82,11 @@ describe('LLM text parser', () => {
     expect(funny!.request).toMatchObject({ namedGenres: ['comedy'], genres: ['comedy'], withoutGenres: ['romance'] });
   });
 
+  it('reads a recency word by the rules, next to what the model returns', async () => {
+    const { llm } = llmWith([Response.json(toolReply(PARSE_TOOL.name, { genres: ['comedy'], descriptive: 'new comedy' }))]);
+    expect(await llmParseText('new comedy', llm, await deps())).toMatchObject({ recency: 'new', request: { genres: ['comedy'] } });
+  });
+
   it('returns null on a malformed answer', async () => {
     const { llm } = llmWith([Response.json(toolReply(PARSE_TOOL.name, { company: 'friends' }))]);
     expect(await llmParseText('with friends', llm, await deps())).toBeNull();

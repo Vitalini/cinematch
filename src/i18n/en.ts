@@ -316,6 +316,9 @@ export const en = {
     director: (name: string) => `Director: ${name}`,
     actor: (name: string) => `Actor: ${name}`,
     era: (from: number) => `The ${from}s`,
+    year: (year: number) => `From ${year}`,
+    /** `day` is `YYYY-MM-DD`; the chip names its month. */
+    releasedSince: (day: string) => `Released since ${new Date(day).toLocaleDateString('en-GB', { month: 'long', year: 'numeric', timeZone: 'UTC' })}`,
     applied: { slow: 'Slow pace', fast: 'Fast pace', not_dark: 'Not dark or depressing', not_scary: 'Not scary' } satisfies Record<AppliedWord, string>,
     semantic: 'Other words matched by meaning',
     documentaries: 'Documentaries included',
