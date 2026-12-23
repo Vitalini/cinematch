@@ -534,7 +534,7 @@ export const en = {
     privacy: 'Your marks are stored on this server under an anonymous device cookie. There is no sign-in, and nothing leaves this machine.',
     sourcesTitle: 'Sources and licences',
     wikipediaTitle: 'Wikipedia',
-    wikipedia: 'Film descriptions and the text the model reads come from the English Wikipedia, available under the Creative Commons Attribution-ShareAlike 4.0 License. Each card links to its article.',
+    wikipedia: 'Film descriptions and the text the model reads come from the English Wikipedia, available under the Creative Commons Attribution-ShareAlike 4.0 License. Each card links to its article. CineMatch uses Wikimedia article views for English Wikipedia (CC0 1.0) to select new films for the catalog.',
     wikipediaLicence: 'CC BY-SA 4.0',
     wikidataTitle: 'Wikidata',
     wikidata: 'Titles, years, runtimes, genres, ratings, awards and people come from Wikidata, available under Creative Commons CC0 1.0 (public domain dedication).',
