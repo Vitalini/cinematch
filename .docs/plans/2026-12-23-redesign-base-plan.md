@@ -108,6 +108,14 @@ Not in this pull request:
 | U2: critic score and awards | out of the card line and the detail list, only in the film view | They are facts, not reasons. No screen shows them until U3. |
 | U2: the average of the loved films | needs five loved films and averages those with tags | A loved film without tags has no place on the axes. |
 | U2: the listed files | also `candidates.ts`, `cover-art.ts`, `UnderstoodChips.tsx`, `src/llm/try.ts` and `e2e/catalogue.spec.ts` | They use the changed fields, words or lines. The chips name an axis word from 0.4 and 0.6, as the cards do. |
+| U3: "Films like this" in the detail | absent | The route that takes a film belongs to U9. |
+| U3: the marker of loved films | on Tonight only; Search and Similar draw the scales without it | Only Tonight reads the profile summary. |
+| U3: "Change limits" | on Tonight only; Similar shows the message alone | Similar has no limits panel. |
+| U3: `InlineMessage` for every card | Search keeps the status line at the top until U9 | Its results are not a pick list, and U9 rebuilds the screen. |
+| U3: TMDB rating and credit in the detail | only when the film has a rating with votes | The poster is gone, so without a rating nothing comes from TMDB. |
+| U3: facts in the detail | also a row "Awards" | U2 took the awards out of the reasons, and no other place names them. |
+| U3: five cards inside the laptop viewport | the test asks for the twelve moods, the block beside the text and no sideways scroll | The new card is taller by design. |
+| U3: the listed specs | also `catalogue.spec.ts` | It read the facts line by its old class. |
 
 #### Deferred to Follow-Up Work
 

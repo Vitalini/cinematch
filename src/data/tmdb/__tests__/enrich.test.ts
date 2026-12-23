@@ -241,20 +241,19 @@ describe('TMDB stays display-only', () => {
 });
 
 describe('film card', () => {
-  const film = { id: 'Q1', title: 'A Film', year: 2001, runtimeMin: 99, genres: ['drama'], primaryGenre: 'drama', excerpt: null, wikipediaUrl: null };
-  const render = (f: typeof film & { tmdb?: unknown }) => renderToStaticMarkup(createElement(FilmCard, { film: f as never, reasons: ['why'], actions: null }));
+  const film = { id: 'Q1', title: 'A Film', year: 2001, runtimeMin: 99, genres: ['drama'], primaryGenre: 'drama', excerpt: null, wikipediaUrl: null, directors: [], criticScore: null, awardWins: 0 };
+  const controls = { listed: false, level: null, busy: false, onList() {}, onNotThis() {}, onRate() {}, onHide() {} };
+  const render = (f: typeof film & { tmdb?: unknown }) => renderToStaticMarkup(createElement(FilmCard, { film: f as never, reasons: ['why'], controls }));
 
-  it('shows the poster, the rating badge and the TMDB credit when a row exists', () => {
+  it('shows the rating with the TMDB credit when a row has one', () => {
     const html = render({ ...film, tmdb: { posterUrl: 'https://image.tmdb.org/t/p/w342/x.jpg', voteAverage: 7.25, voteCount: 10 } });
-    expect(html).toContain('src="https://image.tmdb.org/t/p/w342/x.jpg"');
     expect(html).toContain('TMDB rating 7.3/10');
     expect(html).toContain('data-testid="tmdb-credit"');
     expect(html).toContain('/tmdb-logo.svg');
   });
 
-  it('keeps the typographic card without a row', () => {
+  it('names no TMDB without a row', () => {
     const html = render(film);
     expect(html).not.toMatch(/<img|tmdb/i);
-    expect(html).toContain('class="card-poster"');
   });
 });

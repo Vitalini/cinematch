@@ -35,21 +35,22 @@ describe('the profile Tonight reads', () => {
       },
     });
     vi.stubGlobal('document', { documentElement: { dataset: {} } });
+    const lovedAxes = { tone: 0.7, pace: 0.2, intensity: -0.4, complexity: 0.1 };
     const calls: Array<[string, RequestInit | undefined]> = [];
     const about = { ...EMPTY_ABOUT, watchWith: ['kids'], neverGenres: ['horror'] };
     vi.stubGlobal('fetch', async (url: string, init?: RequestInit) => {
       calls.push([url, init]);
-      return Response.json({ marked: 4, tasteFilms: 3, birthYear: 2011, about });
+      return Response.json({ marked: 4, tasteFilms: 3, lovedAxes, birthYear: 2011, about });
     });
 
     const before = localStorage.length;
     const { summary, preset } = await tonightProfile();
     expect(preset).toEqual({ company: 'kids', fromAnswer: true });
-    expect(summary).toEqual({ marked: 4, tasteFilms: 3 });
+    expect(summary).toEqual({ marked: 4, tasteFilms: 3, lovedAxes });
     expect(calls.map(([url, init]) => [url, init?.method])).toEqual([['/api/v1/profile', 'GET']]);
     // The summary key is the only one added, and it holds the two counts.
     expect(localStorage.length).toBe(before + 1);
-    expect([...store.values()].join(' ')).not.toMatch(/2011|kids|horror/);
+    expect([...store.values()].join(' ')).not.toMatch(/2011|kids|horror|0\.7/);
   });
 });
 

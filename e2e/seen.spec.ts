@@ -10,9 +10,9 @@ test('one OK tap saves a pick to History and excludes it from the next picks', a
   await page.getByRole('button', { name: /^Cozy/ }).click();
   await expect(cards(page)).toHaveCount(5);
   const title = (await cards(page).nth(1).getByRole('heading').textContent())!;
-  await card(page, title).getByTestId('card-more').click();
+  await card(page, title).locator('[data-action="seen"]').click();
   await expect(card(page, title).getByTestId('rating-choice')).toBeVisible();
-  await expect(card(page, title).locator('[data-action="seen"]')).toHaveCount(0);
+  await expect(card(page, title).getByRole('radio').first()).toBeFocused();
   const saved = page.waitForResponse((r) => r.url().endsWith('/api/v1/reactions') && r.request().method() === 'POST');
   await card(page, title).getByRole('radio', { name: t.rating.ok, exact: true }).click();
   const response = await saved;
@@ -20,7 +20,7 @@ test('one OK tap saves a pick to History and excludes it from the next picks', a
   expect(response.request().postDataJSON()).toMatchObject({ kind: 'seen' });
   expect(response.request().postDataJSON().rating).toBeUndefined();
   await expect(card(page, title).getByRole('radio', { name: t.rating.ok, exact: true })).toHaveAttribute('aria-checked', 'true');
-  await expect(toast(page)).toContainText(t.rating.saved(title, t.rating.ok));
+  await expect(card(page, title).getByTestId('inline-message')).toContainText(t.rating.savedNext);
   const refreshed = page.waitForResponse((r) => r.url().endsWith('/api/v1/recommend') && r.request().method() === 'POST');
   await page.getByRole('button', { name: /^Cozy/ }).click();
   expect((await refreshed).ok()).toBe(true);

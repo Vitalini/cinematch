@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { cardGenre } from '../src/components/film-label.ts';
+import { shownGenre } from '../src/components/film-label.ts';
 import { genreLabel, t } from '../src/i18n/index.ts';
 import type { FilmView } from '../src/server/films.ts';
 
@@ -34,19 +34,18 @@ test('the first phone screen holds all twelve moods and a one-line invitation', 
   expect((await page.getByTestId('first-run').boundingBox())!.height).toBeLessThanOrEqual(48);
 });
 
-test('five compact cards show one genre each and disclose ratings on demand', async ({ page }) => {
+test('five cards show one genre each and disclose the detail on demand', async ({ page }) => {
   await page.goto('/');
   const data = await mood(page, 'cozy');
   await page.evaluate(() => document.fonts.ready);
-  const boxes = await cards(page).evaluateAll((els) => els.map((el) => el.getBoundingClientRect().toJSON()));
-  for (const box of boxes) expect(box.height).toBeLessThanOrEqual(216);
-  expect(boxes.at(-1)!.bottom - boxes[0]!.top).toBeLessThanOrEqual(1_130);
+  // One card fits a phone screen whole, from its title to its last control.
+  for (const card of await cards(page).all()) expect((await card.boundingBox())!.height).toBeLessThanOrEqual(page.viewportSize()!.height);
   for (let i = 0; i < 5; i++) {
     const card = cards(page).nth(i);
     const film = data.items[i]!.film;
-    const genre = cardGenre(film) ?? film.genres[0];
+    const genre = shownGenre(film);
     expect(genre).toBeDefined();
-    await expect(card.locator('.card-meta')).toHaveText([
+    await expect(card.locator('.card-facts > span').first()).toHaveText([
       film.year, film.runtimeMin == null ? t.card.unknownRuntime : t.card.minutes(film.runtimeMin), genreLabel(genre!),
     ].filter((x) => x != null).join(' · '));
     await expect(card.getByTestId('card-details')).toBeHidden();
@@ -72,7 +71,8 @@ test('Not this replaces only slot two and Undo restores it without another picks
     await cards(page).nth(1).getByRole('button', { name: t.actions.notThis, exact: true }).click();
     await expect(cards(page).nth(1).getByTestId('card-replacing')).toHaveText(t.tonight.replacing);
     await expect(cards(page).nth(1)).toHaveAttribute('aria-busy', 'true');
-    expect(await titles(page)).toEqual(before);
+    // The slot keeps its place while the other four stay readable.
+    expect(await titles(page)).toEqual(before.filter((_, i) => i !== 1));
     release();
     await expect(cards(page).nth(1).getByRole('heading')).not.toHaveText(before[1]!);
     await expect(page.getByTestId('card-replacing')).toHaveCount(0);
@@ -80,10 +80,10 @@ test('Not this replaces only slot two and Undo restores it without another picks
     const after = await titles(page);
     for (const i of [0, 2, 3, 4]) expect(after[i]).toBe(before[i]);
     await expect(cards(page).nth(1).getByRole('heading')).toBeFocused();
-    await expect(page.getByTestId('toast')).toContainText(t.actions.replaced(before[1]!, after[1]!));
+    await expect(page.getByTestId('inline-message')).toContainText(t.actions.outOfPicks(before[1]!));
     const replacementRequests = requests;
     expect(replacementRequests).toBeGreaterThan(0);
-    await page.getByTestId('toast').getByRole('button', { name: t.actions.undo, exact: true }).click();
+    await page.getByTestId('inline-message').getByRole('button', { name: t.actions.undo, exact: true }).click();
     await expect(cards(page).getByRole('heading')).toHaveText(before);
     await expect(cards(page).nth(1).getByRole('heading')).toBeFocused();
     expect(requests).toBe(replacementRequests);
@@ -125,13 +125,25 @@ test('the two-line filters row reveals controls and reflects the runtime and com
 
 test.describe('laptop', () => {
   test.use({ viewport: { width: 1440, height: 900 }, isMobile: false, hasTouch: false });
-  test('all moods and five cards fit the viewport without wrapped labels or sideways scroll', async ({ page }) => {
+  test('a card has its title beside the text', async ({ page }) => {
+    await page.goto('/');
+    await mood(page, 'cozy');
+    await page.evaluate(() => document.fonts.ready);
+    for (const card of await cards(page).all()) {
+      const block = (await card.locator('.card-block').boundingBox())!;
+      const content = (await card.locator('.card-content').boundingBox())!;
+      expect(block.x + block.width).toBeLessThanOrEqual(content.x);
+      expect(Math.abs(block.y - content.y)).toBeLessThanOrEqual(1);
+    }
+  });
+
+  test('all moods fit the viewport without wrapped labels or sideways scroll', async ({ page }) => {
     await page.goto('/');
     await mood(page, 'cozy');
     await page.evaluate(() => document.fonts.ready);
     await page.evaluate(() => window.scrollTo(0, 0));
     await expect(page.locator('.mood')).toHaveCount(12);
-    for (const item of await page.locator('.mood, [data-testid="film-card"]').all()) {
+    for (const item of await page.locator('.mood').all()) {
       const box = (await item.boundingBox())!;
       expect(box.y).toBeGreaterThanOrEqual(0);
       expect(box.y + box.height).toBeLessThanOrEqual(900);

@@ -8,3 +8,6 @@ export const titleAndYear = (f: Pick<FilmView, 'title' | 'year'>) => [f.title, f
  * primary genre. Display only: the primary genre stays the film's genre everywhere else.
  */
 export const cardGenre = (f: Pick<FilmView, 'genres' | 'primaryGenre'>) => (f.genres.includes('animation') ? 'animation' : f.primaryGenre);
+
+/** The genre a card shows and is coloured by: `cardGenre`, else the first bucket the film has. */
+export const shownGenre = (f: Pick<FilmView, 'genres' | 'primaryGenre'>) => cardGenre(f) ?? f.genres[0];

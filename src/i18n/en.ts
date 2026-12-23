@@ -10,6 +10,9 @@ const withYear = (title: string, year: number | null) => (year == null ? title :
 /** "a comedy", "an action film", "an 87-minute drama": numbers read aloud from 8, 11 and 18 take "an". */
 const withArticle = (words: string, capital = false) => `${capital ? 'A' : 'a'}${/^([aeiou]|8|1[18]\b)/i.test(words) ? 'n' : ''} ${words}`;
 
+/** A 0-1 score as "94%". */
+const percent = (score: number) => `${Math.round(score * 100)}%`;
+
 /** Every string the UI shows. Templates take their values as arguments. */
 export const en = {
   app: {
@@ -137,6 +140,8 @@ export const en = {
     not_for_me: 'Not for me',
     group: (title: string) => `Your rating of ${title}`,
     prompt: 'Seen it? Rate it',
+    /** Under the rating of a pick on Tonight; the next request asks with it. */
+    savedNext: 'Saved. Your next five will lean this way.',
     saved: (title: string, level: string) => `Rated ${title}: ${level}.`,
     cleared: (title: string) => `Took ${title} off your history.`,
     seriesCleared: (title: string) => `Cleared your rating of ${title}.`,
@@ -219,7 +224,8 @@ export const en = {
     restart: 'Back to the first five',
     noMore: 'No more films fit this request. Change the mood, the runtime or the company.',
     replacing: 'Finding another film…',
-    noReplacement: 'No other film fits this request.',
+    noReplacement: 'No other film fits these limits.',
+    changeLimits: 'Change limits',
     firstRunTitle: 'New here?',
     firstRunAction: 'Teach it your taste',
     firstRunLater: 'Not now',
@@ -234,19 +240,22 @@ export const en = {
   actions: {
     group: (title: string) => `What to do with ${title}`,
     watchlist: 'Add to list',
-    onList: 'On your list',
+    onList: 'On my list',
     notThis: 'Not this',
-    hide: 'Hide',
-    saving: 'Saving…',
+    seen: 'Seen it',
+    notSeen: 'Not seen yet',
+    hide: 'Hide this film',
     undo: 'Undo',
     dismiss: 'Dismiss',
     added: (title: string) => `Added ${title} to your list.`,
     removed: (title: string) => `Took ${title} off your list.`,
     notThisNoted: (title: string) => `Fewer films like ${title} from now on.`,
     hidden: (title: string) => `${title} is hidden and will not come back.`,
-    replaced: (title: string, next: string) => `Fewer films like ${title} from now on. ${next} took its place.`,
-    hiddenReplaced: (title: string, next: string) => `${title} is hidden and will not come back. ${next} took its place.`,
-    replaceFailed: 'Saved. Another film did not load. Ask again for new picks.',
+    /** On a pick card, where the button names the film already. */
+    removedHere: 'Removed from your list.',
+    outOfPicks: (title: string) => `${title} is out of these picks.`,
+    replaceFailed: 'Saved. Another film did not load.',
+    tryAgain: 'Try again',
     undone: 'Undone. Your picks were updated.',
     undoneOnly: 'Undone.',
     failed: 'That did not save. Check the connection and try again.',
@@ -418,20 +427,38 @@ export const en = {
     /** The mark of a film released in the last 24 months. */
     fresh: 'Fresh',
     unknownRuntime: 'Runtime unknown',
-    why: 'Why this film',
     whyIntro: 'Why this film: ',
-    more: 'More',
+    criticsLiked: (score: number) => `${percent(score)} of critics liked it`,
+    awardWins: (n: number) => `${n} award ${n === 1 ? 'win' : 'wins'}`,
+    more: 'More about this film',
     less: 'Less',
-    /** Read after "More" or "Less" on the button, so it names the film. */
-    aboutTitle: (title: string) => ` about ${title}`,
+    /** Read after "More about this film" or "Less" on the button, so it names the film. */
+    aboutTitle: (title: string) => `: ${title}`,
     moreAbout: (title: string) => `More about ${title}`,
     genres: 'Genres',
     fromWikipedia: 'From Wikipedia',
-    wikipediaLink: (title: string) => `Read about ${title} on Wikipedia (opens in a new tab)`,
+    wikipediaLink: (title: string) => `Read more on Wikipedia about ${title} (opens in a new tab)`,
+    readMore: 'Read more on Wikipedia',
     posterAlt: (title: string) => `Poster of ${title}`,
     tmdbRating: (average: number) => `TMDB rating ${average.toFixed(1)}/10`,
-    tmdbCredit: 'Poster and rating from TMDB',
+    tmdbCredit: 'Rating from TMDB',
     tmdbLogoAlt: 'TMDB',
+  },
+  detail: {
+    why: 'Why this one',
+    feels: 'How it feels',
+    about: 'About the film',
+    seen: 'Seen it already?',
+    director: (n: number) => (n === 1 ? 'Director' : 'Directors'),
+    critics: 'Critics',
+    criticsValue: (score: number) => `${percent(score)} liked it`,
+    awards: 'Awards',
+    awardsValue: (n: number) => `${n} ${n === 1 ? 'win' : 'wins'}`,
+    axes: { tone: 'Tone', pace: 'Pace', intensity: 'Intensity', complexity: 'Story' },
+    thisFilm: 'This film',
+    lovedFilms: 'Films you loved, on average',
+    /** Read in place of the five drawn steps. */
+    step: (axis: string, word: string, step: number, loved: number | null) => `${axis}: ${word}, step ${step} of 5.${loved == null ? '' : ` Films you loved: step ${loved} of 5.`}`,
   },
   onboarding: {
     title: 'Teach CineMatch your taste',

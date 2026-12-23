@@ -14,6 +14,11 @@ no releases yet.
   moves when the system asks for reduced motion.
 - The line on a card is one full sentence: the loved film it is close to, or two words for how it
   feels. The five lines never repeat each other, and critic scores and awards are no longer in them.
+- A film card opens with its title on a colour for its genre and mood, then the reason, the credits and
+  three actions: Add to list, Not this, Seen it. "More about this film" opens inside the card: the other
+  reasons, how the film feels on four scales next to the films you loved, the facts and your rating.
+- Undo, Try again and other messages about a pick show on its card. When no other film fits, the card
+  stays and offers to change the limits.
 - Pages fit phones down to 320 px, and an unknown address shows a page in the style of the app.
 
 ### Added

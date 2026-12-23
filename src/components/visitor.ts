@@ -1,3 +1,4 @@
+import type { Axes } from '../engine/types.ts';
 import { t } from '../i18n/index.ts';
 import type { AboutYou } from '../server/about-answers.ts';
 
@@ -20,6 +21,8 @@ export const ABOUT_ASKED_KEY = 'cinematch.ageAsked';
 export interface Summary {
   marked: number;
   tasteFilms: number;
+  /** The average mood of the loved films, from five on. This page only: the browser never stores it. */
+  lovedAxes?: Axes;
 }
 
 /** The block for a stored summary ("<marked>,<tasteFilms>", or null on a first visit). */

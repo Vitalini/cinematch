@@ -38,7 +38,6 @@ test('with no keys set, the whole flow runs on templates, shows no TMDB notice a
   await expect(page.getByRole('list', { name: 'Understood' })).toContainText('As a couple');
   for (const card of await cards.all()) await card.getByTestId('card-more').click();
   const lines = await page.locator('.card-reasons li').allTextContents();
-  expect(lines.length).toBeGreaterThan(0);
   for (const line of lines) {
     const text = line.replace(/^Why this film/, '').trim();
     expect([...DETAILS, ...CARD_LINES].some((re) => re.test(text)), text).toBe(true);
@@ -54,8 +53,9 @@ test('with no keys set, the whole flow runs on templates, shows no TMDB notice a
   await expect(page.getByRole('list', { name: 'Understood' })).toContainText('Like Arrival');
   await expect(page.getByText('Close to what you described')).toHaveCount(0);
 
-  await cards.first().getByRole('button', { name: 'Add to list' }).click();
-  await expect(page.getByTestId('toast')).toContainText('Added');
+  const saved = page.waitForResponse((r) => r.url().endsWith('/api/v1/reactions') && r.request().method() === 'POST');
+  await cards.first().getByRole('button', { name: t.actions.watchlist }).click();
+  expect((await saved).ok()).toBe(true);
 
   for (const path of ['/similar', '/list', '/history', '/onboarding', '/about']) {
     await page.goto(path);

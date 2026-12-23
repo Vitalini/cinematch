@@ -14,7 +14,7 @@ export interface ToastMessage {
 
 let lastId = 0;
 /** A message with a fresh id. */
-export const toastOf = (m: Omit<ToastMessage, 'id'>): ToastMessage => ({ ...m, id: ++lastId });
+export const toastOf = <M extends Omit<ToastMessage, 'id'>>(m: M): M & { id: number } => ({ ...m, id: ++lastId });
 
 /** How long a message stays on screen. */
 const TOAST_MS = 8000;

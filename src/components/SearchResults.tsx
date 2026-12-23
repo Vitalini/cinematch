@@ -6,10 +6,8 @@ import { t } from '../i18n/index.ts';
 import type { SearchHit } from '../server/api.ts';
 import type { FilmView } from '../server/films.ts';
 import { api, isAbort } from './api-client.ts';
-import { LIST_OF, removeFromList, sendReaction } from './feedback-client.ts';
+import { LIST_OF, removeFromList, sendReaction, type CardReaction } from './feedback-client.ts';
 import { FilmCard } from './FilmCard.tsx';
-import { HideButton, NotThisButton, savedText, WatchlistButton, type PickReaction } from './PickList.tsx';
-import { RatingChoice } from './RatingChoice.tsx';
 import { SeriesCard } from './SeriesCard.tsx';
 import { Toast, toastOf, type ToastMessage } from './Toast.tsx';
 import { storedRating, useRatings } from './useRatings.ts';
@@ -17,6 +15,20 @@ import { storedRating, useRatings } from './useRatings.ts';
 type FilmHit = Extract<SearchHit, { kind: 'film' }>;
 /** `closest`: no title is the query or starts with it, so the results are only the closest titles. */
 type Load = { status: 'idle' } | { status: 'loading' } | { status: 'error' } | { status: 'done'; query: string; results: SearchHit[]; closest: boolean };
+
+type PickReaction = Exclude<CardReaction, 'seen' | 'love' | 'dislike'>;
+
+/** The status line after a reaction was saved. */
+function savedText(kind: PickReaction, title: string): string {
+  switch (kind) {
+    case 'watchlist':
+      return t.actions.added(title);
+    case 'hide':
+      return t.actions.hidden(title);
+    case 'not_this':
+      return t.actions.notThisNoted(title);
+  }
+}
 
 const DEBOUNCE_MS = 200;
 const MIN_QUERY = 2;
@@ -151,8 +163,7 @@ export function SearchResults({ initialQuery, initialResults, initialClosest }: 
                   );
                 const { film } = hit;
                 if (gone.has(film.id)) return null;
-                const isBusy = busy === film.id;
-                const listedNow = onList(hit);
+                const isListed = onList(hit);
                 const stored = storedRating(hit.state.seenKind, hit.state.rating);
                 return (
                   <li key={film.id}>
@@ -160,18 +171,15 @@ export function SearchResults({ initialQuery, initialResults, initialClosest }: 
                       film={film}
                       why={reasonOf(hit)}
                       reasons={[]}
-                      actions={
-                        <>
-                          <WatchlistButton on={listedNow} disabled={isBusy} onClick={() => void react(film, 'watchlist', !listedNow)} />
-                          <NotThisButton disabled={isBusy} onClick={() => void react(film, 'not_this', true)} />
-                        </>
-                      }
-                      details={
-                        <>
-                          <RatingChoice title={film.title} value={ratings.levelOf(film.id, stored)} prompt={t.rating.prompt} onChange={(level) => void ratings.rate(film, level, stored)} />
-                          <HideButton disabled={isBusy} onClick={() => void react(film, 'hide', true)} />
-                        </>
-                      }
+                      controls={{
+                        listed: isListed,
+                        level: ratings.levelOf(film.id, stored),
+                        busy: busy === film.id,
+                        onList: () => void react(film, 'watchlist', !isListed),
+                        onNotThis: () => void react(film, 'not_this', true),
+                        onRate: (level) => void ratings.rate(film, level, stored),
+                        onHide: () => void react(film, 'hide', true),
+                      }}
                     />
                   </li>
                 );

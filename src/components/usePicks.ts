@@ -23,8 +23,7 @@ export type PicksView =
    * `request`: the body `data` answers, without `exclude`. `items`: the cards on the page, which a
    * replacement changes in place. `page`: 1 for the first five. `more`: a next page can be asked
    * for. `refreshing`: the cards stay on screen while the list is rebuilt. `replacing`: the film
-   * whose card is being replaced. `noReplacement`: the slot of a rejected card that left with no
-   * film to take its place. `placed`: the films put on the page in place (a replacement, an undone
+   * whose card is being replaced. `placed`: the films put on the page in place (a replacement, an undone
    * one), which the status line names instead of the list.
    */
   | {
@@ -36,7 +35,6 @@ export type PicksView =
       more: boolean;
       refreshing: boolean;
       replacing?: string | null;
-      noReplacement?: number | null;
       placed?: readonly string[];
     }
   | { status: 'error'; message: string };
@@ -44,11 +42,17 @@ export type PicksView =
 /** A reaction that takes a card off the page and asks for a film to take its place. */
 export type ReplaceKind = 'not_this' | 'hide';
 
-/**
- * How a replacement ended. `next`: the film in the slot now, or null when the card left with no
- * replacement. `failed`: the card left because the request failed. Undo passes it back to `restore`.
- */
-export type Replaced = { old: ShownItem; slot: number; kind: ReplaceKind; key: string; index: number } & ({ next: ShownItem | null; failed?: false } | { next: null; failed: true });
+/** A film took a card's slot; Undo passes this back to `restore`. */
+export interface Swap {
+  old: ShownItem;
+  next: ShownItem;
+  slot: number;
+  kind: ReplaceKind;
+  key: string;
+  index: number;
+}
+/** How a replacement ended: a swap, or the old card still in place because no other film fits or the request failed. */
+export type Replaced = Swap | 'no-film' | 'failed';
 
 /** The last page asked for: its request, the chain so far, its index in the chain and its cards. */
 interface Asked {
@@ -85,7 +89,7 @@ export function usePicks() {
    * Puts a changed page on screen, `placed` the film put in a slot; a view that is no longer the
    * page keeps its state.
    */
-  const show = (next: Asked, extra: { replacing?: string | null; noReplacement?: number | null }, placed?: string) => {
+  const show = (next: Asked, extra: { replacing?: string | null }, placed?: string) => {
     last.current = next;
     setView((v) => (v.status === 'done' ? { ...v, items: next.items, more: next.more, ...extra, ...(placed ? { placed: [...(v.placed ?? []), placed] } : {}) } : v));
   };
@@ -146,8 +150,9 @@ export function usePicks() {
   /**
    * Replaces the card of `filmId` in its slot after a saved "Not this" or "Hide"; the other cards
    * stay. The same request is asked again with the page's `exclude` ("Not this" also leaves the
-   * film out); its first film not on the page takes the slot. When none is new and the answer was
-   * full, it is asked once more without the films on the page. With no film the card leaves.
+   * film out) and the reason keys of the cards that stay (`taken`), so the new card leads with
+   * another reason; its first film not on the page takes the slot. When none is new and the answer
+   * was full, it is asked once more without the films on the page. With no film the old card stays.
    * Resolves null when a newer request took over.
    */
   const replace = useCallback(async (filmId: string, kind: ReplaceKind): Promise<Replaced | null> => {
@@ -156,9 +161,9 @@ export function usePicks() {
     if (!prev || slot < 0) return null;
     const ctrl = start();
     const chain = kind === 'not_this' ? withRejected(prev.chain, { reject: filmId }) : prev.chain;
-    const base = { old: prev.items[slot]!, slot, kind, key: chain.key, index: prev.index };
     show({ ...prev, chain }, { replacing: filmId });
     const onPage = prev.items.map((i) => i.film.id);
+    const body = { ...prev.body, taken: prev.items.filter((i) => i.film.id !== filmId).map((i) => ({ filmId: i.film.id, key: i.whyKey })) };
     let found: ShownItem | null = null;
     let failed = false;
     // A mood request leaves out what other moods showed in this visit, as its pages do.
@@ -166,23 +171,26 @@ export function usePicks() {
     const chainIds = excludeFor(chain, prev.index);
     const session = mood ? sessionIds(chain.key, mood, chainIds) : [];
     try {
-      const answer = await ask(prev.body, capExclude(chainIds, session), ctrl.signal);
+      const answer = await ask(body, capExclude(chainIds, session), ctrl.signal);
       let next = replacementOf(shownItems(answer), onPage);
-      if (!next && answer.items.length >= PICKS_K) next = replacementOf(shownItems(await ask(prev.body, capExclude([...chainIds, ...onPage], session), ctrl.signal)), onPage);
+      if (!next && answer.items.length >= PICKS_K) next = replacementOf(shownItems(await ask(body, capExclude([...chainIds, ...onPage], session), ctrl.signal)), onPage);
       found = next;
     } catch (err) {
       if (isAbort(err)) return null;
       failed = true;
     }
     if (ctrl.signal.aborted) return null;
-    if (found && mood) noteShown(mood, [found.film.id]);
     const cur = last.current!;
-    const at = cur.items.findIndex((i) => i.film.id === filmId);
-    const items = found ? cur.items.map((i) => (i.film.id === filmId ? found : i)) : cur.items.filter((i) => i.film.id !== filmId);
-    const shown = found ? withPage(cur.chain, cur.index, [found.film.id]) : cur.chain;
-    const noReplacement = found || failed ? null : at >= 0 ? at : slot;
-    show({ ...cur, chain: shown, items, more: canAskMore(shown, items.length) }, { replacing: null, noReplacement }, found?.film.id);
-    return failed ? { ...base, next: null, failed: true } : { ...base, next: found };
+    if (!found) {
+      show(cur, { replacing: null });
+      return failed ? 'failed' : 'no-film';
+    }
+    const next = found;
+    if (mood) noteShown(mood, [next.film.id]);
+    const items = cur.items.map((i) => (i.film.id === filmId ? next : i));
+    const shown = withPage(cur.chain, cur.index, [next.film.id]);
+    show({ ...cur, chain: shown, items, more: canAskMore(shown, items.length) }, { replacing: null }, next.film.id);
+    return { old: prev.items[slot]!, next, slot, kind, key: chain.key, index: prev.index };
   }, []);
 
   /**
@@ -191,13 +199,13 @@ export function usePicks() {
    * A page that has changed since keeps its cards, and a full page takes no sixth; a replacement
    * running for another card keeps running. True when the film is back on the page.
    */
-  const restore = useCallback((r: Replaced): boolean => {
+  const restore = useCallback((r: Swap): boolean => {
     const cur = last.current;
     if (!cur) return false;
     const chain = r.kind === 'not_this' ? withRejected(cur.chain, { restore: r.old.film.id }) : cur.chain;
     const restored = cur.chain.key === r.key && cur.index === r.index ? restoredItems(cur.items, r) : null;
     const items = restored ?? cur.items;
-    show({ ...cur, chain, items, more: canAskMore(chain, items.length) }, restored ? { noReplacement: null } : {}, restored ? r.old.film.id : undefined);
+    show({ ...cur, chain, items, more: canAskMore(chain, items.length) }, {}, restored ? r.old.film.id : undefined);
     return restored != null;
   }, []);
 

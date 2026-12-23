@@ -911,7 +911,7 @@ html:has(.about-bar) {
 
   .row-actions > .rating-choice {
     flex: none;
-    width: 18rem;
+    width: 19rem;
   }
 }
 
@@ -1032,7 +1032,7 @@ html:has(.about-bar) {
   }
 }
 
-/* Search: the field, then the results as cards, two to a row on a desktop. */
+/* Search: the field, then the results as cards, one to a row. */
 .search-screen {
   display: grid;
   gap: var(--space-5);
@@ -1064,10 +1064,6 @@ html:has(.about-bar) {
 }
 
 @media (min-width: 1000px) {
-  .search-list > li:first-child {
-    grid-column: auto;
-  }
-
   .search-screen {
     max-width: 1040px;
   }

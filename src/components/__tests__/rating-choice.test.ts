@@ -31,6 +31,8 @@ describe('the rating control', () => {
     expect(html).toContain('>Loved it<');
     expect(html).toContain('>It was OK<');
     expect(html).toContain('>Not for me<');
+    // Words only: the icons belong to the Taste tile.
+    expect(html).not.toContain('<svg');
   });
 
   it('puts the first level in the tab order when nothing is checked', () => {

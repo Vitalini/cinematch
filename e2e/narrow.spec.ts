@@ -1,5 +1,29 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Locator } from '@playwright/test';
+import { t } from '../src/i18n/index.ts';
 import { CONSUMER_ROUTES, fillProfile, openRoute } from './consumer-routes.ts';
+
+/** Every control is a full target, inside its card, and holds its whole label. */
+async function expectWhole(controls: Locator, card: Locator) {
+  await expect(controls.first()).toBeVisible();
+  const edge = (await card.boundingBox())!;
+  for (const control of await controls.all()) {
+    const name = (await control.textContent())!;
+    const box = (await control.boundingBox())!;
+    expect.soft(box.height, `${name}: height`).toBeGreaterThanOrEqual(44);
+    expect.soft(box.x, `${name}: left edge`).toBeGreaterThanOrEqual(edge.x);
+    expect.soft(box.x + box.width, `${name}: right edge`).toBeLessThanOrEqual(edge.x + edge.width);
+    // The text itself, not only its box: a label may be wider than the button that clips it.
+    const text = await control.evaluate((el) => {
+      const range = document.createRange();
+      range.selectNodeContents(el);
+      const { left, right } = range.getBoundingClientRect();
+      return { left, right, cut: el.scrollWidth > el.clientWidth };
+    });
+    expect.soft(text.cut, `${name}: cut`).toBe(false);
+    expect.soft(text.left, `${name}: text starts inside`).toBeGreaterThanOrEqual(box.x);
+    expect.soft(text.right, `${name}: text ends inside`).toBeLessThanOrEqual(box.x + box.width);
+  }
+}
 
 for (const width of [360, 320]) {
   test.describe(`on a ${width} px phone`, () => {
@@ -27,6 +51,30 @@ for (const width of [360, 320]) {
       await page.getByTestId('filters-toggle').click();
       await expect(page.getByTestId('filters-panel')).toBeVisible();
       await expectNoOverflow('open filters');
+    });
+
+    test('the card actions, the rating words and the detail are whole', async ({ page }) => {
+      await page.goto('/');
+      await page.getByRole('button', { name: /^Cozy/ }).click();
+      const cards = page.getByTestId('film-card');
+      await expect(cards).toHaveCount(5);
+      await page.evaluate(() => document.fonts.ready);
+      const card = cards.first();
+      await expectWhole(card.locator('.card-actions button'), card);
+      await card.locator('[data-action="watchlist"]').click();
+      await expect(card.locator('[data-action="watchlist"]')).toHaveText(t.actions.onList);
+      await expectWhole(card.locator('.card-actions button'), card);
+
+      await card.getByRole('button', { name: t.actions.seen, exact: true }).click();
+      await expect(card.getByRole('radio')).toHaveText([t.rating.loved, t.rating.ok, t.rating.not_for_me]);
+      await expectWhole(card.getByRole('radio'), card);
+
+      const other = cards.nth(1);
+      await other.getByTestId('card-more').click();
+      await expectWhole(other.getByRole('radio'), other);
+      // The card hides what runs over its edge, so the page width alone would not show it.
+      for (const part of await cards.all()) expect.soft(await part.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
     });
   });
 }

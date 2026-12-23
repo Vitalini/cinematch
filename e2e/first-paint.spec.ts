@@ -63,7 +63,7 @@ test('a rating from a pick prevents a first-run banner flash on the next home lo
   await expect(card).toBeVisible();
   await card.getByTestId('card-more').click();
   await card.getByRole('radio', { name: t.rating.ok, exact: true }).click();
-  await expect(page.getByTestId('toast')).toContainText(t.rating.ok);
+  await expect(card.getByTestId('inline-message')).toContainText(t.rating.savedNext);
   await page.addInitScript(() => {
     addEventListener('DOMContentLoaded', () => {
       document.documentElement.dataset.firstVisitor = document.documentElement.dataset.visitor;

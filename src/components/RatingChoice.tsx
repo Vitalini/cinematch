@@ -26,8 +26,8 @@ function moveFocus(e: KeyboardEvent<HTMLDivElement>) {
 /**
  * The rating of a film or a series: Loved it, It was OK, Not for me, one tap each. A tap on the
  * checked level calls `onChange(null)`. One level is in the tab order (the checked one, else the
- * first); `prompt` is a visible line above the levels, for cards. `tile` draws the icons only, for
- * the Taste grid: the words stay as the names of the levels, and `RatingLegend` shows them once.
+ * first); `prompt` is a visible line above the levels. The levels are words; `tile` draws icons
+ * instead, for the Taste grid: the words stay as their names, and `RatingLegend` shows them once.
  */
 export function RatingChoice({ title, value, onChange, prompt, tile }: { title: string; value: RatingLevel | null; onChange(next: RatingLevel | null): void; prompt?: string; tile?: boolean }) {
   const focusable = value ?? RATING_LEVELS[0];
@@ -52,7 +52,7 @@ export function RatingChoice({ title, value, onChange, prompt, tile }: { title: 
               data-level={level}
               onClick={() => onChange(nextLevel(value, level))}
             >
-              <Icon className="icon" aria-hidden="true" />
+              {tile && <Icon className="icon" aria-hidden="true" />}
               <span className={tile ? 'visually-hidden' : undefined}>{t.rating[level]}</span>
             </button>
           );

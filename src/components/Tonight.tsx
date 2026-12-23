@@ -9,7 +9,7 @@ import { MoodPicker } from './MoodPicker.tsx';
 import { PICKS_K } from './pick-chain.ts';
 import { PickList, type DidYouMean } from './PickList.tsx';
 import { companyField, tonightProfile, withTitle, type Preset } from './tonight-request.ts';
-import { TonightFilters, type Runtime } from './TonightFilters.tsx';
+import { FILTERS_TOGGLE, TonightFilters, type Runtime } from './TonightFilters.tsx';
 import { UnderstoodChips } from './UnderstoodChips.tsx';
 import { usePicks } from './usePicks.ts';
 import { dismissFirstRun, parseSummary, storedSummary, TASTE_NOTE_SCRIPT, type Summary } from './visitor.ts';
@@ -29,6 +29,7 @@ export function Tonight() {
   const [company, setCompany] = useState<Company | null>(null);
   const [preset, setPreset] = useState<Preset | null>(null);
   const [text, setText] = useState('');
+  const [limitsOpen, setLimitsOpen] = useState(false);
   const [query, setQuery] = useState<Query | null>(null);
   const { view, run: request, more, restart, refresh, replace, restore } = usePicks();
   const [live, setLive] = useState<Summary | null>(null);
@@ -92,6 +93,11 @@ export function Tonight() {
     // The button leaves with the answer it was in: the focus goes to the results heading.
     resultsRef.current?.focus({ preventScroll: true });
   };
+  /** "Change limits" on a card: the limits open and take the focus. */
+  const changeLimits = () => {
+    setLimitsOpen(true);
+    document.getElementById(FILTERS_TOGGLE)?.focus();
+  };
   const presetShown = preset?.fromAnswer === true && company === preset.company;
 
   return (
@@ -130,6 +136,8 @@ export function Tonight() {
         <div className="controls controls-tight panel">
           <MoodPicker value={query?.kind === 'mood' ? query.moodId : null} onPick={(moodId) => ask({ kind: 'mood', moodId })} />
           <TonightFilters
+            open={limitsOpen}
+            onOpen={setLimitsOpen}
             text={text}
             onText={setText}
             onSubmit={(typed) => ask({ kind: 'text', text: typed })}
@@ -148,7 +156,19 @@ export function Tonight() {
             </h2>
             {view.status === 'done' && <UnderstoodChips understood={view.data.understood} />}
           </div>
-          <PickList view={view} idle={t.tonight.idle} onRefresh={refresh} onRated={setLive} onMore={more} onRestart={restart} onReplace={replace} onRestore={restore} onDidYouMean={askTitle} />
+          <PickList
+            view={view}
+            idle={t.tonight.idle}
+            lovedAxes={live?.lovedAxes}
+            onRefresh={refresh}
+            onRated={setLive}
+            onMore={more}
+            onRestart={restart}
+            onReplace={replace}
+            onRestore={restore}
+            onChangeLimits={changeLimits}
+            onDidYouMean={askTitle}
+          />
         </section>
       </div>
     </>

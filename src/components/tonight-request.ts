@@ -16,12 +16,12 @@ export function presetOf(about: Pick<AboutYou, 'watchWith'> | null): Preset {
 }
 
 /**
- * The profile as Tonight needs it: the two counts of the summary, kept for the next first paint,
+ * The profile as Tonight needs it: the summary, its two counts kept for the next first paint,
  * and the preset chip. The answers and the year of birth stay in this call; nothing else is kept.
  */
 export async function tonightProfile(): Promise<{ summary: Summary; preset: Preset }> {
   const p = await api<Summary & { about: Pick<AboutYou, 'watchWith'> | null }>('/api/v1/profile');
-  const summary = { marked: p.marked, tasteFilms: p.tasteFilms };
+  const summary = { marked: p.marked, tasteFilms: p.tasteFilms, ...(p.lovedAxes && { lovedAxes: p.lovedAxes }) };
   rememberSummary(summary);
   return { summary, preset: presetOf(p.about) };
 }

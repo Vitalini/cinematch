@@ -3,7 +3,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { t } from '../../i18n/index.ts';
 import type { Pick, Understood } from '../../server/recommend-service.ts';
-import { PickList, replacedText } from '../PickList.tsx';
+import { outOfPicks, PickList } from '../PickList.tsx';
 import type { RecommendRequestBody } from '../usePicks.ts';
 
 const pick = (n: number): Pick => ({
@@ -23,7 +23,6 @@ const render = ({
   page = 1,
   more = false,
   replacing = null,
-  noReplacement = null,
   placed,
 }: {
   understood?: Partial<Understood>;
@@ -34,8 +33,6 @@ const render = ({
   page?: number;
   more?: boolean;
   replacing?: string | null;
-  /** The slot of a card that left with no film to take its place. */
-  noReplacement?: number | null;
   placed?: string[];
 }) =>
   renderToStaticMarkup(
@@ -49,7 +46,6 @@ const render = ({
         more,
         refreshing: false,
         replacing,
-        noReplacement,
         placed,
       },
       idle: '',
@@ -152,7 +148,6 @@ describe('a card replaced in place', () => {
     const busy = cardOf(html, 'Film 2');
     expect(busy).toContain('aria-busy="true"');
     expect(busy).toContain(`data-testid="card-replacing">${t.tonight.replacing}<`);
-    expect(busy).not.toContain('film-why');
     expect(busy).toMatch(/<button[^>]*disabled=""[^>]*data-action="watchlist"/);
     expect(busy).toMatch(/<button[^>]*disabled=""[^>]*data-action="not_this"/);
     expect(busy).toMatch(/<button[^>]*disabled=""[^>]*data-action="hide"/);
@@ -164,24 +159,6 @@ describe('a card replaced in place', () => {
     expect(other).toMatch(/<button[^>]*disabled=""[^>]*data-action="not_this"/);
     expect(other).toMatch(/<button[^>]*disabled=""[^>]*data-action="hide"/);
     expect(html.match(/data-testid="film-card"/g)).toHaveLength(5);
-  });
-
-  it('says no other film fits in the slot of the card that left, among the four cards left', () => {
-    const items = range(1, 5);
-    const html = render({ request: { moodId: 'cozy' }, items, shown: items.filter((i) => i.film.id !== 'Q2'), noReplacement: 1 });
-    expect(html.match(/data-testid="film-card"/g)).toHaveLength(4);
-    expect(html).not.toContain('Film 2<');
-    expect(html).toContain(`data-testid="no-replacement">${t.tonight.noReplacement}<`);
-    // In the second slot: after the first card, before the third, inside the list.
-    expect(html.indexOf('no-replacement')).toBeGreaterThan(html.indexOf('Film 1<'));
-    expect(html.indexOf('no-replacement')).toBeLessThan(html.indexOf('Film 3<'));
-    expect(html.indexOf('no-replacement')).toBeLessThan(html.lastIndexOf('</ol>'));
-    // The last slot: after every card.
-    const last = render({ request: { moodId: 'cozy' }, items, shown: items.slice(0, 4), noReplacement: 4 });
-    expect(last.indexOf('no-replacement')).toBeGreaterThan(last.indexOf('Film 4<'));
-    expect(last.indexOf('no-replacement')).toBeLessThan(last.lastIndexOf('</ol>'));
-    // The answer was five films: the page does not claim fewer fit.
-    expect(html).not.toContain(t.tonight.fewer(4));
   });
 
   it('keeps a card being replaced or put in its slot out of the list announcements, which name the others', () => {
@@ -205,18 +182,13 @@ describe('a card replaced in place', () => {
     expect(html).toContain('Film 9<');
     expect(html).not.toContain('Film 2<');
     expect(html.indexOf('Film 9')).toBeLessThan(html.indexOf('Film 3'));
-    expect(html).not.toContain('no-replacement');
   });
 });
 
-describe('the status line of a replaced card', () => {
-  it('names the film that took its place', () => {
-    expect(replacedText('not_this', 'Heat', 'Ronin')).toBe('Fewer films like Heat from now on. Ronin took its place.');
-    expect(replacedText('hide', 'Heat', 'Ronin')).toBe('Heat is hidden and will not come back. Ronin took its place.');
-  });
-
-  it('says only what was saved when no film took its place', () => {
-    expect(replacedText('not_this', 'Heat', null)).toBe(t.actions.notThisNoted('Heat'));
-    expect(replacedText('hide', 'Heat', null)).toBe(t.actions.hidden('Heat'));
+describe('the message over the film that took a slot', () => {
+  it('names the film that left, its title marked', () => {
+    const { text, mark } = outOfPicks('Heat');
+    expect(text).toBe('Heat is out of these picks.');
+    expect(text.slice(mark!.start, mark!.start + mark!.length)).toBe('Heat');
   });
 });

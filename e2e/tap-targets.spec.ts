@@ -67,14 +67,19 @@ test('every control is at least 44 px in its smaller side on a 390 px phone', as
   await page.getByTestId('filters-toggle').click();
   await expect(page.getByTestId('filters-panel')).toBeHidden();
 
-  await cards.nth(0).getByRole('button', { name: 'Add to list' }).click();
-  await expect(page.getByTestId('toast')).toBeVisible();
-  await expectTapTargets(page, 'picks with a status line');
+  const watchlist = cards.nth(0).locator('[data-action="watchlist"]');
+  await watchlist.click();
+  await expect(watchlist).toBeEnabled();
+  await watchlist.click();
+  await expect(cards.nth(0).getByTestId('inline-message')).toContainText(t.actions.removedHere);
+  await expectTapTargets(page, 'picks with a message');
+  await cards.nth(0).getByRole('button', { name: t.actions.undo, exact: true }).click();
+  await expect(cards.nth(0).getByTestId('inline-message')).toHaveText(t.actions.undoneOnly);
   await cards.nth(1).getByTestId('card-more').click();
   await expect(cards.nth(1).getByTestId('rating-choice')).toBeVisible();
   await expectTapTargets(page, 'rating choices');
   await cards.nth(1).getByRole('radio', { name: t.rating.ok, exact: true }).click();
-  await expect(page.getByTestId('toast')).toContainText(t.rating.ok);
+  await expect(cards.nth(1).getByTestId('inline-message')).toContainText(t.rating.savedNext);
   await expect(cards.nth(1).getByRole('radio', { name: t.rating.ok, exact: true })).toHaveAttribute('aria-checked', 'true');
 
   await page.goto('/list');

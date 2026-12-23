@@ -1,5 +1,12 @@
 import { t } from '../src/i18n/index.ts';
-import { expect, test } from '@playwright/test';
+import { expect, test, type Locator } from '@playwright/test';
+
+/** What a pick card shows, in reading order. */
+const PARTS = ['.card-facts', '.card-name', '.card-feel', '.card-why', '.card-credits', '.card-actions', '.card-more'];
+
+/** The parts of a card sorted by their place in the document. */
+const partsInOrder = (card: Locator) =>
+  card.evaluate((el, parts) => [...el.querySelectorAll(parts.join(','))].map((node) => parts.find((p) => node.matches(p))), PARTS);
 
 test('a first visit goes through onboarding, then a mood gives five cards with reasons', async ({ page }) => {
   await page.goto('/');
@@ -30,7 +37,10 @@ test('a first visit goes through onboarding, then a mood gives five cards with r
   const cards = page.getByTestId('film-card');
   await expect(cards).toHaveCount(5);
   for (const card of await cards.all()) {
-    await expect(card.getByTestId('film-poster')).toBeVisible();
+    // The title stands on its colour block: no cover, and no letter in place of one.
+    await expect(card.locator('img, .cover, .cover-monogram')).toHaveCount(0);
+    expect(await partsInOrder(card)).toEqual(PARTS);
+    expect(await card.getByTestId('film-why').evaluate((el) => getComputedStyle(el).fontSize)).toBe('18px');
     // The line opens with a visually hidden "Why this film: "; the reason itself follows it.
     await expect(card.getByTestId('film-why')).toHaveText(new RegExp(`^${t.card.whyIntro}\\S`));
     expect(loved).not.toContain(await card.getByRole('heading').textContent());
@@ -56,7 +66,8 @@ test('a request day changes no pick, and a fresh film among the picks carries th
   await page.getByLabel('Or describe it').fill('a drama from 2023');
   await page.getByRole('button', { name: 'Find films' }).click();
   const fresh = cards.filter({ has: page.getByRole('heading', { name: 'Perfect Days' }) });
-  await expect(fresh.locator('.card-meta')).toContainText(`2023 · ${t.card.fresh} · `, { timeout: 30_000 });
+  await expect(fresh.locator('.card-facts')).toContainText('2023 · ', { timeout: 30_000 });
+  await expect(fresh.locator('.card-fresh')).toHaveText(t.card.fresh);
   await expect(cards.filter({ hasText: t.card.fresh })).toHaveCount(1);
 });
 
@@ -69,7 +80,7 @@ test('free text with a runtime limit returns films inside the limit', async ({ p
   const cards = page.getByTestId('film-card');
   await expect(cards.first()).toBeVisible({ timeout: 30_000 });
   await expect(page.getByRole('list', { name: 'Understood' })).toContainText('Genre: Thriller');
-  for (const meta of await page.locator('.card-meta').allTextContents()) {
+  for (const meta of await page.locator('.card-facts').allTextContents()) {
     expect(Number(meta.match(/(\d+) min/)![1])).toBeLessThanOrEqual(120);
   }
 });
