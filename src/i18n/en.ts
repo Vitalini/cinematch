@@ -6,6 +6,8 @@ import type { ThemeId } from '../server/themes.ts';
 const titles = (n: number) => `${n.toLocaleString('en')} ${n === 1 ? 'title' : 'titles'}`;
 /** A film title with its year when the catalog has one: "Arrival (2016)". */
 const withYear = (title: string, year: number | null) => (year == null ? title : `${title} (${year})`);
+/** The month of a day (`YYYY-MM-DD`): "October 2026". */
+const monthOf = (day: string) => new Date(day).toLocaleDateString('en-GB', { month: 'long', year: 'numeric', timeZone: 'UTC' });
 
 /** Every string the UI shows. Templates take their values as arguments. */
 export const en = {
@@ -317,8 +319,7 @@ export const en = {
     actor: (name: string) => `Actor: ${name}`,
     era: (from: number) => `The ${from}s`,
     year: (year: number) => `From ${year}`,
-    /** `day` is `YYYY-MM-DD`; the chip names its month. */
-    releasedSince: (day: string) => `Released since ${new Date(day).toLocaleDateString('en-GB', { month: 'long', year: 'numeric', timeZone: 'UTC' })}`,
+    releasedSince: (day: string) => `Released since ${monthOf(day)}`,
     applied: { slow: 'Slow pace', fast: 'Fast pace', not_dark: 'Not dark or depressing', not_scary: 'Not scary' } satisfies Record<AppliedWord, string>,
     semantic: 'Other words matched by meaning',
     documentaries: 'Documentaries included',
@@ -344,6 +345,7 @@ export const en = {
     complexity: { low: 'simple to follow', high: 'layered' },
   },
   reasons: {
+    released: (day: string) => `Released in ${monthOf(day)}`,
     similarToLiked: (titles: string) => `Close to ${titles}, which you loved`,
     similarToSeed: (title: string) => `In the spirit of ${title}`,
     similarToSeedShifted: (title: string, words: string) => `Like ${title}, but ${words}`,
@@ -371,6 +373,8 @@ export const en = {
   },
   card: {
     minutes: (min: number) => `${min} min`,
+    /** The mark of a film released in the last 24 months. */
+    fresh: 'Fresh',
     unknownRuntime: 'Runtime unknown',
     why: 'Why this film',
     whyIntro: 'Why this film: ',

@@ -37,6 +37,27 @@ test('a first visit goes through onboarding, then a mood gives five cards with r
   }
 });
 
+// The `dated` project runs this on the server whose request day is 2024-06-01.
+test('a fresh film has one of the first two cards, with the mark and the release @dated', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: new RegExp(`^${t.moods.calm_beautiful.label}`) }).click();
+  const cards = page.getByTestId('film-card');
+  await expect(cards).toHaveCount(5);
+  const titles = await cards.getByRole('heading').allTextContents();
+  const at = titles.indexOf('Perfect Days');
+  expect([0, 1]).toContain(at);
+  for (const [i, card] of (await cards.all()).entries()) {
+    const [mark, release] = [card.locator('.card-meta'), card.getByTestId('film-why')];
+    if (i === at) {
+      await expect(mark).toContainText(`2023 · ${t.card.fresh} · `);
+      await expect(release).toHaveText(new RegExp(`^${t.card.whyIntro}${t.reasons.released('2023-05-25')}`));
+    } else {
+      await expect(mark).not.toContainText(t.card.fresh);
+      await expect(release).not.toContainText('Released in');
+    }
+  }
+});
+
 test('free text with a runtime limit returns films inside the limit', async ({ page }) => {
   await page.goto('/');
   await page.getByTestId('filters-toggle').click();

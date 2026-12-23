@@ -41,8 +41,9 @@ export const HIDDEN_GEM_MIN_QUALITY_PCT = 0.6;
 
 const round2 = (x: number) => Math.round(x * 100) / 100;
 
-/** The prior terms without which the ranking leaves a pick out. */
+/** What brought a pick in: the kept place for a fresh film, or a prior term without which the ranking leaves it out. */
 export interface DecidedBy {
+  freshPlace?: boolean;
   era?: boolean;
   lovedGenre?: boolean;
   likedEra?: boolean;
@@ -50,7 +51,8 @@ export interface DecidedBy {
 }
 
 /**
- * Typed facts behind a pick, in a fixed order. Templates turn them into words later. A prior term
+ * Typed facts behind a pick, in a fixed order. Templates turn them into words later. The release
+ * day comes first, and only for the film the kept place brought in. A prior term
  * that decided the pick (`decided`) and is positive for it adds its fact at the end: the loved
  * genre, the liked era, watching with kids, then the era of the viewer's formative years. A kids
  * fill pick (`closeMood`) names the close mood it fits in place of the requested mood.
@@ -59,6 +61,8 @@ export function reasonFacts(s: Scored, input: RecommendInput, ctx: ScoringContex
   const c: Candidate = s.candidate;
   const { request, profile } = input;
   const out: ReasonFact[] = [];
+
+  if (decided.freshPlace && c.releaseDate) out.push({ kind: 'release', date: c.releaseDate });
 
   const scales = refs.scales ?? {};
   const liked = closestLiked(c, (refs.liked ?? []).filter((l) => profile.likedIds.has(l.id)), scales);

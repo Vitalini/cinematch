@@ -8,7 +8,7 @@ import { FilmCover } from './FilmCover.tsx';
 import { cardGenre } from './film-label.ts';
 
 /**
- * A compact film card: a small cover, the title, year, runtime and one genre, the reason line and
+ * A compact film card: a small cover, the title, year (with the Fresh mark), runtime and one genre, the reason line and
  * a row of actions. "More" opens the details in place: every reason line, the plot, the sources,
  * and `details` (the rating and Hide). The heading can take the focus, for a card that replaced
  * another. A card being replaced (`replacing`) is dimmed and busy, and says so in place of its
@@ -40,7 +40,7 @@ export function FilmCard({
   const detailsId = `card-details-${film.id}`;
   const tmdb = film.tmdb;
   const genre = cardGenre(film) ?? film.genres[0];
-  const meta = [film.year, film.runtimeMin != null ? t.card.minutes(film.runtimeMin) : t.card.unknownRuntime, genre ? genreLabel(genre) : null].filter((x) => x != null).join(' · ');
+  const meta = [film.year, film.fresh ? t.card.fresh : null, film.runtimeMin != null ? t.card.minutes(film.runtimeMin) : t.card.unknownRuntime, genre ? genreLabel(genre) : null].filter((x) => x != null).join(' · ');
   return (
     <article className="card card-film" aria-labelledby={titleId} aria-busy={replacing || undefined} data-testid="film-card">
       <div className="card-main">

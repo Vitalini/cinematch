@@ -180,6 +180,10 @@ export function moodFitSets(scored: readonly Scored[], family?: (c: Candidate) =
 /** Liked films a profile needs before one pick is kept close to its taste. */
 export const TASTE_PICK_MIN_LIKED = 3;
 
+/** Whether a pick is close to a liked film other than itself. */
+export const closeToAny = (liked: readonly Candidate[], isClose: (c: Candidate, liked: Candidate) => boolean) => (s: Scored) =>
+  liked.some((l) => l.id !== s.candidate.id && isClose(s.candidate, l));
+
 /**
  * Keeps one taste-driven pick. MMR can push out every film close to a liked one when the
  * request pulls elsewhere (a hide reshuffles the list, and the next taste film loses on
@@ -197,7 +201,7 @@ export function keepTastePick(
   isClose: (c: Candidate, liked: Candidate) => boolean,
 ): Scored[] {
   if (liked.length < TASTE_PICK_MIN_LIKED || picked.length === 0) return [...picked];
-  const close = (s: Scored) => liked.some((l) => l.id !== s.candidate.id && isClose(s.candidate, l));
+  const close = closeToAny(liked, isClose);
   if (picked.some(close)) return [...picked];
   const kept = picked.slice(0, -1);
   const swap = [...scored]
@@ -210,16 +214,19 @@ export function keepTastePick(
 /** Picks inside the stated eras an implicit request keeps, when the well-fitting set holds them. */
 export const STATED_ERA_MIN = 3;
 
+/** Whether a pick is from one of `eras`. */
+export const inEras = (eras: readonly EraId[]) => (s: Scored) => {
+  const era = eraOf(s.candidate.year);
+  return era != null && eras.includes(era);
+};
+
 /**
  * The stated-era quota: while fewer than `STATED_ERA_MIN` picks are inside `eras`, the lowest
  * pick outside them gives way to the best-scored film of `pool` (the well-fitting set) inside
  * them that keeps the caps. Stops when no such film is left.
  */
 export function keepStatedEras(picked: readonly Scored[], pool: readonly Scored[], eras: readonly EraId[], weights: Weights): Scored[] {
-  const inEra = (s: Scored) => {
-    const era = eraOf(s.candidate.year);
-    return era != null && eras.includes(era);
-  };
+  const inEra = inEras(eras);
   const out = [...picked];
   const ranked = [...pool].sort(byScore).filter(inEra);
   while (out.filter(inEra).length < Math.min(STATED_ERA_MIN, out.length)) {
@@ -230,6 +237,47 @@ export function keepStatedEras(picked: readonly Scored[], pool: readonly Scored[
     out[at] = swap;
   }
   return out;
+}
+
+/** Picks a list holds on purpose: the kept place leaves `min` of them, or as many as there were. */
+export interface Quota {
+  counts: (s: Scored) => boolean;
+  min: number;
+}
+
+/**
+ * The kept place for a fresh film, the last step of a ranking: one film of `qualifying` (in score
+ * order) goes to the first two cards. It leads when its `measure` is at least that of the first
+ * pick, else it is second. A qualifying film that is a pick already moves; otherwise the first one
+ * with a legal swap enters (`broughtIn`), and the lowest pick whose removal keeps the caps and the
+ * `quotas` leaves. Without a legal swap the picks stay as they are.
+ */
+export function keepFreshPlace(
+  picked: readonly Scored[],
+  qualifying: readonly Scored[],
+  measure: 'mood' | 'quality',
+  caps: Caps,
+  quotas: readonly Quota[],
+): { picked: Scored[]; broughtIn: Scored | null } {
+  if (!picked.length) return { picked: [], broughtIn: null };
+  const ids = new Set(qualifying.map((s) => s.candidate.id));
+  const present = picked.filter((p) => ids.has(p.candidate.id));
+  for (const film of present.length ? present : qualifying) {
+    const from = picked.indexOf(film);
+    const to = film.components[measure] >= picked[0]!.components[measure] ? 0 : 1;
+    if (to >= picked.length) continue;
+    for (const out of from >= 0 ? [from] : picked.map((_, i) => i).reverse()) {
+      const rest = picked.filter((_, i) => i !== out);
+      const next = [...rest.slice(0, to), film, ...rest.slice(to)];
+      // The era cap holds for the first cards on their own too; a move inside them changes no cap.
+      const others = next.slice(0, ERA_CAP_PICKS).filter((s) => s !== film);
+      if (from >= 0 ? from >= ERA_CAP_PICKS && breaksCap(film, others, caps) : breaksCap(film, rest, caps) || breaksCap(film, others, caps)) continue;
+      const kept = (list: readonly Scored[], q: Quota) => list.filter(q.counts).length;
+      if (quotas.some((q) => kept(next, q) < Math.min(q.min, kept(picked, q)))) continue;
+      return { picked: next, broughtIn: from >= 0 ? null : film };
+    }
+  }
+  return { picked: [...picked], broughtIn: null };
 }
 
 /** The continuous mood fit at which a film fits a mood under a kids rule. */

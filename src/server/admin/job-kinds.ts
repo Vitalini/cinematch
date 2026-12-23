@@ -16,7 +16,7 @@ import { fetchPlots, plotTitles, STEP as PLOT_STEP } from '../../data/wikipedia/
 import { buildText } from '../../data/wikipedia/text.ts';
 import type { Db } from '../../db/client.ts';
 import { film } from '../../db/schema.ts';
-import { requestDay } from '../recommend-service.ts';
+import { requestDay } from '../request-day.ts';
 import { registerJobKind, type JobContext } from './jobs.ts';
 import { articleViews, cachedWikidata, jobDeps, wikidata, wikipedia } from './net.ts';
 

@@ -19,7 +19,7 @@ import { DEFAULT_K, recommend } from '../src/engine/recommend.ts';
 import type { CandidateSource, Company, ReasonFact, RecommendInput, RecommendRequest, SeedModifier } from '../src/engine/types.ts';
 import { createCandidateSource, textArray, type VectorBackend } from '../src/server/candidates.ts';
 import { parseText, withReleaseBound } from '../src/server/parse-text.ts';
-import { requestDay } from '../src/server/recommend-service.ts';
+import { requestDay } from '../src/server/request-day.ts';
 import { loadTextNames } from '../src/server/text-names.ts';
 import { buildProfile, filmVectors, viewerOf, type Reaction } from '../src/server/profile.ts';
 
@@ -67,6 +67,8 @@ type FilmInfo = { title: string; year: number | null; runtime_min: number | null
 
 function describeFact(f: ReasonFact, title: (id: string) => string): string {
   switch (f.kind) {
+    case 'release':
+      return `kept place for a fresh film, released ${f.date}`;
     case 'similar_to_liked':
       return `close to ${f.filmIds.map(title).join(' and ')} (liked)`;
     case 'similar_to_seed':

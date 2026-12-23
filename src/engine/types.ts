@@ -160,6 +160,8 @@ export interface Candidate {
 }
 
 export type ReasonFact =
+  /** The kept place for a fresh film brought this pick in: the day it was released (`YYYY-MM-DD`). */
+  | { kind: 'release'; date: string }
   | { kind: 'similar_to_liked'; filmIds: string[] }
   | { kind: 'similar_to_seed'; filmId: string }
   | { kind: 'mood_match'; moodId: MoodId; axes: Axes }
@@ -285,6 +287,8 @@ export interface CandidateSource {
 export interface RankContext {
   seed?: Candidate | null;
   liked?: readonly Candidate[];
+  /** Fresh films for the kept place, next to the candidates; read only when the request may keep one. */
+  fresh?: readonly Candidate[];
   /** Catalog scales of the request's reference vectors; missing ones are taken from the candidates. */
   scales?: Scales;
 }

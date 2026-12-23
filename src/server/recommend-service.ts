@@ -1,5 +1,4 @@
 import { z } from 'zod';
-import { loadEnv } from '../config/env.ts';
 import { recommendationLog } from '../db/schema.ts';
 import { activeNeverGenres, ceilingOf, implicitRequest, requestCompany } from '../engine/about.ts';
 import { minorRule } from '../engine/age.ts';
@@ -18,6 +17,7 @@ import { loadProfile, viewerOf } from './profile.ts';
 import { latestReactions } from './reactions.ts';
 import { cardLines } from './reason-line.ts';
 import { PRIVATE_FACTS, renderReasons } from './reason-templates.ts';
+import { requestDay } from './request-day.ts';
 import type { Runtime } from './runtime.ts';
 
 /** A Wikidata QID; the length cap keeps a long digit string out of the regex and the query. */
@@ -135,9 +135,6 @@ async function engineRequest(rt: Runtime, body: RecommendBody, today: string): P
 const unclearText = async (rt: Runtime, body: RecommendBody, parsed: ParsedText | null) =>
   body.text != null && !body.moodId && !body.seed && parsed != null && (await unreadText(rt, body.text, parsed.request));
 
-/** The day of the request in UTC. */
-export const requestDay = () => loadEnv().CINEMATCH_TODAY ?? new Date().toISOString().slice(0, 10);
-
 /**
  * Runs the engine for one profile, renders the reasons and logs the call. The year of birth and
  * the "About you" answers are read here for each call and reach only the engine and the
@@ -162,7 +159,7 @@ export async function recommendForProfile(rt: Runtime, profileId: string, body: 
   const seedId = request.seed?.filmId;
   const close = named ? parsed?.didYouMean : undefined;
   const shown = [...result.items.map((i) => i.filmId), ...referenced, ...(seedId ? [seedId] : []), ...(close ? [close.filmId] : [])];
-  const views = new Map((await filmViews(rt.db, [...new Set(shown)])).map((v) => [v.id, v]));
+  const views = new Map((await filmViews(rt.db, [...new Set(shown)], today)).map((v) => [v.id, v]));
   const title = (id: string) => views.get(id)?.title ?? id;
   // Films on the watchlist keep that mark on their cards.
   const latest = result.items.length ? await latestReactions(rt.db, profileId, result.items.map((i) => i.filmId)) : [];
@@ -180,8 +177,9 @@ export async function recommendForProfile(rt: Runtime, profileId: string, body: 
   }));
   const items = rendered.map((r) => r.pick);
   // With the optional LLM on, a card line is reworded when the reworded line passes the fact check.
-  // A line that carries the viewer's own answers keeps them: it is not reworded.
-  const rewordable = rendered.filter((r) => !r.private);
+  // A line that carries the viewer's own answers keeps them, and a line that opens with the release
+  // keeps it first: neither is reworded.
+  const rewordable = rendered.filter((r) => !r.private && !r.facts.some((f) => f.kind === 'release'));
   const shared = (facts: readonly ReasonFact[]) => renderReasons(facts.filter((f) => !PRIVATE_FACTS.has(f.kind)), ctx);
   const reworded = rt.llm ? await llmExplain(rewordable.map((r) => ({ ...pickFacts(r.pick), reasons: shared(r.facts) })), rt.llm) : null;
   for (const { pick } of rewordable) {

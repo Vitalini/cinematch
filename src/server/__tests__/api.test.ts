@@ -1,5 +1,5 @@
 import { eq, sql } from 'drizzle-orm';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { EMBEDDING_DIM, type Embedder } from '../../data/embed/model.ts';
 import { openDb, type DbHandle } from '../../db/client.ts';
 import { loadFixtureCatalog } from '../../db/fixture-catalog.ts';
@@ -12,7 +12,7 @@ import { MOOD_IDS } from '../../engine/moods.ts';
 import { readFixtureSeries } from '../../db/load-fixture.ts';
 import { handleBadges, handleHealth, handleLists, handleOnboardingGet, handleOnboardingPost, handleProfile, handleProfileDelete, handleProfilePatch, handleReactionPost, handleRecommend, handleSearch, handleSeriesWatchDelete, handleSeriesWatchPut, handleStats, handleTitleSearch } from '../api.ts';
 import { createPgSource } from '../candidates.ts';
-import { requestDay } from '../recommend-service.ts';
+import { requestDay } from '../request-day.ts';
 import { createRuntime, type Runtime } from '../runtime.ts';
 import type { Llm } from '../../llm/client.ts';
 import { t } from '../../i18n/index.ts';
@@ -124,6 +124,22 @@ describe('API v1', () => {
     ]);
     expect(dropped.understood).not.toHaveProperty('semantic');
     expect((await ask('something cozy')).understood).not.toHaveProperty('applied');
+  });
+
+  it('keeps one of the first two cards for a fresh film, counted from the request day', async () => {
+    const ask = async () => read(await handleRecommend(rt, post('/recommend', { moodId: 'calm_beautiful' })));
+    const perfectDays = (body: { items: Array<{ film: { id: string } }> }) => body.items.findIndex((i) => i.film.id === byTitle('Perfect Days'));
+    expect(perfectDays(await ask())).toBe(-1);
+    vi.stubEnv('CINEMATCH_TODAY', '2024-06-01');
+    try {
+      const body = await ask();
+      const at = perfectDays(body);
+      expect([0, 1]).toContain(at);
+      expect(body.items[at].why).toMatch(/^Released in May 2023/);
+      expect(body.items.map((i: { film: { fresh?: true } }) => i.film.fresh === true)).toEqual(body.items.map((_: unknown, n: number) => n === at));
+    } finally {
+      vi.unstubAllEnvs();
+    }
   });
 
   it('bounds the release by a recency word or a year from the request day, and never fills up with older films', async () => {

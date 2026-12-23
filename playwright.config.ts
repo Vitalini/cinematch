@@ -1,6 +1,8 @@
 import { defineConfig } from '@playwright/test';
 import { ADMIN_TEST_TOKEN } from './e2e/admin-helpers.ts';
 
+/** Tests that need a fixed request day. They run on the token server, whose day is one on which a fixture film is fresh. */
+const DATED = /@dated/;
 /** The e2e server's port; scripts/e2e.sh checks that it is free. Port 3000 is left alone. */
 const port = Number(process.env.PW_PORT ?? 4317);
 const baseURL = `http://127.0.0.1:${port}`;
@@ -20,7 +22,8 @@ export default defineConfig({
     hasTouch: true,
   },
   projects: [
-    { name: 'local', testIgnore: '**/admin-token.spec.ts' },
+    { name: 'local', testIgnore: '**/admin-token.spec.ts', grepInvert: DATED },
+    { name: 'dated', testMatch: '**/picks.spec.ts', grep: DATED, use: { baseURL: `http://127.0.0.1:${port + 1}` } },
     { name: 'token', testMatch: '**/admin-token.spec.ts', use: { baseURL: `http://127.0.0.1:${port + 1}` } },
   ],
   webServer: [false, true].map((token) => ({
@@ -40,6 +43,7 @@ export default defineConfig({
       TMDB_API_TOKEN: '',
       ADMIN_TOKEN: token ? ADMIN_TEST_TOKEN : '',
       ADMIN_LOCAL: token ? '' : '1',
+      CINEMATCH_TODAY: token ? '2024-06-01' : '',
       ADMIN_TEST_JOBS: '1',
       CINEMATCH_HTTP_FIXTURES: 'e2e/fixtures/admin-http.json',
     },

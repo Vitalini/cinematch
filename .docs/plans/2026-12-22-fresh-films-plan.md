@@ -536,6 +536,11 @@ flowchart TB
   - Browser, test date 2024-06-01: a mood that "Perfect Days" fits shows it in the first two cards with the mark and the reason; a card outside the window has neither.
 - **Verification:** the quiet gate prints PASS; `bash scripts/e2e.sh picks` passes; the guards print identical arms D and E.
 - **Next unit needs:** the engine as committed. No arm F pick is printed in this unit.
+- **As built:**
+  - A film marked "not this" neither takes the kept place nor moves up to it.
+  - With the kids fill on, only films that fit the asked mood count for the place.
+  - The reason text has no full stop, as every other reason: "Released in October 2026". The optional rewording skips that line, so the release stays first.
+  - The browser test runs on the harness's second server, whose request day is 2024-06-01 (project `dated`); every other spec stays undated, except the token spec that shares this server.
 
 ### U14. Arm F, judging, verdict, `moodTaste`
 

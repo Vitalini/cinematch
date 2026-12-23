@@ -48,6 +48,12 @@ describe('the card line', () => {
     expect(line).toEqual({ why: `Close to Pulp Fiction, which you loved · ${t.reasons.eraFit}`, private: true });
   });
 
+  it('opens with the release of the film the kept place brought in, before a loved film and the director', () => {
+    const facts: ReasonFact[] = [{ kind: 'release', date: '2026-10-09' }, { kind: 'similar_to_liked', filmIds: ['Q1'] }, acclaim(94)];
+    expect(lines([pick(facts, ['Billy Wilder'])])).toEqual(['Released in October 2026 · 94% critic score']);
+    expect(renderReasons(facts, ctx)[0]).toBe('Released in October 2026');
+  });
+
   it('falls back to the default line with no director and nothing to add', () => {
     expect(cardLines([pick([mood('cozy', { tone: 0 })])], ctx)).toEqual([{ why: t.reasons.fallback, private: false }]);
   });
