@@ -629,6 +629,171 @@ G4 is strict: with 24 mood queries it passes when about 3 or fewer of the brough
 - **G6 to G9 or G11 fails:** a defect. Fix the code, freeze F again, and repeat from step 1.
 - **G10 fails alone:** no tuning. Stop and report the counts per mood.
 
+### Evaluation as built
+
+**Verdict: the kept place does not pass.** The mood line (G4) failed, the one fixed remedy was applied, and it failed again. The rule for this case is "stop and report; the kept place does not ship".
+
+- Guards before each freeze: D (`--checksum-apart`) and strict E identical.
+- The record of the earlier rounds calls the judge only "small agent" and names no model. The judge here is a larger model that is neither the first nor the second tagger, with the unchanged instructions. Labels of this round and of the earlier ones may differ in strictness for that reason.
+- The judge got a neutral folder with the instructions and its rows only: two sessions for round 3, one for round 4.
+- Round 3: 69 pairs, controls 52 of 60 (binding). Round 4: 24 pairs, the same 60 controls, 50 of 60. New rows: 93 (main 45, relevance 2, mood 46). No earlier row changed.
+- The second-tagger ages of the earlier evaluation were no longer on disk, so the second tagger aged all With-kids picks of D and F again: 127 films, 67 of them picks. The second freeze added no pick without an age.
+- F-taste0 and F-taste2 were frozen again together with F, so that all three share one floor.
+
+First score, floor = lowest mood component of the set:
+
+```text
+pooled labels
+arm      set        engine P@5  coverage  popular  genre
+D        main       0.854       1.000     0.188    0.600
+D        relevance  0.740       1.000       -        -
+D        mood       0.933       1.000       -        -
+E        main       0.854       1.000     0.188    0.588
+E        relevance  0.740       1.000       -        -
+E        mood       0.933       1.000       -        -
+F        main       0.854       1.000     0.188    0.588
+F        relevance  0.740       1.000       -        -
+F        mood       0.908       1.000       -        -
+F-taste0 main       0.854       1.000     0.188    0.588
+F-taste0 relevance  0.750       1.000       -        -
+F-taste0 mood       0.908       1.000       -        -
+F-taste2 main       0.846       1.000     0.188    0.588
+F-taste2 relevance  0.740       1.000       -        -
+F-taste2 mood       0.892       1.000       -        -
+
+bootstrap main: E - D 0.000 [0.000, 0.000]
+bootstrap relevance: E - D 0.000 [0.000, 0.000]
+bootstrap mood: E - D 0.000 [0.000, 0.000]
+bootstrap main: F - D 0.000 [-0.021, 0.021]
+bootstrap relevance: F - D 0.000 [0.000, 0.000]
+bootstrap mood: F - D -0.025 [-0.058, 0.000]
+bootstrap main: F-taste0 - F 0.000 [0.000, 0.000]
+bootstrap relevance: F-taste0 - F 0.010 [0.000, 0.030]
+bootstrap mood: F-taste0 - F 0.000 [-0.025, 0.025]
+moodTaste 0: the present value stays
+bootstrap main: F-taste2 - F -0.008 [-0.025, 0.000]
+bootstrap relevance: F-taste2 - F 0.000 [0.000, 0.000]
+bootstrap mood: F-taste2 - F -0.017 [-0.050, 0.000]
+moodTaste 0.2: the present value stays
+P@2 main: D 0.938, E 0.938, F 0.917, F-taste0 0.917, F-taste2 0.906
+P@2 relevance: D 0.800, E 0.800, F 0.800, F-taste0 0.800, F-taste2 0.800
+P@2 mood: D 0.917, E 0.917, F 0.875, F-taste0 0.854, F-taste2 0.854
+films F brings in, main: 25 of 29 fit
+films F brings in, relevance: 0 of 0 fit
+films F brings in, mood: 17 of 21 fit
+fresh films in the first 2 cards of the bare moods: 11/24
+  cozy             1
+  funny            1
+  feel_good        1
+  romantic         1
+  adrenaline       1
+  tense            1
+  scary            1
+  mind_bending     1
+  moving           1
+  dark_gritty      1
+  epic             1
+  calm_beautiful   0
+first pick of "funny": The Naked Gun (2025)
+
+coverage >= 0.95 in every arm and set: OK
+controls 52/60 agree (>= 48): OK
+main P@5 F - D +0.000 [-0.021, +0.021], lower bound >= -0.05: OK
+mood P@5 F - D -0.025 [-0.058, +0.000], lower bound >= -0.05: FAIL
+relevance P@5 F - D +0.000 [+0.000, +0.000], mean >= -0.03: OK
+fresh place: 0 moods have a film for it and show none in the first 2 cards: OK
+outside the rule: 0 of 35 queries change with the request date: OK
+kids: 0 With-kids picks of arm F above the limits: OK
+untagged: 0 untagged fresh-lane films in lists for children: OK
+fresh moods: 11/12 show a fresh film in the first 2 cards (>= 10, "funny" included): OK
+frozen data: 0 changes in arm D and the labels before this work: OK
+gate: FAIL
+```
+
+E minus D is zero on every set, so the catalogue is not the cause and the remedy applies.
+
+Second score, floor = median mood component of the set:
+
+```text
+pooled labels
+arm      set        engine P@5  coverage  popular  genre
+D        main       0.854       1.000     0.188    0.600
+D        relevance  0.740       1.000       -        -
+D        mood       0.933       1.000       -        -
+E        main       0.854       1.000     0.188    0.588
+E        relevance  0.740       1.000       -        -
+E        mood       0.933       1.000       -        -
+F        main       0.842       1.000     0.188    0.588
+F        relevance  0.740       1.000       -        -
+F        mood       0.892       1.000       -        -
+F-taste0 main       0.842       1.000     0.188    0.588
+F-taste0 relevance  0.750       1.000       -        -
+F-taste0 mood       0.892       1.000       -        -
+F-taste2 main       0.833       1.000     0.188    0.588
+F-taste2 relevance  0.740       1.000       -        -
+F-taste2 mood       0.875       1.000       -        -
+
+bootstrap main: E - D 0.000 [0.000, 0.000]
+bootstrap relevance: E - D 0.000 [0.000, 0.000]
+bootstrap mood: E - D 0.000 [0.000, 0.000]
+bootstrap main: F - D -0.012 [-0.033, 0.008]
+bootstrap relevance: F - D 0.000 [0.000, 0.000]
+bootstrap mood: F - D -0.042 [-0.083, 0.000]
+bootstrap main: F-taste0 - F 0.000 [0.000, 0.000]
+bootstrap relevance: F-taste0 - F 0.010 [0.000, 0.030]
+bootstrap mood: F-taste0 - F 0.000 [-0.025, 0.025]
+moodTaste 0: the present value stays
+bootstrap main: F-taste2 - F -0.008 [-0.025, 0.000]
+bootstrap relevance: F-taste2 - F 0.000 [0.000, 0.000]
+bootstrap mood: F-taste2 - F -0.017 [-0.050, 0.000]
+moodTaste 0.2: the present value stays
+P@2 main: D 0.938, E 0.938, F 0.865, F-taste0 0.865, F-taste2 0.854
+P@2 relevance: D 0.800, E 0.800, F 0.800, F-taste0 0.800, F-taste2 0.800
+P@2 mood: D 0.917, E 0.917, F 0.833, F-taste0 0.813, F-taste2 0.813
+films F brings in, main: 13 of 21 fit
+films F brings in, relevance: 0 of 0 fit
+films F brings in, mood: 11 of 17 fit
+fresh films in the first 2 cards of the bare moods: 9/24
+  cozy             1
+  funny            0
+  feel_good        1
+  romantic         1
+  adrenaline       0
+  tense            1
+  scary            1
+  mind_bending     1
+  moving           1
+  dark_gritty      1
+  epic             1
+  calm_beautiful   0
+first pick of "funny": Wallace & Gromit: The Curse of the Were-Rabbit (2005)
+
+coverage >= 0.95 in every arm and set: OK
+controls 52/60 agree (>= 48): OK
+main P@5 F - D -0.012 [-0.033, +0.008], lower bound >= -0.05: OK
+mood P@5 F - D -0.042 [-0.083, +0.000], lower bound >= -0.05: FAIL
+relevance P@5 F - D +0.000 [+0.000, +0.000], mean >= -0.03: OK
+fresh place: 0 moods have a film for it and show none in the first 2 cards: OK
+outside the rule: 0 of 35 queries change with the request date: OK
+kids: 0 With-kids picks of arm F above the limits: OK
+untagged: 0 untagged fresh-lane films in lists for children: OK
+fresh moods: 9/12 show a fresh film in the first 2 cards (>= 10, "funny" missing): MISS
+frozen data: 0 changes in arm D and the labels before this work: OK
+gate: FAIL
+```
+
+- The remedy made the result worse: brought-in films that fit fell from 17 of 21 to 11 of 17 on the mood set and from 25 of 29 to 13 of 21 on the main set. A higher floor on the mood component shut out films that the judge accepted (Caught Stealing, Black Phone 2) and let less fitting ones take the place (Holland, Wild Horse Nine). One film misses under both floors: Gabby's Dollhouse: The Movie, for "cozy".
+- The remedy also moved G10 from 11 to 9 of 12 moods, without "funny". This is a second miss, not a reason for tuning.
+
+**`moodTaste` record.** 0.1 stays. Difference to F on the mood set and the main set, with the interval:
+
+| `moodTaste` | Floor | Mood set | Main set |
+|---|---|---|---|
+| 0 | lowest | 0.000 [-0.025, 0.025] | 0.000 [0.000, 0.000] |
+| 0.2 | lowest | -0.017 [-0.050, 0.000] | -0.008 [-0.025, 0.000] |
+| 0 | median | 0.000 [-0.025, 0.025] | 0.000 [0.000, 0.000] |
+| 0.2 | median | -0.017 [-0.050, 0.000] | -0.008 [-0.025, 0.000] |
+
 ### Full gate
 
 One separate agent on the smallest model runs it once on the final branch, after the review fixes: `DATABASE_URL=pglite:data/fresh/cat-e PW_PORT=4317 bash scripts/gate.sh --full`.

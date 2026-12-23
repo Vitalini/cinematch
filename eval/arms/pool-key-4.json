@@ -1,0 +1,650 @@
+[
+ {
+  "k": "j0900",
+  "set": "mood",
+  "query_id": "m20",
+  "film_id": "Q116730669",
+  "control": false
+ },
+ {
+  "k": "j0901",
+  "set": "main",
+  "query_id": "q04",
+  "film_id": "Q1214743",
+  "expected": "fit",
+  "control": true
+ },
+ {
+  "k": "j0902",
+  "set": "relevance",
+  "query_id": "r03",
+  "film_id": "Q1143501",
+  "expected": "fit",
+  "control": true
+ },
+ {
+  "k": "j0903",
+  "set": "mood",
+  "query_id": "m16",
+  "film_id": "Q2844879",
+  "expected": "fit",
+  "control": true
+ },
+ {
+  "k": "j0904",
+  "set": "main",
+  "query_id": "q15",
+  "film_id": "Q126683577",
+  "control": false
+ },
+ {
+  "k": "j0905",
+  "set": "relevance",
+  "query_id": "r01",
+  "film_id": "Q65058737",
+  "expected": "fit",
+  "control": true
+ },
+ {
+  "k": "j0906",
+  "set": "main",
+  "query_id": "q28",
+  "film_id": "Q2477507",
+  "expected": "miss",
+  "control": true
+ },
+ {
+  "k": "j0907",
+  "set": "main",
+  "query_id": "q05",
+  "film_id": "Q525415",
+  "expected": "fit",
+  "control": true
+ },
+ {
+  "k": "j0908",
+  "set": "relevance",
+  "query_id": "r18",
+  "film_id": "Q107940",
+  "expected": "fit",
+  "control": true
+ },
+ {
+  "k": "j0909",
+  "set": "main",
+  "query_id": "q23",
+  "film_id": "Q330113",
+  "expected": "miss",
+  "control": true
+ },
+ {
+  "k": "j0910",
+  "set": "mood",
+  "query_id": "m02",
+  "film_id": "Q720724",
+  "expected": "fit",
+  "control": true
+ },
+ {
+  "k": "j0911",
+  "set": "mood",
+  "query_id": "m19",
+  "film_id": "Q116730669",
+  "control": false
+ },
+ {
+  "k": "j0912",
+  "set": "main",
+  "query_id": "q11",
+  "film_id": "Q133341572",
+  "control": false
+ },
+ {
+  "k": "j0913",
+  "set": "mood",
+  "query_id": "m08",
+  "film_id": "Q126203157",
+  "control": false
+ },
+ {
+  "k": "j0914",
+  "set": "main",
+  "query_id": "q34",
+  "film_id": "Q627438",
+  "expected": "miss",
+  "control": true
+ },
+ {
+  "k": "j0915",
+  "set": "main",
+  "query_id": "q28",
+  "film_id": "Q19571557",
+  "expected": "miss",
+  "control": true
+ },
+ {
+  "k": "j0916",
+  "set": "main",
+  "query_id": "q44",
+  "film_id": "Q1056853",
+  "expected": "miss",
+  "control": true
+ },
+ {
+  "k": "j0917",
+  "set": "main",
+  "query_id": "q15",
+  "film_id": "Q110278",
+  "expected": "fit",
+  "control": true
+ },
+ {
+  "k": "j0918",
+  "set": "main",
+  "query_id": "q14",
+  "film_id": "Q1168623",
+  "expected": "miss",
+  "control": true
+ },
+ {
+  "k": "j0919",
+  "set": "relevance",
+  "query_id": "r02",
+  "film_id": "Q221090",
+  "expected": "fit",
+  "control": true
+ },
+ {
+  "k": "j0920",
+  "set": "mood",
+  "query_id": "m06",
+  "film_id": "Q135713425",
+  "control": false
+ },
+ {
+  "k": "j0921",
+  "set": "main",
+  "query_id": "q37",
+  "film_id": "Q623443",
+  "expected": "miss",
+  "control": true
+ },
+ {
+  "k": "j0922",
+  "set": "main",
+  "query_id": "q13",
+  "film_id": "Q136163067",
+  "control": false
+ },
+ {
+  "k": "j0923",
+  "set": "main",
+  "query_id": "q47",
+  "film_id": "Q752362",
+  "expected": "miss",
+  "control": true
+ },
+ {
+  "k": "j0924",
+  "set": "main",
+  "query_id": "q27",
+  "film_id": "Q7764599",
+  "expected": "miss",
+  "control": true
+ },
+ {
+  "k": "j0925",
+  "set": "relevance",
+  "query_id": "r14",
+  "film_id": "Q272608",
+  "expected": "fit",
+  "control": true
+ },
+ {
+  "k": "j0926",
+  "set": "mood",
+  "query_id": "m12",
+  "film_id": "Q133341572",
+  "control": false
+ },
+ {
+  "k": "j0927",
+  "set": "main",
+  "query_id": "q20",
+  "film_id": "Q116730669",
+  "control": false
+ },
+ {
+  "k": "j0928",
+  "set": "main",
+  "query_id": "q25",
+  "film_id": "Q4204793",
+  "control": false
+ },
+ {
+  "k": "j0929",
+  "set": "mood",
+  "query_id": "m10",
+  "film_id": "Q683663",
+  "expected": "fit",
+  "control": true
+ },
+ {
+  "k": "j0930",
+  "set": "mood",
+  "query_id": "m15",
+  "film_id": "Q695255",
+  "expected": "fit",
+  "control": true
+ },
+ {
+  "k": "j0931",
+  "set": "mood",
+  "query_id": "m21",
+  "film_id": "Q80379",
+  "expected": "fit",
+  "control": true
+ },
+ {
+  "k": "j0932",
+  "set": "main",
+  "query_id": "q44",
+  "film_id": "Q74671",
+  "expected": "fit",
+  "control": true
+ },
+ {
+  "k": "j0933",
+  "set": "main",
+  "query_id": "q37",
+  "film_id": "Q29057443",
+  "expected": "miss",
+  "control": true
+ },
+ {
+  "k": "j0934",
+  "set": "mood",
+  "query_id": "m07",
+  "film_id": "Q126203157",
+  "control": false
+ },
+ {
+  "k": "j0935",
+  "set": "main",
+  "query_id": "q02",
+  "film_id": "Q834165",
+  "expected": "miss",
+  "control": true
+ },
+ {
+  "k": "j0936",
+  "set": "mood",
+  "query_id": "m04",
+  "film_id": "Q1139794",
+  "expected": "fit",
+  "control": true
+ },
+ {
+  "k": "j0937",
+  "set": "main",
+  "query_id": "q33",
+  "film_id": "Q162255",
+  "expected": "miss",
+  "control": true
+ },
+ {
+  "k": "j0938",
+  "set": "main",
+  "query_id": "q37",
+  "film_id": "Q34414",
+  "expected": "miss",
+  "control": true
+ },
+ {
+  "k": "j0939",
+  "set": "main",
+  "query_id": "q12",
+  "film_id": "Q954816",
+  "expected": "fit",
+  "control": true
+ },
+ {
+  "k": "j0940",
+  "set": "mood",
+  "query_id": "m17",
+  "film_id": "Q128502486",
+  "control": false
+ },
+ {
+  "k": "j0941",
+  "set": "main",
+  "query_id": "q18",
+  "film_id": "Q128502486",
+  "control": false
+ },
+ {
+  "k": "j0942",
+  "set": "main",
+  "query_id": "q23",
+  "film_id": "Q273704",
+  "expected": "miss",
+  "control": true
+ },
+ {
+  "k": "j0943",
+  "set": "main",
+  "query_id": "q37",
+  "film_id": "Q24815",
+  "expected": "miss",
+  "control": true
+ },
+ {
+  "k": "j0944",
+  "set": "main",
+  "query_id": "q26",
+  "film_id": "Q1367548",
+  "expected": "miss",
+  "control": true
+ },
+ {
+  "k": "j0945",
+  "set": "main",
+  "query_id": "q11",
+  "film_id": "Q64004122",
+  "expected": "fit",
+  "control": true
+ },
+ {
+  "k": "j0946",
+  "set": "relevance",
+  "query_id": "r11",
+  "film_id": "Q216720",
+  "expected": "fit",
+  "control": true
+ },
+ {
+  "k": "j0947",
+  "set": "main",
+  "query_id": "q31",
+  "film_id": "Q775970",
+  "expected": "miss",
+  "control": true
+ },
+ {
+  "k": "j0948",
+  "set": "mood",
+  "query_id": "m16",
+  "film_id": "Q126683577",
+  "control": false
+ },
+ {
+  "k": "j0949",
+  "set": "main",
+  "query_id": "q05",
+  "film_id": "Q135713425",
+  "control": false
+ },
+ {
+  "k": "j0950",
+  "set": "main",
+  "query_id": "q06",
+  "film_id": "Q135713425",
+  "control": false
+ },
+ {
+  "k": "j0951",
+  "set": "mood",
+  "query_id": "m15",
+  "film_id": "Q126683577",
+  "control": false
+ },
+ {
+  "k": "j0952",
+  "set": "main",
+  "query_id": "q28",
+  "film_id": "Q504151",
+  "expected": "miss",
+  "control": true
+ },
+ {
+  "k": "j0953",
+  "set": "main",
+  "query_id": "q47",
+  "film_id": "Q20026847",
+  "expected": "miss",
+  "control": true
+ },
+ {
+  "k": "j0954",
+  "set": "main",
+  "query_id": "q19",
+  "film_id": "Q116730669",
+  "control": false
+ },
+ {
+  "k": "j0955",
+  "set": "main",
+  "query_id": "q05",
+  "film_id": "Q936037",
+  "expected": "fit",
+  "control": true
+ },
+ {
+  "k": "j0956",
+  "set": "main",
+  "query_id": "q36",
+  "film_id": "Q13255497",
+  "expected": "miss",
+  "control": true
+ },
+ {
+  "k": "j0957",
+  "set": "mood",
+  "query_id": "m03",
+  "film_id": "Q30011713",
+  "expected": "fit",
+  "control": true
+ },
+ {
+  "k": "j0958",
+  "set": "mood",
+  "query_id": "m14",
+  "film_id": "Q136163067",
+  "control": false
+ },
+ {
+  "k": "j0959",
+  "set": "mood",
+  "query_id": "m18",
+  "film_id": "Q130590402",
+  "control": false
+ },
+ {
+  "k": "j0960",
+  "set": "main",
+  "query_id": "q33",
+  "film_id": "Q104123",
+  "expected": "miss",
+  "control": true
+ },
+ {
+  "k": "j0961",
+  "set": "mood",
+  "query_id": "m01",
+  "film_id": "Q105031",
+  "expected": "fit",
+  "control": true
+ },
+ {
+  "k": "j0962",
+  "set": "mood",
+  "query_id": "m09",
+  "film_id": "Q150047",
+  "expected": "fit",
+  "control": true
+ },
+ {
+  "k": "j0963",
+  "set": "main",
+  "query_id": "q19",
+  "film_id": "Q3061599",
+  "expected": "fit",
+  "control": true
+ },
+ {
+  "k": "j0964",
+  "set": "main",
+  "query_id": "q47",
+  "film_id": "Q390052",
+  "expected": "miss",
+  "control": true
+ },
+ {
+  "k": "j0965",
+  "set": "mood",
+  "query_id": "m13",
+  "film_id": "Q136163067",
+  "control": false
+ },
+ {
+  "k": "j0966",
+  "set": "main",
+  "query_id": "q29",
+  "film_id": "Q741823",
+  "expected": "miss",
+  "control": true
+ },
+ {
+  "k": "j0967",
+  "set": "relevance",
+  "query_id": "r06",
+  "film_id": "Q24053277",
+  "expected": "fit",
+  "control": true
+ },
+ {
+  "k": "j0968",
+  "set": "main",
+  "query_id": "q47",
+  "film_id": "Q488169",
+  "expected": "miss",
+  "control": true
+ },
+ {
+  "k": "j0969",
+  "set": "main",
+  "query_id": "q10",
+  "film_id": "Q5887360",
+  "expected": "miss",
+  "control": true
+ },
+ {
+  "k": "j0970",
+  "set": "main",
+  "query_id": "q17",
+  "film_id": "Q128502486",
+  "control": false
+ },
+ {
+  "k": "j0971",
+  "set": "main",
+  "query_id": "q17",
+  "film_id": "Q1169658",
+  "expected": "fit",
+  "control": true
+ },
+ {
+  "k": "j0972",
+  "set": "main",
+  "query_id": "q28",
+  "film_id": "Q20762680",
+  "expected": "miss",
+  "control": true
+ },
+ {
+  "k": "j0973",
+  "set": "mood",
+  "query_id": "m03",
+  "film_id": "Q22236109",
+  "expected": "fit",
+  "control": true
+ },
+ {
+  "k": "j0974",
+  "set": "main",
+  "query_id": "q45",
+  "film_id": "Q179018",
+  "expected": "miss",
+  "control": true
+ },
+ {
+  "k": "j0975",
+  "set": "relevance",
+  "query_id": "r04",
+  "film_id": "Q3060692",
+  "expected": "fit",
+  "control": true
+ },
+ {
+  "k": "j0976",
+  "set": "main",
+  "query_id": "q32",
+  "film_id": "Q1415964",
+  "expected": "miss",
+  "control": true
+ },
+ {
+  "k": "j0977",
+  "set": "main",
+  "query_id": "q07",
+  "film_id": "Q126203157",
+  "control": false
+ },
+ {
+  "k": "j0978",
+  "set": "relevance",
+  "query_id": "r14",
+  "film_id": "Q488169",
+  "expected": "fit",
+  "control": true
+ },
+ {
+  "k": "j0979",
+  "set": "relevance",
+  "query_id": "r04",
+  "film_id": "Q184843",
+  "expected": "fit",
+  "control": true
+ },
+ {
+  "k": "j0980",
+  "set": "main",
+  "query_id": "q11",
+  "film_id": "Q183081",
+  "expected": "fit",
+  "control": true
+ },
+ {
+  "k": "j0981",
+  "set": "main",
+  "query_id": "q20",
+  "film_id": "Q329448",
+  "expected": "miss",
+  "control": true
+ },
+ {
+  "k": "j0982",
+  "set": "main",
+  "query_id": "q48",
+  "film_id": "Q2173967",
+  "expected": "miss",
+  "control": true
+ },
+ {
+  "k": "j0983",
+  "set": "main",
+  "query_id": "q08",
+  "film_id": "Q126203157",
+  "control": false
+ }
+]
