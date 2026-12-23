@@ -19,17 +19,15 @@ interface Part {
   key: string;
   text: string;
   private?: boolean;
-  /** Leads whatever other cards say: a release, and the close mood of a kids fill pick. */
+  /** Leads whatever other cards say: the close mood of a kids fill pick. */
   always?: boolean;
 }
 
 /** A line part leads at most this many cards of one page. */
 const MAX_PER_PAGE = 2;
 
-/** What sets this film apart: the release that brought it in, else a loved film it is close to, else its director. */
+/** What sets this film apart: a loved film it is close to, else its director. */
 function filmParts(pick: CardPick, ctx: ReasonContext): Part[] {
-  const release = pick.facts.find((f) => f.kind === 'release');
-  if (release) return [{ key: release.kind, text: renderReason(release, ctx)!, always: true }];
   const liked = pick.facts.find((f) => f.kind === 'similar_to_liked');
   const parts = liked ? [renderReason(liked, ctx)!] : [];
   if (pick.directors.length) parts.push(t.reasons.directedBy(joinWords(pick.directors.slice(0, 2))));

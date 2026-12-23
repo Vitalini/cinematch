@@ -126,17 +126,18 @@ describe('API v1', () => {
     expect((await ask('something cozy')).understood).not.toHaveProperty('applied');
   });
 
-  it('keeps one of the first two cards for a fresh film, counted from the request day', async () => {
-    const ask = async () => read(await handleRecommend(rt, post('/recommend', { moodId: 'calm_beautiful' })));
-    const perfectDays = (body: { items: Array<{ film: { id: string } }> }) => body.items.findIndex((i) => i.film.id === byTitle('Perfect Days'));
-    expect(perfectDays(await ask())).toBe(-1);
+  it('gives the same picks on any request day, and marks the fresh films among them', async () => {
+    const ask = async (body: object) => (await read(await handleRecommend(rt, post('/recommend', body)))).items as Array<{ film: { id: string; fresh?: true }; why: string }>;
+    const drama = { text: 'a drama from 2023' };
+    const bodies = [...MOOD_IDS.map((moodId) => ({ moodId })), drama];
+    const shown = (items: Awaited<ReturnType<typeof ask>>) => items.map((i) => [i.film.id, i.why]);
+    const before = [];
+    for (const body of bodies) before.push(shown(await ask(body)));
     vi.stubEnv('CINEMATCH_TODAY', '2024-06-01');
     try {
-      const body = await ask();
-      const at = perfectDays(body);
-      expect([0, 1]).toContain(at);
-      expect(body.items[at].why).toMatch(/^Released in May 2023/);
-      expect(body.items.map((i: { film: { fresh?: true } }) => i.film.fresh === true)).toEqual(body.items.map((_: unknown, n: number) => n === at));
+      for (const [i, body] of bodies.entries()) expect(shown(await ask(body))).toEqual(before[i]);
+      const marked = (await ask(drama)).filter((i) => i.film.fresh);
+      expect(marked.map((i) => i.film.id)).toEqual([byTitle('Perfect Days')]);
     } finally {
       vi.unstubAllEnvs();
     }

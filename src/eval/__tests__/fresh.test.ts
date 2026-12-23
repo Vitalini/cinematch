@@ -2,28 +2,13 @@ import { describe, expect, it } from 'vitest';
 import { byTitle, fixtureTaggedCandidates, fixtureTaggedSource, input } from '../../engine/__tests__/fixture-source.ts';
 import { recommend } from '../../engine/recommend.ts';
 import type { Candidate, CandidateSource } from '../../engine/types.ts';
-import { checkUntagged, childLists, datedDifferences, formatFreshCounts, freshCounts, freshFirst, freshMoods, untaggedPicks } from '../fresh.ts';
+import { checkUntagged, childLists, datedDifferences, freshFirst, freshMoods, untaggedPicks } from '../fresh.ts';
 import type { PreparedQuery } from '../run.ts';
 
 const TODAY = '2026-12-22';
 const catalogOf = (films: readonly Candidate[], source: CandidateSource = fixtureTaggedSource(films)) => ({ source, byId: new Map(films.map((f) => [f.id, f])), catalogVersion: 'fixture-1' });
 const released = (dates: Record<string, string>) => fixtureTaggedCandidates.map((c) => ({ ...c, releaseDate: dates[c.id] ?? c.releaseDate }));
 const cozyTop = async () => (await recommend(input({ moodId: 'cozy', k: 5 }), { source: fixtureTaggedSource() })).items.map((i) => i.filmId);
-
-describe('the fresh counts', () => {
-  it('counts the qualifying films per mood at both sizes and prints no title', async () => {
-    const [first] = await cozyTop();
-    const rows = await freshCounts(catalogOf(released({ [first!]: '2026-10-02' })), TODAY);
-    expect(rows).toHaveLength(12);
-    expect(rows.find((r) => r.moodId === 'cozy')!.counts).toEqual([1, 1]);
-    for (const r of rows) expect(r.counts[1]).toBeGreaterThanOrEqual(r.counts[0]!);
-    const text = formatFreshCounts(rows);
-    expect(text).toMatch(/size 30 +size 90/);
-    expect(text).toMatch(/moods with one +\d+\/12 +\d+\/12/);
-    expect(text).not.toContain(first!);
-    for (const { counts } of await freshCounts(catalogOf(fixtureTaggedCandidates), TODAY)) expect(counts).toEqual([0, 0]);
-  });
-});
 
 describe('the fresh report', () => {
   it('counts cards one and two only', () => {
@@ -37,21 +22,22 @@ describe('the fresh report', () => {
     expect(freshFirst([a, b], byId, TODAY)).toBe(0);
   });
 
-  it('knows that a fresh film below the second card had a place, and that a mood without one had none', async () => {
-    const third = (await cozyTop())[2]!;
-    const rows = await freshMoods(catalogOf(released({ [third]: '2026-10-02' })), TODAY);
-    expect(rows.find((r) => r.moodId === 'cozy')).toMatchObject({ possible: true });
-    expect((await freshMoods(catalogOf(fixtureTaggedCandidates), TODAY)).every((r) => !r.possible && r.first === 0)).toBe(true);
+  it('counts per mood by the request date', async () => {
+    const [first, , third] = await cozyTop();
+    const cozy = async (id: string) => (await freshMoods(catalogOf(released({ [id]: '2026-10-02' })), TODAY)).find((r) => r.moodId === 'cozy')!.first;
+    expect(await cozy(first!)).toBe(1);
+    expect(await cozy(third!)).toBe(0);
   });
 });
 
-describe('requests outside the rule', () => {
+describe('the request date', () => {
   const prepared = [input({ moodId: 'cozy', k: 5 }), input({ moodId: 'cozy', years: { from: 1990, to: 2010 }, k: 5 }), input({ moodId: 'tense', namesTopic: true, k: 5 })].map(
     (i, n) => ({ query: { id: `q${n}` }, input: i }) as PreparedQuery,
   );
 
-  it('leaves the requests of the rule out and finds no change by the date', async () => {
-    expect(await datedDifferences(catalogOf(fixtureTaggedCandidates), prepared, TODAY)).toEqual({ checked: 2, changed: [] });
+  it('changes no pick, with fresh films among them', async () => {
+    const fresh = Object.fromEntries((await cozyTop()).slice(2).map((id) => [id, '2026-10-02']));
+    expect(await datedDifferences(catalogOf(released(fresh)), prepared, TODAY)).toEqual({ checked: 3, changed: [] });
   });
 
   it('names a query whose picks change between the two runs', async () => {
@@ -64,7 +50,7 @@ describe('requests outside the rule', () => {
         return found;
       },
     };
-    expect((await datedDifferences(catalogOf(fixtureTaggedCandidates, source), prepared, TODAY)).changed).toContain('q1');
+    expect((await datedDifferences(catalogOf(fixtureTaggedCandidates, source), prepared, TODAY)).changed).toContain('q0');
   });
 });
 

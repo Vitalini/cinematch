@@ -30,8 +30,6 @@ export function openAxes(moodId: MoodId): Axis[] {
 export function renderReason(f: ReasonFact, ctx: ReasonContext): string | null {
   const r = t.reasons;
   switch (f.kind) {
-    case 'release':
-      return r.released(f.date);
     case 'similar_to_liked':
       return r.similarToLiked(joinWords(f.filmIds.map(ctx.title)));
     case 'similar_to_seed':

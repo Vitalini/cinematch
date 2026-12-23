@@ -177,9 +177,8 @@ export async function recommendForProfile(rt: Runtime, profileId: string, body: 
   }));
   const items = rendered.map((r) => r.pick);
   // With the optional LLM on, a card line is reworded when the reworded line passes the fact check.
-  // A line that carries the viewer's own answers keeps them, and a line that opens with the release
-  // keeps it first: neither is reworded.
-  const rewordable = rendered.filter((r) => !r.private && !r.facts.some((f) => f.kind === 'release'));
+  // A line that carries the viewer's own answers keeps them: it is not reworded.
+  const rewordable = rendered.filter((r) => !r.private);
   const shared = (facts: readonly ReasonFact[]) => renderReasons(facts.filter((f) => !PRIVATE_FACTS.has(f.kind)), ctx);
   const reworded = rt.llm ? await llmExplain(rewordable.map((r) => ({ ...pickFacts(r.pick), reasons: shared(r.facts) })), rt.llm) : null;
   for (const { pick } of rewordable) {

@@ -1,5 +1,4 @@
 import { compareQids, passesFilters } from './filters.ts';
-import { isFresh } from './fresh.ts';
 import { catalogScale } from './scale.ts';
 import { round6, targetMatch } from './score.ts';
 import type { Candidate, CandidateQuery, CandidateSource, MoodId } from './types.ts';
@@ -31,9 +30,6 @@ export function createMemorySource(films: readonly Candidate[], centroids: Parti
   return {
     async candidates(q) {
       return selectCandidates(films, q);
-    },
-    async freshCandidates(q, today) {
-      return selectCandidates(films.filter((c) => isFresh(c.releaseDate, today)), q);
     },
     async films(ids) {
       return ids.flatMap((id) => byId.get(id) ?? []);

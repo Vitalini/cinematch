@@ -67,8 +67,6 @@ type FilmInfo = { title: string; year: number | null; runtime_min: number | null
 
 function describeFact(f: ReasonFact, title: (id: string) => string): string {
   switch (f.kind) {
-    case 'release':
-      return `kept place for a fresh film, released ${f.date}`;
     case 'similar_to_liked':
       return `close to ${f.filmIds.map(title).join(' and ')} (liked)`;
     case 'similar_to_seed':

@@ -5,14 +5,13 @@ import { describe, expect, it } from 'vitest';
 import {
   agesText,
   appendJudged,
-  armFileSchema,
   armJson,
   armPath,
-  armRules,
   broughtIn,
   guardArm,
   guardReport,
   buildPoolKey,
+  dayOf,
   controlAgreement,
   drawControls,
   freshGateLines,
@@ -23,6 +22,7 @@ import {
   kidsAgesIds,
   kidsPicks,
   kidsViolations,
+  liveArm,
   mergeAges,
   nextAgesIds,
   pairedBootstrap,
@@ -106,17 +106,16 @@ describe('arm files', () => {
     for (const a of arms) expect(armJson(a)).toBe(readFileSync(armPath(a.arm), 'utf8'));
   });
 
-  it('keeps the request date and the weight override in the file, for the dated arms only', () => {
-    const rules = armRules('F-taste0', '2026-12-22');
-    expect(rules).toEqual({ today: '2026-12-22', weights: { moodTaste: 0 } });
-    expect(armRules('F', '2026-12-22')).toEqual({ today: '2026-12-22' });
-    expect(armRules('E', undefined)).toEqual({});
-    expect(() => armRules('E', '2026-12-22')).toThrow(/no request date/);
-    expect(() => armRules('F', undefined)).toThrow(/--day/);
-    expect(() => armRules('F', '2026-13-01')).toThrow(/--day/);
-    const { picks, ...head } = armA;
-    const file: ArmFile = { ...head, arm: 'F-taste0', ...rules, picks };
-    expect(armJson(armFileSchema.parse(JSON.parse(armJson(file))))).toBe(armJson(file));
+  it('never freezes or guards the arms of the rule that is not in the engine', () => {
+    expect(liveArm('E')).toBe('E');
+    for (const name of ['F', 'F-taste0', 'F-taste2']) expect(() => liveArm(name)).toThrow(/a record/);
+    expect(() => liveArm('G')).toThrow();
+  });
+
+  it('takes a request date that is a day, or none', () => {
+    expect(dayOf('2026-12-22')).toBe('2026-12-22');
+    expect(dayOf(undefined)).toBeUndefined();
+    expect(() => dayOf('2026-13-01')).toThrow(/--day/);
   });
 
   it('guards the picks byte for byte, the top 20 apart, and ignores the checksum', () => {
@@ -339,23 +338,23 @@ describe('the gate of the fresh films', () => {
   const sys = (coverage = 1) => ({ p5: 0.5, coverage, perQuery: new Map([['x', 0.5]]) });
   const armScore = (name: ArmScore['arm'], coverage?: number): ArmScore => ({ arm: name, sets: { main: { engine: sys(coverage) }, relevance: { engine: sys() }, mood: { engine: sys() } } });
   const even = { mean: 0, lo: -0.02, hi: 0.02 };
-  const mood = (moodId: string, first: number, possible = true) => ({ moodId, picks: ['Q1'], first, possible }) as NonNullable<FreshGateInput['evidence']>['moods'][number];
-  const moods = (shown: number) => ['funny', ...Array.from({ length: 11 }, (_, i) => `m${i}`)].map((id, i) => mood(id, i < shown ? 1 : 0, i < shown));
+  const mood = (moodId: string, first: number) => ({ moodId, picks: ['Q1'], first }) as NonNullable<FreshGateInput['evidence']>['moods'][number];
+  const moods = (shown: number) => ['funny', ...Array.from({ length: 11 }, (_, i) => `m${i}`)].map((id, i) => mood(id, i < shown ? 1 : 0));
   const good: FreshGateInput = {
     scores: [armScore('D'), armScore('E'), armScore('F')],
     controls: { agree: 48, total: 60 },
     gain: { main: even, relevance: even, mood: even },
     kids: [],
-    evidence: { moods: moods(10), outside: { checked: 40, changed: [] }, untagged: [] },
+    evidence: { moods: moods(10), dated: { checked: 40, changed: [] }, untagged: [] },
     changed: [],
   };
   const verdict = (over: Partial<FreshGateInput>) => freshGateLines({ ...good, ...over }).verdict;
   const evidence = (over: Partial<NonNullable<FreshGateInput['evidence']>>) => verdict({ evidence: { ...good.evidence!, ...over } });
 
-  it('passes when all 11 lines hold', () => {
+  it('passes when all 10 lines hold', () => {
     const { lines, verdict: v } = freshGateLines(good);
     expect(v).toBe('pass');
-    expect(lines).toHaveLength(11);
+    expect(lines).toHaveLength(10);
     expect(lines.every((l) => l.endsWith(': OK'))).toBe(true);
   });
 
@@ -375,9 +374,8 @@ describe('the gate of the fresh films', () => {
     expect(verdict({ controls: undefined })).toBe('void');
   });
 
-  it('fails on a missing place, a dated change outside the rule, a kids pick, an untagged film or changed frozen data', () => {
-    expect(evidence({ moods: [...moods(11).slice(0, 11), mood('epic', 0, true)] })).toBe('fail');
-    expect(evidence({ outside: { checked: 40, changed: ['q01'] } })).toBe('fail');
+  it('fails on a dated change, a kids pick, an untagged film or changed frozen data', () => {
+    expect(evidence({ dated: { checked: 40, changed: ['q01'] } })).toBe('fail');
     expect(evidence({ untagged: ['kids cozy Q1'] })).toBe('fail');
     expect(verdict({ kids: ['cozy Q1: rating age 13'] })).toBe('fail');
     expect(verdict({ changed: ['D.json'] })).toBe('fail');
@@ -386,12 +384,12 @@ describe('the gate of the fresh films', () => {
   it('fails when a check did not run', () => {
     expect(verdict({ evidence: undefined })).toBe('fail');
     expect(verdict({ kids: undefined })).toBe('fail');
-    expect(evidence({ outside: { checked: 0, changed: [] } })).toBe('fail');
+    expect(evidence({ dated: { checked: 0, changed: [] } })).toBe('fail');
   });
 
   it('is a miss, not a failure, below 10 moods or without "funny"', () => {
     expect(evidence({ moods: moods(9) })).toBe('miss');
-    expect(evidence({ moods: [mood('funny', 0, false), ...Array.from({ length: 11 }, (_, i) => mood(`m${i}`, 1))] })).toBe('miss');
+    expect(evidence({ moods: [mood('funny', 0), ...Array.from({ length: 11 }, (_, i) => mood(`m${i}`, 1))] })).toBe('miss');
   });
 
   it('sees a changed byte of arm D, a changed label and a second row of one pair, and allows new rows', () => {

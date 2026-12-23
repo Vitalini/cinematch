@@ -171,6 +171,11 @@ export function summarize(rankings: Rankings, labels: LabelIndex): SystemRow[] {
 
 export const formatRows = (rows: readonly SystemRow[]) => ['system   P@5    coverage', ...rows.map((r) => `${r.system.padEnd(8)} ${r.precision5.toFixed(3)}  ${r.coverage.toFixed(3)}`)].join('\n');
 
+/** The parsed queries of a golden set, without its labels: a label may name a film that this catalog does not hold. */
+export async function prepareGolden(db: Db, set: GoldenSet, catalog: EvalCatalog): Promise<PreparedQuery[]> {
+  return prepareQueries(loadGolden(GOLDEN_DIR, set).queries, catalog, { embedder: await getEmbedder(), names: await loadTextNames(db) });
+}
+
 /** Everything a golden run needs: the catalog, the parsed queries and the label index. */
 export async function openGoldenRun(
   db: Db,
@@ -180,7 +185,7 @@ export async function openGoldenRun(
   const golden = loadGolden(GOLDEN_DIR, set);
   const catalog = loaded ?? (await loadEvalCatalog(db));
   const labels = indexLabels(golden.labels, golden.queries, new Set(catalog.info.keys()));
-  const prepared = await prepareQueries(golden.queries, catalog, { embedder: await getEmbedder(), names: await loadTextNames(db) });
+  const prepared = await prepareGolden(db, set, catalog);
   return { catalog, prepared, labels, queries: golden.queries };
 }
 

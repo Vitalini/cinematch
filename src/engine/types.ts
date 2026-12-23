@@ -117,8 +117,8 @@ export interface RecommendInput {
   profile: RecommendProfile;
   catalogVersion: string;
   /**
-   * The day of the request, `YYYY-MM-DD`. Left undefined, never null, when the caller gives none:
-   * no fresh-film rule runs, and the input and the picks stay as they were.
+   * The day of the request, `YYYY-MM-DD`. Left undefined, never null, when the caller gives none.
+   * It is part of the input hash; no ranking rule reads it, so the picks are the same on any day.
    */
   today?: string;
 }
@@ -160,8 +160,6 @@ export interface Candidate {
 }
 
 export type ReasonFact =
-  /** The kept place for a fresh film brought this pick in: the day it was released (`YYYY-MM-DD`). */
-  | { kind: 'release'; date: string }
   | { kind: 'similar_to_liked'; filmIds: string[] }
   | { kind: 'similar_to_seed'; filmId: string }
   | { kind: 'mood_match'; moodId: MoodId; axes: Axes }
@@ -271,8 +269,6 @@ export interface CandidateQuery {
 export interface CandidateSource {
   /** The union of both halves, deduplicated, with the filters applied. */
   candidates(query: CandidateQuery): Promise<Candidate[]>;
-  /** The same read over the films that are fresh on `today` (`isFresh`) alone, for the kept place. */
-  freshCandidates(query: CandidateQuery, today: string): Promise<Candidate[]>;
   /** Films by id, unfiltered (seed and liked films). Unknown ids are skipped. */
   films(ids: readonly string[]): Promise<Candidate[]>;
   moodCentroid(moodId: MoodId): Promise<Float32Array | null>;
@@ -287,8 +283,6 @@ export interface CandidateSource {
 export interface RankContext {
   seed?: Candidate | null;
   liked?: readonly Candidate[];
-  /** Fresh films for the kept place, next to the candidates; read only when the request may keep one. */
-  fresh?: readonly Candidate[];
   /** Catalog scales of the request's reference vectors; missing ones are taken from the candidates. */
   scales?: Scales;
 }
