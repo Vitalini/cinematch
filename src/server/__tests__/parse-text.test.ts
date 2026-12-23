@@ -3,7 +3,7 @@ import { EMBEDDING_DIM, QUERY_PREFIX, type Embedder } from '../../data/embed/mod
 import { MOODS } from '../../engine/moods.ts';
 import type { MoodId } from '../../engine/types.ts';
 import { otherWords, parseText, readEra, readFeel, readNegations, TEXT_AXIS_BOUND } from '../parse-text.ts';
-import { buildIndex, type CreditRow, type TitleRow } from '../search.ts';
+import { buildIndex, queryIndex, type CreditRow, type TitleRow } from '../search.ts';
 import { NO_NAMES, textNames } from '../text-names.ts';
 
 /**
@@ -201,6 +201,14 @@ describe('the seed phrase', () => {
     buildIndex([titled('Home Alone', 'Q10'), titled('Home', 'Q11'), titled('The Big Short', 'Q12'), titled('The Big Sleep', 'Q13'), titled('Space Jam', 'Q14'), titled('Romance', 'Q15'), titled('Western', 'Q16')], []),
   );
   const parseTitled = (text: string) => parseText(text, { embedder: moodEmbedder('cozy'), names });
+
+  it('takes the film the search lists first among films with equal titles', async () => {
+    const ghost = (id: string, sitelinks: number, quality: number): TitleRow => ({ ...titled('Ghost in the Shell', id), sitelinks, quality });
+    const index = buildIndex([ghost('Q20', 43, 0.5), ghost('Q21', 41, 0.8), ghost('Q22', 20, 0.9)], []);
+    const { request } = await parseText('like Ghost in the Shell', { embedder: moodEmbedder('cozy'), names: textNames(index) });
+    expect(request).toMatchObject({ seed: { filmId: 'Q21' } });
+    expect(queryIndex(index, 'ghost in the shell', { limit: 8 })[0]?.id).toBe('Q21');
+  });
 
   it('keeps a rule word inside a catalog title: no company, no runtime, the right film', async () => {
     expect((await parseTitled('like Home Alone')).request).toMatchObject({ seed: { filmId: 'Q10' } });

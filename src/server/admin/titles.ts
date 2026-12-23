@@ -6,7 +6,7 @@ import { adminTitle, film, filmMood, TITLE_KINDS, tvSeries, type TagMethod, type
 import { textArray } from '../candidates.ts';
 import { filmEffective, moodEffective, readOverride, resetOverride, seriesEffective, writeOverride, type OverrideFields } from '../overrides.ts';
 import type { Runtime } from '../runtime.ts';
-import { queryIndex } from '../search.ts';
+import { byRank, queryIndex } from '../search.ts';
 import { goldenFilesOf } from './golden-use.ts';
 import { AdminError } from './http.ts';
 
@@ -84,7 +84,7 @@ const TITLES = sql`(
 
 const BY_QID = sql.raw('substring(x.id from 2)::bigint');
 const ORDER: Record<Exclude<ListQuery['sort'], undefined | 'relevance'>, SQL> = {
-  title: sql`lower(x.title), ${BY_QID}`,
+  title: sql`lower(x.title), r.rank, ${BY_QID}`,
   year: sql`x.year desc nulls last, ${BY_QID}`,
   popularity: sql`x.popularity desc, ${BY_QID}`,
   edited: sql`x.edited_at desc nulls last, ${BY_QID}`,
@@ -129,9 +129,12 @@ export async function listTitles(rt: Runtime, q: ListQuery): Promise<{ total: nu
   const cond = sql.join(where, sql` and `);
   const sort = q.sort ?? 'relevance';
   const order = sort === 'relevance' ? (ids ? sql`array_position(${textArray(ids)}, x.id)` : ORDER.popularity) : ORDER[sort];
+  // Equal titles follow the popularity order of the search, which only the title index knows.
+  const ranks =
+    sort === 'title' ? sql`left join unnest(${textArray([...(await rt.searchIndex()).titles].sort(byRank).map((t) => t.id))}) with ordinality r(id, rank) on r.id = x.id` : sql``;
   const [total, rows] = await Promise.all([
     rt.db.execute<{ n: number }>(sql`select count(*)::int as n from ${TITLES} where ${cond}`),
-    rt.db.execute<Row>(sql`select * from ${TITLES} where ${cond} order by ${order} limit ${PAGE_SIZE} offset ${(q.page - 1) * PAGE_SIZE}`),
+    rt.db.execute<Row>(sql`select x.* from ${TITLES} ${ranks} where ${cond} order by ${order} limit ${PAGE_SIZE} offset ${(q.page - 1) * PAGE_SIZE}`),
   ]);
   return { total: total.rows[0]!.n, page: q.page, pageSize: PAGE_SIZE, rows: rows.rows.map(toView) };
 }

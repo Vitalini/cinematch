@@ -1,9 +1,9 @@
-import { sql } from 'drizzle-orm';
+import { inArray, sql } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { EMBEDDING_DIM, type Embedder } from '../../../data/embed/model.ts';
 import { openDb, type DbHandle } from '../../../db/client.ts';
 import { loadFixtureCatalog } from '../../../db/fixture-catalog.ts';
-import { adminTitle, profile, reaction, titleOverride } from '../../../db/schema.ts';
+import { adminTitle, film, profile, reaction, titleOverride } from '../../../db/schema.ts';
 import { createPgSource } from '../../candidates.ts';
 import { writeOverride } from '../../overrides.ts';
 import { createRuntime, type Runtime } from '../../runtime.ts';
@@ -51,6 +51,23 @@ describe('the titles list', () => {
     expect((await list({ missingAxes: 'true' })).total).toBe(noAxes);
     const noPlot = (await h.db.execute<{ n: number }>(sql`select count(*)::int as n from film f where not exists (select 1 from film_text t where t.film_id = f.id and t.text_quality = 'full')`)).rows[0]!.n;
     expect((await list({ missingPlot: 'true' })).total).toBe(noPlot);
+  });
+
+  it('sorts films with equal titles as the search does, not by id', async () => {
+    const copies = [
+      { id: 'Q99900001', title: 'Zyzzyva Twins', sitelinks: 41, quality: 0.6 },
+      { id: 'Q99900002', title: 'Zyzzyva Twins', sitelinks: 43, quality: 0.6 },
+      { id: 'Q99900003', title: 'Zyzzyva Twins', sitelinks: 42, quality: 0.8 },
+    ];
+    await h.db.insert(film).values(copies);
+    await h.db.insert(adminTitle).values(copies.map((c) => ({ kind: 'film' as const, titleId: c.id, input: 'qid' as const })));
+    rt.invalidateIndex();
+    try {
+      expect((await list({ sort: 'title', added: 'true' })).rows.map((r) => r.id)).toEqual(['Q99900003', 'Q99900002', 'Q99900001']);
+    } finally {
+      await h.db.delete(film).where(inArray(film.id, copies.map((c) => c.id)));
+      rt.invalidateIndex();
+    }
   });
 
   it('sorts by each key with ties broken by id, and pages by 50', async () => {
