@@ -1,6 +1,6 @@
 'use client';
 
-import { CircleAlert, Clapperboard, SearchX } from 'lucide-react';
+import { Clapperboard, SearchX } from 'lucide-react';
 import Link from 'next/link';
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import type { Axes } from '../engine/types.ts';
@@ -9,7 +9,7 @@ import type { Understood } from '../server/recommend-service.ts';
 import { LIST_OF, removeFromList, sendReaction } from './feedback-client.ts';
 import { FilmCard, FilmCardSkeleton } from './FilmCard.tsx';
 import { InlineMessage, type CardMessage } from './InlineMessage.tsx';
-import { SlowNote, useSlow } from './LoadState.tsx';
+import { LoadError, SlowNote, useSlow } from './LoadState.tsx';
 import { PICKS_K } from './pick-chain.ts';
 import { toastOf } from './Toast.tsx';
 import type { PicksView, Replaced, ReplaceKind, ShownItem, Swap } from './usePicks.ts';
@@ -40,7 +40,7 @@ type FocusTarget = { filmId: string; reveal: boolean };
  * is replaced, "Not this" and "Hide" wait on every card. A rating saves at once and the card stays,
  * so the rating can be changed or cleared; the next request leaves the film out. `onRated` gets the
  * profile summary after each rating. Every message shows on its own card, and one status line reads
- * the changes. "Five more" (`onMore`) shows the next page and "Back to the first five" (`onRestart`)
+ * the changes and how many films arrived. "Show five more" (`onMore`) shows the next page and "Back to the first five" (`onRestart`)
  * the first; either moves the focus to the new cards. A request answered with no picks says why: a
  * series, a title spelled close to a film (`onDidYouMean` asks again with it), text that could not
  * be read.
@@ -48,8 +48,9 @@ type FocusTarget = { filmId: string; reveal: boolean };
 export function PickList({
   view,
   idle,
+  subject,
   lovedAxes,
-  onRefresh,
+  onRetry,
   onRated,
   onMore,
   onRestart,
@@ -59,10 +60,13 @@ export function PickList({
   onDidYouMean,
 }: {
   view: PicksView;
-  idle: string;
+  /** What an empty place says before the first request; Tonight has its chooser there instead. */
+  idle?: string;
+  /** What the picks are for, as the status line says it: Five films for "Cozy". */
+  subject?: string;
   /** The average mood of the films this profile loved, marked on every card's scales. */
   lovedAxes?: Axes;
-  onRefresh(): Promise<boolean>;
+  onRetry(): Promise<boolean>;
   onRated?(s: Summary): void;
   onMore(): Promise<boolean>;
   onRestart(): Promise<boolean>;
@@ -71,6 +75,7 @@ export function PickList({
   onChangeLimits?(): void;
   onDidYouMean?(d: DidYouMean): void;
 }) {
+  const data = view.status === 'done' ? view.data : null;
   const [listed, setListed] = useState<ReadonlySet<string>>(new Set());
   const [busy, setBusy] = useState<string | null>(null);
   const [notes, setNotes] = useState<ReadonlyMap<string, Note>>(new Map());
@@ -83,6 +88,8 @@ export function PickList({
     top.current = el;
   }, []);
   const paged = useRef(false);
+  /** The answer whose cards were set up: it comes back as it was when a later request fails. */
+  const setUp = useRef<typeof data>(null);
   /** A "Not this" or "Hide" from its tap until its card is replaced: one at a time. */
   const replacingNow = useRef(false);
   const [pending, setPending] = useState(false);
@@ -93,7 +100,6 @@ export function PickList({
   };
   const quiet = (filmId: string) => setNotes((all) => new Map([...all].filter(([id]) => id !== filmId)));
 
-  const data = view.status === 'done' ? view.data : null;
   const items = view.status === 'done' ? view.items : null;
   // A rating is saved with the request that brought its card: a replaced card came from a later one.
   const requestIdOf = (id: string) => items?.find((i) => i.film.id === id)?.requestId ?? data?.requestId;
@@ -102,8 +108,10 @@ export function PickList({
     const focus = paged.current;
     paged.current = false;
     setFocusTo(null);
+    if (!data || data === setUp.current) return;
+    setUp.current = data;
     setNotes(new Map());
-    if (!data) return;
+    setSpoken(null);
     setListed(new Set(data.items.filter((i) => i.onList).map((i) => i.film.id)));
     if (focus) {
       top.current?.focus({ preventScroll: true });
@@ -205,52 +213,58 @@ export function PickList({
   };
 
   const locked = pending || (view.status === 'done' && (view.replacing != null || view.refreshing));
+  const arrived = view.status === 'done' && !view.failed && !view.refreshing ? t.tonight.arrived(view.data.items.length, subject) : null;
   return (
     <>
-      <div aria-live="polite">
-        <Picks view={view} idle={idle} top={setTop} onRetry={() => void onRefresh()} onMore={page(onMore)} onRestart={page(onRestart)} onDidYouMean={onDidYouMean}>
-          {(item, replacing) => {
-            const { film } = item;
-            const note = notes.get(film.id);
-            return (
-              <>
-                {note?.above && (
-                  <div aria-live="off">
-                    <InlineMessage message={note} />
-                  </div>
-                )}
-                <FilmCard
-                  film={film}
-                  why={item.why}
-                  whyTitle={item.whyTitle}
-                  reasons={item.reasons}
-                  lovedAxes={lovedAxes}
-                  replacing={replacing}
-                  message={note?.above ? undefined : note}
-                  controls={{
-                    listed: listed.has(film.id),
-                    level: ratings.levelOf(film.id),
-                    busy: busy === film.id || replacing,
-                    locked,
-                    onList: () => void setOnList(item, !listed.has(film.id)),
-                    onNotThis: () => void reject(item, 'not_this'),
-                    onRate: (level) => void ratings.rate(film, level),
-                    onHide: () => void reject(item, 'hide'),
-                  }}
-                />
-              </>
-            );
-          }}
-        </Picks>
-      </div>
+      <Picks
+        view={view}
+        idle={idle}
+        top={setTop}
+        onRetry={() => void onRetry()}
+        onRetryPage={page(onRetry)}
+        onMore={page(onMore)}
+        onRestart={page(onRestart)}
+        onChangeLimits={onChangeLimits}
+        onDidYouMean={onDidYouMean}
+      >
+        {(item, replacing) => {
+          const { film } = item;
+          const note = notes.get(film.id);
+          return (
+            <>
+              {note?.above && <InlineMessage message={note} />}
+              <FilmCard
+                film={film}
+                why={item.why}
+                whyTitle={item.whyTitle}
+                reasons={item.reasons}
+                lovedAxes={lovedAxes}
+                replacing={replacing}
+                message={note?.above ? undefined : note}
+                controls={{
+                  listed: listed.has(film.id),
+                  level: ratings.levelOf(film.id),
+                  busy: busy === film.id || replacing,
+                  locked,
+                  onList: () => void setOnList(item, !listed.has(film.id)),
+                  onNotThis: () => void reject(item, 'not_this'),
+                  onRate: (level) => void ratings.rate(film, level),
+                  onHide: () => void reject(item, 'hide'),
+                }}
+              />
+            </>
+          );
+        }}
+      </Picks>
       <p className="visually-hidden" role="status" data-testid="picks-status">
-        {spoken && <span key={spoken.id}>{spoken.text}</span>}
+        {spoken ? <span key={spoken.id}>{spoken.text}</span> : arrived}
       </p>
     </>
   );
 }
 
-/** Picks still loading after 8 s say so. */
+/** Loading picks say what is happening after 1 s, and that it is slow after 8 s. */
+const PICKS_WORDS_MS = 1_000;
 const PICKS_SLOW_MS = 8_000;
 
 /**
@@ -261,34 +275,42 @@ function Picks({
   idle,
   top,
   onRetry,
+  onRetryPage,
   onMore,
   onRestart,
+  onChangeLimits,
   onDidYouMean,
   children: card,
 }: {
   view: PicksView;
-  idle: string;
+  idle?: string;
   top(el: HTMLElement | null): void;
   onRetry(): void;
+  /** Try again after "Show five more" failed: the focus follows to the new page. */
+  onRetryPage(): void;
   onMore(): void;
   onRestart(): void;
+  onChangeLimits?(): void;
   onDidYouMean?(d: DidYouMean): void;
   children(item: ShownItem, replacing: boolean): ReactNode;
 }) {
-  const slow = useSlow(view.status === 'loading' ? view : null, PICKS_SLOW_MS);
+  const wait = view.status === 'loading' ? view : null;
+  const worded = useSlow(wait, PICKS_WORDS_MS);
+  const slow = useSlow(wait, PICKS_SLOW_MS);
   switch (view.status) {
     case 'idle':
-      return (
+      return idle ? (
         <div className="state">
           <Clapperboard className="state-icon" aria-hidden="true" />
           <p>{idle}</p>
         </div>
-      );
+      ) : null;
     case 'loading':
       return (
         <div className="results" data-testid="loading">
-          <p className="note">{view.slowModel ? t.tonight.loadingModel : t.tonight.loading}</p>
-          {slow && <SlowNote />}
+          <div className="loading-words" role="status">
+            {slow ? <SlowNote /> : worded && <p className="note">{view.slowModel ? t.tonight.loadingModel : t.tonight.loading}</p>}
+          </div>
           <ul className="card-list" aria-hidden="true">
             {Array.from({ length: PICKS_K }, (_, i) => (
               <li key={i}>
@@ -299,20 +321,18 @@ function Picks({
         </div>
       );
     case 'error':
-      return (
-        <div className="state state-error" role="alert" data-testid="picks-error">
-          <CircleAlert className="state-icon" aria-hidden="true" />
-          <h3 className="state-title">{t.tonight.errorTitle}</h3>
-          <p>{view.message}</p>
-          <button type="button" className="button button-ghost" onClick={onRetry}>
-            {t.tonight.retry}
-          </button>
-        </div>
-      );
+      return <LoadError testId="picks-error" message={t.tonight.failed} onRetry={onRetry} />;
     case 'done': {
-      const { request, data, items, page, more, refreshing, replacing, placed } = view;
+      const { request, data, items, page, more, refreshing, replacing, failed } = view;
       const { understood } = data;
-      if (data.items.length === 0 && page === 1) return <NoPicks understood={understood} text={request.text} onDidYouMean={onDidYouMean} />;
+      const error = failed && <LoadError testId="picks-error" message={t.tonight.failed} onRetry={failed === 'page' ? onRetryPage : onRetry} />;
+      if (data.items.length === 0 && page === 1)
+        return (
+          <>
+            {error}
+            <NoPicks understood={understood} text={request.text} onDidYouMean={onDidYouMean} />
+          </>
+        );
       if (data.items.length === 0)
         return (
           <div className="state">
@@ -320,6 +340,7 @@ function Picks({
             <p ref={top} tabIndex={-1} data-testid="no-more">
               {t.tonight.noMore}
             </p>
+            {error}
             <button type="button" className="button button-ghost" onClick={onRestart} data-testid="picks-restart">
               {t.tonight.restart}
             </button>
@@ -328,7 +349,12 @@ function Picks({
       const first = (page - 1) * PICKS_K;
       return (
         <div className={refreshing ? 'results is-refreshing' : 'results'} aria-busy={refreshing}>
-          {refreshing && <p className="note">{t.actions.refreshing}</p>}
+          {failed === 'request' && error}
+          {refreshing && (
+            <p className="note" role="status">
+              {t.actions.refreshing}
+            </p>
+          )}
           {page > 1 && (
             <div className="picks-page">
               <p className="note" data-testid="picks-page">
@@ -339,24 +365,30 @@ function Picks({
               </button>
             </div>
           )}
-          {!refreshing && page === 1 && data.items.length < PICKS_K && <p className="note">{t.tonight.fewer(data.items.length)}</p>}
+          {!refreshing && page === 1 && data.items.length < PICKS_K && (
+            <p className="note short-set" data-testid="short-set">
+              {t.tonight.fewer(data.items.length)}{' '}
+              {onChangeLimits && (
+                <>
+                  <button type="button" className="link-button" onClick={onChangeLimits}>
+                    {t.tonight.changeLimits}
+                  </button>{' '}
+                  {t.tonight.fewerMore}
+                </>
+              )}
+            </p>
+          )}
           {page === 1 && understood.kidsFill && (
             <p className="note" data-testid="kids-fill">
               {t.tonight.kidsFill(understood.kidsFill.fit)}
             </p>
           )}
           <ol className="card-list" start={first + 1} aria-label={t.tonight.resultsTitle} ref={top} tabIndex={-1}>
-            {items.map((item) => {
-              const isReplaced = replacing === item.film.id;
-              // A card being replaced or put in a slot is named by the status line, so the list does not read it too.
-              const silent = isReplaced || placed?.includes(item.film.id);
-              return (
-                <li key={item.film.id} aria-live={silent ? 'off' : undefined}>
-                  {card(item, isReplaced)}
-                </li>
-              );
-            })}
+            {items.map((item) => (
+              <li key={item.film.id}>{card(item, replacing === item.film.id)}</li>
+            ))}
           </ol>
+          {failed === 'page' && error}
           {more && (
             <button type="button" className="button button-ghost picks-more" aria-disabled={refreshing} onClick={refreshing ? undefined : onMore} data-testid="more-picks">
               {t.tonight.more}

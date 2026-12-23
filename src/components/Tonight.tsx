@@ -2,36 +2,51 @@
 
 import Link from 'next/link';
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
-import type { Company, MoodId } from '../engine/types.ts';
+import { flushSync } from 'react-dom';
+import type { Company } from '../engine/types.ts';
 import { t } from '../i18n/index.ts';
 import { api } from './api-client.ts';
+import { FoldedRequest, requestName } from './FoldedRequest.tsx';
+import { FreeTextInput } from './FreeTextInput.tsx';
 import { MoodPicker } from './MoodPicker.tsx';
 import { PICKS_K } from './pick-chain.ts';
 import { PickList, type DidYouMean } from './PickList.tsx';
 import { companyField, tonightProfile, withTitle, type Preset } from './tonight-request.ts';
-import { FILTERS_TOGGLE, TonightFilters, type Runtime } from './TonightFilters.tsx';
+import { keepRequest, lastRequest, type Query } from './tonight-session.ts';
+import { FILTERS_TOGGLE, limitsLine, TonightFilters, type Runtime } from './TonightFilters.tsx';
 import { UnderstoodChips } from './UnderstoodChips.tsx';
 import { usePicks } from './usePicks.ts';
 import { dismissFirstRun, parseSummary, storedSummary, TASTE_NOTE_SCRIPT, type Summary } from './visitor.ts';
 
-type Query = { kind: 'mood'; moodId: MoodId } | { kind: 'text'; text: string };
-
 const noSubscribe = () => () => {};
 
+/** Puts the folded request at the top of the screen, so the first card stands right under it. Beside the moods nothing scrolls. */
+function toPicks(page: HTMLElement | null) {
+  const bar = page?.querySelector<HTMLElement>('.folded');
+  if (!page || !bar?.offsetParent) return;
+  const header = parseFloat(getComputedStyle(bar).top) || 0;
+  window.scrollTo(0, page.getBoundingClientRect().top + window.scrollY - header);
+}
+
 /**
- * Tonight's picks: the mood buttons first, then one row that opens the free text, the runtime limit
- * and the company, then five cards. The About you company answer presets the Watching chip; a chip
- * chosen here lasts until the page is left and is never saved.
+ * Tonight's picks. Before a request: the moods, the text field and the limits line. A request folds
+ * them into one bar over the five cards, and "Change" opens them again with the same values. From
+ * the laptop width nothing folds: the moods stand beside the cards (layout.css). The About you
+ * company answer presets the company; the last request comes back when this visit returns to the screen
+ * (`tonight-session.ts`) and is never saved.
  */
 export function Tonight() {
-  const [runtime, setRuntime] = useState<Runtime>('any');
-  /** Null until the preset arrives or the chip is chosen. */
-  const [company, setCompany] = useState<Company | null>(null);
-  const [preset, setPreset] = useState<Preset | null>(null);
-  const [text, setText] = useState('');
+  // The server never keeps a request, so its HTML and a first load both start with none.
+  const [kept] = useState(lastRequest);
+  const [runtime, setRuntime] = useState<Runtime>(kept?.runtime ?? 'any');
+  /** Null until the preset arrives or a company is chosen. */
+  const [company, setCompany] = useState<Company | null>(kept?.company ?? null);
+  const [preset, setPreset] = useState<Preset | null>(kept?.preset ?? null);
+  const [text, setText] = useState(kept?.query.kind === 'text' ? kept.query.text : '');
   const [limitsOpen, setLimitsOpen] = useState(false);
-  const [query, setQuery] = useState<Query | null>(null);
-  const { view, run: request, more, restart, refresh, replace, restore } = usePicks();
+  const [query, setQuery] = useState<Query | null>(kept?.query ?? null);
+  const [folded, setFolded] = useState(kept !== null);
+  const { view, run: request, more, restart, retry, replace, restore } = usePicks();
   const [live, setLive] = useState<Summary | null>(null);
   // Until the profile answers, the text follows the summary the head script decided from.
   const stored = useSyncExternalStore(noSubscribe, storedSummary, () => null);
@@ -40,6 +55,9 @@ export function Tonight() {
   const serverHtml = useSyncExternalStore(noSubscribe, () => false, () => true);
   const tasteFilms = (live ?? parseSummary(stored))?.tasteFilms ?? 0;
   const modelReady = useRef(false);
+  const pageRef = useRef<HTMLDivElement>(null);
+  const moodsRef = useRef<HTMLFieldSetElement>(null);
+  const textRef = useRef<HTMLInputElement>(null);
   const resultsRef = useRef<HTMLHeadingElement>(null);
 
   const loadProfile = () =>
@@ -49,6 +67,7 @@ export function Tonight() {
     });
 
   useEffect(() => {
+    if (kept) void run(kept.query, kept.runtime, kept.company);
     // Only the first answer sets the chip, and only while it is not chosen yet.
     loadProfile()
       .then((p) => {
@@ -65,16 +84,32 @@ export function Tonight() {
   }, []);
 
   const run = async (q: Query, rt: Runtime, co: Company | null) => {
+    keepRequest({ query: q, runtime: rt, company: co, preset });
     const body = { ...(q.kind === 'mood' ? { moodId: q.moodId } : { text: q.text }), ...companyField(co, preset?.company ?? null), k: PICKS_K, ...(rt !== 'any' ? { maxRuntimeMin: Number(rt) } : {}) };
     const ok = await request(body, { slowModel: q.kind === 'text' && !modelReady.current });
     if (ok && q.kind === 'text') modelReady.current = true;
+    return ok;
   };
 
-  const ask = (q: Query) => {
+  const ask = async (q: Query) => {
+    const from = document.activeElement;
     setQuery(q);
-    void run(q, runtime, company);
-    // On a phone the results sit below the controls.
-    if (window.matchMedia('(max-width: 999px)').matches) requestAnimationFrame(() => resultsRef.current?.scrollIntoView({ block: 'start' }));
+    setFolded(true);
+    setLimitsOpen(false);
+    requestAnimationFrame(() => toPicks(pageRef.current));
+    if (!(await run(q, runtime, company))) return;
+    // The heading takes the focus, unless the person has moved on to another control meanwhile.
+    requestAnimationFrame(() => {
+      const now = document.activeElement;
+      if (now === from || now === document.body) resultsRef.current?.focus({ preventScroll: true });
+    });
+  };
+  /** The chooser again, with the same values and the focus on what was chosen. */
+  const openChooser = () => {
+    flushSync(() => setFolded(false));
+    window.scrollTo(0, 0);
+    if (query?.kind === 'mood') moodsRef.current?.querySelector<HTMLElement>('[aria-pressed="true"]')?.focus();
+    else textRef.current?.focus();
   };
   const changeRuntime = (v: Runtime) => {
     setRuntime(v);
@@ -89,87 +124,89 @@ export function Tonight() {
     if (query?.kind !== 'text') return;
     const next = withTitle(query.text, d.phrase, d.title);
     setText(next);
-    ask({ kind: 'text', text: next });
-    // The button leaves with the answer it was in: the focus goes to the results heading.
-    resultsRef.current?.focus({ preventScroll: true });
+    void ask({ kind: 'text', text: next });
   };
-  /** "Change limits" on a card: the limits open and take the focus. */
+  /** "Change limits" on a card or under a short set: the limits open under the bar and take the focus. */
   const changeLimits = () => {
-    setLimitsOpen(true);
+    flushSync(() => setLimitsOpen(true));
     document.getElementById(FILTERS_TOGGLE)?.focus();
+  };
+  const closeLimits = () => {
+    flushSync(() => setLimitsOpen(false));
+    const toggle = document.getElementById(FILTERS_TOGGLE);
+    // Under the folded request the whole line leaves with its panel.
+    if (toggle?.offsetParent) toggle.focus();
+    else resultsRef.current?.focus();
   };
   const presetShown = preset?.fromAnswer === true && company === preset.company;
 
   return (
     <>
-      <section className="hero hero-compact hero-tonight" aria-labelledby="tonight-title">
-        <p className="eyebrow visually-hidden-narrow">{t.app.tagline}</p>
+      <section className="hero hero-compact hero-tonight" aria-labelledby="tonight-title" data-folded={folded || undefined}>
         <h1 className="page-title" id="tonight-title">
           {t.tonight.title}
         </h1>
-        <p className="lead visually-hidden-narrow">{t.tonight.lead}</p>
-        {/* Both blocks are always rendered; `data-visitor` on <html> shows at most one (screens.css). */}
-        <p className="first-run" data-testid="first-run">
-          <span>{t.tonight.firstRunTitle}</span>
-          <Link className="tap-link" href="/onboarding">
-            {t.tonight.firstRunAction}
-          </Link>
-          <button type="button" className="link-button" onClick={dismissFirstRun}>
-            {t.tonight.firstRunLater}
-          </button>
-        </p>
-        <div className="taste" data-testid="taste">
-          <p className="taste-note">
-            <span suppressHydrationWarning>{tasteFilms > 0 ? t.tonight.tasteNote(tasteFilms) : ''}</span>
-            {serverHtml && <script dangerouslySetInnerHTML={{ __html: TASTE_NOTE_SCRIPT }} />}{' '}
-            <Link className="tap-link" href="/onboarding">
-              {t.tonight.tasteEdit}
-            </Link>
-          </p>
-          <p className="help" data-testid="taste-neutral">
-            {t.tonight.tasteNeutral}
-          </p>
-        </div>
       </section>
 
-      <div className="tonight">
-        <div className="controls controls-tight panel">
-          <MoodPicker value={query?.kind === 'mood' ? query.moodId : null} onPick={(moodId) => ask({ kind: 'mood', moodId })} />
-          <TonightFilters
-            open={limitsOpen}
-            onOpen={setLimitsOpen}
-            text={text}
-            onText={setText}
-            onSubmit={(typed) => ask({ kind: 'text', text: typed })}
-            runtime={runtime}
-            onRuntime={changeRuntime}
-            company={company}
-            onCompany={changeCompany}
-            companyNote={presetShown && <span data-testid="company-preset">{t.company.preset}</span>}
-          />
-        </div>
-
-        <section className="results" aria-labelledby="results-title" aria-busy={view.status === 'loading'}>
-          <div className="results-head">
-            <h2 className="section-title" id="results-title" ref={resultsRef} tabIndex={-1}>
-              {t.tonight.resultsTitle}
-            </h2>
-            {view.status === 'done' && <UnderstoodChips understood={view.data.understood} />}
+      <div className="ask" ref={pageRef} data-folded={folded || undefined} data-limits={limitsOpen || undefined}>
+        {query && folded && <FoldedRequest query={query} limits={limitsLine(runtime, company)} onChange={openChooser} />}
+        <MoodPicker ref={moodsRef} value={query?.kind === 'mood' ? query.moodId : null} onPick={(moodId) => void ask({ kind: 'mood', moodId })} />
+        <div className="ask-main">
+          <FreeTextInput ref={textRef} text={text} onChange={setText} onSubmit={(typed) => void ask({ kind: 'text', text: typed })} />
+          <TonightFilters open={limitsOpen} onOpen={setLimitsOpen} onDone={closeLimits} runtime={runtime} onRuntime={changeRuntime} company={company} onCompany={changeCompany} />
+          <div className="ask-notes">
+            {/* Both blocks are always rendered; `data-visitor` on <html> shows at most one (screens.css). */}
+            <p className="first-run" data-testid="first-run">
+              <span>{t.tonight.firstRunTitle}</span>
+              <Link className="tap-link" href="/onboarding">
+                {t.tonight.firstRunAction}
+              </Link>
+              <button type="button" className="link-button" onClick={dismissFirstRun}>
+                {t.tonight.firstRunLater}
+              </button>
+            </p>
+            <div className="taste" data-testid="taste">
+              <p className="taste-note">
+                <span suppressHydrationWarning>{tasteFilms > 0 ? t.tonight.tasteNote(tasteFilms) : ''}</span>
+                {serverHtml && <script dangerouslySetInnerHTML={{ __html: TASTE_NOTE_SCRIPT }} />}{' '}
+                <Link className="tap-link" href="/onboarding">
+                  {t.tonight.tasteEdit}
+                </Link>
+              </p>
+              <p className="help" data-testid="taste-neutral">
+                {t.tonight.tasteNeutral}
+              </p>
+            </div>
+            {presetShown && (
+              <p className="help" data-testid="company-preset">
+                {t.company.preset}
+              </p>
+            )}
           </div>
-          <PickList
-            view={view}
-            idle={t.tonight.idle}
-            lovedAxes={live?.lovedAxes}
-            onRefresh={refresh}
-            onRated={setLive}
-            onMore={more}
-            onRestart={restart}
-            onReplace={replace}
-            onRestore={restore}
-            onChangeLimits={changeLimits}
-            onDidYouMean={askTitle}
-          />
-        </section>
+          {query && (
+            <section className="results" aria-labelledby="results-title" aria-busy={view.status === 'loading'}>
+              <div className="results-head">
+                <h2 className="section-title" id="results-title" ref={resultsRef} tabIndex={-1}>
+                  {t.tonight.resultsTitle}
+                </h2>
+                {view.status === 'done' && !view.failed && <UnderstoodChips understood={view.data.understood} named={query.kind === 'mood'} />}
+              </div>
+              <PickList
+                view={view}
+                subject={requestName(query)}
+                lovedAxes={live?.lovedAxes}
+                onRetry={retry}
+                onRated={setLive}
+                onMore={more}
+                onRestart={restart}
+                onReplace={replace}
+                onRestore={restore}
+                onChangeLimits={changeLimits}
+                onDidYouMean={askTitle}
+              />
+            </section>
+          )}
+        </div>
       </div>
     </>
   );

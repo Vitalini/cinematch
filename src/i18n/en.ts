@@ -5,6 +5,9 @@ import type { ThemeId } from '../server/themes.ts';
 /** A count of films and series together: "1 title", "12 titles". */
 const titles = (n: number) => `${n.toLocaleString('en')} ${n === 1 ? 'title' : 'titles'}`;
 /** A film title with its year when the catalog has one: "Arrival (2016)". */
+const COUNTS = ['No', 'One', 'Two', 'Three', 'Four', 'Five'];
+/** "Three films", for the sizes a page of picks can have. */
+const filmCount = (n: number) => `${COUNTS[n] ?? n} ${n === 1 ? 'film' : 'films'}`;
 const withYear = (title: string, year: number | null) => (year == null ? title : `${title} (${year})`);
 
 /** "a comedy", "an action film", "an 87-minute drama": numbers read aloud from 8, 11 and 18 take "an". */
@@ -17,7 +20,6 @@ const percent = (score: number) => `${Math.round(score * 100)}%`;
 export const en = {
   app: {
     name: 'CineMatch',
-    tagline: 'Five films for tonight',
     description: 'Film picks for tonight from a local catalog built from Wikidata and Wikipedia.',
     skipToContent: 'Skip to content',
   },
@@ -161,16 +163,18 @@ export const en = {
     calm_beautiful: { label: 'Calm and beautiful', hint: 'Slow, quiet, lovely' },
   } satisfies Record<MoodId, { label: string; hint: string }>,
   company: {
-    legend: 'Watching',
+    legend: 'Who is watching',
     solo: 'Solo',
     couple: 'As a couple',
     kids: 'With kids',
     preset: 'Set from your About you answers',
   } satisfies Record<Company | 'legend' | 'preset', string>,
   runtime: {
-    legend: 'Runtime',
+    legend: 'Length',
     any: 'Any length',
-    upTo: (min: number) => `≤ ${min} min`,
+    upTo: (min: number) => `Up to ${min} min`,
+    /** Inside a line. */
+    within: (min: number) => `up to ${min} min`,
   },
   genres: {
     action: 'Action',
@@ -196,16 +200,20 @@ export const en = {
   } as Record<string, string>,
   tonight: {
     title: 'What fits tonight?',
-    lead: 'Pick a mood or describe the film you want. You get five picks, each with the reason it was chosen.',
     moodLegend: 'Mood',
-    textLabel: 'Or describe it',
-    textPlaceholder: 'a dark thriller under 2 hours',
-    textSubmit: 'Find films',
-    textHelp: 'Try a genre, a topic, a runtime or "like Arrival but lighter".',
-    resultsTitle: 'Your five',
+    textLabel: 'Or in your own words',
+    textPlaceholder: 'like Arrival, but newer',
+    textSubmit: 'Find',
+    /** The folded request: its name for assistive tech, a typed sentence as it shows, and the way back to the chooser. */
+    request: 'Your request',
+    quoted: (text: string) => `“${text}”`,
+    changeMood: 'Change',
+    editText: 'Edit',
+    resultsTitle: 'Five for tonight',
+    /** Read out when the picks arrive; `subject` is the mood or the quoted sentence. */
+    arrived: (n: number, subject?: string) => `${filmCount(n)}${subject ? ` for ${subject}` : ''}`,
     understood: 'Understood',
-    idle: 'Choose a mood or type a request to see five films.',
-    loading: 'Picking five films…',
+    loading: 'Finding five films…',
     loadingModel: 'Reading your request. The first one after a restart loads the language model and can take a few seconds.',
     empty: 'No film fits all of that. Try a longer runtime, another company or fewer words.',
     unclear: (text: string) => `I could not read “${text}”. Pick a mood or try a genre, a director or a film title.`,
@@ -214,12 +222,14 @@ export const en = {
     seriesSearch: (title: string) => `Find ${title} in search`,
     didYouMean: (title: string, year: number | null) => `Did you mean ${withYear(title, year)}?`,
     /** After 8 s on picks and 5 s on the lists and Stats. */
-    slow: 'Still working. This can take a few more seconds.',
-    errorTitle: 'Something went wrong',
+    slow: 'This is slow. Still trying.',
+    failed: 'That did not work. Check the connection.',
     retry: 'Try again',
-    fewer: (n: number) => `Only ${n} ${n === 1 ? 'film fits' : 'films fit'} every limit you set.`,
+    /** A short set: "Three films fit. [Change limits] to see more." */
+    fewer: (n: number) => `${filmCount(n)} ${n === 1 ? 'fits' : 'fit'}.`,
+    fewerMore: 'to see more.',
     kidsFill: (n: number) => `Only ${n} ${n === 1 ? 'film fits' : 'films fit'} this mood with kids. Close ones follow.`,
-    more: 'Five more',
+    more: 'Show five more',
     page: (from: number, to: number) => `Picks ${from}–${to} for this request`,
     restart: 'Back to the first five',
     noMore: 'No more films fit this request. Change the mood, the runtime or the company.',
@@ -232,10 +242,8 @@ export const en = {
     tasteNote: (n: number) => `Tuned by ${n} ${n === 1 ? 'film' : 'films'} you loved, disliked or added to your list.`,
     tasteNeutral: 'Films you rated ‘It was OK’ stay out of your picks but do not tune them.',
     tasteEdit: 'Edit',
-    filters: 'Describe it or set limits',
-    /** The closed filters row: the runtime, then the company once it is known. */
-    filtersSummary: (runtime: string, company: string | null) => (company ? `${runtime} · ${company}` : runtime),
-    filtersGroup: 'Request and limits',
+    limitsGroup: 'Limits',
+    limitsDone: 'Done',
   },
   actions: {
     group: (title: string) => `What to do with ${title}`,

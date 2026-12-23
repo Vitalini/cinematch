@@ -30,9 +30,8 @@ test('with no keys set, the whole flow runs on templates, shows no TMDB notice a
   });
 
   await page.goto('/');
-  await page.getByTestId('filters-toggle').click();
   await page.getByLabel(t.tonight.textLabel).fill('a funny film for two');
-  await page.getByRole('button', { name: 'Find films' }).click();
+  await page.getByRole('button', { name: 'Find', exact: true }).click();
   const cards = page.getByTestId('film-card');
   await expect(cards.first()).toBeVisible({ timeout: 30_000 });
   await expect(page.getByRole('list', { name: 'Understood' })).toContainText('As a couple');
@@ -48,8 +47,9 @@ test('with no keys set, the whole flow runs on templates, shows no TMDB notice a
   for (const why of whys) expect([...DETAILS, ...CARD_LINES].some((re) => re.test(why)), why).toBe(true);
   expect(new Set(whys).size).toBe(whys.length);
 
+  await page.getByTestId('request-change').click();
   await page.getByLabel(t.tonight.textLabel).fill('like Arrival but lighter');
-  await page.getByRole('button', { name: 'Find films' }).click();
+  await page.getByRole('button', { name: 'Find', exact: true }).click();
   await expect(page.getByRole('list', { name: 'Understood' })).toContainText('Like Arrival');
   await expect(page.getByText('Close to what you described')).toHaveCount(0);
 

@@ -1,9 +1,8 @@
 'use client';
 
 import { useCallback, useRef, useState } from 'react';
-import { t } from '../i18n/index.ts';
 import type { Pick, RecommendBody, RecommendResponse } from '../server/recommend-service.ts';
-import { api, ApiError, isAbort } from './api-client.ts';
+import { api, isAbort } from './api-client.ts';
 import { canAskMore, capExclude, excludeFor, newChain, PICKS_K, replacementOf, requestKey, restoredItems, withPage, withRejected, type Chain } from './pick-chain.ts';
 import { askForMood, noteShown, sessionIds, sessionMood } from './session-picks.ts';
 
@@ -18,26 +17,29 @@ export type ShownItem = Pick & { requestId: string };
 
 export type PicksView =
   | { status: 'idle' }
-  | { status: 'loading'; slowModel: boolean }
-  /**
-   * `request`: the body `data` answers, without `exclude`. `items`: the cards on the page, which a
-   * replacement changes in place. `page`: 1 for the first five. `more`: a next page can be asked
-   * for. `refreshing`: the cards stay on screen while the list is rebuilt. `replacing`: the film
-   * whose card is being replaced. `placed`: the films put on the page in place (a replacement, an undone
-   * one), which the status line names instead of the list.
-   */
-  | {
-      status: 'done';
-      request: RecommendRequestBody;
-      data: RecommendResponse;
-      items: ShownItem[];
-      page: number;
-      more: boolean;
-      refreshing: boolean;
-      replacing?: string | null;
-      placed?: readonly string[];
-    }
-  | { status: 'error'; message: string };
+  /** `kept`: the last good page, which comes back when this request fails. */
+  | { status: 'loading'; slowModel: boolean; kept?: DoneView }
+  | DoneView
+  | { status: 'error' };
+
+/**
+ * `request`: the body `data` answers, without `exclude`. `items`: the cards on the page, which a
+ * replacement changes in place. `page`: 1 for the first five. `more`: a next page can be asked
+ * for. `refreshing`: the cards stay on screen while the list is rebuilt. `replacing`: the film
+ * whose card is being replaced. `failed`: a later request failed and these cards are the last good
+ * ones; "page" when it asked for another page of them.
+ */
+export interface DoneView {
+  status: 'done';
+  request: RecommendRequestBody;
+  data: RecommendResponse;
+  items: ShownItem[];
+  page: number;
+  more: boolean;
+  refreshing: boolean;
+  replacing?: string | null;
+  failed?: 'request' | 'page';
+}
 
 /** A reaction that takes a card off the page and asks for a film to take its place. */
 export type ReplaceKind = 'not_this' | 'hide';
@@ -62,6 +64,11 @@ interface Asked {
   more: boolean;
   items: ShownItem[];
 }
+/** The arguments of a request, to repeat it as it was. */
+type Load = [body: RecommendRequestBody, chain: Chain, index: number, opts?: { slowModel?: boolean; refresh?: boolean }];
+
+/** The cards on screen, or the ones a loading request would give back. */
+const keptOf = (v: PicksView): DoneView | undefined => (v.status === 'done' ? v : v.status === 'loading' ? v.kept : undefined);
 
 const shownItems = (data: RecommendResponse): ShownItem[] => data.items.map((i) => ({ ...i, requestId: data.requestId }));
 
@@ -69,15 +76,19 @@ const ask = (body: RecommendRequestBody, exclude: readonly string[], signal: Abo
   api<RecommendResponse>('/api/v1/recommend', { method: 'POST', body: exclude.length ? { ...body, exclude } : body, signal, timeoutMs: slowModel ? MODEL_LIMIT_MS : PICKS_LIMIT_MS });
 
 /**
- * One pick list: asks for picks and pages through them ("Five more"), keeps the last request, and
+ * One pick list: asks for picks and pages through them ("Show five more"), keeps the last request, and
  * replaces one card in place after "Not this" or "Hide". The same request again is the next page;
  * any other request starts a new chain. A newer request aborts an older one. A mood request also
- * leaves out the films other moods showed in this visit (`session-picks.ts`).
+ * leaves out the films other moods showed in this visit (`session-picks.ts`). A request that fails
+ * gives the last good page back, and Try again repeats the failed one.
  */
 export function usePicks() {
   const [view, setView] = useState<PicksView>({ status: 'idle' });
   const inFlight = useRef<AbortController | null>(null);
   const last = useRef<Asked | null>(null);
+  /** The page that comes back when a request fails, and the request that failed. */
+  const good = useRef<Asked | null>(null);
+  const failed = useRef<Load | null>(null);
 
   const start = () => {
     inFlight.current?.abort();
@@ -85,19 +96,19 @@ export function usePicks() {
     inFlight.current = ctrl;
     return ctrl;
   };
-  /**
-   * Puts a changed page on screen, `placed` the film put in a slot; a view that is no longer the
-   * page keeps its state.
-   */
-  const show = (next: Asked, extra: { replacing?: string | null }, placed?: string) => {
+  /** Puts a changed page on screen; a view that is no longer the page keeps its state. */
+  const show = (next: Asked, extra: { replacing?: string | null }) => {
+    if (good.current === last.current) good.current = next;
     last.current = next;
-    setView((v) => (v.status === 'done' ? { ...v, items: next.items, more: next.more, ...extra, ...(placed ? { placed: [...(v.placed ?? []), placed] } : {}) } : v));
+    setView((v) => (v.status === 'done' ? { ...v, items: next.items, more: next.more, ...extra } : v));
   };
 
-  const load = useCallback(async (body: RecommendRequestBody, chain: Chain, index: number, opts: { slowModel?: boolean; refresh?: boolean } = {}): Promise<boolean> => {
+  const load = useCallback(async (...asked: Load): Promise<boolean> => {
+    const [body, chain, index, opts = {}] = asked;
     const ctrl = start();
     last.current = { body, chain, index, more: false, items: [] };
-    setView((v) => (opts.refresh && v.status === 'done' ? { ...v, refreshing: true } : { status: 'loading', slowModel: opts.slowModel === true }));
+    failed.current = null;
+    setView((v) => (opts.refresh && v.status === 'done' ? { ...v, refreshing: true, failed: undefined } : { status: 'loading', slowModel: opts.slowModel === true, kept: keptOf(v) }));
     const mood = sessionMood(body);
     const chainIds = excludeFor(chain, index);
     const send = (exclude: string[]) => ask(body, exclude, ctrl.signal, opts.slowModel);
@@ -109,17 +120,22 @@ export function usePicks() {
       if (mood) noteShown(mood, items.map((i) => i.film.id));
       const shown = withPage(chain, index, items.map((i) => i.film.id));
       const more = canAskMore(shown, items.length);
-      last.current = { body, chain: shown, index, more, items };
+      last.current = good.current = { body, chain: shown, index, more, items };
       setView({ status: 'done', request: body, data, items, page: index + 1, more, refreshing: false });
       return true;
     } catch (err) {
       if (isAbort(err) || ctrl.signal.aborted) return false;
-      setView({ status: 'error', message: err instanceof ApiError ? err.message : t.errors.generic });
+      failed.current = asked;
+      if (good.current) last.current = good.current;
+      setView((v) => {
+        const kept = keptOf(v);
+        return kept ? { ...kept, refreshing: false, replacing: null, failed: index > 0 ? 'page' : 'request' } : { status: 'error' };
+      });
       return false;
     }
   }, []);
 
-  /** "Five more": the next page of the request on screen. */
+  /** "Show five more": the next page of the request on screen. */
   const more = useCallback(() => {
     const prev = last.current;
     return prev?.more ? load(prev.body, prev.chain, prev.chain.pages.length, { refresh: true }) : Promise.resolve(false);
@@ -130,7 +146,7 @@ export function usePicks() {
     (body: RecommendRequestBody, opts: { slowModel?: boolean } = {}): Promise<boolean> => {
       const key = requestKey(body);
       const prev = last.current?.chain.key === key ? last.current : null;
-      return prev?.more ? more() : load(body, newChain(key, prev?.chain.rejected), 0, opts);
+      return prev?.more && !failed.current ? more() : load(body, newChain(key, prev?.chain.rejected), 0, opts);
     },
     [load, more],
   );
@@ -141,10 +157,11 @@ export function usePicks() {
     return prev ? load(prev.body, newChain(prev.chain.key, prev.chain.rejected), 0, { refresh: true }) : Promise.resolve(false);
   }, [load]);
 
-  /** Asks for the last page again, keeping the cards on screen meanwhile (Try again). */
-  const refresh = useCallback(() => {
-    const prev = last.current;
-    return prev ? load(prev.body, prev.chain, prev.index, { refresh: true }) : Promise.resolve(false);
+  /** Try again: repeats the request that failed, keeping the cards on screen meanwhile. */
+  const retry = useCallback(() => {
+    if (!failed.current) return Promise.resolve(false);
+    const [body, chain, index, opts] = failed.current;
+    return load(body, chain, index, { ...opts, refresh: true });
   }, [load]);
 
   /**
@@ -189,7 +206,7 @@ export function usePicks() {
     if (mood) noteShown(mood, [next.film.id]);
     const items = cur.items.map((i) => (i.film.id === filmId ? next : i));
     const shown = withPage(cur.chain, cur.index, [next.film.id]);
-    show({ ...cur, chain: shown, items, more: canAskMore(shown, items.length) }, { replacing: null }, next.film.id);
+    show({ ...cur, chain: shown, items, more: canAskMore(shown, items.length) }, { replacing: null });
     return { old: prev.items[slot]!, next, slot, kind, key: chain.key, index: prev.index };
   }, []);
 
@@ -205,7 +222,7 @@ export function usePicks() {
     const chain = r.kind === 'not_this' ? withRejected(cur.chain, { restore: r.old.film.id }) : cur.chain;
     const restored = cur.chain.key === r.key && cur.index === r.index ? restoredItems(cur.items, r) : null;
     const items = restored ?? cur.items;
-    show({ ...cur, chain, items, more: canAskMore(chain, items.length) }, {}, restored ? r.old.film.id : undefined);
+    show({ ...cur, chain, items, more: canAskMore(chain, items.length) }, {});
     return restored != null;
   }, []);
 
@@ -213,9 +230,9 @@ export function usePicks() {
   const clear = useCallback(() => {
     inFlight.current?.abort();
     inFlight.current = null;
-    last.current = null;
+    last.current = good.current = failed.current = null;
     setView({ status: 'idle' });
   }, []);
 
-  return { view, run, more, restart, refresh, replace, restore, clear };
+  return { view, run, more, restart, retry, replace, restore, clear };
 }

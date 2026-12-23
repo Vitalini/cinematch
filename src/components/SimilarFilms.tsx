@@ -23,7 +23,7 @@ export function SimilarFilms() {
   const [seed, setSeed] = useState<FilmView | null>(null);
   const [modifiers, setModifiers] = useState<OfferedModifier[]>([]);
   const [company, setCompany] = useState<Company>('solo');
-  const { view, run, more, restart, refresh, replace, restore, clear } = usePicks();
+  const { view, run, more, restart, retry, replace, restore, clear } = usePicks();
   const resultsRef = useRef<HTMLHeadingElement>(null);
 
   const ask = (film: FilmView, mods: readonly OfferedModifier[], co: Company) => void run({ seed: { filmId: film.id, modifiers: [...mods].sort() }, company: co, k: PICKS_K });
@@ -75,7 +75,7 @@ export function SimilarFilms() {
           </h2>
           {view.status === 'done' && <UnderstoodChips understood={view.data.understood} />}
         </div>
-        <PickList view={view} idle={t.similar.idle} onRefresh={refresh} onMore={more} onRestart={restart} onReplace={replace} onRestore={restore} />
+        <PickList view={view} idle={t.similar.idle} onRetry={retry} onMore={more} onRestart={restart} onReplace={replace} onRestore={restore} />
       </section>
     </div>
   );

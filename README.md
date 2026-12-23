@@ -180,8 +180,12 @@ Unread text is quoted with a search link; a near title offers a correction inste
 choosing a film. Title chips include the year. Other words can match by meaning. A negated genre
 ("not a western", "no romcoms") leaves that genre out of the picks; Understood shows it as Without.
 
-**Five more gives the next page.** A full page offers five more films with the same limits and
-no title repeated from earlier pages. Asking the same request again also advances when Five more
+**A request folds over its films.** On a phone the moods, the text field and the limits fold into one
+bar when the films arrive; Change opens them again. A laptop keeps them beside the films. A new limit
+asks again at once, and a failed request leaves the last films on the page.
+
+**"Show five more" gives the next page.** A full page offers five more films with the same limits and
+no title repeated from earlier pages. Asking the same request again also advances when a next page
 is available. Back to the first five restarts the request; rejected films stay out. When no film
 remains, the page says so and offers a restart.
 

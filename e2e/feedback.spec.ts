@@ -176,6 +176,7 @@ test('watchlist add and remove, and a seen film with its rating in the history',
   await expect(cards(page).nth(1).getByTestId('inline-message')).toContainText(t.rating.savedNext);
   await settled(page);
   const refreshed = page.waitForResponse((r) => r.url().endsWith('/api/v1/recommend') && r.request().method() === 'POST');
+  await page.getByTestId('request-change').click();
   await page.getByRole('button', { name: /^Cozy/ }).click();
   expect((await refreshed).ok()).toBe(true);
   await expect(cards(page).first()).toBeVisible();

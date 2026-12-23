@@ -1,5 +1,5 @@
 /**
- * "Five more" pages through one request. The server keeps no chain: each page is the same request
+ * "Show five more" pages through one request. The server keeps no chain: each page is the same request
  * with every film the chain has shown, and every film rejected with "Not this", in `exclude`.
  */
 

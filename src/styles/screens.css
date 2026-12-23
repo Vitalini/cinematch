@@ -7,13 +7,12 @@
   display: none;
 }
 
-/* "New here? Teach it your taste  Not now": one line under the title, each control 44 px high. */
+/* "New here? Teach it your taste  Not now": one line under the limits, each control 44 px high. */
 .first-run {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   column-gap: var(--space-3);
-  margin-top: var(--space-2);
   font-size: var(--text-s);
 }
 
@@ -23,7 +22,6 @@
 
 /* The taste line runs as text, so "Edit" follows its last word instead of taking a line. */
 .taste-note {
-  margin-top: var(--space-2);
   font-size: var(--text-s);
   font-weight: var(--weight-medium);
 }
@@ -32,8 +30,90 @@
   margin-top: 0;
 }
 
-/* The filters row under the moods: its name over the limits in force, the typed request and the
-   limits in a panel below it. Two short lines fit the phone and the laptop rail alike. */
+/* The folded request: the mood or the typed sentence over the limits in force, and the way back to
+   the chooser. It sticks to the top, under the header where the header sticks too; a low screen, such as a
+   phone on its side, keeps its height for the cards. */
+.folded {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  margin: 0 calc(-1 * var(--gutter));
+  padding: var(--space-2) var(--gutter);
+  border-bottom: 1px solid var(--rule-strong);
+  background: var(--bg);
+}
+
+.folded-text {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.folded-name {
+  display: -webkit-box;
+  overflow: hidden;
+  font-family: var(--font-display);
+  font-size: var(--text-l);
+  font-weight: var(--weight-medium);
+  line-height: var(--leading-l);
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.folded-limits,
+.limits-line {
+  color: var(--ink-muted);
+}
+
+@media (min-width: 1000px) {
+  .folded {
+    top: 76px;
+  }
+}
+
+@media (max-height: 599px) {
+  .folded {
+    position: static;
+  }
+}
+
+@media (min-width: 1180px) {
+  .folded {
+    display: none;
+  }
+}
+
+/* The limits line: the limits in force, and the link that opens them in place. */
+.limits-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.limits-row .link-button {
+  flex-shrink: 0;
+  margin-right: calc(-1 * var(--space-1));
+}
+
+.limits-panel {
+  display: grid;
+  gap: var(--space-5);
+  margin-top: var(--space-2);
+}
+
+.limits-panel[hidden] {
+  display: none;
+}
+
+.ask-notes .help {
+  margin-top: 0;
+}
+
+/* The row that opens more questions in About you: its name over a hint. */
 .filters-toggle {
   display: flex;
   align-items: center;
@@ -76,16 +156,6 @@
 
 .filters-toggle[aria-expanded='true'] .filters-chevron {
   transform: rotate(180deg);
-}
-
-.filters-panel {
-  display: grid;
-  gap: var(--space-5);
-  margin-top: var(--space-5);
-}
-
-.filters-panel[hidden] {
-  display: none;
 }
 
 /* The Taste screen: the starting point, theme packs, a search, a grid of covers to rate and the

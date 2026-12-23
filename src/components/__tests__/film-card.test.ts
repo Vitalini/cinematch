@@ -161,7 +161,7 @@ describe('a pick card', () => {
         refreshing: false,
       },
       idle: '',
-      onRefresh: async () => true,
+      onRetry: async () => true,
       onMore: async () => true,
       onRestart: async () => true,
       onReplace: async () => null,

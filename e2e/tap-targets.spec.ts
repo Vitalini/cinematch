@@ -60,11 +60,14 @@ test('every control is at least 44 px in its smaller side on a 390 px phone', as
   const cards = page.getByTestId('film-card');
   await expect(cards).toHaveCount(5);
   await expectTapTargets(page, 'picks');
-  // The typed request, Find films and the Runtime and Watching radios sit behind the filters row.
+  // "Change" opens the moods and the typed request; the limits open from their line.
+  await page.getByTestId('request-change').click();
+  await expect(page.locator('.mood').first()).toBeVisible();
+  await expectTapTargets(page, 'the chooser over the picks');
   await page.getByTestId('filters-toggle').click();
   await expect(page.getByTestId('filters-panel')).toBeVisible();
-  await expectTapTargets(page, 'filters open');
-  await page.getByTestId('filters-toggle').click();
+  await expectTapTargets(page, 'limits open');
+  await page.getByTestId('limits-done').click();
   await expect(page.getByTestId('filters-panel')).toBeHidden();
 
   const watchlist = cards.nth(0).locator('[data-action="watchlist"]');

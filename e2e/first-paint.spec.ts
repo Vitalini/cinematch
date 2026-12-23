@@ -1,7 +1,7 @@
 import { t } from '../src/i18n/index.ts';
 import { expect, test, type Page } from '@playwright/test';
 
-/** The sum of layout shifts inside the Tonight hero from navigation start until the profile answered. */
+/** The sum of layout shifts inside Tonight's title and the visitor's line from navigation start until the profile answered. */
 async function heroShift(page: Page): Promise<number> {
   const profile = page.waitForResponse((r) => r.url().endsWith('/api/v1/profile'));
   await page.goto('/');
@@ -9,10 +9,10 @@ async function heroShift(page: Page): Promise<number> {
   // One more frame, so a shift caused by the answer is recorded.
   await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
   return page.evaluate(() => {
-    const hero = document.querySelector('.hero');
+    const parts = [...document.querySelectorAll('.hero, .ask-notes')];
     type Shift = PerformanceEntry & { value: number; sources?: Array<{ node?: Node | null }> };
     const entries = performance.getEntriesByType('layout-shift') as Shift[];
-    return entries.filter((e) => e.sources?.some((s) => s.node && hero?.contains(s.node))).reduce((sum, e) => sum + e.value, 0);
+    return entries.filter((e) => e.sources?.some((s) => s.node && parts.some((p) => p.contains(s.node!)))).reduce((sum, e) => sum + e.value, 0);
   });
 }
 

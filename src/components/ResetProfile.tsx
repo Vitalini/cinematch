@@ -5,6 +5,7 @@ import { t } from '../i18n/index.ts';
 import { api } from './api-client.ts';
 import { BirthYearField } from './BirthYearField.tsx';
 import { forget } from './session-picks.ts';
+import { forgetRequest } from './tonight-session.ts';
 import { forgetAboutAsked } from './visitor.ts';
 
 type Step = 'idle' | 'confirm' | 'working' | 'done' | 'failed';
@@ -12,8 +13,8 @@ type Step = 'idle' | 'confirm' | 'working' | 'done' | 'failed';
 /**
  * The profile panels of the History screen: the year of birth, and the reset that deletes the
  * device profile after a confirmation step built into the page. A reset also forgets that this
- * browser answered the About you step, so the fresh profile is asked again, and the films this
- * visit has shown.
+ * browser answered the About you step, so the fresh profile is asked again, and the films and the
+ * last request of this visit.
  */
 export function ResetProfile({ birthYear, onReset }: { birthYear: number | null; onReset(): void }) {
   const [step, setStep] = useState<Step>('idle');
@@ -28,6 +29,7 @@ export function ResetProfile({ birthYear, onReset }: { birthYear: number | null;
       await api('/api/v1/profile', { method: 'DELETE' });
       forgetAboutAsked();
       forget();
+      forgetRequest();
       setStep('done');
       onReset();
     } catch {

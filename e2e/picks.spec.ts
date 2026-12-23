@@ -43,7 +43,7 @@ test('a first visit goes through onboarding, then a mood gives five cards with r
     expect(await card.getByTestId('film-why').evaluate((el) => getComputedStyle(el).fontSize)).toBe('18px');
     // The line opens with a visually hidden "Why this film: "; the reason itself follows it.
     await expect(card.getByTestId('film-why')).toHaveText(new RegExp(`^${t.card.whyIntro}\\S`));
-    expect(loved).not.toContain(await card.getByRole('heading').textContent());
+    expect(loved).not.toContain(await card.getByRole('heading', { level: 3 }).textContent());
   }
 });
 
@@ -55,16 +55,15 @@ test('a request day changes no pick, and a fresh film among the picks carries th
     await page.goto(origin);
     await page.getByRole('button', { name: new RegExp(`^${t.moods.calm_beautiful.label}`) }).click();
     await expect(cards).toHaveCount(5);
-    return cards.getByRole('heading').allTextContents();
+    return cards.getByRole('heading', { level: 3 }).allTextContents();
   };
   const undated = new URL(baseURL!);
   undated.port = String(Number(undated.port) - 1);
   expect(await picks(baseURL!)).toEqual(await picks(undated.href));
 
   await page.goto(baseURL!);
-  await page.getByTestId('filters-toggle').click();
-  await page.getByLabel('Or describe it').fill('a drama from 2023');
-  await page.getByRole('button', { name: 'Find films' }).click();
+  await page.getByLabel('Or in your own words').fill('a drama from 2023');
+  await page.getByRole('button', { name: 'Find', exact: true }).click();
   const fresh = cards.filter({ has: page.getByRole('heading', { name: 'Perfect Days' }) });
   await expect(fresh.locator('.card-facts')).toContainText('2023 · ', { timeout: 30_000 });
   await expect(fresh.locator('.card-fresh')).toHaveText(t.card.fresh);
@@ -74,9 +73,9 @@ test('a request day changes no pick, and a fresh film among the picks carries th
 test('free text with a runtime limit returns films inside the limit', async ({ page }) => {
   await page.goto('/');
   await page.getByTestId('filters-toggle').click();
-  await page.getByRole('radio', { name: '≤ 120 min' }).check();
-  await page.getByLabel('Or describe it').fill('a dark thriller');
-  await page.getByRole('button', { name: 'Find films' }).click();
+  await page.getByRole('radio', { name: 'Up to 120 min' }).check();
+  await page.getByLabel('Or in your own words').fill('a dark thriller');
+  await page.getByRole('button', { name: 'Find', exact: true }).click();
   const cards = page.getByTestId('film-card');
   await expect(cards.first()).toBeVisible({ timeout: 30_000 });
   await expect(page.getByRole('list', { name: 'Understood' })).toContainText('Genre: Thriller');

@@ -48,9 +48,11 @@ for (const width of [360, 320]) {
       await page.getByRole('button', { name: /^Cozy/ }).click();
       await expect(page.getByTestId('film-card')).toHaveCount(5);
       await expectNoOverflow('picks');
+      await page.getByTestId('request-change').click();
+      await expectNoOverflow('the chooser over the picks');
       await page.getByTestId('filters-toggle').click();
       await expect(page.getByTestId('filters-panel')).toBeVisible();
-      await expectNoOverflow('open filters');
+      await expectNoOverflow('open limits');
     });
 
     test('the card actions, the rating words and the detail are whole', async ({ page }) => {

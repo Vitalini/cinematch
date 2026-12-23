@@ -22,6 +22,7 @@ test('one OK tap saves a pick to History and excludes it from the next picks', a
   await expect(card(page, title).getByRole('radio', { name: t.rating.ok, exact: true })).toHaveAttribute('aria-checked', 'true');
   await expect(card(page, title).getByTestId('inline-message')).toContainText(t.rating.savedNext);
   const refreshed = page.waitForResponse((r) => r.url().endsWith('/api/v1/recommend') && r.request().method() === 'POST');
+  await page.getByTestId('request-change').click();
   await page.getByRole('button', { name: /^Cozy/ }).click();
   expect((await refreshed).ok()).toBe(true);
   await expect(cards(page).first()).toBeVisible();

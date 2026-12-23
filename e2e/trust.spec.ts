@@ -4,7 +4,7 @@ import { EMPTY_ABOUT, type AboutYou } from '../src/server/about-answers.ts';
 const familyTitles = ['Paddington 2', 'My Neighbor Totoro', "Kiki's Delivery Service"];
 const cards = (page: Page) => page.getByTestId('film-card');
 const understood = (page: Page) => page.getByRole('list', { name: 'Understood' });
-const titles = (page: Page) => cards(page).getByRole('heading').allTextContents();
+const titles = (page: Page) => cards(page).getByRole('heading', { level: 3 }).allTextContents();
 
 async function seed(page: Page, about: AboutYou) {
   await page.goto('/onboarding');
@@ -19,9 +19,8 @@ async function profile(page: Page) {
 }
 
 async function ask(page: Page, text: string) {
-  if (await page.getByTestId('filters-toggle').getAttribute('aria-expanded') === 'false') await page.getByTestId('filters-toggle').click();
-  await page.getByLabel('Or describe it').fill(text);
-  await page.getByRole('button', { name: 'Find films', exact: true }).click();
+  await page.getByLabel('Or in your own words').fill(text);
+  await page.getByRole('button', { name: 'Find', exact: true }).click();
 }
 
 async function phone(page: Page, ...controls: Locator[]) {
@@ -50,6 +49,7 @@ test('With kids returns only family films', async ({ page }) => {
 test('the Kids preset can change for tonight without changing the saved answer', async ({ page }) => {
   await seed(page, { ...EMPTY_ABOUT, watchWith: ['kids'] });
   await page.goto('/');
+  await expect(page.getByTestId('limits-line')).toHaveText('With kids · Any length');
   await page.getByTestId('filters-toggle').click();
   await expect(page.getByRole('radio', { name: 'With kids', exact: true })).toBeChecked();
   await expect(page.getByTestId('company-preset')).toHaveText('Set from your About you answers');
@@ -58,8 +58,7 @@ test('the Kids preset can change for tonight without changing the saved answer',
   await expect(page.getByTestId('company-preset')).toHaveCount(0);
   await page.getByRole('button', { name: /^Cozy/ }).click();
   await expect(cards(page)).toHaveCount(5);
-  await expect(understood(page)).toContainText('Solo');
-  await expect(understood(page)).not.toContainText('With kids');
+  await expect(page.getByTestId('folded-request')).toContainText('Solo · Any length');
   await page.reload();
   await page.getByTestId('filters-toggle').click();
   await expect(page.getByRole('radio', { name: 'With kids', exact: true })).toBeChecked();
@@ -72,7 +71,7 @@ test('a director request returns only that director’s four fixture films', asy
   await expect(page.getByTestId('understood-person')).toHaveText('Director: Denis Villeneuve');
   await expect(cards(page)).toHaveCount(4);
   expect((await titles(page)).sort()).toEqual(['Arrival', 'Dune', 'Prisoners', 'Sicario']);
-  await expect(page.getByText('Only 4 films fit every limit you set.', { exact: true })).toBeVisible();
+  await expect(page.getByTestId('short-set')).toHaveText('Four films fit. Change limits to see more.');
   await expect(page.getByTestId('more-picks')).toHaveCount(0);
   await phone(page);
 });
@@ -103,7 +102,8 @@ test('a near title offers a correction instead of silently picking another film'
   await expect(cards(page)).toHaveCount(0);
   await phone(page, correction);
   await correction.click();
-  await expect(page.getByLabel('Or describe it')).toHaveValue('like Arrival');
+  await expect(page.getByTestId('folded-name')).toHaveText('“like Arrival”');
+  await expect(page.locator('.text-input')).toHaveValue('like Arrival');
   await expect(understood(page)).toContainText('Like Arrival (2016)');
   await expect(cards(page).first()).toBeVisible();
 });
@@ -127,13 +127,13 @@ test('era and negation words appear in Understood', async ({ page }) => {
   await phone(page);
 });
 
-test('Five more has no repeated title and Back restores the first pick', async ({ page }) => {
+test('Show five more has no repeated title and Back restores the first pick', async ({ page }) => {
   await page.goto('/');
   await page.getByRole('button', { name: /^Cozy/ }).click();
   await expect(cards(page)).toHaveCount(5);
   const first = await titles(page);
   const more = page.getByTestId('more-picks');
-  await expect(more).toHaveText('Five more');
+  await expect(more).toHaveText('Show five more');
   await phone(page, more);
   await more.click();
   await expect(page.getByTestId('picks-page')).toHaveText('Picks 6–10 for this request');
@@ -141,12 +141,12 @@ test('Five more has no repeated title and Back restores the first pick', async (
   const second = await titles(page);
   expect(new Set(second).size).toBe(5);
   for (const title of second) expect(first).not.toContain(title);
-  await expect(page.getByRole('list', { name: 'Your five' })).toBeFocused();
+  await expect(page.getByRole('list', { name: 'Five for tonight' })).toBeFocused();
   const back = page.getByTestId('picks-restart');
   await phone(page, more, back);
   await back.click();
   await expect(page.getByTestId('picks-page')).toHaveCount(0);
-  await expect(cards(page).first().getByRole('heading')).toHaveText(first[0]!);
+  await expect(cards(page).first().getByRole('heading', { level: 3 })).toHaveText(first[0]!);
 });
 
 test('search labels close titles when the requested title is absent', async ({ page }) => {

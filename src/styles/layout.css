@@ -476,7 +476,7 @@ main {
   }
 }
 
-/* Tonight and Similar: controls, then picks; side by side on a desktop. */
+/* Similar: controls, then picks; side by side on a desktop. */
 .tonight {
   display: grid;
   gap: var(--space-6);
@@ -486,11 +486,6 @@ main {
   display: grid;
   gap: var(--space-6);
   align-content: start;
-}
-
-/* Tonight: the filters row sits close under the moods it narrows. */
-.controls-tight {
-  gap: var(--space-4);
 }
 
 .results {
@@ -513,8 +508,7 @@ main {
   line-height: var(--leading-xl);
 }
 
-/* A laptop: the moods in a 380 px rail beside the picks, and on Tonight the title and the
-   first-visit or taste line on one row, so the tiles and the five cards fit one screen. */
+/* A laptop: the controls in a 380 px rail beside the picks. */
 @media (min-width: 1000px) {
   .tonight {
     grid-template-columns: 380px minmax(0, 1fr);
@@ -523,34 +517,57 @@ main {
   }
 
   .hero-tonight {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: space-between;
-    gap: var(--space-3) var(--space-6);
-    padding: var(--space-5) 0 var(--space-6);
-  }
-
-  .hero-tonight .eyebrow,
-  .hero-tonight .lead {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    margin: -1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-    white-space: nowrap;
-  }
-
-  .hero-tonight .first-run,
-  .hero-tonight .taste-note {
-    margin-top: 0;
+    padding: var(--space-5) 0 var(--space-4);
   }
 }
 
-/* In the narrow desktop column the request field and its button stack. */
-@media (min-width: 1000px) {
-  .controls .text-row {
-    grid-template-columns: minmax(0, 1fr);
+/* Tonight: the chooser, then the picks. A request folds the chooser into one bar; from 1180 px the
+   moods stand as a list beside the request and the picks, and nothing folds. */
+.ask,
+.ask-main {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-4);
+  align-content: start;
+}
+
+.ask-main > .results {
+  margin-top: var(--space-4);
+}
+
+@media (max-width: 1179px) {
+  /* A grid cell would hold the bar in its own row; in a block it sticks along the whole page. */
+  .ask[data-folded] {
+    display: block;
+  }
+
+  .hero-tonight[data-folded] {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .ask[data-folded] :is(.moods, .text-form, .ask-notes),
+  .ask[data-folded]:not([data-limits]) .limits {
+    display: none;
+  }
+
+  .ask[data-folded] .limits {
+    padding-top: var(--space-3);
+  }
+
+  .ask[data-folded] .results-head {
+    margin-bottom: var(--space-3);
+  }
+}
+
+@media (min-width: 1180px) {
+  .ask {
+    grid-template-columns: 280px minmax(0, 1fr);
+    gap: 2.5rem;
+    align-items: start;
   }
 }

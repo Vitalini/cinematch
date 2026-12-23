@@ -132,7 +132,7 @@ describe('two chosen states and little accent', () => {
 
   /** A chosen view, answer or filter: the inverse fill. */
   const VIEWS = [
-    ".mood[aria-pressed='true']",
+    ".modifier-grid .mood[aria-pressed='true']",
     '.segment input:checked + span',
     ".choice-chip[aria-pressed='true']",
     ".theme-chip[aria-pressed='true']",
@@ -144,6 +144,7 @@ describe('two chosen states and little accent', () => {
   });
 
   it('shows a chosen value in the accent', () => {
+    expect(style(".mood-grid .mood[aria-pressed='true']")).toMatchObject({ background: 'var(--accent-soft)', 'border-color': 'var(--accent)' });
     expect(style(".rating-choice-option[aria-checked='true']")).toMatchObject({ background: 'var(--accent)', color: 'var(--accent-ink)', 'font-weight': 'var(--weight-semibold)' });
     for (const s of [".action-primary[aria-pressed='true']", ".action-seen[aria-pressed='true']"])
       expect(style(s)).toMatchObject({ background: 'var(--accent-soft)', 'border-color': 'var(--accent)', 'font-weight': 'var(--weight-semibold)' });

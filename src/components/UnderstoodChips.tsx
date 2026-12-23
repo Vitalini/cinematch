@@ -11,13 +11,14 @@ interface Chip {
 /** A left-out genre by its theme name when it has one (the never genres), else by its genre name ("Western"). */
 const withoutLabel = (genre: string) => (t.themes as Partial<Record<string, { label: string }>>)[genre]?.label ?? genreLabel(genre);
 
-function understoodChips(u: Understood): Chip[] {
+/** `named`: the page says the mood and the limits beside the chips, so they are left out. */
+function understoodChips(u: Understood, named: boolean): Chip[] {
   const chips: Chip[] = [];
   const add = (text: string, testId?: string, value?: string) => chips.push({ text, testId, value });
   if (u.seed) add(t.understood.like(u.seed.title, u.seed.year));
   if (u.seed?.modifiers.length) add(joinWords(u.seed.modifiers.map((m) => t.modifiers[m]!)));
   if (u.person) add(u.person.role === 'director' ? t.understood.director(u.person.name) : t.understood.actor(u.person.name), 'understood-person');
-  if (u.moodId) add(t.understood.mood(t.moods[u.moodId].label));
+  if (u.moodId && !named) add(t.understood.mood(t.moods[u.moodId].label));
   if (u.axes) {
     const words = axisWords(u.axes);
     if (words) add(t.understood.axes(words));
@@ -26,8 +27,8 @@ function understoodChips(u: Understood): Chip[] {
   if (u.era) add(u.era.from === u.era.to ? t.understood.year(u.era.from) : t.understood.era(u.era.from), 'understood-era');
   if (u.releasedSince) add(t.understood.releasedSince(u.releasedSince), 'understood-released');
   for (const word of u.applied ?? []) add(t.understood.applied[word], 'understood-applied', word);
-  if (u.maxRuntimeMin != null) add(t.understood.runtime(u.maxRuntimeMin));
-  add(t.company[u.company]);
+  if (u.maxRuntimeMin != null && !named) add(t.understood.runtime(u.maxRuntimeMin));
+  if (!named) add(t.company[u.company]);
   if (u.includeDocumentaries) add(t.understood.documentaries);
   if (u.lesserKnown) add(t.understood.lesserKnown);
   // An answer with no picks by design matched nothing by meaning.
@@ -40,16 +41,19 @@ function understoodChips(u: Understood): Chip[] {
 
 /**
  * What the server took from the request, as chips above the cards, and under them each phrase it
- * read and left out, with the reason.
+ * read and left out, with the reason. A request that is only a mood has none, unless the profile
+ * changed what fits it.
  */
-export function UnderstoodChips({ understood }: { understood: Understood }) {
+export function UnderstoodChips({ understood, named = false }: { understood: Understood; named?: boolean }) {
+  const chips = understoodChips(understood, named);
+  if (chips.length === 0) return null;
   return (
     <>
       <ul className="chips" aria-label={t.tonight.understood}>
         <li className="chips-label" aria-hidden="true">
           {t.tonight.understood}
         </li>
-        {understoodChips(understood).map((c) => (
+        {chips.map((c) => (
           <li className="chip" key={c.text} data-testid={c.testId} data-value={c.value}>
             {c.text}
           </li>

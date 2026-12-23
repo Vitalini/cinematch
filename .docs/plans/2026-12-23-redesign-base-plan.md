@@ -116,6 +116,12 @@ Not in this pull request:
 | U3: facts in the detail | also a row "Awards" | U2 took the awards out of the reasons, and no other place names them. |
 | U3: five cards inside the laptop viewport | the test asks for the twelve moods, the block beside the text and no sideways scroll | The new card is taller by design. |
 | U3: the listed specs | also `catalogue.spec.ts` | It read the facts line by its old class. |
+| U4: the listed files | also `usePicks.ts`, `PickList.tsx`, `SimilarFilms.tsx`, `UnderstoodChips.tsx`, `ResetProfile.tsx` | The failure that keeps the last good set, the short set and the forgotten request live there. |
+| U4: the listed specs | also `narrow.spec.ts`, `feedback.spec.ts` and `seen.spec.ts`, one "Change" press each | They press a control that is folded while cards are on screen. |
+| U4: Understood | for a mood the chips name only what the bar does not (a ceiling, an age rule, left-out genres) | The bar already names the mood, the company and the length. |
+| U4: polite live region | one short status line; the card list is no live region, on Similar too | A live list reads five whole cards aloud. |
+| U4: the limits line above cards on a phone | hidden with the chooser; it shows under the bar when a card or a short set opens the limits | The bar names the limits. A second line costs the first card its place. |
+| U4: focus after a change of a limit | stays on the limit | The person may change a second one. The status line says the result. |
 
 #### Deferred to Follow-Up Work
 

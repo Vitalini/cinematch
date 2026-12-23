@@ -19,6 +19,12 @@ no releases yet.
   reasons, how the film feels on four scales next to the films you loved, the facts and your rating.
 - Undo, Try again and other messages about a pick show on its card. When no other film fits, the card
   stays and offers to change the limits.
+- Tonight asks with twelve moods, a text field that is always there and one line with the limits, all on
+  the first phone screen. When the films arrive the request folds into a bar with Change, so the first
+  film stands at the top; a laptop shows the moods as a list beside the films.
+- A new limit asks again at once. A failed request says so in place, with Try again, and keeps the last
+  films. A slow one says so after eight seconds. A short set says how many films fit.
+- Tonight keeps the last request while you visit other screens. A reload clears it.
 - Pages fit phones down to 320 px, and an unknown address shows a page in the style of the app.
 
 ### Added

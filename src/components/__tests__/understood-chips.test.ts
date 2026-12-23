@@ -46,6 +46,15 @@ describe('understood chips', () => {
     expect(render({ company: 'solo', releasedSince: '2024-12-01' })).toContain('data-testid="understood-released">Released since December 2024<');
   });
 
+  it('leaves out what the request line already names', () => {
+    const named = (understood: Understood) => renderToStaticMarkup(createElement(UnderstoodChips, { understood, named: true }));
+    expect(named({ company: 'solo', moodId: 'scary', maxRuntimeMin: 120 })).toBe('');
+    const html = named({ company: 'kids', moodId: 'scary', ceiling: 'gentle' });
+    expect(html).toContain('understood-ceiling');
+    expect(html).not.toContain(t.company.kids);
+    expect(html).not.toContain(t.moods.scary.label);
+  });
+
   it('shows no meaning match on an answer with no picks by design', () => {
     expect(render({ company: 'solo', unclear: true, semantic: true })).not.toContain('understood-semantic');
     expect(render({ company: 'solo', series: { id: 'Q1', title: 'Breaking Bad' }, semantic: true })).not.toContain('understood-semantic');

@@ -48,14 +48,12 @@ test('With kids and Funny labels the fill and keeps every card in the family poo
 /** The card titles Tonight shows for a text typed alone on a fresh page. */
 async function typedAlone(page: Page, text: string): Promise<string[]> {
   await page.goto('/');
-  const filters = page.getByTestId('filters-toggle');
-  if ((await filters.getAttribute('aria-expanded')) === 'false') await filters.click();
-  await page.getByLabel('Or describe it').fill(text);
+  await page.getByLabel('Or in your own words').fill(text);
   const answered = page.waitForResponse((r) => r.url().endsWith('/api/v1/recommend') && r.request().method() === 'POST');
-  await page.getByRole('button', { name: 'Find films', exact: true }).click();
+  await page.getByRole('button', { name: 'Find', exact: true }).click();
   await answered;
   await expect(cards(page)).toHaveCount(5);
-  return cards(page).getByRole('heading').allTextContents();
+  return cards(page).getByRole('heading', { level: 3 }).allTextContents();
 }
 
 // City of God is the fixture film with an original title (Cidade de Deus).

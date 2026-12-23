@@ -676,7 +676,18 @@
   margin-top: var(--space-3);
 }
 
-/* "Five more", under the cards across the column. */
+/* A line for the words of a loading list, there before the words are, so they do not push the cards. */
+.loading-words {
+  min-height: 1.5rem;
+  color: var(--ink-muted);
+}
+
+.loading-words + .card-list,
+.results > .state-error + * {
+  margin-top: var(--space-3);
+}
+
+/* "Show five more", under the cards across the column. */
 .picks-more {
   width: 100%;
   margin-top: var(--space-5);
