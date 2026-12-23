@@ -79,7 +79,7 @@ flowchart TD
 | Mood fit | Four mood axes (tone, pace, intensity, complexity) and mood fits come from `catalog/film-tags.jsonl`. Films without tags use the zero-shot fallback. | `src/data/axes/`, `src/engine/moods.ts` |
 | Taste vector | Loved films, legacy ratings of 8 or more and the watchlist add up to a taste vector; dislikes pull it away. It was OK excludes a film without tuning taste. Taste reaches half its weight at two ratings. | `src/server/profile.ts`, `src/engine/weights.ts` |
 | Ranking | A weighted score of taste, mood, quality, popularity and content similarity, then maximal marginal relevance for variety, with at most two films per series or primary genre. | `src/engine/score.ts`, `src/engine/mmr.ts` |
-| Reasons | Every pick carries structured reason facts ("close to a film you loved", "fits the mood: slow pace and layered", critic score). Templates turn them into English lines. | `src/engine/reasons.ts`, `src/server/reason-templates.ts` |
+| Reasons | Every pick carries structured reason facts ("close to a film you loved", "fits the mood"). Templates turn the strongest one into a line on the card, or two words for how the film feels. No two of the five cards say the same thing. | `src/engine/reasons.ts`, `src/server/reason-line.ts` |
 
 The engine in `src/engine/` is pure: no database, model, network, clock or randomness. The same
 input gives the same five films. `src/server/recommend-service.ts` wires the parser, the
@@ -316,6 +316,7 @@ Reproduce the rule checks on a catalog copy:
 npm run eval:age -- --dir <catalog-copy>   # age P1, P3 and P4: OK; P2 report only
 npm run eval:about -- --dir <catalog-copy> # about A1-A6, A9-A16: OK; A7, A8 report only
 npm run eval:text -- --dir <catalog-copy>  # text X1-X7: OK
+npm run eval:reasons -- --dir <catalog-copy> # reason lines of every mood, no repeats: OK
 ```
 
 ## Quick start

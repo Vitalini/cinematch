@@ -16,6 +16,9 @@ const film = (over: Partial<FilmView> = {}): FilmView => ({
   primaryGenre: 'romance',
   excerpt: 'A clerk lends his flat to his bosses.',
   wikipediaUrl: 'https://en.wikipedia.org/wiki/The_Apartment',
+  directors: ['Billy Wilder'],
+  criticScore: 0.94,
+  awardWins: 6,
   ...over,
 });
 
@@ -49,8 +52,8 @@ describe('the compact film card', () => {
   });
 
   it('shows the reason line, named for assistive tech, and leaves it out when there is none', () => {
-    const html = card(film(), 'Directed by Billy Wilder · 94% critic score');
-    expect(html).toContain(`data-testid="film-why"><span class="visually-hidden">${t.card.whyIntro}</span>Directed by Billy Wilder · 94% critic score</p>`);
+    const html = card(film(), 'Close to Sabrina, which you loved.');
+    expect(html).toContain(`data-testid="film-why"><span class="visually-hidden">${t.card.whyIntro}</span>Close to Sabrina, which you loved.</p>`);
     expect(card(film())).not.toContain('film-why');
   });
 
@@ -83,7 +86,7 @@ describe('the compact film card', () => {
 });
 
 describe('a pick card', () => {
-  const pick: Pick = { film: film(), why: 'Directed by Billy Wilder', reasons: ['A reason'], score: 1, onList: false };
+  const pick: Pick = { film: film(), why: 'Light tone and slow pace.', whyKey: 'feel:tone-low+pace-low', reasons: ['A reason'], score: 1, onList: false };
   const html = renderToStaticMarkup(
     createElement(PickList, {
       view: {

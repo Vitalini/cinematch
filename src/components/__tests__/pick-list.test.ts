@@ -7,8 +7,9 @@ import { PickList, replacedText } from '../PickList.tsx';
 import type { RecommendRequestBody } from '../usePicks.ts';
 
 const pick = (n: number): Pick => ({
-  film: { id: `Q${n}`, title: `Film ${n}`, year: 2000 + n, runtimeMin: 100, genres: ['drama'], primaryGenre: 'drama', excerpt: null, wikipediaUrl: null },
+  film: { id: `Q${n}`, title: `Film ${n}`, year: 2000 + n, runtimeMin: 100, genres: ['drama'], primaryGenre: 'drama', excerpt: null, wikipediaUrl: null, directors: [], criticScore: null, awardWins: 0 },
   why: 'A reason',
+  whyKey: 'title:Q1',
   reasons: ['A reason'],
   score: 1,
   onList: false,

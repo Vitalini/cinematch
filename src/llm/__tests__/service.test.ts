@@ -1,11 +1,16 @@
 import { desc, sql } from 'drizzle-orm';
+import * as fc from 'fast-check';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { EMBEDDING_DIM, type Embedder } from '../../data/embed/model.ts';
 import { openDb, type DbHandle } from '../../db/client.ts';
 import { loadFixtureCatalog } from '../../db/fixture-catalog.ts';
-import { profile, recommendationLog, tmdbDisplay } from '../../db/schema.ts';
-import { byTitle, fixtureVector } from '../../engine/__tests__/fixture-source.ts';
+import { film, profile, recommendationLog, tmdbDisplay } from '../../db/schema.ts';
+import { byTitle, fixtureFilms, fixtureVector } from '../../engine/__tests__/fixture-source.ts';
+import { MOOD_IDS, type Axis } from '../../engine/moods.ts';
+import { recommend } from '../../engine/recommend.ts';
+import { t, type AxisLevel } from '../../i18n/index.ts';
 import { createPgSource } from '../../server/candidates.ts';
+import { loadProfile } from '../../server/profile.ts';
 import { loadTextNames } from '../../server/text-names.ts';
 import { recommendForProfile, type RecommendBody, type RecommendResponse } from '../../server/recommend-service.ts';
 import { createRuntime, type Runtime } from '../../server/runtime.ts';
@@ -118,34 +123,77 @@ describe('recommend with the optional LLM', () => {
     expect(api.calls).toHaveLength(0);
   });
 
-  it('rewords card lines that pass the fact check, keeps the template for a foreign title, and sends no TMDB data', async () => {
-    const expected = await recommendForProfile(plain, profileId, { company: 'solo', moodId: 'tense', k: 5 });
-    const [first, second] = expected.items;
+  it('rewords a card line that keeps its lead, keeps the template for the others, and sends no TMDB data, critic score or other reason', async () => {
+    const request: RecommendBody = { company: 'solo', moodId: 'tense', k: 5 };
+    await h.db.update(film).set({ criticScores: [{ source: 'metacritic', value: 0.93 }], awardWins: 7 });
+    const expected = await recommendForProfile(plain, profileId, request);
+    const words = (n: number) => expected.items[n]!.whyKey.replace('feel:', '').split('+').map((w) => {
+      const [axis, level] = w.split('-') as [Axis, AxisLevel];
+      return t.axes[axis][level];
+    });
     await h.db.insert(tmdbDisplay).values(expected.items.map((i, n) => ({ filmId: i.film.id, tmdbId: 500 + n, posterPath: `/p${n}.jpg`, voteAverage: 7.1, voteCount: 50 })));
+    const ids = expected.items.map((i) => i.film.id);
     const { api, llm } = llmWith([
       Response.json(
         toolReply(WHY_TOOL.name, {
           picks: [
-            { filmId: first!.film.id, why: `A tense night with ${first!.film.title}.` },
-            { filmId: second!.film.id, why: 'As gripping as The Dark Knight.' },
+            { filmId: ids[0], why: `Tonight is ${words(0).join(' and ')}.` },
+            { filmId: ids[1], why: `As ${words(1).join(' and ')} as The Dark Knight.` },
+            { filmId: ids[2], why: 'A great film for tonight.' },
+            // The first four words of the card above it.
+            { filmId: ids[3], why: `${expected.items[2]!.why.replace(/\.$/, '')}, but ${words(3).join(' and ')}.` },
           ],
         }),
       ),
     ]);
-    const got = await recommendForProfile(await withLlm(llm), profileId, { company: 'solo', moodId: 'tense', k: 5 });
+    const got = await recommendForProfile(await withLlm(llm), profileId, request);
     await h.db.execute(sql`delete from tmdb_display`);
+    await h.db.update(film).set({ criticScores: [], awardWins: 0 });
 
-    expect(got.items.map((i) => i.film.id)).toEqual(expected.items.map((i) => i.film.id));
-    expect(got.items[0]!.why).toBe(`A tense night with ${first!.film.title}.`);
-    expect(got.items[1]!.why).toBe(second!.why);
-    expect(got.items.slice(2).map((i) => i.why)).toEqual(expected.items.slice(2).map((i) => i.why));
+    expect(got.items.map((i) => i.film.id)).toEqual(ids);
+    expect(got.items[0]!.why).toBe(`Tonight is ${words(0).join(' and ')}.`);
+    expect(got.items.slice(1).map((i) => i.why)).toEqual(expected.items.slice(1).map((i) => i.why));
     // The details keep the template lines.
     expect(got.items.map((i) => i.reasons)).toEqual(expected.items.map((i) => i.reasons));
 
-    const sent = JSON.stringify(api.calls.map((c) => c.body));
+    const calls = api.calls.map((c) => c.body as { messages: Array<{ content: string }> });
+    const sent = JSON.stringify(calls);
+    expect(got.items[0]!.film).toMatchObject({ criticScore: 0.93, awardWins: 7 });
     expect(got.items[0]!.film.tmdb).toBeDefined();
-    expect(sent).not.toMatch(/tmdb|poster|vote|\/p0\.jpg/i);
+    expect(sent).not.toMatch(/tmdb|poster|vote|\/p0\.jpg|critic|93|award win/i);
+    const facts = (JSON.parse(calls[0]!.messages[0]!.content) as Array<{ facts: string[] }>).map((p) => p.facts.at(-1));
+    expect(facts).toEqual(expected.items.map((i) => i.why));
     const [log] = await h.db.select().from(recommendationLog).orderBy(desc(recommendationLog.createdAt)).limit(1);
     expect(log!.llmUsed).toBe(true);
   });
+
+  it('marks the title inside a reworded line', async () => {
+    const request: RecommendBody = { company: 'solo', seed: { filmId: byTitle('Arrival'), modifiers: [] }, k: 5 };
+    const { items } = await recommendForProfile(plain, profileId, request);
+    const near = items.find((i) => i.whyKey.startsWith('seed:'))!;
+    expect(near.why.slice(near.whyTitle!.start, near.whyTitle!.start + near.whyTitle!.length)).toBe('Arrival');
+    const { llm } = llmWith([Response.json(toolReply(WHY_TOOL.name, { picks: [{ filmId: near.film.id, why: 'You liked Arrival, so try this one tonight.' }] }))]);
+    const got = (await recommendForProfile(await withLlm(llm), profileId, request)).items.find((i) => i.film.id === near.film.id)!;
+    expect(got).toMatchObject({ why: 'You liked Arrival, so try this one tonight.', whyTitle: { start: 10, length: 7 } });
+  });
+});
+
+describe('the reason lines and the ranking', () => {
+  it('never change which films a request gets, or their order', async () => {
+    await fc.assert(
+      fc.asyncProperty(
+        fc.constantFrom(...MOOD_IDS),
+        fc.constantFrom('solo' as const, 'kids' as const),
+        fc.subarray(fixtureFilms.map((f) => f.id), { maxLength: 10 }),
+        fc.constantFrom('feel:tone-low+pace-low', 'loved:Q1', 'plain:comedy:95', 'about:era_fit'),
+        async (moodId, company, ids, key) => {
+          const request = { moodId, company, excludeIds: ids };
+          const { items } = await recommend({ request, profile: await loadProfile(h.db, profileId), catalogVersion: plain.catalogVersion }, { source: plain.source });
+          const got = await recommendForProfile(plain, profileId, { moodId, company, k: 5, exclude: ids, taken: ids.map((filmId) => ({ filmId, key })) });
+          expect(got.items.map((i) => i.film.id)).toEqual(items.map((i) => i.filmId));
+        },
+      ),
+      { numRuns: 40 },
+    );
+  }, 60_000);
 });

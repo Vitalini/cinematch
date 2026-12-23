@@ -9,7 +9,7 @@ import { titleAndYear } from '../film-label.ts';
 import { SuggestionText } from '../SimilarFilms.tsx';
 import { SearchResults } from '../SearchResults.tsx';
 
-const film = (id: string, title: string, year: number): FilmView => ({ id, title, year, runtimeMin: 116, genres: ['science_fiction'], primaryGenre: 'science_fiction', excerpt: null, wikipediaUrl: null });
+const film = (id: string, title: string, year: number): FilmView => ({ id, title, year, runtimeMin: 116, genres: ['science_fiction'], primaryGenre: 'science_fiction', excerpt: null, wikipediaUrl: null, directors: [], criticScore: null, awardWins: 0 });
 const hit = (f: FilmView): SearchHit => ({ kind: 'film', film: f, match: 'fuzzy', state: { seen: false, rating: null, seenKind: null, onList: false } });
 
 describe('search says when it shows only the closest titles', () => {

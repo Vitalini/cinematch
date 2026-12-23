@@ -1,3 +1,4 @@
+import type { AxisPoint } from '../engine/moods.ts';
 import type { FilmView } from '../server/films.ts';
 
 /**
@@ -99,7 +100,7 @@ const UNTAGGED_SATURATION = 16;
 /** Lightness by tone, 1 (light) to 5 (dark). */
 const TONE_LIGHT = [0, 82, 74, 34, 27, 20];
 
-export function coverOf(film: Pick<FilmView, 'id' | 'primaryGenre' | 'look'>): Cover {
+export function coverOf(film: Pick<FilmView, 'id' | 'primaryGenre'> & { look?: Pick<AxisPoint, 'tone' | 'intensity'> }): Cover {
   const seed = hash(film.id);
   const base = GENRE_HUE[film.primaryGenre ?? ''] ?? FALLBACK_HUE;
   const tone = film.look?.tone ?? 4;

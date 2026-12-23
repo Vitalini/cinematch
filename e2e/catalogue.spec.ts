@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { t } from '../src/i18n/index.ts';
 import { EMPTY_ABOUT } from '../src/server/about-answers.ts';
 
 const cards = (page: Page) => page.getByTestId('film-card');
@@ -36,7 +37,8 @@ test('With kids and Funny labels the fill and keeps every card in the family poo
   await expect(page.getByTestId('kids-fill')).toHaveText('Only 1 film fits this mood with kids. Close ones follow.');
   await expect(cards(page).first().getByRole('heading')).toHaveText('Paddington 2');
   const totoro = cards(page).filter({ has: page.getByRole('heading', { name: 'My Neighbor Totoro', exact: true }) });
-  await expect(totoro.getByTestId('film-why')).toContainText('Close to ‘Cozy’');
+  await totoro.getByTestId('card-more').click();
+  await expect(totoro.locator('.card-reasons')).toContainText(t.reasons.closeMood('Cozy'));
   await expect(totoro.locator('.card-meta')).toHaveText(/ · Animation$/);
   for (const title of await cards(page).getByRole('heading').allTextContents()) {
     expect(familyTitles).toContain(title);

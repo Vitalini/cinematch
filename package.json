@@ -76,6 +76,7 @@
     "eval:gate": "tsx src/eval/gate.ts",
     "eval:age": "tsx src/eval/age.ts",
     "eval:about": "tsx src/eval/about.ts",
+    "eval:reasons": "tsx src/eval/reasons.ts",
     "eval:text": "tsx src/eval/text.ts",
     "eval:arms": "tsx src/eval/arms.ts",
     "eval:seeds": "tsx src/eval/seeds.ts",

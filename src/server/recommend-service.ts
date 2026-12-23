@@ -5,18 +5,18 @@ import { minorRule } from '../engine/age.ts';
 import { MOOD_IDS } from '../engine/moods.ts';
 import { DEFAULT_K, recommend } from '../engine/recommend.ts';
 import { DEFAULT_WEIGHTS, ENGINE_VERSION } from '../engine/weights.ts';
-import type { Axes, Ceiling, Company, MoodId, ReasonFact, RecommendRequest, RecommendResult, SeedModifier } from '../engine/types.ts';
+import type { Axes, Ceiling, Company, MoodId, RecommendRequest, RecommendResult, SeedModifier } from '../engine/types.ts';
 import { genreLabel } from '../i18n/index.ts';
-import { llmExplain } from '../llm/explain.ts';
+import { leadAt, llmExplain, type PickFacts } from '../llm/explain.ts';
 import { llmParseText } from '../llm/parse-query.ts';
-import { directorNames, filmViews, type FilmView } from './films.ts';
+import { filmViews, type FilmView } from './films.ts';
 import { textNames } from './text-names.ts';
 import { parseText, unreadText, withReleaseBound, type AppliedWord, type DroppedPhrase, type ParsedText } from './parse-text.ts';
 import { loadAboutYou, statedOf } from './about-store.ts';
 import { loadProfile, viewerOf } from './profile.ts';
 import { latestReactions } from './reactions.ts';
-import { cardLines } from './reason-line.ts';
-import { PRIVATE_FACTS, renderReasons } from './reason-templates.ts';
+import { cardLines, KEY_RE, opening, type TitleMark } from './reason-line.ts';
+import { askedLevels, renderReasons } from './reason-templates.ts';
 import { requestDay } from './request-day.ts';
 import type { Runtime } from './runtime.ts';
 
@@ -32,7 +32,9 @@ export const MAX_EXCLUDE = 100;
  * The body of `POST /api/v1/recommend`. Free text is parsed on the server; its limits win over the
  * form's. Without a company (in the body or the text) the "About you" answers preset it. `exclude`
  * lists the films the client has shown in this chain of pages ("Five more"); the server keeps no
- * chain, so the next page is the same request with every shown film excluded.
+ * chain, so the next page is the same request with every shown film excluded. `taken` names the
+ * cards that stay on the page by the keys of their lines, so a new card says something else. It
+ * never reaches the engine or the log.
  */
 export const recommendBody = z
   .object({
@@ -43,6 +45,7 @@ export const recommendBody = z
     seed: z.object({ filmId: qid, modifiers: z.array(z.enum(MODIFIERS)).max(4).default([]) }).strict().optional(),
     k: z.number().int().min(1).max(10).default(DEFAULT_K),
     exclude: z.array(qid).max(MAX_EXCLUDE).optional(),
+    taken: z.array(z.object({ filmId: qid, key: z.string().max(64).regex(KEY_RE, 'expected the key of a reason line') }).strict()).max(10).optional(),
   })
   .strict();
 export type RecommendBody = z.infer<typeof recommendBody>;
@@ -88,9 +91,13 @@ export interface Understood {
 
 export interface Pick {
   film: FilmView;
-  /** The card's reason line: a fact about this film first, then why it fits the request. */
+  /** The card's reason: one sentence that no other card of the page repeats. */
   why: string;
-  /** English reason lines in the engine's order, for the card's details. */
+  /** What `why` leads with, as a short code. The client sends it back in `taken`. */
+  whyKey: string;
+  /** The place of a film title inside `why`. Absent when it names no film. */
+  whyTitle?: TitleMark;
+  /** Every reason as a sentence, in the engine's order, for the card's details. */
   reasons: string[];
   score: number;
   /** True when the film is on the profile's watchlist. */
@@ -105,14 +112,15 @@ export interface RecommendResponse {
   catalogVersion: string;
 }
 
-/** The selection facts the optional LLM may reword: catalog facts and template lines, no TMDB field. */
-const pickFacts = (p: Pick) => ({
+/** What the optional LLM reads to reword a card's line: catalog facts and that line, no TMDB field and no other reason. */
+const pickFacts = (p: Pick, lead: readonly string[]): PickFacts => ({
   filmId: p.film.id,
   title: p.film.title,
   year: p.film.year,
   runtimeMin: p.film.runtimeMin,
   genres: p.film.genres.map(genreLabel),
-  reasons: p.reasons,
+  reasons: [p.why],
+  lead,
 });
 
 const minDefined = (a?: number, b?: number) => (a == null ? b : b == null ? a : Math.min(a, b));
@@ -158,7 +166,8 @@ export async function recommendForProfile(rt: Runtime, profileId: string, body: 
   const referenced = result.items.flatMap((i) => i.reasons.flatMap((f) => (f.kind === 'similar_to_liked' ? f.filmIds : f.kind === 'similar_to_seed' ? [f.filmId] : [])));
   const seedId = request.seed?.filmId;
   const close = named ? parsed?.didYouMean : undefined;
-  const shown = [...result.items.map((i) => i.filmId), ...referenced, ...(seedId ? [seedId] : []), ...(close ? [close.filmId] : [])];
+  const lovedOnPage = (body.taken ?? []).flatMap((l) => (l.key.startsWith('loved:') ? [l.key.slice('loved:'.length)] : []));
+  const shown = [...result.items.map((i) => i.filmId), ...referenced, ...lovedOnPage, ...(seedId ? [seedId] : []), ...(close ? [close.filmId] : [])];
   const views = new Map((await filmViews(rt.db, [...new Set(shown)], today)).map((v) => [v.id, v]));
   const title = (id: string) => views.get(id)?.title ?? id;
   // Films on the watchlist keep that mark on their cards.
@@ -166,24 +175,24 @@ export async function recommendForProfile(rt: Runtime, profileId: string, body: 
   const listed = new Set(latest.filter((r) => r.kind === 'watchlist').map((r) => r.film_id));
   const modifiers = request.seed?.modifiers ?? [];
 
-  const ctx = { title, modifiers };
-  const shownItems = result.items.filter((i) => views.has(i.filmId));
-  const directors = await directorNames(rt.db, shownItems.map((i) => i.filmId));
-  const lines = cardLines(shownItems.map((i) => ({ facts: i.reasons, directors: directors.get(i.filmId) ?? [] })), ctx);
-  const rendered = shownItems.map((i, n) => ({
-    pick: { film: views.get(i.filmId)!, why: lines[n]!.why, reasons: renderReasons(i.reasons, ctx), score: i.score, onList: listed.has(i.filmId) },
-    facts: i.reasons,
-    private: lines[n]!.private,
-  }));
-  const items = rendered.map((r) => r.pick);
-  // With the optional LLM on, a card line is reworded when the reworded line passes the fact check.
-  // A line that carries the viewer's own answers keeps them: it is not reworded.
-  const rewordable = rendered.filter((r) => !r.private);
-  const shared = (facts: readonly ReasonFact[]) => renderReasons(facts.filter((f) => !PRIVATE_FACTS.has(f.kind)), ctx);
-  const reworded = rt.llm ? await llmExplain(rewordable.map((r) => ({ ...pickFacts(r.pick), reasons: shared(r.facts) })), rt.llm) : null;
-  for (const { pick } of rewordable) {
+  const ctx = { title, modifiers, asked: askedLevels(request), seed: seedId ? views.get(seedId) : undefined };
+  const page = result.items.flatMap((item) => (views.has(item.filmId) ? [{ item, film: views.get(item.filmId)! }] : []));
+  const lines = cardLines(page.map(({ item, film }) => ({ film, facts: item.reasons })), ctx, body.taken);
+  const items = page.map(({ item, film }, n): Pick => {
+    const { why, key, title: whyTitle } = lines[n]!;
+    return { film, why, whyKey: key, ...(whyTitle && { whyTitle }), reasons: renderReasons(item.reasons, ctx, why), score: item.score, onList: listed.has(film.id) };
+  });
+  // With the optional LLM on, a card line is reworded when the reworded line keeps its lead and
+  // passes the fact check. A line that carries the viewer's own answers is never sent.
+  const rewordable = items.flatMap((pick, n) => (lines[n]!.lead.length && !lines[n]!.private ? [{ pick, lead: lines[n]!.lead }] : []));
+  const reworded = rt.llm ? await llmExplain(rewordable.map((r) => pickFacts(r.pick, r.lead)), rt.llm) : null;
+  let anyReworded = false;
+  for (const { pick, lead } of rewordable) {
     const why = reworded?.get(pick.film.id);
-    if (why) pick.why = why;
+    if (!why || items.some((other) => other !== pick && opening(other.why) === opening(why))) continue;
+    pick.why = why;
+    anyReworded = true;
+    if (pick.whyTitle) pick.whyTitle = { start: leadAt(why, lead[0]!), length: lead[0]!.length };
   }
 
   // The log keeps the text, not its 768-d vector.
@@ -196,7 +205,7 @@ export async function recommendForProfile(rt: Runtime, profileId: string, body: 
       engineVersion: result.engineVersion,
       weights: result.weights,
       filmIds: result.items.map((i) => i.filmId),
-      llmUsed: parsedByLlm || (reworded?.size ?? 0) > 0,
+      llmUsed: parsedByLlm || anyReworded,
     })
     .returning({ id: recommendationLog.id });
 

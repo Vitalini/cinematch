@@ -22,7 +22,7 @@ if (isMain(import.meta.url)) {
     const text = process.argv.slice(2).join(' ') || 'something like Arrival but lighter, under two hours, for a date';
     const parsed = await llm.callTool({ system: PARSE_SYSTEM, user: text, tool: PARSE_TOOL, schema: parsedQuerySchema, maxTokens: 1024 });
     console.log(`parse (${llm.model}): ${parsed ? JSON.stringify(parsed) : 'fallback to the rules'}`);
-    const sample = { filmId: 'Q1', title: 'Sample Film', year: 2016, runtimeMin: 116, genres: ['Science fiction'], reasons: ["Fits 'Mind-bending': dark tone, slow pace"] };
+    const sample = { filmId: 'Q1', title: 'Sample Film', year: 2016, runtimeMin: 116, genres: ['Science fiction'], reasons: ['Dark tone and slow pace.'], lead: ['dark', 'slow'] };
     const why = await llmExplain([sample], llm);
     console.log(`why: ${why?.get('Q1') ?? 'template line kept'}`);
     if (!parsed || !why?.size) process.exitCode = 1;

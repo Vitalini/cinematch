@@ -7,6 +7,9 @@ const titles = (n: number) => `${n.toLocaleString('en')} ${n === 1 ? 'title' : '
 /** A film title with its year when the catalog has one: "Arrival (2016)". */
 const withYear = (title: string, year: number | null) => (year == null ? title : `${title} (${year})`);
 
+/** "a comedy", "an action film", "an 87-minute drama": numbers read aloud from 8, 11 and 18 take "an". */
+const withArticle = (words: string, capital = false) => `${capital ? 'A' : 'a'}${/^([aeiou]|8|1[18]\b)/i.test(words) ? 'n' : ''} ${words}`;
+
 /** Every string the UI shows. Templates take their values as arguments. */
 export const en = {
   app: {
@@ -343,35 +346,70 @@ export const en = {
     } satisfies Record<DropReason, (phrase: string, other: string) => string>,
   },
   modifiers: { lighter: 'lighter', darker: 'darker', shorter: 'shorter', faster: 'faster', newer: 'newer' } satisfies Record<SeedModifier, string>,
+  /** The three words of each mood axis: under 0.4, from 0.4 to 0.6, over 0.6. */
   axes: {
-    tone: { low: 'light tone', high: 'dark tone' },
-    pace: { low: 'slow pace', high: 'fast pace' },
-    intensity: { low: 'gentle', high: 'intense' },
-    complexity: { low: 'simple to follow', high: 'layered' },
+    tone: { low: 'light', mid: 'mixed', high: 'dark' },
+    pace: { low: 'slow', mid: 'steady', high: 'fast' },
+    intensity: { low: 'gentle', mid: 'some tension', high: 'intense' },
+    complexity: { low: 'easy to follow', mid: 'some layers', high: 'layered' },
   },
+  /** The same word where it stands without the name of its axis: "light tone", but "gentle". */
+  axisPhrase: { tone: (word: string) => `${word} tone`, pace: (word: string) => `${word} pace`, intensity: (word: string) => word, complexity: (word: string) => word },
+  /** What a film of each genre is called in a sentence: "a comedy", "a science fiction film". */
+  genreNouns: {
+    action: 'action film',
+    adventure: 'adventure film',
+    animation: 'animated film',
+    biography: 'biography',
+    comedy: 'comedy',
+    crime: 'crime film',
+    documentary: 'documentary',
+    drama: 'drama',
+    family: 'family film',
+    fantasy: 'fantasy film',
+    history: 'historical film',
+    horror: 'horror film',
+    music: 'music film',
+    mystery: 'mystery',
+    romance: 'romance',
+    science_fiction: 'science fiction film',
+    sport: 'sports film',
+    thriller: 'thriller',
+    war: 'war film',
+    western: 'western',
+  } as Record<string, string>,
   reasons: {
-    similarToLiked: (titles: string) => `Close to ${titles}, which you loved`,
-    similarToSeed: (title: string) => `In the spirit of ${title}`,
-    similarToSeedShifted: (title: string, words: string) => `Like ${title}, but ${words}`,
-    moodMatch: (mood: string, axes: string) => (axes ? `Fits ‘${mood}’: ${axes}` : `Fits ‘${mood}’`),
-    matchesRequestAxes: (axes: string) => `Matches what you asked for: ${axes}`,
-    matchesRequest: 'Close to what you described',
-    acclaimBoth: (pct: number, wins: number) => `${pct}% critic score, ${wins} award ${wins === 1 ? 'win' : 'wins'}`,
-    acclaimCritics: (pct: number) => `${pct}% critic score`,
-    acclaimAwards: (wins: number) => `${wins} award ${wins === 1 ? 'win' : 'wins'}`,
-    runtimeFit: (minutes: number, limit: number) => `${minutes} min, inside your ${limit}-minute limit`,
-    hiddenGem: 'A lesser-known pick',
-    eraFit: 'From the years your taste in films took shape',
-    lovedGenre: (what: string) => `You said you love ${what}`,
-    likedEra: (phrase: string) => `You said you like ${phrase}`,
-    withKids: 'You said you watch with kids',
-    closeMood: (mood: string) => `Close to ‘${mood}’`,
-    directedBy: (names: string) => `Directed by ${names}`,
-    /** Mood words as a line of their own: "Dark tone and slow pace". */
-    feel: (words: string) => `${words.charAt(0).toUpperCase()}${words.slice(1)}`,
-    /** Joins the parts of a card's reason line. */
-    part: ' · ',
-    fallback: 'A strong all-round match for tonight',
+    similarToLiked: (titles: string) => `Close to ${titles}, which you loved.`,
+    similarToSeed: (title: string) => `In the spirit of ${title}.`,
+    similarToSeedShifted: (title: string, words: string) => `Like ${title}, but ${words}.`,
+    /** The seed with what truly differs: "Like Arrival, 4 years newer and 12 minutes shorter." */
+    similarToSeedApart: (title: string, differences: string) => `Like ${title}, ${differences}.`,
+    yearsNewer: (n: number) => (n === 1 ? 'a year newer' : `${n} years newer`),
+    minutesShorter: (n: number) => (n === 1 ? 'a minute shorter' : `${n} minutes shorter`),
+    moodMatch: (mood: string, words: string) => (words ? `Fits “${mood}”: ${words}.` : `Fits “${mood}”.`),
+    matchesRequestAxes: (words: string) => `What you asked for: ${words}.`,
+    matchesRequest: 'Close to what you described.',
+    runtimeFit: (minutes: number, limit: number) => `${minutes} min, inside your ${limit}-minute limit.`,
+    hiddenGem: 'A lesser-known film.',
+    eraFit: 'From the years your taste in films took shape.',
+    lovedGenre: (what: string) => `You said you love ${what}.`,
+    likedEra: (phrase: string) => `You said you like ${phrase}.`,
+    withKids: 'You said you watch with kids.',
+    closeMood: (mood: string) => `Close to “${mood}”.`,
+    /** Two words of the request that the film meets: "Slow and gentle, as you asked." */
+    asked: (words: string) => `${words}, as you asked.`,
+    /** Two feel words of the film: "Light tone and easy to follow." */
+    feel: (words: string) => `${words}.`,
+    /** Plain facts, for a film with no feel words: "A 95-minute comedy from 1994." */
+    plain: (noun: string, minutes: number | null, year: number | null) => {
+      const what = minutes != null ? `${minutes}-minute ${noun}` : noun;
+      return `${withArticle(what, true)}${year != null ? ` from ${year}` : ''}.`;
+    },
+    /** The same facts in another order: "From 1994, a comedy of 95 minutes." */
+    plainFromYear: (noun: string, minutes: number | null, year: number) => `From ${year}, ${withArticle(noun)}${minutes != null ? ` of ${minutes} minutes` : ''}.`,
+    /** The last form, which no other film shares: "Speed is an action film." */
+    plainTitled: (title: string, noun: string) => `${title} is ${withArticle(noun)}.`,
+    film: 'film',
     and: ' and ',
     list: ', ',
   },

@@ -1,7 +1,7 @@
 import { and, eq, inArray, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { film, profile, reaction, recommendationLog, tvSeries } from '../db/schema.ts';
-import { filmViews, onboardingFilms, type FilmView } from './films.ts';
+import { filmViews, lovedAverage, onboardingFilms, type FilmView } from './films.ts';
 import { minorRule, NO_RULE } from '../engine/age.ts';
 import { aboutSchema, loadAboutYou, normaliseAbout } from './about-store.ts';
 import { loadProfile, viewerOf } from './profile.ts';
@@ -53,7 +53,8 @@ async function ratingsOf(rt: Runtime, profileId: string): Promise<FilmRating[]> 
 
 async function profileSummary(rt: Runtime, profileId: string) {
   const [ratings, profile] = await Promise.all([ratingsOf(rt, profileId), loadProfile(rt.db, profileId)]);
-  return { marked: ratings.length, tasteFilms: profile.ratedCount, liked: profile.likedIds.size, minMarks: ONBOARDING_MIN_MARKS };
+  const lovedAxes = await lovedAverage(rt.db, [...profile.likedIds]);
+  return { marked: ratings.length, tasteFilms: profile.ratedCount, liked: profile.likedIds.size, minMarks: ONBOARDING_MIN_MARKS, ...(lovedAxes && { lovedAxes }) };
 }
 
 /** `GET /api/v1/health`: catalog size and model state. Starts loading the model when it is idle. */

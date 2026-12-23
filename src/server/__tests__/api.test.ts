@@ -8,7 +8,7 @@ import { byTitle, fixtureTaggedCandidates } from '../../engine/__tests__/fixture
 import { ageFloor } from '../../engine/age.ts';
 import { childOk, familyFilm } from '../../engine/filters.ts';
 import { freshWindow } from '../../engine/fresh.ts';
-import { MOOD_IDS } from '../../engine/moods.ts';
+import { AXES, MOOD_IDS } from '../../engine/moods.ts';
 import { readFixtureSeries } from '../../db/load-fixture.ts';
 import { handleBadges, handleHealth, handleLists, handleOnboardingGet, handleOnboardingPost, handleProfile, handleProfileDelete, handleProfilePatch, handleReactionPost, handleRecommend, handleSearch, handleSeriesWatchDelete, handleSeriesWatchPut, handleStats, handleTitleSearch } from '../api.ts';
 import { createPgSource } from '../candidates.ts';
@@ -460,11 +460,46 @@ describe('year of birth', () => {
     expect(anyone.understood).not.toHaveProperty('suitability');
   });
 
+  it('adds the average of the loved films on the four axes from five loved films on', async () => {
+    const loved = fixtureTaggedCandidates.filter((c) => c.mood).slice(0, 5);
+    const start = await handleOnboardingPost(rt, post('/onboarding', { marks: loved.slice(0, 4).map((c) => ({ filmId: c.id, kind: 'love' })) }));
+    const cookie = cookieOf(start)!;
+    expect(await read(start)).not.toHaveProperty('lovedAxes');
+    const { liked, lovedAxes } = await read(await handleOnboardingPost(rt, post('/onboarding', { marks: [{ filmId: loved[4]!.id, kind: 'love' }] }, cookie)));
+    expect(liked).toBe(5);
+    for (const axis of AXES) expect(lovedAxes[axis]).toBeCloseTo(loved.reduce((sum, c) => sum + c.mood!.axes[axis], 0) / 5, 6);
+  });
+
+  it('shows the facts of the card: four axes, directors, critic score and awards', async () => {
+    const { items } = await read(await handleRecommend(rt, post('/recommend', { moodId: 'cozy' })));
+    for (const { film } of items) {
+      expect(Object.keys(film.look)).toEqual([...AXES]);
+      expect(film.directors.length).toBeLessThanOrEqual(2);
+      expect(film).toMatchObject({ criticScore: null, awardWins: 0 });
+    }
+    expect(items.some((i: { film: { directors: string[] } }) => i.film.directors.length > 0)).toBe(true);
+  });
+
+  it('gives a new card a line none of the staying cards has, and refuses an unknown key', async () => {
+    const first = await read(await handleRecommend(rt, post('/recommend', { moodId: 'cozy' })));
+    const taken = first.items.slice(1).map((i: { film: { id: string }; whyKey: string }) => ({ filmId: i.film.id, key: i.whyKey }));
+    const exclude = first.items.map((i: { film: { id: string } }) => i.film.id);
+    const res = await read(await handleRecommend(rt, post('/recommend', { moodId: 'cozy', k: 1, exclude, taken })));
+    expect(res.items).toHaveLength(1);
+    expect(taken.map((l: { key: string }) => l.key)).not.toContain(res.items[0].whyKey);
+    const [log] = await h.db.select().from(recommendationLog).where(eq(recommendationLog.id, res.requestId));
+    expect(log!.request).not.toHaveProperty('taken');
+    expect(JSON.stringify(log!.request)).not.toContain(taken[0].key);
+    for (const key of ['director:Q1', 'feel:tone-low', 'about:birth_year', 'loved:Q1; x']) {
+      expect((await handleRecommend(rt, post('/recommend', { moodId: 'cozy', taken: [{ filmId: 'Q1', key }] }))).status, key).toBe(400);
+    }
+  });
+
   it('says how many picks fit a mood with kids, and labels the picks that fit a close mood', async () => {
     const { items, understood } = await read(await handleRecommend(rt, post('/recommend', { moodId: 'funny', company: 'kids' })));
     expect(understood.kidsFill).toEqual({ fit: 1, moods: ['cozy'] });
     const close = t.reasons.closeMood(t.moods.cozy.label);
-    expect(items.slice(understood.kidsFill.fit).every((i: { why: string; reasons: string[] }) => i.reasons.includes(close) && i.why.includes(close))).toBe(true);
+    expect(items.slice(understood.kidsFill.fit).every((i: { why: string; reasons: string[] }) => i.reasons.includes(close) && !i.why.includes(close) && !i.why.includes('as you asked'))).toBe(true);
     expect(items[0].reasons).not.toContain(close);
     expect((await read(await handleRecommend(rt, post('/recommend', { moodId: 'funny' })))).understood).not.toHaveProperty('kidsFill');
   });

@@ -85,19 +85,24 @@ describe('the "About you" answers stay in the profile row', () => {
     const withLlm = await createRuntime({ db: h.db, source: rt.source, cookieSecret: rt.cookieSecret, loadEmbedder: async () => stubEmbedder, llm });
     const stated = [t.reasons.lovedGenre(t.themes.comedy.what), t.reasons.lovedGenre(t.themes.romance.what), t.reasons.likedEra(t.aboutYou.eras['1990s_2000s'].phrase)];
     let shown = 0;
+    let led = 0;
     for (const moodId of ['cozy', 'funny', 'romantic', 'feel_good', 'moving', 'calm_beautiful']) {
       const { items } = await (await handleRecommend(withLlm, send('POST', '/recommend', { moodId }))).json();
+      led += items.filter((i: { why: string; whyKey: string }) => stated.includes(i.why) && i.whyKey.startsWith('about:')).length;
       shown += items.filter((i: { reasons: string[] }) => i.reasons.some((r) => stated.includes(r))).length;
     }
     const text = 'something funny';
     await handleRecommend(withLlm, send('POST', '/recommend', { text }));
     expect(shown).toBeGreaterThan(0);
+    expect(led).toBeGreaterThan(0);
     expect(tools.length).toBeGreaterThan(0);
     for (const { tool, user } of tools) {
       for (const line of stated) expect(user).not.toContain(line);
       if (tool === PARSE_TOOL.name) expect(user).toBe(text);
     }
     expect(tools.some((c) => c.tool === PARSE_TOOL.name)).toBe(true);
+    const logged = JSON.stringify(await h.db.select().from(recommendationLog));
+    for (const line of [...stated, 'about:']) expect(logged).not.toContain(line);
   });
 
   it('answers every route that reads them with no-store', async () => {
