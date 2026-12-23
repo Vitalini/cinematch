@@ -15,6 +15,8 @@ tags: [css, container-queries, contrast, cover-art]
 
 # A generated cover makes a film card look finished without posters
 
+**Status (2026-12-23):** the generated covers were removed from the interface. The contrast test and the pitfall below still hold for any generated artwork.
+
 **Lesson:** build the cover from the film's own data and prove the title contrast in a test. Do not size a container's own padding in container units.
 
 ## Design

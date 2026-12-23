@@ -5,7 +5,6 @@ describe('the current tab', () => {
   it.each([
     ['/', 'tonight'],
     ['/search', 'search'],
-    ['/similar', 'search'],
     ['/onboarding', 'taste'],
     ['/list', 'list'],
     ['/you', 'you'],

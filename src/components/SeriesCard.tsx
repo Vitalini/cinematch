@@ -1,14 +1,14 @@
 'use client';
 
-import { Check, Layers, Minus, Plus } from 'lucide-react';
+import { ArrowUpRight, Check, Minus, Plus } from 'lucide-react';
 import { useState } from 'react';
-import { genreLabel, t } from '../i18n/index.ts';
+import { t } from '../i18n/index.ts';
 import { SERIES_LEVEL_RATING, seriesLevel, type RatingLevel } from '../server/rating.ts';
 import type { SeriesState, SeriesView, WatchState } from '../server/series.ts';
 import { api } from './api-client.ts';
-import { FilmCover } from './FilmCover.tsx';
+import { FilmRow } from './FilmRow.tsx';
 import { RatingChoice } from './RatingChoice.tsx';
-import { toastOf, type ToastMessage } from './Toast.tsx';
+import type { RowChanges } from './useRowChanges.tsx';
 
 export const putWatch = (body: { seriesId: string; seasonsSeen?: number | 'full'; rating?: number | null }) => api<WatchState>('/api/v1/series/watch', { method: 'PUT', body });
 export const deleteWatch = (seriesId: string) => api<{ removed: boolean }>('/api/v1/series/watch', { method: 'DELETE', body: { seriesId } });
@@ -17,9 +17,6 @@ export const seriesRatingBody = (seriesId: string, level: RatingLevel | null) =>
 
 const stateOf = (w: WatchState): SeriesState => ({ seen: w.full ? 'full' : 'partial', seasonsSeen: w.seasonsSeen, rating: w.rating });
 const UNSEEN: SeriesState = { seen: 'none', seasonsSeen: null, rating: null };
-
-/** The cover facts of a series: its start year stands in for a film's year. */
-export const seriesCover = (s: SeriesView) => ({ id: s.id, title: s.title, primaryGenre: s.primaryGenre, year: s.startYear });
 
 /** Years, seasons, episodes and the runtime per episode, "about" where a count is a default. */
 export function seriesMeta(s: SeriesView): string[] {
@@ -32,122 +29,110 @@ export function seriesMeta(s: SeriesView): string[] {
 }
 
 /**
- * A series card: the cover labelled "Series", the facts, the watch mark and the rating. "Seen in
- * full" saves at once and a second tap takes it off; "Some seasons" opens a stepper from 1 to the
- * season count (shown only when the count is known). A rating marks an unseen series as seen in
- * full; a tap on the checked level clears the rating and keeps the series seen.
+ * A series in Search. "Seen it" marks it as seen in full and opens the row, and a second tap takes the mark off. The
+ * row opens to its facts, the same mark, a stepper from 1 to the season count (only when the count is
+ * known) and the rating. A rating marks an unseen series as seen in full; a tap on the checked level
+ * clears the rating and keeps the series seen. Every change is saved at once and can be undone.
  */
-export function SeriesCard({ series, initial, say }: { series: SeriesView; initial: SeriesState; say(m: ToastMessage): void }) {
+export function SeriesRow({ series, initial, changes }: { series: SeriesView; initial: SeriesState; changes: RowChanges }) {
   const [state, setState] = useState<SeriesState>(initial);
-  const [busy, setBusy] = useState(false);
-  const titleId = `series-${series.id}`;
+  const [open, setOpen] = useState(false);
   const seasons = series.seasons ?? 1;
   const canStep = seasons > 1;
+  const full = state.seen === 'full';
 
-  const run = async (action: () => Promise<SeriesState>, text?: (s: SeriesState) => string, undo?: SeriesState) => {
-    setBusy(true);
-    try {
-      const next = await action();
-      setState(next);
-      if (text) say(toastOf({ text: text(next), onUndo: undo ? () => void restore(undo) : undefined }));
-      return true;
-    } catch {
-      say(toastOf({ text: t.actions.failed, tone: 'error' }));
-      return false;
-    } finally {
-      setBusy(false);
-    }
-  };
-  const save = (seasonsSeen: number | 'full', rating?: number | null) => putWatch({ seriesId: series.id, seasonsSeen, ...(rating !== undefined ? { rating } : {}) }).then(stateOf);
-  /** Puts back an earlier state: the undo of a change. */
-  const restore = (before: SeriesState) =>
-    run(async () => {
-      if (before.seen === 'none') {
-        await deleteWatch(series.id);
-        return UNSEEN;
-      }
-      return save(before.seen === 'full' ? 'full' : before.seasonsSeen!, before.rating);
-    }, () => t.actions.undone);
-
-  const markedText = (s: SeriesState) => (s.seen === 'full' ? t.series.markedFull(series.title) : t.series.markedSeasons(series.title, s.seasonsSeen ?? 1));
-  const mark = (seasonsSeen: number | 'full') => run(() => save(seasonsSeen), markedText, state);
-  const toggleFull = () => {
-    if (state.seen !== 'full') return void mark('full');
-    const before = state;
-    void run(
-      async () => {
-        await deleteWatch(series.id);
-        return UNSEEN;
+  /** A change of the watch: what it saves, and the state it leaves. */
+  const step = (save: () => Promise<SeriesState>) => {
+    let next = state;
+    return {
+      save: async () => {
+        next = await save();
       },
-      () => t.series.unmarked(series.title),
-      before,
+      show: () => setState(next),
+    };
+  };
+  const watch = (seasonsSeen: number | 'full', rating?: number | null) => putWatch({ seriesId: series.id, seasonsSeen, ...(rating !== undefined ? { rating } : {}) }).then(stateOf);
+  const unwatch = () => deleteWatch(series.id).then(() => UNSEEN);
+  const change = (text: string, save: () => Promise<SeriesState>) =>
+    void changes.change(
+      series.id,
+      text,
+      step(save),
+      step(() => (state.seen === 'none' ? unwatch() : watch(full ? 'full' : state.seasonsSeen!, state.rating))),
     );
-  };
-  const rate = (level: RatingLevel | null) => {
-    if (busy) return;
-    void run(() => putWatch(seriesRatingBody(series.id, level)).then(stateOf), () => (level ? t.rating.saved(series.title, t.rating[level]) : t.rating.seriesCleared(series.title)), state);
-  };
 
-  const shown = state.seen === 'full' ? seasons : state.seasonsSeen;
+  const mark = (n: number) => change(n >= seasons ? t.series.markedFull(series.title) : t.series.markedSeasons(series.title, n), () => watch(n));
+  const toggleFull = () => (full ? change(t.series.unmarked(series.title), unwatch) : change(t.series.markedFull(series.title), () => watch('full')));
+  const rate = (next: RatingLevel | null) =>
+    change(next ? t.rating.saved(series.title, t.rating[next]) : t.rating.seriesCleared(series.title), () => putWatch(seriesRatingBody(series.id, next)).then(stateOf));
+
+  const level = seriesLevel(state.rating);
+  const seen = full ? t.series.full : state.seen === 'partial' && t.series.progressSeasons(state.seasonsSeen ?? 1, series.seasons);
+  const shown = full ? seasons : (state.seasonsSeen ?? 1);
+  const fullButton = (name: string, props: { className: string; 'aria-label'?: string; 'data-action': string }) => (
+    <button
+      type="button"
+      aria-pressed={full}
+      onClick={() => {
+        toggleFull();
+        if (!full) setOpen(true);
+      }}
+      {...props}
+    >
+      {full && <Check className="icon" aria-hidden="true" />}
+      <span>{name}</span>
+    </button>
+  );
   return (
-    <article className="card card-series" aria-labelledby={titleId} data-testid="series-card">
-      <div className="card-poster">
-        <FilmCover film={seriesCover(series)} variant="card" kind={t.series.kind} />
-      </div>
-      <div className="card-body">
-        <div className="card-head">
-          <p className="card-kicker">
-            <span className="kind-badge">
-              <Layers className="icon" aria-hidden="true" />
-              {t.series.kind}
-            </span>
-          </p>
-          <h3 className="card-title" id={titleId}>
-            {series.title}
-          </h3>
-          <p className="card-meta" data-testid="series-meta">
+    <FilmRow
+      id={series.id}
+      testId="search-series"
+      title={series.title}
+      facts={[t.series.kind, series.startYear, series.seasons != null && t.series.seasons(series.seasons)].filter(Boolean).join(' · ')}
+      line={[level && t.search.rated[level], seen].filter(Boolean).join(' · ')}
+      action={fullButton(t.actions.seen, { className: 'button button-ghost button-small', 'aria-label': t.search.actionLabel(t.actions.seen, series.title), 'data-action': 'series-seen' })}
+      open={open}
+      onOpen={() => setOpen((o) => !o)}
+      message={changes.row(series.id).message}
+    >
+      {open && (
+        <>
+          <p className="film-row-meta" data-testid="series-meta">
             {seriesMeta(series).join(' · ')}
           </p>
-          <ul className="card-genres" aria-label={t.card.genres}>
-            {series.genres.slice(0, 3).map((g) => (
-              <li key={g}>{genreLabel(g)}</li>
-            ))}
-          </ul>
-        </div>
-        {series.excerpt && <p className="card-excerpt">{series.excerpt}</p>}
-        {series.wikipediaUrl && (
-          <p className="card-source">
-            <a href={series.wikipediaUrl} target="_blank" rel="noopener noreferrer" aria-label={t.card.wikipediaLink(series.title)}>
-              {t.card.fromWikipedia}
-            </a>
-          </p>
-        )}
-        <div className="card-actions" role="group" aria-label={t.series.actions(series.title)}>
-          <button type="button" className="action action-seen" aria-pressed={state.seen === 'full'} disabled={busy} onClick={toggleFull} data-action="series-full">
-            {state.seen === 'full' ? <Check className="icon" aria-hidden="true" /> : <Layers className="icon" aria-hidden="true" />}
-            <span>{t.series.full}</span>
-          </button>
-          {canStep && state.seen === 'none' && (
-            <button type="button" className="action" disabled={busy} onClick={() => void mark(1)} data-action="series-seasons">
-              <span>{t.series.bySeason}</span>
-            </button>
+          {series.excerpt && <p className="card-excerpt">{series.excerpt}</p>}
+          {series.wikipediaUrl && (
+            <p className="card-source">
+              <a href={series.wikipediaUrl} target="_blank" rel="noopener noreferrer" aria-label={t.card.wikipediaLink(series.title)}>
+                {t.card.readMore}
+                <ArrowUpRight className="icon" aria-hidden="true" />
+              </a>
+            </p>
           )}
-          {canStep && state.seen !== 'none' && (
-            <div className="season-stepper" role="group" aria-label={t.series.seasonsLegend(series.title)}>
-              <button type="button" className="action stepper-button" aria-label={t.series.fewer} disabled={busy || (shown ?? 1) <= 1} onClick={() => void mark((shown ?? 1) - 1)} data-action="season-less">
-                <Minus className="icon" aria-hidden="true" />
+          <div className="series-watch" role="group" aria-label={t.series.actions(series.title)}>
+            {fullButton(t.series.full, { className: 'action action-seen', 'data-action': 'series-full' })}
+            {canStep && state.seen === 'none' && (
+              <button type="button" className="action" onClick={() => mark(1)} data-action="series-seasons">
+                <span>{t.series.bySeason}</span>
               </button>
-              <output className="stepper-value" aria-live="polite" data-testid="seasons-seen">
-                {t.series.seasonsValue(shown ?? 1, seasons)}
-              </output>
-              <button type="button" className="action stepper-button" aria-label={t.series.more} disabled={busy || (shown ?? 1) >= seasons} onClick={() => void mark((shown ?? 1) + 1)} data-action="season-more">
-                <Plus className="icon" aria-hidden="true" />
-              </button>
-            </div>
-          )}
-          <RatingChoice title={series.title} value={seriesLevel(state.rating)} prompt={t.rating.prompt} onChange={rate} />
-        </div>
-      </div>
-    </article>
+            )}
+            {canStep && state.seen !== 'none' && (
+              <div className="season-stepper" role="group" aria-label={t.series.seasonsLegend(series.title)}>
+                <button type="button" className="action stepper-button" aria-label={t.series.fewer} disabled={shown <= 1} onClick={() => mark(shown - 1)} data-action="season-less">
+                  <Minus className="icon" aria-hidden="true" />
+                </button>
+                <output className="stepper-value" aria-live="polite" data-testid="seasons-seen">
+                  {t.series.seasonsValue(shown, seasons)}
+                </output>
+                <button type="button" className="action stepper-button" aria-label={t.series.more} disabled={shown >= seasons} onClick={() => mark(shown + 1)} data-action="season-more">
+                  <Plus className="icon" aria-hidden="true" />
+                </button>
+              </div>
+            )}
+          </div>
+          <RatingChoice title={series.title} value={level} prompt={t.rating.prompt} onChange={rate} />
+        </>
+      )}
+    </FilmRow>
   );
 }

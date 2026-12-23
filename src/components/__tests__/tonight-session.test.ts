@@ -3,7 +3,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, describe, expect, it } from 'vitest';
 import { Tonight } from '../Tonight.tsx';
 import { en as t } from '../../i18n/en.ts';
-import { forgetRequest, hasEarlierRatings, keepRequest, lastRequest, noteRating, takeEarlierRatings } from '../tonight-session.ts';
+import { forgetRequest, hasEarlierRatings, keepRequest, lastRequest, likeQuery, noteRating, takeEarlierRatings } from '../tonight-session.ts';
 
 const render = () => renderToStaticMarkup(createElement(Tonight));
 
@@ -35,6 +35,24 @@ describe('the last request of a visit', () => {
     expect(html).toContain('data-testid="folded-name">“like Arrival, but newer”<');
     expect(html).toMatch(/<button[^>]*data-testid="request-change">Edit</);
     expect(html).toContain('value="like Arrival, but newer"');
+  });
+
+  it('names the film in the bar, and keeps its toggles only for the same film', () => {
+    const arrival = { id: 'Q1', title: 'Arrival', year: 2016 };
+    keepRequest({ query: { ...likeQuery(arrival), modifiers: ['newer'] }, runtime: 'any', company: null, preset: null });
+    const html = render();
+    expect(html).toContain('data-testid="folded-name">Like Arrival (2016)<');
+    expect(html).toMatch(/<button[^>]*aria-pressed="true"[^>]*data-modifier="newer"/);
+    expect(likeQuery(arrival).modifiers).toEqual(['newer']);
+    expect(likeQuery({ id: 'Q2', title: 'Dune', year: 2021 }).modifiers).toEqual([]);
+    keepRequest(null);
+    expect(lastRequest()).toBeNull();
+  });
+
+  it('opens the chooser with a note for a film the catalog does not hold', () => {
+    const html = renderToStaticMarkup(createElement(Tonight, { unknown: true }));
+    expect(html).toContain(t.tonight.unknownFilm);
+    expect(html).not.toContain('folded-request');
   });
 });
 

@@ -48,7 +48,6 @@ const render = ({
         replacing,
         ...(failed && { failed }),
       },
-      idle: '',
       onRetry: async () => true,
       onMore: async () => true,
       onRestart: async () => true,

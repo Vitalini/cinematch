@@ -4,13 +4,12 @@ import { Archive } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { t } from '../../i18n/index.ts';
 import type { BackupInfo, PreRestoreFolder } from '../../server/admin/backups.ts';
-import { Toast, toastOf, type ToastMessage } from '../Toast.tsx';
 import { admin, AdminApiError, errorMessage } from './admin-client.ts';
 import { ConfirmDialog } from './ConfirmDialog.tsx';
 import { DataTable, type Column } from './DataTable.tsx';
 import { refreshJob, useAdminData, useCurrentJob, type JobView } from './hooks.ts';
 import { JobProgress } from './JobProgress.tsx';
-import { AdminHeader, EmptyState, ErrorState, LoadingState } from './ui.tsx';
+import { AdminHeader, AdminNotice, EmptyState, ErrorState, LoadingState, type Notice } from './ui.tsx';
 
 const b = t.admin.backups;
 const pathOf = (name: string) => `/backups/${encodeURIComponent(name)}`;
@@ -22,7 +21,7 @@ export function BackupsPanel() {
   const [busy, setBusy] = useState(false);
   const [confirm, setConfirm] = useState<{ name: string; action: 'restore' | 'delete'; kept?: boolean } | null>(null);
   const [dialogError, setDialogError] = useState<string | null>(null);
-  const [toast, setToast] = useState<ToastMessage | null>(null);
+  const [notice, setNotice] = useState<Notice | null>(null);
   const job = started && started.id !== current?.id && current?.status !== 'running' ? started : current;
   const maintenance = (job?.status === 'running' && job.kind === 'restore') || (error instanceof AdminApiError && error.code === 'maintenance');
   const blocked = busy || job?.status === 'running' || maintenance;
@@ -31,7 +30,7 @@ export function BackupsPanel() {
   }, [current?.id, started?.id]);
   useEffect(() => { reload(); }, [current?.id, current?.status, reload]);
   const mutate = async (path: string, action: 'create' | 'restore' | 'delete') => {
-    setBusy(true); setDialogError(null);
+    setBusy(true); setDialogError(null); setNotice(null);
     try {
       if (action === 'delete') await admin.del(path);
       else {
@@ -40,10 +39,10 @@ export function BackupsPanel() {
         refreshJob();
       }
       setConfirm(null); reload();
-      setToast(toastOf({ text: action === 'delete' ? b.deleted : action === 'restore' ? b.restoreStarted : b.started }));
+      setNotice({ text: action === 'delete' ? b.deleted : action === 'restore' ? b.restoreStarted : b.started });
     } catch (err) {
       const text = errorMessage(err);
-      setDialogError(text); setToast(toastOf({ text, tone: 'error' }));
+      setDialogError(text); setNotice({ text, tone: 'error' });
       refreshJob();
     } finally { setBusy(false); }
   };
@@ -78,6 +77,6 @@ export function BackupsPanel() {
     <ConfirmDialog open={!!confirm} title={confirmLabel} text={confirm?.action === 'restore' ? b.restoreText(confirm.name) : b.deleteText(confirm?.name ?? '')} confirmLabel={confirmLabel} requireText={confirm?.name} busy={busy} error={dialogError} onCancel={() => setConfirm(null)} onConfirm={() => {
       if (confirm && !blocked) void mutate(`${pathOf(confirm.name)}${confirm.action === 'restore' ? '/restore' : ''}`, confirm.action);
     }} />
-    <Toast message={toast} onClose={() => setToast(null)} />
+    <AdminNotice notice={notice} />
   </div>;
 }

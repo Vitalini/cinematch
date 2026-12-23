@@ -15,9 +15,9 @@ import { byMonth, inOrder, LIST_ORDERS, type ListOrder } from './list-view.ts';
 import { LOAD_LIMIT_MS, LOAD_SLOW_MS, LoadError, loadErrorText, SlowNote, useSlow } from './LoadState.tsx';
 import { LEVEL_ICONS, RatingChoice } from './RatingChoice.tsx';
 import { deleteWatch, putWatch, seriesRatingBody } from './SeriesCard.tsx';
-import { toastOf } from './Toast.tsx';
 import { noteRating } from './tonight-session.ts';
 import { storedRating, useRatings } from './useRatings.ts';
+import { useRowChanges, type RowChanges } from './useRowChanges.tsx';
 
 type Load = { status: 'loading' } | { status: 'error'; message: string } | { status: 'ready'; lists: ProfileListsData; marked: number };
 export type ListView = 'saved' | 'history';
@@ -88,60 +88,6 @@ export function ProfileLists({ view }: { view: ListView }) {
     );
   return view === 'saved' ? <Saved films={load.lists.watchlist} /> : <HistoryView lists={load.lists} />;
 }
-
-/** The messages of the rows, the rows that left the view, and the changes that can be undone. */
-function useRowChanges() {
-  const [messages, setMessages] = useState<ReadonlyMap<string, CardMessage>>(new Map());
-  const [gone, setGone] = useState<ReadonlySet<string>>(new Set());
-  const [said, setSaid] = useState<CardMessage | null>(null);
-  const busy = useRef(new Set<string>());
-
-  /** An error, or a change with Undo, stays in its row; the end of an undo is only read out. */
-  const say = (m: CardMessage, id: string) => {
-    setMessages((all) => {
-      const next = new Map(all);
-      if (m.tone === 'error' || m.onUndo) next.set(id, m);
-      else next.delete(id);
-      return next;
-    });
-    if (m.tone !== 'error') setSaid(m);
-  };
-  const mark = (id: string, isGone: boolean) =>
-    setGone((all) => {
-      const next = new Set(all);
-      if (isGone) next.add(id);
-      else next.delete(id);
-      return next;
-    });
-
-  /** Saves `to`, then shows it with `text` and an Undo that saves `back`. A failure can be sent again. */
-  const change = async (id: string, text: string, to: Step, back?: Step): Promise<void> => {
-    if (busy.current.has(id)) return;
-    busy.current.add(id);
-    try {
-      await to.save();
-      to.show();
-      say(toastOf({ text, onUndo: back && (() => void change(id, t.actions.undoneOnly, back)) }), id);
-    } catch {
-      say(toastOf({ text: t.actions.failed, tone: 'error', onRetry: () => void change(id, text, to, back) }), id);
-    } finally {
-      busy.current.delete(id);
-    }
-  };
-  /** Takes a row out of its list, and puts it back on Undo. */
-  const leave = (id: string, text: string, save: () => Promise<unknown>, restore: () => Promise<unknown>) =>
-    void change(id, text, { save, show: () => mark(id, true) }, { save: restore, show: () => mark(id, false) });
-
-  const row = (id: string) => ({ message: messages.get(id), gone: gone.has(id) && messages.has(id) });
-  const status = (
-    <p className="visually-hidden" role="status" data-testid="lists-status">
-      {said && <span key={said.id}>{said.text}</span>}
-    </p>
-  );
-  return { say, mark, change, leave, row, gone, status };
-}
-type Step = { save(): Promise<unknown>; show(): void };
-type RowChanges = ReturnType<typeof useRowChanges>;
 
 function EmptyView({ icon: Icon, text, action, href }: { icon: typeof Bookmark; text: string; action: string; href: string }) {
   return (

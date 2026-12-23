@@ -1,113 +1,7 @@
-/* Covers, film cards, card actions and the rating picker. */
-
-/* Generated cover art: a gradient from the film's hues, a motif and the title in the display serif. */
-.cover {
-  position: relative;
-  container-type: inline-size;
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
-  gap: 8px;
-  overflow: hidden;
-  /* Percentages: a container cannot size its own padding in cqi. */
-  padding: 7% 7% 8%;
-  background: linear-gradient(var(--veil, transparent) 0 100%), linear-gradient(var(--a, 160deg), hsl(var(--h, 30) var(--s, 30%) var(--l, 30%)), hsl(var(--h2, 40) var(--s, 30%) var(--l2, 24%)));
-  color: var(--cover-cream);
-}
-
-/* Pale covers dim a little at night, so they do not glare on the dark page. */
-.cover-ink {
-  --veil: var(--cover-veil);
-  color: var(--cover-ink);
-}
-
-.cover-motif {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  max-width: none;
-  opacity: 0.2;
-  pointer-events: none;
-  mask-image: linear-gradient(to bottom, transparent 0, black 22%, black 40%, transparent 72%);
-}
-
-.cover-ink .cover-motif {
-  opacity: 0.14;
-}
-
-.cover-top {
-  position: relative;
-  display: flex;
-  justify-content: space-between;
-  gap: 4cqi;
-  font-size: max(var(--text-xs), 3.4cqi);
-  font-weight: var(--weight-semibold);
-  line-height: 1.2;
-}
-
-.cover-title {
-  position: relative;
-  font-family: var(--font-display);
-  font-size: clamp(14px, calc(var(--k) * 1cqi), 64px);
-  font-weight: var(--weight-medium);
-  line-height: 1.02;
-  text-wrap: balance;
-  overflow-wrap: break-word;
-  hyphens: auto;
-}
-
-.cover-title-xl {
-  --k: 14;
-}
-
-.cover-title-l {
-  --k: 11.5;
-}
-
-.cover-title-m {
-  --k: 9.4;
-}
-
-.cover-title-s {
-  --k: 7.8;
-}
-
-.cover-title-xs {
-  --k: 6.4;
-}
-
-.cover-thumb {
-  flex: none;
-  justify-content: center;
-  align-items: center;
-  width: 48px;
-  aspect-ratio: 2 / 3;
-  padding: 0;
-  border-radius: var(--radius-s);
-}
-
-.cover-monogram {
-  position: relative;
-  font-family: var(--font-display);
-  font-size: 26px;
-  font-weight: var(--weight-medium);
-  line-height: 1;
-}
-
-.cover-poster {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-}
-
-.cover.has-poster {
-  padding: 0;
-  background: var(--surface-2);
-}
+/* Film cards, card actions and the rating picker. */
 
 /* Cards. A film card is a title on a colour block, then the reason, the credits and the actions on
-   the surface, and more on demand. A series card keeps its cover as a banner above the text. */
+   the surface, and more on demand. */
 .card-list {
   display: grid;
   gap: var(--space-4);
@@ -434,6 +328,10 @@
   line-height: var(--leading-s);
 }
 
+.film-like {
+  justify-self: start;
+}
+
 .card-source {
   display: flex;
   flex-wrap: wrap;
@@ -530,125 +428,6 @@
   background: var(--accent-soft);
   color: var(--ink);
   font-weight: var(--weight-semibold);
-}
-
-/* A series card: the cover as a wide banner above the text; on a wide slot it stands beside it. */
-.card-series {
-  display: flex;
-  flex-direction: column;
-  height: 100%;
-}
-
-.card-poster {
-  position: relative;
-}
-
-.card-series .card-poster > .cover {
-  width: 100%;
-  aspect-ratio: 16 / 10;
-}
-
-.card-body {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-3);
-  padding: var(--space-4);
-}
-
-.card-head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-1) var(--space-3);
-}
-
-.card-meta {
-  color: var(--ink-muted);
-  font-size: var(--text-s);
-  line-height: var(--leading-s);
-}
-
-.card-kicker {
-  display: flex;
-  align-items: baseline;
-  gap: var(--space-2);
-  width: 100%;
-  color: var(--ink-muted);
-  font-size: var(--text-xs);
-  font-weight: var(--weight-medium);
-}
-
-/* The generated cover sets the series title in the art; the heading stays for assistive tech. */
-.card-series .card-title {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
-  white-space: nowrap;
-}
-
-.card-genres {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px;
-}
-
-.card-genres li {
-  padding: 1px 9px;
-  border: 1px solid var(--rule);
-  border-radius: var(--radius-s);
-  color: var(--ink-muted);
-  font-size: var(--text-xs);
-  font-weight: var(--weight-medium);
-}
-
-.card-series .card-excerpt {
-  display: -webkit-box;
-  overflow: hidden;
-  font-size: var(--text-s);
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 3;
-  line-clamp: 3;
-}
-
-.card-series .card-actions {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  margin-top: auto;
-  padding-top: var(--space-3);
-  border-top: 1px solid var(--rule);
-}
-
-.card-series .card-actions > .rating-choice {
-  grid-column: 1 / -1;
-}
-
-@container card-slot (min-width: 520px) {
-  .card-series {
-    display: grid;
-    grid-template-columns: minmax(200px, 34%) minmax(0, 1fr);
-  }
-
-  .card-series .card-poster > .cover {
-    min-height: 100%;
-    aspect-ratio: 2 / 3;
-  }
-
-  .card-series .card-body {
-    padding: var(--space-5) var(--space-5) var(--space-4);
-  }
-
-  .card-series .card-actions {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 6px;
-  }
-
-  .card-series .card-actions > .rating-choice {
-    flex-basis: 100%;
-  }
 }
 
 /* Each slot is a query container, so the wide card layouts key off the slot's width. */
@@ -762,25 +541,11 @@
   }
 }
 
-/* A loading cover shows the plain block, not a cover gradient. */
-.cover.skeleton-block {
-  background: var(--surface-2);
-}
-
-/* A series card: the kind badge, and the seasons stepper beside "Seen in full". */
-.kind-badge {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-1);
-  padding: 2px 8px;
-  border: 1px solid var(--rule-strong);
-  border-radius: var(--radius-s);
-  color: var(--ink);
-}
-
-.kind-badge .icon {
-  width: 14px;
-  height: 14px;
+/* The seasons stepper of a series, beside "Seen in full". */
+.series-watch {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
 }
 
 .season-stepper {

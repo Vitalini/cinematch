@@ -6,12 +6,19 @@
  * keeping one first.
  */
 import type { Company, MoodId } from '../engine/types.ts';
+import type { SeedFilm } from '../server/api.ts';
 import type { EarlierRating } from '../server/profile.ts';
+import type { OfferedModifier } from './SeedModifiers.tsx';
 import type { Preset } from './tonight-request.ts';
 import type { Runtime } from './TonightFilters.tsx';
 import { levelOf, type StoredRating } from './useRatings.ts';
 
-export type Query = { kind: 'mood'; moodId: MoodId } | { kind: 'text'; text: string };
+export type Query =
+  | { kind: 'mood'; moodId: MoodId }
+  | { kind: 'text'; text: string }
+  /** "Films like this": the film the picks are close to, and how they differ from it. */
+  | { kind: 'like'; filmId: string; title: string; year: number | null; modifiers: readonly OfferedModifier[] };
+export type LikeQuery = Extract<Query, { kind: 'like' }>;
 
 export interface TonightRequest {
   query: Query;
@@ -26,7 +33,13 @@ let last: TonightRequest | null = null;
 
 export const lastRequest = (): TonightRequest | null => last;
 
-export function keepRequest(request: TonightRequest) {
+/** The request for films like `film`. When the last request is for the same film, its modifiers stay. */
+export function likeQuery({ id, title, year }: SeedFilm): LikeQuery {
+  const kept = last?.query;
+  return { kind: 'like', filmId: id, title, year, modifiers: kept?.kind === 'like' && kept.filmId === id ? kept.modifiers : [] };
+}
+
+export function keepRequest(request: TonightRequest | null) {
   last = request;
 }
 

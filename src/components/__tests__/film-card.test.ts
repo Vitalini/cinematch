@@ -143,7 +143,8 @@ describe('the detail of a film', () => {
     expect(html).toContain('<dt>Awards</dt><dd>6 wins</dd>');
     expect(html).toContain(t.card.readMore);
     const bare = renderToStaticMarkup(createElement(FilmDetail, { film: film({ excerpt: null, wikipediaUrl: null, directors: [], criticScore: null, awardWins: 0 }) }));
-    expect(bare).toBe('');
+    expect(bare).not.toContain('detail-section');
+    expect(bare).toMatch(/^<a[^>]*href="\/\?like=Q\w+"[^>]*data-testid="films-like-this"|^<a[^>]*data-testid="films-like-this"[^>]*href="\/\?like=Q\w+"/);
   });
 });
 
@@ -160,7 +161,6 @@ describe('a pick card', () => {
         more: false,
         refreshing: false,
       },
-      idle: '',
       onRetry: async () => true,
       onMore: async () => true,
       onRestart: async () => true,

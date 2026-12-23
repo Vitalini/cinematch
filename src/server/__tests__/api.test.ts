@@ -10,7 +10,7 @@ import { childOk, familyFilm } from '../../engine/filters.ts';
 import { freshWindow } from '../../engine/fresh.ts';
 import { AXES, MOOD_IDS } from '../../engine/moods.ts';
 import { readFixtureSeries } from '../../db/load-fixture.ts';
-import { handleBadges, handleHealth, handleLists, handleOnboardingGet, handleOnboardingPost, handleProfile, handleProfileDelete, handleProfilePatch, handleReactionPost, handleRecommend, handleSearch, handleSeriesWatchDelete, handleSeriesWatchPut, handleStats, handleTitleSearch } from '../api.ts';
+import { handleBadges, handleHealth, handleLists, handleOnboardingGet, handleOnboardingPost, handleProfile, handleProfileDelete, handleProfilePatch, handleReactionPost, handleRecommend, handleSearch, handleSeriesWatchDelete, handleSeriesWatchPut, handleStats, handleTitleSearch, lovedSeeds, searchPerson, seedFilm } from '../api.ts';
 import { createPgSource } from '../candidates.ts';
 import { requestDay } from '../request-day.ts';
 import { createRuntime, type Runtime } from '../runtime.ts';
@@ -284,6 +284,23 @@ describe('title search', () => {
     expect((await read(await handleTitleSearch(rt, get('/search?q=memento', cookie)))).results[0].state).toEqual({ seen: true, rating: null, seenKind: 'dislike', onList: false });
   });
 
+  it('gives the films of a person, and the loved films that can start a request', async () => {
+    const start = await handleTitleSearch(rt, get('/search?q=villeneuve'));
+    const cookie = cookieOf(start)!;
+    const { people, results } = await read(start);
+    expect(people).toEqual([expect.objectContaining({ name: 'Denis Villeneuve', role: 'director', films: 4 })]);
+    const profileId = decodeURIComponent(cookie.split('=')[1]!).split('.')[0]!;
+    expect((await searchPerson(rt, profileId, people[0].id))!.results).toEqual(results);
+    expect(await searchPerson(rt, profileId, 'Q1')).toBeNull();
+
+    expect(await lovedSeeds(rt, profileId)).toEqual([]);
+    for (const [title, kind] of [['Dune', 'love'], ['Sicario', 'seen'], ['Memento', 'love']] as const) await handleReactionPost(rt, post('/reactions', { filmId: byTitle(title), kind }, cookie));
+    expect((await lovedSeeds(rt, profileId)).map((f) => f.title)).toEqual(['Memento', 'Dune']);
+    expect(await lovedSeeds(rt, profileId, 1)).toHaveLength(1);
+    expect(await seedFilm(rt, byTitle('Dune'))).toEqual({ id: byTitle('Dune'), title: 'Dune', year: 2021 });
+    expect(await seedFilm(rt, 'Q1')).toBeNull();
+  });
+
   it('checks the limit and answers a short query with no results', async () => {
     for (const limit of ['0', '31', '2.5', 'x']) {
       const res = await handleTitleSearch(rt, get(`/search?q=dune&limit=${limit}`));
@@ -291,7 +308,7 @@ describe('title search', () => {
       expect((await read(res)).error.code).toBe('invalid_request');
     }
     expect((await read(await handleTitleSearch(rt, get('/search?q=the&limit=3')))).results).toHaveLength(3);
-    expect(await read(await handleTitleSearch(rt, get('/search?q=a')))).toEqual({ query: 'a', results: [], closest: false });
+    expect(await read(await handleTitleSearch(rt, get('/search?q=a')))).toEqual({ query: 'a', results: [], people: [], closest: false });
     expect((await read(await handleTitleSearch(rt, get('/search?q=zzqx')))).results).toEqual([]);
   });
 

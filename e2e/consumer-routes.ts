@@ -3,12 +3,12 @@ import { expect, type Page } from '@playwright/test';
 /** Every consumer screen, with the element that shows it has loaded; the last address has no page. */
 export const CONSUMER_ROUTES: ReadonlyArray<readonly [path: string, ready: string]> = [
   ['/', '.taste-note'],
-  ['/search?q=the', '[data-testid="film-card"]'],
+  ['/search?q=the', '[data-testid="search-film"]'],
   ['/onboarding', '[data-testid="onboarding-film"]'],
   ['/onboarding?about=edit', '[data-testid="about-step"]'],
   ['/list', '[data-testid="list-film"]'],
   ['/list?view=history', '[data-testid="list-film"]'],
-  ['/similar', '[role="combobox"]'],
+  ['/?like=Q20382729', '[data-testid="film-card"]'],
   ['/stats', '[data-testid="stats-film-ratings"]'],
   ['/you', '[data-testid="you"][data-state="ready"]'],
   ['/you/hidden', '[data-testid="hidden-film"]'],

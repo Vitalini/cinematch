@@ -1,9 +1,11 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
+import { t } from '../src/i18n/index.ts';
 import { EMPTY_ABOUT, type AboutYou } from '../src/server/about-answers.ts';
+import { searchRow } from './lists.ts';
 
 const familyTitles = ['Paddington 2', 'My Neighbor Totoro', "Kiki's Delivery Service"];
 const cards = (page: Page) => page.getByTestId('film-card');
-const understood = (page: Page) => page.getByRole('list', { name: 'Understood' });
+const understood = (page: Page) => page.getByRole('list', { name: t.tonight.understood });
 const titles = (page: Page) => cards(page).getByRole('heading', { level: 3 }).allTextContents();
 
 async function seed(page: Page, about: AboutYou) {
@@ -151,8 +153,8 @@ test('Show five more has no repeated title and Back restores the first pick', as
 
 test('search labels close titles when the requested title is absent', async ({ page }) => {
   await page.goto('/search?q=Arival');
-  await expect(page.getByTestId('search-closest')).toHaveText('No film called “Arival”. Closest titles:');
-  await expect(cards(page).filter({ has: page.getByRole('heading', { name: 'Arrival', exact: true }) })).toBeVisible();
+  await expect(page.getByTestId('search-closest')).toHaveText(t.search.closest);
+  await expect(searchRow(page, 'Arrival')).toBeVisible();
   await expect(page.getByText(/\d+ results? for “Arival”/)).toHaveCount(0);
   await phone(page);
 });
@@ -191,17 +193,6 @@ test('a comparative without a film explains the dropped phrase', async ({ page }
   await expect(page.getByTestId('understood-dropped')).toHaveText('“newer” needs a film to compare with, such as “like Arrival but newer”');
   await expect(cards(page).first()).toBeVisible();
   await phone(page);
-});
-
-test('Similar labels close suggestions and lets the person choose the film', async ({ page }) => {
-  await page.goto('/similar');
-  await page.getByRole('combobox', { name: 'A film you liked' }).fill('Arival');
-  await expect(page.getByTestId('similar-closest')).toHaveText('No film called “Arival”. Closest titles:');
-  const arrival = page.getByRole('option', { name: /Arrival/ });
-  await phone(page, arrival);
-  await arrival.click();
-  await expect(understood(page)).toContainText('Like Arrival (2016)');
-  await expect(cards(page)).toHaveCount(5);
 });
 
 test('About you and Taste label close film search results', async ({ page }) => {

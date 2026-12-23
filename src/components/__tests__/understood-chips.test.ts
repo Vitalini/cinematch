@@ -3,6 +3,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { t } from '../../i18n/index.ts';
 import type { Understood } from '../../server/recommend-service.ts';
+import { SeedModifiers, toggleModifier } from '../SeedModifiers.tsx';
 import { UnderstoodChips } from '../UnderstoodChips.tsx';
 
 const render = (understood: Understood) => renderToStaticMarkup(createElement(UnderstoodChips, { understood }));
@@ -49,10 +50,27 @@ describe('understood chips', () => {
   it('leaves out what the request line already names', () => {
     const named = (understood: Understood) => renderToStaticMarkup(createElement(UnderstoodChips, { understood, named: true }));
     expect(named({ company: 'solo', moodId: 'scary', maxRuntimeMin: 120 })).toBe('');
+    expect(named({ company: 'solo', seed: { filmId: 'Q2', title: 'Arrival', year: 2016, modifiers: ['lighter'] } })).toBe('');
     const html = named({ company: 'kids', moodId: 'scary', ceiling: 'gentle' });
     expect(html).toContain('understood-ceiling');
     expect(html).not.toContain(t.company.kids);
     expect(html).not.toContain(t.moods.scary.label);
+  });
+
+  it('puts the controls of the request first, also before there is an answer', () => {
+    const withToggles = (understood?: Understood) => renderToStaticMarkup(createElement(UnderstoodChips, { understood, named: true }, createElement(SeedModifiers, { value: ['lighter'], onChange: () => {} })));
+    const waiting = withToggles();
+    expect(waiting.match(/data-modifier=/g)).toHaveLength(4);
+    expect(waiting).toMatch(/<button[^>]*aria-pressed="true"[^>]*data-modifier="lighter"/);
+    expect(waiting.match(/aria-pressed="true"/g)).toHaveLength(1);
+    const answered = withToggles({ company: 'kids', ceiling: 'gentle' });
+    expect(answered.indexOf('data-modifier')).toBeLessThan(answered.indexOf('understood-ceiling'));
+  });
+
+  it('keeps lighter and darker apart, and a second tap takes a word off', () => {
+    expect(toggleModifier([], 'lighter')).toEqual(['lighter']);
+    expect(toggleModifier(['lighter', 'newer'], 'darker')).toEqual(['darker', 'newer']);
+    expect(toggleModifier(['darker', 'newer'], 'newer')).toEqual(['darker']);
   });
 
   it('shows no meaning match on an answer with no picks by design', () => {

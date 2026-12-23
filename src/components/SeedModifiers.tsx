@@ -1,36 +1,27 @@
 'use client';
 
-import { Moon, Sparkles, Sun, Timer } from 'lucide-react';
+import { Check } from 'lucide-react';
 import type { SeedModifier } from '../engine/types.ts';
 import { t } from '../i18n/index.ts';
 
-/** The modifiers the "similar to a film" screen offers. `faster` stays a free-text word. */
+/** The modifiers a "Films like this" request offers. `faster` stays a free-text word. */
 export const SEED_MODIFIERS = ['lighter', 'darker', 'shorter', 'newer'] as const satisfies readonly SeedModifier[];
 export type OfferedModifier = (typeof SEED_MODIFIERS)[number];
-const MODIFIER_ICON = { lighter: Sun, darker: Moon, shorter: Timer, newer: Sparkles } as const;
 
-/** Toggle buttons for "lighter", "darker", "shorter" and "newer". Lighter and darker exclude each other. */
+const OPPOSITE: Partial<Record<OfferedModifier, OfferedModifier>> = { lighter: 'darker', darker: 'lighter' };
+
+/** The modifiers after a tap on `m`. Lighter and darker exclude each other. */
+export const toggleModifier = (value: readonly OfferedModifier[], m: OfferedModifier): OfferedModifier[] =>
+  SEED_MODIFIERS.filter((x) => (x === m ? !value.includes(m) : value.includes(x) && x !== OPPOSITE[m]));
+
+/** Four toggles, as items of the "Understood as" list. */
 export function SeedModifiers({ value, onChange }: { value: readonly OfferedModifier[]; onChange(next: OfferedModifier[]): void }) {
-  const toggle = (m: OfferedModifier) => {
-    if (value.includes(m)) return onChange(value.filter((x) => x !== m));
-    const opposite = m === 'lighter' ? 'darker' : m === 'darker' ? 'lighter' : null;
-    onChange([...value.filter((x) => x !== opposite), m]);
-  };
-  return (
-    <fieldset>
-      <legend>{t.similar.modifiersLegend}</legend>
-      <div className="modifier-grid">
-        {SEED_MODIFIERS.map((m) => {
-          const Icon = MODIFIER_ICON[m];
-          return (
-            <button key={m} type="button" className="mood" aria-pressed={value.includes(m)} onClick={() => toggle(m)} data-modifier={m}>
-              <Icon className="mood-icon" aria-hidden="true" />
-              <span className="mood-label">{t.similar.modifierOptions[m].label}</span>
-              <span className="mood-hint">{t.similar.modifierOptions[m].hint}</span>
-            </button>
-          );
-        })}
-      </div>
-    </fieldset>
-  );
+  return SEED_MODIFIERS.map((m) => (
+    <li key={m}>
+      <button type="button" className="chip-toggle" aria-pressed={value.includes(m)} onClick={() => onChange(toggleModifier(value, m))} data-modifier={m}>
+        {value.includes(m) && <Check className="icon" aria-hidden="true" />}
+        {t.tonight.modifiers[m]}
+      </button>
+    </li>
+  ));
 }

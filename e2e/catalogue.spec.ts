@@ -3,28 +3,29 @@ import { t } from '../src/i18n/index.ts';
 import { EMPTY_ABOUT } from '../src/server/about-answers.ts';
 
 const cards = (page: Page) => page.getByTestId('film-card');
+const rows = (page: Page) => page.getByTestId('search-film');
 const familyTitles = ['Paddington 2', 'My Neighbor Totoro', "Kiki's Delivery Service"];
 
 // The fixture has no Toy Story. Use its named family sequel for the first-result check.
 test('search puts Paddington 2 (2017) first', async ({ page }) => {
   await page.goto('/search?q=paddington%202');
-  const first = cards(page).first();
+  const first = rows(page).first();
   await expect(first.getByRole('heading')).toHaveText('Paddington 2');
-  await expect(first.locator('.card-facts')).toContainText('2017');
+  await expect(first.locator('.film-row-meta')).toContainText('2017');
 });
 
 // Neither Frozen film nor a homonym pair is in the fixture. Check the visible year instead.
 test('search shows My Neighbor Totoro with its year', async ({ page }) => {
   await page.goto('/search?q=my%20neighbor%20totoro');
-  const first = cards(page).first();
+  const first = rows(page).first();
   await expect(first.getByRole('heading')).toHaveText('My Neighbor Totoro');
-  await expect(first.locator('.card-facts')).toContainText('1988');
+  await expect(first.locator('.film-row-meta')).toContainText('1988');
 });
 
 // The fixture has no Wages of Fear. Check a normalised title spelling.
 test('search finds Kiki’s Delivery Service with a curly apostrophe', async ({ page }) => {
   await page.goto(`/search?q=${encodeURIComponent('Kiki’s Delivery Service')}`);
-  await expect(cards(page).first().getByRole('heading')).toHaveText("Kiki's Delivery Service");
+  await expect(rows(page).first().getByRole('heading')).toHaveText("Kiki's Delivery Service");
   await expect(page.getByTestId('search-closest')).toHaveCount(0);
 });
 

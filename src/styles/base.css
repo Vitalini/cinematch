@@ -131,9 +131,7 @@ main:focus,
 /* Years, runtimes, ratings and counts line up. */
 .num,
 .card-facts,
-.card-meta,
 .film-row-meta,
-.suggestion-meta,
 .progress-text,
 .rating-step {
   font-variant-numeric: tabular-nums lining-nums;

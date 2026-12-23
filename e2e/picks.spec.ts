@@ -39,7 +39,7 @@ test('a first visit goes through onboarding, then a mood gives five cards with r
   await expect(cards).toHaveCount(5);
   for (const card of await cards.all()) {
     // The title stands on its colour block: no cover, and no letter in place of one.
-    await expect(card.locator('img, .cover, .cover-monogram')).toHaveCount(0);
+    await expect(card.locator('img')).toHaveCount(0);
     expect(await partsInOrder(card)).toEqual(PARTS);
     expect(await card.getByTestId('film-why').evaluate((el) => getComputedStyle(el).fontSize)).toBe('18px');
     // The line opens with a visually hidden "Why this film: "; the reason itself follows it.

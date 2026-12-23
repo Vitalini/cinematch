@@ -12,7 +12,7 @@ const WORDS = [t.nav.tonight, t.nav.search, t.nav.taste, t.nav.list, t.nav.you];
 const TAB: Record<string, string | null> = {
   '/': t.nav.tonight,
   '/search?q=the': t.nav.search,
-  '/similar': t.nav.search,
+  '/?like=Q20382729': t.nav.tonight,
   '/onboarding': t.nav.taste,
   '/onboarding?about=edit': t.nav.you,
   '/list': t.nav.list,

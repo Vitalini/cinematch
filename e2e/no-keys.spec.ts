@@ -57,7 +57,7 @@ test('with no keys set, the whole flow runs on templates, shows no TMDB notice a
   await cards.first().getByRole('button', { name: t.actions.watchlist }).click();
   expect((await saved).ok()).toBe(true);
 
-  for (const path of ['/similar', '/list', '/history', '/onboarding', '/about']) {
+  for (const path of ['/search?q=the', '/list', '/history', '/onboarding', '/about']) {
     await page.goto(path);
     await expect(page.locator('h1')).toBeVisible();
     await expect(page.getByText(/TMDB/)).toHaveCount(0);

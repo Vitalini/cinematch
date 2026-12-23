@@ -4,7 +4,6 @@ import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { t } from '../i18n/index.ts';
 import type { FilmView } from '../server/films.ts';
 import { api, isAbort } from './api-client.ts';
-import { FilmCover } from './FilmCover.tsx';
 import { titleAndYear } from './film-label.ts';
 
 interface FilmSearchProps {
@@ -115,7 +114,7 @@ export function FilmSearch({ label, placeholder, action, actionLabel, doneLabel,
       <div aria-live="polite">
         {found?.closest && (
           <p className="note search-closest" data-testid="film-search-closest">
-            {t.search.closest(found.query)}
+            {t.filmSearch.closest(found.query)}
           </p>
         )}
       </div>
@@ -126,7 +125,6 @@ export function FilmSearch({ label, placeholder, action, actionLabel, doneLabel,
             const picked = isPicked(f.id);
             return (
               <li key={f.id}>
-                <FilmCover film={f} variant="thumb" />
                 <span className="search-result-title">{titleAndYear(f)}</span>
                 <button type="button" className="button button-ghost button-small" disabled={picked || full} aria-label={actionLabel(f.title)} onClick={() => pick(f)} data-testid={testIds?.add}>
                   {picked ? doneLabel : action}

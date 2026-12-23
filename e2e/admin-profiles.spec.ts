@@ -35,7 +35,7 @@ test('rename, export, reset, import, switch device and delete a profile with typ
     await expect(page.getByText('Imported 1; skipped 0 older or duplicate marks; skipped 0 unknown titles.', { exact: true })).toBeVisible();
     await expect(row.locator('[data-label="Film marks"]')).toHaveText('1');
     await row.getByRole('button', { name: 'Use on this device' }).click();
-    await expect(page.getByTestId('toast')).toContainText('This device now uses the selected profile.');
+    await expect(page.getByTestId('admin-notice')).toContainText('This device now uses the selected profile.');
     await page.goto('/list?view=history');
     await expect(page.getByTestId('history').getByTestId('list-film').filter({ hasText: 'Arrival' })).toBeVisible();
     await page.goto('/admin/profiles');

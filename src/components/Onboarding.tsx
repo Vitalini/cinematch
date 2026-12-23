@@ -103,7 +103,7 @@ export function Onboarding({ editing = false }: { editing?: boolean }) {
         }),
       ),
     // A film from search was not asked about, so a wrong pick can be taken back.
-    toasts: (id) => added.some((f) => f.id === id),
+    confirms: (id) => added.some((f) => f.id === id),
     onChanged: noteRating,
     onSaved: (summary) => {
       setLovedAxes(summary.lovedAxes);

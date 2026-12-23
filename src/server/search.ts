@@ -13,7 +13,7 @@ const MATCH_TIERS = ['exact', 'prefix', 'alt-exact', 'alt-prefix', 'word', 'cont
 /** Indices into `MATCH_TIERS`. */
 const [EXACT, PREFIX, ALT_EXACT, ALT_PREFIX, WORD, CONTAINS, FUZZY] = [0, 1, 2, 3, 4, 5, 6] as const;
 type Match = (typeof MATCH_TIERS)[number] | 'person';
-type Role = 'director' | 'cast';
+export type Role = 'director' | 'cast';
 
 /** The longest query that is read; the rest is cut. */
 export const MAX_QUERY = 100;
@@ -229,6 +229,34 @@ function matchingPeople(index: SearchIndex, qk: string): PersonEntry[] {
     .sort((a, b) => a.tier - b.tier || b.p.films.length - a.p.films.length || a.p.name.localeCompare(b.p.name))
     .slice(0, MAX_PEOPLE)
     .map(({ p }) => p);
+}
+
+/** A person as Search lists them: the number of their films, and what they did in most of them. */
+export interface PersonHit {
+  id: string;
+  name: string;
+  role: Role;
+  films: number;
+}
+
+/** The person's films that are not hidden, the best-known first. */
+const shownFilms = (p: PersonEntry) => p.films.filter(({ entry }) => entry.kind === 'film' && !entry.hidden);
+
+function personHit(p: PersonEntry): PersonHit {
+  const films = shownFilms(p);
+  return { id: p.id, name: p.name, role: films.filter((f) => f.role === 'director').length * 2 >= films.length ? 'director' : 'cast', films: films.length };
+}
+
+/** The people `queryIndex` takes films from for `q`, without those who have no film to show. */
+export function queryPeople(index: SearchIndex, q: string): PersonHit[] {
+  const qk = queryKey(q);
+  return qk.length < MIN_PERSON ? [] : matchingPeople(index, qk).map(personHit).filter((p) => p.films > 0);
+}
+
+/** One person and the hits of all their films, or null for an unknown id. */
+export function personFilms(index: SearchIndex, id: string): { person: PersonHit; hits: Hit[] } | null {
+  const p = index.people.find((x) => x.id === id);
+  return p ? { person: personHit(p), hits: shownFilms(p).map(({ entry, role }) => ({ id: entry.id, kind: entry.kind, match: 'person', via: { personId: p.id, name: p.name, role } })) } : null;
 }
 
 /**

@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { CONSUMER_ROUTES, fillProfile, openRoute } from './consumer-routes.ts';
 
-/** Every visible text under 14 px, and every use of the serif under 22 px outside generated cover art. */
+/** Every visible text under 14 px, and every use of the serif under 22 px. */
 const textFaults = (page: Page): Promise<string[]> =>
   page.evaluate(() => {
     const faults = new Set<string>();
@@ -14,7 +14,7 @@ const textFaults = (page: Page): Promise<string[]> =>
       const size = parseFloat(fontSize);
       const where = `<${el.tagName.toLowerCase()} class="${el.className}"> "${text.slice(0, 30)}" ${size}px`;
       if (size < 14) faults.add(where);
-      if (size < 22 && /^\W*Newsreader/.test(fontFamily) && !el.closest('.cover')) faults.add(`${where} in the serif`);
+      if (size < 22 && /^\W*Newsreader/.test(fontFamily)) faults.add(`${where} in the serif`);
     }
     return [...faults];
   });

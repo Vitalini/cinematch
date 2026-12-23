@@ -7,7 +7,7 @@ const ROWS = ['you-about', 'you-hidden', 'you-data', 'you-app'];
 
 /** Every row has a value under its name. */
 async function expectValues(page: Page) {
-  for (const id of ROWS) await expect(page.getByTestId(id).locator('.you-row-value')).toHaveText(/\S/);
+  for (const id of ROWS) await expect(page.getByTestId(id).locator('.link-row-value')).toHaveText(/\S/);
 }
 
 test('an empty profile has a value in every row', async ({ page }) => {

@@ -2,7 +2,6 @@
 
 import type { ReactNode } from 'react';
 import { t } from '../i18n/index.ts';
-import type { ToastMessage } from './Toast.tsx';
 
 /** A part of a text to set in bold: a film title in a sentence. */
 export interface Mark {
@@ -11,12 +10,21 @@ export interface Mark {
 }
 
 /** A message shown where its action was: what changed or failed, and what can be done about it. */
-export interface CardMessage extends ToastMessage {
+export interface CardMessage {
+  /** Changes with every message, so the same text twice is read twice. */
+  id: number;
+  text: string;
+  tone?: 'error';
+  onUndo?: () => void;
   mark?: Mark;
   /** Repeats only the step that failed. */
   onRetry?: () => void;
   onChangeLimits?: () => void;
 }
+
+let lastId = 0;
+/** A message with a fresh id. */
+export const messageOf = <M extends Omit<CardMessage, 'id'>>(m: M): M & { id: number } => ({ ...m, id: ++lastId });
 
 /** A text with one part in bold. */
 export function Marked({ text, mark }: { text: string; mark?: Mark }): ReactNode {
@@ -32,7 +40,7 @@ export function Marked({ text, mark }: { text: string; mark?: Mark }): ReactNode
 }
 
 /**
- * One message in place of a toast. A failure interrupts (`role="alert"`). A change is read by the
+ * One message. A failure interrupts (`role="alert"`). A change is read by the
  * status line of the list, so its text here is silent: a screen reader hears it once.
  */
 export function InlineMessage({ message }: { message: CardMessage }) {

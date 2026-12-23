@@ -103,17 +103,22 @@ test('every control is at least 44 px in its smaller side on a 390 px phone', as
   await openRow(rated.first());
   await expectTapTargets(page, 'history, a film open');
 
-  await page.goto('/similar');
-  await page.getByRole('combobox', { name: 'A film you liked' }).fill('Arriv');
-  await expect(page.getByRole('option', { name: /Arrival/ })).toBeVisible();
-  await expectTapTargets(page, 'similar, suggestions');
-  await page.getByRole('option', { name: /Arrival/ }).click();
-  await expect(cards.first()).toBeVisible();
-  await expectTapTargets(page, 'similar, picks');
-
   await page.goto('/search?q=the');
+  const found = page.getByTestId('search-film');
+  await openRow(found.first());
+  await expect(found.first().getByTestId('films-like-this')).toBeVisible();
+  await expectTapTargets(page, 'search, a film open');
+  await page.goto('/search?q=breaking%20bad');
+  await openRow(page.getByTestId('search-series').first());
+  await expectTapTargets(page, 'search, a series open');
+  await page.goto('/search');
+  await expect(page.locator('.search-group').first()).toBeVisible();
+  await expectTapTargets(page, 'search, the start');
+
+  await page.goto('/?like=Q20382729');
   await expect(cards.first()).toBeVisible();
-  await expectTapTargets(page, 'search');
+  await expect(page.locator('[data-modifier]')).toHaveCount(4);
+  await expectTapTargets(page, 'films like one film');
 
   await page.goto('/stats');
   await expect(page.getByTestId('stats')).toBeVisible();

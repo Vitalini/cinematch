@@ -5,11 +5,10 @@ import { useEffect, useRef, useState } from 'react';
 import { GENRE_BUCKETS } from '../../data/wikidata/genres.ts';
 import { genreLabel, t } from '../../i18n/index.ts';
 import type { TitleDetail } from '../../server/admin/titles.ts';
-import { Toast, toastOf, type ToastMessage } from '../Toast.tsx';
 import { admin, errorMessage } from './admin-client.ts';
 import { ConfirmDialog } from './ConfirmDialog.tsx';
 import { useAdminData } from './hooks.ts';
-import { ErrorState, Field, LoadingState, Pill, Switch } from './ui.tsx';
+import { AdminNotice, ErrorState, Field, LoadingState, Pill, Switch, type Notice } from './ui.tsx';
 
 export type TitleKey = { kind: 'film' | 'series'; id: string };
 
@@ -56,7 +55,7 @@ export function TitleEditor({ titleKey, onClose, onChanged }: { titleKey: TitleK
   /** The switch follows the tap at once; it settles on the server's answer (or goes back on an error). */
   const [hiding, setHiding] = useState<boolean | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [toast, setToast] = useState<ToastMessage | null>(null);
+  const [notice, setNotice] = useState<Notice | null>(null);
   const [confirm, setConfirm] = useState(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);
   const heading = useRef<HTMLHeadingElement>(null);
@@ -75,9 +74,10 @@ export function TitleEditor({ titleKey, onClose, onChanged }: { titleKey: TitleK
   const patch = async (body: Record<string, unknown>, message = t.admin.saved) => {
     setBusy(true);
     setError(null);
+    setNotice(null);
     try {
       detail.setData(await admin.patch<TitleDetail>(path, body));
-      setToast(toastOf({ text: message }));
+      setNotice({ text: message });
       onChanged();
     } catch (err) {
       setError(errorMessage(err));
@@ -284,7 +284,7 @@ export function TitleEditor({ titleKey, onClose, onChanged }: { titleKey: TitleK
           onCancel={() => setConfirm(false)}
         />
       )}
-      <Toast message={toast} onClose={() => setToast(null)} />
+      <AdminNotice notice={notice} />
     </aside>
   );
 }

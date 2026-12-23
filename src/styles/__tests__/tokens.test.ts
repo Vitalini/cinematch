@@ -61,7 +61,7 @@ describe('the token values', () => {
   });
 
   it('has the interface colours', () => {
-    expect(Object.fromEntries(pairs.flatMap(([n, ...v]) => (/^(block|cover|shadow)-/.test(n) ? [] : [[n, v]])))).toEqual({
+    expect(Object.fromEntries(pairs.flatMap(([n, ...v]) => (/^(block|shadow)-/.test(n) ? [] : [[n, v]])))).toEqual({
       bg: ['#f5f5f1', '#131615'], surface: ['#ffffff', '#1c201f'], 'surface-2': ['#e9ebe6', '#282d2b'], 'surface-3': ['#dde0da', '#323836'],
       ink: ['#1b1d1c', '#eceeea'], 'ink-muted': ['#535956', '#adb4b0'], rule: ['#d8dbd4', '#343a38'], 'rule-strong': ['#767d79', '#7f8884'],
       accent: ['#14565c', '#86cbc8'], 'accent-ink': ['#ffffff', '#0c2224'], 'accent-soft': ['#d9e9e8', '#1f3c3d'], 'accent-strong': ['#0e4045', '#a9dcd9'],
@@ -91,8 +91,8 @@ describe('the token values', () => {
 
 describe('the use of the scale', () => {
 
-  it('sets every font size from the scale, except on generated cover art', () => {
-    const off = all.filter((d) => d.property === 'font-size' && !d.selector.includes('.cover') && !/^(var\(--text-(xs|s|m|l|xl|2xl|3xl)\)|inherit)$/.test(d.value));
+  it('sets every font size from the scale', () => {
+    const off = all.filter((d) => d.property === 'font-size' && !/^(var\(--text-(xs|s|m|l|xl|2xl|3xl)\)|inherit)$/.test(d.value));
     expect(off.map(where)).toEqual([]);
   });
 
@@ -132,7 +132,6 @@ describe('two chosen states and little accent', () => {
 
   /** A chosen view, answer or filter: the inverse fill. */
   const VIEWS = [
-    ".modifier-grid .mood[aria-pressed='true']",
     '.segment input:checked + span',
     ".choice-chip[aria-pressed='true']",
     ".theme-chip[aria-pressed='true']",
@@ -145,6 +144,7 @@ describe('two chosen states and little accent', () => {
 
   it('shows a chosen value in the accent', () => {
     expect(style(".mood-grid .mood[aria-pressed='true']")).toMatchObject({ background: 'var(--accent-soft)', 'border-color': 'var(--accent)' });
+    expect(style(".chip-toggle[aria-pressed='true']")).toMatchObject({ background: 'var(--accent-soft)', 'border-color': 'var(--accent)', 'font-weight': 'var(--weight-semibold)' });
     expect(style(".rating-choice-option[aria-checked='true']")).toMatchObject({ background: 'var(--accent)', color: 'var(--accent-ink)', 'font-weight': 'var(--weight-semibold)' });
     for (const s of [".action-primary[aria-pressed='true']", ".action-seen[aria-pressed='true']"])
       expect(style(s)).toMatchObject({ background: 'var(--accent-soft)', 'border-color': 'var(--accent)', 'font-weight': 'var(--weight-semibold)' });

@@ -1,6 +1,5 @@
 'use client';
 
-import { ChevronRight } from 'lucide-react';
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { t } from '../i18n/index.ts';
@@ -8,6 +7,7 @@ import type { AboutYou } from '../server/about-answers.ts';
 import { aboutShort } from './about-sentence.ts';
 import { api, isAbort } from './api-client.ts';
 import { fetchLists } from './feedback-client.ts';
+import { LinkRow } from './LinkRow.tsx';
 import { LOAD_LIMIT_MS, LOAD_SLOW_MS, LoadError, loadErrorText, SlowNote, useSlow } from './LoadState.tsx';
 import { ThemeControl } from './ThemeControl.tsx';
 
@@ -71,37 +71,23 @@ export function You() {
         <h2 className="section-title" id="you-knows">
           {t.you.knows}
         </h2>
-        <ul className="you-rows">
-          <Row href="/onboarding?about=edit" name={t.you.about} value={value((k) => aboutShort(k.birthYear, k.about))} testId="you-about" />
-          <Row href="/you/hidden" name={t.hidden.title} value={value((k) => t.you.hidden(k.hidden))} testId="you-hidden" />
-          <Row href="/you/data" name={t.reset.title} value={t.you.data} testId="you-data" />
+        <ul className="link-rows">
+          <LinkRow href="/onboarding?about=edit" name={t.you.about} value={value((k) => aboutShort(k.birthYear, k.about))} testId="you-about" />
+          <LinkRow href="/you/hidden" name={t.hidden.title} value={value((k) => t.you.hidden(k.hidden))} testId="you-hidden" />
+          <LinkRow href="/you/data" name={t.reset.title} value={t.you.data} testId="you-data" />
         </ul>
       </section>
       <section aria-labelledby="you-settings">
         <h2 className="section-title" id="you-settings">
           {t.you.settings}
         </h2>
-        <ul className="you-rows">
+        <ul className="link-rows">
           <li className="you-theme">
             <ThemeControl />
           </li>
-          <Row href="/about" name={t.about.title} value={t.you.aboutApp} testId="you-app" />
+          <LinkRow href="/about" name={t.about.title} value={t.you.aboutApp} testId="you-app" />
         </ul>
       </section>
     </div>
-  );
-}
-
-function Row({ href, name, value, testId }: { href: string; name: string; value: string; testId: string }) {
-  return (
-    <li>
-      <Link className="you-row" href={href} data-testid={testId}>
-        <span className="you-row-text">
-          <span className="you-row-name">{name}</span>
-          <span className="you-row-value">{value}</span>
-        </span>
-        <ChevronRight className="icon" aria-hidden="true" />
-      </Link>
-    </li>
   );
 }

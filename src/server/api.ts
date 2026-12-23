@@ -10,7 +10,7 @@ import { addReaction, latestReactions, profileLists, reactionBody, rebuildTaste,
 import { changedBody, changedByRatings, recommendBody, recommendForProfile } from './recommend-service.ts';
 import { gated } from './gate.ts';
 import { getRuntime, type Runtime } from './runtime.ts';
-import { MAX_QUERY, onlyClosest, queryIndex, type Hit } from './search.ts';
+import { MAX_QUERY, onlyClosest, personFilms, queryIndex, queryPeople, type Hit, type PersonHit } from './search.ts';
 import { removeWatch, seriesStates, seriesViews, setWatch, UNSEEN_SERIES, unwatchBody, watchBody, watchedSeries, type SeriesState, type SeriesView } from './series.ts';
 import { loadStats } from './stats.ts';
 import { badgeProgress, isThemeId, orderThemes, themeOffers, themePack, visibleThemes } from './themes.ts';
@@ -107,9 +107,48 @@ type HitFields = Omit<Hit, 'id' | 'kind'>;
 export type SearchHit = ({ kind: 'film'; film: FilmView; state: TitleState } | { kind: 'series'; series: SeriesView; state: SeriesState }) & HitFields;
 export const SEARCH_LIMIT = 20;
 
-/** Films, series and the titles of matching people, with the state of each for the profile (none without one). */
-export async function searchTitles(rt: Runtime, profileId: string | null, query: string, limit = SEARCH_LIMIT): Promise<SearchHit[]> {
-  const hits = queryIndex(await rt.searchIndex(), query, { limit, people: true });
+/** What Search shows for typed words. */
+export interface SearchAnswer {
+  query: string;
+  results: SearchHit[];
+  /** The people whose name matches. */
+  people: PersonHit[];
+  /** No title is the query or starts with it (`onlyClosest`). */
+  closest: boolean;
+}
+
+/** Films, series, the titles of matching people and these people, with the state of each title for the profile. */
+export async function searchTitles(rt: Runtime, profileId: string | null, query: string, limit = SEARCH_LIMIT): Promise<SearchAnswer> {
+  const index = await rt.searchIndex();
+  const results = await withStates(rt, profileId, queryIndex(index, query, { limit, people: true }));
+  return { query, results, people: queryPeople(index, query), closest: onlyClosest(results) };
+}
+
+/** One person's films with the profile's state of each, or null for an unknown id. */
+export async function searchPerson(rt: Runtime, profileId: string | null, personId: string): Promise<{ person: PersonHit; results: SearchHit[] } | null> {
+  const found = personFilms(await rt.searchIndex(), personId);
+  return found && { person: found.person, results: await withStates(rt, profileId, found.hits) };
+}
+
+/** A film the engine can compare others with: known, not hidden and with an embedding; else null. */
+export async function seedFilm(rt: Runtime, id: string): Promise<SeedFilm | null> {
+  const known = (await rt.searchIndex()).titles.some((e) => e.id === id && e.kind === 'film' && e.embedded && !e.hidden);
+  const film = known ? (await filmViews(rt.db, [id]))[0] : undefined;
+  return film ? { id, title: film.title, year: film.year } : null;
+}
+export type SeedFilm = Pick<FilmView, 'id' | 'title' | 'year'>;
+
+/** The `n` films loved last that can start a "Films like this" request. */
+export async function lovedSeeds(rt: Runtime, profileId: string | null, n = 3): Promise<SeedFilm[]> {
+  if (!profileId) return [];
+  const { titles } = await rt.searchIndex();
+  const usable = new Set(titles.filter((e) => e.embedded && !e.hidden).map((e) => e.id));
+  const loved = (await latestReactions(rt.db, profileId)).filter((r) => usable.has(r.film_id) && ratingLevel(r.kind, r.rating) === 'loved');
+  return (await filmViews(rt.db, loved.slice(0, n).map((r) => r.film_id))).map(({ id, title, year }) => ({ id, title, year }));
+}
+
+/** The view and the state of each hit (none without a profile). */
+async function withStates(rt: Runtime, profileId: string | null, hits: readonly Hit[]): Promise<SearchHit[]> {
   const filmIds = hits.filter((h) => h.kind === 'film').map((h) => h.id);
   const seriesIds = hits.filter((h) => h.kind === 'series').map((h) => h.id);
   const [films, series, filmStates, watched] = await Promise.all([
@@ -134,7 +173,7 @@ const searchLimit = z.coerce.number().int().min(1).max(30).default(SEARCH_LIMIT)
 
 /**
  * `GET /api/v1/search?q=&limit=`: titles and the films of matching people, with the profile's state of
- * each; `closest` is true when no title is the query or starts with it (`onlyClosest`).
+ * each, and these people.
  */
 export async function handleTitleSearch(rt: Runtime, req: Request): Promise<Response> {
   const url = new URL(req.url);
@@ -142,8 +181,7 @@ export async function handleTitleSearch(rt: Runtime, req: Request): Promise<Resp
   if (!limit.success) return fail(400, 'invalid_request', 'limit must be an integer from 1 to 30.');
   const query = queryOf(url);
   const session = await resolveSession(rt.db, req, rt.cookieSecret);
-  const results = await searchTitles(rt, session.profileId, query, limit.data);
-  return json({ query, results, closest: onlyClosest(results) }, 200, session);
+  return json(await searchTitles(rt, session.profileId, query, limit.data), 200, session);
 }
 
 /**

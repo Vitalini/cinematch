@@ -101,14 +101,14 @@ describe('the error views', () => {
   });
 
   it('render the failed request with Try again on the picks', () => {
-    const html = renderToStaticMarkup(createElement(PickList, { view: { status: 'error' }, idle: '', onRetry: async () => true, onMore: async () => true, onRestart: async () => true, onReplace: async () => null, onRestore: () => false }));
+    const html = renderToStaticMarkup(createElement(PickList, { view: { status: 'error' }, onRetry: async () => true, onMore: async () => true, onRestart: async () => true, onReplace: async () => null, onRestore: () => false }));
     expect(html).toMatch(/<div[^>]*role="alert"[^>]*data-testid="picks-error"/);
     expect(html).toContain(t.tonight.failed);
     expect(html).toMatch(new RegExp(`<button[^>]*>${t.tonight.retry}</button>`));
   });
 
   it('show the skeletons without words on the first paint', () => {
-    const html = renderToStaticMarkup(createElement(PickList, { view: { status: 'loading', slowModel: false }, idle: '', onRetry: async () => true, onMore: async () => true, onRestart: async () => true, onReplace: async () => null, onRestore: () => false }));
+    const html = renderToStaticMarkup(createElement(PickList, { view: { status: 'loading', slowModel: false }, onRetry: async () => true, onMore: async () => true, onRestart: async () => true, onReplace: async () => null, onRestore: () => false }));
     expect(html).toContain('loading-words');
     expect(html).not.toContain(t.tonight.loading);
     expect(html).not.toContain(t.tonight.slow);

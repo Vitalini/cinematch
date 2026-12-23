@@ -52,7 +52,7 @@ test('a mood folds the request over the picks, and Change opens it again with th
   await mood(page, 'cozy');
   await page.evaluate(() => document.fonts.ready);
   await expect(page.getByRole('heading', { name: t.tonight.resultsTitle, exact: true })).toBeFocused();
-  await expect(page.getByTestId('picks-status')).toHaveText(t.tonight.arrived(5, t.moods.cozy.label));
+  await expect(page.getByTestId('picks-status')).toHaveText(t.tonight.arrived(5, t.tonight.forSubject(t.moods.cozy.label)));
   const first = cards(page).first();
   const top = (await first.boundingBox())!.y;
   console.log(`first card top: ${top}`);

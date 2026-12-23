@@ -4,7 +4,7 @@ export type TabId = 'tonight' | 'search' | 'taste' | 'list' | 'you';
 export const TAB_HREF: Record<TabId, string> = { tonight: '/', search: '/search', taste: '/onboarding', list: '/list', you: '/you' };
 
 /** The screens inside a tab, besides the tab's own address. */
-const INSIDE: Record<string, TabId> = { '/similar': 'search', '/stats': 'you', '/about': 'you' };
+const INSIDE: Record<string, TabId> = { '/stats': 'you', '/about': 'you' };
 
 const TABS = Object.keys(TAB_HREF) as TabId[];
 

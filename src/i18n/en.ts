@@ -1,6 +1,7 @@
 import type { Ceiling, Company, EraId, Intensity, MoodId, SeedModifier, WatchWith } from '../engine/types.ts';
 import type { ListOrder } from '../components/list-view.ts';
 import type { AppliedWord, DropReason } from '../server/parse-text.ts';
+import type { RatingLevel } from '../server/rating.ts';
 import type { ThemeId } from '../server/themes.ts';
 
 /** A count of films and series together: "1 title", "12 titles". */
@@ -76,20 +77,33 @@ export const en = {
     shown: (title: string) => `${title} can come back in your picks.`,
   },
   search: {
-    placeholder: 'Search films, series or people',
-    open: 'Search',
-    title: 'Find a film or a series',
-    lead: 'Search the whole catalog by title, or by the name of a director or an actor.',
-    fieldLabel: 'Title or name',
-    idle: 'Type at least two letters of a title or a name.',
+    title: 'Search',
+    fieldLabel: 'Title, person or a film like it',
+    submit: 'Find',
+    help: 'All ages and ratings shown.',
+    recent: 'Recent',
+    clearRecent: 'Clear',
+    clearRecentLabel: 'Clear recent searches',
+    loved: 'Start from a film you loved',
+    filmsLike: (title: string, year: number | null) => `Films like ${withYear(title, year)}`,
+    films: 'Films',
+    series: 'Series',
+    people: 'People',
+    ask: 'Ask for something like it',
+    role: { director: 'Director', cast: 'Actor' },
+    filmCount: (n: number) => `${n} ${n === 1 ? 'film' : 'films'}`,
     loading: 'Searching…',
-    empty: (q: string) => `No titles match “${q}”. Check the spelling, or try a director or an actor.`,
-    error: 'The search did not answer. Try again.',
+    empty: (q: string) => `Nothing found for “${q}”.`,
+    toTonight: 'Describe it on Tonight',
+    error: 'The search did not answer.',
+    /** The name of a row's button: what it says, then the title. */
+    actionLabel: (action: string, title: string) => `${action}: ${title}`,
+    onList: 'On your list',
+    rated: { loved: 'You loved it', ok: 'You said it was OK', not_for_me: 'Not for you' } satisfies Record<RatingLevel, string>,
     count: (n: number, q: string) => `${n} ${n === 1 ? 'result' : 'results'} for “${q}”`,
     directedBy: (name: string) => `Directed by ${name}`,
     with: (name: string) => `With ${name}`,
-    titleMatch: 'Title match',
-    closest: (q: string) => `No film called “${q}”. Closest titles:`,
+    closest: 'No exact match. Closest titles:',
   },
   series: {
     kind: 'Series',
@@ -242,9 +256,15 @@ export const en = {
         : shown === 5
           ? 'These five are the same as before your new ratings.'
           : 'This set is the same as before your new ratings.',
-    /** Read out when the picks arrive; `subject` is the mood or the quoted sentence. */
-    arrived: (n: number, subject?: string) => `${filmCount(n)}${subject ? ` for ${subject}` : ''}`,
-    understood: 'Understood',
+    /** Read out when the picks arrive; `subject` is `forSubject` or `likeSubject`. */
+    arrived: (n: number, subject?: string) => `${filmCount(n)}${subject ? ` ${subject}` : ''}`,
+    forSubject: (name: string) => `for ${name}`,
+    likeSubject: (title: string, year: number | null) => `like ${withYear(title, year)}`,
+    understood: 'Understood as',
+    /** The toggles of a "Films like this" request. */
+    modifiers: { lighter: 'Lighter', darker: 'Darker', shorter: 'Shorter', newer: 'Newer' },
+    /** An address that names a film the catalog does not have. */
+    unknownFilm: 'That film is not in the catalog. Pick a mood or describe what you want.',
     loading: 'Finding five films…',
     loadingModel: 'Reading your request. The first one after a restart loads the language model and can take a few seconds.',
     empty: 'No film fits all of that. Try a longer runtime, another company or fewer words.',
@@ -286,7 +306,6 @@ export const en = {
     notSeen: 'Not seen yet',
     hide: 'Hide this film',
     undo: 'Undo',
-    dismiss: 'Dismiss',
     added: (title: string) => `Added ${title} to your list.`,
     removed: (title: string) => `Took ${title} off your list.`,
     notThisNoted: (title: string) => `Fewer films like ${title} from now on.`,
@@ -300,28 +319,6 @@ export const en = {
     undoneOnly: 'Undone.',
     failed: 'That did not save. Check the connection and try again.',
     refreshing: 'Updating your picks…',
-  },
-  similar: {
-    title: 'Like a film you love',
-    lead: 'Name a film and get five close to it, with the reason for each. Make them lighter, darker, shorter or newer if you like.',
-    searchLabel: 'A film you liked',
-    searchPlaceholder: 'Start typing a title',
-    searchHelp: 'Pick a title from the suggestions. Use the arrow keys to move through them.',
-    searching: 'Searching…',
-    noMatch: 'No film with that title in the catalog.',
-    searchError: 'The search did not answer. Try again.',
-    chosen: 'Films like',
-    change: 'Change film',
-    modifiersLegend: 'Make them',
-    modifierOptions: {
-      lighter: { label: 'Lighter', hint: 'Brighter tone, less intense' },
-      darker: { label: 'Darker', hint: 'A darker tone' },
-      shorter: { label: 'Shorter', hint: 'At least 10 minutes shorter' },
-      newer: { label: 'Newer', hint: 'Released after it' },
-    },
-    submit: 'Find similar films',
-    idle: 'Choose a film to see five that are close to it.',
-    resultsTitle: 'Close to your film',
   },
   lists: {
     title: 'My list',
@@ -496,6 +493,8 @@ export const en = {
     feels: 'How it feels',
     about: 'About the film',
     seen: 'Seen it already?',
+    likeThis: 'Films like this',
+    likeThisLabel: (title: string) => `Films like this: ${title}`,
     director: (n: number) => (n === 1 ? 'Director' : 'Directors'),
     critics: 'Critics',
     criticsValue: (score: number) => `${percent(score)} liked it`,
@@ -541,6 +540,7 @@ export const en = {
   filmSearch: {
     added: (title: string, year: number | null) => `Added ${withYear(title, year)}.`,
     undo: (title: string) => `Undo adding ${title}`,
+    closest: (q: string) => `No film called “${q}”. Closest titles:`,
   },
   /** The optional year of birth: a field on History; the About you form asks it too. */
   age: {
@@ -909,7 +909,6 @@ export const en = {
     title: 'CineMatch',
     aboutTitle: 'About · CineMatch',
     onboardingTitle: 'Your taste · CineMatch',
-    similarTitle: 'Like a film · CineMatch',
     listTitle: 'My list · CineMatch',
     historyTitle: 'History · CineMatch',
     searchTitle: 'Search · CineMatch',

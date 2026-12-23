@@ -6,9 +6,8 @@ import { genreLabel, t } from '../i18n/index.ts';
 import { isAbort } from './api-client.ts';
 import { fetchLists, removeFromList, sendReaction, type ListEntry } from './feedback-client.ts';
 import { cardGenre } from './film-label.ts';
-import { InlineMessage, type CardMessage } from './InlineMessage.tsx';
+import { InlineMessage, messageOf, type CardMessage } from './InlineMessage.tsx';
 import { LOAD_LIMIT_MS, LOAD_SLOW_MS, LoadError, loadErrorText, SlowNote, useSlow } from './LoadState.tsx';
-import { toastOf } from './Toast.tsx';
 
 type Load = { status: 'loading' } | { status: 'error'; message: string } | { status: 'ready'; films: ListEntry[] };
 
@@ -86,7 +85,7 @@ function HiddenRow({ film, say }: { film: ListEntry['film']; say(text: string): 
       setFailed(null);
       say(next ? t.actions.hidden(film.title) : t.hidden.shown(film.title));
     } catch {
-      setFailed(toastOf({ text: t.actions.failed, tone: 'error' as const, onRetry: () => void setTo(next) }));
+      setFailed(messageOf({ text: t.actions.failed, tone: 'error' as const, onRetry: () => void setTo(next) }));
     } finally {
       changed.current = true;
       busy.current = false;

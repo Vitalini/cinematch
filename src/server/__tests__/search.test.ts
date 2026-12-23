@@ -3,7 +3,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { openDb, type DbHandle } from '../../db/client.ts';
 import { loadFixtureCatalog } from '../../db/fixture-catalog.ts';
 import { film } from '../../db/schema.ts';
-import { buildIndex, loadIndex, normalizeTitle, onlyClosest, queryIndex, trigramSimilarity, type CreditRow, type SearchIndex, type TitleRow } from '../search.ts';
+import { buildIndex, loadIndex, normalizeTitle, onlyClosest, personFilms, queryIndex, queryPeople, trigramSimilarity, type CreditRow, type SearchIndex, type TitleRow } from '../search.ts';
 import { textNames } from '../text-names.ts';
 
 let h: DbHandle;
@@ -109,6 +109,27 @@ describe('queryIndex on the fixture catalog', () => {
       ['Q2', 'person'],
       ['Q1', 'fuzzy'],
     ]);
+  });
+
+  it('names the matching people with their part and the number of films shown', () => {
+    const [person, ...others] = queryPeople(index, 'villeneuve');
+    expect(others).toEqual([]);
+    expect(person).toEqual({ id: expect.stringMatching(/^Q\d+$/), name: 'Denis Villeneuve', role: 'director', films: 4 });
+    expect(personFilms(index, person!.id)!.hits.map((x) => titleOf.get(x.id))).toEqual(titles('villeneuve'));
+    expect(personFilms(index, 'Q1')).toBeNull();
+    expect(queryPeople(index, 'vi')).toEqual([]);
+
+    const title = (id: string, kind: 'film' | 'series', hidden = false): TitleRow => ({ id, kind, title: `Title ${id}`, sitelinks: 1, embedded: true, hidden });
+    const small = buildIndex(
+      [title('Q1', 'film'), title('Q2', 'film'), title('Q3', 'film'), title('Q4', 'film', true), title('Q5', 'series')],
+      [
+        ...['Q1', 'Q2', 'Q4', 'Q5'].map((filmId): CreditRow => ({ personId: 'Q8', name: 'Ana Actor', filmId, role: 'cast' })),
+        { personId: 'Q8', name: 'Ana Actor', filmId: 'Q3', role: 'director' },
+        { personId: 'Q9', name: 'Ana Series', filmId: 'Q5', role: 'cast' },
+      ],
+    );
+    // A hidden film and a series do not count, and a person without films is not listed.
+    expect(queryPeople(small, 'ana')).toEqual([{ id: 'Q8', name: 'Ana Actor', role: 'cast', films: 3 }]);
   });
 
   it('returns nothing for no match, a short query and only the first 100 characters', () => {

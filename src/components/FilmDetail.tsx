@@ -1,4 +1,5 @@
-import { ArrowUpRight } from 'lucide-react';
+import { ArrowRight, ArrowUpRight } from 'lucide-react';
+import Link from 'next/link';
 import type { ReactNode } from 'react';
 import type { Axes } from '../engine/types.ts';
 import { t } from '../i18n/index.ts';
@@ -16,8 +17,8 @@ export function DetailSection({ title, children }: { title: string; children: Re
 }
 
 /**
- * Everything known about one film: why it was picked, how it feels, its facts and sources, then
- * `children` (the rating and Hide on a card). `reasons` are full sentences; `shownReason` is the one
+ * Everything known about one film: why it was picked, how it feels, its facts and sources, the way
+ * to films like it, then `children` (the rating and Hide on a card). `reasons` are full sentences; `shownReason` is the one
  * the reader has already seen above, so it is not repeated. `lovedAxes` marks the average of the
  * loved films on the scales. A part with nothing to say is left out.
  */
@@ -79,6 +80,10 @@ export function FilmDetail({ film, reasons = [], shownReason, lovedAxes, childre
           )}
         </DetailSection>
       )}
+      <Link className="tap-link film-like" href={`/?like=${film.id}`} aria-label={t.detail.likeThisLabel(film.title)} data-testid="films-like-this">
+        {t.detail.likeThis}
+        <ArrowRight className="icon" aria-hidden="true" />
+      </Link>
       {children}
     </>
   );

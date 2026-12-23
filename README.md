@@ -37,7 +37,7 @@ baselines, and every step runs on your laptop from open data. No account, no API
 
 - **Five picks for a mood or a request.** Tap one of 12 moods or type "a dark thriller under 2
   hours". Set a runtime limit and the company (solo, couple, kids). Each pick carries its reasons.
-- **"Like this film, but…"** Similar finds films close to one you name, made lighter, darker,
+- **"Films like this".** From any film, ask for films close to it, and make them lighter, darker,
   shorter or newer.
 - **Search** every title by name, or a director or an actor. It ignores case and accents and
   tolerates a typo or two.
@@ -573,7 +573,7 @@ scheduled jobs, live log streaming, edits to cast and descriptions, and mood axe
 </table>
 
 Screenshots come from a demo profile. Taste, rating, series and Stats images show the three-level
-ratings and badges. Film covers without a poster are generated from each film's genre, tone and id.
+ratings and badges.
 
 ## Data and licences
 

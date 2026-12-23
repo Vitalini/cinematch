@@ -61,15 +61,10 @@
   --block-ink: light-dark(#1b1d1c, #ffffff);
   --block-ink-deep: #ffffff;
 
-  /* Type on generated covers: the same in both themes, as on a printed poster. */
-  --cover-ink: #1d1915;
-  --cover-cream: #f6efe3;
-  --cover-veil: light-dark(transparent, rgb(0 0 0 / 0.08));
-
   /* Type: a display serif from 22 px up, a clean sans for everything else. */
   --font-display: 'Newsreader Variable', 'Iowan Old Style', Georgia, serif;
   --font-sans: 'Inter Variable', system-ui, -apple-system, 'Segoe UI', sans-serif;
-  /* Seven sizes: 14, 16, 18, 22, 28, 34 and 44 px. Generated cover art keeps its own sizes. */
+  /* Seven sizes: 14, 16, 18, 22, 28, 34 and 44 px. */
   --text-xs: 0.875rem;
   --text-s: 1rem;
   --text-m: 1.125rem;
@@ -102,7 +97,7 @@
   /* The side margin of the page; it doubles on a wide screen (below). */
   --gutter: 1.25rem;
 
-  /* Three radii: marks and covers, every box and control, the switch. */
+  /* Three radii: marks, every box and control, the switch. */
   --radius-s: 4px;
   --radius-m: 8px;
   --radius-pill: 999px;
@@ -175,7 +170,6 @@
     --block-green-mid: #b5c7b4;
     --block-green-deep: #304330;
     --block-ink: #1b1d1c;
-    --cover-veil: transparent;
   }
 
   @media (prefers-color-scheme: dark) {
@@ -213,7 +207,6 @@
       --block-green-mid: #364436;
       --block-green-deep: #1f2a1f;
       --block-ink: #ffffff;
-      --cover-veil: rgb(0 0 0 / 0.08);
     }
   }
 
@@ -251,6 +244,5 @@
     --block-green-mid: #364436;
     --block-green-deep: #1f2a1f;
     --block-ink: #ffffff;
-    --cover-veil: rgb(0 0 0 / 0.08);
   }
 }

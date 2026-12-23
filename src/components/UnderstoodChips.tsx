@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { axisWords, genreLabel, joinWords, t } from '../i18n/index.ts';
 import type { Understood } from '../server/recommend-service.ts';
 
@@ -11,12 +12,12 @@ interface Chip {
 /** A left-out genre by its theme name when it has one (the never genres), else by its genre name ("Western"). */
 const withoutLabel = (genre: string) => (t.themes as Partial<Record<string, { label: string }>>)[genre]?.label ?? genreLabel(genre);
 
-/** `named`: the page says the mood and the limits beside the chips, so they are left out. */
+/** `named`: the page says the mood or the film and the limits beside the chips, so they are left out. */
 function understoodChips(u: Understood, named: boolean): Chip[] {
   const chips: Chip[] = [];
   const add = (text: string, testId?: string, value?: string) => chips.push({ text, testId, value });
-  if (u.seed) add(t.understood.like(u.seed.title, u.seed.year));
-  if (u.seed?.modifiers.length) add(joinWords(u.seed.modifiers.map((m) => t.modifiers[m]!)));
+  if (u.seed && !named) add(t.understood.like(u.seed.title, u.seed.year));
+  if (u.seed?.modifiers.length && !named) add(joinWords(u.seed.modifiers.map((m) => t.modifiers[m]!)));
   if (u.person) add(u.person.role === 'director' ? t.understood.director(u.person.name) : t.understood.actor(u.person.name), 'understood-person');
   if (u.moodId && !named) add(t.understood.mood(t.moods[u.moodId].label));
   if (u.axes) {
@@ -42,24 +43,26 @@ function understoodChips(u: Understood, named: boolean): Chip[] {
 /**
  * What the server took from the request, as chips above the cards, and under them each phrase it
  * read and left out, with the reason. A request that is only a mood has none, unless the profile
- * changed what fits it.
+ * changed what fits it. `children` are controls that stand first in the list; they show before the
+ * answer too.
  */
-export function UnderstoodChips({ understood, named = false }: { understood: Understood; named?: boolean }) {
-  const chips = understoodChips(understood, named);
-  if (chips.length === 0) return null;
+export function UnderstoodChips({ understood, named = false, children }: { understood?: Understood; named?: boolean; children?: ReactNode }) {
+  const chips = understood ? understoodChips(understood, named) : [];
+  if (chips.length === 0 && !children) return null;
   return (
     <>
       <ul className="chips" aria-label={t.tonight.understood}>
         <li className="chips-label" aria-hidden="true">
           {t.tonight.understood}
         </li>
+        {children}
         {chips.map((c) => (
           <li className="chip" key={c.text} data-testid={c.testId} data-value={c.value}>
             {c.text}
           </li>
         ))}
       </ul>
-      {understood.dropped?.length ? (
+      {understood?.dropped?.length ? (
         <ul className="dropped-list">
           {understood.dropped.map((d) => (
             <li className="note" key={`${d.reason}:${d.phrase}`} data-testid="understood-dropped" data-reason={d.reason}>

@@ -1177,3 +1177,22 @@
     margin-bottom: var(--space-2);
   }
 }
+
+/* What the last action did: in view at the end of its panel, also under a long table. */
+.admin-notice {
+  position: sticky;
+  bottom: var(--space-3);
+  z-index: 1;
+}
+
+.admin-notice > p {
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-m);
+  background: var(--inverse);
+  color: var(--inverse-ink);
+}
+
+.admin-notice > .error {
+  background: var(--danger);
+  color: var(--danger-ink);
+}

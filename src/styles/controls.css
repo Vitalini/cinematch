@@ -181,17 +181,11 @@ legend {
   font-variant-numeric: tabular-nums;
 }
 
-/* Tiles: a mood on Tonight is a label, and from the laptop width a hint under it; a modifier on
-   Similar has a flat icon beside both. */
-.mood-grid,
-.modifier-grid {
+/* Tiles: a mood on Tonight is a label, and from the laptop width a hint under it. */
+.mood-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: var(--space-2);
-}
-
-.modifier-grid {
-  grid-auto-rows: 1fr;
 }
 
 .mood {
@@ -261,34 +255,6 @@ legend {
     grid-template-columns: minmax(0, 1fr);
     gap: var(--space-1);
   }
-}
-
-.modifier-grid .mood {
-  grid-template-columns: auto 1fr;
-  column-gap: var(--space-3);
-  min-height: 56px;
-  padding: var(--space-2) var(--space-3);
-}
-
-.mood-icon {
-  grid-row: 1 / span 2;
-  align-self: center;
-  width: 18px;
-  height: 18px;
-  color: var(--ink-muted);
-  stroke-width: 1.6;
-}
-
-/* A chosen view or answer: the inverse fill, the same on every switch and chip. */
-.modifier-grid .mood[aria-pressed='true'] {
-  border-color: var(--inverse);
-  background: var(--inverse);
-  color: var(--inverse-ink);
-  font-weight: var(--weight-semibold);
-}
-
-.modifier-grid .mood[aria-pressed='true'] :is(.mood-icon, .mood-hint) {
-  color: inherit;
 }
 
 /* Segmented choices: radios drawn as segments; each invisible input covers its segment. */
@@ -408,6 +374,34 @@ legend {
   color: var(--ink-muted);
 }
 
+.chip-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-width: var(--tap);
+  min-height: var(--tap);
+  padding: 0 var(--space-3);
+  border: 1px solid var(--rule-strong);
+  border-radius: var(--radius-m);
+  background: var(--surface);
+  color: var(--ink);
+  font-size: var(--text-s);
+  font-weight: var(--weight-medium);
+}
+
+@media (hover: hover) {
+  .chip-toggle:hover {
+    background: var(--surface-2);
+  }
+}
+
+/* A chosen value: it changes the picks in place, so it takes the soft accent of a chosen mood. */
+.chip-toggle[aria-pressed='true'] {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  font-weight: var(--weight-semibold);
+}
+
 /* What the server understood, as chips. */
 .chips {
   display: flex;
@@ -484,76 +478,6 @@ legend {
   flex-wrap: wrap;
   gap: var(--space-2);
   margin-top: var(--space-2);
-}
-
-/* The status line: at the top of a phone screen, so it never covers the controls of the next card
-   below the one just rated; bottom centre on a desktop. */
-.toast-region {
-  position: fixed;
-  top: calc(var(--space-3) + env(safe-area-inset-top));
-  left: var(--space-3);
-  right: var(--space-3);
-  z-index: 40;
-  display: flex;
-  justify-content: center;
-  pointer-events: none;
-}
-
-.toast {
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
-  width: min(100%, 560px);
-  padding: var(--space-2) var(--space-2) var(--space-2) var(--space-4);
-  border-radius: var(--radius-m);
-  background: var(--inverse);
-  color: var(--inverse-ink);
-  pointer-events: auto;
-}
-
-.toast p {
-  flex: 1;
-  font-size: var(--text-s);
-  line-height: 1.4;
-}
-
-.toast .button {
-  border-color: var(--inverse-ink);
-  background: var(--inverse-ink);
-  color: var(--inverse);
-}
-
-.toast-close {
-  display: grid;
-  place-items: center;
-  width: var(--tap);
-  height: var(--tap);
-  border: 0;
-  border-radius: var(--radius-m);
-  background: transparent;
-  color: var(--inverse-ink);
-}
-
-@media (hover: hover) {
-  .toast-close:hover {
-    background: color-mix(in srgb, var(--inverse-ink) 14%, transparent);
-  }
-}
-
-.toast-error {
-  background: var(--danger);
-  color: var(--danger-ink);
-}
-
-.toast-error .toast-close {
-  color: var(--danger-ink);
-}
-
-@media (min-width: 1000px) {
-  .toast-region {
-    top: auto;
-    bottom: var(--space-5);
-  }
 }
 
 /* Skeletons while picks and lists load. */

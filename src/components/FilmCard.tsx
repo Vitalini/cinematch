@@ -3,11 +3,11 @@
 import { Check, ChevronDown, Plus } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import type { Axes } from '../engine/types.ts';
-import { genreLabel, t } from '../i18n/index.ts';
+import { t } from '../i18n/index.ts';
 import type { FilmView } from '../server/films.ts';
 import type { RatingLevel } from '../server/rating.ts';
 import { DetailSection, FilmDetail } from './FilmDetail.tsx';
-import { shownGenre } from './film-label.ts';
+import { filmFacts } from './film-label.ts';
 import { InlineMessage, Marked, type CardMessage, type Mark } from './InlineMessage.tsx';
 import { RatingChoice } from './RatingChoice.tsx';
 import { feelLine, filmAxes, titleBlockClass } from './title-block.ts';
@@ -29,11 +29,6 @@ export interface CardControls {
 /** Where on the card the last action was, so its message shows there. */
 type Place = 'row' | 'rating' | 'hide';
 
-const factsOf = (film: FilmView) => {
-  const genre = shownGenre(film);
-  return [film.year, film.runtimeMin != null ? t.card.minutes(film.runtimeMin) : t.card.unknownRuntime, genre ? genreLabel(genre) : null].filter((x) => x != null).join(' · ');
-};
-
 /** Who made the film and one sign of how it was received: the critics, else its awards. */
 const creditsOf = (film: FilmView) =>
   [film.directors.join(', '), film.criticScore != null ? t.card.criticsLiked(film.criticScore) : film.awardWins > 0 ? t.card.awardWins(film.awardWins) : ''].filter(Boolean).join(' · ');
@@ -44,7 +39,7 @@ const creditsOf = (film: FilmView) =>
  * film" opens the detail in place; the rating is there too, unless the row already shows it, so a
  * card has one rating control. `message` shows where its action was. A card being replaced
  * (`replacing`) keeps its height under a skeleton. The heading can take the focus, for a card that
- * replaced another. A search result may have no reason line.
+ * replaced another.
  */
 export function FilmCard({
   film,
@@ -135,7 +130,7 @@ export function FilmCard({
     <article className="card card-film" aria-labelledby={titleId} aria-busy={replacing || undefined} data-testid="film-card">
       <div className={`card-block ${titleBlockClass(film)}`}>
         <p className="card-facts">
-          <span>{factsOf(film)}</span>
+          <span>{filmFacts(film)}</span>
           {film.fresh && <span className="card-fresh">{t.card.fresh}</span>}
         </p>
         <h3 className="card-name" id={titleId} tabIndex={-1} ref={heading}>

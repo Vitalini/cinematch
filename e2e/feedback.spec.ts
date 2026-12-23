@@ -1,11 +1,10 @@
 import { t } from '../src/i18n/index.ts';
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { expectInHistory, listRow, openRow } from './lists.ts';
+import { expectInHistory, listRow, openRow, searchRow } from './lists.ts';
 
 const cards = (page: Page) => page.getByTestId('film-card');
 const titleOf = async (card: Locator) => (await card.getByRole('heading', { level: 3 }).textContent())!;
 const titles = async (page: Page) => Promise.all((await cards(page).all()).map(titleOf));
-const toast = (page: Page) => page.getByTestId('toast');
 /** The message on a pick card, or above the film that took a slot. */
 const message = (page: Page) => page.getByTestId('inline-message');
 
@@ -52,7 +51,6 @@ test('"Not this" and Hide put another film in the slot, and only the hidden one 
   expect(afterHide.slice(1)).toEqual(afterNotThis.slice(1));
   await expect(cards(page).first().getByRole('heading', { level: 3 })).toBeFocused();
   await expect(cards(page).first().getByRole('heading', { level: 3 })).toBeInViewport();
-  await expect(toast(page)).toHaveCount(0);
 
   await page.getByRole('link', { name: t.nav.you, exact: true }).click();
   await expect(page.getByTestId('you-hidden')).toContainText(t.you.hidden(1));
@@ -208,51 +206,53 @@ test('watchlist add and remove, and a seen film with its rating in the history',
   await openRow(rated);
   await rated.getByRole('radio', { name: t.rating.ok, exact: true }).click();
   await expect(rated.getByTestId('inline-message')).toContainText(t.lists.saved);
-  await expect(toast(page)).toHaveCount(0);
   await expectInHistory(page, { [seen!]: t.rating.ok });
 });
 
-test('similar to a film: title suggestions, five cards with reasons, and a modifier', async ({ page }) => {
-  await page.goto('/similar');
-  const search = page.getByRole('combobox', { name: 'A film you liked' });
-  await search.fill('Arriv');
-  await expect(page.getByRole('option', { name: /Arrival/ })).toBeVisible();
-  await search.press('ArrowDown');
-  await search.press('ArrowUp');
-  await search.press('Enter');
-  await expect(page.getByTestId('seed-chosen')).toContainText('Arrival');
+test('"Films like this" from a detail: the film in the bar, four toggles, and picks asked again', async ({ page }) => {
+  await page.goto('/search?q=arrival');
+  const arrival = searchRow(page, 'Arrival');
+  await openRow(arrival);
+  await arrival.getByTestId('films-like-this').click();
+  await expect(page).toHaveURL(/\/\?like=Q20382729$/);
+  await expect(page.getByTestId('folded-name')).toHaveText('Like Arrival (2016)');
   await expect(cards(page)).toHaveCount(5);
-  // Only a pick among the seed's closest films names it; every card still says why it is there.
+  // Only a pick among the closest films names it; every card still says why it is there.
   await cards(page).first().getByTestId('card-more').click();
   await expect(cards(page).first()).toContainText(t.reasons.similarToSeed('Arrival'));
   const whys = await page.getByTestId('film-why').allTextContents();
   expect(whys).toHaveLength(5);
   for (const why of whys) expect(why.replace(t.card.whyIntro, '').trim()).not.toBe('');
 
-  await page.getByRole('button', { name: /^Shorter/ }).click();
-  await expect(page.getByRole('list', { name: 'Understood' })).toContainText('shorter');
+  const toggles = page.getByRole('list', { name: t.tonight.understood }).locator('[data-modifier]');
+  await expect(toggles).toHaveText(['Lighter', 'Darker', 'Shorter', 'Newer']);
+  const press = async (id: string) => {
+    const answer = page.waitForResponse((r) => r.url().endsWith('/api/v1/recommend') && r.request().method() === 'POST');
+    await page.locator(`[data-modifier="${id}"]`).click();
+    const response = await answer;
+    expect(response.ok()).toBe(true);
+    await expect(page.locator(`[data-modifier="${id}"]`)).toHaveAttribute('aria-pressed', 'true');
+    return response.request().postDataJSON();
+  };
+  expect(await press('lighter')).toMatchObject({ seed: { filmId: 'Q20382729', modifiers: ['lighter'] } });
+  expect(await press('shorter')).toMatchObject({ seed: { filmId: 'Q20382729', modifiers: ['lighter', 'shorter'] } });
   await expect(cards(page).first()).toBeVisible();
-  for (const meta of await page.locator('.card-facts').allTextContents()) {
-    // Arrival runs 116 minutes; "shorter" keeps films at least 10 minutes shorter.
-    expect(Number(meta.match(/(\d+) min/)![1])).toBeLessThanOrEqual(106);
-  }
-  // The 48-film fixture has no film close to Arrival under 106 minutes, so the true reason is the runtime.
-  const shorter = cards(page).first();
-  if (await shorter.getByTestId('card-more').getAttribute('aria-expanded') === 'false') await shorter.getByTestId('card-more').click();
-  const minutes = Number((await shorter.locator('.card-facts').textContent())!.match(/(\d+) min/)![1]);
-  await expect(shorter).toContainText(t.reasons.runtimeFit(minutes, 106));
+  await expect.poll(async () => (await page.locator('.card-facts').allTextContents()).every((facts) => Number(facts.match(/(\d+) min/)![1]) <= 106)).toBe(true);
 
-  // A new film starts without the modifiers set for the last one.
-  await page.getByRole('button', { name: 'Change film' }).click();
-  await expect(page.getByRole('button', { name: /^Shorter/ })).toHaveAttribute('aria-pressed', 'false');
-  // The old film's picks leave the screen until the new film has its own.
+  // Another film starts without the toggles of the last one.
+  await page.goto('/search?q=die%20hard');
+  await page.getByTestId('search-like').click();
+  await expect(page.getByTestId('folded-name')).toContainText('Like Die Hard');
+  await expect(page.locator('[data-modifier][aria-pressed="true"]')).toHaveCount(0);
+});
+
+test('an unknown film opens the chooser with a note, and the old address goes to Search', async ({ page }) => {
+  await page.goto('/?like=Q999999999');
+  await expect(page.getByTestId('like-unknown')).toHaveText(t.tonight.unknownFilm);
+  await expect(page.locator('.mood').first()).toBeVisible();
   await expect(cards(page)).toHaveCount(0);
-  await expect(page.getByText('Choose a film to see five that are close to it.')).toBeVisible();
-  await page.getByRole('combobox', { name: 'A film you liked' }).fill('Die Hard');
-  await page.getByRole('option', { name: /Die Hard/ }).click();
-  await expect(page.getByTestId('seed-chosen')).toContainText('Die Hard');
-  await expect(page.getByRole('list', { name: 'Understood' })).toContainText('Like Die Hard');
-  await expect(page.getByRole('list', { name: 'Understood' })).not.toContainText('shorter');
+  await page.goto('/similar');
+  await expect(page).toHaveURL(/\/search$/);
 });
 
 test('deleting the profile asks first, names what goes and leaves nothing', async ({ page }) => {

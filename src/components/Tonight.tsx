@@ -5,6 +5,7 @@ import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { flushSync } from 'react-dom';
 import type { Company } from '../engine/types.ts';
 import { t } from '../i18n/index.ts';
+import type { SeedFilm } from '../server/api.ts';
 import { api } from './api-client.ts';
 import { FoldedRequest, requestName } from './FoldedRequest.tsx';
 import { FreeTextInput } from './FreeTextInput.tsx';
@@ -12,13 +13,20 @@ import { MoodPicker } from './MoodPicker.tsx';
 import { PICKS_K } from './pick-chain.ts';
 import { PickList, type DidYouMean } from './PickList.tsx';
 import { companyField, tonightProfile, withTitle, type Preset } from './tonight-request.ts';
-import { hasEarlierRatings, keepRequest, lastRequest, takeEarlierRatings, type Query } from './tonight-session.ts';
+import { hasEarlierRatings, keepRequest, lastRequest, likeQuery, takeEarlierRatings, type Query, type TonightRequest } from './tonight-session.ts';
+import { SeedModifiers, type OfferedModifier } from './SeedModifiers.tsx';
 import { FILTERS_TOGGLE, limitsLine, TonightFilters, type Runtime } from './TonightFilters.tsx';
 import { UnderstoodChips } from './UnderstoodChips.tsx';
 import { usePicks } from './usePicks.ts';
 import { dismissFirstRun, parseSummary, storedSummary, TASTE_NOTE_SCRIPT, type Summary } from './visitor.ts';
 
 const noSubscribe = () => () => {};
+
+/** The request Tonight opens with: the film of the address with the limits of the last request, else that last request. */
+function openingRequest(like: SeedFilm | null): TonightRequest | null {
+  const last = lastRequest();
+  return like ? { runtime: 'any', company: null, preset: null, ...last, query: likeQuery(like) } : last;
+}
 
 /** Puts the folded request at the top of the screen, so the first card stands right under it. Beside the moods nothing scrolls. */
 function toPicks(page: HTMLElement | null) {
@@ -33,11 +41,12 @@ function toPicks(page: HTMLElement | null) {
  * them into one bar over the five cards, and "Change" opens them again with the same values. From
  * the laptop width nothing folds: the moods stand beside the cards (layout.css). The About you
  * company answer presets the company; the last request comes back when this visit returns to the screen
- * (`tonight-session.ts`) and is never saved.
+ * (`tonight-session.ts`) and is never saved. `like` is the film of a "Films like this" address
+ * (`/?like=<id>`); `unknown` says that the address names no film to compare with.
  */
-export function Tonight() {
-  // The server never keeps a request, so its HTML and a first load both start with none.
-  const [kept] = useState(lastRequest);
+export function Tonight({ like = null, unknown = false }: { like?: SeedFilm | null; unknown?: boolean }) {
+  // The server never keeps a request, so its HTML and a first load start with the address alone.
+  const [kept] = useState(() => openingRequest(like));
   const [runtime, setRuntime] = useState<Runtime>(kept?.runtime ?? 'any');
   /** Null until the preset arrives or a company is chosen. */
   const [company, setCompany] = useState<Company | null>(kept?.company ?? null);
@@ -46,7 +55,7 @@ export function Tonight() {
   const [limitsOpen, setLimitsOpen] = useState(false);
   const [query, setQuery] = useState<Query | null>(kept?.query ?? null);
   const [folded, setFolded] = useState(kept !== null);
-  const { view, run: request, more, restart, retry, replace, restore } = usePicks();
+  const { view, run: request, more, restart, retry, replace, restore, clear } = usePicks();
   /** The line over the first set after Taste. Its place is held from the start, so it moves no card. */
   const [awaitsChanged, setAwaitsChanged] = useState(hasEarlierRatings);
   const [changed, setChanged] = useState<{ requestId: string; count: number } | null>(null);
@@ -101,24 +110,59 @@ export function Tonight() {
 
   const run = async (q: Query, rt: Runtime, co: Company | null) => {
     keepRequest({ query: q, runtime: rt, company: co, preset });
-    const body = { ...(q.kind === 'mood' ? { moodId: q.moodId } : { text: q.text }), ...companyField(co, preset?.company ?? null), k: PICKS_K, ...(rt !== 'any' ? { maxRuntimeMin: Number(rt) } : {}) };
+    const asked = q.kind === 'mood' ? { moodId: q.moodId } : q.kind === 'text' ? { text: q.text } : { seed: { filmId: q.filmId, modifiers: [...q.modifiers] } };
+    const body = { ...asked, ...companyField(co, preset?.company ?? null), k: PICKS_K, ...(rt !== 'any' ? { maxRuntimeMin: Number(rt) } : {}) };
     const ok = await request(body, { slowModel: q.kind === 'text' && !modelReady.current });
     if (ok && q.kind === 'text') modelReady.current = true;
     return ok;
   };
 
-  const ask = async (q: Query) => {
+  const ask = async (q: Query, rt = runtime, co = company) => {
     const from = document.activeElement;
+    // The address names a film only while its picks show.
+    if (q.kind !== 'like' && window.location.search) window.history.replaceState(null, '', '/');
     setQuery(q);
     setFolded(true);
     setLimitsOpen(false);
     requestAnimationFrame(() => toPicks(pageRef.current));
-    if (!(await run(q, runtime, company))) return;
+    if (!(await run(q, rt, co))) return;
     // The heading takes the focus, unless the person has moved on to another control meanwhile.
     requestAnimationFrame(() => {
       const now = document.activeElement;
       if (now === from || now === document.body) resultsRef.current?.focus({ preventScroll: true });
     });
+  };
+
+  /** The request before "Films like this", which comes back when the address no longer names a film. */
+  const beforeLike = useRef<TonightRequest | null>(null);
+  const opened = useRef(like);
+  // "Films like this" on a card of this page, the browser's Back, or the Tonight tab: the address changed, the page stayed.
+  useEffect(() => {
+    if (opened.current === like) return;
+    opened.current = like;
+    if (like) {
+      if (query?.kind !== 'like') beforeLike.current = lastRequest();
+      return void ask(likeQuery(like));
+    }
+    if (query?.kind !== 'like') return;
+    const before = beforeLike.current;
+    beforeLike.current = null;
+    if (before) {
+      setRuntime(before.runtime);
+      setCompany(before.company ?? company);
+      return void ask(before.query, before.runtime, before.company ?? company);
+    }
+    keepRequest(null);
+    clear();
+    setQuery(null);
+    setFolded(false);
+  }, [like]);
+  /** A modifier asks again at once. The pressed chip stays, so the page and the focus do not move. */
+  const changeModifiers = (modifiers: OfferedModifier[]) => {
+    if (query?.kind !== 'like') return;
+    const next = { ...query, modifiers };
+    setQuery(next);
+    void run(next, runtime, company);
   };
   /** The chooser again, with the same values and the focus on what was chosen. */
   const openChooser = () => {
@@ -162,6 +206,11 @@ export function Tonight() {
         <h1 className="page-title" id="tonight-title">
           {t.tonight.title}
         </h1>
+        {unknown && !query && (
+          <p className="note" data-testid="like-unknown">
+            {t.tonight.unknownFilm}
+          </p>
+        )}
       </section>
 
       <div className="ask" ref={pageRef} data-folded={folded || undefined} data-limits={limitsOpen || undefined}>
@@ -208,11 +257,14 @@ export function Tonight() {
                 <h2 className="section-title" id="results-title" ref={resultsRef} tabIndex={-1}>
                   {t.tonight.resultsTitle}
                 </h2>
-                {view.status === 'done' && !view.failed && <UnderstoodChips understood={view.data.understood} named={query.kind === 'mood'} />}
+                {query.kind === 'like' && <p className="results-like">{requestName(query)}</p>}
+                <UnderstoodChips understood={view.status === 'done' && !view.failed ? view.data.understood : undefined} named={query.kind !== 'text'}>
+                  {query.kind === 'like' && <SeedModifiers value={query.modifiers} onChange={changeModifiers} />}
+                </UnderstoodChips>
               </div>
               <PickList
                 view={view}
-                subject={requestName(query)}
+                subject={query.kind === 'like' ? t.tonight.likeSubject(query.title, query.year) : t.tonight.forSubject(requestName(query))}
                 lovedAxes={live?.lovedAxes}
                 onRetry={retry}
                 onRated={setLive}

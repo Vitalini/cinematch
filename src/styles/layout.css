@@ -243,18 +243,6 @@ main {
   }
 }
 
-/* Similar: controls, then picks; side by side on a desktop. */
-.tonight {
-  display: grid;
-  gap: var(--space-6);
-}
-
-.controls {
-  display: grid;
-  gap: var(--space-6);
-  align-content: start;
-}
-
 .results {
   min-width: 0;
 }
@@ -291,19 +279,19 @@ main {
   border-bottom: 1px solid var(--ink);
 }
 
+/* The film the picks are like: the folded bar says it below this width. */
+@media (max-width: 1179px) {
+  .results-like {
+    display: none;
+  }
+}
+
 .results-head .section-title {
   font-size: var(--text-xl);
   line-height: var(--leading-xl);
 }
 
-/* A laptop: the controls in a 380 px rail beside the picks. */
 @media (min-width: 1000px) {
-  .tonight {
-    grid-template-columns: 380px minmax(0, 1fr);
-    gap: 2.5rem;
-    align-items: start;
-  }
-
   .hero-tonight {
     padding: var(--space-5) 0 var(--space-4);
   }

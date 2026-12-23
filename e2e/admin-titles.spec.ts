@@ -49,7 +49,7 @@ test('a mood edit shows its source, reset restores it, and hiding removes a titl
     await expect(page.getByRole('table', { name: 'Titles', exact: true }).getByText('Hidden', { exact: true })).toBeVisible();
     await page.goto('/search?q=Arrival');
     await expect(page.getByTestId('search-empty')).toBeVisible();
-    await expect(page.getByTestId('film-card')).toHaveCount(0);
+    await expect(page.getByTestId('search-film')).toHaveCount(0);
     const onboarding = await page.request.get('/api/v1/onboarding');
     expect(await onboarding.text()).not.toContain('Q20382729');
     const picks = await page.request.post('/api/v1/recommend', { data: { moodId: 'mind_bending', k: 5 } });
@@ -59,7 +59,7 @@ test('a mood edit shows its source, reset restores it, and hiding removes a titl
     await editor.getByRole('button', { name: 'Reset all fields to source' }).click();
     await expect(editor.getByRole('switch', { name: /Hide from picks/ })).not.toBeChecked();
     await page.goto('/search?q=Arrival');
-    await expect(page.getByTestId('film-card').getByRole('heading', { name: 'Arrival', exact: true })).toBeVisible();
+    await expect(page.getByTestId('search-film').getByRole('heading', { name: 'Arrival', exact: true })).toBeVisible();
   } finally {
     expect((await mutation(page.request, baseURL!, path, { reset: true }, 'PATCH')).ok()).toBe(true);
   }

@@ -316,14 +316,6 @@
   border-top: 0;
 }
 
-.search-results .cover-thumb {
-  width: 36px;
-}
-
-.search-results .cover-monogram {
-  font-size: 19px;
-}
-
 .search-result-title {
   flex: 1;
   min-width: 0;
@@ -774,87 +766,6 @@ html:has(.about-bar) {
   font-variant-numeric: tabular-nums;
 }
 
-/* Similar: the chosen film, the title search and its suggestions. */
-.seed-chosen {
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
-  padding: var(--space-3);
-  border: 1px solid var(--rule);
-  border-radius: var(--radius-m);
-  background: var(--surface);
-}
-
-.seed-chosen .cover-thumb {
-  width: 56px;
-}
-
-.seed-text {
-  flex: 1;
-  min-width: 0;
-}
-
-.seed-text .field-label {
-  margin-bottom: var(--space-1);
-}
-
-.seed-title {
-  font-family: var(--font-sans);
-  font-size: var(--text-m);
-  font-weight: var(--weight-semibold);
-  line-height: 1.25;
-}
-
-.suggestions {
-  margin-top: var(--space-2);
-  overflow: hidden;
-  border: 1px solid var(--rule);
-  border-radius: var(--radius-m);
-  background: var(--surface);
-}
-
-.suggestion {
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
-  min-height: 60px;
-  padding: var(--space-2) var(--space-3);
-  border-top: 1px solid var(--rule);
-  cursor: pointer;
-}
-
-.suggestion:first-child {
-  border-top: 0;
-}
-
-.suggestion .cover-thumb {
-  width: 32px;
-}
-
-.suggestion .cover-monogram {
-  font-size: 17px;
-}
-
-.suggestion[aria-selected='true'] {
-  background: var(--surface-2);
-  outline: var(--focus-ring);
-  outline-offset: -3px;
-}
-
-.suggestion-text {
-  display: grid;
-  min-width: 0;
-}
-
-.suggestion-title {
-  font-weight: var(--weight-medium);
-}
-
-.suggestion-meta {
-  color: var(--ink-muted);
-  font-size: var(--text-xs);
-}
-
 /* My list: the views, the count and the order, then the rows. */
 .lists {
   display: grid;
@@ -1061,12 +972,6 @@ html:has(.about-bar) {
   background: var(--surface);
 }
 
-.controls.panel {
-  padding: 0;
-  border: 0;
-  background: none;
-}
-
 .reset {
   display: grid;
   gap: var(--space-2);
@@ -1091,7 +996,7 @@ html:has(.about-bar) {
   font-size: var(--text-l);
 }
 
-/* You: plain lists of rows, each a name over its present value. */
+/* You: plain lists of rows. */
 .you {
   display: grid;
   gap: var(--space-7);
@@ -1108,54 +1013,61 @@ html:has(.about-bar) {
   margin-left: calc(-1 * var(--space-1));
 }
 
-.you .section-title {
+.you .section-title,
+.search-group .section-title {
   font-family: var(--font-sans);
   font-size: var(--text-m);
   font-weight: var(--weight-semibold);
 }
 
-.you-rows {
+/* A row that opens something else, on You and Search: a name over a quiet line. */
+.link-rows {
   margin-top: var(--space-2);
   border-top: 1px solid var(--rule);
 }
 
-.you-rows > li {
+.link-rows > li {
   border-bottom: 1px solid var(--rule);
 }
 
-.you-row {
+.link-row {
   display: flex;
+  width: 100%;
+  min-height: var(--tap-large);
   align-items: center;
   justify-content: space-between;
   gap: var(--space-4);
   padding: var(--space-3) 0;
+  border: 0;
+  background: none;
   color: var(--ink);
+  text-align: left;
   text-decoration: none;
 }
 
-.you-row > .icon {
+.link-row > .icon {
   flex: none;
   width: 20px;
   height: 20px;
   color: var(--ink-muted);
 }
 
-.you-row-text {
+.link-row-text {
   display: grid;
   min-width: 0;
 }
 
-.you-row-name {
+.link-row-name {
   font-weight: var(--weight-medium);
 }
 
-.you-row-value {
+.link-row-value {
   color: var(--ink-muted);
   font-size: var(--text-s);
 }
 
 @media (hover: hover) {
-  .you-row:hover .you-row-name {
+  .link-row:hover .link-row-name {
     text-decoration: underline;
     text-underline-offset: 0.2em;
   }
@@ -1276,41 +1188,30 @@ html:has(.about-bar) {
   }
 }
 
-/* Search: the field, then the results as cards, one to a row. */
-.search-screen {
+/* Search: the field, then groups of rows. */
+.search-screen,
+.search-groups {
   display: grid;
-  gap: var(--space-5);
+  gap: var(--space-6);
 }
 
-.search-field {
-  position: relative;
+.search-screen {
+  max-width: 44rem;
+}
+
+.search-status:not(:has(.note, .state)) {
+  position: absolute;
+}
+
+.search-group > .film-rows {
+  margin-top: var(--space-2);
+}
+
+.search-group-head {
   display: flex;
   align-items: center;
-}
-
-.search-field-icon {
-  position: absolute;
-  left: var(--space-4);
-  width: 20px;
-  height: 20px;
-  color: var(--ink-muted);
-  pointer-events: none;
-}
-
-.search-field .search-input {
-  padding-left: 48px;
-}
-
-.search-count {
-  margin-bottom: var(--space-4);
-  padding-bottom: var(--space-3);
-  border-bottom: 1px solid var(--ink);
-}
-
-@media (min-width: 1000px) {
-  .search-screen {
-    max-width: 1040px;
-  }
+  justify-content: space-between;
+  gap: var(--space-4);
 }
 
 /* Stats: a row of headline numbers in the display serif, then the sections in a grid. */

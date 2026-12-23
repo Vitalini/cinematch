@@ -3,14 +3,13 @@
 import { ListTodo } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { t } from '../../i18n/index.ts';
-import { Toast, toastOf, type ToastMessage } from '../Toast.tsx';
 import { admin, errorMessage } from './admin-client.ts';
 import { ConfirmDialog } from './ConfirmDialog.tsx';
 import { DataTable, type Column } from './DataTable.tsx';
 import { refreshJob, useAdminData, useCurrentJob, type JobView } from './hooks.ts';
 import { growCount } from './job-format.ts';
 import { JobProgress } from './JobProgress.tsx';
-import { AdminHeader, EmptyState, ErrorState, Field, JobStatusPill, LoadingState, Pill, Switch } from './ui.tsx';
+import { AdminHeader, AdminNotice, EmptyState, ErrorState, Field, JobStatusPill, LoadingState, Pill, Switch, type Notice } from './ui.tsx';
 
 const j = t.admin.jobs;
 type Kind = keyof typeof j.kinds;
@@ -29,7 +28,7 @@ export function JobsPanel() {
   const [n, setN] = useState('100');
   const [pending, setPending] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const [toast, setToast] = useState<ToastMessage | null>(null);
+  const [notice, setNotice] = useState<Notice | null>(null);
   const blocked = busy || pending != null || current?.status === 'running' || !!data?.jobs.some((job) => job.status === 'running' && job.id !== current?.id);
   useEffect(() => {
     if (current?.id === pending) setPending(null);
@@ -40,6 +39,7 @@ export function JobsPanel() {
     if (blocked) return;
     setBusy(true);
     setRestoreError(null);
+    setNotice(null);
     try {
       const { job } = await admin.post<{ job: JobView }>('/jobs', { kind, params });
       setRestore(null);
@@ -47,10 +47,10 @@ export function JobsPanel() {
       setSelected(job);
       refreshJob();
       reload();
-      setToast(toastOf({ text: j.started }));
+      setNotice({ text: j.started });
     } catch (err) {
       setRestoreError(errorMessage(err));
-      setToast(toastOf({ text: errorMessage(err), tone: 'error' }));
+      setNotice({ text: errorMessage(err), tone: 'error' });
       refreshJob();
     } finally { setBusy(false); }
   };
@@ -88,6 +88,6 @@ export function JobsPanel() {
     <h2 className="section-title">{j.history}</h2>
     {error ? <ErrorState error={error} onRetry={reload} /> : !data ? loading && <LoadingState /> : data.jobs.length ? <DataTable caption={j.history} columns={columns} rows={data.jobs} rowKey={(job) => job.id} busy={loading} /> : <EmptyState Icon={ListTodo} title={j.empty} />}
     <ConfirmDialog open={!!restore} title={t.admin.backups.restore} text={t.admin.backups.restoreText(restoreName)} confirmLabel={j.again} requireText={restoreName} busy={blocked} error={restoreError} onCancel={() => setRestore(null)} onConfirm={() => { if (restore) void start(restore.kind, restore.params); }} />
-    <Toast message={toast} onClose={() => setToast(null)} />
+    <AdminNotice notice={notice} />
   </div>;
 }

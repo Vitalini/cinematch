@@ -1,10 +1,12 @@
 import { expect, test, type Page } from '@playwright/test';
 import { t } from '../src/i18n/index.ts';
-import { expectInHistory, listRow, openRow } from './lists.ts';
+import { expectInHistory, listRow, openRow, searchRow } from './lists.ts';
 import { openTaste } from './taste.ts';
 
 const cards = (page: Page) => page.getByTestId('film-card');
-const toast = (page: Page) => page.getByTestId('toast');
+/** The message in a row of Search, and what is read out. */
+const message = (page: Page) => page.getByTestId('inline-message');
+const said = (page: Page) => page.getByTestId('lists-status');
 const card = (page: Page, title: string) => cards(page).filter({ has: page.getByRole('heading', { name: title, exact: true }) });
 
 test('one OK tap saves a pick to History and excludes it from the next picks', async ({ page }) => {
@@ -34,31 +36,31 @@ test('one OK tap saves a pick to History and excludes it from the next picks', a
 
 test('change a rating, tap the checked level to clear, then undo restores it', async ({ page }) => {
   await page.goto('/search?q=arrival');
-  const arrival = card(page, 'Arrival');
-  await arrival.getByTestId('card-more').click();
+  const arrival = searchRow(page, 'Arrival');
+  await openRow(arrival);
   const loved = arrival.getByRole('radio', { name: t.rating.loved, exact: true });
   await arrival.getByRole('radio', { name: t.rating.ok, exact: true }).click();
-  await expect(toast(page)).toContainText(t.rating.saved('Arrival', t.rating.ok));
+  await expect(message(page)).toContainText(t.rating.saved('Arrival', t.rating.ok));
   await loved.click();
-  await expect(toast(page)).toContainText(t.rating.saved('Arrival', t.rating.loved));
+  await expect(message(page)).toContainText(t.rating.saved('Arrival', t.rating.loved));
   await expect(arrival.getByRole('radio', { name: t.rating.ok, exact: true })).toHaveAttribute('aria-checked', 'false');
   await loved.click();
   await expect(loved).toHaveAttribute('aria-checked', 'false');
   await expect(arrival.getByRole('radio', { checked: true })).toHaveCount(0);
-  await expect(toast(page)).toContainText(t.rating.cleared('Arrival'));
-  await toast(page).getByRole('button', { name: 'Undo' }).click();
+  await expect(message(page)).toContainText(t.rating.cleared('Arrival'));
+  await message(page).getByRole('button', { name: 'Undo' }).click();
   await expect(loved).toHaveAttribute('aria-checked', 'true');
-  await expect(toast(page)).toContainText('Undone');
+  await expect(said(page)).toContainText('Undone');
   await page.reload();
-  await arrival.getByTestId('card-more').click();
+  await openRow(arrival);
   await expect(loved).toHaveAttribute('aria-checked', 'true');
   await expectInHistory(page, { Arrival: t.rating.loved });
 });
 
 test('rating a watchlisted film moves it to History; clearing restores My list', async ({ page }) => {
   await page.goto('/search?q=memento');
-  await card(page, 'Memento').getByRole('button', { name: 'Add to list' }).click();
-  await expect(toast(page)).toContainText('Added Memento to your list.');
+  await searchRow(page, 'Memento').locator('[data-action="watchlist"]').click();
+  await expect(message(page)).toContainText('Added Memento to your list.');
   await page.goto('/list');
   const saved = listRow(page, 'watchlist', 'Memento');
   await saved.getByRole('button', { name: t.lists.seenLabel('Memento'), exact: true }).click();
@@ -90,32 +92,32 @@ test('an OK rating on Taste counts in the saved profile summary', async ({ page 
 
 test('undo of the first rating leaves all three levels unchecked', async ({ page }) => {
   await page.goto('/search?q=memento');
-  const memento = card(page, 'Memento');
-  await memento.getByTestId('card-more').click();
+  const memento = searchRow(page, 'Memento');
+  await openRow(memento);
   await memento.getByRole('radio', { name: t.rating.ok, exact: true }).click();
-  await expect(toast(page)).toContainText(t.rating.saved('Memento', t.rating.ok));
-  await toast(page).getByRole('button', { name: 'Undo' }).click();
-  await expect(toast(page)).toContainText('Undone');
+  await expect(message(page)).toContainText(t.rating.saved('Memento', t.rating.ok));
+  await message(page).getByRole('button', { name: 'Undo' }).click();
+  await expect(said(page)).toContainText('Undone');
   await expect(memento.getByRole('radio', { checked: true })).toHaveCount(0);
   await expect(memento.getByTestId('rating-choice')).toBeVisible();
   await page.reload();
-  await memento.getByTestId('card-more').click();
+  await openRow(memento);
   await expect(memento.getByRole('radio', { checked: true })).toHaveCount(0);
 });
 
 test('undo of a cleared legacy love restores its kind without a numeric rating', async ({ page }) => {
   await page.goto('/search?q=memento');
-  await expect(card(page, 'Memento')).toBeVisible();
+  await expect(searchRow(page, 'Memento')).toBeVisible();
   await page.request.post('/api/v1/reactions', { data: { filmId: 'Q190525', kind: 'love' } });
   await page.reload();
-  await card(page, 'Memento').getByTestId('card-more').click();
-  const loved = card(page, 'Memento').getByRole('radio', { name: t.rating.loved, exact: true });
+  await openRow(searchRow(page, 'Memento'));
+  const loved = searchRow(page, 'Memento').getByRole('radio', { name: t.rating.loved, exact: true });
   await expect(loved).toHaveAttribute('aria-checked', 'true');
   await loved.click();
   await expect(loved).toHaveAttribute('aria-checked', 'false');
-  await expect(toast(page)).toContainText(t.rating.cleared('Memento'));
+  await expect(message(page)).toContainText(t.rating.cleared('Memento'));
   const restored = page.waitForResponse((r) => r.url().endsWith('/api/v1/reactions') && r.request().method() === 'POST');
-  await toast(page).getByRole('button', { name: 'Undo' }).click();
+  await message(page).getByRole('button', { name: 'Undo' }).click();
   const body = (await restored).request().postDataJSON();
   expect(body).toMatchObject({ filmId: 'Q190525', kind: 'love' });
   expect(body.rating).toBeUndefined();

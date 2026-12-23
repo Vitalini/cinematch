@@ -4,8 +4,11 @@ import { useLayoutEffect, useRef } from 'react';
 import { t } from '../i18n/index.ts';
 import type { Query } from './tonight-session.ts';
 
-/** The request as one line: the mood's name, or the typed sentence in quotation marks. */
-export const requestName = (q: Query) => (q.kind === 'mood' ? t.moods[q.moodId].label : t.tonight.quoted(q.text));
+/** The request as one line: the mood's name, the film the picks are like, or the typed sentence in quotation marks. */
+export function requestName(q: Query): string {
+  if (q.kind === 'mood') return t.moods[q.moodId].label;
+  return q.kind === 'like' ? t.understood.like(q.title, q.year) : t.tonight.quoted(q.text);
+}
 
 /**
  * The request folded into a bar at the top of the picks, with the limits in force and the way back
@@ -35,7 +38,7 @@ export function FoldedRequest({ query, limits, onChange }: { query: Query; limit
         <p className="folded-limits">{limits}</p>
       </div>
       <button type="button" className="button button-ghost button-small" onClick={onChange} data-testid="request-change">
-        {query.kind === 'mood' ? t.tonight.changeMood : t.tonight.editText}
+        {query.kind === 'text' ? t.tonight.editText : t.tonight.changeMood}
       </button>
     </div>
   );

@@ -1,6 +1,6 @@
 'use client';
 
-import { Clapperboard, SearchX } from 'lucide-react';
+import { SearchX } from 'lucide-react';
 import Link from 'next/link';
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import type { Axes } from '../engine/types.ts';
@@ -8,10 +8,9 @@ import { t } from '../i18n/index.ts';
 import type { Understood } from '../server/recommend-service.ts';
 import { LIST_OF, removeFromList, sendReaction } from './feedback-client.ts';
 import { FilmCard, FilmCardSkeleton } from './FilmCard.tsx';
-import { InlineMessage, type CardMessage } from './InlineMessage.tsx';
+import { InlineMessage, messageOf, type CardMessage } from './InlineMessage.tsx';
 import { LoadError, SlowNote, useSlow } from './LoadState.tsx';
 import { PICKS_K } from './pick-chain.ts';
-import { toastOf } from './Toast.tsx';
 import type { PicksView, Replaced, ReplaceKind, ShownItem, Swap } from './usePicks.ts';
 import { useRatings } from './useRatings.ts';
 import type { Summary } from './visitor.ts';
@@ -47,7 +46,6 @@ type FocusTarget = { filmId: string; reveal: boolean };
  */
 export function PickList({
   view,
-  idle,
   subject,
   lovedAxes,
   onRetry,
@@ -60,9 +58,7 @@ export function PickList({
   onDidYouMean,
 }: {
   view: PicksView;
-  /** What an empty place says before the first request; Tonight has its chooser there instead. */
-  idle?: string;
-  /** What the picks are for, as the status line says it: Five films for "Cozy". */
+  /** What the picks are for, as the status line says it: Five films "for Cozy". */
   subject?: string;
   /** The average mood of the films this profile loved, marked on every card's scales. */
   lovedAxes?: Axes;
@@ -152,11 +148,11 @@ export function PickList({
     mark(id, on);
     try {
       await (on ? sendReaction(id, 'watchlist', { requestId: item.requestId }) : removeFromList(id, 'watchlist'));
-      if (undo) say(toastOf({ text: t.actions.undoneOnly }), id);
-      else if (!on) say(toastOf({ text: t.actions.removedHere, onUndo: () => void setOnList(item, true, true) }), id);
+      if (undo) say(messageOf({ text: t.actions.undoneOnly }), id);
+      else if (!on) say(messageOf({ text: t.actions.removedHere, onUndo: () => void setOnList(item, true, true) }), id);
     } catch {
       mark(id, !on);
-      say(toastOf({ text: t.actions.failed, tone: 'error', onRetry: () => void setOnList(item, on, undo) }), id);
+      say(messageOf({ text: t.actions.failed, tone: 'error', onRetry: () => void setOnList(item, on, undo) }), id);
     } finally {
       setBusy(null);
     }
@@ -168,11 +164,11 @@ export function PickList({
     try {
       await removeFromList(id, LIST_OF[r.kind]);
     } catch {
-      return say(toastOf({ text: t.actions.failed, tone: 'error', above: true, onRetry: () => void undoSwap(r) }), r.next.film.id);
+      return say(messageOf({ text: t.actions.failed, tone: 'error', above: true, onRetry: () => void undoSwap(r) }), r.next.film.id);
     }
     if (onRestore(r)) setFocusTo({ filmId: id, reveal: false });
     quiet(r.next.film.id);
-    say(toastOf({ text: t.actions.undoneOnly }), id);
+    say(messageOf({ text: t.actions.undoneOnly }), id);
   };
 
   /**
@@ -192,7 +188,7 @@ export function PickList({
         try {
           await sendReaction(film.id, kind, { requestId: item.requestId });
         } catch {
-          return say(toastOf({ text: t.actions.failed, tone: 'error', onRetry: () => void reject(item, kind) }), film.id);
+          return say(messageOf({ text: t.actions.failed, tone: 'error', onRetry: () => void reject(item, kind) }), film.id);
         } finally {
           setBusy(null);
         }
@@ -202,10 +198,10 @@ export function PickList({
       if (!r) return;
       const swapped = typeof r === 'object';
       setFocusTo({ filmId: swapped ? r.next.film.id : film.id, reveal: kind === 'hide' });
-      if (r === 'failed') return say(toastOf({ text: t.actions.replaceFailed, tone: 'error', onRetry: () => void reject(item, kind, true) }), film.id);
-      if (r === 'no-film') return say(toastOf({ text: t.tonight.noReplacement, onChangeLimits }), film.id);
+      if (r === 'failed') return say(messageOf({ text: t.actions.replaceFailed, tone: 'error', onRetry: () => void reject(item, kind, true) }), film.id);
+      if (r === 'no-film') return say(messageOf({ text: t.tonight.noReplacement, onChangeLimits }), film.id);
       if (r.next.onList) mark(r.next.film.id, true);
-      say(toastOf({ ...outOfPicks(film.title), above: true, onUndo: () => void undoSwap(r) }), r.next.film.id);
+      say(messageOf({ ...outOfPicks(film.title), above: true, onUndo: () => void undoSwap(r) }), r.next.film.id);
     } finally {
       replacingNow.current = false;
       setPending(false);
@@ -218,7 +214,6 @@ export function PickList({
     <>
       <Picks
         view={view}
-        idle={idle}
         top={setTop}
         onRetry={() => void onRetry()}
         onRetryPage={page(onRetry)}
@@ -272,7 +267,6 @@ const PICKS_SLOW_MS = 8_000;
  */
 function Picks({
   view,
-  idle,
   top,
   onRetry,
   onRetryPage,
@@ -283,7 +277,6 @@ function Picks({
   children: card,
 }: {
   view: PicksView;
-  idle?: string;
   top(el: HTMLElement | null): void;
   onRetry(): void;
   /** Try again after "Show five more" failed: the focus follows to the new page. */
@@ -299,12 +292,7 @@ function Picks({
   const slow = useSlow(wait, PICKS_SLOW_MS);
   switch (view.status) {
     case 'idle':
-      return idle ? (
-        <div className="state">
-          <Clapperboard className="state-icon" aria-hidden="true" />
-          <p>{idle}</p>
-        </div>
-      ) : null;
+      return null;
     case 'loading':
       return (
         <div className="results" data-testid="loading">

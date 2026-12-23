@@ -6,6 +6,7 @@ import { joinWords, t } from '../i18n/index.ts';
 import { api } from './api-client.ts';
 import { fetchLists, type ProfileListsData } from './feedback-client.ts';
 import { LOAD_LIMIT_MS } from './LoadState.tsx';
+import { forgetSearches } from './recent-searches.ts';
 import { forget } from './session-picks.ts';
 import { forgetRequest } from './tonight-session.ts';
 import { forgetAboutAsked } from './visitor.ts';
@@ -23,7 +24,7 @@ export function deletionText({ history, series, watchlist, hidden }: Pick<Profil
 /**
  * Deletes the profile after a confirmation on the page that names what goes. A deletion also
  * forgets that this browser answered the About you step, so the fresh profile is asked again, and
- * the films and the last request of this visit.
+ * the films and the last request of this visit, and the recent searches.
  */
 export function ResetProfile() {
   const [step, setStep] = useState<Step>('idle');
@@ -54,6 +55,7 @@ export function ResetProfile() {
       forgetAboutAsked();
       forget();
       forgetRequest();
+      forgetSearches();
       go('done');
     } catch {
       go('failed');

@@ -1,194 +1,345 @@
 'use client';
 
-import { Search, SearchX } from 'lucide-react';
-import { useCallback, useEffect, useId, useState } from 'react';
+import { SearchX } from 'lucide-react';
+import Link from 'next/link';
+import { useEffect, useId, useLayoutEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { t } from '../i18n/index.ts';
-import type { SearchHit } from '../server/api.ts';
-import type { FilmView } from '../server/films.ts';
+import type { SearchAnswer, SearchHit, SeedFilm } from '../server/api.ts';
+import type { RatingLevel } from '../server/rating.ts';
+import type { PersonHit } from '../server/search.ts';
 import { api, isAbort } from './api-client.ts';
-import { LIST_OF, removeFromList, sendReaction, type CardReaction } from './feedback-client.ts';
-import { FilmCard } from './FilmCard.tsx';
-import { SeriesCard } from './SeriesCard.tsx';
-import { Toast, toastOf, type ToastMessage } from './Toast.tsx';
+import { removeFromList, sendReaction } from './feedback-client.ts';
+import { filmFacts } from './film-label.ts';
+import { DetailSection, FilmDetail } from './FilmDetail.tsx';
+import { FilmRow } from './FilmRow.tsx';
+import { LinkRow } from './LinkRow.tsx';
+import { LoadError } from './LoadState.tsx';
+import { RatingChoice } from './RatingChoice.tsx';
+import { forgetSearches, recentSearches, rememberSearch } from './recent-searches.ts';
+import { SeriesRow } from './SeriesCard.tsx';
+import { noteRating } from './tonight-session.ts';
 import { storedRating, useRatings } from './useRatings.ts';
+import { useRowChanges, type RowChanges } from './useRowChanges.tsx';
 
 type FilmHit = Extract<SearchHit, { kind: 'film' }>;
-/** `closest`: no title is the query or starts with it, so the results are only the closest titles. */
-type Load = { status: 'idle' } | { status: 'loading' } | { status: 'error' } | { status: 'done'; query: string; results: SearchHit[]; closest: boolean };
-
-type PickReaction = Exclude<CardReaction, 'seen' | 'love' | 'dislike'>;
-
-/** The status line after a reaction was saved. */
-function savedText(kind: PickReaction, title: string): string {
-  switch (kind) {
-    case 'watchlist':
-      return t.actions.added(title);
-    case 'hide':
-      return t.actions.hidden(title);
-    case 'not_this':
-      return t.actions.notThisNoted(title);
-  }
-}
+type Load = { status: 'idle' } | { status: 'loading' } | { status: 'error' } | { status: 'done'; answer: SearchAnswer };
 
 const DEBOUNCE_MS = 200;
 const MIN_QUERY = 2;
 
-const loadOf = (query: string, results: SearchHit[], closest: boolean): Load => (query.length < MIN_QUERY ? { status: 'idle' } : { status: 'done', query, results, closest });
+/** Why a film is there when its title did not match: the person it came through. */
+const reasonOf = ({ via }: SearchHit) => via && (via.role === 'director' ? t.search.directedBy(via.name) : t.search.with(via.name));
 
-/** Why a result is there when its title did not match: the person it came through. */
-function reasonOf(hit: SearchHit): string | undefined {
-  if (!hit.via) return undefined;
-  return hit.via.role === 'director' ? t.search.directedBy(hit.via.name) : t.search.with(hit.via.name);
-}
+const personLine = (p: PersonHit) => `${t.search.role[p.role]} · ${t.search.filmCount(p.films)}`;
+
+const likeHref = (film: SeedFilm) => `/?like=${film.id}`;
 
 /**
- * The search screen: a field that searches as you type and keeps the address in step, and the
- * results as film cards with the pick actions and the rating, and series cards with the watch
- * mark and the rating. The first results come from the server. Results with no exact or starting
- * title match say they are only the closest titles.
+ * The search screen: a field that searches as you type and keeps the address in step. Before
+ * typing it offers the recent searches of this browser and three loved films (`loved`); after, the
+ * films, the series and the people that match, as rows that open in place. The first answer
+ * (`initial`) comes from the server; with `person` it is that person's films.
  */
-export function SearchResults({ initialQuery, initialResults, initialClosest }: { initialQuery: string; initialResults: SearchHit[]; initialClosest: boolean }) {
+export function SearchResults({ initial, person, loved }: { initial: SearchAnswer; person?: PersonHit; loved: readonly SeedFilm[] }) {
   const id = useId();
-  const [q, setQ] = useState(initialQuery);
-  const [load, setLoad] = useState<Load>(loadOf(initialQuery, initialResults, initialClosest));
-  const [listed, setListed] = useState<ReadonlyMap<string, boolean>>(new Map());
-  const [gone, setGone] = useState<ReadonlySet<string>>(new Set());
-  const [busy, setBusy] = useState<string | null>(null);
-  const [toast, setToast] = useState<ToastMessage | null>(null);
-  const closeToast = useCallback(() => setToast(null), []);
-  const ratings = useRatings({ say: setToast });
-
-  // A search sent from the header while this page is open arrives as a new query from the server.
-  useEffect(() => {
-    setQ(initialQuery);
-    setLoad(loadOf(initialQuery, initialResults, initialClosest));
-  }, [initialQuery, initialResults, initialClosest]);
-
+  const [q, setQ] = useState(initial.query);
+  const [load, setLoad] = useState<Load>(person || initial.query.length >= MIN_QUERY ? { status: 'done', answer: initial } : { status: 'idle' });
+  const [recent, setRecent] = useState<readonly string[]>([]);
+  const inFlight = useRef<AbortController | null>(null);
+  const field = useRef<HTMLInputElement>(null);
   const query = q.trim();
-  useEffect(() => {
-    if (load.status === 'done' && load.query === query) return;
-    window.history.replaceState(null, '', query ? `/search?q=${encodeURIComponent(query)}` : '/search');
-    if (query.length < MIN_QUERY) {
-      setLoad({ status: 'idle' });
-      return;
-    }
+  /** The person whose films show, until another search takes their place. */
+  const shownPerson = load.status === 'done' && load.answer === initial ? person : undefined;
+
+  const remember = (text: string) => {
+    if (text.length < MIN_QUERY) return;
+    rememberSearch(text);
+    setRecent(recentSearches());
+  };
+  const search = (text: string, wait = 0) => {
+    inFlight.current?.abort();
+    window.history.replaceState(null, '', text ? `/search?q=${encodeURIComponent(text)}` : '/search');
+    if (text.length < MIN_QUERY) return setLoad({ status: 'idle' });
     const ctrl = new AbortController();
+    inFlight.current = ctrl;
     const timer = setTimeout(() => {
       setLoad({ status: 'loading' });
-      api<{ query: string; results: SearchHit[]; closest: boolean }>(`/api/v1/search?q=${encodeURIComponent(query)}`, { signal: ctrl.signal })
-        .then((r) => setLoad({ status: 'done', query, results: r.results, closest: r.closest }))
+      api<SearchAnswer>(`/api/v1/search?q=${encodeURIComponent(text)}`, { signal: ctrl.signal })
+        .then((answer) => setLoad({ status: 'done', answer }))
         .catch((err) => !isAbort(err) && setLoad({ status: 'error' }));
-    }, DEBOUNCE_MS);
-    return () => {
-      clearTimeout(timer);
-      ctrl.abort();
-    };
-    // `load` is read only to skip a query that is already shown, so it is not a dependency.
-  }, [query]);
-
-  const onList = (hit: FilmHit) => listed.get(hit.film.id) ?? hit.state.onList;
-  const react = async (film: FilmView, kind: PickReaction, on: boolean) => {
-    setBusy(film.id);
-    try {
-      if (kind === 'watchlist' && !on) {
-        await removeFromList(film.id, 'watchlist');
-        setListed((m) => new Map(m).set(film.id, false));
-        setToast(toastOf({ text: t.actions.removed(film.title) }));
-        return;
-      }
-      await sendReaction(film.id, kind);
-      if (kind === 'watchlist') setListed((m) => new Map(m).set(film.id, true));
-      if (kind === 'hide') setGone((s) => new Set(s).add(film.id));
-      setToast(
-        toastOf({
-          text: savedText(kind, film.title),
-          onUndo: () =>
-            void removeFromList(film.id, LIST_OF[kind]).then(() => {
-              if (kind === 'watchlist') setListed((m) => new Map(m).set(film.id, false));
-              if (kind === 'hide') setGone((s) => new Set([...s].filter((x) => x !== film.id)));
-              setToast(toastOf({ text: t.actions.undoneOnly }));
-            }),
-        }),
-      );
-    } catch {
-      setToast(toastOf({ text: t.actions.failed, tone: 'error' }));
-    } finally {
-      setBusy(null);
-    }
+    }, wait);
+    ctrl.signal.addEventListener('abort', () => clearTimeout(timer));
   };
+  const type = (text: string) => {
+    setQ(text);
+    if (text.trim() !== query) search(text.trim(), DEBOUNCE_MS);
+  };
+  const submit = (e: FormEvent) => {
+    e.preventDefault();
+    if (query.length < MIN_QUERY) return;
+    remember(query);
+    if (load.status !== 'done' || load.answer.query !== query) search(query);
+  };
+  /** The pressed row goes with its group, so the field takes the focus. */
+  const repeat = (text: string) => {
+    setQ(text);
+    remember(text);
+    search(text);
+    field.current?.focus();
+  };
+
+  useLayoutEffect(() => setRecent(recentSearches()), []);
+  useEffect(() => {
+    // The browser's Back returns to the page as it first came, with the words typed since in the address.
+    const typed = new URLSearchParams(window.location.search).get('q')?.trim() ?? '';
+    if (!person && typed !== initial.query) {
+      setQ(typed);
+      search(typed);
+    }
+    remember(typed);
+    return () => inFlight.current?.abort();
+  }, []);
 
   return (
     <div className="search-screen">
-      <form className="search-page-form" role="search" action="/search" onSubmit={(e) => e.preventDefault()}>
-        <label className="field-label" htmlFor={id}>
+      <form role="search" action="/search" onSubmit={submit}>
+        <label className="visually-hidden" htmlFor={id}>
           {t.search.fieldLabel}
         </label>
-        <div className="search-field">
-          <Search className="icon search-field-icon" aria-hidden="true" />
-          <input id={id} name="q" className="search-input" type="search" value={q} placeholder={t.search.placeholder} autoComplete="off" autoFocus={!initialQuery} onChange={(e) => setQ(e.target.value)} />
+        <div className="text-row">
+          <input id={id} ref={field} name="q" className="search-input" type="search" value={q} placeholder={t.search.fieldLabel} autoComplete="off" enterKeyHint="search" onChange={(e) => type(e.target.value)} />
+          <button type="submit" className="button">
+            {t.search.submit}
+          </button>
         </div>
+        <p className="help">{t.search.help}</p>
       </form>
 
-      <div className="search-output">
-        {/* Only the status lines are announced, not every card of a new result list. */}
-        <div aria-live="polite">
-          {load.status === 'idle' && <p className="note">{t.search.idle}</p>}
-          {load.status === 'loading' && <p className="note">{t.search.loading}</p>}
-          {load.status === 'done' && load.results.length === 0 && (
-            <div className="state" data-testid="search-empty">
-              <SearchX className="state-icon" aria-hidden="true" />
-              <p>{t.search.empty(load.query)}</p>
-            </div>
-          )}
-          {load.status === 'done' && load.results.length > 0 && (
-            <p className="note search-count" data-testid={load.closest ? 'search-closest' : undefined}>
-              {load.closest ? t.search.closest(load.query) : t.search.count(load.results.length, load.query)}
-            </p>
-          )}
-        </div>
-        {load.status === 'error' && (
-          <div className="state state-error" role="alert">
-            <p>{t.search.error}</p>
-          </div>
-        )}
-        {load.status === 'done' && load.results.length > 0 && (
-          <>
-            <ul className="card-list search-list" aria-label={t.search.title}>
-              {load.results.map((hit) => {
-                if (hit.kind === 'series')
-                  return (
-                    <li key={hit.series.id}>
-                      <SeriesCard series={hit.series} initial={hit.state} say={setToast} />
-                    </li>
-                  );
-                const { film } = hit;
-                if (gone.has(film.id)) return null;
-                const isListed = onList(hit);
-                const stored = storedRating(hit.state.seenKind, hit.state.rating);
-                return (
-                  <li key={film.id}>
-                    <FilmCard
-                      film={film}
-                      why={reasonOf(hit)}
-                      reasons={[]}
-                      controls={{
-                        listed: isListed,
-                        level: ratings.levelOf(film.id, stored),
-                        busy: busy === film.id,
-                        onList: () => void react(film, 'watchlist', !isListed),
-                        onNotThis: () => void react(film, 'not_this', true),
-                        onRate: (level) => void ratings.rate(film, level, stored),
-                        onHide: () => void react(film, 'hide', true),
-                      }}
-                    />
-                  </li>
-                );
-              })}
-            </ul>
-          </>
-        )}
+      {load.status === 'idle' && recent.length > 0 && (
+        <Group
+          title={t.search.recent}
+          action={
+            <button
+              type="button"
+              className="link-button"
+              aria-label={t.search.clearRecentLabel}
+              onClick={() => {
+                forgetSearches();
+                setRecent([]);
+                field.current?.focus();
+              }}
+            >
+              {t.search.clearRecent}
+            </button>
+          }
+        >
+          <ul className="link-rows" data-testid="recent-searches">
+            {recent.map((text) => (
+              <LinkRow key={text} name={text} onPress={() => repeat(text)} />
+            ))}
+          </ul>
+        </Group>
+      )}
+      {load.status === 'idle' && loved.length > 0 && (
+        <Group title={t.search.loved}>
+          <ul className="link-rows" data-testid="loved-films">
+            {loved.map((f) => (
+              <LinkRow key={f.id} name={t.search.filmsLike(f.title, f.year)} href={likeHref(f)} />
+            ))}
+          </ul>
+        </Group>
+      )}
+
+      {/* Only the status lines are announced, not every row of a new answer. */}
+      <div className="search-status" role="status">
+        {load.status === 'loading' && <p className="note">{t.search.loading}</p>}
+        {load.status === 'done' && !shownPerson && <Found answer={load.answer} />}
       </div>
-      <Toast message={toast} onClose={closeToast} />
+      {load.status === 'error' && <LoadError testId="search-error" message={t.search.error} onRetry={() => search(query)} />}
+      {load.status === 'done' && (
+        // A press in the results says the search was worth keeping.
+        <div className="search-groups" onClickCapture={() => remember(query)}>
+          <Answer key={load.answer.query} answer={load.answer} person={shownPerson} />
+        </div>
+      )}
     </div>
+  );
+}
+
+function Group({ title, note, action, children }: { title: string; note?: string; action?: ReactNode; children: ReactNode }) {
+  const id = useId();
+  return (
+    <section className="search-group" aria-labelledby={id}>
+      <div className="search-group-head">
+        <h2 className="section-title" id={id}>
+          {title}
+        </h2>
+        {action}
+      </div>
+      {note && <p className="note">{note}</p>}
+      {children}
+    </section>
+  );
+}
+
+/** What a search found, in words: the count is for assistive tech, the rest shows. */
+function Found({ answer: { query, results, people, closest } }: { answer: SearchAnswer }) {
+  const found = results.length + people.length;
+  if (found === 0)
+    return (
+      <div className="state" data-testid="search-empty">
+        <SearchX className="state-icon" aria-hidden="true" />
+        <p>{t.search.empty(query)}</p>
+        <Link className="tap-link" href="/">
+          {t.search.toTonight}
+        </Link>
+      </div>
+    );
+  // A person's name matches no title, and is no near miss.
+  return closest && people.length === 0 ? (
+    <p className="note" data-testid="search-closest">
+      {t.search.closest}
+    </p>
+  ) : (
+    <p className="visually-hidden">{t.search.count(found, query)}</p>
+  );
+}
+
+/** The groups of one answer, or one person's films. The changes made in the rows live as long as it shows. */
+function Answer({ answer, person }: { answer: SearchAnswer; person?: PersonHit }) {
+  const changes = useRowChanges();
+  /** The films whose list mark changed here: on the list or not. */
+  const [listed, setListed] = useState<ReadonlyMap<string, boolean>>(new Map());
+  /** The films put on the list here over a rating, which the mark hides until it goes. */
+  const [unrated, setUnrated] = useState<ReadonlySet<string>>(new Set());
+  const hideRating = (id: string, on: boolean) => setUnrated((s) => new Set(on ? [...s, id] : [...s].filter((x) => x !== id)));
+  const ratings = useRatings({
+    say: changes.say,
+    onChanged: (id, from, to) => {
+      noteRating(id, from, to);
+      if (to) hideRating(id, false);
+    },
+  });
+  const films = answer.results.filter((h) => h.kind === 'film');
+  const series = answer.results.filter((h) => h.kind === 'series');
+  const top = films.find((h) => !h.via)?.film;
+
+  const filmRow = (hit: FilmHit) => {
+    const { film, state } = hit;
+    const stored = storedRating(state.seenKind, state.rating);
+    const level = unrated.has(film.id) ? null : ratings.levelOf(film.id, stored);
+    const marked = listed.get(film.id) ?? state.onList;
+    const onList = marked && !level;
+    const show = (on: boolean) => () => {
+      setListed((m) => new Map(m).set(film.id, on));
+      hideRating(film.id, on);
+    };
+    const add = { save: () => sendReaction(film.id, 'watchlist'), show: show(true) };
+    const take = { save: () => removeFromList(film.id, 'watchlist'), show: show(false) };
+    return (
+      <SearchFilmRow
+        key={film.id}
+        film={film}
+        reason={person ? undefined : reasonOf(hit)}
+        level={level}
+        onList={onList}
+        changes={changes}
+        onToggleList={() => (onList ? changes.change(film.id, t.actions.removed(film.title), take, add) : changes.change(film.id, t.actions.added(film.title), add, take))}
+        onRate={(next) => void ratings.rate(film, next, stored)}
+      />
+    );
+  };
+
+  return (
+    <>
+      {films.length > 0 && (
+        <Group title={person ? person.name : t.search.films} note={person && personLine(person)}>
+          <ul className="film-rows">{films.map(filmRow)}</ul>
+        </Group>
+      )}
+      {series.length > 0 && (
+        <Group title={t.search.series}>
+          <ul className="film-rows">
+            {series.map((h) => (
+              <SeriesRow key={h.series.id} series={h.series} initial={h.state} changes={changes} />
+            ))}
+          </ul>
+        </Group>
+      )}
+      {answer.people.length > 0 && (
+        <Group title={t.search.people}>
+          <ul className="link-rows">
+            {answer.people.map((p) => (
+              <LinkRow key={p.id} name={p.name} value={personLine(p)} href={`/search?person=${p.id}`} testId="search-person" />
+            ))}
+          </ul>
+        </Group>
+      )}
+      {top && (
+        <Group title={t.search.ask}>
+          <ul className="link-rows">
+            <LinkRow name={t.search.filmsLike(top.title, top.year)} href={likeHref(top)} testId="search-like" />
+          </ul>
+        </Group>
+      )}
+      {changes.status}
+    </>
+  );
+}
+
+function SearchFilmRow({
+  film,
+  reason,
+  level,
+  onList,
+  changes,
+  onToggleList,
+  onRate,
+}: {
+  film: FilmHit['film'];
+  reason?: string;
+  level: RatingLevel | null;
+  onList: boolean;
+  changes: RowChanges;
+  onToggleList(): void;
+  onRate(next: RatingLevel | null): void;
+}) {
+  const [open, setOpen] = useState(false);
+  const listAction = onList ? t.actions.onList : t.actions.watchlist;
+  const state = level ? t.search.rated[level] : onList && t.search.onList;
+  const hide = () =>
+    changes.leave(
+      film.id,
+      t.actions.hidden(film.title),
+      () => sendReaction(film.id, 'hide'),
+      () => removeFromList(film.id, 'hidden'),
+    );
+  return (
+    <FilmRow
+      id={film.id}
+      testId="search-film"
+      title={film.title}
+      facts={filmFacts(film)}
+      line={[state, reason].filter(Boolean).join(' · ')}
+      action={
+        <button type="button" className="button button-ghost button-small" aria-pressed={onList} aria-label={t.search.actionLabel(listAction, film.title)} onClick={onToggleList} data-action="watchlist">
+          {listAction}
+        </button>
+      }
+      open={open}
+      onOpen={() => setOpen((o) => !o)}
+      {...changes.row(film.id)}
+    >
+      {open && (
+        <FilmDetail film={film}>
+          <DetailSection title={t.detail.seen}>
+            <RatingChoice title={film.title} value={level} onChange={onRate} />
+          </DetailSection>
+          <button type="button" className="link-button film-row-remove" onClick={hide} data-action="hide">
+            {t.actions.hide}
+          </button>
+        </FilmDetail>
+      )}
+    </FilmRow>
   );
 }

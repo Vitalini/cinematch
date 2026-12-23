@@ -149,6 +149,16 @@ Not in this pull request:
 | U8: a profile with no marks at all | one state for both views, with the ways to Taste and to Tonight | A new visitor needs both ways. With any mark, each view has its own empty text. |
 | U8: the height of a Saved row | 89 px with a reason of one line, 113 px with two | The 88 px rule is for History. The reason is shown whole. |
 | U8: a mark brought back by Undo | takes the time of the Undo, so after a reload it stands first | A mark is a new row in the log of marks. |
+| U9: the listed files | also `LinkRow.tsx`, `useRowChanges.tsx`, `InlineMessage.tsx`, `film-label.ts`, `tonight-session.ts`, `You.tsx`, `ProfileLists.tsx`, `src/server/api.ts` and the admin panels | They hold the shared rows and messages, the request for one film, and the toast's last users. |
+| U9: the listed specs | also `lists.ts`, `consumer-routes.ts`, `design-rules`, `header-fit`, `no-keys`, `admin-profiles`, `lighter`, `you` and `picks` | They name an address, a class or a text that changed. |
+| U9: the messages of the admin panels | a status line in the panel, `admin-notice` | The toast they used is gone. |
+| U9: the field on Search | takes no focus on arrival | A focused field opens the keyboard over the two start groups. |
+| U9: "Add to list" on a listed film | reads "On my list", and a second tap takes the film off; the line says "On your list" | One button both ways, as on a pick card. |
+| U9: a search row | no "Not this"; "Hide this film" and the rating are in the detail | "Not this" replaces a pick, and a search has none to replace. |
+| U9: a person's films | open at `/search?person=<id>` inside Search | The address can be reloaded, and Back returns to the words. |
+| U9: "Seen it" on a series row | marks the series as seen in full and opens the row | The seasons and the rating are one tap away. |
+| U9: a film with no text vector in `like` | opens the chooser with the same note as an unknown id | Nothing can be compared with it. |
+| U9: the label "Understood" | "Understood as" | The toggles stand in the same list, so the label starts a sentence. |
 
 #### Deferred to Follow-Up Work
 
