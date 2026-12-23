@@ -101,7 +101,7 @@ describe('the kept place: what a swap may not break', () => {
 });
 
 describe('one fresh film in the first two cards', () => {
-  it.each(['calm_beautiful', 'cozy', 'feel_good', 'moving'] as const)('AE1: %s shows it, and the other four are four of the five without the rule', async (moodId) => {
+  it.each(['calm_beautiful', 'romantic', 'moving'] as const)('AE1: %s shows it, and the other four are four of the five without the rule', async (moodId) => {
     const [before, after] = await both(input({ moodId }));
     expect(idsOf(before)).not.toContain(PERFECT_DAYS);
     expect(idsOf(after).slice(0, 2)).toContain(PERFECT_DAYS);
@@ -111,6 +111,11 @@ describe('one fresh film in the first two cards', () => {
     for (const item of rest) expect(before.items).toContainEqual(item);
     expect(released(after)).toEqual([PERFECT_DAYS]);
     expect(after.items.find((i) => i.filmId === PERFECT_DAYS)!.reasons[0]).toEqual({ kind: 'release', date: '2023-05-25' });
+  });
+
+  it('AE2: a mood the fresh film fits less well than the median of the well-fitting films gives the same answer', async () => {
+    const [before, after] = await both(input({ moodId: 'cozy' }));
+    expect(after.items).toEqual(before.items);
   });
 
   it('AE2: a mood no fresh film fits well gives the same answer', async () => {
@@ -169,7 +174,7 @@ describe('one fresh film in the first two cards', () => {
 
   it('AE4: with kids only a film tagged for the family takes the place', async () => {
     const i = input({ moodId: 'cozy', company: 'kids' });
-    const model = fixtureTaggedCandidates.find((c) => c.id === byTitle('Paddington 2'))!;
+    const model = fixtureTaggedCandidates.find((c) => c.id === byTitle('My Neighbor Totoro'))!;
     const withTags = (tags: { family: boolean | null; ageMin: number | null }) => {
       const film: Candidate = { ...model, id: PERFECT_DAYS, seriesQid: null, franchiseQid: null, year: 2023, releaseDate: '2023-05-25', lane: 'fresh', tagged: tags.family != null, mood: { ...model.mood!, ...tags } };
       return fixtureTaggedSource(fixtureTaggedCandidates.map((c) => (c.id === PERFECT_DAYS ? film : c)));

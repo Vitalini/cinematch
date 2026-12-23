@@ -45,11 +45,16 @@ describe('the fit test of a fresh film', () => {
   });
   const fitting = [film(0, 0.9, 0.2), film(1, 0.7, 0.8), film(2, 0.8, 0.6)];
 
-  it('takes a film at the lowest mood component of the set and refuses one just below, whatever the score', () => {
-    const at = film(3, 0.7, 0.1, 0.4);
-    const above = film(4, 0.75, 0.1, 0.6);
-    const below = film(5, 0.699999, 1, 0.9);
+  it('takes a film at the median mood component of the set and refuses one just below, whatever the score', () => {
+    const at = film(3, 0.8, 0.1, 0.4);
+    const above = film(4, 0.85, 0.1, 0.6);
+    const below = film(5, 0.799999, 1, 0.9);
     expect(qualifyingFresh([at, below, above], fitting, 'mood')).toEqual([above, at]);
+  });
+
+  it('takes the mean of the two middle films for a set of even size', () => {
+    const [at, below] = [film(3, 0.75, 0), film(4, 0.749, 0)];
+    expect(qualifyingFresh([at, below], [film(0, 0.25, 0), film(1, 0.5, 0), film(2, 1, 0), film(5, 1, 0)], 'mood')).toEqual([at]);
   });
 
   it('compares quality for a request with constraints only', () => {
@@ -57,7 +62,7 @@ describe('the fit test of a fresh film', () => {
     expect(measure({ maxRuntimeMin: 100 })).toBe('quality');
     expect(measure({ moodId: 'cozy' })).toBe('mood');
     expect(measure({ axisTarget: { tone: 0.2 } })).toBe('mood');
-    const [good, weak] = [film(3, 0, 0.2), film(4, 1, 0.1)];
+    const [good, weak] = [film(3, 0, 0.6), film(4, 1, 0.5)];
     expect(qualifyingFresh([good, weak], fitting, 'quality')).toEqual([good]);
   });
 
