@@ -259,6 +259,8 @@ export interface CandidateQuery {
 export interface CandidateSource {
   /** The union of both halves, deduplicated, with the filters applied. */
   candidates(query: CandidateQuery): Promise<Candidate[]>;
+  /** The same read over the films that are fresh on `today` (`isFresh`) alone, for the kept place. */
+  freshCandidates(query: CandidateQuery, today: string): Promise<Candidate[]>;
   /** Films by id, unfiltered (seed and liked films). Unknown ids are skipped. */
   films(ids: readonly string[]): Promise<Candidate[]>;
   moodCentroid(moodId: MoodId): Promise<Float32Array | null>;

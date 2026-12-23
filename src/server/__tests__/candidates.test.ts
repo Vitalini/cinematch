@@ -14,6 +14,7 @@ import type { CandidateQuery, CandidateSource, Filters, RecommendInput, StatedTa
 import { moodTarget } from '../../engine/score.ts';
 import { MOOD_GENRES } from '../../engine/moods.ts';
 import { createMemoryBackedSource, createPgSource, vectorLiteral } from '../candidates.ts';
+import { writeOverride } from '../overrides.ts';
 import { createScaleCache, SCALE_CACHE_MAX_ENTRIES, scaleKey, type ScaleRef } from '../scale-cache.ts';
 import { catalogKnowsAWord, contentWords, namedGenres, namesTopic, nothingRead, parseText, wordAxes } from '../parse-text.ts';
 import { loadTextNames, type TextNames } from '../text-names.ts';
@@ -203,6 +204,42 @@ describe('the release date, the lane and the tagged flag of a candidate', () => 
       await own.close();
     }
   });
+});
+
+describe('the read of fresh films', () => {
+  it('gives the same films in both sources, without hidden, future, older or unsuitable ones', async () => {
+    const today = '2026-12-22';
+    const own = await openDb('memory:');
+    try {
+      await loadFixtureCatalog(own.db);
+      const dates: Array<[title: string, date: string]> = [
+        ['Paddington 2', '2026-10-02'],
+        ['Arrival', '2024-12-22'],
+        ['Prisoners', today],
+        ['Sicario', '2024-12-21'],
+        ['Dune', '2026-12-23'],
+        ['Speed', '2026-01-01'],
+        ['Perfect Days', '2026-05-05'],
+      ];
+      for (const [title, releaseDate] of dates) await own.db.update(film).set({ releaseDate }).where(eq(film.id, byTitle(title)));
+      await writeOverride(own.db, 'film', byTitle('Perfect Days'), { hidden: true });
+      const query = (req: RecommendInput, limit = 1000): CandidateQuery => ({
+        vector: fixtureVector(arrival()),
+        target: req.request.moodId ? moodTarget(req.request.moodId) : null,
+        moodId: req.request.moodId ?? null,
+        filters: buildFilters(req),
+        limit,
+      });
+      for (const source of [createPgSource(own.db), await createMemoryBackedSource(own.db)]) {
+        const read = async (req: RecommendInput, limit?: number) => ids(await source.freshCandidates(query(req, limit), today)).sort();
+        expect(await read(input({ moodId: 'tense' }))).toEqual(['Paddington 2', 'Arrival', 'Prisoners'].map(byTitle).sort());
+        expect(await read(input({ company: 'kids' }))).toEqual([byTitle('Paddington 2')]);
+        expect(await read(input(), 1), 'the nearest first').toEqual([arrival()]);
+      }
+    } finally {
+      await own.close();
+    }
+  }, 60_000);
 });
 
 describe('the kids rules on the tagged fixture DB: SQL and engine agree', () => {

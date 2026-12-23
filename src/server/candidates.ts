@@ -15,6 +15,7 @@ import {
   NOT_FOR_CHILDREN_GENRES,
   TEEN_MAX_INTENSITY,
 } from '../engine/filters.ts';
+import { freshWindow } from '../engine/fresh.ts';
 import { createMemorySource } from '../engine/memory-source.ts';
 import { AXES, normalisePoint, targetAxes } from '../engine/moods.ts';
 import { SCALE_QUANTILES, scaleFrom, SELF_COS, type SimilarityScale } from '../engine/scale.ts';
@@ -197,6 +198,12 @@ function targetMatchSql(target: Partial<Axes>, moodId: MoodId | null): SQL {
   return sql`(${MOOD_AXIS_SHARE} * ${match} + ${1 - MOOD_AXIS_SHARE} * ${fit})`;
 }
 
+/** Released inside the fresh window of `today`, as SQL over `f` (it mirrors `isFresh`). */
+function freshSql(today: string): SQL {
+  const { from, to } = freshWindow(today);
+  return sql`f.release_date between ${from}::date and ${to}::date and to_char(f.release_date, 'MM-DD') <> '01-01'`;
+}
+
 async function selectRows(db: Db, where: SQL): Promise<Candidate[]> {
   const res = await db.execute<FilmRow>(sql`select ${COLUMNS} from ${FROM} where ${where} order by ${BY_QID}`);
   return res.rows.map(toCandidate);
@@ -207,19 +214,26 @@ async function selectRows(db: Db, where: SQL): Promise<Candidate[]> {
  * a `cache` the similarity scales of reference vectors are measured once and then read from memory.
  */
 export function createPgSource(db: Db, cache?: ScaleCache): CandidateSource {
+  /** Both retrieval halves over the films that pass the filters and `among`. */
+  const select = (q: CandidateQuery, among: SQL = sql`true`) => {
+    // Hidden films are never picked; `films(ids)` still resolves them for seeds and marks.
+    const where = sql`${filterSql(q.filters)} and not f.hidden and ${among}`;
+    const nearestOrder = q.vector
+      ? sql`round((1 - (e.embedding <=> ${vectorLiteral(q.vector)}::vector))::numeric, 6) desc`
+      : sql`round(coalesce(f.quality_pct, -1)::numeric, 6) desc`;
+    const halves = [sql`(select f.id from ${FROM} where ${where} order by ${nearestOrder}, ${BY_QID} limit ${q.limit})`];
+    if (q.target) {
+      const order = sql`round(${targetMatchSql(q.target, q.moodId)}::numeric, 6) desc`;
+      halves.push(sql`(select f.id from ${FROM} where ${where} and m.film_id is not null order by ${order}, ${BY_QID} limit ${q.limit})`);
+    }
+    return selectRows(db, sql`f.id in (${sql.join(halves, sql` union `)})`);
+  };
   return {
-    async candidates(q: CandidateQuery) {
-      // Hidden films are never picked; `films(ids)` still resolves them for seeds and marks.
-      const where = sql`${filterSql(q.filters)} and not f.hidden`;
-      const nearestOrder = q.vector
-        ? sql`round((1 - (e.embedding <=> ${vectorLiteral(q.vector)}::vector))::numeric, 6) desc`
-        : sql`round(coalesce(f.quality_pct, -1)::numeric, 6) desc`;
-      const halves = [sql`(select f.id from ${FROM} where ${where} order by ${nearestOrder}, ${BY_QID} limit ${q.limit})`];
-      if (q.target) {
-        const order = sql`round(${targetMatchSql(q.target, q.moodId)}::numeric, 6) desc`;
-        halves.push(sql`(select f.id from ${FROM} where ${where} and m.film_id is not null order by ${order}, ${BY_QID} limit ${q.limit})`);
-      }
-      return selectRows(db, sql`f.id in (${sql.join(halves, sql` union `)})`);
+    async candidates(q) {
+      return select(q);
+    },
+    async freshCandidates(q, today) {
+      return select(q, freshSql(today));
     },
     async films(ids) {
       return ids.length ? selectRows(db, sql`f.id = any(${textArray(ids)})`) : [];
@@ -286,9 +300,11 @@ export async function createMemoryBackedSource(db: Db): Promise<CandidateSource>
   const source = createMemorySource(films, centroids);
   if (hidden.size === 0) return source;
   // Hidden films stay in the scales and in `films(ids)`, as in the pg source; they are never picked.
+  const visible = (q: CandidateQuery): CandidateQuery => ({ ...q, filters: { ...q.filters, excludeIds: new Set([...q.filters.excludeIds, ...hidden]) } });
   return {
     ...source,
-    candidates: (q) => source.candidates({ ...q, filters: { ...q.filters, excludeIds: new Set([...q.filters.excludeIds, ...hidden]) } }),
+    candidates: (q) => source.candidates(visible(q)),
+    freshCandidates: (q, today) => source.freshCandidates(visible(q), today),
   };
 }
 

@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { freshWindow, isFresh } from '../fresh.ts';
-import { fixtureFilms } from './fixture-source.ts';
+import { freshMeasure, freshWindow, isFresh, keepsFreshPlace, qualifyingFresh } from '../fresh.ts';
+import { scoringContext, type Scored } from '../score.ts';
+import { DEFAULT_WEIGHTS } from '../weights.ts';
+import { fixtureCandidates, fixtureFilms, input } from './fixture-source.ts';
 
 const TODAY = '2026-12-22';
 
@@ -30,5 +32,54 @@ describe('the fresh window', () => {
 
   it('makes "Perfect Days" the one fresh fixture film on 2024-06-01', () => {
     expect(fixtureFilms.filter((f) => isFresh(f.release_date, '2024-06-01')).map((f) => f.title)).toEqual(['Perfect Days']);
+  });
+});
+
+describe('the fit test of a fresh film', () => {
+  const film = (i: number, mood: number, quality: number, score = 0.5): Scored => ({
+    candidate: fixtureCandidates[i]!,
+    components: { taste: 0, mood, quality, popularity: 0, novelty: 0 },
+    baseScore: score,
+    fitScore: score,
+    score,
+  });
+  const fitting = [film(0, 0.9, 0.2), film(1, 0.7, 0.8), film(2, 0.8, 0.6)];
+
+  it('takes a film at the lowest mood component of the set and refuses one just below, whatever the score', () => {
+    const at = film(3, 0.7, 0.1, 0.4);
+    const above = film(4, 0.75, 0.1, 0.6);
+    const below = film(5, 0.699999, 1, 0.9);
+    expect(qualifyingFresh([at, below, above], fitting, 'mood')).toEqual([above, at]);
+  });
+
+  it('compares quality for a request with constraints only', () => {
+    const measure = (request: Parameters<typeof input>[0]) => freshMeasure(scoringContext(input(request), DEFAULT_WEIGHTS));
+    expect(measure({ maxRuntimeMin: 100 })).toBe('quality');
+    expect(measure({ moodId: 'cozy' })).toBe('mood');
+    expect(measure({ axisTarget: { tone: 0.2 } })).toBe('mood');
+    const [good, weak] = [film(3, 0, 0.2), film(4, 1, 0.1)];
+    expect(qualifyingFresh([good, weak], fitting, 'quality')).toEqual([good]);
+  });
+
+  it('takes no film without a well-fitting set', () => {
+    expect(qualifyingFresh([film(3, 1, 1)], [], 'mood')).toEqual([]);
+  });
+});
+
+describe('the requests that keep a place for a fresh film', () => {
+  const stated = (eras: Array<'classics' | '2010s_now'>) => ({ stated: { watchWith: [], lovedGenres: [], neverGenres: [], eras, intensity: null } });
+
+  it('keeps it for a mood or constraints, and for stated eras that hold the newest', () => {
+    expect(keepsFreshPlace(input({ moodId: 'cozy' }))).toBe(true);
+    expect(keepsFreshPlace(input({ maxRuntimeMin: 100 }))).toBe(true);
+    expect(keepsFreshPlace(input({ moodId: 'cozy' }, stated(['classics', '2010s_now'])))).toBe(true);
+  });
+
+  it('keeps none for years, a seed, a person, a topic or stated eras without the newest', () => {
+    expect(keepsFreshPlace(input({ moodId: 'cozy', years: { from: 1990, to: 1999 } }))).toBe(false);
+    expect(keepsFreshPlace(input({ seed: { filmId: 'Q1', modifiers: [] } }))).toBe(false);
+    expect(keepsFreshPlace(input({ onlyIds: ['Q1'] }))).toBe(false);
+    expect(keepsFreshPlace(input({ moodId: 'cozy', namesTopic: true }))).toBe(false);
+    expect(keepsFreshPlace(input({ moodId: 'cozy' }, stated(['classics'])))).toBe(false);
   });
 });
