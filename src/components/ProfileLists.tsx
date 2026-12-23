@@ -1,6 +1,6 @@
 'use client';
 
-import { Bookmark, EyeOff, History, Layers, SlidersHorizontal, ThumbsDown } from 'lucide-react';
+import { Bookmark, History, Layers, SlidersHorizontal, ThumbsDown } from 'lucide-react';
 import Link from 'next/link';
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { genreLabel, t } from '../i18n/index.ts';
@@ -10,20 +10,19 @@ import { fetchLists, removeFromList, type ListEntry, type ListName, type Profile
 import { FilmCover } from './FilmCover.tsx';
 import { LOAD_LIMIT_MS, LOAD_SLOW_MS, LoadError, loadErrorText, SlowNote, useSlow } from './LoadState.tsx';
 import { RatingChoice } from './RatingChoice.tsx';
-import { ResetProfile } from './ResetProfile.tsx';
 import { deleteWatch, putWatch, seriesCover, seriesMeta, seriesRatingBody } from './SeriesCard.tsx';
 import { Toast, toastOf, type ToastMessage } from './Toast.tsx';
 import { storedRating, useRatings } from './useRatings.ts';
 
-type Load = { status: 'loading' } | { status: 'error'; message: string } | { status: 'ready'; lists: ProfileListsData; marked: number; birthYear: number | null };
+type Load = { status: 'loading' } | { status: 'error'; message: string } | { status: 'ready'; lists: ProfileListsData; marked: number };
 type Mode = 'watchlist' | 'history';
 
-const EMPTY_ICON = { watchlist: Bookmark, history: History, hidden: EyeOff, 'not-this': ThumbsDown } as const;
+const EMPTY_ICON = { watchlist: Bookmark, history: History, 'not-this': ThumbsDown } as const;
 const isEmpty = (l: ProfileListsData) => Object.values(l).every((x) => x.length === 0);
-/** The lists, the number of rated films and the year of birth. */
+/** The lists and the number of rated films. */
 const loadAll = async (signal?: AbortSignal): Promise<Load> => {
-  const [lists, profile] = await Promise.all([fetchLists(signal, LOAD_LIMIT_MS), api<{ marked: number; birthYear: number | null }>('/api/v1/profile', { signal, timeoutMs: LOAD_LIMIT_MS })]);
-  return { status: 'ready', lists, marked: profile.marked, birthYear: profile.birthYear };
+  const [lists, profile] = await Promise.all([fetchLists(signal, LOAD_LIMIT_MS), api<{ marked: number }>('/api/v1/profile', { signal, timeoutMs: LOAD_LIMIT_MS })]);
+  return { status: 'ready', lists, marked: profile.marked };
 };
 
 /**
@@ -49,7 +48,6 @@ export function ProfileLists({ mode }: { mode: Mode }) {
     return () => ctrl.abort();
   }, [attempt]);
 
-  const reload = () => setAttempt((a) => a + 1);
   const say = (text: string, tone?: 'error') => setToast(toastOf({ text, tone }));
 
   /** Runs one change, then reloads the lists from the server. */
@@ -94,7 +92,7 @@ export function ProfileLists({ mode }: { mode: Mode }) {
         message={load.message}
         onRetry={() => {
           setLoad({ status: 'loading' });
-          reload();
+          setAttempt((a) => a + 1);
         }}
       />
     );
@@ -140,15 +138,6 @@ export function ProfileLists({ mode }: { mode: Mode }) {
               </div>
             )}
           </ListSection>
-          <ListSection title={t.lists.hiddenTitle} lead={t.lists.hiddenLead} count={lists.hidden.length} empty={t.lists.hiddenEmpty} testId="hidden" entries={lists.hidden}>
-            {(e) => (
-              <div className="row-actions">
-                <button type="button" className="button button-ghost button-small" disabled={busy === e.film.id} aria-label={t.lists.unhideLabel(e.film.title)} onClick={() => void remove(e, 'hidden')}>
-                  {t.lists.unhide}
-                </button>
-              </div>
-            )}
-          </ListSection>
           <SeriesSection entries={lists.series} busy={busy} change={change} />
           {lists.not_this.length > 0 && (
             <ListSection title={t.lists.notThisTitle} lead={t.lists.notThisLead} count={lists.not_this.length} testId="not-this" entries={lists.not_this}>
@@ -163,7 +152,6 @@ export function ProfileLists({ mode }: { mode: Mode }) {
           )}
         </>
       )}
-      {mode === 'history' && <ResetProfile birthYear={load.birthYear} onReset={reload} />}
       <Toast message={toast} onClose={closeToast} />
     </div>
   );

@@ -1,77 +1,101 @@
 'use client';
 
+import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
-import { t } from '../i18n/index.ts';
+import { joinWords, t } from '../i18n/index.ts';
 import { api } from './api-client.ts';
-import { BirthYearField } from './BirthYearField.tsx';
+import { fetchLists, type ProfileListsData } from './feedback-client.ts';
+import { LOAD_LIMIT_MS } from './LoadState.tsx';
 import { forget } from './session-picks.ts';
 import { forgetRequest } from './tonight-session.ts';
 import { forgetAboutAsked } from './visitor.ts';
 
 type Step = 'idle' | 'confirm' | 'working' | 'done' | 'failed';
 
-/**
- * The profile panels of the History screen: the year of birth, and the reset that deletes the
- * device profile after a confirmation step built into the page. A reset also forgets that this
- * browser answered the About you step, so the fresh profile is asked again, and the films and the
- * last request of this visit.
- */
-export function ResetProfile({ birthYear, onReset }: { birthYear: number | null; onReset(): void }) {
-  const [step, setStep] = useState<Step>('idle');
-  const confirmRef = useRef<HTMLButtonElement>(null);
-  useEffect(() => {
-    if (step === 'confirm') confirmRef.current?.focus();
-  }, [step]);
+/** Names what a deletion takes, with the counts that are not zero. */
+export function deletionText({ history, series, watchlist, hidden }: Pick<ProfileListsData, 'history' | 'series' | 'watchlist' | 'hidden'>): string {
+  const r = t.reset;
+  const ratings = history.length + series.filter((e) => e.rating != null).length;
+  const counts = [ratings > 0 && r.ratings(ratings), watchlist.length > 0 && r.saved(watchlist.length), hidden.length > 0 && r.hidden(hidden.length)].filter((c): c is string => !!c);
+  return counts.length > 0 ? r.confirmNamed(joinWords([...counts, r.rest])) : r.confirmBody;
+}
 
-  const reset = async () => {
-    setStep('working');
+/**
+ * Deletes the profile after a confirmation on the page that names what goes. A deletion also
+ * forgets that this browser answered the About you step, so the fresh profile is asked again, and
+ * the films and the last request of this visit.
+ */
+export function ResetProfile() {
+  const [step, setStep] = useState<Step>('idle');
+  /** What a deletion takes; the general wording stands until the lists answer, or when they do not. */
+  const [body, setBody] = useState<string>(t.reset.confirmBody);
+  const root = useRef<HTMLElement>(null);
+  const moved = useRef(false);
+  useEffect(() => {
+    const ctrl = new AbortController();
+    fetchLists(ctrl.signal, LOAD_LIMIT_MS)
+      .then((lists) => setBody(deletionText(lists)))
+      .catch(() => {});
+    return () => ctrl.abort();
+  }, []);
+  // Every step replaces the pressed button: the focus goes to what took its place.
+  useEffect(() => {
+    if (moved.current && step !== 'working') root.current?.querySelector<HTMLElement>('[data-focus]')?.focus();
+  }, [step]);
+  const go = (next: Step) => {
+    moved.current = true;
+    setStep(next);
+  };
+
+  const remove = async () => {
+    go('working');
     try {
       await api('/api/v1/profile', { method: 'DELETE' });
       forgetAboutAsked();
       forget();
       forgetRequest();
-      setStep('done');
-      onReset();
+      go('done');
     } catch {
-      setStep('failed');
+      go('failed');
     }
   };
 
+  const working = step === 'working';
   return (
-    <div className="profile-panels">
-      <BirthYearField key={birthYear ?? 'none'} initial={birthYear} />
-      <section className="reset panel" aria-labelledby="reset-title" data-testid="reset">
-        <h2 className="section-title" id="reset-title">
-          {t.reset.title}
-        </h2>
-        <p className="help">{t.reset.lead}</p>
-        {step === 'confirm' || step === 'working' ? (
-          <div className="confirm" role="alertdialog" aria-labelledby="reset-confirm-title" aria-describedby="reset-confirm-body">
-            <p className="state-title" id="reset-confirm-title">
-              {t.reset.confirmTitle}
-            </p>
-            <p id="reset-confirm-body">{t.reset.confirmBody}</p>
-            <div className="banner-actions">
-              <button ref={confirmRef} type="button" className="button button-danger" disabled={step === 'working'} onClick={() => void reset()}>
-                {step === 'working' ? t.reset.working : t.reset.confirm}
-              </button>
-              <button type="button" className="button button-ghost" disabled={step === 'working'} onClick={() => setStep('idle')}>
-                {t.reset.cancel}
-              </button>
-            </div>
-          </div>
-        ) : (
+    <section className="reset" aria-labelledby="data-title" data-testid="reset" ref={root}>
+      {step === 'confirm' || working ? (
+        <div className="confirm" role="alertdialog" aria-labelledby="reset-confirm-title" aria-describedby="reset-confirm-body">
+          <h2 className="section-title" id="reset-confirm-title">
+            {t.reset.confirmTitle}
+          </h2>
+          <p id="reset-confirm-body">{body}</p>
           <div className="banner-actions">
-            <button type="button" className="button button-ghost" onClick={() => setStep('confirm')}>
+            <button type="button" className="button button-danger" disabled={working} onClick={() => void remove()} data-focus>
+              {working ? t.reset.working : t.reset.action}
+            </button>
+            <button type="button" className="button button-ghost" disabled={working} onClick={() => go('idle')}>
+              {t.reset.cancel}
+            </button>
+          </div>
+        </div>
+      ) : (
+        step !== 'done' && (
+          <div className="banner-actions">
+            <button type="button" className="button button-ghost" onClick={() => go('confirm')} data-focus>
               {t.reset.action}
             </button>
           </div>
-        )}
-        <div role="status">
-          {step === 'done' && <p className="note">{t.reset.done}</p>}
-          {step === 'failed' && <p className="note note-error">{t.reset.failed}</p>}
-        </div>
-      </section>
-    </div>
+        )
+      )}
+      <div role="status">
+        {step === 'done' && <p>{t.reset.done}</p>}
+        {step === 'failed' && <p className="note note-error">{t.reset.failed}</p>}
+      </div>
+      {step === 'done' && (
+        <Link className="link-button" href="/" data-focus>
+          {t.notFound.home}
+        </Link>
+      )}
+    </section>
   );
 }

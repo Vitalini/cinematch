@@ -1,10 +1,12 @@
 import { expect, test } from '@playwright/test';
 
-test('local access appears under More and login redirects to Overview', async ({ page }) => {
-  await page.goto('/');
-  await page.getByRole('button', { name: 'More pages and the theme' }).click();
-  await page.getByRole('link', { name: 'Admin', exact: true }).click();
-  await expect(page).toHaveURL(/\/admin$/);
+test('the admin opens by its address with the five tabs in place, no page links to it, and login redirects to Overview', async ({ page }) => {
+  await page.goto('/you');
+  await expect(page.locator('a[href^="/admin"]')).toHaveCount(0);
+  await page.goto('/admin');
+  const tabs = page.locator('.site-nav').getByRole('link');
+  await expect(tabs).toHaveCount(5);
+  await expect(page.locator('.site-nav [aria-current]')).toHaveCount(0);
   await expect(page.getByRole('heading', { name: 'Overview', exact: true })).toBeVisible();
   await page.goto('/admin/login');
   await expect(page).toHaveURL(/\/admin$/);

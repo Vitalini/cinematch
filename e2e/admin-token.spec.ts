@@ -2,9 +2,6 @@ import { expect, test } from '@playwright/test';
 import { ADMIN_TEST_TOKEN } from './admin-helpers.ts';
 
 test('token mode refuses anonymous and wrong-token access, accepts login and revokes it on logout', async ({ page }) => {
-  await page.goto('/');
-  await page.getByRole('button', { name: 'More pages and the theme' }).click();
-  await expect(page.getByRole('link', { name: 'Admin', exact: true })).toHaveCount(0);
   expect((await page.request.get('/api/admin/overview')).status()).toBe(401);
   await page.goto('/admin');
   await expect(page).toHaveURL(/\/admin\/login$/);
@@ -17,16 +14,11 @@ test('token mode refuses anonymous and wrong-token access, accepts login and rev
   expect((await page.request.get('/api/admin/overview')).status()).toBe(200);
   const cookie = (await page.context().cookies()).find((c) => c.name === 'cm_admin');
   expect(cookie).toMatchObject({ httpOnly: true, sameSite: 'Strict' });
-  await page.getByRole('button', { name: 'More pages and the theme' }).click();
-  await expect(page.getByRole('link', { name: 'Admin', exact: true })).toBeVisible();
-  await page.keyboard.press('Escape');
   await page.getByRole('button', { name: 'Log out' }).click();
   await expect(page).toHaveURL(/\/admin\/login$/);
   expect((await page.request.get('/api/admin/overview')).status()).toBe(401);
   await page.goto('/admin');
   await expect(page).toHaveURL(/\/admin\/login$/);
-  await page.getByRole('button', { name: 'More pages and the theme' }).click();
-  await expect(page.getByRole('link', { name: 'Admin', exact: true })).toHaveCount(0);
 });
 
 

@@ -122,6 +122,11 @@ Not in this pull request:
 | U4: polite live region | one short status line; the card list is no live region, on Similar too | A live list reads five whole cards aloud. |
 | U4: the limits line above cards on a phone | hidden with the chooser; it shows under the bar when a card or a short set opens the limits | The bar names the limits. A second line costs the first card its place. |
 | U4: focus after a change of a limit | stays on the limit | The person may change a second one. The status line says the result. |
+| U5: My list has no link to History | a plain "History" link under the title of My list | With five tabs nothing else leads to History until the Saved and History switch lands. That switch removes the link. |
+| U5: the bar at the top of a phone | kept, with the wordmark only | It names the app and is the way to Tonight from Admin and an unknown address. |
+| U5: editing About you | Save and Cancel both go to You | The form opens from You. The Taste tab leaves it for the films. |
+| U5: the lead of Taste | hidden from sight on a phone over the films, still read aloud; shown over the first questions | Two lines of lead cost the first screen a row of films (two whole films, not four). |
+| U5: the listed specs | also `consumer-routes.ts` (the three You screens and a hidden film) | Every spec that walks the screens covers the new ones. |
 
 #### Deferred to Follow-Up Work
 

@@ -1,59 +1,86 @@
+import { t } from '../src/i18n/index.ts';
 import { expect, test, type Page } from '@playwright/test';
+import { CONSUMER_ROUTES, fillProfile, openRoute } from './consumer-routes.ts';
 
-/** Tablet, the narrow desktop just past the tab bar, and wide desktops. */
-const WIDTHS = [768, 900, 1024, 1100, 1280, 1440, 1680];
+/** Phones, tablets, the narrowest laptop bar and wide desktops. */
+const WIDTHS = [320, 360, 390, 768, 900, 1000, 1100, 1280, 1440, 1680];
+const LAPTOP = 1000;
 
-/** The header row as rendered: link labels on more than one line, overflow, and the search placeholder. */
-const measureHeader = (page: Page) =>
+const WORDS = [t.nav.tonight, t.nav.search, t.nav.taste, t.nav.list, t.nav.you];
+
+/** The tab each address belongs to; an address with no page belongs to none. */
+const TAB: Record<string, string | null> = {
+  '/': t.nav.tonight,
+  '/search?q=the': t.nav.search,
+  '/similar': t.nav.search,
+  '/onboarding': t.nav.taste,
+  '/onboarding?about=edit': t.nav.you,
+  '/list': t.nav.list,
+  '/history': t.nav.list,
+  '/you': t.nav.you,
+  '/you/hidden': t.nav.you,
+  '/you/data': t.nav.you,
+  '/stats': t.nav.you,
+  '/about': t.nav.you,
+  '/no-such-page': null,
+};
+
+/** The navigation as rendered: its words, the current one, and what does not fit. */
+const measureNav = (page: Page) =>
   page.evaluate(() => {
-    const links = [...document.querySelectorAll<HTMLElement>('.site-nav > ul > li > a')].filter((a) => a.offsetParent);
-    const wrapped = links.filter((a) => a.querySelector('span')!.getClientRects().length > 1 || a.scrollWidth > a.clientWidth).map((a) => a.textContent);
+    const links = [...document.querySelectorAll<HTMLElement>('header a[href]:not(.wordmark)')].filter((a) => a.offsetParent || getComputedStyle(a.closest('nav')!).position === 'fixed');
+    const boxes = links.map((a) => a.getBoundingClientRect());
     const masthead = document.querySelector<HTMLElement>('.masthead')!;
-    const input = document.querySelector<HTMLInputElement>('.header-search-input');
-    let placeholderRoom: number | null = null;
-    if (input?.offsetParent) {
-      // The placeholder's own width, set in the input's font, against the room inside the field.
-      const style = getComputedStyle(input);
-      const probe = document.createElement('span');
-      probe.style.cssText = `position:absolute;white-space:pre;font:${style.font};letter-spacing:${style.letterSpacing}`;
-      probe.textContent = input.placeholder;
-      document.body.append(probe);
-      const room = input.getBoundingClientRect().width - parseFloat(style.borderLeftWidth) - parseFloat(style.borderRightWidth) - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
-      placeholderRoom = room - probe.getBoundingClientRect().width;
-      probe.remove();
-    }
     return {
-      links: links.length,
-      wrapped,
-      headerOverflow: masthead.scrollWidth - masthead.clientWidth,
-      pageOverflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
-      placeholderRoom,
+      words: links.map((a) => a.querySelector('span')!.textContent),
+      current: links.filter((a) => a.getAttribute('aria-current') === 'page').map((a) => a.textContent),
+      misfits: links.filter((a) => a.querySelector('span')!.getClientRects().length > 1 || a.scrollWidth > a.clientWidth).map((a) => a.textContent),
+      onScreen: boxes.every((b) => b.left >= 0 && b.right <= innerWidth && b.top >= 0 && b.bottom <= innerHeight),
+      icons: links.filter((a) => a.querySelector('svg')!.getBoundingClientRect().width > 0).length,
+      top: Math.min(...boxes.map((b) => b.top)),
+      fontSize: Math.min(...links.map((a) => parseFloat(getComputedStyle(a).fontSize))),
+      otherControls: document.querySelectorAll('header :is(button, input)').length,
+      overflow: Math.max(masthead.scrollWidth - masthead.clientWidth, document.documentElement.scrollWidth - innerWidth),
     };
   });
 
 for (const width of WIDTHS) {
-  test.describe(`at ${width} px`, () => {
-    test.use({ viewport: { width, height: 900 }, isMobile: false, hasTouch: false });
+  test(`five worded links on every screen at ${width} px`, async ({ browser, baseURL }) => {
+    test.slow();
+    const context = await browser.newContext({ baseURL, viewport: { width, height: 844 } });
+    const page = await context.newPage();
+    await fillProfile(page);
+    for (const route of CONSUMER_ROUTES) {
+      await openRoute(page, route);
+      const tab = TAB[route[0]];
+      const at = `${route[0]} at ${width} px`;
+      expect(tab, `${at}: no tab is written down for this address`).not.toBeUndefined();
+      const nav = await measureNav(page);
+      expect.soft(nav.words, at).toEqual(WORDS);
+      expect.soft(nav.current, `${at}: current`).toEqual(tab ? [tab] : []);
+      expect.soft(nav.misfits, `${at}: words that do not fit`).toEqual([]);
+      expect.soft(nav.onScreen, `${at}: every link on screen`).toBe(true);
+      expect.soft(nav.fontSize, `${at}: text size`).toBeGreaterThanOrEqual(14);
+      expect.soft(nav.otherControls, `${at}: other controls`).toBe(0);
+      expect.soft(nav.overflow, `${at}: sideways scroll`).toBeLessThanOrEqual(0);
+      // A bar at the bottom with icons on a phone, one row at the top on a laptop.
+      expect.soft(nav.icons, `${at}: icons`).toBe(width < LAPTOP ? 5 : 0);
+      if (width < LAPTOP) expect.soft(nav.top, at).toBeGreaterThanOrEqual(844 - 66);
+      else expect.soft(nav.top, at).toBeLessThan(76);
+    }
+    await context.close();
+  });
+}
 
-    test('the header fits on one row and the first-run invitation stays on one line', async ({ page }) => {
-      await page.goto('/');
-      const banner = page.getByTestId('first-run');
-      await expect(banner).toBeVisible();
-      // The settled header: the admin status has answered (it may add a link) and the search
-      // field has chosen its placeholder for the width it was left with.
-      await page.waitForLoadState('networkidle');
-      await expect(page.locator('.header-search-input[data-placeholder]')).toHaveCount(1);
-      await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
-
-      const header = await measureHeader(page);
-      expect(header.links, 'visible nav links').toBeGreaterThanOrEqual(5);
-      expect(header.wrapped, 'nav labels on more than one line').toEqual([]);
-      expect(header.headerOverflow, 'header overflow').toBeLessThanOrEqual(0);
-      expect(header.pageOverflow, 'page horizontal scroll').toBeLessThanOrEqual(0);
-      expect(header.placeholderRoom, 'search placeholder fits its field').not.toBeNull();
-      expect(header.placeholderRoom!, 'search placeholder fits its field').toBeGreaterThanOrEqual(0);
-
-      expect((await banner.boundingBox())!.height, 'one-line first-run invitation').toBeLessThanOrEqual(48);
-    });
+for (const width of WIDTHS.filter((w) => w >= 768)) {
+  test(`the first-run invitation stays on one line at ${width} px`, async ({ browser, baseURL }) => {
+    const context = await browser.newContext({ baseURL, viewport: { width, height: 900 } });
+    const page = await context.newPage();
+    await page.goto('/');
+    const banner = page.getByTestId('first-run');
+    await expect(banner).toBeVisible();
+    await page.evaluate(() => document.fonts.ready);
+    expect((await banner.boundingBox())!.height).toBeLessThanOrEqual(48);
+    await context.close();
   });
 }

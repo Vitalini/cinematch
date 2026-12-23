@@ -18,3 +18,18 @@ export function aboutSentence(about: AboutYou | null): string | null {
   ].filter((part): part is string => !!part);
   return parts.length > 0 ? t.aboutYou.sentence(joinWords(parts)) : null;
 }
+
+/** What the viewer told, short enough for a row: the year, the loved genres and the company. */
+export function aboutShort(birthYear: number | null, about: AboutYou | null): string {
+  const y = t.you;
+  const parts = [
+    birthYear != null && y.born(birthYear),
+    about && about.lovedGenres.length > 0 && y.loves(joinWords(about.lovedGenres.map((g) => t.themes[g].what))),
+    about && about.watchWith.length > 0 && y.watches(joinWords(about.watchWith.map((w) => t.aboutYou.parts.with[w]))),
+  ].filter((part): part is string => !!part);
+  // Answers the short form has no words for still count as an answer.
+  if (parts.length === 0) return aboutSentence(about) ? sentenceCase(y.otherAnswers) : y.aboutEmpty;
+  return sentenceCase(parts.join(' · '));
+}
+
+const sentenceCase = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);

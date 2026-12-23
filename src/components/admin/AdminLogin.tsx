@@ -4,7 +4,7 @@ import { KeyRound } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useState, type FormEvent } from 'react';
 import { t } from '../../i18n/index.ts';
-import { admin, AdminApiError, errorMessage, rememberAdminAvailable } from './admin-client.ts';
+import { admin, AdminApiError, errorMessage } from './admin-client.ts';
 import { AdminHeader, Field } from './ui.tsx';
 
 /** The token form of token mode. The token goes to the server once and is never kept in the page. */
@@ -20,7 +20,6 @@ export function AdminLogin() {
     try {
       await admin.post('/session', { token });
       setToken('');
-      rememberAdminAvailable(true);
       router.replace('/admin');
       router.refresh();
     } catch (err) {

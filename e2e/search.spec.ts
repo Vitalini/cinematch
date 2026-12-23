@@ -4,7 +4,7 @@ import { expect, test, type Page } from '@playwright/test';
 const cards = (page: Page) => page.getByTestId('film-card');
 const card = (page: Page, title: string) => cards(page).filter({ has: page.getByRole('heading', { name: title, exact: true }) });
 
-test('the phone header opens search; a typed title without its accent finds the film', async ({ page }) => {
+test('the Search tab opens search; a typed title without its accent finds the film', async ({ page }) => {
   await page.goto('/');
   await page.getByRole('link', { name: 'Search', exact: true }).click();
   await expect(page).toHaveURL(/\/search$/);
@@ -56,12 +56,13 @@ test('"Not this" on a search result does not talk about the picks', async ({ pag
 test.describe('on a desktop', () => {
   test.use({ viewport: { width: 1280, height: 800 }, isMobile: false, hasTouch: false });
 
-  test('the header field searches from any screen', async ({ page }) => {
+  test('the Search tab opens the field, and the results are in the address', async ({ page }) => {
     await page.goto('/history');
-    const field = page.getByRole('search').getByRole('searchbox', { name: 'Search titles and people' });
+    await page.getByRole('link', { name: t.nav.search, exact: true }).click();
+    const field = page.getByRole('searchbox', { name: t.search.fieldLabel });
+    await expect(field).toBeFocused();
     await field.fill('kikis delivery');
-    await field.press('Enter');
-    await expect(page).toHaveURL(/\/search\?q=kikis\+delivery$/);
+    await expect(page).toHaveURL(/\/search\?q=kikis(\+|%20)delivery$/);
     await expect(cards(page).first()).toContainText("Kiki's Delivery Service");
   });
 });

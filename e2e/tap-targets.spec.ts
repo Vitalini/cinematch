@@ -109,34 +109,26 @@ test('every control is at least 44 px in its smaller side on a 390 px phone', as
   await expect(page.getByTestId('stats')).toBeVisible();
   await expectTapTargets(page, 'stats');
 
-  await page.getByRole('button', { name: 'More pages and the theme' }).click();
-  await expect(page.locator('.nav-more-panel')).toBeVisible();
-  await expectTapTargets(page, 'more menu');
+  await page.goto('/you');
+  await expect(page.getByTestId('you')).toHaveAttribute('data-state', 'ready');
+  await expectTapTargets(page, 'you');
+
+  expect((await page.request.post('/api/v1/reactions', { data: { filmId: 'Q190908', kind: 'hide' } })).ok()).toBe(true);
+  await page.goto('/you/hidden');
+  await expect(page.getByTestId('hidden-film').first()).toBeVisible();
+  await expectTapTargets(page, 'hidden films');
+  await page.getByRole('button', { name: /^Show .* again$/ }).first().click();
+  await expect(page.getByTestId('inline-message')).toBeVisible();
+  await expectTapTargets(page, 'hidden films, a film shown again');
+
+  await page.goto('/you/data');
+  await page.getByRole('button', { name: t.reset.action, exact: true }).click();
+  await expect(page.getByRole('alertdialog')).toBeVisible();
+  await expectTapTargets(page, 'your data, confirmation');
 
   await page.goto('/about');
   await expectTapTargets(page, 'about');
 });
-
-test('the More panel: Escape gives focus back to its button, tabbing out and a link to this page close it', async ({ page }) => {
-  await page.goto('/about');
-  const more = page.getByRole('button', { name: 'More pages and the theme' });
-  const panel = page.locator('.nav-more-panel');
-  await more.click();
-  await panel.getByRole('link', { name: 'About' }).focus();
-  await page.keyboard.press('Escape');
-  await expect(panel).toBeHidden();
-  await expect(more).toBeFocused();
-
-  await more.click();
-  await panel.getByRole('link', { name: 'About' }).click();
-  await expect(panel).toBeHidden();
-
-  await more.click();
-  await panel.getByRole('radio').last().focus();
-  await page.keyboard.press('Tab');
-  await expect(panel).toBeHidden();
-});
-
 
 test('admin screens and the title editor have 44 px controls and no sideways page scroll', async ({ page }) => {
   expect(page.viewportSize()?.width).toBe(390);

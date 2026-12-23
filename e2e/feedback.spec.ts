@@ -22,7 +22,7 @@ async function settled(page: Page) {
   await expect(cards(page).first()).toBeVisible();
 }
 
-test('"Not this" and Hide put another film in the slot, and a hidden film can be unhidden', async ({ page }) => {
+test('"Not this" and Hide put another film in the slot, and only the hidden one is in Hidden films', async ({ page }) => {
   await cozyPicks(page);
   const before = await titles(page);
   const notThis = before[2]!;
@@ -53,15 +53,15 @@ test('"Not this" and Hide put another film in the slot, and a hidden film can be
   await expect(cards(page).first().getByRole('heading', { level: 3 })).toBeInViewport();
   await expect(toast(page)).toHaveCount(0);
 
-  await page.getByRole('link', { name: 'History' }).click();
-  const hiddenList = page.getByTestId('hidden');
-  await expect(hiddenList.getByTestId('list-film')).toHaveCount(1);
-  await expect(hiddenList).toContainText(hidden);
+  await page.getByRole('link', { name: t.nav.you, exact: true }).click();
+  await expect(page.getByTestId('you-hidden')).toContainText(t.you.hidden(1));
+  await page.getByTestId('you-hidden').click();
+  await expect(page.getByTestId('hidden-film')).toHaveCount(1);
+  await expect(page.getByTestId('hidden')).toContainText(hidden);
+  await page.goto('/history');
   await expect(page.getByTestId('not-this')).toContainText(notThis);
-  await hiddenList.getByRole('button', { name: `Unhide ${hidden}` }).click();
-  await expect(toast(page)).toContainText('Saved.');
-  await expect(hiddenList.getByTestId('list-film')).toHaveCount(0);
-  await expect(hiddenList).toContainText('No hidden films.');
+  await expect(page.getByTestId('not-this')).not.toContainText(hidden);
+  await expect(page.getByTestId('hidden')).toHaveCount(0);
 });
 
 test('Undo beside the replaced film brings the first one back to its slot', async ({ page }) => {
@@ -243,28 +243,30 @@ test('similar to a film: title suggestions, five cards with reasons, and a modif
   await expect(page.getByRole('list', { name: 'Understood' })).not.toContainText('shorter');
 });
 
-test('reset deletes the profile after a confirmation on the page', async ({ page }) => {
+test('deleting the profile asks first, names what goes and leaves nothing', async ({ page }) => {
   await cozyPicks(page);
   const saved = page.waitForResponse((r) => r.url().endsWith('/api/v1/reactions') && r.request().method() === 'POST');
   await cards(page).first().getByRole('button', { name: t.actions.watchlist }).click();
   expect((await saved).ok()).toBe(true);
 
-  await page.goto('/history');
-  const reset = page.getByTestId('reset');
-  // Reset follows the lists and year field in the current History layout.
-  await expect(reset).toBeVisible();
-  expect((await reset.boundingBox())!.y).toBeGreaterThan((await page.getByTestId('history').boundingBox())!.y);
-  await reset.getByRole('button', { name: 'Reset my profile' }).scrollIntoViewIfNeeded();
-  await expect(reset.getByRole('button', { name: 'Reset my profile' })).toBeInViewport();
-  await reset.getByRole('button', { name: 'Reset my profile' }).click();
-  await expect(reset.getByRole('alertdialog')).toContainText('Delete everything on this device?');
-  await reset.getByRole('button', { name: 'Keep my profile' }).click();
-  await expect(reset.getByRole('alertdialog')).toHaveCount(0);
+  await page.goto('/you/data');
+  const data = page.getByTestId('reset');
+  const action = data.getByRole('button', { name: t.reset.action, exact: true });
+  await action.click();
+  const dialog = data.getByRole('alertdialog');
+  await expect(dialog).toContainText(t.reset.saved(1));
+  await dialog.getByRole('button', { name: t.reset.cancel, exact: true }).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(action).toBeFocused();
+  await page.goto('/list');
+  await expect(page.getByTestId('watchlist').getByTestId('list-film')).toHaveCount(1);
 
-  await reset.getByRole('button', { name: 'Reset my profile' }).click();
-  await reset.getByRole('button', { name: 'Yes, delete it' }).click();
-  await expect(reset).toContainText('Your profile was reset.');
-  await expect(page.getByTestId('no-profile')).toBeVisible();
+  await page.goto('/you/data');
+  await action.click();
+  await action.click();
+  await expect(data).toContainText(t.reset.done);
+  await expect(dialog).toHaveCount(0);
+  await expect(data.getByRole('link', { name: t.notFound.home })).toBeFocused();
 
   await page.goto('/list');
   await expect(page.getByTestId('no-profile')).toBeVisible();

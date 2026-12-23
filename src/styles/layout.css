@@ -9,7 +9,7 @@ main {
   padding-bottom: calc(var(--tabbar) + var(--space-7) + env(safe-area-inset-bottom));
 }
 
-/* Masthead. On a phone: name and theme control on top, navigation as a tab bar at the bottom. */
+/* Masthead. On a phone: the name on top, the five places as a tab bar at the bottom. */
 .site-header {
   border-bottom: 1px solid var(--rule);
 }
@@ -63,18 +63,41 @@ main {
 
 .site-nav > ul {
   display: grid;
-  grid-template-columns: repeat(6, minmax(0, 1fr));
+  grid-template-columns: repeat(5, minmax(0, 1fr));
   max-width: 640px;
   margin: 0 auto;
 }
 
-/* Taste and About sit under "More" in the tab bar. */
-.site-nav .nav-extra {
-  display: none;
+/* The way back on a screen inside a tab. */
+.back-link {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-height: var(--tap);
+  margin-top: var(--space-3);
+  padding-right: var(--space-2);
+  color: var(--accent);
+  font-weight: var(--weight-medium);
+  text-decoration: none;
 }
 
-.site-nav a,
-.nav-more-button {
+.back-link .icon {
+  width: 20px;
+  height: 20px;
+  margin-left: -4px;
+}
+
+.back-link + .hero {
+  padding-top: var(--space-2);
+}
+
+@media (hover: hover) {
+  .back-link:hover {
+    text-decoration: underline;
+  }
+}
+
+.site-nav a {
   position: relative;
   display: flex;
   flex-direction: column;
@@ -90,238 +113,30 @@ main {
   transition: color var(--dur-fast) var(--ease);
 }
 
-.site-nav a .icon,
-.nav-more-button .icon {
+.site-nav a .icon {
   width: 22px;
   height: 22px;
 }
 
 @media (hover: hover) {
-  .site-nav a:hover,
-  .nav-more-button:hover {
+  .site-nav a:hover {
     color: var(--ink);
   }
 }
 
-.site-nav a[aria-current='page'],
-.nav-more-button[data-current] {
+.site-nav a[aria-current='page'] {
   color: var(--accent);
-}
-
-.nav-more-button {
-  width: 100%;
-  padding: 0;
-  border: 0;
-  background: none;
-}
-
-.site-nav > ul > li > a[aria-current='page']::before,
-.nav-more-button[data-current]::before {
-  content: '';
-  position: absolute;
-  top: -1px;
-  left: 28%;
-  right: 28%;
-  height: 2px;
-  background: var(--accent);
-}
-
-/* "More": a panel that opens above the tab bar. */
-.nav-more {
-  position: relative;
-}
-
-.nav-more-panel {
-  position: absolute;
-  right: var(--space-2);
-  bottom: calc(100% + var(--space-2));
-  display: grid;
-  gap: var(--space-3);
-  min-width: 220px;
-  padding: var(--space-2);
-  border: 1px solid var(--rule);
-  border-radius: var(--radius-m);
-  background: var(--surface);
-}
-
-.nav-more-panel[hidden] {
-  display: none;
-}
-
-.nav-more-panel a {
-  flex-direction: row;
-  justify-content: flex-start;
-  gap: var(--space-3);
-  min-height: var(--tap);
-  padding: 0 var(--space-3);
-  border-radius: var(--radius-m);
-  color: var(--ink);
-  font-size: var(--text-s);
-}
-
-@media (hover: hover) {
-  .nav-more-panel a:hover {
-    background: var(--surface-2);
-  }
-}
-
-.nav-more-panel a .icon {
-  width: 20px;
-  height: 20px;
-}
-
-.nav-more-theme {
-  padding: var(--space-2) var(--space-3) var(--space-1);
-  border-top: 1px solid var(--rule);
-}
-
-/* Header tools: the search field (a button on the narrowest screens) and the theme control. */
-.masthead-tools {
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
-  min-width: 0;
-}
-
-.header-search {
-  position: relative;
-  display: none;
-  align-items: center;
-  width: min(280px, 36vw);
-}
-
-.header-search-icon {
-  position: absolute;
-  left: 14px;
-  width: 18px;
-  height: 18px;
-  color: var(--ink-muted);
-  pointer-events: none;
-}
-
-.header-search-input {
-  width: 100%;
-  min-height: var(--tap);
-  padding: 0 var(--space-4) 0 40px;
-  border: 1px solid var(--rule-strong);
-  border-radius: var(--radius-m);
-  background: var(--surface);
-  color: var(--ink);
-  font-size: var(--text-s);
-  transition: border-color var(--dur-fast) var(--ease);
-}
-
-.header-search-input::placeholder {
-  color: var(--ink-muted);
-  opacity: 1;
-}
-
-@media (hover: hover) {
-  .header-search-input:hover {
-    border-color: var(--ink-muted);
-  }
-}
-
-.header-search-input:focus-visible {
-  border-color: var(--accent);
-}
-
-.header-search-button {
-  display: grid;
-  place-items: center;
-  width: var(--tap);
-  height: var(--tap);
-  border: 1px solid var(--rule);
-  border-radius: var(--radius-m);
-  background: var(--surface);
-  color: var(--ink);
-  transition: border-color var(--dur-fast) var(--ease), background-color var(--dur-fast) var(--ease);
-}
-
-@media (hover: hover) {
-  .header-search-button:hover {
-    border-color: var(--rule-strong);
-    background: var(--surface-2);
-  }
-}
-
-.header-search-button[aria-current='page'] {
-  border-color: var(--accent);
-  color: var(--accent);
-}
-
-.header-search-button .icon {
-  width: 20px;
-  height: 20px;
-}
-
-.masthead-theme {
-  display: none;
-}
-
-@media (min-width: 480px) {
-  .header-search {
-    display: flex;
-  }
-
-  .header-search-button,
-  .nav-more-theme {
-    display: none;
-  }
-
-  .masthead-theme {
-    display: block;
-  }
-}
-
-/* Theme control: three icon radios in a small segmented frame. */
-.theme-control {
-  display: inline-flex;
-  padding: 2px;
-  border: 1px solid var(--rule);
-  border-radius: var(--radius-m);
-  background: var(--surface);
-}
-
-.theme-option {
-  position: relative;
-  display: grid;
-  place-items: center;
-  width: var(--tap);
-  height: var(--tap);
-  border-radius: var(--radius-m);
-  color: var(--ink-muted);
-  transition: color var(--dur-fast) var(--ease), background-color var(--dur-fast) var(--ease);
-}
-
-.theme-option input {
-  position: absolute;
-  inset: 0;
-  margin: 0;
-  opacity: 0;
-  cursor: pointer;
-}
-
-@media (hover: hover) {
-  .theme-option:hover {
-    color: var(--ink);
-  }
-}
-
-.theme-option:has(input:checked) {
-  background: var(--inverse);
-  color: var(--inverse-ink);
   font-weight: var(--weight-semibold);
 }
 
-.theme-option:has(input:focus-visible) {
-  outline: var(--focus-ring);
-  outline-offset: var(--focus-offset);
-}
-
-.theme-option .icon {
-  width: 18px;
-  height: 18px;
+.site-nav > ul > li > a[aria-current='page']::before {
+  content: '';
+  position: absolute;
+  top: -1px;
+  left: 20%;
+  right: 20%;
+  height: 3px;
+  background: var(--accent);
 }
 
 @media (min-width: 1000px) {
@@ -340,14 +155,7 @@ main {
   }
 
   .masthead {
-    --nav-pad: var(--space-2);
     min-height: 76px;
-  }
-
-  /* The name and the links keep their size; the search field gives up the width instead. */
-  .wordmark,
-  .site-nav {
-    flex-shrink: 0;
   }
 
   .site-nav {
@@ -361,67 +169,26 @@ main {
 
   .site-nav > ul {
     display: flex;
-    gap: var(--space-1);
+    gap: var(--space-2);
     max-width: none;
-  }
-
-  .site-nav .nav-extra {
-    display: list-item;
-    list-style: none;
-  }
-
-  .site-nav .nav-more {
-    display: none;
-  }
-
-  .header-search {
-    flex: 0 1 280px;
-    min-width: 136px;
   }
 
   .site-nav a {
     flex-direction: row;
     min-height: var(--tap);
-    padding: 0 var(--nav-pad);
-    color: var(--ink-muted);
-    font-size: var(--text-s);
-    font-weight: var(--weight-medium);
+    padding: 0 var(--space-4);
+    font-size: var(--text-m);
   }
 
   .site-nav a .icon {
     display: none;
   }
 
-  .site-nav a[aria-current='page'] {
-    color: var(--ink);
-  }
-
   .site-nav > ul > li > a[aria-current='page']::before {
     top: auto;
-    bottom: 4px;
-    left: var(--nav-pad);
-    right: var(--nav-pad);
-    height: 2px;
-  }
-}
-
-/* Under 1180 px the links are one size smaller, and with the eighth one (Admin) they sit a little
-   closer, so the row still fits. */
-@media (min-width: 1000px) and (max-width: 1179px) {
-  .site-nav a {
-    font-size: var(--text-xs);
-  }
-
-  .site-nav > ul[data-admin] {
-    --nav-pad: 6px;
-    gap: 2px;
-  }
-}
-
-/* From 1180 px the shell has its full width, and the links get their full spacing. */
-@media (min-width: 1180px) {
-  .masthead {
-    --nav-pad: var(--space-3);
+    bottom: 0;
+    left: var(--space-4);
+    right: var(--space-4);
   }
 }
 

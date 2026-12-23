@@ -136,7 +136,6 @@ describe('two chosen states and little accent', () => {
     '.segment input:checked + span',
     ".choice-chip[aria-pressed='true']",
     ".theme-chip[aria-pressed='true']",
-    '.theme-option:has(input:checked)',
   ];
 
   it.each(VIEWS)('fills %s with the inverse colour', (selector) => {
@@ -158,7 +157,6 @@ describe('two chosen states and little accent', () => {
     ".rating-choice-option[aria-checked='true']",
     '.progress-bar span',
     ".site-nav > ul > li > a[aria-current='page']::before",
-    '.nav-more-button[data-current]::before',
   ]);
 
   it('fills nothing else with the accent', () => {

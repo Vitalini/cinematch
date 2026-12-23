@@ -46,8 +46,8 @@ baselines, and every step runs on your laptop from open data. No account, no API
 - **Taste**: about 30 well-known films, title search and theme packs of up to 24 films. Every tap
   saves at once; Show my picks works at any count. Each theme has badges for 10 rated and 10 loved.
 - **About you**: seven optional questions shape the first Taste films and mood picks. Skip saves
-  nothing; a starting-point sentence on Taste and Stats links back to edit the answers.
-- **Optional year of birth**: skip it, change it or remove it in About you or History. It enables
+  nothing; the **You** screen shows them in a line and links back to edit them.
+- **Optional year of birth**: skip it, change it or remove it in About you. It enables
   suitability rules for minors and a mild age prior for generic mood requests.
 - **Stats**: films and series seen, time watched, a three-way rating split, badges, most-loved
   genres, favourite genres, directors, actors and decades.
@@ -461,7 +461,7 @@ curl -s -X POST localhost:4310/api/v1/recommend -H 'content-type: application/js
 
 ## Admin
 
-Open **More → Admin** or `/admin` on the machine running CineMatch. The admin changes the
+Open `/admin` on the machine running CineMatch. The admin changes the
 running database; stop the server before using a terminal command that opens the same PGlite folder.
 
 | Screen | What it does |
@@ -494,8 +494,8 @@ Without `ADMIN_TOKEN`, the admin is in local mode: it opens only for local reque
 the socket peer, Host and forwarding headers; non-local requests get 404. `npm run dev` has local
 mode on. A production server (`npm run start`) has it only with `ADMIN_LOCAL=1`: a proxy on the
 same machine, such as the nginx default `proxy_pass http://127.0.0.1:4310;`, sends a loopback Host
-and no forwarding headers, so every request it passes on looks local. The Admin entry appears
-under More only when this browser has access.
+and no forwarding headers, so every request it passes on looks local. The app has no link
+to the admin: open its address.
 
 Set `ADMIN_TOKEN` to at least 24 characters on any deployment, and always when the app is
 behind a proxy or tunnel. A shorter token turns the admin off for every request, and the server

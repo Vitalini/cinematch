@@ -22,12 +22,12 @@ test('overview counts match the fixture and all coverage bars show percentages i
     await expect(meter.locator('..').locator('.bar-value')).toHaveText(/^\d+(?:\.\d+)?%$/);
   }
   for (const theme of ['Light', 'Dark']) {
-    await page.getByRole('button', { name: 'More pages and the theme' }).click();
+    await page.goto('/you');
     await page.getByRole('radio', { name: theme, exact: true }).check();
-    await page.keyboard.press('Escape');
+    await page.goto('/admin');
     await expect(page.locator('html')).toHaveAttribute('data-theme', theme.toLowerCase());
-    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
     await expect(page.getByRole('heading', { name: 'Film coverage' })).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
     await expect(page.getByRole('heading', { name: 'Series coverage' })).toBeVisible();
   }
 });

@@ -81,14 +81,3 @@ export function query(params: Record<string, string | number | boolean | null | 
   const s = p.toString();
   return s ? `?${s}` : '';
 }
-
-/** Whether this tab may show the Admin entry: asked once per tab session, kept in sessionStorage. */
-export const ADMIN_STATUS_KEY = 'cm-admin-available';
-export function rememberAdminAvailable(available: boolean): void {
-  try {
-    sessionStorage.setItem(ADMIN_STATUS_KEY, available ? '1' : '0');
-    window.dispatchEvent(new Event(ADMIN_STATUS_KEY));
-  } catch {
-    // Storage can be off; the entry then follows the next status call.
-  }
-}

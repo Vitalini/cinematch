@@ -1,5 +1,5 @@
-import Link from 'next/link';
 import { t } from '../i18n/index.ts';
+import { BackLink } from './BackLink.tsx';
 
 const WIKIPEDIA = 'https://en.wikipedia.org/';
 const CC_BY_SA = 'https://creativecommons.org/licenses/by-sa/4.0/';
@@ -15,7 +15,7 @@ export function AboutContent({ showTmdb }: { showTmdb: boolean }) {
   return (
     <div className="prose">
       <section aria-labelledby="about-title">
-        <p className="eyebrow">{t.app.name}</p>
+        <BackLink to="you" />
         <h1 className="page-title" id="about-title">
           {a.title}
         </h1>
@@ -85,11 +85,6 @@ export function AboutContent({ showTmdb }: { showTmdb: boolean }) {
           </div>
         </div>
       </section>
-      <p>
-        <Link className="tap-link" href="/">
-          {a.back}
-        </Link>
-      </p>
     </div>
   );
 }

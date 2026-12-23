@@ -9,7 +9,7 @@ import { AboutYou as AboutYouForm } from '../AboutYou.tsx';
 import { ChoiceChips } from '../ChoiceChips.tsx';
 
 const answers: AboutYou = { ...EMPTY_ABOUT, lovedGenres: ['comedy'], intensity: 'gentle' };
-const summary = (about: AboutYou | null, onEdit?: () => void) => renderToStaticMarkup(createElement(AboutSummary, { about, onEdit }));
+const summary = (about: AboutYou | null) => renderToStaticMarkup(createElement(AboutSummary, { about }));
 
 describe('the starting-point block', () => {
   it('shows the sentence with an Edit link to the form when answers are stored', () => {
@@ -19,20 +19,6 @@ describe('the starting-point block', () => {
     const link = html.match(/<a [^>]*>Edit<\/a>/)?.[0] ?? '';
     expect(link).toContain('href="/onboarding?about=edit"');
     expect(link).toContain('data-testid="about-edit"');
-  });
-
-  it('opens the form in place with a button when it is given onEdit', () => {
-    const html = summary(answers, () => {});
-    expect(html).toMatch(/<button type="button"[^>]*data-testid="about-edit"[^>]*>Edit<\/button>/);
-    expect(html).not.toContain('href=');
-  });
-
-  it('in its compact form keeps the heading for screen readers on a phone and the whole sentence in the text', () => {
-    const html = renderToStaticMarkup(createElement(AboutSummary, { about: answers, onEdit: () => {}, compact: true }));
-    expect(html).toContain('class="about-summary about-summary-compact"');
-    expect(html).toMatch(new RegExp(`<h2 class="field-label visually-hidden-narrow" id="[^"]+">${t.aboutYou.summaryTitle}</h2>`));
-    expect(html).toContain(`data-testid="about-summary-text">${aboutSentence(answers)}<`);
-    expect(summary(answers)).toContain(`<h2 class="field-label" id=`);
   });
 
   it('invites a viewer with no answers', () => {

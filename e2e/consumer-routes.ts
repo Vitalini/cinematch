@@ -10,6 +10,9 @@ export const CONSUMER_ROUTES: ReadonlyArray<readonly [path: string, ready: strin
   ['/history', '[data-testid="list-film"]'],
   ['/similar', '[role="combobox"]'],
   ['/stats', '[data-testid="stats-film-ratings"]'],
+  ['/you', '[data-testid="you"][data-state="ready"]'],
+  ['/you/hidden', '[data-testid="hidden-film"]'],
+  ['/you/data', '[data-testid="reset"]'],
   ['/about', 'h1'],
   ['/no-such-page', 'h1'],
 ];
@@ -26,6 +29,7 @@ export async function fillProfile(page: Page) {
     ['Q60834962', { kind: 'seen', rating: 3 }],
     ['Q108006', { kind: 'seen' }],
     ['Q20382729', { kind: 'watchlist' }],
+    ['Q190908', { kind: 'hide' }],
   ] as const) {
     expect((await page.request.post('/api/v1/reactions', { data: { filmId, ...data } })).ok()).toBe(true);
   }

@@ -8,7 +8,7 @@ export default function SimilarPage() {
   return (
     <>
       <section className="hero" aria-labelledby="similar-title">
-        <p className="eyebrow">{t.nav.similar}</p>
+        <p className="eyebrow">{t.nav.search}</p>
         <h1 className="page-title" id="similar-title">
           {t.similar.title}
         </h1>

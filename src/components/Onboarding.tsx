@@ -8,9 +8,9 @@ import type { AboutYou as Answers } from '../server/about-answers.ts';
 import type { FilmRating } from '../server/api.ts';
 import type { FilmView } from '../server/films.ts';
 import type { ThemeId, ThemeOffer } from '../server/themes.ts';
-import { AboutSummary } from './AboutSummary.tsx';
 import { AboutYou, type AboutYouResult } from './AboutYou.tsx';
 import { api, isAbort } from './api-client.ts';
+import { BackLink } from './BackLink.tsx';
 import { badgeKey, badgeName, Badges, newlyEarned, type Badge } from './Badges.tsx';
 import { FilmCover } from './FilmCover.tsx';
 import { cardGenre } from './film-label.ts';
@@ -31,20 +31,21 @@ const TASTE_TITLE_ID = 'onboarding-title';
 
 const fetchTaste = (signal?: AbortSignal) => api<Taste>('/api/v1/onboarding', { signal });
 
-/** The view after the first load: `?about=edit` opens the form, a fresh profile gets it once. */
-function firstView(taste: Taste): View {
-  if (new URLSearchParams(window.location.search).get('about') === 'edit') return 'about-edit';
+/** The view after the first load: `editing` opens the form, a fresh profile gets it once. */
+function firstView(taste: Taste, editing: boolean): View {
+  if (editing) return 'about-edit';
   return showAboutStep(taste, aboutAsked()) ? 'about-first' : 'grid';
 }
 
 /**
  * The Taste screen. A fresh profile first gets the About you form (Continue or Skip); then it shows
- * the starting-point sentence with Edit, about 30 films to rate in any order, theme packs that load
+ * about 30 films to rate in any order, theme packs that load
  * into the same grid, film search, and the theme badges. Every tap saves at once through one queue;
  * nothing waits for a count, and "Show my picks" always works. Saved answers reload the films and
- * packs, which follow them and the viewer's age rule.
+ * packs, which follow them and the viewer's age rule. `editing` is the same form as a task of You:
+ * it goes back there when it is saved or cancelled.
  */
-export function Onboarding() {
+export function Onboarding({ editing = false }: { editing?: boolean }) {
   const router = useRouter();
   const [load, setLoad] = useState<Load>({ status: 'loading' });
   const [attempt, setAttempt] = useState(0);
@@ -89,7 +90,7 @@ export function Onboarding() {
     const ctrl = new AbortController();
     fetchTaste(ctrl.signal)
       .then((taste) => {
-        setLoad({ status: 'ready', taste, view: firstView(taste) });
+        setLoad({ status: 'ready', taste, view: firstView(taste, editing) });
         setFilms(taste.films);
       })
       .catch((err) => !isAbort(err) && setLoad({ status: 'error' }));
@@ -99,7 +100,7 @@ export function Onboarding() {
       packRequest.current?.abort();
       clearTimeout(badgeTimer.current);
     };
-  }, [attempt, loadBadges]);
+  }, [attempt, editing, loadBadges]);
 
   useEffect(() => {
     if (!focusHead.current || load.status !== 'ready' || load.view !== 'grid') return;
@@ -111,26 +112,38 @@ export function Onboarding() {
   const initial = useMemo(() => new Map<string, StoredRating | null>(taste?.ratings.map((r) => [r.filmId, storedLevel(r.level)])), [taste]);
   const rated = ratings.countRated(initial);
 
+  const head = editing ? (
+    <>
+      <BackLink to="you" />
+      <div className="hero hero-compact about-head">
+        <h1 className="page-title">{t.aboutYou.editTitle}</h1>
+      </div>
+    </>
+  ) : (
+    <TasteHero />
+  );
   if (load.status === 'loading')
     return (
       <>
-        <TasteHero />
+        {head}
         <div role="status">
-          <p className="note">{t.onboarding.loading}</p>
-          <ul className="film-tiles" aria-hidden="true">
-            {Array.from({ length: 10 }, (_, i) => (
-              <li key={i} className="film-tile film-tile-skeleton skeleton-block" />
-            ))}
-          </ul>
+          <p className="note">{editing ? t.you.loading : t.onboarding.loading}</p>
+          {!editing && (
+            <ul className="film-tiles" aria-hidden="true">
+              {Array.from({ length: 10 }, (_, i) => (
+                <li key={i} className="film-tile film-tile-skeleton skeleton-block" />
+              ))}
+            </ul>
+          )}
         </div>
       </>
     );
   if (load.status === 'error')
     return (
       <>
-        <TasteHero />
+        {head}
         <div className="state state-error" role="alert">
-          <p>{t.onboarding.error}</p>
+          <p>{editing ? t.you.error : t.onboarding.error}</p>
           <button
             type="button"
             className="button button-ghost"
@@ -163,16 +176,22 @@ export function Onboarding() {
       setToast(toastOf({ text: t.onboarding.error, tone: 'error' }));
     }
   };
-  /** Back to the grid from the form, at the top with the focus on its head, with `?about=edit` gone from the address. */
+  /** From the form of a first visit to the grid, at the top with the focus on its head. */
   const leaveForm = (result: AboutYouResult) => {
-    if (window.location.search) window.history.replaceState(null, '', '/onboarding');
     window.scrollTo(0, 0);
     focusHead.current = true;
     if (result === 'saved') void reload();
     else setLoad({ ...load, view: 'grid' });
   };
 
-  if (load.view !== 'grid') return <AboutYou initial={data} mode={load.view === 'about-edit' ? 'edit' : 'first'} onDone={leaveForm} />;
+  if (load.view === 'about-first') return <AboutYou initial={data} mode="first" onDone={leaveForm} />;
+  if (load.view === 'about-edit')
+    return (
+      <>
+        <BackLink to="you" />
+        <AboutYou initial={data} mode="edit" onDone={() => router.replace('/you')} />
+      </>
+    );
 
   const choosePack = async (id: ThemeId | null) => {
     packRequest.current?.abort();
@@ -210,9 +229,8 @@ export function Onboarding() {
 
   return (
     <>
-      <TasteHero withSummary />
+      <TasteHero short />
       <div className="onboarding">
-        <AboutSummary about={data.about} onEdit={() => setLoad({ ...load, view: 'about-edit' })} compact />
         <ThemeChips themes={data.themes} badges={badges} active={pack} onChoose={(id) => void choosePack(id)} />
         <FilmSearch
           label={t.onboarding.searchLabel}
@@ -274,18 +292,18 @@ export function Onboarding() {
 
 /**
  * The Taste head, the page's one `h1` while the grid or its skeleton shows; the About you form
- * replaces it with its own. Server-rendered with the skeleton, so the first paint has it. Above
- * the starting point (`withSummary`) a phone shows no lead, so four whole films fit the first
- * screen; screen readers still read it.
+ * replaces it with its own. Server-rendered with the skeleton, so the first paint has it. Over
+ * the films (`short`) a phone shows no lead, so four whole films fit the first screen; screen
+ * readers still read it.
  */
-function TasteHero({ withSummary = false }: { withSummary?: boolean }) {
+function TasteHero({ short = false }: { short?: boolean }) {
   return (
     <section className="hero hero-compact" aria-labelledby={TASTE_TITLE_ID}>
       <p className="eyebrow">{t.nav.taste}</p>
       <h1 className="page-title" id={TASTE_TITLE_ID} tabIndex={-1}>
         {t.onboarding.title}
       </h1>
-      <p className={withSummary ? 'lead visually-hidden-narrow' : 'lead'}>{t.onboarding.lead}</p>
+      <p className={short ? 'lead visually-hidden-narrow' : 'lead'}>{t.onboarding.lead}</p>
     </section>
   );
 }
