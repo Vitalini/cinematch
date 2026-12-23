@@ -1,4 +1,4 @@
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { EMBEDDING_DIM, type Embedder } from '../../data/embed/model.ts';
 import { openDb, type DbHandle } from '../../db/client.ts';
@@ -177,7 +177,7 @@ describe('computeStats', () => {
     expect(stats(Array.from({ length: 5 }, () => row())).lowData).toBe(false);
   });
 
-  it('keeps its sums whole on any reaction log', () => {
+  it('keeps its sums whole on any reaction log', async () => {
     const kinds: ReactionKind[] = ['love', 'dislike', 'not_seen', 'watchlist', 'watch_now', 'seen', 'not_this', 'hide'];
     const anyRow = fc.record({
       kind: fc.constantFrom(...kinds),
@@ -187,7 +187,7 @@ describe('computeStats', () => {
       directors: fc.subarray(['Q1', 'Q2']),
       cast: fc.subarray(['Q10', 'Q11']),
     });
-    fc.assert(
+    await fc.assert(
       fc.property(fc.array(anyRow, { maxLength: 40 }), fc.nat(), (parts, drop) => {
         const rows = parts.map((p) => row({ ...p, rating: p.kind === 'seen' || p.kind === 'love' ? p.rating : null }));
         const s = stats(rows);
