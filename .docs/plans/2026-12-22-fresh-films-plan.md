@@ -459,6 +459,12 @@ flowchart TB
 - **Test scenarios:** none; the unit runs existing commands.
 - **Verification:** the guard prints an identical arm D; the second refresh adds 0; no admitted film is older than the window; every R2 film with a runtime is stored; 0 untagged films in kids and minor picks.
 - **Next unit needs:** `cat-e`, the day, the count of new films.
+- **As built, guard D (decided before the floor was measured, and before any admitted fresh film or any arm E or F pick was looked at):**
+  - What differed: on `cat-d` the strict guard printed identical picks, a different top-20 file and a different catalogue checksum, and exited with 1.
+  - Evidence: the committed checksum is `1ca42eb70dc993c7cc50ebab1dcf26e7`, the copy has `1a2a3d9f084726a15960ceaffb998668`. With that one field set aside, `D.json` and `D.top20.json` are byte-identical, so every pick, every top-20 film and every score is equal.
+  - Probable cause: the running catalogue was rebuilt after the freeze. Its new films and its tags have times of 2026-12-04 08:49 to 08:50 UTC, the freeze was committed at 07:31 UTC, and the checksum reads the row times. The catalogue that arm D was frozen on no longer exists, so the columns were not compared.
+  - Decision: guard D is satisfied on this copy. Its purpose is that the baseline arm reproduces on the working catalogue. No threshold, label or pick changes. The decision also holds for the guard D run in U14.
+  - `--guard <arm> --checksum-apart` compares the picks and the top 20 with scores, and reports the checksum. The strict mode stays the default.
 
 ### U11. Tags for the new films, arm E frozen
 
@@ -587,7 +593,7 @@ G4 is strict: with 24 mood queries it passes when about 3 or fewer of the brough
 
 ### Evaluation method
 
-1. Run the guards for D on `cat-d` and for E on `cat-e`: `npm run eval:arms -- --guard <arm> --dir <folder>`. Both print an identical arm.
+1. Run the guards for D on `cat-d` and for E on `cat-e`: `npm run eval:arms -- --guard <arm> --dir <folder>`. Both print an identical arm. Guard D runs with `--checksum-apart`, for the reason in U10 "As built, guard D".
 2. Freeze F, F-taste0 and F-taste2 on `cat-e`, and commit them before any film title is read.
 3. Build pool round 3: every (query, film) pair in the top 5 of E, F, F-taste0 or F-taste2 without a label, plus the same 60 controls, shuffled with seed 45.
 4. One judge labels the pool in fresh sessions. The judge is neither the first nor the second tagger, works from the instructions of the earlier rounds, and sees the request and the film facts. The judge file names no arm, no score, no tag and no control. The judge does not see this plan.

@@ -11,6 +11,7 @@ import {
   armRules,
   broughtIn,
   guardArm,
+  guardReport,
   buildPoolKey,
   controlAgreement,
   drawControls,
@@ -127,6 +128,16 @@ describe('arm files', () => {
     moved.picks.kids.cozy = ['Q2'];
     const rescored = { ...top20, engine: { q01: [['Q1', 0.91]] as Array<[string, number]> } };
     expect(guardArm(armA, armJson(top20), { file: moved, top20: rescored })).toEqual({ picks: false, differ: ['q01', 'kids cozy'], top20: false, checksum: true });
+  });
+
+  it('reports the catalogue checksum apart from the comparison when asked', () => {
+    const top20: ArmTop20 = { arm: 'A', catalogVersion: armA.catalogVersion, catalogChecksum: armA.catalogChecksum, engine: { q01: [['Q1', 0.9], ['Q2', 0.8]] }, kids: {} };
+    const rebuilt = { file: { ...armA, catalogChecksum: 'other' }, top20: { ...top20, catalogChecksum: 'other' } };
+    const run = (fresh: typeof rebuilt, apart: boolean) => guardReport('A', guardArm(armA, armJson(top20), fresh, apart), apart);
+    expect(run(rebuilt, true)).toEqual({ lines: ['guard A: picks identical; top 20 with scores identical; catalogue checksum differs (reported, not compared)'], exitCode: 0 });
+    expect(run(rebuilt, false)).toEqual({ lines: ['guard A picks: identical', 'guard A top 20 with scores: DIFFERENT', 'guard A catalogue checksum: different'], exitCode: 1 });
+    const rescored = { ...rebuilt, top20: { ...rebuilt.top20, engine: { q01: [['Q1', 0.9], ['Q2', 0.81]] as Array<[string, number]> } } };
+    expect(run(rescored, true)).toEqual({ lines: ['guard A: picks identical; top 20 with scores DIFFERENT; catalogue checksum differs (reported, not compared)'], exitCode: 1 });
   });
 });
 

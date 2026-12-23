@@ -6,6 +6,7 @@
  *
  *   npx tsx src/eval/arms.ts --freeze A --dir data/plan-b/arm-a     # writes eval/arms/A.json and A.top20.json
  *   npx tsx src/eval/arms.ts --guard B --dir data/plan-b/cat-b      # freezes again and compares both files
+ *   npx tsx src/eval/arms.ts --guard D --checksum-apart --dir <catalogue>   # reports the catalogue checksum, does not compare it
  *   npx tsx src/eval/arms.ts --pool --dir <catalogue> --out data/plan-b/judge
  *   npx tsx src/eval/arms.ts --pool --append --dir <catalogue> --out data/plan-b/judge/round-2   # next round, key eval/arms/pool-key-2.json
  *   npx tsx src/eval/arms.ts --kids-ages --dir <catalogue> --out data/plan-b/judge
@@ -21,7 +22,9 @@
  *
  * An arm file holds no commit hash and no time, so freezing again on the same catalogue and the
  * same ranking code writes the same bytes. The guard compares the picks section byte for byte
- * (blocking) and the top-20 file with scores. The judge files never name an arm or a control.
+ * (blocking) and the top-20 file with scores. The top-20 file names the catalogue checksum, which
+ * holds row timestamps, so a rebuilt catalogue differs there although every score is equal:
+ * `--checksum-apart` is for that case. The judge files never name an arm or a control.
  * Labels are appended; no existing row changes. A later judging round writes its own key file and
  * leaves the earlier keys as they are; the controls of the first round stay the binding agreement.
  */
@@ -192,8 +195,11 @@ export interface GuardResult {
   checksum: boolean;
 }
 
-/** Compares a fresh freeze with the committed files: the picks section byte for byte, then the top-20 file. */
-export function guardArm(committed: ArmFile, committedTop20: string, fresh: { file: ArmFile; top20: ArmTop20 }): GuardResult {
+/**
+ * Compares a fresh freeze with the committed files: the picks section byte for byte, then the
+ * top-20 file. `checksumApart` leaves the catalogue checksum out of the top-20 comparison.
+ */
+export function guardArm(committed: ArmFile, committedTop20: string, fresh: { file: ArmFile; top20: ArmTop20 }, checksumApart = false): GuardResult {
   const a = committed.picks;
   const b = fresh.file.picks;
   const changed = (x: Record<string, string[]>, y: Record<string, string[]>, prefix = '') =>
@@ -201,7 +207,18 @@ export function guardArm(committed: ArmFile, committedTop20: string, fresh: { fi
       .filter((q) => JSON.stringify(x[q]) !== JSON.stringify(y[q]))
       .map((q) => prefix + q);
   const differ = [...changed(a.engine, b.engine), ...changed(a.baselines.popular, b.baselines.popular, 'popular '), ...changed(a.baselines.genre, b.baselines.genre, 'genre '), ...changed(a.kids, b.kids, 'kids ')];
-  return { picks: picksJson(committed) === picksJson(fresh.file), differ, top20: committedTop20 === armJson(fresh.top20), checksum: committed.catalogChecksum === fresh.file.catalogChecksum };
+  const top20 = checksumApart ? { ...fresh.top20, catalogChecksum: (JSON.parse(committedTop20) as ArmTop20).catalogChecksum } : fresh.top20;
+  return { picks: picksJson(committed) === picksJson(fresh.file), differ, top20: committedTop20 === armJson(top20), checksum: committed.catalogChecksum === fresh.file.catalogChecksum };
+}
+
+/** What the guard prints, and its exit code: 1 when the picks or the top 20 differ. */
+export function guardReport(arm: Arm, r: GuardResult, checksumApart = false): { lines: string[]; exitCode: 0 | 1 } {
+  const picks = r.picks ? 'identical' : `DIFFERENT (${r.differ.join(', ')})`;
+  const top20 = r.top20 ? 'identical' : 'DIFFERENT';
+  const lines = checksumApart
+    ? [`guard ${arm}: picks ${picks}; top 20 with scores ${top20}; catalogue checksum ${r.checksum ? 'same' : 'differs'} (reported, not compared)`]
+    : [`guard ${arm} picks: ${picks}`, `guard ${arm} top 20 with scores: ${top20}`, `guard ${arm} catalogue checksum: ${r.checksum ? 'same' : 'different'}`];
+  return { lines, exitCode: r.picks && r.top20 ? 0 : 1 };
 }
 
 // ---------- labels ----------
@@ -898,6 +915,7 @@ async function main(): Promise<void> {
       rejudge: { type: 'boolean', default: false },
       'judge-dir': { type: 'string' },
       guard: { type: 'string' },
+      'checksum-apart': { type: 'boolean', default: false },
       ages: { type: 'string', multiple: true, default: [] },
       day: { type: 'string' },
       'fresh-counts': { type: 'boolean', default: false },
@@ -906,7 +924,7 @@ async function main(): Promise<void> {
   });
   if (values.ingest) return ingest(positionals);
   if (values.score) return score({ judgeDir: values['judge-dir'], dir: values.dir, ages: values.ages });
-  if (!values.dir) throw new Error('usage: arms --freeze <arm> [--day <YYYY-MM-DD>] --dir <catalogue> | --guard <arm> --dir <catalogue> | --fresh-counts --day <YYYY-MM-DD> --dir <catalogue> | --untagged [--day <YYYY-MM-DD>] --dir <catalogue> | --pool --dir <catalogue> --out <folder> | --kids-ages --dir <catalogue> --out <folder> | --ingest <files> | --score');
+  if (!values.dir) throw new Error('usage: arms --freeze <arm> [--day <YYYY-MM-DD>] --dir <catalogue> | --guard <arm> [--checksum-apart] --dir <catalogue> | --fresh-counts --day <YYYY-MM-DD> --dir <catalogue> | --untagged [--day <YYYY-MM-DD>] --dir <catalogue> | --pool --dir <catalogue> --out <folder> | --kids-ages --dir <catalogue> --out <folder> | --ingest <files> | --score');
   const { db, close } = await openDb(`pglite:${values.dir}`);
   try {
     if (values.freeze) {
@@ -920,11 +938,10 @@ async function main(): Promise<void> {
       const arm = z.enum(ARMS).parse(values.guard);
       const committed = readArms().find((a) => a.arm === arm);
       if (!committed || !existsSync(top20Path(arm))) throw new Error(`eval/arms/${arm}.json or ${arm}.top20.json is missing`);
-      const r = guardArm(committed, readFileSync(top20Path(arm), 'utf8'), await freezeArm(db, arm, committed));
-      console.log(`guard ${arm} picks: ${r.picks ? 'identical' : `DIFFERENT (${r.differ.join(', ')})`}`);
-      console.log(`guard ${arm} top 20 with scores: ${r.top20 ? 'identical' : 'DIFFERENT'}`);
-      console.log(`guard ${arm} catalogue checksum: ${r.checksum ? 'same' : 'different'}`);
-      if (!r.picks || !r.top20) process.exitCode = 1;
+      const apart = values['checksum-apart'];
+      const { lines, exitCode } = guardReport(arm, guardArm(committed, readFileSync(top20Path(arm), 'utf8'), await freezeArm(db, arm, committed), apart), apart);
+      lines.forEach((l) => console.log(l));
+      process.exitCode = exitCode;
     } else if (values.pool) {
       await writePool(db, values.out ?? fromRoot('data', 'plan-b', 'judge'), { append: values.append, rejudge: values.rejudge });
     } else if (values['kids-ages']) {
