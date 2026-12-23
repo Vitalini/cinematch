@@ -98,6 +98,10 @@ Not in this pull request:
 | 4.8: two actions in Your data | "Delete my profile" only | It is the present action. Resetting ratings alone needs a new endpoint and belongs to S9. |
 | 3.6: "Which Frozen?" and nearest films for a series | the present answers with the new words | Both change which films a typed request gives. |
 | 3.6: "Not used: "silent"." | "Not used: "silent" as a limit. CineMatch does not know this about its films." | The words still take part in the match by meaning. Taking them out would change picks. |
+| U1: three test files use `fast-check` | four, with `src/server/admin/__tests__/marks-io.test.ts` | The search for the plan missed it. In version 5 `assert` and `sample` return a promise, so each call is awaited. |
+| U1: style files only | `Tonight.tsx`, `SimilarFilms.tsx` and `PickList.tsx` lose `behavior: 'smooth'` | A smooth scroll set in a script ignores the reduced-motion rule of the stylesheet. |
+| U1: spacing repairs on the not-found page | a new `src/app/not-found.tsx` with three lines of text | The framework's page paints its own white background and sets the serif at 14 px. |
+| 2.2: `--shadow-tint` is not in the list | kept, neutral, without a use outside Admin | The backdrop of the Admin dialogs needs it. |
 
 #### Deferred to Follow-Up Work
 
