@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { seriesCapKey } from '../../film-facts.ts';
 import type { Row } from '../client.ts';
 import { bucketOfRoot, bucketsFor, primaryGenreFor, type GenreBucket } from '../genres.ts';
-import { normalizeScore, parseAwards, parseCore, parseLabels, parseRelations, parseReleased, parseReviews, releasedQuery, strictestMpa } from '../queries.ts';
+import { datedFilmsQuery, normalizeScore, parseAwards, parseCore, parseLabels, parseRelations, parseReleased, parseReleaseFacts, parseReviews, releasedQuery, releaseFactsQuery, strictestMpa } from '../queries.ts';
 
 const recorded = JSON.parse(readFileSync(new URL('./fixtures/wdqs-recorded.json', import.meta.url), 'utf8')) as Record<string, Row[]>;
 
@@ -131,5 +131,42 @@ describe('films by release date', () => {
 
   it('joins the article inside the named subquery', () => {
     expect(releasedQuery('2023-05-01', '2023-06-01')).toMatch(/WITH \{[^%]*\?any < "2023-06-01T[^%]*schema:about \?film[^%]*\} AS %released/);
+  });
+});
+
+describe('release facts', () => {
+  const date = (day: string, precision: string, over: Row = {}): Row => ({ film: 'Q1', kind: 'date', date: `${day}T00:00:00Z`, precision, ...over });
+
+  it('cuts a date to its precision, keeps the qualifiers, and drops one less exact than a year', () => {
+    const facts = parseReleaseFacts([
+      date('2026-12-04', '11', { place: 'Q30', iso: 'US', channel: 'Q220499' }),
+      date('2026-11-01', '10', { place: 'Q2' }),
+      date('2025-01-01', '9'),
+      date('2020-01-01', '8'),
+      { film: 'Q1', kind: 'class', value: 'Q202866' },
+      { film: 'Q1', kind: 'labelMul', value: 'Made' },
+      { film: 'Q1', kind: 'runtime', value: '110' },
+      { film: 'Q1', kind: 'runtime', value: '99.6' },
+      { film: 'Q2', kind: 'revision', value: '5' },
+    ]);
+    expect(facts.get('Q1')).toEqual({
+      isFilm: true,
+      animated: true,
+      label: 'Made',
+      genreQids: [],
+      runtimeMin: 100,
+      tmdbId: null,
+      revision: null,
+      dates: [
+        { date: '2025', place: null, iso: null, channel: null },
+        { date: '2026-11', place: 'Q2', iso: null, channel: null },
+        { date: '2026-12-04', place: 'Q30', iso: 'US', channel: 'Q220499' },
+      ],
+    });
+    expect(facts.get('Q2')).toMatchObject({ isFilm: false, revision: 5 });
+  });
+
+  it('asks for no deprecated date', () => {
+    for (const q of [datedFilmsQuery('2026-10-29', '2027-03-24'), releaseFactsQuery(['Q1'])]) expect(q).toContain('?rank != wikibase:DeprecatedRank');
   });
 });

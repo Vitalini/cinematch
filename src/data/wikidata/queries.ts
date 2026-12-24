@@ -22,6 +22,11 @@ export const REVIEWER_LABELS: Record<string, string> = {
  * through the explicit id list (`catalog/animated-films.json`), and the admin add takes all three.
  */
 export const FILM_CLASSES: readonly string[] = [WD.film, WD.animatedFilm, WD.animeFilm];
+/**
+ * Classes of a film in a list of releases. Wikidata types most films that are not out yet as a film
+ * project; without that class "Coming soon" loses a third of its films. No catalogue query takes it.
+ */
+export const RELEASE_CLASSES: readonly string[] = [...FILM_CLASSES, 'Q18011172'];
 /** The film classes that make a film animated (the `animation` bucket). */
 export const ANIMATED_FILM_CLASSES: readonly string[] = [WD.animatedFilm, WD.animeFilm];
 /**
@@ -106,6 +111,62 @@ export function releaseDatesQuery(qids: readonly string[]): string {
   return `SELECT DISTINCT ?film ?date ?precision WHERE {
   VALUES ?film { ${values(qids)} }
   ${DATES}
+}`;
+}
+
+const DATED = `?st wikibase:rank ?rank. FILTER(?rank != wikibase:DeprecatedRank)`;
+
+/**
+ * Films of every release class with an English Wikipedia article and any release date in [from, to]
+ * (`YYYY-MM-DD`, both inclusive), also a date that is not of the best rank. The named subquery runs
+ * first, as in `releasedQuery`.
+ */
+export function datedFilmsQuery(from: string, to: string): string {
+  return `SELECT DISTINCT ?film ?title WITH {
+  SELECT DISTINCT ?film WHERE {
+    ?time wikibase:timeValue ?any.
+    FILTER(?any >= "${from}T00:00:00Z"^^xsd:dateTime && ?any <= "${to}T00:00:00Z"^^xsd:dateTime)
+    ?st psv:P577 ?time.
+    ${DATED}
+    ?film p:P577 ?st.
+  }
+} AS %dated WHERE {
+  INCLUDE %dated.
+  VALUES ?class { ${values(RELEASE_CLASSES)} }
+  ?film wdt:P31 ?class.
+  ?article schema:about ?film; schema:isPartOf <https://en.wikipedia.org/>; schema:name ?title.
+}`;
+}
+
+/**
+ * What a list of releases needs of the given items, as (film, kind, value) rows. A row of the kind
+ * `date` has no value: it holds one release date with its precision, place, ISO code of the place
+ * and channel (P437).
+ */
+export function releaseFactsQuery(qids: readonly string[]): string {
+  return `SELECT DISTINCT ?film ?kind ?value ?date ?precision ?place ?iso ?channel WHERE {
+  VALUES ?film { ${values(qids)} }
+  {
+    ?film p:P577 ?st.
+    ${DATED}
+    ?st psv:P577 [wikibase:timeValue ?date; wikibase:timePrecision ?precision].
+    OPTIONAL { ?st pq:P291 ?place. OPTIONAL { ?place wdt:P297 ?iso } }
+    OPTIONAL { ?st pq:P437 ?channel }
+    BIND("date" AS ?kind)
+  } UNION {
+    VALUES ?value { ${values(RELEASE_CLASSES)} }
+    ?film wdt:P31 ?value. BIND("class" AS ?kind)
+  } UNION {
+    ?film wdt:P136 ?value. BIND("genre" AS ?kind)
+  } UNION {
+    ?film p:P2047/psv:P2047 [wikibase:quantityAmount ?value; wikibase:quantityUnit wd:${WD.minute}]. BIND("runtime" AS ?kind)
+  } UNION {
+    ?film wdt:P4947 ?value. BIND("tmdb" AS ?kind)
+  } UNION {
+    ?film schema:version ?value. BIND("revision" AS ?kind)
+  } UNION {
+    ?film rdfs:label ?value. FILTER(LANG(?value) IN ("en", "mul")) BIND(IF(LANG(?value) = "en", "labelEn", "labelMul") AS ?kind)
+  }
 }`;
 }
 
@@ -259,6 +320,63 @@ export function parseReleased(rows: Row[]): ReleasedFilm[] {
     const releaseDate = yearOnly(dates.first) ? (preciseDateIn(dates, dates.first.slice(0, 4)) ?? dates.first) : dates.first;
     return { id, enwikiTitle: r.title!, releaseDate, runtimeMin: r.dur ? Math.round(Number(r.dur)) : null, labelled: Boolean(r.label) };
   });
+}
+
+/** One release date of a film with its qualifiers. */
+export interface ReleaseDate {
+  /** As exact as the statement: `2026-12-04`, `2026-12` or `2026`. */
+  date: string;
+  place: string | null;
+  /** The ISO code of the place when it is a country. */
+  iso: string | null;
+  /** The item of its P437. */
+  channel: string | null;
+}
+
+export interface ReleaseFacts {
+  /** Typed as one of `RELEASE_CLASSES`; list articles and series are not. */
+  isFilm: boolean;
+  animated: boolean;
+  label: string | null;
+  genreQids: string[];
+  runtimeMin: number | null;
+  tmdbId: number | null;
+  revision: number | null;
+  dates: ReleaseDate[];
+}
+
+/** The length of an ISO date that a Wikidata precision stands for: year, month and day. */
+const DATE_LENGTH: Readonly<Record<string, number>> = { 9: 4, [MONTH_PRECISION]: 7, 11: 10 };
+
+export function parseReleaseFacts(rows: Row[]): Map<string, ReleaseFacts> {
+  const byFilm = new Map<string, Row[]>();
+  for (const r of rows) byFilm.set(r.film!, [...(byFilm.get(r.film!) ?? []), r]);
+  return new Map(
+    [...byFilm].map(([id, own]) => {
+      const of = (kind: string) => own.flatMap((r) => (r.kind === kind && r.value ? [r.value] : [])).sort();
+      const least = (kind: string) => {
+        const found = of(kind).map(Number).filter((n) => Number.isFinite(n) && n > 0);
+        return found.length > 0 ? Math.round(Math.min(...found)) : null;
+      };
+      const classes = of('class');
+      const dates = own.flatMap((r) => {
+        const length = r.kind === 'date' && DATE_LENGTH[r.precision!];
+        return length ? [{ date: r.date!.slice(0, length), place: r.place ?? null, iso: r.iso ?? null, channel: r.channel ?? null }] : [];
+      });
+      const facts: ReleaseFacts = {
+        isFilm: classes.some((c) => RELEASE_CLASSES.includes(c)),
+        animated: classes.some((c) => ANIMATED_FILM_CLASSES.includes(c)),
+        label: of('labelEn')[0] ?? of('labelMul')[0] ?? null,
+        genreQids: of('genre').filter((q) => /^Q\d+$/.test(q)).sort(byQid),
+        runtimeMin: least('runtime'),
+        tmdbId: least('tmdb'),
+        revision: least('revision'),
+        // The server gives rows in any order; the stored list must not change with it.
+        dates: dates.sort((a, b) => `${a.date} ${a.iso} ${a.place} ${a.channel}`.localeCompare(`${b.date} ${b.iso} ${b.place} ${b.channel}`)),
+      };
+      return [id, facts];
+    }),
+  );
 }
 
 export interface CoreFacts {

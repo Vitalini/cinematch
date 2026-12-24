@@ -42,6 +42,15 @@ export interface Plot {
   revid: number | null;
 }
 
+/** The first section of one article, after redirects. */
+export interface FirstSection {
+  /** The title of the article, not the requested one. */
+  title: string;
+  qid: string | null;
+  revid: number;
+  wikitext: string;
+}
+
 export interface WikipediaClient {
   leads(titles: string[]): Promise<Lead[]>;
   /**
@@ -52,6 +61,12 @@ export interface WikipediaClient {
   plot(title: string, opts?: { cacheOnly?: boolean }): Promise<Plot | undefined>;
   /** The Wikidata item of an article, following redirects; null when the page or its item is missing. Not cached. */
   wikibaseItem(title: string): Promise<string | null>;
+  /** The articles in a category (its name without the prefix), without those of its subcategories. `day` is a part of the cache key. */
+  categoryMembers(category: string, day: string): Promise<string[]>;
+  /** The first section of each article; a title without a page is left out, and two titles of one article give it once. */
+  firstSections(titles: readonly string[], day: string): Promise<FirstSection[]>;
+  /** The names of the visible categories of each article, without the prefix, by requested title. */
+  categoriesOf(titles: readonly string[], day: string): Promise<Map<string, string[]>>;
   readonly stats: ClientStats;
 }
 
@@ -133,6 +148,36 @@ export function titleResolver(responses: ApiResponse[]): (title: string) => stri
     for (let hops = 0; step.has(t) && hops < 4; hops++) t = step.get(t)!;
     return t;
   };
+}
+
+type ContentPage = ApiPage & {
+  pageprops?: { wikibase_item?: string };
+  revisions?: Array<{ revid: number; slots: { main: { content?: string } } }>;
+  categories?: Array<{ title: string }>;
+};
+
+/** Titles per request where the API gives no extracts. */
+const CONTENT_TITLES = 50;
+const withoutPrefix = (category: string) => category.replace(/^Category:/, '');
+
+/**
+ * The pages of one batch by requested title, with the parts of every continuation together. A
+ * requested title without a page record makes the answer incomplete, and so a failed request.
+ */
+function contentPages(titles: readonly string[], responses: ApiResponse[]): Map<string, ContentPage> {
+  const pages = new Map<string, ContentPage>();
+  for (const page of responses.flatMap((r) => (r.query?.pages ?? []) as ContentPage[])) {
+    const before = pages.get(page.title);
+    pages.set(page.title, { ...before, ...page, categories: [...(before?.categories ?? []), ...(page.categories ?? [])] });
+  }
+  const resolve = titleResolver(responses);
+  return new Map(
+    titles.map((title) => {
+      const page = pages.get(resolve(title));
+      if (!page) throw new Error(`Wikipedia gave no page record for "${title}"`);
+      return [title, page];
+    }),
+  );
 }
 
 /** The lead of every requested title, in the order of the request. */
@@ -225,6 +270,31 @@ export function createWikipediaClient(opts: WikipediaClientOptions = {}): Wikipe
   const stats: ClientStats = { requests: 0, cacheHits: 0, rateLimited: 0 };
   const get = createApiGet(opts, stats);
 
+  /** One query with all its continuations, cached by `day` as the value that `read` makes of it. */
+  async function daily<T>(day: string, query: Record<string, string>, read: (responses: ApiResponse[]) => T): Promise<T> {
+    const params = { action: 'query', maxlag: '5', format: 'json', formatversion: '2', ...query };
+    const key = JSON.stringify({ day, ...params });
+    const hit = cache.get<T>(key);
+    if (hit) {
+      stats.cacheHits++;
+      return hit;
+    }
+    const value = read(await getAll(get, params));
+    cache.set(key, value);
+    return value;
+  }
+
+  /** `daily` for any number of titles, a batch per query. */
+  async function inBatches<T>(titles: readonly string[], day: string, query: Record<string, string>, read: (pages: Map<string, ContentPage>) => T[]): Promise<T[]> {
+    const wanted = [...new Set(titles)];
+    const out: T[] = [];
+    for (let i = 0; i < wanted.length; i += CONTENT_TITLES) {
+      const batch = wanted.slice(i, i + CONTENT_TITLES);
+      out.push(...(await daily(day, { ...query, redirects: '1', titles: batch.join('|') }, (responses) => read(contentPages(batch, responses)))));
+    }
+    return out;
+  }
+
   return {
     stats,
     async leads(titles) {
@@ -260,6 +330,32 @@ export function createWikipediaClient(opts: WikipediaClientOptions = {}): Wikipe
         query?: { pages?: Array<ApiPage & { pageprops?: { wikibase_item?: string } }> };
       };
       return r.query?.pages?.[0]?.pageprops?.wikibase_item ?? null;
+    },
+    categoryMembers(category, day) {
+      const query = { list: 'categorymembers', cmtitle: `Category:${category}`, cmnamespace: '0', cmtype: 'page', cmprop: 'title', cmlimit: '500' };
+      return daily(day, query, (responses) =>
+        responses.flatMap((r) => {
+          const members = (r.query as { categorymembers?: Array<{ title: string }> } | undefined)?.categorymembers;
+          if (!members) throw new Error(`Wikipedia gave no list of the members of "${category}"`);
+          return members.map((m) => m.title);
+        }),
+      );
+    },
+    async firstSections(titles, day) {
+      const query = { prop: 'revisions|pageprops', ppprop: 'wikibase_item', rvprop: 'ids|content', rvslots: 'main', rvsection: '0' };
+      const found = await inBatches(titles, day, query, (pages) =>
+        [...pages].flatMap(([requested, page]): FirstSection[] => {
+          if (page.missing || page.invalid) return [];
+          const revision = page.revisions?.[0];
+          if (revision?.slots.main.content === undefined) throw new Error(`Wikipedia gave no text for "${requested}"`);
+          return [{ title: page.title, qid: page.pageprops?.wikibase_item ?? null, revid: revision.revid, wikitext: revision.slots.main.content }];
+        }),
+      );
+      return [...new Map(found.map((s) => [s.title, s])).values()];
+    },
+    async categoriesOf(titles, day) {
+      const query = { prop: 'categories', clshow: '!hidden', cllimit: '500' };
+      return new Map(await inBatches(titles, day, query, (pages) => [...pages].map(([title, page]): [string, string[]] => [title, (page.categories ?? []).map((c) => withoutPrefix(c.title))])));
     },
   };
 }
