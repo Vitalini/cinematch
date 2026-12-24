@@ -36,7 +36,7 @@ Similar, History and Stats stand as separate places although each is a part of a
 
 ### Key Decisions
 
-Taken by the owner before this plan. They are not reopened here.
+Taken before this plan. They are not reopened here.
 
 - One pull request for S1 to S4, with one review at the end.
 - The ranking stays byte-identical; the strict guard of arm E is the proof. Governs R1.
@@ -50,7 +50,7 @@ R-numbers group the D-numbers of section 6 of the origin file, which hold the ex
 
 | R | Requirement | Origin |
 |---|---|---|
-| R1 | The same request and profile give the same films in the same order as before the pull request. | owner rule |
+| R1 | The same request and profile give the same films in the same order as before the pull request. | fixed rule |
 | R2 | Tokens, type, contrast, target size, focus and reduced motion follow section 2 in both themes. Admin keeps its text sizes and takes the new colours. | D1 to D7, D13, 4.10 |
 | R3 | Tonight asks on one screen, folds the request after a choice, and opens it again with the same values. | D9 to D11, 3.2, 3.3, 4.2 |
 | R4 | The film card states facts, feel, reason and three worded actions, and opens its detail in place. | D12, D16 to D21, 3.4, 3.5, 4.4 |
@@ -335,7 +335,7 @@ Admin keeps its sizes by KTD2. U1 proves it: the computed sizes of six named Adm
 Decision: a weak line is a line with no loved film, no request word, no About you answer and no feel word, which is candidate 6 of KTD3.
 U2 adds `npm run eval:reasons -- --dir <folder>`. It prints the five lines of all 12 moods for an empty profile and for the rated fixture profile, with a count of repeats and weak lines.
 S2 is accepted when the run on `data/fresh/cat-e` shows no repeated key, no repeated first four words, no weak line on a tagged film and at most one weak line in a set. The unit report quotes the 60 lines of the empty profile.
-The run also marks each line that uses a middle word such as "steady pace". More than one such line in a set is not a failure; the reviewer of the unit reads those sets once and may change the template words.
+The run also marks each line that uses a middle word such as "steady pace". More than one such line in a set is not a failure; the review reads those sets once and may change the template words.
 One change of the templates is allowed when the check fails. A second failure stops the work with a report. The films are never changed to get a better line.
 
 ### Assumptions
@@ -679,7 +679,7 @@ Before this plan it printed exactly that on the branch base.
 
 ### Visual acceptance
 
-A separate run takes screenshots at 390x844 and 1440x900 in the light and in the dark theme and compares them with the approved mockups and with section 3.
+A separate run takes screenshots at 390x844 and 1440x900 in the light and in the dark theme and compares them with section 3.
 It uses a copy of a catalogue folder and its own port, never the live server. It reports; a coding run repairs.
 
 | Screen | States |
@@ -705,7 +705,7 @@ A defect is one of these:
 - an accent red, a shadow, capitals by style, or a poster;
 - an Admin screen with changed text sizes.
 
-A difference from a mockup is no defect where the origin file or "Deviations" says otherwise, for example feel words in place of slider marks.
+A difference from section 3 is no defect where the origin file or "Deviations" says otherwise, for example feel words in place of slider marks.
 All defects are repaired in one pass and only the affected screens are taken again.
 
 ### README pictures
@@ -725,7 +725,7 @@ The README text changes in the unit that changes the behaviour: Admin address (U
 - Guard E is identical on the last commit, and the full gate prints PASS.
 - The visual acceptance has no open defect and the README pictures show the new design.
 - `CHANGELOG.md` has the user-visible changes under Unreleased, including what was removed: the Similar and History tabs, the "More" menu, the header search and the generated covers.
-- No unused style, string, component or option of a rejected variant stays.
+- No style, string, component or option that nothing uses stays.
 - The pull request is open; nothing is merged.
 
 ---
