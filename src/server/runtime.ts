@@ -59,6 +59,11 @@ export interface Runtime {
   readonly scaleCache: ScaleCache | null;
 }
 
+/** Drops the answered requests of a profile that is reset or deleted. */
+export function forgetAnswers(rt: Pick<Runtime, 'answered'>, profileId: string): void {
+  for (const [requestId, a] of rt.answered) if (a.profileId === profileId) rt.answered.delete(requestId);
+}
+
 const readVersion = async (db: Db) => (await db.execute<{ v: string | null }>(sql`select max(catalog_version) as v from film`)).rows[0]?.v ?? 'unknown';
 
 /** Builds a runtime over an open database. The server builds one; tests build one per suite. */

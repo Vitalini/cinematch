@@ -9,7 +9,7 @@ import { RATED_KINDS, ratingLevel, type RatedKind, type RatingLevel } from './ra
 import { addReaction, latestReactions, profileLists, reactionBody, rebuildTaste, removeBody, removeFromList, titleStates, type TitleState } from './reactions.ts';
 import { changedBody, changedByRatings, recommendBody, recommendForProfile } from './recommend-service.ts';
 import { gated } from './gate.ts';
-import { getRuntime, type Runtime } from './runtime.ts';
+import { forgetAnswers, getRuntime, type Runtime } from './runtime.ts';
 import { MAX_QUERY, onlyClosest, personFilms, queryIndex, queryPeople, type Hit, type PersonHit } from './search.ts';
 import { removeWatch, seriesStates, seriesViews, setWatch, UNSEEN_SERIES, unwatchBody, watchBody, watchedSeries, type SeriesState, type SeriesView } from './series.ts';
 import { loadStats } from './stats.ts';
@@ -307,7 +307,7 @@ export async function handleProfileDelete(rt: Runtime, req: Request): Promise<Re
   const id = verifyProfileId(readCookie(req.headers.get('cookie'), COOKIE_NAME), rt.cookieSecret);
   // The request log keeps the typed text; it goes with the profile rather than being orphaned.
   if (id) await rt.db.delete(recommendationLog).where(eq(recommendationLog.profileId, id));
-  for (const [requestId, a] of rt.answered) if (a.profileId === id) rt.answered.delete(requestId);
+  if (id) forgetAnswers(rt, id);
   const deleted = id ? await rt.db.delete(profile).where(eq(profile.id, id)).returning({ id: profile.id }) : [];
   return json({ reset: deleted.length > 0 }, 200, { setCookie: clearCookieHeader() });
 }
