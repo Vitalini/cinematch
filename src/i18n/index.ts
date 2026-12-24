@@ -15,26 +15,34 @@ export function joinWords(words: readonly string[]): string {
 /** The label of a genre bucket; unknown buckets keep their name, spaced. */
 export const genreLabel = (bucket: string) => t.genres[bucket] ?? bucket.replace(/_/g, ' ');
 
-/** An axis is worth naming when it sits at least this far from the middle. */
-const AXIS_WORD_MIN = 0.2;
+export type AxisLevel = 'low' | 'mid' | 'high';
 
-/** Which axes may be named and how many words at most; `only` leaves every other axis out. */
-export interface AxisWordOptions {
-  max?: number;
-  only?: readonly Axis[];
+/** The level an axis value of 0-1 is named by: under 0.4 low, from 0.4 to 0.6 middle, over 0.6 high. */
+export function axisLevel(value: number): AxisLevel {
+  // An average can miss a limit by a rounding error; it still belongs to the middle.
+  const v = Math.round(value * 1e6) / 1e6;
+  return v < 0.4 ? 'low' : v > 0.6 ? 'high' : 'mid';
 }
 
-/** Words for the most marked axes, strongest first: ["light tone", "slow pace"]. */
-export function axisWordList(axes: Partial<Axes>, { max = 2, only = AXES }: AxisWordOptions = {}): string[] {
-  return only
-    .flatMap((a) => (axes[a] != null && Math.abs(axes[a] - 0.5) >= AXIS_WORD_MIN ? [{ a, d: axes[a] - 0.5 }] : []))
-    .sort((x, y) => Math.abs(y.d) - Math.abs(x.d))
-    .slice(0, max)
-    .map(({ a, d }) => (d < 0 ? t.axes[a].low : t.axes[a].high));
-}
+/** The place of an axis value of 0-1 on a scale of five steps, from 1 to 5. */
+export const axisStep = (value: number) => Math.round(value * 4) + 1;
 
-/** The same words joined: "light tone and slow pace". */
-export const axisWords = (axes: Partial<Axes>, options?: AxisWordOptions) => joinWords(axisWordList(axes, options));
+/** The word of an axis value: "light", "some tension". */
+export const axisWord = (axis: Axis, value: number) => t.axes[axis][axisLevel(value)];
+
+/** The word as it stands in a sentence: "light tone", "some tension". */
+export const axisPhrase = (axis: Axis, level: AxisLevel) => t.axisPhrase[axis](t.axes[axis][level]);
+
+/** Phrases for the axes outside the middle, the most marked first, joined: "light tone and slow pace". */
+export const axisWords = (axes: Partial<Axes>) =>
+  joinWords(
+    AXES.flatMap((a) => (axes[a] != null && axisLevel(axes[a]) !== 'mid' ? [{ a, v: axes[a] }] : []))
+      .sort((x, y) => Math.abs(y.v - 0.5) - Math.abs(x.v - 0.5))
+      .map(({ a, v }) => axisPhrase(a, axisLevel(v))),
+  );
+
+/** Starts a sentence with a capital. */
+export const capitalised = (text: string) => `${text.charAt(0).toUpperCase()}${text.slice(1)}`;
 
 const MINUTES_PER_DAY = 1440;
 

@@ -8,9 +8,9 @@ import { byTitle, fixtureTaggedCandidates } from '../../engine/__tests__/fixture
 import { ageFloor } from '../../engine/age.ts';
 import { childOk, familyFilm } from '../../engine/filters.ts';
 import { freshWindow } from '../../engine/fresh.ts';
-import { MOOD_IDS } from '../../engine/moods.ts';
+import { AXES, MOOD_IDS } from '../../engine/moods.ts';
 import { readFixtureSeries } from '../../db/load-fixture.ts';
-import { handleBadges, handleHealth, handleLists, handleOnboardingGet, handleOnboardingPost, handleProfile, handleProfileDelete, handleProfilePatch, handleReactionPost, handleRecommend, handleSearch, handleSeriesWatchDelete, handleSeriesWatchPut, handleStats, handleTitleSearch } from '../api.ts';
+import { handleBadges, handleHealth, handleLists, handleOnboardingGet, handleOnboardingPost, handleProfile, handleProfileDelete, handleProfilePatch, handleReactionPost, handleRecommend, handleSearch, handleSeriesWatchDelete, handleSeriesWatchPut, handleStats, handleTitleSearch, lovedSeeds, searchPerson, seedFilm } from '../api.ts';
 import { createPgSource } from '../candidates.ts';
 import { requestDay } from '../request-day.ts';
 import { createRuntime, type Runtime } from '../runtime.ts';
@@ -284,6 +284,23 @@ describe('title search', () => {
     expect((await read(await handleTitleSearch(rt, get('/search?q=memento', cookie)))).results[0].state).toEqual({ seen: true, rating: null, seenKind: 'dislike', onList: false });
   });
 
+  it('gives the films of a person, and the loved films that can start a request', async () => {
+    const start = await handleTitleSearch(rt, get('/search?q=villeneuve'));
+    const cookie = cookieOf(start)!;
+    const { people, results } = await read(start);
+    expect(people).toEqual([expect.objectContaining({ name: 'Denis Villeneuve', role: 'director', films: 4 })]);
+    const profileId = decodeURIComponent(cookie.split('=')[1]!).split('.')[0]!;
+    expect((await searchPerson(rt, profileId, people[0].id))!.results).toEqual(results);
+    expect(await searchPerson(rt, profileId, 'Q1')).toBeNull();
+
+    expect(await lovedSeeds(rt, profileId)).toEqual([]);
+    for (const [title, kind] of [['Dune', 'love'], ['Sicario', 'seen'], ['Memento', 'love']] as const) await handleReactionPost(rt, post('/reactions', { filmId: byTitle(title), kind }, cookie));
+    expect((await lovedSeeds(rt, profileId)).map((f) => f.title)).toEqual(['Memento', 'Dune']);
+    expect(await lovedSeeds(rt, profileId, 1)).toHaveLength(1);
+    expect(await seedFilm(rt, byTitle('Dune'))).toEqual({ id: byTitle('Dune'), title: 'Dune', year: 2021 });
+    expect(await seedFilm(rt, 'Q1')).toBeNull();
+  });
+
   it('checks the limit and answers a short query with no results', async () => {
     for (const limit of ['0', '31', '2.5', 'x']) {
       const res = await handleTitleSearch(rt, get(`/search?q=dune&limit=${limit}`));
@@ -291,7 +308,7 @@ describe('title search', () => {
       expect((await read(res)).error.code).toBe('invalid_request');
     }
     expect((await read(await handleTitleSearch(rt, get('/search?q=the&limit=3')))).results).toHaveLength(3);
-    expect(await read(await handleTitleSearch(rt, get('/search?q=a')))).toEqual({ query: 'a', results: [], closest: false });
+    expect(await read(await handleTitleSearch(rt, get('/search?q=a')))).toEqual({ query: 'a', results: [], people: [], closest: false });
     expect((await read(await handleTitleSearch(rt, get('/search?q=zzqx')))).results).toEqual([]);
   });
 
@@ -344,7 +361,7 @@ describe('onboarding marks', () => {
     expect(await read(await handleOnboardingPost(rt, post('/onboarding', { marks: [{ filmId: a, kind: 'love' }] }, cookie)))).toMatchObject({ marked: 1, tasteFilms: 1 });
     expect(await read(await handleOnboardingPost(rt, post('/onboarding', { marks: [{ filmId: b, kind: 'seen' }] }, cookie)))).toMatchObject({ marked: 2, tasteFilms: 1, liked: 1 });
     const { ratings } = await read(await handleOnboardingGet(rt, get('/onboarding', cookie)));
-    expect(ratings).toContainEqual({ filmId: b, level: 'ok' });
+    expect(ratings).toContainEqual({ filmId: b, level: 'ok', kind: 'seen', rating: null });
   });
 
   it('clears one un-marked film on its own, with no other mark sent', async () => {
@@ -385,7 +402,7 @@ describe('theme packs and badges', () => {
     const pack = await read(await handleOnboardingGet(rt, get('/onboarding?pack=drama', cookie)));
     expect(pack.films.length).toBeGreaterThanOrEqual(10);
     expect(pack.films.every((f: { genres: string[] }) => f.genres.includes('drama'))).toBe(true);
-    expect(pack.ratings).toEqual([{ filmId: first, level: 'loved' }]);
+    expect(pack.ratings).toEqual([{ filmId: first, level: 'loved', kind: 'love', rating: null }]);
     expect(Object.keys(pack).sort()).toEqual(['films', 'ratings']);
   });
 
@@ -460,11 +477,47 @@ describe('year of birth', () => {
     expect(anyone.understood).not.toHaveProperty('suitability');
   });
 
+  it('adds the average of the loved films on the four axes from five loved films on', async () => {
+    const loved = fixtureTaggedCandidates.filter((c) => c.mood).slice(0, 5);
+    const start = await handleOnboardingPost(rt, post('/onboarding', { marks: loved.slice(0, 4).map((c) => ({ filmId: c.id, kind: 'love' })) }));
+    const cookie = cookieOf(start)!;
+    expect(await read(start)).not.toHaveProperty('lovedAxes');
+    const { liked, lovedAxes } = await read(await handleOnboardingPost(rt, post('/onboarding', { marks: [{ filmId: loved[4]!.id, kind: 'love' }] }, cookie)));
+    expect(liked).toBe(5);
+    for (const axis of AXES) expect(lovedAxes[axis]).toBeCloseTo(loved.reduce((sum, c) => sum + c.mood!.axes[axis], 0) / 5, 6);
+    expect((await read(await handleOnboardingGet(rt, get('/onboarding', cookie)))).lovedAxes).toEqual(lovedAxes);
+  });
+
+  it('shows the facts of the card: four axes, directors, critic score and awards', async () => {
+    const { items } = await read(await handleRecommend(rt, post('/recommend', { moodId: 'cozy' })));
+    for (const { film } of items) {
+      expect(Object.keys(film.look)).toEqual([...AXES]);
+      expect(film.directors.length).toBeLessThanOrEqual(2);
+      expect(film).toMatchObject({ criticScore: null, awardWins: 0 });
+    }
+    expect(items.some((i: { film: { directors: string[] } }) => i.film.directors.length > 0)).toBe(true);
+  });
+
+  it('gives a new card a line none of the staying cards has, and refuses an unknown key', async () => {
+    const first = await read(await handleRecommend(rt, post('/recommend', { moodId: 'cozy' })));
+    const taken = first.items.slice(1).map((i: { film: { id: string }; whyKey: string }) => ({ filmId: i.film.id, key: i.whyKey }));
+    const exclude = first.items.map((i: { film: { id: string } }) => i.film.id);
+    const res = await read(await handleRecommend(rt, post('/recommend', { moodId: 'cozy', k: 1, exclude, taken })));
+    expect(res.items).toHaveLength(1);
+    expect(taken.map((l: { key: string }) => l.key)).not.toContain(res.items[0].whyKey);
+    const [log] = await h.db.select().from(recommendationLog).where(eq(recommendationLog.id, res.requestId));
+    expect(log!.request).not.toHaveProperty('taken');
+    expect(JSON.stringify(log!.request)).not.toContain(taken[0].key);
+    for (const key of ['director:Q1', 'feel:tone-low', 'about:birth_year', 'loved:Q1; x']) {
+      expect((await handleRecommend(rt, post('/recommend', { moodId: 'cozy', taken: [{ filmId: 'Q1', key }] }))).status, key).toBe(400);
+    }
+  });
+
   it('says how many picks fit a mood with kids, and labels the picks that fit a close mood', async () => {
     const { items, understood } = await read(await handleRecommend(rt, post('/recommend', { moodId: 'funny', company: 'kids' })));
     expect(understood.kidsFill).toEqual({ fit: 1, moods: ['cozy'] });
     const close = t.reasons.closeMood(t.moods.cozy.label);
-    expect(items.slice(understood.kidsFill.fit).every((i: { why: string; reasons: string[] }) => i.reasons.includes(close) && i.why.includes(close))).toBe(true);
+    expect(items.slice(understood.kidsFill.fit).every((i: { why: string; reasons: string[] }) => i.reasons.includes(close) && !i.why.includes(close) && !i.why.includes('as you asked'))).toBe(true);
     expect(items[0].reasons).not.toContain(close);
     expect((await read(await handleRecommend(rt, post('/recommend', { moodId: 'funny' })))).understood).not.toHaveProperty('kidsFill');
   });

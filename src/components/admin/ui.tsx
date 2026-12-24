@@ -57,6 +57,20 @@ export function EmptyState({ Icon, title, text, action }: { Icon: LucideIcon; ti
 }
 
 /** A small pill; `tone` picks the colour: accent for attention, danger for a failure, quiet otherwise. */
+export interface Notice {
+  text: string;
+  tone?: 'error';
+}
+
+/** What the last action did, read out politely; it stays in view at the end of its panel until the next action. */
+export function AdminNotice({ notice }: { notice: Notice | null }) {
+  return (
+    <div className="admin-notice" role="status" data-testid="admin-notice">
+      {notice && <p className={notice.tone}>{notice.text}</p>}
+    </div>
+  );
+}
+
 export function Pill({ children, tone = 'quiet' }: { children: ReactNode; tone?: 'quiet' | 'accent' | 'danger' | 'ok' }) {
   return <span className={`admin-pill admin-pill-${tone}`}>{children}</span>;
 }

@@ -4,13 +4,12 @@ import { Users } from 'lucide-react';
 import { useState } from 'react';
 import { t } from '../../i18n/index.ts';
 import type { AgeBand } from '../../server/admin/profiles.ts';
-import { Toast, toastOf, type ToastMessage } from '../Toast.tsx';
 import { admin, errorMessage } from './admin-client.ts';
 import { ConfirmDialog } from './ConfirmDialog.tsx';
 import { DataTable, type Column } from './DataTable.tsx';
 import { useAdminData } from './hooks.ts';
 import { previewMarks } from './marks-import.ts';
-import { AdminHeader, EmptyState, ErrorState, Field, LoadingState } from './ui.tsx';
+import { AdminHeader, AdminNotice, EmptyState, ErrorState, Field, LoadingState, type Notice } from './ui.tsx';
 
 const p = t.admin.profiles;
 interface Profile {
@@ -31,15 +30,15 @@ export function ProfilesTable() {
   const [preview, setPreview] = useState<ReturnType<typeof previewMarks>>(null);
   const [fileError, setFileError] = useState<string | null>(null);
   const [summary, setSummary] = useState<string | null>(null);
-  const [toast, setToast] = useState<ToastMessage | null>(null);
+  const [notice, setNotice] = useState<Notice | null>(null);
   const mutate = async (run: () => Promise<unknown>, text: string) => {
-    setBusy(true); setDialogError(null);
+    setBusy(true); setDialogError(null); setNotice(null);
     try {
       await run(); reload(); setEditing(null); setConfirm(null);
-      setToast(toastOf({ text }));
+      setNotice({ text });
     } catch (err) {
       const text = errorMessage(err);
-      setDialogError(text); setToast(toastOf({ text, tone: 'error' }));
+      setDialogError(text); setNotice({ text, tone: 'error' });
     } finally { setBusy(false); }
   };
   const readFile = async (file?: File) => {
@@ -97,6 +96,6 @@ export function ProfilesTable() {
       const { profile, action } = confirm;
       void mutate(async () => { await admin.del(`${pathOf(profile.id)}${action === 'reset' ? '/marks' : ''}`); if (action === 'delete' && target === profile.id) setTarget(''); }, action === 'reset' ? p.resetDone : p.deleted);
     }} />
-    <Toast message={toast} onClose={() => setToast(null)} />
+    <AdminNotice notice={notice} />
   </div>;
 }

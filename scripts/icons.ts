@@ -1,5 +1,5 @@
 /**
- * Draws the app icons from the header mark: the vermilion reel on the paper ground of the light
+ * Draws the app icons from the header mark: the petrol reel on the page ground of the light
  * theme. Writes public/icons/icon.svg and the PNG sizes the manifest and the layout name.
  *   npx tsx scripts/icons.ts
  * The colours repeat `--bg` and `--accent` (light) from src/styles/tokens.css.
@@ -8,8 +8,8 @@ import { writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import sharp from 'sharp';
 
-const PAPER = '#f4eee4';
-const VERMILION = '#a8321b';
+const PAGE = '#f5f5f1';
+const ACCENT = '#14565c';
 
 /** The reel of SiteHeader's ReelMark (a 32-unit box), scaled about the centre. */
 export function iconSvg(scale: number): string {
@@ -24,10 +24,10 @@ export function iconSvg(scale: number): string {
   const t = (16 * (1 - scale)).toFixed(3);
   return [
     '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">',
-    `  <rect width="32" height="32" fill="${PAPER}"/>`,
+    `  <rect width="32" height="32" fill="${PAGE}"/>`,
     `  <g transform="translate(${t} ${t}) scale(${scale})">`,
-    `    <circle cx="16" cy="16" r="15" fill="${VERMILION}"/>`,
-    ...holes.map(([cx, cy, r]) => `    <circle cx="${cx}" cy="${cy}" r="${r}" fill="${PAPER}"/>`),
+    `    <circle cx="16" cy="16" r="15" fill="${ACCENT}"/>`,
+    ...holes.map(([cx, cy, r]) => `    <circle cx="${cx}" cy="${cy}" r="${r}" fill="${PAGE}"/>`),
     '  </g>',
     '</svg>',
     '',

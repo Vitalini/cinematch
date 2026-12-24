@@ -8,10 +8,9 @@ import { EMPTY_ABOUT, MAX_LOVED_FILMS, MAX_LOVED_GENRES, type AboutYou as Answer
 import type { FilmView } from '../server/films.ts';
 import { GENRE_THEME_IDS } from '../server/theme-ids.ts';
 import { api } from './api-client.ts';
-import { birthYearError, type BirthYearError } from './BirthYearField.tsx';
+import { birthYearError, type BirthYearError } from './birth-year.ts';
 import { ChoiceChips } from './ChoiceChips.tsx';
 import { rateFilm } from './feedback-client.ts';
-import { FilmCover } from './FilmCover.tsx';
 import { FilmSearch } from './FilmSearch.tsx';
 import { RadioGroup } from './RadioGroup.tsx';
 import { markAboutAsked, rememberSummary, type Summary } from './visitor.ts';
@@ -196,7 +195,6 @@ export function AboutYou({ initial, mode, onDone }: { initial: { birthYear: numb
           <div className="about-films" data-testid="about-films">
             <FilmSearch
               label={t.aboutYou.films.label}
-              labelShown
               placeholder={t.aboutYou.films.placeholder}
               action={t.aboutYou.films.add}
               actionLabel={t.aboutYou.films.addLabel}
@@ -211,7 +209,6 @@ export function AboutYou({ initial, mode, onDone }: { initial: { birthYear: numb
               <ul className="search-results about-film-list">
                 {films.map((f) => (
                   <li key={f.id} data-testid="about-film" data-film-id={f.id}>
-                    <FilmCover film={f} variant="thumb" />
                     <span className="search-result-title">{[f.title, f.year].filter(Boolean).join(' · ')}</span>
                     <button
                       type="button"

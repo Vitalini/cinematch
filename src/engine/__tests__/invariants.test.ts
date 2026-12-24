@@ -1,6 +1,6 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import { buildFilters, childOk, familyFilm, passesFilters, seriesCapKey, teenOk } from '../filters.ts';
 import { ERA_IDS, eraOf, INTENSITIES, requestCompany, WATCH_WITH } from '../about.ts';
@@ -192,8 +192,8 @@ describe('engine invariants (fixture catalog)', () => {
     );
   });
 
-  it('4: the same input gives a deep-equal output, independent of the candidate order', () => {
-    fc.assert(
+  it('4: the same input gives a deep-equal output, independent of the candidate order', async () => {
+    await fc.assert(
       fc.property(arbInput, fc.shuffledSubarray(fixtureCandidates, { minLength: ids.length }), (i, shuffled) => {
         const a = rank(fixtureCandidates, i, DEFAULT_WEIGHTS, refsOf(i));
         expect(rank(shuffled, i, DEFAULT_WEIGHTS, refsOf(i))).toEqual(a);
@@ -203,8 +203,8 @@ describe('engine invariants (fixture catalog)', () => {
     );
   });
 
-  it('6: every item comes from the candidates', () => {
-    fc.assert(
+  it('6: every item comes from the candidates', async () => {
+    await fc.assert(
       fc.property(arbInput, fc.subarray(fixtureCandidates), (i, subset) => {
         const allowed = new Set(subset.map((c) => c.id));
         for (const it of rank(subset, i, DEFAULT_WEIGHTS, refsOf(i)).items) expect(allowed.has(it.filmId)).toBe(true);
@@ -213,8 +213,8 @@ describe('engine invariants (fixture catalog)', () => {
     );
   });
 
-  it('7: the weights sum to 1 for every rating count and every mood or text combination', () => {
-    fc.assert(
+  it('7: the weights sum to 1 for every rating count and every mood or text combination', async () => {
+    await fc.assert(
       fc.property(fc.integer({ min: 0, max: 10_000 }), fc.boolean(), fc.boolean(), fc.boolean(), (n, hasTaste, hasMood, lesserKnown) => {
         const w = effectiveWeights(DEFAULT_WEIGHTS, tasteAlpha(DEFAULT_WEIGHTS, n, hasTaste), hasMood, lesserKnown);
         expect(Math.abs(w.taste + w.mood + w.quality + w.popularity + w.novelty - 1)).toBeLessThanOrEqual(1e-9);
@@ -225,10 +225,10 @@ describe('engine invariants (fixture catalog)', () => {
     );
   });
 
-  it('9, 10: a bare mood request picks, and forces a taste pick, only from the films that fit it well', () => {
+  it('9, 10: a bare mood request picks, and forces a taste pick, only from the films that fit it well', async () => {
     // A strong taste weight, so that only the well-fitting set keeps poor fits out.
     const W = { ...DEFAULT_WEIGHTS, moodTaste: 0.9 };
-    fc.assert(
+    await fc.assert(
       fc.property(arbMoodInput, (i) => {
         const k = i.request.k ?? 5;
         const fits = fitsWell(i, W);
@@ -245,8 +245,8 @@ describe('engine invariants (fixture catalog)', () => {
     );
   });
 
-  it('11: a pick says the era decided it only when the ranking without the era term leaves it out and its era term is positive', () => {
-    fc.assert(
+  it('11: a pick says the era decided it only when the ranking without the era term leaves it out and its era term is positive', async () => {
+    await fc.assert(
       fc.property(arbInput, (i) => {
         const r = rank(fixtureCandidates, i, DEFAULT_WEIGHTS, refsOf(i));
         const without = new Set(rank(fixtureCandidates, i, { ...DEFAULT_WEIGHTS, ageEra: 0 }, refsOf(i)).items.map((it) => it.filmId));
@@ -260,8 +260,8 @@ describe('engine invariants (fixture catalog)', () => {
     );
   });
 
-  it('12: a pick says a stated genre, era or kids decided it only when the ranking without that term leaves it out and its term is positive', () => {
-    fc.assert(
+  it('12: a pick says a stated genre, era or kids decided it only when the ranking without that term leaves it out and its term is positive', async () => {
+    await fc.assert(
       fc.property(arbInput, (i) => {
         const r = rank(fixtureCandidates, i, DEFAULT_WEIGHTS, refsOf(i));
         const without = (w: Partial<typeof DEFAULT_WEIGHTS>) => new Set(rank(fixtureCandidates, i, { ...DEFAULT_WEIGHTS, ...w }, refsOf(i)).items.map((it) => it.filmId));

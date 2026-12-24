@@ -1,5 +1,7 @@
 import { t } from '../src/i18n/index.ts';
 import { expect, test, type Page } from '@playwright/test';
+import { openRow } from './lists.ts';
+import { showAllFilms, tasteRows } from './taste.ts';
 
 /** The smallest hit area a control may have on the phone viewport, in CSS pixels. */
 const MIN_TAP = 44;
@@ -48,9 +50,11 @@ test('every control is at least 44 px in its smaller side on a 390 px phone', as
   expect(await targets.count()).toBe(38);
   for (const target of await targets.all()) expect((await target.boundingBox())!.height).toBeGreaterThanOrEqual(MIN_TAP);
   await page.getByTestId('about-step').getByTestId('about-skip').click();
-  const rows = page.getByTestId('onboarding-film');
-  await expect(rows).toHaveCount(30);
+  await expect(page.getByTestId('onboarding-film')).toHaveCount(6);
+  await page.getByTestId('all-packs').click();
   await expectTapTargets(page, 'onboarding');
+  const rows = tasteRows(page);
+  await showAllFilms(page);
   for (let i = 0; i < 10; i++) await rows.nth(i).getByRole('radio', { name: i < 3 ? t.rating.loved : t.rating.ok, exact: true }).click();
   await page.getByTestId('onboarding-continue').click();
   await expect(page).toHaveURL(/\/$/);
@@ -60,75 +64,86 @@ test('every control is at least 44 px in its smaller side on a 390 px phone', as
   const cards = page.getByTestId('film-card');
   await expect(cards).toHaveCount(5);
   await expectTapTargets(page, 'picks');
-  // The typed request, Find films and the Runtime and Watching radios sit behind the filters row.
+  // "Change" opens the moods and the typed request; the limits open from their line.
+  await page.getByTestId('request-change').click();
+  await expect(page.locator('.mood').first()).toBeVisible();
+  await expectTapTargets(page, 'the chooser over the picks');
   await page.getByTestId('filters-toggle').click();
   await expect(page.getByTestId('filters-panel')).toBeVisible();
-  await expectTapTargets(page, 'filters open');
-  await page.getByTestId('filters-toggle').click();
+  await expectTapTargets(page, 'limits open');
+  await page.getByTestId('limits-done').click();
   await expect(page.getByTestId('filters-panel')).toBeHidden();
 
-  await cards.nth(0).getByRole('button', { name: 'Add to list' }).click();
-  await expect(page.getByTestId('toast')).toBeVisible();
-  await expectTapTargets(page, 'picks with a status line');
+  const watchlist = cards.nth(0).locator('[data-action="watchlist"]');
+  await watchlist.click();
+  await expect(watchlist).toBeEnabled();
+  await watchlist.click();
+  await expect(cards.nth(0).getByTestId('inline-message')).toContainText(t.actions.removedHere);
+  await expectTapTargets(page, 'picks with a message');
+  await cards.nth(0).getByRole('button', { name: t.actions.undo, exact: true }).click();
+  await expect(cards.nth(0).getByTestId('inline-message')).toHaveText(t.actions.undoneOnly);
   await cards.nth(1).getByTestId('card-more').click();
   await expect(cards.nth(1).getByTestId('rating-choice')).toBeVisible();
   await expectTapTargets(page, 'rating choices');
   await cards.nth(1).getByRole('radio', { name: t.rating.ok, exact: true }).click();
-  await expect(page.getByTestId('toast')).toContainText(t.rating.ok);
+  await expect(cards.nth(1).getByTestId('inline-message')).toContainText(t.rating.savedNext);
   await expect(cards.nth(1).getByRole('radio', { name: t.rating.ok, exact: true })).toHaveAttribute('aria-checked', 'true');
 
   await page.goto('/list');
-  await expect(page.getByTestId('watchlist').getByTestId('list-film')).toHaveCount(1);
-  await expectTapTargets(page, 'my list');
+  const saved = page.getByTestId('watchlist').getByTestId('list-film');
+  await expect(saved).toHaveCount(1);
+  await openRow(saved);
+  await expectTapTargets(page, 'my list, a film open');
+  await saved.locator('[aria-expanded="false"]').click();
+  await expect(saved.getByTestId('rating-choice')).toBeVisible();
+  await expectTapTargets(page, 'my list, a film to rate');
 
-  await page.goto('/history');
-  await expect(page.getByTestId('history').getByTestId('list-film').first()).toBeVisible();
-  await expectTapTargets(page, 'history');
-
-  await page.goto('/similar');
-  await page.getByRole('combobox', { name: 'A film you liked' }).fill('Arriv');
-  await expect(page.getByRole('option', { name: /Arrival/ })).toBeVisible();
-  await expectTapTargets(page, 'similar, suggestions');
-  await page.getByRole('option', { name: /Arrival/ }).click();
-  await expect(cards.first()).toBeVisible();
-  await expectTapTargets(page, 'similar, picks');
+  await page.goto('/list?view=history');
+  const rated = page.getByTestId('history').getByTestId('list-film');
+  await openRow(rated.first());
+  await expectTapTargets(page, 'history, a film open');
 
   await page.goto('/search?q=the');
+  const found = page.getByTestId('search-film');
+  await openRow(found.first());
+  await expect(found.first().getByTestId('films-like-this')).toBeVisible();
+  await expectTapTargets(page, 'search, a film open');
+  await page.goto('/search?q=breaking%20bad');
+  await openRow(page.getByTestId('search-series').first());
+  await expectTapTargets(page, 'search, a series open');
+  await page.goto('/search');
+  await expect(page.locator('.search-group').first()).toBeVisible();
+  await expectTapTargets(page, 'search, the start');
+
+  await page.goto('/?like=Q20382729');
   await expect(cards.first()).toBeVisible();
-  await expectTapTargets(page, 'search');
+  await expect(page.locator('[data-modifier]')).toHaveCount(4);
+  await expectTapTargets(page, 'films like one film');
 
   await page.goto('/stats');
   await expect(page.getByTestId('stats')).toBeVisible();
   await expectTapTargets(page, 'stats');
 
-  await page.getByRole('button', { name: 'More pages and the theme' }).click();
-  await expect(page.locator('.nav-more-panel')).toBeVisible();
-  await expectTapTargets(page, 'more menu');
+  await page.goto('/you');
+  await expect(page.getByTestId('you')).toHaveAttribute('data-state', 'ready');
+  await expectTapTargets(page, 'you');
+
+  expect((await page.request.post('/api/v1/reactions', { data: { filmId: 'Q190908', kind: 'hide' } })).ok()).toBe(true);
+  await page.goto('/you/hidden');
+  await expect(page.getByTestId('hidden-film').first()).toBeVisible();
+  await expectTapTargets(page, 'hidden films');
+  await page.getByRole('button', { name: /^Show .* again$/ }).first().click();
+  await expect(page.getByTestId('inline-message')).toBeVisible();
+  await expectTapTargets(page, 'hidden films, a film shown again');
+
+  await page.goto('/you/data');
+  await page.getByRole('button', { name: t.reset.action, exact: true }).click();
+  await expect(page.getByRole('alertdialog')).toBeVisible();
+  await expectTapTargets(page, 'your data, confirmation');
 
   await page.goto('/about');
   await expectTapTargets(page, 'about');
 });
-
-test('the More panel: Escape gives focus back to its button, tabbing out and a link to this page close it', async ({ page }) => {
-  await page.goto('/about');
-  const more = page.getByRole('button', { name: 'More pages and the theme' });
-  const panel = page.locator('.nav-more-panel');
-  await more.click();
-  await panel.getByRole('link', { name: 'About' }).focus();
-  await page.keyboard.press('Escape');
-  await expect(panel).toBeHidden();
-  await expect(more).toBeFocused();
-
-  await more.click();
-  await panel.getByRole('link', { name: 'About' }).click();
-  await expect(panel).toBeHidden();
-
-  await more.click();
-  await panel.getByRole('radio').last().focus();
-  await page.keyboard.press('Tab');
-  await expect(panel).toBeHidden();
-});
-
 
 test('admin screens and the title editor have 44 px controls and no sideways page scroll', async ({ page }) => {
   expect(page.viewportSize()?.width).toBe(390);

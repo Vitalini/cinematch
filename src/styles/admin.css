@@ -1,13 +1,23 @@
 /*
- * The admin screens: the same paper, ink and vermilion as the rest, a calmer density for tables
- * and forms. Colours come from tokens.css only. The table becomes a card list below 640 px.
+ * The admin screens: the same page, ink and accent as the rest, a calmer density for tables
+ * and forms, and its own smaller type scale. Colours come from tokens.css only. The table becomes a card list below 640 px.
  */
 .admin {
+  --text-xs: 0.75rem;
+  --text-s: 0.875rem;
+  --text-m: 1rem;
+  --text-l: 1.25rem;
+  --text-2xl: 2.5rem;
   display: grid;
   /* One track that never grows past the shell: wide children (the tab row, tables) scroll inside. */
   grid-template-columns: minmax(0, 1fr);
   gap: var(--space-5);
   padding-bottom: var(--space-7);
+}
+
+/* Main buttons and fields sit one step up the scale here, which keeps them at 16 px. */
+.admin :is(.button:not(.button-small), .text-input, .search-input) {
+  font-size: var(--text-m);
 }
 
 /* The section tabs and the mode note, under the site header. */
@@ -402,8 +412,8 @@
 }
 
 .admin-chip:focus-visible::before {
-  outline: 2px solid var(--accent);
-  outline-offset: 2px;
+  outline: var(--focus-ring);
+  outline-offset: var(--focus-offset);
 }
 
 .admin-chip[aria-pressed='true'] {
@@ -438,7 +448,7 @@
   max-height: min(70vh, 52rem);
   overflow: auto;
   border: 1px solid var(--rule);
-  border-radius: var(--radius-l);
+  border-radius: var(--radius-m);
   background: var(--surface);
   box-shadow: var(--shadow-s);
 }
@@ -569,7 +579,7 @@
   .admin-table tbody tr {
     padding: var(--space-2) var(--space-4) var(--space-3);
     border: 1px solid var(--rule);
-    border-radius: var(--radius-l);
+    border-radius: var(--radius-m);
     background: var(--surface);
     box-shadow: var(--shadow-s);
   }
@@ -639,7 +649,7 @@
   gap: var(--space-4);
   padding: var(--space-5);
   border: 1px solid var(--rule);
-  border-radius: var(--radius-l);
+  border-radius: var(--radius-m);
   background: var(--surface);
   box-shadow: var(--shadow-m);
 }
@@ -865,8 +875,8 @@
 }
 
 .admin-switch:focus-visible::before {
-  outline: 2px solid var(--accent);
-  outline-offset: 2px;
+  outline: var(--focus-ring);
+  outline-offset: var(--focus-offset);
 }
 
 .admin-switch:checked::before {
@@ -912,7 +922,7 @@
   width: min(92vw, 30rem);
   padding: 0;
   border: 1px solid var(--rule);
-  border-radius: var(--radius-l);
+  border-radius: var(--radius-m);
   background: var(--surface);
   color: var(--ink);
   box-shadow: var(--shadow-l);
@@ -1166,4 +1176,23 @@
     display: block;
     margin-bottom: var(--space-2);
   }
+}
+
+/* What the last action did: in view at the end of its panel, also under a long table. */
+.admin-notice {
+  position: sticky;
+  bottom: var(--space-3);
+  z-index: 1;
+}
+
+.admin-notice > p {
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-m);
+  background: var(--inverse);
+  color: var(--inverse-ink);
+}
+
+.admin-notice > .error {
+  background: var(--danger);
+  color: var(--danger-ink);
 }

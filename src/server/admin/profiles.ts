@@ -66,6 +66,8 @@ export async function resetMarks(db: Db, id: string) {
     await tx.delete(reaction).where(eq(reaction.profileId, id));
     await tx.delete(tvSeriesWatch).where(eq(tvSeriesWatch.profileId, id));
     await tx.delete(profileTaste).where(eq(profileTaste.profileId, id));
+    // The log holds the lines of the cards, and a line may name a film that was loved.
+    await tx.delete(recommendationLog).where(eq(recommendationLog.profileId, id));
     await tx.update(profile).set({ birthYear: null, about: null }).where(eq(profile.id, id));
     return { reset: true };
   });

@@ -72,8 +72,10 @@ export const vectorLiteral = (v: Float32Array) => `[${Array.from(v).join(',')}]`
 /** A text[] parameter; Drizzle would expand a JS array into a row of parameters. QIDs never hold commas or braces. */
 export const textArray = (ids: Iterable<string>) => sql`${`{${[...ids].join(',')}}`}::text[]`;
 
+/** The mean of a film's stored critic scores, 0-1, or null with none. */
+export const meanCriticScore = (scores: ReadonlyArray<{ value: number }> | null) => (scores?.length ? scores.reduce((s, c) => s + c.value, 0) / scores.length : null);
+
 export function toCandidate(r: FilmRow): Candidate {
-  const scores = r.critic_scores ?? [];
   return {
     id: r.id,
     embedding: parseVector(r.v),
@@ -91,7 +93,7 @@ export function toCandidate(r: FilmRow): Candidate {
     qualityPct: r.quality_pct,
     popPct: r.pop_pct,
     awardWins: r.award_wins,
-    criticScore: scores.length ? scores.reduce((s, c) => s + c.value, 0) / scores.length : null,
+    criticScore: meanCriticScore(r.critic_scores),
     mood: r.has_mood
       ? {
           axes: normalisePoint({ tone: r.tone!, pace: r.pace!, intensity: r.intensity!, complexity: r.complexity! }),

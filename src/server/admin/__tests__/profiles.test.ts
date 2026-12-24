@@ -12,13 +12,14 @@ import * as routes from '../profiles-api.ts';
 
 vi.mock('../../runtime.ts', async (original) => ({ ...await original<typeof import('../../runtime.ts')>(), getRuntime: vi.fn() }));
 const SECRET = 'test-secret-test-secret-test-secret';
+const answered: Runtime['answered'] = new Map();
 let h: DbHandle;
 let id: string;
 beforeAll(async () => {
   h = await openDb('memory:');
   await h.db.insert(film).values([{ id: 'Q1', title: 'One' }, { id: 'Q2', title: 'Two' }]);
   await h.db.insert(tvSeries).values({ id: 'Q3', title: 'Series' });
-  vi.mocked(getRuntime).mockResolvedValue({ db: h.db, cookieSecret: SECRET } as Runtime);
+  vi.mocked(getRuntime).mockResolvedValue({ db: h.db, cookieSecret: SECRET, answered } as unknown as Runtime);
 });
 afterAll(async () => { setAccessConfig(null); await h.close(); });
 beforeEach(async () => {
@@ -91,7 +92,7 @@ describe('admin profiles', () => {
     for (const label of ['', '   ', 'x'.repeat(61)]) await expect(renameProfile(h.db, id, { label })).rejects.toMatchObject({ status: 400, code: 'invalid_request' });
   });
 
-  it('resets all marks and taste but keeps the profile and request log', async () => {
+  it('resets all marks, taste and the request log but keeps the profile', async () => {
     await seed();
     await h.db.update(profile).set({ birthYear: 2016, about: { watchWith: [], lovedGenres: [], neverGenres: [], eras: [], intensity: 'gentle' } }).where(eq(profile.id, id));
     expect(await resetMarks(h.db, id)).toEqual({ reset: true });
@@ -99,7 +100,7 @@ describe('admin profiles', () => {
     expect(await h.db.select().from(reaction)).toHaveLength(0);
     expect(await h.db.select().from(tvSeriesWatch)).toHaveLength(0);
     expect(await h.db.select().from(profileTaste)).toHaveLength(0);
-    expect(await h.db.select().from(recommendationLog)).toHaveLength(1);
+    expect(await h.db.select().from(recommendationLog)).toHaveLength(0);
   });
 
   it('deletes the profile, marks, taste and request log without changing another profile', async () => {
@@ -161,7 +162,9 @@ describe('admin profiles', () => {
     const created = await routes.createProfileRoute(request('POST', file), emptyCtx());
     expect(created.status).toBe(201);
     expect(await created.json()).toMatchObject({ imported: 4, unknown: 0 });
+    for (const [requestId, profileId] of [['mine', id], ['other', 'someone else']] as const) answered.set(requestId, { profileId, request: {}, today: '2026-12-24', filmIds: [] } as never);
     expect((await routes.resetMarksRoute(request('DELETE', {}), ctx())).status).toBe(200);
+    expect([...answered.keys()]).toEqual(['other']);
     expect(await (await routes.importMarksRoute(request('POST', file), ctx())).json()).toMatchObject({ profileId: id, imported: 4 });
   });
 });

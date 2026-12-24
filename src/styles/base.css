@@ -8,9 +8,22 @@
 html {
   -webkit-text-size-adjust: 100%;
   text-size-adjust: 100%;
-  scroll-padding-top: 96px;
-  /* A focused control is not scrolled in behind the phone tab bar and the status line. */
-  scroll-padding-bottom: 120px;
+  /* What the fixed bars cover: the folded request on Tonight at the top, the tab bar at the bottom.
+     A control reached with Tab is never scrolled in behind one. */
+  scroll-padding-top: var(--folded-bar, 0px);
+  scroll-padding-bottom: calc(var(--tabbar) + env(safe-area-inset-bottom));
+}
+
+@media (min-width: 1000px) {
+  html {
+    scroll-padding-top: calc(76px + var(--folded-bar, 0px));
+    scroll-padding-bottom: 0;
+  }
+}
+
+/* A focused control keeps room for its ring beside a bar. */
+:focus-visible {
+  scroll-margin-block: var(--space-2);
 }
 
 body {
@@ -19,8 +32,8 @@ body {
   background: var(--bg);
   color: var(--ink);
   font-family: var(--font-sans);
-  font-size: var(--text-m);
-  line-height: 1.55;
+  font-size: var(--text-s);
+  line-height: var(--leading-s);
   font-optical-sizing: auto;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
@@ -44,8 +57,7 @@ h2,
 h3 {
   font-family: var(--font-display);
   font-weight: var(--weight-medium);
-  line-height: 1.1;
-  letter-spacing: -0.015em;
+  line-height: var(--leading-l);
   text-wrap: balance;
 }
 
@@ -107,8 +119,8 @@ a {
 }
 
 :focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 2px;
+  outline: var(--focus-ring);
+  outline-offset: var(--focus-offset);
 }
 
 main:focus,
@@ -118,9 +130,8 @@ main:focus,
 
 /* Years, runtimes, ratings and counts line up. */
 .num,
-.card-meta,
+.card-facts,
 .film-row-meta,
-.suggestion-meta,
 .progress-text,
 .rating-step {
   font-variant-numeric: tabular-nums lining-nums;
@@ -183,9 +194,8 @@ main:focus,
   *,
   *::before,
   *::after {
-    animation-duration: 0.01ms !important;
-    animation-iteration-count: 1 !important;
-    transition-duration: 0.01ms !important;
+    animation: none !important;
+    transition: none !important;
     scroll-behavior: auto !important;
   }
 }

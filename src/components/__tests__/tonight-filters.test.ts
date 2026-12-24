@@ -3,50 +3,47 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { t } from '../../i18n/index.ts';
 import { Tonight } from '../Tonight.tsx';
-import { filtersSummary, RUNTIMES } from '../TonightFilters.tsx';
+import { limitsLine } from '../TonightFilters.tsx';
 
 const html = renderToStaticMarkup(createElement(Tonight));
 /** The markup from the element that carries `testId` to the end of the page. */
 const from = (testId: string) => html.slice(html.indexOf(`data-testid="${testId}"`));
 const tagOf = (testId: string) => html.match(new RegExp(`<[^>]*data-testid="${testId}"[^>]*>`))?.[0] ?? '';
 
-describe('the filters row', () => {
-  it('sums up the runtime and the company', () => {
-    expect(filtersSummary('any', 'solo')).toBe('Any length · Solo');
-    expect(filtersSummary('100', 'kids')).toBe('≤ 100 min · With kids');
-    expect(filtersSummary('150', 'couple')).toBe('≤ 150 min · As a couple');
-    for (const runtime of RUNTIMES)
-      for (const company of ['solo', 'couple', 'kids'] as const) {
-        const [length, who] = filtersSummary(runtime, company).split(' · ');
-        expect(length).toBe(runtime === 'any' ? t.runtime.any : t.runtime.upTo(Number(runtime)));
-        expect(who).toBe(t.company[company]);
-      }
+describe('the limits line', () => {
+  it('names the company, then the length', () => {
+    expect(limitsLine(null, 'solo')).toBe('Solo · Any length');
+    expect(limitsLine(120, 'solo')).toBe('Solo · up to 120 min');
+    expect(limitsLine(100, 'kids')).toBe('With kids · up to 100 min');
+    expect(limitsLine(null, 'couple')).toBe('As a couple · Any length');
   });
 
-  it('names the runtime alone until the company is known', () => {
-    expect(filtersSummary('any', null)).toBe('Any length');
-    expect(filtersSummary('90', null)).toBe('≤ 90 min');
+  it('names the length alone until the company is known', () => {
+    expect(limitsLine(null, null)).toBe('Any length');
+    expect(limitsLine(90, null)).toBe('Up to 90 min');
   });
 
-  it('starts closed, and controls the panel that holds the typed request and the limits', () => {
+  it('starts closed, and controls the panel with the company, the length and "Done"', () => {
     const toggle = tagOf('filters-toggle');
     expect(toggle).toContain('aria-expanded="false"');
     expect(toggle).toContain('aria-controls="tonight-filters"');
-    expect(from('filters-toggle')).toContain(t.tonight.filters);
-    expect(from('filters-summary')).toMatch(/^data-testid="filters-summary">Any length</);
+    expect(from('filters-toggle')).toContain(`>${t.tonight.changeLimits}</button>`);
+    expect(from('limits-line')).toMatch(/^data-testid="limits-line">Any length</);
     const panel = tagOf('filters-panel');
     expect(panel).toContain('id="tonight-filters"');
     expect(panel).toContain('hidden=""');
     expect(panel).toContain('role="group"');
-    expect(panel).toContain(`aria-label="${t.tonight.filtersGroup}"`);
+    expect(panel).toContain(`aria-label="${t.tonight.limitsGroup}"`);
     const inside = from('filters-panel');
-    expect(inside).toContain(`>${t.tonight.textLabel}</label>`);
-    expect(inside).toContain(`<legend>${t.runtime.legend}</legend>`);
-    expect(inside).toContain(`<legend>${t.company.legend}</legend>`);
+    expect(inside.indexOf(`<legend>${t.company.legend}</legend>`)).toBeGreaterThan(-1);
+    expect(inside.indexOf(`<legend>${t.runtime.legend}</legend>`)).toBeGreaterThan(inside.indexOf(`<legend>${t.company.legend}</legend>`));
+    expect(inside).toContain(`>${t.tonight.limitsDone}</button>`);
   });
 
-  it('puts the moods before the filters row', () => {
-    expect(html.indexOf('class="mood-grid"')).toBeLessThan(html.indexOf('data-testid="filters-toggle"'));
+  it('stands under the moods and the text field, which is always there', () => {
+    const order = ['class="mood-grid"', 'class="text-input"', 'data-testid="limits-line"', 'data-testid="first-run"'].map((m) => html.indexOf(m));
+    expect(order.every((at) => at > -1)).toBe(true);
+    expect(order).toEqual([...order].sort((a, b) => a - b));
   });
 });
 

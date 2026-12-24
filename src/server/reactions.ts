@@ -1,10 +1,11 @@
 import { and, eq, inArray, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import type { Db } from '../db/client.ts';
-import { profileTaste, reaction, type ReactionKind } from '../db/schema.ts';
+import { profileTaste, reaction, recommendationLog, type ReactionKind } from '../db/schema.ts';
 import { textArray, vectorLiteral } from './candidates.ts';
 import { filmViews, type FilmView } from './films.ts';
 import { LIKED_RATING, loadProfile } from './profile.ts';
+import type { TitleMark } from './reason-line.ts';
 
 const qid = z.string().regex(/^Q\d+$/, 'expected a Wikidata QID');
 
@@ -66,24 +67,35 @@ export async function removeFromList(db: Db, profileId: string, body: RemoveBody
   await rebuildTaste(db, profileId);
 }
 
-export interface ListEntry {
+/** The line of a card, and the film title in it. */
+export interface SavedLine {
+  why: string;
+  whyTitle?: TitleMark;
+}
+
+/** The lines a logged request showed, by film id. A line that says one of the viewer's own answers is not in it. */
+export type LoggedLines = Record<string, SavedLine>;
+
+export interface ListEntry extends Partial<SavedLine> {
   film: FilmView;
   kind: ReactionKind;
   rating: number | null;
   /** ISO time of the reaction. */
   at: string;
+  /** The request a saved film came from, so an undo can put it back with its line. */
+  requestId?: string;
 }
 
 export type Lists = Record<ListName, ListEntry[]>;
 
-type LatestRow = { film_id: string; kind: ReactionKind; rating: number | null; at: string };
+type LatestRow = { film_id: string; kind: ReactionKind; rating: number | null; at: string; request_id: string | null };
 
 /** The latest reaction per film of a profile (of `filmIds` when given), the newest first. */
 export async function latestReactions(db: Db, profileId: string, filmIds?: readonly string[]): Promise<LatestRow[]> {
   const only = filmIds ? sql`and film_id = any(${textArray(filmIds)})` : sql``;
   const res = await db.execute<LatestRow>(sql`
-    select film_id, kind, rating, at from (
-      select distinct on (film_id) film_id, kind, rating, created_at as at, id from reaction
+    select film_id, kind, rating, at, request_id from (
+      select distinct on (film_id) film_id, kind, rating, created_at as at, request_id, id from reaction
       where profile_id = ${profileId} ${only}
       order by film_id, created_at desc, id desc
     ) latest
@@ -116,15 +128,28 @@ export async function titleStates(db: Db, profileId: string, filmIds: readonly s
   );
 }
 
-/** The profile's lists from the latest reaction per film, the newest first. */
+/** The card lines of the requests in `requestIds`, by request id; only of this profile. */
+async function loggedLines(db: Db, profileId: string, requestIds: readonly string[]): Promise<Map<string, LoggedLines>> {
+  if (requestIds.length === 0) return new Map();
+  const rows = await db
+    .select({ id: recommendationLog.id, lines: sql<LoggedLines | null>`${recommendationLog.request}->'lines'` })
+    .from(recommendationLog)
+    .where(and(eq(recommendationLog.profileId, profileId), inArray(recommendationLog.id, [...requestIds])));
+  return new Map(rows.flatMap((r) => (r.lines ? [[r.id, r.lines]] : [])));
+}
+
+/** The profile's lists from the latest reaction per film, the newest first. A saved film carries the line of the card it was saved from. */
 export async function profileLists(db: Db, profileId: string): Promise<Lists> {
   const rows = await latestReactions(db, profileId);
   const views = new Map((await filmViews(db, rows.map((r) => r.film_id))).map((v) => [v.id, v]));
+  const lines = await loggedLines(db, profileId, [...new Set(rows.flatMap((r) => (r.kind === 'watchlist' && r.request_id ? [r.request_id] : [])))]);
   const lists: Lists = { watchlist: [], history: [], hidden: [], not_this: [] };
   for (const r of rows) {
     const film = views.get(r.film_id);
     const list = LISTS.find((l) => LIST_KINDS[l].includes(r.kind));
-    if (film && list) lists[list].push({ film, kind: r.kind, rating: r.rating, at: new Date(r.at).toISOString() });
+    if (!film || !list) continue;
+    const saved = list === 'watchlist' && r.request_id ? { requestId: r.request_id, ...lines.get(r.request_id)?.[film.id] } : {};
+    lists[list].push({ film, kind: r.kind, rating: r.rating, at: new Date(r.at).toISOString(), ...saved });
   }
   return lists;
 }

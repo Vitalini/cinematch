@@ -4,8 +4,10 @@ import type { Db } from '../db/client.ts';
 import { ERA_IDS, ERA_YEARS } from '../engine/about.ts';
 import { NO_RULE, type Suitability } from '../engine/age.ts';
 import { isFresh } from '../engine/fresh.ts';
+import { normalisePoint, type Axis, type AxisPoint } from '../engine/moods.ts';
+import type { Axes } from '../engine/types.ts';
 import type { AboutYou } from './about-answers.ts';
-import { suitabilitySql, textArray, withoutNeverSql } from './candidates.ts';
+import { meanCriticScore, suitabilitySql, textArray, withoutNeverSql } from './candidates.ts';
 import { filmEffective, moodEffective } from './overrides.ts';
 import { requestDay } from './request-day.ts';
 
@@ -23,8 +25,13 @@ export interface FilmView {
   /** The first sentences of the English Wikipedia lead, else the catalog description. */
   excerpt: string | null;
   wikipediaUrl: string | null;
-  /** Tone and intensity on the 1-5 mood axes, for the generated cover art. Absent when the film is not tagged. */
-  look?: { tone: number; intensity: number };
+  /** The film's place on the 1-5 mood axes. Absent when the film is not tagged. */
+  look?: AxisPoint;
+  /** At most two names, in stored order. */
+  directors: string[];
+  /** The mean of the stored critic scores, 0-1. */
+  criticScore: number | null;
+  awardWins: number;
   /** Poster and rating from TMDB. Present only when the optional enrichment stored a row. */
   tmdb?: { posterUrl: string | null; voteAverage: number | null; voteCount: number | null };
 }
@@ -45,7 +52,12 @@ type FilmViewRow = {
   vote_average: number | null;
   vote_count: number | null;
   tone: number | null;
+  pace: number | null;
   intensity: number | null;
+  complexity: number | null;
+  critic_scores: Array<{ value: number }> | null;
+  award_wins: number;
+  directors: string[];
 };
 
 export const wikipediaUrl = (title: string) => `https://en.wikipedia.org/wiki/${encodeURIComponent(title.replace(/ /g, '_'))}`;
@@ -61,9 +73,13 @@ function toView(r: FilmViewRow, today: string): FilmView {
     primaryGenre: r.primary_genre,
     excerpt: r.lead_excerpt ?? r.description,
     wikipediaUrl: r.enwiki_title ? wikipediaUrl(r.enwiki_title) : null,
+    directors: r.directors,
+    criticScore: meanCriticScore(r.critic_scores),
+    awardWins: r.award_wins,
   };
   if (isFresh(r.release_date, today)) view.fresh = true;
-  if (r.tone != null && r.intensity != null) view.look = { tone: r.tone, intensity: r.intensity };
+  const { tone, pace, intensity, complexity } = r;
+  if (tone != null && pace != null && intensity != null && complexity != null) view.look = { tone, pace, intensity, complexity };
   if (r.tmdb_id != null) view.tmdb = { posterUrl: r.poster_path ? posterUrl(r.poster_path) : null, voteAverage: r.vote_average, voteCount: r.vote_count };
   return view;
 }
@@ -71,12 +87,16 @@ function toView(r: FilmViewRow, today: string): FilmView {
 /** TMDB rows younger than the six-month limit of the TMDB terms; older rows are never shown. */
 const freshTmdb = sql.raw(`fetched_at > now() - interval '${TMDB_MAX_AGE_DAYS} days'`);
 
+/** The most director names a card names. */
+const MAX_DIRECTORS = 2;
+
 /** Film views by id, in the order of `ids`; unknown ids are skipped. */
 export async function filmViews(db: Db, ids: readonly string[], today = requestDay()): Promise<FilmView[]> {
   if (ids.length === 0) return [];
   const res = await db.execute<FilmViewRow>(sql`
     select f.id, f.title, f.year, f.release_date::text as release_date, f.runtime_min, f.genre_buckets, f.primary_genre, f.description, f.enwiki_title, t.lead_excerpt,
-      d.tmdb_id, d.poster_path, d.vote_average, d.vote_count, m.tone, m.intensity
+      d.tmdb_id, d.poster_path, d.vote_average, d.vote_count, m.tone, m.pace, m.intensity, m.complexity, f.critic_scores, f.award_wins,
+      array(select p.name from unnest(f.director_qids) with ordinality as q(person_id, n) join person p on p.id = q.person_id order by q.n limit ${MAX_DIRECTORS}) as directors
     from ${filmEffective} f left join film_text t on t.film_id = f.id left join ${moodEffective} m on m.film_id = f.id
       left join (select * from tmdb_display where ${freshTmdb}) d on d.film_id = f.id
     where f.id = any(${textArray(ids)})`);
@@ -84,20 +104,17 @@ export async function filmViews(db: Db, ids: readonly string[], today = requestD
   return ids.flatMap((id) => byId.get(id) ?? []);
 }
 
-/** The first two director names of each film, in stored order, by film id; films with none are left out. */
-export async function directorNames(db: Db, ids: readonly string[]): Promise<Map<string, string[]>> {
-  const names = new Map<string, string[]>();
-  if (ids.length === 0) return names;
-  const res = await db.execute<{ film_id: string; name: string }>(sql`
-    select f.id as film_id, p.name
-    from film f cross join unnest(f.director_qids) with ordinality as d(person_id, n) join person p on p.id = d.person_id
-    where f.id = any(${textArray(ids)})
-    order by f.id, d.n`);
-  for (const r of res.rows) {
-    const list = names.get(r.film_id) ?? [];
-    if (list.length < 2) names.set(r.film_id, [...list, r.name]);
-  }
-  return names;
+/** From this many loved films on, their average says something about the viewer. */
+const LOVED_AVERAGE_MIN = 5;
+
+/** The average place of the loved films on the four axes, 0-1, or null with fewer than five loved films. A film without tags counts as loved but has no place. */
+export async function lovedAverage(db: Db, lovedIds: readonly string[]): Promise<Axes | null> {
+  if (lovedIds.length < LOVED_AVERAGE_MIN) return null;
+  const res = await db.execute<Record<Axis, number | null>>(sql`
+    select avg(m.tone)::float8 as tone, avg(m.pace)::float8 as pace, avg(m.intensity)::float8 as intensity, avg(m.complexity)::float8 as complexity
+    from ${moodEffective} m where m.film_id = any(${textArray(lovedIds)})`);
+  const { tone, pace, intensity, complexity } = res.rows[0]!;
+  return tone != null && pace != null && intensity != null && complexity != null ? normalisePoint({ tone, pace, intensity, complexity }) : null;
 }
 
 /** The era id of the effective film `f` from its year, as SQL; null for an unknown year. */

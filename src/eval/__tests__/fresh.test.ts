@@ -79,4 +79,8 @@ describe('labels of films another catalogue holds', () => {
     expect(absentLabels('mood', labels, new Map([['Q1', {}]]))).toMatch(/^mood: 2 labels.*\(Q2\)/);
     expect(absentLabels('mood', labels, new Map([['Q1', {}], ['Q2', {}]]))).toBeNull();
   });
+
+  it('stops on a catalogue without films, where every score would be zero', () => {
+    expect(() => absentLabels('main', [{ film_id: 'Q1' }], new Map())).toThrow('the catalogue holds no films');
+  });
 });

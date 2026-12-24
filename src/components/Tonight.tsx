@@ -2,35 +2,65 @@
 
 import Link from 'next/link';
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
-import type { Company, MoodId } from '../engine/types.ts';
+import { flushSync } from 'react-dom';
+import type { Company } from '../engine/types.ts';
 import { t } from '../i18n/index.ts';
+import type { SeedFilm } from '../server/api.ts';
+import type { RequestPart } from '../server/request-parts.ts';
 import { api } from './api-client.ts';
+import { FoldedRequest, requestName } from './FoldedRequest.tsx';
+import { FreeTextInput } from './FreeTextInput.tsx';
 import { MoodPicker } from './MoodPicker.tsx';
 import { PICKS_K } from './pick-chain.ts';
 import { PickList, type DidYouMean } from './PickList.tsx';
 import { companyField, tonightProfile, withTitle, type Preset } from './tonight-request.ts';
-import { TonightFilters, type Runtime } from './TonightFilters.tsx';
+import { hasEarlierRatings, keepRequest, lastRequest, likeQuery, takeEarlierRatings, type Query, type TonightRequest } from './tonight-session.ts';
+import { SeedModifiers, type OfferedModifier } from './SeedModifiers.tsx';
+import { FILTERS_TOGGLE, limitsLine, minutesOf, TonightFilters, type Runtime } from './TonightFilters.tsx';
 import { UnderstoodChips } from './UnderstoodChips.tsx';
 import { usePicks } from './usePicks.ts';
 import { dismissFirstRun, parseSummary, storedSummary, TASTE_NOTE_SCRIPT, type Summary } from './visitor.ts';
 
-type Query = { kind: 'mood'; moodId: MoodId } | { kind: 'text'; text: string };
-
 const noSubscribe = () => () => {};
 
+/** The request Tonight opens with: the film of the address with the limits of the last request, else that last request. */
+function openingRequest(like: SeedFilm | null): TonightRequest | null {
+  const last = lastRequest();
+  return like ? { runtime: 'any', company: null, preset: null, ...last, drop: [], query: likeQuery(like) } : last;
+}
+
+/** Puts the folded request at the top of the screen, so the first card stands right under it. Beside the moods nothing scrolls. */
+function toPicks(page: HTMLElement | null) {
+  const bar = page?.querySelector<HTMLElement>('.folded');
+  if (!page || !bar?.offsetParent) return;
+  const header = parseFloat(getComputedStyle(bar).top) || 0;
+  window.scrollTo(0, page.getBoundingClientRect().top + window.scrollY - header);
+}
+
 /**
- * Tonight's picks: the mood buttons first, then one row that opens the free text, the runtime limit
- * and the company, then five cards. The About you company answer presets the Watching chip; a chip
- * chosen here lasts until the page is left and is never saved.
+ * Tonight's picks. Before a request: the moods, the text field and the limits line. A request folds
+ * them into one bar over the five cards, and "Change" opens them again with the same values. From
+ * the laptop width nothing folds: the moods stand beside the cards (layout.css). The About you
+ * company answer presets the company; the last request comes back when this visit returns to the screen
+ * (`tonight-session.ts`) and is never saved. `like` is the film of a "Films like this" address
+ * (`/?like=<id>`); `unknown` says that the address names no film to compare with.
  */
-export function Tonight() {
-  const [runtime, setRuntime] = useState<Runtime>('any');
-  /** Null until the preset arrives or the chip is chosen. */
-  const [company, setCompany] = useState<Company | null>(null);
-  const [preset, setPreset] = useState<Preset | null>(null);
-  const [text, setText] = useState('');
-  const [query, setQuery] = useState<Query | null>(null);
-  const { view, run: request, more, restart, refresh, replace, restore } = usePicks();
+export function Tonight({ like = null, unknown = false }: { like?: SeedFilm | null; unknown?: boolean }) {
+  // The server never keeps a request, so its HTML and a first load start with the address alone.
+  const [kept] = useState(() => openingRequest(like));
+  const [runtime, setRuntime] = useState<Runtime>(kept?.runtime ?? 'any');
+  /** Null until the preset arrives or a company is chosen. */
+  const [company, setCompany] = useState<Company | null>(kept?.company ?? null);
+  const [preset, setPreset] = useState<Preset | null>(kept?.preset ?? null);
+  const [drop, setDrop] = useState<readonly RequestPart[]>(kept?.drop ?? []);
+  const [text, setText] = useState(kept?.query.kind === 'text' ? kept.query.text : '');
+  const [limitsOpen, setLimitsOpen] = useState(false);
+  const [query, setQuery] = useState<Query | null>(kept?.query ?? null);
+  const [folded, setFolded] = useState(kept !== null);
+  const { view, run: request, more, restart, retry, replace, restore, clear } = usePicks();
+  /** The line over the first set after Taste. Its place is held from the start, so it moves no card. */
+  const [awaitsChanged, setAwaitsChanged] = useState(hasEarlierRatings);
+  const [changed, setChanged] = useState<{ requestId: string; count: number } | null>(null);
   const [live, setLive] = useState<Summary | null>(null);
   // Until the profile answers, the text follows the summary the head script decided from.
   const stored = useSyncExternalStore(noSubscribe, storedSummary, () => null);
@@ -39,6 +69,9 @@ export function Tonight() {
   const serverHtml = useSyncExternalStore(noSubscribe, () => false, () => true);
   const tasteFilms = (live ?? parseSummary(stored))?.tasteFilms ?? 0;
   const modelReady = useRef(false);
+  const pageRef = useRef<HTMLDivElement>(null);
+  const moodsRef = useRef<HTMLFieldSetElement>(null);
+  const textRef = useRef<HTMLInputElement>(null);
   const resultsRef = useRef<HTMLHeadingElement>(null);
 
   const loadProfile = () =>
@@ -48,6 +81,7 @@ export function Tonight() {
     });
 
   useEffect(() => {
+    if (kept) void run(kept.query, kept.runtime, kept.company, kept.drop);
     // Only the first answer sets the chip, and only while it is not chosen yet.
     loadProfile()
       .then((p) => {
@@ -63,93 +97,206 @@ export function Tonight() {
       .catch(() => {});
   }, []);
 
-  const run = async (q: Query, rt: Runtime, co: Company | null) => {
-    const body = { ...(q.kind === 'mood' ? { moodId: q.moodId } : { text: q.text }), ...companyField(co, preset?.company ?? null), k: PICKS_K, ...(rt !== 'any' ? { maxRuntimeMin: Number(rt) } : {}) };
+  // The second ranking is a request of its own, sent once the cards are on screen: they never wait for it.
+  const answered = view.status === 'done' && !view.failed && !view.refreshing && view.items.length > 0 ? view.data.requestId : null;
+  useEffect(() => {
+    if (!answered || !hasEarlierRatings()) return;
+    api<{ changedByRatings: string[] }>('/api/v1/recommend/changed', { method: 'POST', body: { requestId: answered, ratingsBefore: takeEarlierRatings() } })
+      .then((r) => setChanged({ requestId: answered, count: r.changedByRatings.length }))
+      .catch(() => {})
+      .finally(() => setAwaitsChanged(false));
+  }, [answered]);
+  // A replaced card is not one of the picks the line counts.
+  const changedLine =
+    changed && view.status === 'done' && view.items.every((i) => i.requestId === changed.requestId) ? t.tonight.changedByRatings(changed.count, view.items.length) : '';
+
+  const run = async (q: Query, rt: Runtime, co: Company | null, without: readonly RequestPart[]) => {
+    setDrop(without);
+    keepRequest({ query: q, runtime: rt, company: co, preset, drop: without });
+    const asked = q.kind === 'mood' ? { moodId: q.moodId } : q.kind === 'text' ? { text: q.text } : { seed: { filmId: q.filmId, modifiers: [...q.modifiers] } };
+    const body = { ...asked, ...companyField(co, preset?.company ?? null, without.includes('company')), k: PICKS_K, ...(rt !== 'any' ? { maxRuntimeMin: Number(rt) } : {}), ...(without.length ? { drop: [...without] } : {}) };
     const ok = await request(body, { slowModel: q.kind === 'text' && !modelReady.current });
     if (ok && q.kind === 'text') modelReady.current = true;
+    return ok;
   };
 
-  const ask = (q: Query) => {
+  /** `without`: the parts taken back; a new request has them all again. */
+  const ask = async (q: Query, rt = runtime, co = company, without: readonly RequestPart[] = []) => {
+    const from = document.activeElement;
+    // The address names a film only while its picks show.
+    if (q.kind !== 'like' && window.location.search) window.history.replaceState(null, '', '/');
     setQuery(q);
-    void run(q, runtime, company);
-    // On a phone the results sit below the controls.
-    if (window.matchMedia('(max-width: 999px)').matches) requestAnimationFrame(() => resultsRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }));
+    setFolded(true);
+    setLimitsOpen(false);
+    requestAnimationFrame(() => toPicks(pageRef.current));
+    if (!(await run(q, rt, co, without))) return;
+    // The heading takes the focus, unless the person has moved on to another control meanwhile.
+    requestAnimationFrame(() => {
+      const now = document.activeElement;
+      if (now === from || now === document.body) resultsRef.current?.focus({ preventScroll: true });
+    });
+  };
+
+  /** The request before "Films like this", which comes back when the address no longer names a film. */
+  const beforeLike = useRef<TonightRequest | null>(null);
+  const opened = useRef(like);
+  // "Films like this" on a card of this page, the browser's Back, or the Tonight tab: the address changed, the page stayed.
+  useEffect(() => {
+    if (opened.current === like) return;
+    opened.current = like;
+    if (like) {
+      if (query?.kind !== 'like') beforeLike.current = lastRequest();
+      return void ask(likeQuery(like));
+    }
+    if (query?.kind !== 'like') return;
+    const before = beforeLike.current;
+    beforeLike.current = null;
+    if (before) {
+      setRuntime(before.runtime);
+      setCompany(before.company ?? company);
+      return void ask(before.query, before.runtime, before.company ?? company, before.drop);
+    }
+    keepRequest(null);
+    clear();
+    setQuery(null);
+    setFolded(false);
+  }, [like]);
+  /** A modifier asks again at once. The pressed chip stays, so the page and the focus do not move. */
+  const changeModifiers = (modifiers: OfferedModifier[]) => {
+    if (query?.kind !== 'like') return;
+    const next = { ...query, modifiers };
+    setQuery(next);
+    void run(next, runtime, company, drop);
+  };
+  /** The chooser again, with the same values and the focus on what was chosen. */
+  const openChooser = () => {
+    flushSync(() => setFolded(false));
+    window.scrollTo(0, 0);
+    if (query?.kind === 'mood') moodsRef.current?.querySelector<HTMLElement>('[aria-pressed="true"]')?.focus();
+    else textRef.current?.focus();
   };
   const changeRuntime = (v: Runtime) => {
     setRuntime(v);
-    if (query) void run(query, v, company);
+    if (query) void run(query, v, company, drop);
   };
   const changeCompany = (v: Company) => {
     setCompany(v);
-    if (query) void run(query, runtime, v);
+    if (query) void run(query, runtime, v, drop);
+  };
+  /** The same request without one part: a chip's remove mark, or a row of a request no film fits. */
+  const dropPart = (part: RequestPart) => {
+    if (!query) return;
+    // The limits panel holds a length and a company of its own, and a film request its modifiers.
+    const rt = part === 'runtime' ? 'any' : runtime;
+    const co = part === 'company' ? 'solo' : company;
+    setRuntime(rt);
+    setCompany(co);
+    if (query.kind === 'like' && query.modifiers.some((m) => m === part)) void ask({ ...query, modifiers: query.modifiers.filter((m) => m !== part) }, rt, co, drop);
+    else void ask(query, rt, co, [...new Set([...drop, part])]);
   };
   /** "Did you mean": the request again, with the title in place of the phrase the catalog lacks. */
   const askTitle = (d: DidYouMean) => {
     if (query?.kind !== 'text') return;
     const next = withTitle(query.text, d.phrase, d.title);
     setText(next);
-    ask({ kind: 'text', text: next });
-    // The button leaves with the answer it was in: the focus goes to the results heading.
-    resultsRef.current?.focus({ preventScroll: true });
+    void ask({ kind: 'text', text: next });
   };
+  /** "Change limits" on a card or under a short set: the limits open under the bar and take the focus. */
+  const changeLimits = () => {
+    flushSync(() => setLimitsOpen(true));
+    document.getElementById(FILTERS_TOGGLE)?.focus();
+  };
+  const closeLimits = () => {
+    flushSync(() => setLimitsOpen(false));
+    const toggle = document.getElementById(FILTERS_TOGGLE);
+    // Under the folded request the whole line leaves with its panel.
+    if (toggle?.offsetParent) toggle.focus();
+    else resultsRef.current?.focus();
+  };
+  const understood = view.status === 'done' && !view.failed ? view.data.understood : undefined;
+  // A sentence can name a length or a company, so its line shows the limits of the answer.
+  const limits = understood && query?.kind === 'text' ? limitsLine(understood.maxRuntimeMin ?? null, understood.company) : limitsLine(minutesOf(runtime), company);
   const presetShown = preset?.fromAnswer === true && company === preset.company;
 
   return (
     <>
-      <section className="hero hero-compact hero-tonight" aria-labelledby="tonight-title">
-        <p className="eyebrow visually-hidden-narrow">{t.app.tagline}</p>
+      <section className="hero hero-compact hero-tonight" aria-labelledby="tonight-title" data-folded={folded || undefined}>
         <h1 className="page-title" id="tonight-title">
           {t.tonight.title}
         </h1>
-        <p className="lead visually-hidden-narrow">{t.tonight.lead}</p>
-        {/* Both blocks are always rendered; `data-visitor` on <html> shows at most one (screens.css). */}
-        <p className="first-run" data-testid="first-run">
-          <span>{t.tonight.firstRunTitle}</span>
-          <Link className="tap-link" href="/onboarding">
-            {t.tonight.firstRunAction}
-          </Link>
-          <button type="button" className="link-button" onClick={dismissFirstRun}>
-            {t.tonight.firstRunLater}
-          </button>
-        </p>
-        <div className="taste" data-testid="taste">
-          <p className="taste-note">
-            <span suppressHydrationWarning>{tasteFilms > 0 ? t.tonight.tasteNote(tasteFilms) : ''}</span>
-            {serverHtml && <script dangerouslySetInnerHTML={{ __html: TASTE_NOTE_SCRIPT }} />}{' '}
-            <Link className="tap-link" href="/onboarding">
-              {t.tonight.tasteEdit}
-            </Link>
+        {unknown && !query && (
+          <p className="note" data-testid="like-unknown">
+            {t.tonight.unknownFilm}
           </p>
-          <p className="help" data-testid="taste-neutral">
-            {t.tonight.tasteNeutral}
-          </p>
-        </div>
+        )}
       </section>
 
-      <div className="tonight">
-        <div className="controls controls-tight panel">
-          <MoodPicker value={query?.kind === 'mood' ? query.moodId : null} onPick={(moodId) => ask({ kind: 'mood', moodId })} />
-          <TonightFilters
-            text={text}
-            onText={setText}
-            onSubmit={(typed) => ask({ kind: 'text', text: typed })}
-            runtime={runtime}
-            onRuntime={changeRuntime}
-            company={company}
-            onCompany={changeCompany}
-            companyNote={presetShown && <span data-testid="company-preset">{t.company.preset}</span>}
-          />
-        </div>
-
-        <section className="results" aria-labelledby="results-title" aria-busy={view.status === 'loading'}>
-          <div className="results-head">
-            <h2 className="section-title" id="results-title" ref={resultsRef} tabIndex={-1}>
-              {t.tonight.resultsTitle}
-            </h2>
-            {view.status === 'done' && <UnderstoodChips understood={view.data.understood} />}
+      <div className="ask" ref={pageRef} data-folded={folded || undefined} data-limits={limitsOpen || undefined}>
+        {query && folded && <FoldedRequest query={query} limits={limits} onChange={openChooser} />}
+        <MoodPicker ref={moodsRef} value={query?.kind === 'mood' ? query.moodId : null} onPick={(moodId) => void ask({ kind: 'mood', moodId })} />
+        <div className="ask-main">
+          <FreeTextInput ref={textRef} text={text} onChange={setText} onSubmit={(typed) => void ask({ kind: 'text', text: typed })} />
+          <TonightFilters open={limitsOpen} onOpen={setLimitsOpen} onDone={closeLimits} runtime={runtime} onRuntime={changeRuntime} company={company} onCompany={changeCompany} />
+          <div className="ask-notes">
+            {/* Both blocks are always rendered; `data-visitor` on <html> shows at most one (screens.css). */}
+            <p className="first-run" data-testid="first-run">
+              <span>{t.tonight.firstRunTitle}</span>
+              <Link className="tap-link" href="/onboarding">
+                {t.tonight.firstRunAction}
+              </Link>
+              <button type="button" className="link-button" onClick={dismissFirstRun}>
+                {t.tonight.firstRunLater}
+              </button>
+            </p>
+            <div className="taste" data-testid="taste">
+              <p className="taste-note">
+                <span suppressHydrationWarning>{tasteFilms > 0 ? t.tonight.tasteNote(tasteFilms) : ''}</span>
+                {serverHtml && <script dangerouslySetInnerHTML={{ __html: TASTE_NOTE_SCRIPT }} />}{' '}
+                <Link className="tap-link" href="/onboarding">
+                  {t.tonight.tasteEdit}
+                </Link>
+              </p>
+              <p className="help" data-testid="taste-neutral">
+                {t.tonight.tasteNeutral}
+              </p>
+            </div>
+            {presetShown && (
+              <p className="help" data-testid="company-preset">
+                {t.company.preset}
+              </p>
+            )}
           </div>
-          <PickList view={view} idle={t.tonight.idle} onRefresh={refresh} onRated={setLive} onMore={more} onRestart={restart} onReplace={replace} onRestore={restore} onDidYouMean={askTitle} />
-        </section>
+          {query && (
+            <section className="results" aria-labelledby="results-title" aria-busy={view.status === 'loading'}>
+              <p className="ratings-line" role="status" data-testid="ratings-line" data-waiting={awaitsChanged || undefined}>
+                {changedLine}
+              </p>
+              <div className="results-head">
+                <h2 className="section-title" id="results-title" ref={resultsRef} tabIndex={-1}>
+                  {t.tonight.resultsTitle}
+                </h2>
+                {query.kind === 'like' && <p className="results-like">{requestName(query)}</p>}
+                <UnderstoodChips understood={understood} named={query.kind !== 'text'} onDrop={dropPart}>
+                  {query.kind === 'like' && <SeedModifiers value={query.modifiers} onChange={changeModifiers} />}
+                </UnderstoodChips>
+              </div>
+              <PickList
+                view={view}
+                subject={query.kind === 'like' ? t.tonight.likeSubject(query.title, query.year) : t.tonight.forSubject(requestName(query))}
+                lovedAxes={live?.lovedAxes}
+                onRetry={retry}
+                onRated={setLive}
+                onMore={more}
+                onRestart={restart}
+                onReplace={replace}
+                onRestore={restore}
+                onChangeLimits={changeLimits}
+                onDidYouMean={askTitle}
+                onDrop={dropPart}
+              />
+            </section>
+          )}
+        </div>
       </div>
     </>
   );

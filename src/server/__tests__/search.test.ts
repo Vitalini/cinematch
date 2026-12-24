@@ -1,9 +1,9 @@
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { openDb, type DbHandle } from '../../db/client.ts';
 import { loadFixtureCatalog } from '../../db/fixture-catalog.ts';
 import { film } from '../../db/schema.ts';
-import { buildIndex, loadIndex, normalizeTitle, onlyClosest, queryIndex, trigramSimilarity, type CreditRow, type SearchIndex, type TitleRow } from '../search.ts';
+import { buildIndex, loadIndex, normalizeTitle, onlyClosest, personFilms, queryIndex, queryPeople, trigramSimilarity, type CreditRow, type SearchIndex, type TitleRow } from '../search.ts';
 import { textNames } from '../text-names.ts';
 
 let h: DbHandle;
@@ -34,15 +34,15 @@ describe('normalizeTitle', () => {
     expect(normalizeTitle('Ørnen  Łódź Æon Straße')).toBe('ornen lodz aeon strasse');
   });
 
-  it('is idempotent and ignores case, accents and punctuation', () => {
-    fc.assert(
+  it('is idempotent and ignores case, accents and punctuation', async () => {
+    await fc.assert(
       fc.property(fc.string({ unit: 'grapheme', maxLength: 40 }), (s) => {
         const key = normalizeTitle(s);
         expect(normalizeTitle(key)).toBe(key);
       }),
     );
     const accented: Record<string, string> = { a: 'á', e: 'é', i: 'ï', o: 'ô', u: 'ü', c: 'ç', n: 'ñ' };
-    fc.assert(
+    await fc.assert(
       fc.property(fc.stringMatching(/^[a-z][a-z ]{0,30}$/), fc.constantFrom('', '!', ':', ' - ', '.', ','), (s, punct) => {
         const key = normalizeTitle(s);
         expect(normalizeTitle(s.toUpperCase())).toBe(key);
@@ -109,6 +109,27 @@ describe('queryIndex on the fixture catalog', () => {
       ['Q2', 'person'],
       ['Q1', 'fuzzy'],
     ]);
+  });
+
+  it('names the matching people with their part and the number of films shown', () => {
+    const [person, ...others] = queryPeople(index, 'villeneuve');
+    expect(others).toEqual([]);
+    expect(person).toEqual({ id: expect.stringMatching(/^Q\d+$/), name: 'Denis Villeneuve', role: 'director', films: 4 });
+    expect(personFilms(index, person!.id)!.hits.map((x) => titleOf.get(x.id))).toEqual(titles('villeneuve'));
+    expect(personFilms(index, 'Q1')).toBeNull();
+    expect(queryPeople(index, 'vi')).toEqual([]);
+
+    const title = (id: string, kind: 'film' | 'series', hidden = false): TitleRow => ({ id, kind, title: `Title ${id}`, sitelinks: 1, embedded: true, hidden });
+    const small = buildIndex(
+      [title('Q1', 'film'), title('Q2', 'film'), title('Q3', 'film'), title('Q4', 'film', true), title('Q5', 'series')],
+      [
+        ...['Q1', 'Q2', 'Q4', 'Q5'].map((filmId): CreditRow => ({ personId: 'Q8', name: 'Ana Actor', filmId, role: 'cast' })),
+        { personId: 'Q8', name: 'Ana Actor', filmId: 'Q3', role: 'director' },
+        { personId: 'Q9', name: 'Ana Series', filmId: 'Q5', role: 'cast' },
+      ],
+    );
+    // A hidden film and a series do not count, and a person without films is not listed.
+    expect(queryPeople(small, 'ana')).toEqual([{ id: 'Q8', name: 'Ana Actor', role: 'cast', films: 3 }]);
   });
 
   it('returns nothing for no match, a short query and only the first 100 characters', () => {
@@ -259,12 +280,12 @@ describe('alternate titles', () => {
 });
 
 describe('queryIndex speed', () => {
-  it('answers on 15,000 titles and 70,000 names with a p95 under 20 ms', () => {
-    const rand = fc.sample(fc.stringMatching(/^[a-z]{3,9}( [a-z]{2,9}){0,3}$/), { numRuns: 85_000, seed: 7 });
+  it('answers on 15,000 titles and 70,000 names with a p95 under 20 ms', async () => {
+    const rand = await fc.sample(fc.stringMatching(/^[a-z]{3,9}( [a-z]{2,9}){0,3}$/), { numRuns: 85_000, seed: 7 });
     const titles: TitleRow[] = rand.slice(0, 15_000).map((title, i) => ({ id: `Q${i + 1}`, kind: 'film', title, sitelinks: i % 90, embedded: i % 5 > 0, hidden: false }));
     const credits: CreditRow[] = rand.slice(15_000).map((name, i) => ({ personId: `Q${100_000 + i}`, name, filmId: `Q${(i % 15_000) + 1}`, role: i % 9 ? 'cast' : 'director' }));
     const big = buildIndex(titles, credits);
-    const queries = fc.sample(fc.stringMatching(/^[a-z]{2,8}( [a-z]{1,6})?$/), { numRuns: 50, seed: 11 });
+    const queries = await fc.sample(fc.stringMatching(/^[a-z]{2,8}( [a-z]{1,6})?$/), { numRuns: 50, seed: 11 });
     queryIndex(big, 'warm up', { limit: 20, people: true });
     // The best of three runs per query, so other test files running beside this one do not decide it.
     const times = queries.map((q) =>

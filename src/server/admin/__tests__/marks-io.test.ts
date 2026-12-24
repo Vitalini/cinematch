@@ -1,5 +1,5 @@
 import { eq, sql } from 'drizzle-orm';
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { EMBEDDING_DIM } from '../../../data/embed/model.ts';
 import { openDb, type DbHandle } from '../../../db/client.ts';

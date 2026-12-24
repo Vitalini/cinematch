@@ -1,29 +1,31 @@
 import { expect, test, type Page } from '@playwright/test';
+import { t } from '../src/i18n/index.ts';
 import { EMPTY_ABOUT } from '../src/server/about-answers.ts';
 
 const cards = (page: Page) => page.getByTestId('film-card');
+const rows = (page: Page) => page.getByTestId('search-film');
 const familyTitles = ['Paddington 2', 'My Neighbor Totoro', "Kiki's Delivery Service"];
 
 // The fixture has no Toy Story. Use its named family sequel for the first-result check.
 test('search puts Paddington 2 (2017) first', async ({ page }) => {
   await page.goto('/search?q=paddington%202');
-  const first = cards(page).first();
+  const first = rows(page).first();
   await expect(first.getByRole('heading')).toHaveText('Paddington 2');
-  await expect(first.locator('.card-meta')).toContainText('2017');
+  await expect(first.locator('.film-row-meta')).toContainText('2017');
 });
 
 // Neither Frozen film nor a homonym pair is in the fixture. Check the visible year instead.
 test('search shows My Neighbor Totoro with its year', async ({ page }) => {
   await page.goto('/search?q=my%20neighbor%20totoro');
-  const first = cards(page).first();
+  const first = rows(page).first();
   await expect(first.getByRole('heading')).toHaveText('My Neighbor Totoro');
-  await expect(first.locator('.card-meta')).toContainText('1988');
+  await expect(first.locator('.film-row-meta')).toContainText('1988');
 });
 
 // The fixture has no Wages of Fear. Check a normalised title spelling.
 test('search finds Kiki’s Delivery Service with a curly apostrophe', async ({ page }) => {
   await page.goto(`/search?q=${encodeURIComponent('Kiki’s Delivery Service')}`);
-  await expect(cards(page).first().getByRole('heading')).toHaveText("Kiki's Delivery Service");
+  await expect(rows(page).first().getByRole('heading')).toHaveText("Kiki's Delivery Service");
   await expect(page.getByTestId('search-closest')).toHaveCount(0);
 });
 
@@ -36,9 +38,10 @@ test('With kids and Funny labels the fill and keeps every card in the family poo
   await expect(page.getByTestId('kids-fill')).toHaveText('Only 1 film fits this mood with kids. Close ones follow.');
   await expect(cards(page).first().getByRole('heading')).toHaveText('Paddington 2');
   const totoro = cards(page).filter({ has: page.getByRole('heading', { name: 'My Neighbor Totoro', exact: true }) });
-  await expect(totoro.getByTestId('film-why')).toContainText('Close to ‘Cozy’');
-  await expect(totoro.locator('.card-meta')).toHaveText(/ · Animation$/);
-  for (const title of await cards(page).getByRole('heading').allTextContents()) {
+  await totoro.getByTestId('card-more').click();
+  await expect(totoro).toContainText(t.reasons.closeMood('Cozy'));
+  await expect(totoro.locator('.card-facts')).toHaveText(/ · Animation$/);
+  for (const title of await cards(page).getByRole('heading', { level: 3 }).allTextContents()) {
     expect(familyTitles).toContain(title);
   }
 });
@@ -46,14 +49,12 @@ test('With kids and Funny labels the fill and keeps every card in the family poo
 /** The card titles Tonight shows for a text typed alone on a fresh page. */
 async function typedAlone(page: Page, text: string): Promise<string[]> {
   await page.goto('/');
-  const filters = page.getByTestId('filters-toggle');
-  if ((await filters.getAttribute('aria-expanded')) === 'false') await filters.click();
-  await page.getByLabel('Or describe it').fill(text);
+  await page.getByLabel('Or in your own words').fill(text);
   const answered = page.waitForResponse((r) => r.url().endsWith('/api/v1/recommend') && r.request().method() === 'POST');
-  await page.getByRole('button', { name: 'Find films', exact: true }).click();
+  await page.getByRole('button', { name: 'Find', exact: true }).click();
   await answered;
   await expect(cards(page)).toHaveCount(5);
-  return cards(page).getByRole('heading').allTextContents();
+  return cards(page).getByRole('heading', { level: 3 }).allTextContents();
 }
 
 // City of God is the fixture film with an original title (Cidade de Deus).
@@ -73,7 +74,7 @@ test('a 2010-on About-you profile gets at least three recent Cozy picks', async 
   await page.goto('/');
   await page.getByRole('button', { name: /^Cozy/ }).click();
   await expect(cards(page)).toHaveCount(5);
-  const metadata = await cards(page).locator('.card-meta').allTextContents();
+  const metadata = await cards(page).locator('.card-facts').allTextContents();
   const years = metadata.map((text) => Number(text.match(/^\d{4}/)?.[0]));
   expect(years.filter((year) => year >= 2010).length).toBeGreaterThanOrEqual(3);
 });

@@ -2,14 +2,14 @@
 .shell {
   max-width: var(--content);
   margin: 0 auto;
-  padding: 0 var(--space-5);
+  padding: 0 var(--gutter);
 }
 
 main {
   padding-bottom: calc(var(--tabbar) + var(--space-7) + env(safe-area-inset-bottom));
 }
 
-/* Masthead. On a phone: name and theme control on top, navigation as a tab bar at the bottom. */
+/* Masthead. On a phone: the name on top, the five places as a tab bar at the bottom. */
 .site-header {
   border-bottom: 1px solid var(--rule);
 }
@@ -48,8 +48,7 @@ main {
 .wordmark-name {
   font-family: var(--font-display);
   font-size: var(--text-l);
-  font-weight: var(--weight-semibold);
-  letter-spacing: -0.02em;
+  font-weight: var(--weight-medium);
 }
 
 .site-nav {
@@ -64,18 +63,41 @@ main {
 
 .site-nav > ul {
   display: grid;
-  grid-template-columns: repeat(6, 1fr);
+  grid-template-columns: repeat(5, minmax(0, 1fr));
   max-width: 640px;
   margin: 0 auto;
 }
 
-/* Taste and About sit under "More" in the tab bar. */
-.site-nav .nav-extra {
-  display: none;
+/* The way back on a screen inside a tab. */
+.back-link {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-height: var(--tap);
+  margin-top: var(--space-3);
+  padding-right: var(--space-2);
+  color: var(--accent);
+  font-weight: var(--weight-medium);
+  text-decoration: none;
 }
 
-.site-nav a,
-.nav-more-button {
+.back-link .icon {
+  width: 20px;
+  height: 20px;
+  margin-left: -4px;
+}
+
+.back-link + .hero {
+  padding-top: var(--space-2);
+}
+
+@media (hover: hover) {
+  .back-link:hover {
+    text-decoration: underline;
+  }
+}
+
+.site-nav a {
   position: relative;
   display: flex;
   flex-direction: column;
@@ -86,254 +108,38 @@ main {
   color: var(--ink-muted);
   font-size: var(--text-xs);
   font-weight: var(--weight-medium);
-  letter-spacing: 0.01em;
   white-space: nowrap;
   text-decoration: none;
   transition: color var(--dur-fast) var(--ease);
 }
 
-.site-nav a .icon,
-.nav-more-button .icon {
+.site-nav a .icon {
   width: 22px;
   height: 22px;
 }
 
 @media (hover: hover) {
-  .site-nav a:hover,
-  .nav-more-button:hover {
+  .site-nav a:hover {
     color: var(--ink);
   }
 }
 
-.site-nav a[aria-current='page'],
-.nav-more-button[data-current] {
+.site-nav a[aria-current='page'] {
   color: var(--accent);
+  font-weight: var(--weight-semibold);
 }
 
-.nav-more-button {
-  width: 100%;
-  padding: 0;
-  border: 0;
-  background: none;
-}
-
-.site-nav > ul > li > a[aria-current='page']::before,
-.nav-more-button[data-current]::before {
+.site-nav > ul > li > a[aria-current='page']::before {
   content: '';
   position: absolute;
   top: -1px;
-  left: 28%;
-  right: 28%;
-  height: 2px;
+  left: 20%;
+  right: 20%;
+  height: 3px;
   background: var(--accent);
 }
 
-/* "More": a panel that opens above the tab bar. */
-.nav-more {
-  position: relative;
-}
-
-.nav-more-panel {
-  position: absolute;
-  right: var(--space-2);
-  bottom: calc(100% + var(--space-2));
-  display: grid;
-  gap: var(--space-3);
-  min-width: 220px;
-  padding: var(--space-2);
-  border: 1px solid var(--rule);
-  border-radius: var(--radius-m);
-  background: var(--surface);
-  box-shadow: var(--shadow-l);
-  animation: rise var(--dur) var(--ease) both;
-}
-
-.nav-more-panel[hidden] {
-  display: none;
-}
-
-.nav-more-panel a {
-  flex-direction: row;
-  justify-content: flex-start;
-  gap: var(--space-3);
-  min-height: var(--tap);
-  padding: 0 var(--space-3);
-  border-radius: var(--radius-m);
-  color: var(--ink);
-  font-size: var(--text-s);
-}
-
-@media (hover: hover) {
-  .nav-more-panel a:hover {
-    background: var(--surface-2);
-  }
-}
-
-.nav-more-panel a .icon {
-  width: 20px;
-  height: 20px;
-}
-
-.nav-more-theme {
-  padding: var(--space-2) var(--space-3) var(--space-1);
-  border-top: 1px solid var(--rule);
-}
-
-/* Header tools: the search field (a button on the narrowest screens) and the theme control. */
-.masthead-tools {
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
-  min-width: 0;
-}
-
-.header-search {
-  position: relative;
-  display: none;
-  align-items: center;
-  width: min(280px, 36vw);
-}
-
-.header-search-icon {
-  position: absolute;
-  left: 14px;
-  width: 18px;
-  height: 18px;
-  color: var(--ink-muted);
-  pointer-events: none;
-}
-
-.header-search-input {
-  width: 100%;
-  min-height: var(--tap);
-  padding: 0 var(--space-4) 0 40px;
-  border: 1px solid var(--rule-strong);
-  border-radius: var(--radius-pill);
-  background: var(--surface);
-  color: var(--ink);
-  font-size: var(--text-s);
-  transition: border-color var(--dur-fast) var(--ease), box-shadow var(--dur-fast) var(--ease);
-}
-
-.header-search-input::placeholder {
-  color: var(--ink-muted);
-  opacity: 1;
-}
-
-@media (hover: hover) {
-  .header-search-input:hover {
-    border-color: var(--ink-muted);
-  }
-}
-
-.header-search-input:focus-visible {
-  border-color: var(--accent);
-  outline: none;
-  box-shadow: 0 0 0 3px var(--accent-soft);
-}
-
-.header-search-button {
-  display: grid;
-  place-items: center;
-  width: var(--tap);
-  height: var(--tap);
-  border: 1px solid var(--rule);
-  border-radius: var(--radius-pill);
-  background: var(--surface);
-  color: var(--ink);
-  transition: border-color var(--dur-fast) var(--ease), background-color var(--dur-fast) var(--ease);
-}
-
-@media (hover: hover) {
-  .header-search-button:hover {
-    border-color: var(--rule-strong);
-    background: var(--surface-2);
-  }
-}
-
-.header-search-button[aria-current='page'] {
-  border-color: var(--accent);
-  color: var(--accent);
-}
-
-.header-search-button .icon {
-  width: 20px;
-  height: 20px;
-}
-
-.masthead-theme {
-  display: none;
-}
-
-@media (min-width: 480px) {
-  .header-search {
-    display: flex;
-  }
-
-  .header-search-button,
-  .nav-more-theme {
-    display: none;
-  }
-
-  .masthead-theme {
-    display: block;
-  }
-}
-
-/* Theme control: three icon radios in a small segmented frame. */
-.theme-control {
-  display: inline-flex;
-  padding: 2px;
-  border: 1px solid var(--rule);
-  border-radius: var(--radius-pill);
-  background: var(--surface);
-}
-
-.theme-option {
-  position: relative;
-  display: grid;
-  place-items: center;
-  width: var(--tap);
-  height: var(--tap);
-  border-radius: var(--radius-pill);
-  color: var(--ink-muted);
-  transition: color var(--dur-fast) var(--ease), background-color var(--dur-fast) var(--ease);
-}
-
-.theme-option input {
-  position: absolute;
-  inset: 0;
-  margin: 0;
-  opacity: 0;
-  cursor: pointer;
-}
-
-@media (hover: hover) {
-  .theme-option:hover {
-    color: var(--ink);
-  }
-}
-
-.theme-option:has(input:checked) {
-  background: var(--ink);
-  color: var(--bg);
-}
-
-.theme-option:has(input:focus-visible) {
-  outline: 2px solid var(--accent);
-  outline-offset: 1px;
-}
-
-.theme-option .icon {
-  width: 18px;
-  height: 18px;
-}
-
 @media (min-width: 1000px) {
-  .shell {
-    padding: 0 var(--space-6);
-  }
-
   main {
     padding-bottom: var(--space-8);
   }
@@ -342,21 +148,14 @@ main {
     position: sticky;
     top: 0;
     z-index: 30;
-    margin: 0 calc(-1 * var(--space-6));
-    padding: 0 var(--space-6);
+    margin: 0 calc(-1 * var(--gutter));
+    padding: 0 var(--gutter);
     background: color-mix(in srgb, var(--bg) 90%, transparent);
     backdrop-filter: blur(14px) saturate(1.2);
   }
 
   .masthead {
-    --nav-pad: var(--space-2);
     min-height: 76px;
-  }
-
-  /* The name and the links keep their size; the search field gives up the width instead. */
-  .wordmark,
-  .site-nav {
-    flex-shrink: 0;
   }
 
   .site-nav {
@@ -370,62 +169,26 @@ main {
 
   .site-nav > ul {
     display: flex;
-    gap: var(--space-1);
+    gap: var(--space-2);
     max-width: none;
-  }
-
-  .site-nav .nav-extra {
-    display: list-item;
-    list-style: none;
-  }
-
-  .site-nav .nav-more {
-    display: none;
-  }
-
-  .header-search {
-    flex: 0 1 280px;
-    min-width: 136px;
   }
 
   .site-nav a {
     flex-direction: row;
     min-height: var(--tap);
-    padding: 0 var(--nav-pad);
-    color: var(--ink-muted);
-    font-size: var(--text-s);
-    font-weight: var(--weight-medium);
+    padding: 0 var(--space-4);
+    font-size: var(--text-m);
   }
 
   .site-nav a .icon {
     display: none;
   }
 
-  .site-nav a[aria-current='page'] {
-    color: var(--ink);
-  }
-
   .site-nav > ul > li > a[aria-current='page']::before {
     top: auto;
-    bottom: 4px;
-    left: var(--nav-pad);
-    right: var(--nav-pad);
-    height: 2px;
-  }
-}
-
-/* With the eighth link (Admin) under 1180 px, the links sit a little closer so the row still fits. */
-@media (min-width: 1000px) and (max-width: 1179px) {
-  .site-nav > ul[data-admin] {
-    --nav-pad: 6px;
-    gap: 2px;
-  }
-}
-
-/* From 1180 px the shell has its full width, and the links get their full spacing. */
-@media (min-width: 1180px) {
-  .masthead {
-    --nav-pad: var(--space-3);
+    bottom: 0;
+    left: var(--space-4);
+    right: var(--space-4);
   }
 }
 
@@ -439,15 +202,12 @@ main {
   color: var(--ink-muted);
   font-size: var(--text-xs);
   font-weight: var(--weight-medium);
-  letter-spacing: 0.16em;
-  text-transform: uppercase;
 }
 
 .page-title {
-  font-size: var(--text-xl);
+  font-size: var(--text-2xl);
   font-weight: var(--weight-medium);
-  line-height: 1.2;
-  letter-spacing: -0.015em;
+  line-height: var(--leading-2xl);
 }
 
 .lead {
@@ -455,28 +215,16 @@ main {
   margin-top: var(--space-3);
   color: var(--ink-muted);
   font-size: var(--text-m);
-  line-height: 1.5;
+  line-height: var(--leading-m);
 }
 
 .section-title {
   font-size: var(--text-l);
 }
 
-@media (min-width: 640px) {
-  .lead {
-    font-size: var(--text-l);
-  }
-}
-
 @media (min-width: 1000px) {
   .hero {
     padding: var(--space-8) 0 var(--space-6);
-  }
-
-  .page-title {
-    font-size: var(--text-2xl);
-    line-height: 1.1;
-    letter-spacing: -0.02em;
   }
 }
 
@@ -495,25 +243,29 @@ main {
   }
 }
 
-/* Tonight and Similar: controls, then picks; side by side on a desktop. */
-.tonight {
-  display: grid;
-  gap: var(--space-6);
-}
-
-.controls {
-  display: grid;
-  gap: var(--space-6);
-  align-content: start;
-}
-
-/* Tonight: the filters row sits close under the moods it narrows. */
-.controls-tight {
-  gap: var(--space-4);
-}
-
 .results {
   min-width: 0;
+}
+
+/* What the ratings of the last visit to Taste did to the picks. Its line is held while the answer is on its way. */
+.ratings-line {
+  color: var(--ink-muted);
+  font-size: var(--text-s);
+  line-height: var(--leading-s);
+}
+
+.ratings-line:not(:empty),
+.ratings-line[data-waiting] {
+  min-height: calc(var(--leading-s) * 1em);
+  margin-bottom: var(--space-3);
+}
+
+/* On a phone the longer sentence takes two lines. */
+@media (max-width: 479px) {
+  .ratings-line:not(:empty),
+  .ratings-line[data-waiting] {
+    min-height: calc(var(--leading-s) * 2em);
+  }
 }
 
 .results-head {
@@ -527,48 +279,71 @@ main {
   border-bottom: 1px solid var(--ink);
 }
 
-.results-head .section-title {
-  font-size: var(--text-xl);
+/* The film the picks are like: the folded bar says it below this width. */
+@media (max-width: 1179px) {
+  .results-like {
+    display: none;
+  }
 }
 
-/* A laptop: the moods in a 380 px rail beside the picks, and on Tonight the title and the
-   first-visit or taste line on one row, so the tiles and the five cards fit one screen. */
+.results-head .section-title {
+  font-size: var(--text-xl);
+  line-height: var(--leading-xl);
+}
+
 @media (min-width: 1000px) {
-  .tonight {
-    grid-template-columns: 380px minmax(0, 1fr);
-    gap: 2.5rem;
-    align-items: start;
-  }
-
   .hero-tonight {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: space-between;
-    gap: var(--space-3) var(--space-6);
-    padding: var(--space-5) 0 var(--space-6);
+    padding: var(--space-5) 0 var(--space-4);
+  }
+}
+
+/* Tonight: the chooser, then the picks. A request folds the chooser into one bar; from 1180 px the
+   moods stand as a list beside the request and the picks, and nothing folds. */
+.ask,
+.ask-main {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-4);
+  align-content: start;
+}
+
+.ask-main > .results {
+  margin-top: var(--space-4);
+}
+
+@media (max-width: 1179px) {
+  /* A grid cell would hold the bar in its own row; in a block it sticks along the whole page. */
+  .ask[data-folded] {
+    display: block;
   }
 
-  .hero-tonight .eyebrow,
-  .hero-tonight .lead {
+  .hero-tonight[data-folded] {
     position: absolute;
     width: 1px;
     height: 1px;
-    margin: -1px;
+    padding: 0;
     overflow: hidden;
     clip-path: inset(50%);
-    white-space: nowrap;
   }
 
-  .hero-tonight .first-run,
-  .hero-tonight .taste-note {
-    margin-top: 0;
+  .ask[data-folded] :is(.moods, .text-form, .ask-notes),
+  .ask[data-folded]:not([data-limits]) .limits {
+    display: none;
+  }
+
+  .ask[data-folded] .limits {
+    padding-top: var(--space-3);
+  }
+
+  .ask[data-folded] .results-head {
+    margin-bottom: var(--space-3);
   }
 }
 
-/* In the narrow desktop column the request field and its button stack. */
-@media (min-width: 1000px) {
-  .controls .text-row {
-    grid-template-columns: minmax(0, 1fr);
+@media (min-width: 1180px) {
+  .ask {
+    grid-template-columns: 280px minmax(0, 1fr);
+    gap: 2.5rem;
+    align-items: start;
   }
 }

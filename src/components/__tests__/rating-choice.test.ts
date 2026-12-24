@@ -3,7 +3,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import type { RatingLevel } from '../../server/rating.ts';
 import { ratingRequest } from '../feedback-client.ts';
-import { nextLevel, RatingChoice, RatingLegend } from '../RatingChoice.tsx';
+import { nextLevel, RatingChoice } from '../RatingChoice.tsx';
 import { seriesRatingBody } from '../SeriesCard.tsx';
 import { levelOf, storedRating } from '../useRatings.ts';
 
@@ -31,6 +31,7 @@ describe('the rating control', () => {
     expect(html).toContain('>Loved it<');
     expect(html).toContain('>It was OK<');
     expect(html).toContain('>Not for me<');
+    expect(html).not.toContain('<svg');
   });
 
   it('puts the first level in the tab order when nothing is checked', () => {
@@ -39,19 +40,6 @@ describe('the rating control', () => {
       ['false', '-1'],
       ['false', '-1'],
     ]);
-  });
-
-  it('draws icons only on a Taste tile, with the words kept as the names, and a legend that shows them', () => {
-    const html = renderToStaticMarkup(createElement(RatingChoice, { title: 'Arrival', value: 'loved', onChange: () => {}, tile: true }));
-    expect(html).toContain('class="rating-choice rating-choice-tile"');
-    expect(html).toContain('<span class="visually-hidden">Loved it</span>');
-    expect(html).toContain('<span class="visually-hidden">It was OK</span>');
-    expect(html).toContain('<span class="visually-hidden">Not for me</span>');
-    expect(radios(html).map((r) => r.checked)).toEqual(['true', 'false', 'false']);
-    expect(render('loved')).not.toContain('visually-hidden');
-    const legend = renderToStaticMarkup(createElement(RatingLegend));
-    expect(legend).toContain('aria-hidden="true"');
-    expect([...legend.matchAll(/<\/svg>([^<]+)<\/li>/g)].map(([, word]) => word)).toEqual(['Loved it', 'It was OK', 'Not for me']);
   });
 
   it('saves a film level as its kind with no rating, and clears it by taking the film off the history', () => {

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { t } from '../../i18n/index.ts';
-import { birthYearError } from '../BirthYearField.tsx';
+import { birthYearError } from '../birth-year.ts';
 
 const THIS_YEAR = 2026;
 

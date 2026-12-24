@@ -1,7 +1,9 @@
 import { expect, test, type Page } from '@playwright/test';
+import { showAllFilms } from './taste.ts';
 import { t } from '../src/i18n/index.ts';
-import { aboutSentence } from '../src/components/about-sentence.ts';
+import { aboutShort } from '../src/components/about-sentence.ts';
 import { EMPTY_ABOUT, type AboutYou } from '../src/server/about-answers.ts';
+import { expectInHistory } from './lists.ts';
 
 const answers: AboutYou = {
   watchWith: ['partner'], lovedGenres: ['comedy', 'drama'], neverGenres: ['thriller'],
@@ -32,6 +34,18 @@ async function save(page: Page) {
   await expect(page.getByTestId('about-step')).toHaveCount(0);
   await expect(page.getByTestId('onboarding-film').first()).toBeVisible();
 }
+/** Opens the form from its row on You. */
+async function edit(page: Page) {
+  await page.goto('/you');
+  await page.getByTestId('you-about').click();
+  await expect(page.getByTestId('about-step')).toHaveAttribute('data-mode', 'edit');
+}
+/** Saves the form opened from You, which goes back there. */
+async function saveEdit(page: Page) {
+  await page.getByTestId('about-continue').click();
+  await expect(page).toHaveURL(/\/you$/);
+  await expect(page.getByTestId('you')).toHaveAttribute('data-state', 'ready');
+}
 async function seed(page: Page, about: AboutYou) {
   await page.goto('/onboarding');
   await expect(page.getByTestId('about-step')).toHaveAttribute('data-mode', 'first');
@@ -46,32 +60,31 @@ test('Skip discards all entered answers and films and never asks again', async (
   const writes: string[] = [];
   page.on('request', (r) => { if (['PATCH', 'POST'].includes(r.method())) writes.push(r.url()); });
   await page.getByTestId('about-skip').click();
-  await expect(page.getByTestId('onboarding-film')).toHaveCount(30);
+  await expect(page.getByTestId('onboarding-film')).toHaveCount(6);
   await page.reload();
-  await expect(page.getByTestId('onboarding-film')).toHaveCount(30);
+  await expect(page.getByTestId('onboarding-film')).toHaveCount(6);
   await expect(page.getByTestId('about-step')).toHaveCount(0);
   expect(await profile(page)).toMatchObject({ about: null, birthYear: null, marked: 0 });
   expect(writes).toEqual([]);
 });
 
-test('all seven answers save, the sentence appears and no answers enter localStorage', async ({ page }) => {
+test('all seven answers save, You shows them and no answers enter localStorage', async ({ page }) => {
   await page.goto('/onboarding');
   await fillAnswers(page);
   await addFilm(page, 'Paddington', 'Paddington 2');
   await save(page);
   expect(await profile(page)).toMatchObject({ birthYear: 1990, about: answers, marked: 1 });
-  await expect(page.getByTestId('about-summary-text')).toHaveText(aboutSentence(answers)!);
-  await expect(page.getByTestId('about-summary-text')).not.toContainText('1990.');
+  await expect(page.getByTestId('about-summary')).toHaveCount(0);
+  await page.goto('/you');
+  await expect(page.getByTestId('you-about')).toContainText(aboutShort(1990, answers));
   const values = await page.evaluate(() => Object.values(localStorage));
   for (const value of values) for (const privateValue of ['comedy', 'drama', 'thriller', 'gentle', 'partner', '1990s', '1990']) {
     expect(value).not.toContain(privateValue);
   }
-  await page.goto('/history');
-  await expect(page.getByTestId('history').getByTestId('list-film').filter({ hasText: 'Paddington 2' })
-    .getByRole('radio', { name: t.rating.loved, exact: true })).toHaveAttribute('aria-checked', 'true');
+  await expectInHistory(page, { 'Paddington 2': t.rating.loved });
 });
 
-test('the form has its own page head; the Taste head comes back with the grid and takes the focus', async ({ page }) => {
+test('the form has its own page head; the Taste head comes back with the films and takes the focus, and Cancel in an edit goes back to You', async ({ page }) => {
   await page.goto('/onboarding');
   const step = page.getByTestId('about-step');
   const h1 = page.locator('h1');
@@ -86,22 +99,31 @@ test('the form has its own page head; the Taste head comes back with the grid an
   // One line: the box is one line height tall, give or take sub-pixel rounding.
   expect(Math.round(await lead.evaluate((el) => el.getBoundingClientRect().height / parseFloat(getComputedStyle(el).lineHeight)))).toBe(1);
   await expect(step.getByText(t.aboutYou.lead, { exact: true })).toBeVisible();
-  await expect(page.getByText(t.onboarding.title, { exact: true })).toHaveCount(0);
+  await expect(page.getByRole('heading', { name: t.onboarding.title, exact: true })).toHaveCount(0);
   await expect(page.getByText(t.onboarding.lead, { exact: true })).toHaveCount(0);
   await page.getByTestId('about-skip').click();
   await expect(page.getByTestId('onboarding-film').first()).toBeVisible();
   await expect(h1).toHaveCount(1);
   await expect(h1).toHaveText(t.onboarding.title);
   await expect(h1).toBeFocused();
-  await page.getByTestId('about-edit').click();
-  await expect(step).toHaveAttribute('data-mode', 'edit');
+  await edit(page);
   await expect(h1).toHaveCount(1);
   await expect(h1).toHaveText(t.aboutYou.editTitle);
   await expect(h1).toBeFocused();
-  await expect(page.getByText(t.onboarding.title, { exact: true })).toHaveCount(0);
+  await expect(page.getByRole('heading', { name: t.onboarding.title, exact: true })).toHaveCount(0);
+  await expect(page.getByTestId('back-link')).toHaveText(t.nav.you);
   await page.getByTestId('about-skip').click();
-  await expect(h1).toHaveText(t.onboarding.title);
-  await expect(h1).toBeFocused();
+  await expect(page).toHaveURL(/\/you$/);
+  await expect(h1).toHaveText(t.nav.you);
+});
+
+test('the Taste tab leaves the edit form', async ({ page }) => {
+  await seed(page, answers);
+  await page.goto('/onboarding?about=edit');
+  await expect(page.getByTestId('about-step')).toHaveAttribute('data-mode', 'edit');
+  await page.getByRole('link', { name: t.nav.taste, exact: true }).click();
+  await expect(page.getByTestId('onboarding-film').first()).toBeVisible();
+  await expect(page.getByTestId('about-step')).toHaveCount(0);
 });
 
 test('a year error waits until the field is left, and Continue with a bad year keeps the form and the answers', async ({ page }) => {
@@ -176,19 +198,14 @@ test('three favourite films become Loved it ratings and a fourth cannot be added
   await expect(page.getByRole('button', { name: t.aboutYou.films.addLabel('Taxi Driver'), exact: true })).toBeDisabled();
   await save(page);
   expect(await profile(page)).toMatchObject({ marked: 3, about: null });
-  await page.goto('/history');
-  for (const title of ['Paddington 2', 'Arrival', 'Memento']) {
-    await expect(page.getByTestId('history').getByTestId('list-film').filter({ hasText: title })
-      .getByRole('radio', { name: t.rating.loved, exact: true })).toHaveAttribute('aria-checked', 'true');
-  }
+  await expectInHistory(page, { 'Paddington 2': t.rating.loved, Arrival: t.rating.loved, Memento: t.rating.loved });
 });
 
 test('edit pre-fills all answers, saves changes and orders the Taste themes', async ({ page }) => {
   await page.goto('/onboarding');
   await fillAnswers(page);
   await save(page);
-  await page.getByTestId('about-edit').click();
-  await expect(page.getByTestId('about-step')).toHaveAttribute('data-mode', 'edit');
+  await edit(page);
   await expect(page.getByTestId('about-year-input')).toHaveValue('1990');
   for (const [question, values] of [
     ['about-watch', answers.watchWith], ['about-loved', answers.lovedGenres],
@@ -199,14 +216,16 @@ test('edit pre-fills all answers, saves changes and orders the Taste themes', as
   await expect(page.getByTestId('about-continue')).toHaveText(t.aboutYou.save);
   await chip(page, 'about-never', 'thriller').click();
   await chip(page, 'about-never', 'crime').click();
-  await save(page);
+  await saveEdit(page);
   const changed: AboutYou = { ...answers, neverGenres: ['crime'] };
   expect((await profile(page)).about).toEqual(changed);
-  await expect(page.getByTestId('about-summary-text')).toHaveText(aboutSentence(changed)!);
+  await page.getByRole('link', { name: t.nav.taste, exact: true }).click();
+  await expect(page.getByTestId('onboarding-film').first()).toBeVisible();
   const themes = page.locator('.theme-chips button');
   await expect(themes.nth(0)).toHaveAttribute('data-testid', 'pack-default');
   await expect(themes.nth(1)).toHaveAttribute('data-theme', 'comedy');
   await expect(themes.nth(2)).toHaveAttribute('data-theme', 'drama');
+  await page.getByTestId('all-packs').click();
   await expect(page.getByTestId('theme-chip').and(page.locator('[data-theme="crime"]'))).toHaveCount(0);
 });
 
@@ -218,15 +237,15 @@ test('URL edit can cancel without saving or clear the year on Save', async ({ pa
   await page.getByTestId('about-year-input').fill('');
   await chip(page, 'about-loved', 'comedy').click();
   await page.getByTestId('about-skip').click();
-  await expect(page).toHaveURL(/\/onboarding$/);
+  await expect(page).toHaveURL(/\/you$/);
   expect(await profile(page)).toMatchObject({ birthYear: 1990, about: answers });
-  await page.getByTestId('about-edit').click();
+  await edit(page);
   await page.getByTestId('about-year-input').fill('');
-  await save(page);
+  await saveEdit(page);
   expect(await profile(page)).toMatchObject({ birthYear: null, about: answers });
 });
 
-test('never genres leave the Taste grid and packs and explicit naming lifts the pick filter', async ({ page }) => {
+test('never genres leave the Taste films and packs and explicit naming lifts the pick filter', async ({ page }) => {
   await seed(page, { ...EMPTY_ABOUT, neverGenres: ['thriller'] });
   await page.reload();
   const response = await page.request.get('/api/v1/onboarding');
@@ -234,7 +253,7 @@ test('never genres leave the Taste grid and packs and explicit naming lifts the 
   const data = await response.json() as { films: { id: string; genres: string[] }[] };
   expect(data.films.length).toBeGreaterThan(0);
   for (const film of data.films) expect(film.genres).not.toContain('thriller');
-  await expect(page.getByTestId('onboarding-film')).toHaveCount(data.films.length);
+  await showAllFilms(page, data.films.length);
   expect(await page.getByTestId('onboarding-film').evaluateAll((els) => els.map((el) => el.getAttribute('data-film-id')))).toEqual(data.films.map((f) => f.id));
   const pack = await page.request.get('/api/v1/onboarding?pack=drama');
   expect(pack.ok()).toBe(true);
@@ -263,15 +282,13 @@ test('Gentle is reported by the API and by the Tonight ceiling chip', async ({ p
   await expect(page.getByTestId('understood-ceiling')).toHaveText(t.understood.ceiling.gentle);
 });
 
-test('an existing profile sees the invitation rather than a forced form', async ({ page }) => {
-  await page.goto('/history');
-  await expect(page.getByTestId('history-age')).toBeVisible();
+test('an existing profile sees the films rather than a forced form', async ({ page }) => {
+  await page.goto('/you');
+  await expect(page.getByTestId('you-about')).toContainText(t.you.aboutEmpty);
   expect((await page.request.patch('/api/v1/profile', { data: { birthYear: 1990 } })).ok()).toBe(true);
   await page.goto('/onboarding');
   await expect(page.getByTestId('onboarding-film').first()).toBeVisible();
   await expect(page.getByTestId('about-step')).toHaveCount(0);
-  await expect(page.getByTestId('about-summary')).toHaveAttribute('data-state', 'invite');
-  await expect(page.getByTestId('about-edit')).toHaveText(t.aboutYou.invite);
 });
 
 for (const colorScheme of ['light', 'dark'] as const) {

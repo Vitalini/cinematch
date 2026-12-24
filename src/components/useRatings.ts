@@ -6,7 +6,7 @@ import { t } from '../i18n/index.ts';
 import { levelKind, RATED_KINDS, ratingLevel, type RatedKind, type RatingLevel } from '../server/rating.ts';
 import { rateFilm, sendReaction } from './feedback-client.ts';
 import { createSaveQueue } from './save-queue.ts';
-import { toastOf, type ToastMessage } from './Toast.tsx';
+import { messageOf, type CardMessage } from './InlineMessage.tsx';
 import { rememberSummary, type Summary } from './visitor.ts';
 
 /** What the latest row of a rated film stores: the kind, and a 1-10 rating in old rows. */
@@ -29,58 +29,71 @@ export const storedLevel = (level: RatingLevel | null): StoredRating | null => (
 type Titled = { id: string; title: string };
 
 /**
- * The ratings of a set of film cards or tiles. A tap shows the new level at once and saves it
+ * The ratings of a set of film cards or rows. A tap shows the new level at once and saves it
  * through one queue, so saves run in tap order; a failed save puts the level back and shows an
- * error. On cards (`toasts`) each save shows a status line with an undo that restores the row as it
- * was, its kind and any old 1-10 rating included. Every save keeps the profile summary for the next
+ * error that can send it again. Where `confirms` allows it, a save says so (`savedText`, else the film and
+ * its level) with an undo that restores the row as it was, its kind and any old 1-10 rating included. Every save keeps the profile summary for the next
  * first paint and passes it to `onSaved`.
  */
 export function useRatings({
   say,
   requestIdOf,
   onSaved,
-  toasts = true,
+  onChanged,
+  confirms = () => true,
+  savedText,
+  clearedText,
 }: {
-  say(m: ToastMessage): void;
+  say(m: CardMessage, filmId: string): void;
   /** The pick request that brought a film's card, saved with its rating. */
   requestIdOf?(filmId: string): string | undefined;
   onSaved?(s: Summary): void;
-  toasts?: boolean;
+  /** A save changed the stored rating of a film. */
+  onChanged?(filmId: string, from: StoredRating | null, to: StoredRating | null): void;
+  /** Which films get a message with Undo after a save; every film when left out. */
+  confirms?(filmId: string): boolean;
+  savedText?: string;
+  /** Said when a rating is taken away, else the film and its history. */
+  clearedText?: string;
 }) {
   const [shown, setShown] = useState<ReadonlyMap<string, StoredRating | null>>(new Map());
   const [queue] = useState(() => createSaveQueue<StoredRating>((id, v) => setShown((m) => new Map(m).set(id, v))));
 
   const valueOf = (id: string, initial: StoredRating | null) => (shown.has(id) ? shown.get(id)! : initial);
 
-  /** Shows `next` and saves it; an old 1-10 rating goes back as a rated "seen", which the server stores by its band. */
+  /** Shows `next` and saves it, answering the message of a failure; an old 1-10 rating goes back as a rated "seen", which the server stores by its band. */
   const save = async (film: Titled, next: StoredRating | null, before: StoredRating | null, requestId = requestIdOf?.(film.id)) => {
     const extra = requestId ? { requestId } : {};
-    const failure = await queue.set(film.id, next, before, async () => {
+    const failure = await queue.set(film.id, next, before, async (from) => {
       const summary = await (next?.rating != null ? sendReaction(film.id, 'seen', { rating: next.rating, ...extra }) : rateFilm(film.id, levelOf(next), extra));
+      onChanged?.(film.id, from, next);
       rememberSummary(summary);
       onSaved?.(summary);
     });
-    if (failure) say(toastOf({ text: t.actions[failure], tone: 'error' }));
-    return !failure;
+    return failure ? messageOf({ text: t.actions[failure], tone: 'error' }) : null;
+  };
+
+  const rate = async (film: Titled, level: RatingLevel | null, initial: StoredRating | null = null): Promise<void> => {
+    const before = valueOf(film.id, initial);
+    const next = storedLevel(level);
+    const requestId = requestIdOf?.(film.id);
+    const failed = await save(film, next, before, requestId);
+    if (failed) return say({ ...failed, onRetry: () => void rate(film, level, initial) }, film.id);
+    if (!confirms(film.id)) return;
+    const undo = async () => {
+      const kept = await save(film, before, next, requestId);
+      say(kept ? { ...kept, onRetry: () => void undo() } : messageOf({ text: t.actions.undoneOnly }), film.id);
+    };
+    say(messageOf({ text: level ? (savedText ?? t.rating.saved(film.title, t.rating[level])) : (clearedText ?? t.rating.cleared(film.title)), onUndo: () => void undo() }), film.id);
   };
 
   return {
     /** The level a film shows: the last change made here, else `initial`, what the server sent. */
     levelOf: (id: string, initial: StoredRating | null = null) => levelOf(valueOf(id, initial)),
-    rate: async (film: Titled, level: RatingLevel | null, initial: StoredRating | null = null) => {
-      const before = valueOf(film.id, initial);
-      const next = storedLevel(level);
-      const requestId = requestIdOf?.(film.id);
-      if (!(await save(film, next, before, requestId)) || !toasts) return;
-      say(
-        toastOf({
-          text: level ? t.rating.saved(film.title, t.rating[level]) : t.rating.cleared(film.title),
-          onUndo: () => void save(film, before, next, requestId).then((ok) => ok && say(toastOf({ text: t.actions.undoneOnly }))),
-        }),
-      );
-    },
-    /** How many films show a level: those changed here and those in `initial` that were not. */
-    countRated: (initial: ReadonlyMap<string, StoredRating | null>) => [...new Set([...initial.keys(), ...shown.keys()])].filter((id) => valueOf(id, initial.get(id) ?? null) != null).length,
+    rate,
+    /** The levels shown now: of the films changed here, and of those in `initial` that were not. */
+    levels: (initial: ReadonlyMap<string, StoredRating | null>): RatingLevel[] =>
+      [...new Set([...initial.keys(), ...shown.keys()])].flatMap((id) => levelOf(valueOf(id, initial.get(id) ?? null)) ?? []),
     settled: queue.settled,
   };
 }

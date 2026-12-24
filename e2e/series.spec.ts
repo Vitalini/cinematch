@@ -1,11 +1,13 @@
 import { t } from '../src/i18n/index.ts';
 import { expect, test } from '@playwright/test';
+import { listRow, openRow } from './lists.ts';
 
 test('a series from search: two of five seasons, then the stats split and the history', async ({ page }) => {
   await page.goto('/search?q=breaking%20bad');
-  const card = page.getByTestId('series-card').filter({ hasText: 'Breaking Bad' });
+  const card = page.getByTestId('search-series').filter({ hasText: 'Breaking Bad' });
   await expect(card).toBeVisible();
   await expect(card).toContainText('Series');
+  await openRow(card);
   await expect(card.getByTestId('series-meta')).toContainText('5 seasons · 62 episodes · about 45 min per episode');
 
   await card.getByRole('button', { name: 'Some seasons' }).click();
@@ -17,7 +19,7 @@ test('a series from search: two of five seasons, then the stats split and the hi
 
   // Reload: the progress comes back from the server.
   await page.reload();
-  await expect(page.getByTestId('series-card').filter({ hasText: 'Breaking Bad' }).getByTestId('seasons-seen')).toHaveText('2 of 5');
+  await expect(card.getByTestId('row-line')).toHaveText(t.series.progressSeasons(2, 5));
 
   await page.request.post('/api/v1/reactions', { data: { filmId: 'Q190525', kind: 'seen' } }); // Memento, 113 min
   await page.goto('/stats');
@@ -27,27 +29,29 @@ test('a series from search: two of five seasons, then the stats split and the hi
   await expect(page.getByTestId('time-total')).toContainText('about 20 h 38 min');
   await expect(page.getByTestId('stat-films')).toContainText('1 film · 1 series');
 
-  await page.goto('/history');
-  const row = page.getByTestId('history-series').getByTestId('list-series').filter({ hasText: 'Breaking Bad' });
+  // The series stands among the months of History, with its seasons beside the date.
+  await page.goto('/list?view=history');
+  const row = listRow(page, 'history', 'Breaking Bad');
   await expect(row).toContainText('2 of 5 seasons seen');
-  // The three-level rating and Remove fit without overlap at 390 and 360 px.
-  for (const width of [390, 360]) {
-    await page.setViewportSize({ width, height: 844 });
-    const remove = await row.getByRole('button', { name: 'Remove Breaking Bad' }).boundingBox();
-    const rating = await row.getByTestId('rating-choice').boundingBox();
-    expect(rating!.x, `at ${width} px`).toBeGreaterThanOrEqual(0);
-    expect(rating!.x + rating!.width, `at ${width} px`).toBeLessThanOrEqual(width);
-    expect(remove!.y >= rating!.y + rating!.height || remove!.x >= rating!.x + rating!.width || rating!.x >= remove!.x + remove!.width, `no overlap at ${width} px`).toBe(true);
-    expect(remove!.x + remove!.width, `at ${width} px`).toBeLessThanOrEqual(width);
-  }
-  await row.getByRole('button', { name: 'Remove Breaking Bad' }).click();
-  await expect(page.getByTestId('history-series')).toContainText('No series yet');
+  await expect(row.getByTestId('row-rating')).toHaveCount(0);
+  await openRow(row);
+  await row.getByRole('radio', { name: t.rating.loved, exact: true }).click();
+  await expect(row.getByTestId('row-rating')).toHaveText(t.rating.loved);
+  await row.getByRole('button', { name: t.lists.removeSeries, exact: true }).click();
+  await expect(row.getByTestId('inline-message')).toContainText(t.lists.removed);
+  // Undo brings back the seasons and the rating.
+  await row.getByRole('button', { name: t.actions.undo, exact: true }).click();
+  await expect(row.getByTestId('row-rating')).toHaveText(t.rating.loved);
+  await page.reload();
+  await expect(row).toContainText('2 of 5 seasons seen');
+  await expect(row.getByTestId('row-rating')).toHaveText(t.rating.loved);
 });
 
 test('seen in full with a rating, a second tap takes it off', async ({ page }) => {
   await page.goto('/search?q=friends');
-  const card = page.getByTestId('series-card').filter({ hasText: 'Friends' });
-  await card.getByRole('button', { name: 'Seen in full' }).click();
+  const card = page.getByTestId('search-series').filter({ hasText: 'Friends' });
+  // The row's own button marks the series and opens its rating.
+  await card.locator('[data-action="series-seen"]').click();
   await expect(card.getByRole('button', { name: 'Seen in full' })).toHaveAttribute('aria-pressed', 'true');
   const saved = page.waitForResponse((r) => r.url().endsWith('/api/v1/series/watch') && r.request().method() === 'PUT');
   await card.getByRole('radio', { name: t.rating.loved, exact: true }).click();
@@ -59,8 +63,9 @@ test('seen in full with a rating, a second tap takes it off', async ({ page }) =
   await expect(page.getByTestId('stats-series-ratings').locator('[data-level="loved"]')).toContainText(t.stats.levelCount(1, 100));
 
   await page.goto('/search?q=friends');
-  const again = page.getByTestId('series-card').filter({ hasText: 'Friends' });
-  await expect(again.getByRole('button', { name: 'Seen in full' })).toHaveAttribute('aria-pressed', 'true');
+  const again = page.getByTestId('search-series').filter({ hasText: 'Friends' });
+  await expect(again.getByTestId('row-line')).toHaveText(`${t.search.rated.loved} · ${t.series.full}`);
+  await openRow(again);
   await again.getByRole('button', { name: 'Seen in full' }).click();
   await expect(again.getByRole('button', { name: 'Seen in full' })).toHaveAttribute('aria-pressed', 'false');
   await page.goto('/stats');
@@ -69,10 +74,11 @@ test('seen in full with a rating, a second tap takes it off', async ({ page }) =
 
 test('undo of the first series mark leaves the rating control unchecked', async ({ page }) => {
   await page.goto('/search?q=friends');
-  const card = page.getByTestId('series-card').filter({ hasText: 'Friends' });
+  const card = page.getByTestId('search-series').filter({ hasText: 'Friends' });
+  await openRow(card);
   await card.getByRole('button', { name: 'Seen in full' }).click();
-  await expect(card.getByTestId('rating-choice')).toBeVisible();
-  await page.getByTestId('toast').getByRole('button', { name: 'Undo' }).click();
+  await expect(card.getByTestId('inline-message')).toContainText(t.series.markedFull('Friends'));
+  await card.getByRole('button', { name: t.actions.undo, exact: true }).click();
   await expect(card.getByRole('button', { name: 'Seen in full' })).toHaveAttribute('aria-pressed', 'false');
   await expect(card.getByTestId('rating-choice')).toBeVisible();
   await expect(card.getByRole('radio', { checked: true })).toHaveCount(0);

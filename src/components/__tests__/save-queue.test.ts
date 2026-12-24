@@ -96,4 +96,14 @@ describe('the rating save queue', () => {
     await queue.settled();
     expect(log).toEqual(['start Q1', 'end Q1', 'start Q2', 'end Q2']);
   });
+
+  it('gives a save the last saved value, not the one a failed save showed', async () => {
+    const { queue } = setup();
+    const seen: Array<string | null> = [];
+    const failing = queue.set('Q1', 'loved', null, () => Promise.reject(new Error('offline')));
+    const next = queue.set('Q1', 'ok', 'loved', async (saved) => void seen.push(saved));
+    await Promise.all([failing, next]);
+    await queue.set('Q1', null, 'ok', async (saved) => void seen.push(saved));
+    expect(seen).toEqual([null, 'ok']);
+  });
 });

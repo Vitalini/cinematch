@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import type { ReactNode } from 'react';
 import { t } from '../../i18n/index.ts';
-import { admin, rememberAdminAvailable } from './admin-client.ts';
+import { admin } from './admin-client.ts';
 import { useCurrentJob } from './hooks.ts';
 import { JobBanner } from './JobProgress.tsx';
 
@@ -28,7 +28,6 @@ export function AdminShell({ mode, children }: { mode: 'local' | 'token'; childr
   const job = useCurrentJob();
   const logout = async () => {
     await admin.del('/session').catch(() => {});
-    rememberAdminAvailable(false);
     router.replace('/admin/login');
     router.refresh();
   };

@@ -2,13 +2,15 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { t } from '../../i18n/index.ts';
+import { COUNT_LIMIT } from '../../server/limit-counts.ts';
 import type { Pick, Understood } from '../../server/recommend-service.ts';
-import { PickList, replacedText } from '../PickList.tsx';
+import { outOfPicks, PickList } from '../PickList.tsx';
 import type { RecommendRequestBody } from '../usePicks.ts';
 
 const pick = (n: number): Pick => ({
-  film: { id: `Q${n}`, title: `Film ${n}`, year: 2000 + n, runtimeMin: 100, genres: ['drama'], primaryGenre: 'drama', excerpt: null, wikipediaUrl: null },
+  film: { id: `Q${n}`, title: `Film ${n}`, year: 2000 + n, runtimeMin: 100, genres: ['drama'], primaryGenre: 'drama', excerpt: null, wikipediaUrl: null, directors: [], criticScore: null, awardWins: 0 },
   why: 'A reason',
+  whyKey: 'title:Q1',
   reasons: ['A reason'],
   score: 1,
   onList: false,
@@ -22,8 +24,7 @@ const render = ({
   page = 1,
   more = false,
   replacing = null,
-  noReplacement = null,
-  placed,
+  failed,
 }: {
   understood?: Partial<Understood>;
   request?: RecommendRequestBody;
@@ -33,9 +34,7 @@ const render = ({
   page?: number;
   more?: boolean;
   replacing?: string | null;
-  /** The slot of a card that left with no film to take its place. */
-  noReplacement?: number | null;
-  placed?: string[];
+  failed?: 'request' | 'page';
 }) =>
   renderToStaticMarkup(
     createElement(PickList, {
@@ -48,15 +47,14 @@ const render = ({
         more,
         refreshing: false,
         replacing,
-        noReplacement,
-        placed,
+        ...(failed && { failed }),
       },
-      idle: '',
-      onRefresh: async () => true,
+      onRetry: async () => true,
       onMore: async () => true,
       onRestart: async () => true,
       onReplace: async () => null,
       onRestore: () => false,
+      onChangeLimits: () => {},
       onDidYouMean: () => {},
     }),
   );
@@ -66,44 +64,65 @@ const range = (from: number, to: number) => Array.from({ length: to - from + 1 }
 describe('a request answered with no picks', () => {
   it('says a series is no film and links to it in search', () => {
     const html = answer({ series: { id: 'Q1', title: 'Breaking Bad' } });
-    expect(html).toContain('data-testid="series-notice">“Breaking Bad” is a series. Picks cover films only.<');
+    expect(html).toContain('data-testid="series-notice">Breaking Bad is a series. Picks cover films only.<');
     expect(html).toContain('data-testid="series-search" href="/search?q=Breaking%20Bad">Find Breaking Bad in search<');
     expect(html).not.toContain('film-card');
   });
 
-  it('offers the close title as a button', () => {
+  it('offers the close title as a link', () => {
     const html = answer({ didYouMean: { phrase: 'Arival', filmId: 'Q2', title: 'Arrival', year: 2016 } }, { text: 'like Arival' });
-    expect(html).toMatch(/<button[^>]*data-testid="did-you-mean">Did you mean Arrival \(2016\)\?</);
+    expect(html).toMatch(/<button[^>]*data-testid="did-you-mean">Did you mean Arrival\?</);
   });
 
-  it('quotes text it could not read and links to a search for it', () => {
+  it('says it did not understand, and links to a search for the text', () => {
     const html = answer({ unclear: true }, { text: 'asdfgh' });
-    expect(html).toContain(`data-testid="unclear">${t.tonight.unclear('asdfgh')}<`);
-    expect(html).toContain('I could not read “asdfgh”. Pick a mood or try a genre, a director or a film title.');
+    expect(html).toContain(`data-testid="unclear">${t.tonight.unclear}<`);
     expect(html).toContain('data-testid="unclear-search" href="/search?q=asdfgh">');
   });
 
-  it('says nothing fits when no film passes the limits', () => {
-    const html = answer({}, { moodId: 'cozy' });
-    expect(html).toContain(`data-testid="empty">${t.tonight.empty}<`);
-    expect(html).not.toContain('unclear');
+  it('names each limit that blocks the request, with the films it frees', () => {
+    const html = answer({
+      genres: ['western'],
+      blocking: [{ part: 'era', films: 9 }, { part: 'genres', films: COUNT_LIMIT }, { part: 'company' }],
+    });
+    expect(html).toContain('>No film fits all three</h3>');
+    expect(html).toContain('Take one away and look again.');
+    const rows = [...html.matchAll(/data-testid="without-(\w+)"><span class="link-row-text">(.*?)<\/span><svg/g)].map((m) => [m[1], m[2]!.replace(/<[^>]*>/g, '|')]);
+    expect(rows).toEqual([
+      ['era', '|Any year||9 films|'],
+      ['genres', '|Any genre||100 or more films|'],
+      ['company', '|Without kids|'],
+    ]);
+  });
+
+  it('says the real number of limits', () => {
+    expect(answer({ blocking: [{ part: 'runtime', films: 0 }] })).toMatch(/>No film fits this<.*>No films</);
+    expect(answer({ blocking: [{ part: 'runtime', films: 3 }, { part: 'not_scary' }] })).toMatch(/>No film fits both<.*>3 films</);
+    const none = answer({}, { moodId: 'cozy' });
+    expect(none).toContain('>No film fits this<');
+    expect(none).toContain(t.nothingFits.other);
+    expect(none).not.toContain('link-rows');
   });
 });
 
 describe('pages of picks', () => {
   it('offers five more under a full first page, with no page line', () => {
     const html = render({ items: range(1, 5), more: true });
-    expect(html).toMatch(/<button[^>]*data-testid="more-picks">Five more</);
+    expect(html).toMatch(/<button[^>]*data-testid="more-picks">Show five more</);
     expect(html.indexOf('more-picks')).toBeGreaterThan(html.lastIndexOf('Film 5'));
     expect(html).not.toContain('picks-page');
     expect(html).not.toContain('picks-restart');
     expect(html).toMatch(/<ol class="card-list" start="1"/);
   });
 
-  it('hides the button when fewer than five films came', () => {
+  it('says how many films fit a short first page, with the way to the limits and no next page', () => {
     const html = render({ items: range(1, 3), more: false });
     expect(html).not.toContain('more-picks');
-    expect(html).toContain(t.tonight.fewer(3));
+    const line = html.slice(html.indexOf('data-testid="short-set"'), html.indexOf('</p>', html.indexOf('data-testid="short-set"')));
+    expect(line.replace(/<[^>]*>/g, '')).toContain('Three films fit. Change limits to see more.');
+    expect(line).toMatch(new RegExp(`<button[^>]*>${t.tonight.changeLimits}</button>`));
+    expect(render({ items: range(1, 1) })).toContain('One film fits.');
+    expect(render({ items: range(1, 5) })).not.toContain('short-set');
   });
 
   it('says how many films fit the mood with kids above a page filled from close moods, on the first page only', () => {
@@ -139,6 +158,22 @@ describe('pages of picks', () => {
   });
 });
 
+describe('a request that failed', () => {
+  it('keeps the last good cards under the message, with "Try again"', () => {
+    const html = render({ items: range(1, 5), more: true, failed: 'request' });
+    expect(html).toMatch(/role="alert"[^>]*data-testid="picks-error"/);
+    expect(html).toContain(t.tonight.failed);
+    expect(html.indexOf('picks-error')).toBeLessThan(html.indexOf('Film 1'));
+    expect(html.match(/data-testid="film-card"/g)).toHaveLength(5);
+  });
+
+  it('puts the message of a next page where it was asked for, under the cards', () => {
+    const html = render({ items: range(1, 5), more: true, failed: 'page' });
+    expect(html.indexOf('picks-error')).toBeGreaterThan(html.lastIndexOf('Film 5'));
+    expect(html.indexOf('picks-error')).toBeLessThan(html.indexOf('more-picks'));
+  });
+});
+
 describe('a card replaced in place', () => {
   /** The markup of the card whose title is `title`. */
   const cardOf = (html: string, title: string) => {
@@ -151,7 +186,6 @@ describe('a card replaced in place', () => {
     const busy = cardOf(html, 'Film 2');
     expect(busy).toContain('aria-busy="true"');
     expect(busy).toContain(`data-testid="card-replacing">${t.tonight.replacing}<`);
-    expect(busy).not.toContain('film-why');
     expect(busy).toMatch(/<button[^>]*disabled=""[^>]*data-action="watchlist"/);
     expect(busy).toMatch(/<button[^>]*disabled=""[^>]*data-action="not_this"/);
     expect(busy).toMatch(/<button[^>]*disabled=""[^>]*data-action="hide"/);
@@ -165,57 +199,19 @@ describe('a card replaced in place', () => {
     expect(html.match(/data-testid="film-card"/g)).toHaveLength(5);
   });
 
-  it('says no other film fits in the slot of the card that left, among the four cards left', () => {
-    const items = range(1, 5);
-    const html = render({ request: { moodId: 'cozy' }, items, shown: items.filter((i) => i.film.id !== 'Q2'), noReplacement: 1 });
-    expect(html.match(/data-testid="film-card"/g)).toHaveLength(4);
-    expect(html).not.toContain('Film 2<');
-    expect(html).toContain(`data-testid="no-replacement">${t.tonight.noReplacement}<`);
-    // In the second slot: after the first card, before the third, inside the list.
-    expect(html.indexOf('no-replacement')).toBeGreaterThan(html.indexOf('Film 1<'));
-    expect(html.indexOf('no-replacement')).toBeLessThan(html.indexOf('Film 3<'));
-    expect(html.indexOf('no-replacement')).toBeLessThan(html.lastIndexOf('</ol>'));
-    // The last slot: after every card.
-    const last = render({ request: { moodId: 'cozy' }, items, shown: items.slice(0, 4), noReplacement: 4 });
-    expect(last.indexOf('no-replacement')).toBeGreaterThan(last.indexOf('Film 4<'));
-    expect(last.indexOf('no-replacement')).toBeLessThan(last.lastIndexOf('</ol>'));
-    // The answer was five films: the page does not claim fewer fit.
-    expect(html).not.toContain(t.tonight.fewer(4));
-  });
-
-  it('keeps a card being replaced or put in its slot out of the list announcements, which name the others', () => {
-    const items = range(1, 5);
-    const slotOf = (html: string, title: string) => {
-      const at = html.indexOf(`>${title}</h3>`);
-      return html.slice(Math.max(html.lastIndexOf('<li>', at), html.lastIndexOf('<li ', at)), at);
-    };
-    const busy = render({ request: { moodId: 'cozy' }, items, replacing: 'Q2' });
-    expect(slotOf(busy, 'Film 2')).toContain('aria-live="off"');
-    expect(slotOf(busy, 'Film 3')).not.toContain('aria-live');
-    const placed = render({ request: { moodId: 'cozy' }, items, shown: [items[0]!, pick(9), ...items.slice(2)], placed: ['Q9'] });
-    expect(slotOf(placed, 'Film 9')).toContain('aria-live="off"');
-    expect(slotOf(placed, 'Film 1')).not.toContain('aria-live');
-    expect(placed).toMatch(/^<div aria-live="polite">/);
-  });
-
   it('shows the cards on the page, not the answer that first filled it', () => {
     const items = range(1, 5);
     const html = render({ request: { moodId: 'cozy' }, items, shown: [items[0]!, pick(9), ...items.slice(2)] });
     expect(html).toContain('Film 9<');
     expect(html).not.toContain('Film 2<');
     expect(html.indexOf('Film 9')).toBeLessThan(html.indexOf('Film 3'));
-    expect(html).not.toContain('no-replacement');
   });
 });
 
-describe('the status line of a replaced card', () => {
-  it('names the film that took its place', () => {
-    expect(replacedText('not_this', 'Heat', 'Ronin')).toBe('Fewer films like Heat from now on. Ronin took its place.');
-    expect(replacedText('hide', 'Heat', 'Ronin')).toBe('Heat is hidden and will not come back. Ronin took its place.');
-  });
-
-  it('says only what was saved when no film took its place', () => {
-    expect(replacedText('not_this', 'Heat', null)).toBe(t.actions.notThisNoted('Heat'));
-    expect(replacedText('hide', 'Heat', null)).toBe(t.actions.hidden('Heat'));
+describe('the message over the film that took a slot', () => {
+  it('names the film that left, its title marked', () => {
+    const { text, mark } = outOfPicks('Heat');
+    expect(text).toBe('Heat is out of these picks.');
+    expect(text.slice(mark!.start, mark!.start + mark!.length)).toBe('Heat');
   });
 });

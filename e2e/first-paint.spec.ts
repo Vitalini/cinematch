@@ -1,7 +1,7 @@
 import { t } from '../src/i18n/index.ts';
 import { expect, test, type Page } from '@playwright/test';
 
-/** The sum of layout shifts inside the Tonight hero from navigation start until the profile answered. */
+/** The sum of layout shifts inside Tonight's title and the visitor's line from navigation start until the profile answered. */
 async function heroShift(page: Page): Promise<number> {
   const profile = page.waitForResponse((r) => r.url().endsWith('/api/v1/profile'));
   await page.goto('/');
@@ -9,10 +9,10 @@ async function heroShift(page: Page): Promise<number> {
   // One more frame, so a shift caused by the answer is recorded.
   await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
   return page.evaluate(() => {
-    const hero = document.querySelector('.hero');
+    const parts = [...document.querySelectorAll('.hero, .ask-notes')];
     type Shift = PerformanceEntry & { value: number; sources?: Array<{ node?: Node | null }> };
     const entries = performance.getEntriesByType('layout-shift') as Shift[];
-    return entries.filter((e) => e.sources?.some((s) => s.node && hero?.contains(s.node))).reduce((sum, e) => sum + e.value, 0);
+    return entries.filter((e) => e.sources?.some((s) => s.node && parts.some((p) => p.contains(s.node!)))).reduce((sum, e) => sum + e.value, 0);
   });
 }
 
@@ -63,7 +63,7 @@ test('a rating from a pick prevents a first-run banner flash on the next home lo
   await expect(card).toBeVisible();
   await card.getByTestId('card-more').click();
   await card.getByRole('radio', { name: t.rating.ok, exact: true }).click();
-  await expect(page.getByTestId('toast')).toContainText(t.rating.ok);
+  await expect(card.getByTestId('inline-message')).toContainText(t.rating.savedNext);
   await page.addInitScript(() => {
     addEventListener('DOMContentLoaded', () => {
       document.documentElement.dataset.firstVisitor = document.documentElement.dataset.visitor;
@@ -104,7 +104,7 @@ test('the fresh About you step takes the place of the Taste head and the loading
     // One head at a time: the About you head starts where the Taste head was.
     await expect(page.locator('h1')).toHaveCount(1);
     await expect(page.locator('h1')).toHaveText(t.aboutYou.title);
-    await expect(page.getByText(t.onboarding.title)).toHaveCount(0);
+    await expect(page.getByRole('heading', { name: t.onboarding.title, exact: true })).toHaveCount(0);
     await expect(page.locator('.hero')).toHaveCount(1);
     const head = (await step.locator('.hero').boundingBox())!;
     expect([head.x, head.y]).toEqual([hero.x, hero.y]);

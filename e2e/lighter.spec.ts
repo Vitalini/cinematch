@@ -1,52 +1,188 @@
-import { expect, test, type Page } from '@playwright/test';
-import { cardGenre } from '../src/components/film-label.ts';
+import { expect, test, type Locator, type Page } from '@playwright/test';
+import { shownGenre } from '../src/components/film-label.ts';
 import { genreLabel, t } from '../src/i18n/index.ts';
 import type { FilmView } from '../src/server/films.ts';
 
 const cards = (page: Page) => page.getByTestId('film-card');
-const titles = (page: Page) => cards(page).getByRole('heading').allTextContents();
+const titles = (page: Page) => cards(page).getByRole('heading', { level: 3 }).allTextContents();
 
+const change = (page: Page) => page.getByTestId('request-change');
+
+/** Asks for a mood, through "Change" when the chooser is folded, and waits for its cards. */
 async function mood(page: Page, id: 'cozy' | 'feel_good') {
+  if (await change(page).isVisible()) await change(page).click();
   const response = page.waitForResponse((r) => r.url().endsWith('/api/v1/recommend') && r.request().method() === 'POST');
   await page.getByRole('button', { name: t.moods[id].label, exact: false }).click();
   const answer = await response;
   expect(answer.ok()).toBe(true);
   const data = await answer.json() as { items: { film: FilmView }[] };
-  await expect(cards(page).getByRole('heading')).toHaveText(data.items.map(({ film }) => film.title));
+  await expect(cards(page).getByRole('heading', { level: 3 })).toHaveText(data.items.map(({ film }) => film.title));
   await expect(cards(page)).toHaveCount(5);
   return data;
 }
 
 test.beforeEach(() => test.setTimeout(30_000));
 
-test('the first phone screen holds all twelve moods and a one-line invitation', async ({ page }) => {
+/** The y of an element's bottom edge on the screen. */
+const bottom = async (l: Locator) => { const b = (await l.boundingBox())!; return b.y + b.height; };
+
+test('the first phone screen holds the moods, the text field and the limits above the tab bar', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/');
-  await expect(page.getByTestId('first-run')).toBeVisible();
   await page.evaluate(() => document.fonts.ready);
   const tiles = page.locator('.mood');
   await expect(tiles).toHaveCount(12);
-  expect((await tiles.first().boundingBox())!.y).toBeLessThanOrEqual(220);
+  const tabBar = (await page.getByRole('navigation').last().boundingBox())!.y;
   for (const tile of await tiles.all()) {
-    const box = (await tile.boundingBox())!;
-    // The plan's target; part A measured the last row at 601.
-    expect(box.y + box.height).toBeLessThanOrEqual(771);
+    expect((await tile.boundingBox())!.height).toBeGreaterThanOrEqual(48);
+    expect(await bottom(tile)).toBeLessThanOrEqual(tabBar);
   }
+  for (const part of [page.getByLabel(t.tonight.textLabel), page.getByTestId('limits-line'), page.getByTestId('filters-toggle')]) {
+    await expect(part).toBeVisible();
+    expect(await bottom(part)).toBeLessThanOrEqual(tabBar);
+  }
+  expect(await page.evaluate(() => scrollY)).toBe(0);
+  await expect(page.getByTestId('first-run')).toBeVisible();
   expect((await page.getByTestId('first-run').boundingBox())!.height).toBeLessThanOrEqual(48);
 });
 
-test('five compact cards show one genre each and disclose ratings on demand', async ({ page }) => {
+test('a mood folds the request over the picks, and Change opens it again with the mood in focus', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/');
+  await mood(page, 'cozy');
+  await page.evaluate(() => document.fonts.ready);
+  await expect(page.getByRole('heading', { name: t.tonight.resultsTitle, exact: true })).toBeFocused();
+  await expect(page.getByTestId('picks-status')).toHaveText(t.tonight.arrived(5, t.tonight.forSubject(t.moods.cozy.label)));
+  const first = cards(page).first();
+  const top = (await first.boundingBox())!.y;
+  console.log(`first card top: ${top}`);
+  expect(top).toBeLessThanOrEqual(200);
+  for (const part of [first.getByRole('heading', { level: 3 }), first.getByTestId('film-why'), first.locator('[data-action="watchlist"]')]) await expect(part).toBeInViewport({ ratio: 1 });
+  await expect(page.locator('.mood-grid')).toBeHidden();
+  await expect(page.getByTestId('folded-name')).toHaveText(t.moods.cozy.label);
+
+  // The bar stays with the page, and nothing scrolls in behind it.
+  await cards(page).nth(3).scrollIntoViewIfNeeded();
+  expect((await page.getByTestId('folded-request').boundingBox())!.y).toBe(0);
+
+  await change(page).click();
+  const cozy = page.locator('[data-mood="cozy"]');
+  await expect(cozy).toBeVisible();
+  await expect(cozy).toBeFocused();
+  await expect(cozy).toHaveAttribute('aria-pressed', 'true');
+  await expect(cozy).toBeInViewport({ ratio: 1 });
+});
+
+test('a new limit asks again at once and keeps the mood', async ({ page }) => {
+  await page.goto('/');
+  await mood(page, 'cozy');
+  await change(page).click();
+  await page.getByTestId('filters-toggle').click();
+  const asked = page.waitForRequest((r) => r.url().endsWith('/api/v1/recommend') && r.method() === 'POST');
+  await page.getByRole('radio', { name: t.runtime.upTo(100), exact: true }).check();
+  expect((await asked).postDataJSON()).toMatchObject({ moodId: 'cozy', maxRuntimeMin: 100 });
+  await expect(page.getByTestId('limits-line')).toHaveText('Solo · up to 100 min');
+  await expect(page.locator('[data-mood="cozy"]')).toHaveAttribute('aria-pressed', 'true');
+  await page.getByTestId('limits-done').click();
+  await expect(page.getByTestId('filters-panel')).toBeHidden();
+  await expect(page.getByTestId('filters-toggle')).toBeFocused();
+});
+
+test('a typed sentence folds in quotation marks and Edit leads back to the field', async ({ page }) => {
+  await page.goto('/');
+  await page.getByLabel(t.tonight.textLabel).fill('like Arrival');
+  await page.getByRole('button', { name: t.tonight.textSubmit, exact: true }).click();
+  await expect(page.getByTestId('folded-name')).toHaveText('“like Arrival”');
+  await expect(change(page)).toHaveText(t.tonight.editText);
+  await expect(cards(page).first()).toBeVisible();
+  await change(page).click();
+  await expect(page.getByLabel(t.tonight.textLabel)).toBeFocused();
+  await expect(page.getByLabel(t.tonight.textLabel)).toHaveValue('like Arrival');
+});
+
+test('the request comes back after a visit to another screen', async ({ page }) => {
+  await page.goto('/');
+  await mood(page, 'cozy');
+  const before = await titles(page);
+  await page.locator('.site-nav').getByRole('link', { name: t.nav.list }).click();
+  await expect(page).toHaveURL(/\/list$/);
+  await page.locator('.site-nav').getByRole('link', { name: t.nav.tonight }).click();
+  await expect(page.getByTestId('folded-name')).toHaveText(t.moods.cozy.label);
+  await expect(cards(page).getByRole('heading', { level: 3 })).toHaveText(before);
+});
+
+test('on a low screen the folded request scrolls away with the page', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 560 });
+  await page.goto('/');
+  await mood(page, 'cozy');
+  const bar = page.getByTestId('folded-request');
+  expect(await bar.evaluate((el) => getComputedStyle(el).position)).toBe('static');
+  await page.evaluate(() => scrollTo(0, 900));
+  await expect(bar).not.toBeInViewport();
+});
+
+test('a failed request says so in place, with Try again, and a later failure keeps the picks', async ({ page }) => {
+  await page.goto('/');
+  let fail = true;
+  await page.route('**/api/v1/recommend', (route) => (fail ? route.fulfill({ status: 500, json: { error: 'x' } }) : route.continue()));
+  const cozy = page.locator('[data-mood="cozy"]');
+  await cozy.click();
+  const error = page.getByTestId('picks-error');
+  await expect(error).toContainText(t.tonight.failed);
+  await expect(page.getByTestId('folded-name')).toHaveText(t.moods.cozy.label);
+  fail = false;
+  await error.getByRole('button', { name: t.tonight.retry }).click();
+  await expect(cards(page)).toHaveCount(5);
+  await expect(error).toHaveCount(0);
+  const good = await titles(page);
+
+  fail = true;
+  await change(page).click();
+  await page.locator('[data-mood="feel_good"]').click();
+  await expect(error).toBeVisible();
+  expect(await titles(page)).toEqual(good);
+  fail = false;
+  await error.getByRole('button', { name: t.tonight.retry }).click();
+  await expect(error).toHaveCount(0);
+  await expect(cards(page).getByRole('heading', { level: 3 })).not.toHaveText(good);
+});
+
+test('a slow answer gets its words after one second and more after eight', async ({ page }) => {
+  await page.clock.install();
+  await page.goto('/');
+  let release!: () => void;
+  const held = new Promise<void>((resolve) => { release = resolve; });
+  await page.route('**/api/v1/recommend', async (route) => { await held; await route.continue(); });
+  try {
+    await page.locator('[data-mood="cozy"]').click();
+    const words = page.locator('.loading-words');
+    await expect(words).toBeAttached();
+    await expect(words).toHaveText('');
+    await page.clock.runFor(1100);
+    await expect(words).toHaveText(t.tonight.loading);
+    await page.clock.runFor(7000);
+    await expect(words).toHaveText(t.tonight.slow);
+    release();
+    await page.clock.runFor(1000);
+    await expect(cards(page)).toHaveCount(5);
+  } finally {
+    release();
+    await page.unrouteAll({ behavior: 'wait' });
+  }
+});
+
+test('five cards show one genre each and disclose the detail on demand', async ({ page }) => {
   await page.goto('/');
   const data = await mood(page, 'cozy');
   await page.evaluate(() => document.fonts.ready);
-  const boxes = await cards(page).evaluateAll((els) => els.map((el) => el.getBoundingClientRect().toJSON()));
-  for (const box of boxes) expect(box.height).toBeLessThanOrEqual(216);
-  expect(boxes.at(-1)!.bottom - boxes[0]!.top).toBeLessThanOrEqual(1_130);
+  // One card fits a phone screen whole, from its title to its last control.
+  for (const card of await cards(page).all()) expect((await card.boundingBox())!.height).toBeLessThanOrEqual(page.viewportSize()!.height);
   for (let i = 0; i < 5; i++) {
     const card = cards(page).nth(i);
     const film = data.items[i]!.film;
-    const genre = cardGenre(film) ?? film.genres[0];
+    const genre = shownGenre(film);
     expect(genre).toBeDefined();
-    await expect(card.locator('.card-meta')).toHaveText([
+    await expect(card.locator('.card-facts > span').first()).toHaveText([
       film.year, film.runtimeMin == null ? t.card.unknownRuntime : t.card.minutes(film.runtimeMin), genreLabel(genre!),
     ].filter((x) => x != null).join(' · '));
     await expect(card.getByTestId('card-details')).toBeHidden();
@@ -72,20 +208,21 @@ test('Not this replaces only slot two and Undo restores it without another picks
     await cards(page).nth(1).getByRole('button', { name: t.actions.notThis, exact: true }).click();
     await expect(cards(page).nth(1).getByTestId('card-replacing')).toHaveText(t.tonight.replacing);
     await expect(cards(page).nth(1)).toHaveAttribute('aria-busy', 'true');
-    expect(await titles(page)).toEqual(before);
+    // The slot keeps its place while the other four stay readable.
+    expect(await titles(page)).toEqual(before.filter((_, i) => i !== 1));
     release();
-    await expect(cards(page).nth(1).getByRole('heading')).not.toHaveText(before[1]!);
+    await expect(cards(page).nth(1).getByRole('heading', { level: 3 })).not.toHaveText(before[1]!);
     await expect(page.getByTestId('card-replacing')).toHaveCount(0);
     await expect(cards(page)).toHaveCount(5);
     const after = await titles(page);
     for (const i of [0, 2, 3, 4]) expect(after[i]).toBe(before[i]);
-    await expect(cards(page).nth(1).getByRole('heading')).toBeFocused();
-    await expect(page.getByTestId('toast')).toContainText(t.actions.replaced(before[1]!, after[1]!));
+    await expect(cards(page).nth(1).getByRole('heading', { level: 3 })).toBeFocused();
+    await expect(page.getByTestId('inline-message')).toContainText(t.actions.outOfPicks(before[1]!));
     const replacementRequests = requests;
     expect(replacementRequests).toBeGreaterThan(0);
-    await page.getByTestId('toast').getByRole('button', { name: t.actions.undo, exact: true }).click();
-    await expect(cards(page).getByRole('heading')).toHaveText(before);
-    await expect(cards(page).nth(1).getByRole('heading')).toBeFocused();
+    await page.getByTestId('inline-message').getByRole('button', { name: t.actions.undo, exact: true }).click();
+    await expect(cards(page).getByRole('heading', { level: 3 })).toHaveText(before);
+    await expect(cards(page).nth(1).getByRole('heading', { level: 3 })).toBeFocused();
     expect(requests).toBe(replacementRequests);
   } finally {
     release();
@@ -104,34 +241,52 @@ test('another mood excludes this visit’s picks and returning restores the same
   expect(await titles(page)).toEqual(cozy);
 });
 
-test('the two-line filters row reveals controls and reflects the runtime and company', async ({ page }) => {
+test('the limits line names the limits and opens them in place', async ({ page }) => {
   await page.goto('/');
   const toggle = page.getByTestId('filters-toggle');
   const panel = page.getByTestId('filters-panel');
   await expect(panel).toBeHidden();
-  await expect(page.getByTestId('filters-summary')).toHaveText(t.tonight.filtersSummary(t.runtime.any, t.company.solo));
-  await page.evaluate(() => document.fonts.ready);
-  // Two lines, the name over the summary: 51 px as built, never under a tap target.
-  const height = (await toggle.boundingBox())!.height;
-  expect(height).toBeGreaterThanOrEqual(44);
-  expect(height).toBeLessThanOrEqual(56);
+  await expect(page.getByTestId('limits-line')).toHaveText('Solo · Any length');
+  expect((await toggle.boundingBox())!.height).toBeGreaterThanOrEqual(44);
   await toggle.click();
   await expect(toggle).toHaveAttribute('aria-expanded', 'true');
   await expect(panel).toBeVisible();
-  await expect(page.getByLabel(t.tonight.textLabel)).toBeVisible();
   await page.getByRole('radio', { name: t.runtime.upTo(100), exact: true }).check();
-  await expect(page.getByTestId('filters-summary')).toHaveText(t.tonight.filtersSummary(t.runtime.upTo(100), t.company.solo));
+  await expect(page.getByTestId('limits-line')).toHaveText('Solo · up to 100 min');
 });
 
 test.describe('laptop', () => {
   test.use({ viewport: { width: 1440, height: 900 }, isMobile: false, hasTouch: false });
-  test('all moods and five cards fit the viewport without wrapped labels or sideways scroll', async ({ page }) => {
+  test('a card has its title beside the text', async ({ page }) => {
+    await page.goto('/');
+    await mood(page, 'cozy');
+    await page.evaluate(() => document.fonts.ready);
+    for (const card of await cards(page).all()) {
+      const block = (await card.locator('.card-block').boundingBox())!;
+      const content = (await card.locator('.card-content').boundingBox())!;
+      expect(block.x + block.width).toBeLessThanOrEqual(content.x);
+      expect(Math.abs(block.y - content.y)).toBeLessThanOrEqual(1);
+    }
+  });
+
+  test('the moods stay beside the picks and nothing folds', async ({ page }) => {
+    await page.goto('/');
+    await mood(page, 'cozy');
+    await expect(change(page)).toBeHidden();
+    await expect(page.locator('[data-mood="cozy"]')).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.locator('[data-mood="cozy"] .mood-hint')).toBeVisible();
+    await expect(page.getByLabel(t.tonight.textLabel)).toBeVisible();
+    await expect(page.getByTestId('limits-line')).toBeVisible();
+    expect((await page.locator('.moods').boundingBox())!.width).toBe(280);
+  });
+
+  test('all moods fit the viewport without wrapped labels or sideways scroll', async ({ page }) => {
     await page.goto('/');
     await mood(page, 'cozy');
     await page.evaluate(() => document.fonts.ready);
     await page.evaluate(() => window.scrollTo(0, 0));
     await expect(page.locator('.mood')).toHaveCount(12);
-    for (const item of await page.locator('.mood, [data-testid="film-card"]').all()) {
+    for (const item of await page.locator('.mood').all()) {
       const box = (await item.boundingBox())!;
       expect(box.y).toBeGreaterThanOrEqual(0);
       expect(box.y + box.height).toBeLessThanOrEqual(900);
@@ -202,12 +357,13 @@ test('History times out a silent lists request and Try again loads the lists', a
   await expect(page.getByTestId('stats-empty')).toBeVisible();
   expect((await page.request.post('/api/v1/reactions', { data: { filmId: 'Q20382729', kind: 'seen' } })).ok()).toBe(true);
   await page.route('**/api/v1/profile/lists', () => {});
-  await page.goto('/history');
+  await page.goto('/list?view=history');
   await expect(page.getByTestId('state-slow')).toHaveText(t.tonight.slow, { timeout: 8_000 });
   const error = page.getByTestId('lists-error');
   await expect(error).toContainText(t.errors.timeout, { timeout: 10_000 });
   const retry = error.getByRole('button', { name: t.tonight.retry, exact: true });
   await expect(retry).toBeVisible();
+  await expect(page.locator('main')).not.toContainText(t.lists.historyEmpty);
   await page.unroute('**/api/v1/profile/lists');
   await retry.click();
   await expect(page.getByTestId('history').getByTestId('list-film')).toHaveCount(1);

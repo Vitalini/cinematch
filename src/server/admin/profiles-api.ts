@@ -1,4 +1,5 @@
 import { adminRoute, json, parseOr400, readJson } from './http.ts';
+import { forgetAnswers } from '../runtime.ts';
 import { exportMarks, importMarks, readMarks } from './marks-io.ts';
 import { deleteProfile, listProfiles, profileKey, renameBody, renameProfile, resetMarks, useProfile } from './profiles.ts';
 
@@ -11,7 +12,9 @@ export const renameProfileRoute = adminRoute<ProfileParams>(async ({ rt, req, pa
 });
 export const deleteProfileRoute = adminRoute<ProfileParams>(async ({ rt, params }) => {
   const { id } = parseOr400(profileKey, params);
-  return json(await deleteProfile(rt.db, id));
+  const deleted = await deleteProfile(rt.db, id);
+  forgetAnswers(rt, id);
+  return json(deleted);
 });
 export const exportMarksRoute = adminRoute<ProfileParams>(async ({ rt, params }) => {
   const { id } = parseOr400(profileKey, params);
@@ -23,7 +26,9 @@ export const importMarksRoute = adminRoute<ProfileParams>(async ({ rt, req, para
 });
 export const resetMarksRoute = adminRoute<ProfileParams>(async ({ rt, params }) => {
   const { id } = parseOr400(profileKey, params);
-  return json(await resetMarks(rt.db, id));
+  const reset = await resetMarks(rt.db, id);
+  forgetAnswers(rt, id);
+  return json(reset);
 });
 export const useProfileRoute = adminRoute<ProfileParams>(async ({ rt, params }) => {
   const { id } = parseOr400(profileKey, params);

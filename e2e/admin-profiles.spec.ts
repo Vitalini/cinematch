@@ -3,6 +3,7 @@ import { t } from '../src/i18n/index.ts';
 import { readFile } from 'node:fs/promises';
 import { expect, test } from '@playwright/test';
 import { confirmTyped, createProfile, mutation, profileRow } from './admin-helpers.ts';
+import { openTaste, showAllFilms } from './taste.ts';
 
 test('rename, export, reset, import, switch device and delete a profile with typed confirmation', async ({ page, baseURL }, testInfo) => {
   const id = await createProfile(page.request, baseURL!, 'Admin marks fixture');
@@ -34,8 +35,8 @@ test('rename, export, reset, import, switch device and delete a profile with typ
     await expect(page.getByText('Imported 1; skipped 0 older or duplicate marks; skipped 0 unknown titles.', { exact: true })).toBeVisible();
     await expect(row.locator('[data-label="Film marks"]')).toHaveText('1');
     await row.getByRole('button', { name: 'Use on this device' }).click();
-    await expect(page.getByTestId('toast')).toContainText('This device now uses the selected profile.');
-    await page.goto('/history');
+    await expect(page.getByTestId('admin-notice')).toContainText('This device now uses the selected profile.');
+    await page.goto('/list?view=history');
     await expect(page.getByTestId('history').getByTestId('list-film').filter({ hasText: 'Arrival' })).toBeVisible();
     await page.goto('/admin/profiles');
     await row.getByRole('button', { name: 'Delete profile' }).click();
@@ -53,10 +54,8 @@ test('marks saved through onboarding appear in the admin profile counts', async 
   try {
     expect((await mutation(page.request, baseURL!, `/profiles/${id}/marks`, {}, 'DELETE')).ok()).toBe(true);
     expect((await mutation(page.request, baseURL!, `/profiles/${id}/device`)).ok()).toBe(true);
-    await page.goto('/onboarding');
-    await page.getByTestId('about-step').getByTestId('about-skip').click();
-    const rows = page.getByTestId('onboarding-film');
-    await expect(rows).toHaveCount(30);
+    const rows = await openTaste(page);
+    await showAllFilms(page);
     for (let i = 0; i < 10; i++) await rows.nth(i).getByRole('radio', { name: t.rating.ok, exact: true }).click();
     await page.getByTestId('onboarding-continue').click();
     await expect(page).toHaveURL(/\/$/);

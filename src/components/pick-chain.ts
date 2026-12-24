@@ -1,5 +1,5 @@
 /**
- * "Five more" pages through one request. The server keeps no chain: each page is the same request
+ * "Show five more" pages through one request. The server keeps no chain: each page is the same request
  * with every film the chain has shown, and every film rejected with "Not this", in `exclude`.
  */
 
@@ -33,6 +33,9 @@ export const excludeFor = (chain: Chain, index: number): string[] => unique([...
 /** The chain once page `index` showed `ids`; asked again, the page keeps the films it showed before. */
 export const withPage = (chain: Chain, index: number, ids: readonly string[]): Chain => ({ ...chain, pages: [...chain.pages.slice(0, index), unique([...(chain.pages[index] ?? []), ...ids])] });
 
+/** The chain a failed page is asked again with: `now`, the chain on screen, when it is still that request's; a first page starts it over. */
+export const retryChain = (failed: Chain, now: Chain, index: number): Chain => (now.key !== failed.key ? failed : index === 0 ? newChain(now.key, now.rejected) : now);
+
 /** "Not this" leaves a film out of every page; Undo lets it back. */
 export const withRejected = (chain: Chain, change: { reject?: string; restore?: string }): Chain => ({
   ...chain,
@@ -63,6 +66,20 @@ export function restoredItems<T extends { film: { id: string } }>(items: readonl
   const at = r.next ? items.findIndex((i) => i.film.id === r.next!.film.id) : -1;
   if (at >= 0) return items.map((i, n) => (n === at ? r.old : i));
   return items.length < PICKS_K ? [...items.slice(0, r.slot), r.old, ...items.slice(r.slot)] : null;
+}
+
+/** A film that took a card's slot, and the card its Undo brings back. */
+type Swapped<T> = { old: T; next: T };
+
+/**
+ * The lines a new card must not repeat when the card of `leaving` goes: those of the cards that stay,
+ * and those of the cards an Undo still on the page can bring back. An Undo stands on the card that
+ * took the slot, so it goes with it.
+ */
+export function heldLines<T extends { film: { id: string }; whyKey: string }>(items: readonly T[], swaps: ReadonlyArray<Swapped<T>>, leaving: string): Array<{ filmId: string; key: string }> {
+  const stay = items.filter((i) => i.film.id !== leaving);
+  const undoable = swaps.filter((s) => stay.some((i) => i.film.id === s.next.film.id)).map((s) => s.old);
+  return [...stay, ...undoable].map((i) => ({ filmId: i.film.id, key: i.whyKey }));
 }
 
 /** A next page can be asked for: the last one was full, and the films to leave out fit the API's limit. */

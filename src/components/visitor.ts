@@ -1,3 +1,4 @@
+import type { Axes } from '../engine/types.ts';
 import { t } from '../i18n/index.ts';
 import type { AboutYou } from '../server/about-answers.ts';
 
@@ -20,6 +21,8 @@ export const ABOUT_ASKED_KEY = 'cinematch.ageAsked';
 export interface Summary {
   marked: number;
   tasteFilms: number;
+  /** The average mood of the loved films, from five on. This page only: the browser never stores it. */
+  lovedAxes?: Axes;
 }
 
 /** The block for a stored summary ("<marked>,<tasteFilms>", or null on a first visit). */
@@ -43,7 +46,7 @@ export const VISITOR_SCRIPT = `try{var s=localStorage.getItem('${SUMMARY_KEY}'),
 export const TASTE_NOTE_SCRIPT = `try{var n=document.documentElement.dataset.tasteFilms,e=document.currentScript.previousElementSibling;if(n&&n!=='0')e.textContent=n==='1'?${JSON.stringify(NOTE_ONE)}:${JSON.stringify(NOTE_MANY)}.replace('#',n)}catch(e){}`;
 
 /** localStorage throws in some private modes: a failed read counts as nothing stored, a failed write is dropped. */
-function readKey(key: string): string | null {
+export function readKey(key: string): string | null {
   try {
     return localStorage.getItem(key);
   } catch {
@@ -51,13 +54,13 @@ function readKey(key: string): string | null {
   }
 }
 
-function writeKey(key: string, value: string): void {
+export function writeKey(key: string, value: string): void {
   try {
     localStorage.setItem(key, value);
   } catch {}
 }
 
-function removeKey(key: string): void {
+export function removeKey(key: string): void {
   try {
     localStorage.removeItem(key);
   } catch {}

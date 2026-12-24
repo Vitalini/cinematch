@@ -12,7 +12,7 @@
 
 <p align="center">
   <a href="https://github.com/Vitalini/cinematch/actions/workflows/ci.yml"><img src="https://github.com/Vitalini/cinematch/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
-  <a href="LICENSE"><img src="https://img.shields.io/badge/licence-MIT-a8321b" alt="Licence: MIT"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/licence-MIT-14565c" alt="Licence: MIT"></a>
   <img src="https://img.shields.io/badge/node-%3E%3D22.13-1d1915?logo=node.js&logoColor=white" alt="Node.js 22.13 or newer">
   <img src="https://img.shields.io/badge/TypeScript-strict-3178c6?logo=typescript&logoColor=white" alt="TypeScript">
   <a href="https://www.wikidata.org/wiki/Wikidata:Licensing"><img src="https://img.shields.io/badge/data-Wikidata%20CC0-339966" alt="Data: Wikidata CC0"></a>
@@ -37,17 +37,17 @@ baselines, and every step runs on your laptop from open data. No account, no API
 
 - **Five picks for a mood or a request.** Tap one of 12 moods or type "a dark thriller under 2
   hours". Set a runtime limit and the company (solo, couple, kids). Each pick carries its reasons.
-- **"Like this film, but…"** Similar finds films close to one you name, made lighter, darker,
+- **"Films like this".** From any film, ask for films close to it, and make them lighter, darker,
   shorter or newer.
 - **Search** every title by name, or a director or an actor. It ignores case and accents and
   tolerates a typo or two.
-- **Three one-tap ratings** on cards, list rows and Taste tiles: Loved it, It was OK, Not for me.
+- **Three one-tap ratings** on cards, list rows and Taste rows: Loved it, It was OK, Not for me.
   Tap the checked level to clear it. Rated films count as seen and leave the next picks.
 - **Taste**: about 30 well-known films, title search and theme packs of up to 24 films. Every tap
   saves at once; Show my picks works at any count. Each theme has badges for 10 rated and 10 loved.
 - **About you**: seven optional questions shape the first Taste films and mood picks. Skip saves
-  nothing; a starting-point sentence on Taste and Stats links back to edit the answers.
-- **Optional year of birth**: skip it, change it or remove it in About you or History. It enables
+  nothing; the **You** screen shows them in a line and links back to edit them.
+- **Optional year of birth**: skip it, change it or remove it in About you. It enables
   suitability rules for minors and a mild age prior for generic mood requests.
 - **Stats**: films and series seen, time watched, a three-way rating split, badges, most-loved
   genres, favourite genres, directors, actors and decades.
@@ -79,7 +79,7 @@ flowchart TD
 | Mood fit | Four mood axes (tone, pace, intensity, complexity) and mood fits come from `catalog/film-tags.jsonl`. Films without tags use the zero-shot fallback. | `src/data/axes/`, `src/engine/moods.ts` |
 | Taste vector | Loved films, legacy ratings of 8 or more and the watchlist add up to a taste vector; dislikes pull it away. It was OK excludes a film without tuning taste. Taste reaches half its weight at two ratings. | `src/server/profile.ts`, `src/engine/weights.ts` |
 | Ranking | A weighted score of taste, mood, quality, popularity and content similarity, then maximal marginal relevance for variety, with at most two films per series or primary genre. | `src/engine/score.ts`, `src/engine/mmr.ts` |
-| Reasons | Every pick carries structured reason facts ("close to a film you loved", "fits the mood: slow pace and layered", critic score). Templates turn them into English lines. | `src/engine/reasons.ts`, `src/server/reason-templates.ts` |
+| Reasons | Every pick carries structured reason facts ("close to a film you loved", "fits the mood"). Templates turn the strongest one into a line on the card, or two words for how the film feels. No two of the five cards say the same thing. | `src/engine/reasons.ts`, `src/server/reason-line.ts` |
 
 The engine in `src/engine/` is pure: no database, model, network, clock or randomness. The same
 input gives the same five films. `src/server/recommend-service.ts` wires the parser, the
@@ -175,19 +175,29 @@ and Kids among several answers adds half of `aboutKids` (0.08). A kids reason li
 on a family film that the lean brought into the picks, never for the With-kids filter alone.
 
 **Typed requests show what was read.** People, film titles, series, eras, pace and negation words
-appear in Understood, with notes for dropped phrases. Series get a search link, not film picks.
-Unread text is quoted with a search link; a near title offers a correction instead of silently
-choosing a film. Title chips include the year. Other words can match by meaning. A negated genre
-("not a western", "no romcoms") leaves that genre out of the picks; Understood shows it as Without.
+stand as chips under "Understood as". The remove mark of a chip takes that part back and asks again;
+the rest of the sentence stays. Words the catalog has no fact about, such as "silent" or "with
+subtitles", are named as not used, and so are dropped phrases. Series get a search link, not film
+picks. Text that was not understood gets a search link; a near title offers a correction instead of
+silently choosing a film. Other words can match by meaning. A negated genre ("not a western", "no
+romcoms") leaves that genre out of the picks; its chip says Without.
 
-**Five more gives the next page.** A full page offers five more films with the same limits and
-no title repeated from earlier pages. Asking the same request again also advances when Five more
+**When no film fits, the page says why.** It names each limit of the request with the films that fit
+without it ("Any year · 9 films"). A tap on a row asks again without that limit. No limit leaves
+without a tap, and the age rules and never genres of a profile are never offered.
+
+**A request folds over its films.** On a phone the moods, the text field and the limits fold into one
+bar when the films arrive; Change opens them again. A laptop keeps them beside the films. A new limit
+asks again at once, and a failed request leaves the last films on the page.
+
+**"Show five more" gives the next page.** A full page offers five more films with the same limits and
+no title repeated from earlier pages. Asking the same request again also advances when a next page
 is available. Back to the first five restarts the request; rejected films stay out. When no film
 remains, the page says so and offers a restart.
 
 **No LLM at run time.** The default path uses rules, local embeddings and templates. Two optional
 layers exist and are **off by default**: an LLM that parses free text and rewords reasons, and
-TMDB posters. TMDB data is display-only and never reaches the ranking.
+TMDB ratings. TMDB data is display-only and never reaches the ranking.
 
 ## Quality
 
@@ -291,6 +301,12 @@ Adjectives and commas may stand between "new" and the genre ("new French comedy"
 A refused year ("no films from 2025") and an open range ("up to 2000") are named as not used.
 The word lists are fixed: "a new Lisbon thriller" sets no limit.
 
+A request goes again with `drop`, the parts to leave out: the server reads the same text, then
+takes those parts away (`src/server/request-parts.ts`). A length or a company sent in its own field stays. The embedded text does not change. When no film
+passes, `src/server/limit-counts.ts` counts the films without each limit, 100 at most; a count over one
+second is left out. The words the catalog knows nothing about are a fixed list in `parse-text.ts`: they
+are only named and change no pick.
+
 `eval:text` uses fixed labels. X1–X7 block `npm run eval:gate`; X8 reports the cinephile requests.
 These are measured readings, not a claim that every request is understood.
 
@@ -316,6 +332,7 @@ Reproduce the rule checks on a catalog copy:
 npm run eval:age -- --dir <catalog-copy>   # age P1, P3 and P4: OK; P2 report only
 npm run eval:about -- --dir <catalog-copy> # about A1-A6, A9-A16: OK; A7, A8 report only
 npm run eval:text -- --dir <catalog-copy>  # text X1-X7: OK
+npm run eval:reasons -- --dir <catalog-copy> # reason lines of every mood, no repeats: OK
 ```
 
 ## Quick start
@@ -345,7 +362,7 @@ npm run recommend -- --like "Mary Poppins" --modifier shorter --company kids
 ```
 
 <details>
-<summary><b>Optional layers: TMDB posters and the LLM</b></summary>
+<summary><b>Optional layers: TMDB ratings and the LLM</b></summary>
 
 <br>
 
@@ -354,11 +371,11 @@ behaves exactly as with no keys, and each command prints `SKIP: <reason>` and ex
 
 | Layer | Turn it on | What it adds |
 |---|---|---|
-| Posters | `TMDB_API_TOKEN`, an approved TMDB logo saved as `public/tmdb-logo.svg`, then `npm run tmdb:enrich` | a poster and a TMDB rating badge on cards, with the TMDB credit |
+| TMDB ratings | `TMDB_API_TOKEN`, an approved TMDB logo saved as `public/tmdb-logo.svg`, then `npm run tmdb:enrich` | a TMDB rating in the film details, with the TMDB credit |
 | LLM wording | `ANTHROPIC_API_KEY` and `LLM_ENABLED=true` (`LLM_MODEL`, default `claude-haiku-5-5`; `LLM_DAILY_CALL_CAP`, default 300) | the server parses free text with the LLM and rewords the first reason line of each pick |
 | LLM tagging | `ANTHROPIC_API_KEY` and `LLM_ENABLED=true` (`TAG_COST_CAP_USD`, default 10), then `npm run tag:haiku` | mood axes and mood fits from the Message Batches API instead of the zero-shot tagger |
 
-- **Posters** are display-only: TMDB data never reaches the embeddings, the mood axes, the
+- **TMDB ratings** are display-only: TMDB data never reaches the embeddings, the mood axes, the
   ranking, the reasons or an LLM prompt. A lint rule and a test enforce this. Rows older than six
   months are never shown; `npm run tmdb:purge` deletes all TMDB data. TMDB allows non-commercial
   use only.
@@ -412,7 +429,8 @@ per data folder.
 
 | Route | Does |
 |---|---|
-| `POST /api/v1/recommend` | `{ moodId?, text?, maxRuntimeMin?, company?, seed?, k? }` → five picks with reason lines; `understood.without?` lists active never genres and `understood.ceiling?` reports the intensity ceiling |
+| `POST /api/v1/recommend` | `{ moodId?, text?, maxRuntimeMin?, company?, seed?, k?, exclude?, drop?, taken? }` → five picks with reason lines; `taken` lists the `whyKey` of the cards that stay, so a new card says something else; `drop` lists parts of the request to leave out, such as `runtime` or `newer`; `understood.unknown?` names words that set no limit; `understood.blocking?` lists, when no film fits, each limit with the films that fit without it; `understood.without?` lists active never genres and `understood.ceiling?` reports the intensity ceiling |
+| `POST /api/v1/recommend/changed` | `{ requestId, ratingsBefore }` → `changedByRatings`: the shown films that the same request does not give with the earlier ratings; ranks only, stores nothing |
 | `GET /api/v1/search?q=&limit=` | films, series and the titles of matching people, with the profile's seen state and rating |
 | `GET /api/v1/stats` | counts, time on films and series, ratings, favourites, decades and a 12-month timeline |
 | `GET /api/v1/films/search?q=` | up to eight films by title, for the onboarding and seed pickers |
@@ -456,7 +474,7 @@ curl -s -X POST localhost:4310/api/v1/recommend -H 'content-type: application/js
 
 ## Admin
 
-Open **More → Admin** or `/admin` on the machine running CineMatch. The admin changes the
+Open `/admin` on the machine running CineMatch. The admin changes the
 running database; stop the server before using a terminal command that opens the same PGlite folder.
 
 | Screen | What it does |
@@ -489,8 +507,8 @@ Without `ADMIN_TOKEN`, the admin is in local mode: it opens only for local reque
 the socket peer, Host and forwarding headers; non-local requests get 404. `npm run dev` has local
 mode on. A production server (`npm run start`) has it only with `ADMIN_LOCAL=1`: a proxy on the
 same machine, such as the nginx default `proxy_pass http://127.0.0.1:4310;`, sends a loopback Host
-and no forwarding headers, so every request it passes on looks local. The Admin entry appears
-under More only when this browser has access.
+and no forwarding headers, so every request it passes on looks local. The app has no link
+to the admin: open its address.
 
 Set `ADMIN_TOKEN` to at least 24 characters on any deployment, and always when the app is
 behind a proxy or tunnel. A shorter token turns the admin off for every request, and the server
@@ -567,7 +585,7 @@ scheduled jobs, live log streaming, edits to cast and descriptions, and mood axe
 </table>
 
 Screenshots come from a demo profile. Taste, rating, series and Stats images show the three-level
-ratings and badges. Film covers without a poster are generated from each film's genre, tone and id.
+ratings and badges.
 
 ## Data and licences
 
@@ -579,7 +597,7 @@ ratings and badges. Film covers without a poster are generated from each film's 
 | Wikimedia article views (English Wikipedia) | which new films enter the catalogue | CC0 1.0 | no |
 | [English Wikipedia](https://en.wikipedia.org/wiki/Wikipedia:Copyrights) | leads and plot sections for the model text; excerpts on cards, linked to the article | CC BY-SA 4.0 | no (built locally) |
 | [`BAAI/bge-base-en-v1.5`](https://huggingface.co/BAAI/bge-base-en-v1.5) | text embeddings | MIT | no (downloaded at setup) |
-| TMDB (optional) | posters and a rating badge, display only | TMDB API terms, non-commercial | never |
+| TMDB (optional) | a rating in the film details, display only | TMDB API terms, non-commercial | never |
 | MovieLens `ml-latest-small` (optional) | an extra offline check | GroupLens, research use | never |
 | Newsreader, Inter (`@fontsource-variable`) | typefaces | SIL Open Font License 1.1 | via npm |
 | Lucide (`lucide-react`) | icons | ISC | via npm |
@@ -658,7 +676,7 @@ fixture catalog unchanged. Rebuild them offline with
   from an independent tagger's ages. Known ratings remain part of the suitability check.
 - **About you answers are recommendation inputs, not a parental control.** Never genres and
   intensity do not filter search, title pages, History or My list.
-- **The About you answers and year of birth stay on this machine**, in the local profile row.
+- **The About you answers and year of birth stay on the CineMatch server**, in the profile row.
   They are not in browser storage, cookies, recommendation logs or the marks export, and are not
   sent to the optional LLM. The admin profile list shows an age band and whether answers are
   filled, not their values. An admin backup download contains the About you answers and year of

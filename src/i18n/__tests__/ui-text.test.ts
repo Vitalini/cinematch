@@ -7,8 +7,8 @@ import { openDb, type DbHandle } from '../../db/client.ts';
 import { loadFixture } from '../../db/load-fixture.ts';
 import { tmdbDisplay } from '../../db/schema.ts';
 import { tmdbShown } from '../../server/films.ts';
-import { renderReason, renderReasons } from '../../server/reason-templates.ts';
-import { axisWords, joinWords, t } from '../index.ts';
+import { renderReason } from '../../server/reason-templates.ts';
+import { axisLevel, axisStep, axisWord, axisWords, joinWords, t } from '../index.ts';
 
 describe('UI strings come from the dictionary', () => {
   const eslint = new ESLint();
@@ -27,34 +27,42 @@ describe('UI strings come from the dictionary', () => {
 });
 
 describe('reason templates', () => {
-  const ctx = { title: (id: string) => ({ Q1: 'Arrival', Q2: 'Interstellar' })[id] ?? id, modifiers: [] as const };
+  const ctx = { title: (id: string) => ({ Q1: 'Arrival', Q2: 'Interstellar' })[id] ?? id, modifiers: [] as const, asked: {} };
 
-  it('renders each fact kind as one English line', () => {
-    expect(renderReason({ kind: 'similar_to_liked', filmIds: ['Q1', 'Q2'] }, ctx)).toBe('Close to Arrival and Interstellar, which you loved');
-    expect(renderReason({ kind: 'similar_to_seed', filmId: 'Q1' }, ctx)).toBe('In the spirit of Arrival');
-    expect(renderReason({ kind: 'similar_to_seed', filmId: 'Q1' }, { ...ctx, modifiers: ['lighter', 'shorter'] })).toBe('Like Arrival, but lighter and shorter');
-    expect(renderReason({ kind: 'mood_match', moodId: 'tense', axes: { tone: 0.1, pace: 0.95, intensity: 0.45, complexity: 0.2 } }, ctx)).toBe('Fits ‘Edge of the seat’: fast pace and simple to follow');
-    expect(renderReason({ kind: 'mood_match', moodId: 'cozy', axes: { tone: 0.1, pace: 0.2, intensity: 0.45, complexity: 0.5 } }, ctx)).toBeNull();
-    expect(renderReason({ kind: 'matches_request', similarity: 0.5 }, ctx)).toBe('Close to what you described');
-    expect(renderReason({ kind: 'matches_request', similarity: 0.5, axes: { tone: 0.95, pace: 0.5, intensity: 0.5, complexity: 0.9 } }, ctx)).toBe('Matches what you asked for: dark tone and layered');
-    expect(renderReason({ kind: 'acclaim', criticScore: 0.93, awardWins: 4 }, ctx)).toBe('93% critic score, 4 award wins');
-    expect(renderReason({ kind: 'acclaim', awardWins: 1 }, ctx)).toBe('1 award win');
-    expect(renderReason({ kind: 'runtime_fit', minutes: 94, limit: 100 }, ctx)).toBe('94 min, inside your 100-minute limit');
-    expect(renderReason({ kind: 'hidden_gem', popPct: 0.1 }, ctx)).toBe('A lesser-known pick');
-    expect(renderReason({ kind: 'era_fit' }, ctx)).toBe('From the years your taste in films took shape');
+  it('renders each fact kind as one English sentence', () => {
+    expect(renderReason({ kind: 'similar_to_liked', filmIds: ['Q1', 'Q2'] }, ctx)).toBe('Close to Arrival and Interstellar, which you loved.');
+    expect(renderReason({ kind: 'similar_to_seed', filmId: 'Q1' }, { ...ctx, modifiers: ['lighter', 'shorter'] })).toBe('Like Arrival, but lighter and shorter.');
+    expect(renderReason({ kind: 'mood_match', moodId: 'tense', axes: { tone: 0.8, pace: 0.95, intensity: 0.75, complexity: 0.2 } }, ctx)).toBe('Fits “Edge of the seat”: dark tone, intense.');
+    expect(renderReason({ kind: 'matches_request', similarity: 0.5 }, ctx)).toBe('Close to what you described.');
+    expect(renderReason({ kind: 'hidden_gem', popPct: 0.1 }, ctx)).toBe('A lesser-known film.');
+    expect(renderReason({ kind: 'close_mood', moodId: 'cozy' }, ctx)).toBe('Close to “Cozy”.');
+    expect(renderReason({ kind: 'era_fit' }, ctx)).toBe('From the years your taste in films took shape.');
+  });
+
+  it('has a noun for every genre', () => {
+    expect(Object.keys(t.genreNouns)).toEqual(Object.keys(t.genres));
   });
 
   it('names no age and no year in the era line', () => {
     expect(renderReason({ kind: 'era_fit' }, ctx)).not.toMatch(/\d/);
   });
 
-  it('never leaves a pick without a reason line', () => {
-    expect(renderReasons([], ctx)).toEqual([t.reasons.fallback]);
-  });
-
-  it('joins words and names only the marked axes', () => {
+  it('joins words and names only the axes outside the middle', () => {
     expect(joinWords(['a', 'b', 'c'])).toBe('a, b and c');
     expect(axisWords({ tone: 0.5, pace: 0.6 })).toBe('');
+    expect(axisWords({ tone: 0.7, pace: 0, intensity: 0.2 })).toBe('slow pace, gentle and dark tone');
+  });
+});
+
+describe('the axis scale', () => {
+  it('has three words, with both limits in the middle', () => {
+    expect([0, 0.39, 0.4, 0.6, 0.61, 1].map(axisLevel)).toEqual(['low', 'low', 'mid', 'mid', 'high', 'high']);
+    expect(axisLevel(0.6000000000000001)).toBe('mid');
+    expect([0.25, 0.5, 0.75].map((v) => axisWord('intensity', v))).toEqual(['gentle', 'some tension', 'intense']);
+  });
+
+  it('has five steps', () => {
+    expect([0, 0.25, 0.5, 0.75, 1].map(axisStep)).toEqual([1, 2, 3, 4, 5]);
   });
 });
 
