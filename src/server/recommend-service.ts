@@ -243,7 +243,9 @@ export async function recommendForProfile(rt: Runtime, profileId: string, body: 
   const listed = new Set(latest.filter((r) => r.kind === 'watchlist').map((r) => r.film_id));
   const modifiers = request.seed?.modifiers ?? [];
 
-  const ctx = { title, modifiers, asked: askedLevels(request), seed: seedId ? views.get(seedId) : undefined };
+  // "As you asked" stands for a mood the person picked, never for one the app took from a typed genre.
+  const picked = parsed ? undefined : request.moodId;
+  const ctx = { title, modifiers, asked: askedLevels({ ...request, moodId: picked }), seed: seedId ? views.get(seedId) : undefined };
   const page = result.items.flatMap((item) => (views.has(item.filmId) ? [{ item, film: views.get(item.filmId)! }] : []));
   const lines = cardLines(page.map(({ item, film }) => ({ film, facts: item.reasons })), ctx, body.taken);
   const items = page.map(({ item, film }, n): Pick => {

@@ -1,7 +1,8 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
-import { EMBEDDING_DIM, type Embedder } from '../../data/embed/model.ts';
+import { EMBEDDING_DIM, QUERY_PREFIX, type Embedder } from '../../data/embed/model.ts';
 import { openDb, type DbHandle } from '../../db/client.ts';
 import { loadFixtureCatalog } from '../../db/fixture-catalog.ts';
+import { MOODS } from '../../engine/moods.ts';
 import type { RecommendRequest } from '../../engine/types.ts';
 import { handleProfilePatch, handleRecommend } from '../api.ts';
 import { createPgSource } from '../candidates.ts';
@@ -129,6 +130,25 @@ describe('a part of the request taken back', () => {
     const own = [field, ...(part === 'genres' ? ['namedGenres'] : part === 'slow' || part === 'fast' ? ['axisTarget'] : [])];
     const rest = (r: Record<string, unknown>) => Object.fromEntries(Object.entries(r).filter(([k]) => !own.includes(k)));
     expect(rest(left)).toEqual(rest(full));
+  });
+});
+
+describe('a mood the app takes from a typed genre', () => {
+  it('ranks the picks, and no line says the person asked for its feel', async () => {
+    const romantic = MOODS.findIndex((m) => m.id === 'romantic');
+    const embedder: Embedder = {
+      ...stubEmbedder,
+      embed: async (texts) =>
+        texts.map((text) => {
+          const prompt = MOODS.findIndex((m) => m.prompts.some((p) => text === QUERY_PREFIX + p));
+          return Float32Array.from({ length: EMBEDDING_DIM }, (_, i) => (i === (prompt < 0 ? romantic : prompt) ? 1 : 0));
+        }),
+    };
+    const typed = await createRuntime({ db: h.db, source: rt.source, cookieSecret: 'test-secret-test-secret-test-secret', loadEmbedder: async () => embedder });
+    const answer = (await (await handleRecommend(typed, send('/recommend', 'POST', { text: 'a romance' }))).json()) as RecommendResponse;
+    expect(answer.understood.moodId).toBe('romantic');
+    expect(answer.items.length).toBeGreaterThan(0);
+    for (const { why } of answer.items) expect(why).not.toContain('as you asked');
   });
 });
 
