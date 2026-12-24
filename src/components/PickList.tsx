@@ -6,10 +6,12 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import type { Axes } from '../engine/types.ts';
 import { t } from '../i18n/index.ts';
 import type { Understood } from '../server/recommend-service.ts';
+import type { RequestPart } from '../server/request-parts.ts';
 import { LIST_OF, removeFromList, sendReaction } from './feedback-client.ts';
 import { FilmCard, FilmCardSkeleton } from './FilmCard.tsx';
 import { InlineMessage, messageOf, type CardMessage } from './InlineMessage.tsx';
 import { LoadError, SlowNote, useSlow } from './LoadState.tsx';
+import { NothingFits } from './NothingFits.tsx';
 import { PICKS_K } from './pick-chain.ts';
 import type { PicksView, Replaced, ReplaceKind, ShownItem, Swap } from './usePicks.ts';
 import { useRatings } from './useRatings.ts';
@@ -56,6 +58,7 @@ export function PickList({
   onRestore,
   onChangeLimits,
   onDidYouMean,
+  onDrop,
 }: {
   view: PicksView;
   /** What the picks are for, as the status line says it: Five films "for Cozy". */
@@ -70,6 +73,8 @@ export function PickList({
   onRestore(r: Swap): boolean;
   onChangeLimits?(): void;
   onDidYouMean?(d: DidYouMean): void;
+  /** Asks again without one limit of a request that no film fits. */
+  onDrop?(part: RequestPart): void;
 }) {
   const data = view.status === 'done' ? view.data : null;
   const [listed, setListed] = useState<ReadonlySet<string>>(new Set());
@@ -221,6 +226,7 @@ export function PickList({
         onRestart={page(onRestart)}
         onChangeLimits={onChangeLimits}
         onDidYouMean={onDidYouMean}
+        onDrop={onDrop}
       >
         {(item, replacing) => {
           const { film } = item;
@@ -274,6 +280,7 @@ function Picks({
   onRestart,
   onChangeLimits,
   onDidYouMean,
+  onDrop,
   children: card,
 }: {
   view: PicksView;
@@ -285,6 +292,8 @@ function Picks({
   onRestart(): void;
   onChangeLimits?(): void;
   onDidYouMean?(d: DidYouMean): void;
+  /** Asks again without one limit of a request that no film fits. */
+  onDrop?(part: RequestPart): void;
   children(item: ShownItem, replacing: boolean): ReactNode;
 }) {
   const wait = view.status === 'loading' ? view : null;
@@ -318,7 +327,7 @@ function Picks({
         return (
           <>
             {error}
-            <NoPicks understood={understood} text={request.text} onDidYouMean={onDidYouMean} />
+            <NoPicks understood={understood} text={request.text} onDidYouMean={onDidYouMean} onDrop={onDrop} />
           </>
         );
       if (data.items.length === 0)
@@ -392,9 +401,10 @@ function Picks({
  * Why a request has no picks. A series, a close title and unread text are answered with no picks on
  * purpose, so default picks never pass for an answer; anything else fits no film.
  */
-function NoPicks({ understood, text, onDidYouMean }: { understood: Understood; text?: string; onDidYouMean?(d: DidYouMean): void }) {
+function NoPicks({ understood, text, onDidYouMean, onDrop }: { understood: Understood; text?: string; onDidYouMean?(d: DidYouMean): void; onDrop?(part: RequestPart): void }) {
   const { series, didYouMean } = understood;
   const unclear = understood.unclear && text;
+  if (!series && !didYouMean && !unclear) return <NothingFits understood={understood} onDrop={onDrop} />;
   return (
     <div className="state">
       <SearchX className="state-icon" aria-hidden="true" />
@@ -405,20 +415,18 @@ function NoPicks({ understood, text, onDidYouMean }: { understood: Understood; t
             {t.tonight.seriesSearch(series.title)}
           </Link>
         </>
-      ) : didYouMean && onDidYouMean ? (
-        <button type="button" className="button" onClick={() => onDidYouMean(didYouMean)} data-testid="did-you-mean">
-          {t.tonight.didYouMean(didYouMean.title, didYouMean.year)}
+      ) : didYouMean ? (
+        <button type="button" className="link-button" onClick={() => onDidYouMean?.(didYouMean)} data-testid="did-you-mean">
+          {t.tonight.didYouMean(didYouMean.title)}
         </button>
       ) : unclear ? (
         <>
-          <p data-testid="unclear">{t.tonight.unclear(unclear)}</p>
+          <p data-testid="unclear">{t.tonight.unclear}</p>
           <Link className="button button-ghost" href={searchHref(unclear)} data-testid="unclear-search">
             {t.tonight.unclearSearch}
           </Link>
         </>
-      ) : (
-        <p data-testid="empty">{t.tonight.empty}</p>
-      )}
+      ) : null}
     </div>
   );
 }

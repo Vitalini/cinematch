@@ -175,10 +175,16 @@ and Kids among several answers adds half of `aboutKids` (0.08). A kids reason li
 on a family film that the lean brought into the picks, never for the With-kids filter alone.
 
 **Typed requests show what was read.** People, film titles, series, eras, pace and negation words
-appear in Understood, with notes for dropped phrases. Series get a search link, not film picks.
-Unread text is quoted with a search link; a near title offers a correction instead of silently
-choosing a film. Title chips include the year. Other words can match by meaning. A negated genre
-("not a western", "no romcoms") leaves that genre out of the picks; Understood shows it as Without.
+stand as chips under "Understood as". The remove mark of a chip takes that part back and asks again;
+the rest of the sentence stays. Words the catalog has no fact about, such as "silent" or "with
+subtitles", are named as not used, and so are dropped phrases. Series get a search link, not film
+picks. Text that was not understood gets a search link; a near title offers a correction instead of
+silently choosing a film. Other words can match by meaning. A negated genre ("not a western", "no
+romcoms") leaves that genre out of the picks; its chip says Without.
+
+**When no film fits, the page says why.** It names each limit of the request with the films that fit
+without it ("Any year · 9 films"). A tap on a row asks again without that limit. No limit leaves
+without a tap, and the age rules and never genres of a profile are never offered.
 
 **A request folds over its films.** On a phone the moods, the text field and the limits fold into one
 bar when the films arrive; Change opens them again. A laptop keeps them beside the films. A new limit
@@ -294,6 +300,12 @@ checked by property, and every other row still matches its snapshot.
 Adjectives and commas may stand between "new" and the genre ("new French comedy", "a new, funny film").
 A refused year ("no films from 2025") and an open range ("up to 2000") are named as not used.
 The word lists are fixed: "a new Lisbon thriller" sets no limit.
+
+A request goes again with `drop`, the parts to leave out: the server reads the same text and form, then
+takes those parts away (`src/server/request-parts.ts`). The embedded text does not change. When no film
+passes, `src/server/limit-counts.ts` counts the films without each limit, 100 at most; a count over one
+second is left out. The words the catalog knows nothing about are a fixed list in `parse-text.ts`: they
+are only named and change no pick.
 
 `eval:text` uses fixed labels. X1–X7 block `npm run eval:gate`; X8 reports the cinephile requests.
 These are measured readings, not a claim that every request is understood.
@@ -417,7 +429,7 @@ per data folder.
 
 | Route | Does |
 |---|---|
-| `POST /api/v1/recommend` | `{ moodId?, text?, maxRuntimeMin?, company?, seed?, k? }` → five picks with reason lines; `understood.without?` lists active never genres and `understood.ceiling?` reports the intensity ceiling |
+| `POST /api/v1/recommend` | `{ moodId?, text?, maxRuntimeMin?, company?, seed?, k?, drop? }` → five picks with reason lines; `drop` lists parts of the request to leave out, such as `runtime` or `newer`; `understood.unknown?` names words that set no limit; `understood.blocking?` lists, when no film fits, each limit with the films that fit without it; `understood.without?` lists active never genres and `understood.ceiling?` reports the intensity ceiling |
 | `POST /api/v1/recommend/changed` | `{ requestId, ratingsBefore }` → `changedByRatings`: the shown films that the same request does not give with the earlier ratings; ranks only, stores nothing |
 | `GET /api/v1/search?q=&limit=` | films, series and the titles of matching people, with the profile's seen state and rating |
 | `GET /api/v1/stats` | counts, time on films and series, ratings, favourites, decades and a 12-month timeline |
@@ -664,7 +676,7 @@ fixture catalog unchanged. Rebuild them offline with
   from an independent tagger's ages. Known ratings remain part of the suitability check.
 - **About you answers are recommendation inputs, not a parental control.** Never genres and
   intensity do not filter search, title pages, History or My list.
-- **The About you answers and year of birth stay on this machine**, in the local profile row.
+- **The About you answers and year of birth stay on the CineMatch server**, in the profile row.
   They are not in browser storage, cookies, recommendation logs or the marks export, and are not
   sent to the optional LLM. The admin profile list shows an age band and whether answers are
   filled, not their values. An admin backup download contains the About you answers and year of

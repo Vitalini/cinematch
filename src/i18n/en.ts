@@ -126,7 +126,7 @@ export const en = {
   },
   stats: {
     title: 'What you have watched',
-    lead: 'Counted from the films and series you rated on this device.',
+    lead: 'Counted from the films and series in your profile.',
     loading: 'Counting your films and series…',
     error: 'Your stats did not load.',
     films: 'Films seen',
@@ -267,12 +267,11 @@ export const en = {
     unknownFilm: 'That film is not in the catalog. Pick a mood or describe what you want.',
     loading: 'Finding five films…',
     loadingModel: 'Reading your request. The first one after a restart loads the language model and can take a few seconds.',
-    empty: 'No film fits all of that. Try a longer runtime, another company or fewer words.',
-    unclear: (text: string) => `I could not read “${text}”. Pick a mood or try a genre, a director or a film title.`,
+    unclear: 'CineMatch did not understand this. Try a mood, or search for a title.',
     unclearSearch: 'Search the catalog',
-    series: (title: string) => `“${title}” is a series. Picks cover films only.`,
+    series: (title: string) => `${title} is a series. Picks cover films only.`,
     seriesSearch: (title: string) => `Find ${title} in search`,
-    didYouMean: (title: string, year: number | null) => `Did you mean ${withYear(title, year)}?`,
+    didYouMean: (title: string) => `Did you mean ${title}?`,
     /** After 8 s on picks and 5 s on the lists and Stats. */
     slow: 'This is slow. Still trying.',
     failed: 'That did not work. Check the connection.',
@@ -375,12 +374,23 @@ export const en = {
     runtime: (min: number) => `Up to ${min} min`,
     genres: (labels: string) => `Genre: ${labels}`,
     like: (title: string, year: number | null) => `Like ${withYear(title, year)}`,
+    closeTo: (title: string) => `Close to ${title}`,
+    /** How the picks differ from the film they are close to. */
+    than: {
+      lighter: (title: string) => `Lighter than ${title}`,
+      darker: (title: string) => `Darker than ${title}`,
+      shorter: (title: string) => `Shorter than ${title}`,
+      faster: (title: string) => `Faster than ${title}`,
+      newer: (title: string) => `Newer than ${title}`,
+    } satisfies Record<SeedModifier, (title: string) => string>,
+    fromYear: (year: number) => `Released ${year} or later`,
+    /** The remove mark of a chip; the name repeats the chip's text. */
+    remove: (chip: string) => `Remove “${chip}”`,
     director: (name: string) => `Director: ${name}`,
     actor: (name: string) => `Actor: ${name}`,
     era: (from: number) => `The ${from}s`,
-    year: (year: number) => `From ${year}`,
-    /** `day` is `YYYY-MM-DD`; the chip names its month. */
-    releasedSince: (day: string) => `Released since ${new Date(day).toLocaleDateString('en-GB', { month: 'long', year: 'numeric', timeZone: 'UTC' })}`,
+    year: (year: number) => `Released ${year}`,
+    recent: 'Last 24 months',
     applied: { slow: 'Slow pace', fast: 'Fast pace', not_dark: 'Not dark or depressing', not_scary: 'Not scary' } satisfies Record<AppliedWord, string>,
     semantic: 'Other words matched by meaning',
     documentaries: 'Documentaries included',
@@ -389,9 +399,11 @@ export const en = {
     suitability: { family: 'Family-safe', child: 'Child-safe', teen: 'Teen-safe' },
     without: (labels: string) => `Without ${labels}`,
     ceiling: { gentle: 'Gentle only', some_tension: 'Some tension at most' } satisfies Record<Ceiling, string>,
+    /** Words that ask for something the catalog has no fact about. */
+    notUsed: (words: readonly string[]) => `Not used: ${words.map((w) => `“${w}”`).join(', ')} as a limit. CineMatch does not know this about its films.`,
     /** A phrase that was read and left out, with the reason; `other` is the earlier word a conflicting one loses to. */
     dropped: {
-      needs_film: (p: string) => `“${p}” needs a film to compare with, such as “like Arrival but ${p}”`,
+      needs_film: (p: string) => `Not used: “${p}”. It needs a film to compare with, such as “like Arrival but ${p}”.`,
       conflict: (p: string, other: string) => `“${p}” conflicts with “${other}” and was left out`,
       not_supported: (p: string) => `“${p}” cannot be applied yet`,
       series: (p: string) => `Series are not recommended, so “${p}” was left out`,
@@ -399,6 +411,32 @@ export const en = {
     } satisfies Record<DropReason, (phrase: string, other: string) => string>,
   },
   modifiers: { lighter: 'lighter', darker: 'darker', shorter: 'shorter', faster: 'faster', newer: 'newer' } satisfies Record<SeedModifier, string>,
+  /** A request that no film fits: the limits that block it, each with what taking it away gives. */
+  nothingFits: {
+    /** `n`: how many limits there are. */
+    title: (n: number) => `No film fits ${n < 2 ? 'this' : n === 2 ? 'both' : `all ${['three', 'four', 'five', 'six', 'seven', 'eight', 'nine'][n - 3] ?? n}`}`,
+    lead: 'Take one away and look again.',
+    /** Without a limit to take away. */
+    other: 'Try another mood, or say it in other words.',
+    /** At `limit` the count stops. */
+    films: (n: number, limit: number) => (n === 0 ? 'No films' : n >= limit ? `${limit} or more films` : `${n} ${n === 1 ? 'film' : 'films'}`),
+    runtime: 'Any length',
+    years: 'Any year',
+    genres: 'Any genre',
+    company: 'Without kids',
+    director: 'Any director',
+    actor: 'Any actor',
+    applied: { slow: 'Any pace', fast: 'Any pace', not_dark: 'Dark films too', not_scary: 'Scary films too' } satisfies Record<AppliedWord, string>,
+    /** The genres the text ruled out come back. */
+    without: (labels: string) => `${labels} too`,
+    modifiers: {
+      lighter: (title: string) => `Darker than ${title} too`,
+      darker: (title: string) => `Lighter than ${title} too`,
+      shorter: (title: string) => `Longer than ${title} too`,
+      faster: (title: string) => `Slower than ${title} too`,
+      newer: (title: string) => `Older than ${title} too`,
+    } satisfies Record<SeedModifier, (title: string) => string>,
+  },
   /** The three words of each mood axis: under 0.4, from 0.4 to 0.6, over 0.6. */
   axes: {
     tone: { low: 'light', mid: 'mixed', high: 'dark' },
@@ -643,7 +681,7 @@ export const en = {
   },
   about: {
     title: 'About CineMatch',
-    lead: 'CineMatch suggests five films for tonight from your mood, your limits and your taste. Everything runs on this computer: no account, no keys and no tracking.',
+    lead: 'CineMatch suggests five films for tonight from your mood, your limits and your taste. It needs no account and no keys, and it does not track you.',
     howTitle: 'How it picks',
     how: [
       'Each film is described by its Wikipedia introduction. A local language model turns that text into a vector and places the film on four axes: tone, pace, intensity and complexity.',
@@ -651,7 +689,8 @@ export const en = {
       'Each pick carries the facts behind it, and the reason lines on the cards are written from those facts.',
     ],
     privacyTitle: 'Your profile',
-    privacy: 'Your marks are stored on this server under an anonymous device cookie. There is no sign-in, and nothing leaves this machine.',
+    privacy:
+      'Your ratings, lists and answers are kept in a profile on the CineMatch server. An anonymous cookie in this browser opens it; there is no sign-in. A backup of the server holds your profile too.',
     sourcesTitle: 'Sources and licences',
     wikipediaTitle: 'Wikipedia',
     wikipedia: 'Film descriptions and the text the model reads come from the English Wikipedia, available under the Creative Commons Attribution-ShareAlike 4.0 License. Each card links to its article. CineMatch uses Wikimedia article views for English Wikipedia (CC0 1.0) to select new films for the catalog.',

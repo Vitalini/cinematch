@@ -79,7 +79,7 @@ test('free text with a runtime limit returns films inside the limit', async ({ p
   await page.getByRole('button', { name: 'Find', exact: true }).click();
   const cards = page.getByTestId('film-card');
   await expect(cards.first()).toBeVisible({ timeout: 30_000 });
-  await expect(page.getByRole('list', { name: 'Understood' })).toContainText('Genre: Thriller');
+  await expect(page.getByRole('list', { name: t.tonight.understood })).toContainText('Genre: Thriller');
   for (const meta of await page.locator('.card-facts').allTextContents()) {
     expect(Number(meta.match(/(\d+) min/)![1])).toBeLessThanOrEqual(120);
   }

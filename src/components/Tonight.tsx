@@ -6,6 +6,7 @@ import { flushSync } from 'react-dom';
 import type { Company } from '../engine/types.ts';
 import { t } from '../i18n/index.ts';
 import type { SeedFilm } from '../server/api.ts';
+import type { RequestPart } from '../server/request-parts.ts';
 import { api } from './api-client.ts';
 import { FoldedRequest, requestName } from './FoldedRequest.tsx';
 import { FreeTextInput } from './FreeTextInput.tsx';
@@ -15,7 +16,7 @@ import { PickList, type DidYouMean } from './PickList.tsx';
 import { companyField, tonightProfile, withTitle, type Preset } from './tonight-request.ts';
 import { hasEarlierRatings, keepRequest, lastRequest, likeQuery, takeEarlierRatings, type Query, type TonightRequest } from './tonight-session.ts';
 import { SeedModifiers, type OfferedModifier } from './SeedModifiers.tsx';
-import { FILTERS_TOGGLE, limitsLine, TonightFilters, type Runtime } from './TonightFilters.tsx';
+import { FILTERS_TOGGLE, limitsLine, minutesOf, TonightFilters, type Runtime } from './TonightFilters.tsx';
 import { UnderstoodChips } from './UnderstoodChips.tsx';
 import { usePicks } from './usePicks.ts';
 import { dismissFirstRun, parseSummary, storedSummary, TASTE_NOTE_SCRIPT, type Summary } from './visitor.ts';
@@ -25,7 +26,7 @@ const noSubscribe = () => () => {};
 /** The request Tonight opens with: the film of the address with the limits of the last request, else that last request. */
 function openingRequest(like: SeedFilm | null): TonightRequest | null {
   const last = lastRequest();
-  return like ? { runtime: 'any', company: null, preset: null, ...last, query: likeQuery(like) } : last;
+  return like ? { runtime: 'any', company: null, preset: null, ...last, drop: [], query: likeQuery(like) } : last;
 }
 
 /** Puts the folded request at the top of the screen, so the first card stands right under it. Beside the moods nothing scrolls. */
@@ -51,6 +52,7 @@ export function Tonight({ like = null, unknown = false }: { like?: SeedFilm | nu
   /** Null until the preset arrives or a company is chosen. */
   const [company, setCompany] = useState<Company | null>(kept?.company ?? null);
   const [preset, setPreset] = useState<Preset | null>(kept?.preset ?? null);
+  const [drop, setDrop] = useState<readonly RequestPart[]>(kept?.drop ?? []);
   const [text, setText] = useState(kept?.query.kind === 'text' ? kept.query.text : '');
   const [limitsOpen, setLimitsOpen] = useState(false);
   const [query, setQuery] = useState<Query | null>(kept?.query ?? null);
@@ -79,7 +81,7 @@ export function Tonight({ like = null, unknown = false }: { like?: SeedFilm | nu
     });
 
   useEffect(() => {
-    if (kept) void run(kept.query, kept.runtime, kept.company);
+    if (kept) void run(kept.query, kept.runtime, kept.company, kept.drop);
     // Only the first answer sets the chip, and only while it is not chosen yet.
     loadProfile()
       .then((p) => {
@@ -108,16 +110,18 @@ export function Tonight({ like = null, unknown = false }: { like?: SeedFilm | nu
   const changedLine =
     changed && view.status === 'done' && view.items.every((i) => i.requestId === changed.requestId) ? t.tonight.changedByRatings(changed.count, view.items.length) : '';
 
-  const run = async (q: Query, rt: Runtime, co: Company | null) => {
-    keepRequest({ query: q, runtime: rt, company: co, preset });
+  const run = async (q: Query, rt: Runtime, co: Company | null, without: readonly RequestPart[]) => {
+    setDrop(without);
+    keepRequest({ query: q, runtime: rt, company: co, preset, drop: without });
     const asked = q.kind === 'mood' ? { moodId: q.moodId } : q.kind === 'text' ? { text: q.text } : { seed: { filmId: q.filmId, modifiers: [...q.modifiers] } };
-    const body = { ...asked, ...companyField(co, preset?.company ?? null), k: PICKS_K, ...(rt !== 'any' ? { maxRuntimeMin: Number(rt) } : {}) };
+    const body = { ...asked, ...companyField(co, preset?.company ?? null), k: PICKS_K, ...(rt !== 'any' ? { maxRuntimeMin: Number(rt) } : {}), ...(without.length ? { drop: [...without] } : {}) };
     const ok = await request(body, { slowModel: q.kind === 'text' && !modelReady.current });
     if (ok && q.kind === 'text') modelReady.current = true;
     return ok;
   };
 
-  const ask = async (q: Query, rt = runtime, co = company) => {
+  /** `without`: the parts taken back; a new request has them all again. */
+  const ask = async (q: Query, rt = runtime, co = company, without: readonly RequestPart[] = []) => {
     const from = document.activeElement;
     // The address names a film only while its picks show.
     if (q.kind !== 'like' && window.location.search) window.history.replaceState(null, '', '/');
@@ -125,7 +129,7 @@ export function Tonight({ like = null, unknown = false }: { like?: SeedFilm | nu
     setFolded(true);
     setLimitsOpen(false);
     requestAnimationFrame(() => toPicks(pageRef.current));
-    if (!(await run(q, rt, co))) return;
+    if (!(await run(q, rt, co, without))) return;
     // The heading takes the focus, unless the person has moved on to another control meanwhile.
     requestAnimationFrame(() => {
       const now = document.activeElement;
@@ -150,7 +154,7 @@ export function Tonight({ like = null, unknown = false }: { like?: SeedFilm | nu
     if (before) {
       setRuntime(before.runtime);
       setCompany(before.company ?? company);
-      return void ask(before.query, before.runtime, before.company ?? company);
+      return void ask(before.query, before.runtime, before.company ?? company, before.drop);
     }
     keepRequest(null);
     clear();
@@ -162,7 +166,7 @@ export function Tonight({ like = null, unknown = false }: { like?: SeedFilm | nu
     if (query?.kind !== 'like') return;
     const next = { ...query, modifiers };
     setQuery(next);
-    void run(next, runtime, company);
+    void run(next, runtime, company, drop);
   };
   /** The chooser again, with the same values and the focus on what was chosen. */
   const openChooser = () => {
@@ -171,13 +175,25 @@ export function Tonight({ like = null, unknown = false }: { like?: SeedFilm | nu
     if (query?.kind === 'mood') moodsRef.current?.querySelector<HTMLElement>('[aria-pressed="true"]')?.focus();
     else textRef.current?.focus();
   };
+  // A limit chosen again in the panel is no longer taken back.
   const changeRuntime = (v: Runtime) => {
     setRuntime(v);
-    if (query) void run(query, v, company);
+    if (query) void run(query, v, company, v === 'any' ? drop : drop.filter((p) => p !== 'runtime'));
   };
   const changeCompany = (v: Company) => {
     setCompany(v);
-    if (query) void run(query, runtime, v);
+    if (query) void run(query, runtime, v, v === 'solo' ? drop : drop.filter((p) => p !== 'company'));
+  };
+  /** The same request without one part: a chip's remove mark, or a row of a request no film fits. */
+  const dropPart = (part: RequestPart) => {
+    if (!query) return;
+    // The limits panel holds a length and a company of its own, and a film request its modifiers.
+    const rt = part === 'runtime' ? 'any' : runtime;
+    const co = part === 'company' ? 'solo' : company;
+    setRuntime(rt);
+    setCompany(co);
+    if (query.kind === 'like' && query.modifiers.some((m) => m === part)) void ask({ ...query, modifiers: query.modifiers.filter((m) => m !== part) }, rt, co, drop);
+    else void ask(query, rt, co, [...drop, part]);
   };
   /** "Did you mean": the request again, with the title in place of the phrase the catalog lacks. */
   const askTitle = (d: DidYouMean) => {
@@ -198,6 +214,9 @@ export function Tonight({ like = null, unknown = false }: { like?: SeedFilm | nu
     if (toggle?.offsetParent) toggle.focus();
     else resultsRef.current?.focus();
   };
+  const understood = view.status === 'done' && !view.failed ? view.data.understood : undefined;
+  // A sentence can name a length or a company, so its line shows the limits of the answer.
+  const limits = understood && query?.kind === 'text' ? limitsLine(understood.maxRuntimeMin ?? null, understood.company) : limitsLine(minutesOf(runtime), company);
   const presetShown = preset?.fromAnswer === true && company === preset.company;
 
   return (
@@ -214,7 +233,7 @@ export function Tonight({ like = null, unknown = false }: { like?: SeedFilm | nu
       </section>
 
       <div className="ask" ref={pageRef} data-folded={folded || undefined} data-limits={limitsOpen || undefined}>
-        {query && folded && <FoldedRequest query={query} limits={limitsLine(runtime, company)} onChange={openChooser} />}
+        {query && folded && <FoldedRequest query={query} limits={limits} onChange={openChooser} />}
         <MoodPicker ref={moodsRef} value={query?.kind === 'mood' ? query.moodId : null} onPick={(moodId) => void ask({ kind: 'mood', moodId })} />
         <div className="ask-main">
           <FreeTextInput ref={textRef} text={text} onChange={setText} onSubmit={(typed) => void ask({ kind: 'text', text: typed })} />
@@ -258,7 +277,7 @@ export function Tonight({ like = null, unknown = false }: { like?: SeedFilm | nu
                   {t.tonight.resultsTitle}
                 </h2>
                 {query.kind === 'like' && <p className="results-like">{requestName(query)}</p>}
-                <UnderstoodChips understood={view.status === 'done' && !view.failed ? view.data.understood : undefined} named={query.kind !== 'text'}>
+                <UnderstoodChips understood={understood} named={query.kind !== 'text'} onDrop={dropPart}>
                   {query.kind === 'like' && <SeedModifiers value={query.modifiers} onChange={changeModifiers} />}
                 </UnderstoodChips>
               </div>
@@ -274,6 +293,7 @@ export function Tonight({ like = null, unknown = false }: { like?: SeedFilm | nu
                 onRestore={restore}
                 onChangeLimits={changeLimits}
                 onDidYouMean={askTitle}
+                onDrop={dropPart}
               />
             </section>
           )}

@@ -425,11 +425,24 @@ legend {
   font-size: var(--text-s);
 }
 
+/* The remove mark of a chip. */
+.chip-toggle > .icon {
+  color: var(--ink-muted);
+}
+
 /* Phrases the server read and left out: one line each, on their own row under the chips. */
 .dropped-list {
   display: grid;
   flex-basis: 100%;
   gap: var(--space-1);
+}
+
+/* No film fits: the limits as rows, each with what taking it away gives. */
+.nothing-fits {
+  display: grid;
+  gap: var(--space-1);
+  max-width: 40rem;
+  padding: var(--space-4) 0;
 }
 
 /* Empty, idle, error and "could not understand" states. */

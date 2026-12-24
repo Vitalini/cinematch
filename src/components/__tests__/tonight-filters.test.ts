@@ -12,15 +12,15 @@ const tagOf = (testId: string) => html.match(new RegExp(`<[^>]*data-testid="${te
 
 describe('the limits line', () => {
   it('names the company, then the length', () => {
-    expect(limitsLine('any', 'solo')).toBe('Solo · Any length');
-    expect(limitsLine('120', 'solo')).toBe('Solo · up to 120 min');
-    expect(limitsLine('100', 'kids')).toBe('With kids · up to 100 min');
-    expect(limitsLine('any', 'couple')).toBe('As a couple · Any length');
+    expect(limitsLine(null, 'solo')).toBe('Solo · Any length');
+    expect(limitsLine(120, 'solo')).toBe('Solo · up to 120 min');
+    expect(limitsLine(100, 'kids')).toBe('With kids · up to 100 min');
+    expect(limitsLine(null, 'couple')).toBe('As a couple · Any length');
   });
 
   it('names the length alone until the company is known', () => {
-    expect(limitsLine('any', null)).toBe('Any length');
-    expect(limitsLine('90', null)).toBe('Up to 90 min');
+    expect(limitsLine(null, null)).toBe('Any length');
+    expect(limitsLine(90, null)).toBe('Up to 90 min');
   });
 
   it('starts closed, and controls the panel with the company, the length and "Done"', () => {

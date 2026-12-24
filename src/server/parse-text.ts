@@ -473,7 +473,8 @@ export function leftOutGenres(negations: Negations, text: string): { without: st
 
 /** An axis limit, at level 3 of the 1-5 scale: "slow" keeps pace at most this, "fast-paced" at least. */
 export const TEXT_AXIS_BOUND = 0.5;
-const APPLIED_BOUNDS: Partial<Record<AppliedWord, [keyof Axes, 'min' | 'max']>> = { slow: ['pace', 'max'], fast: ['pace', 'min'], not_dark: ['tone', 'max'] };
+/** The axis bound of each applied word that sets one. */
+export const APPLIED_BOUNDS: Partial<Record<AppliedWord, [keyof Axes, 'min' | 'max']>> = { slow: ['pace', 'max'], fast: ['pace', 'min'], not_dark: ['tone', 'max'] };
 
 /** Words that only say how a film should feel: the words of the mood names that name no genre, common synonyms and the words around them. */
 const MOOD_WORDS = new Set([
@@ -741,6 +742,29 @@ async function readText(text: string, deps: ParseDeps): Promise<ParsedText> {
   if (dropped.length) out.dropped = dropped;
   else delete out.dropped;
   return out;
+}
+
+/** What people ask for and the catalogue holds no fact about: sound, subtitles, colour, where a film streams and its picture format. */
+const UNKNOWN_TRAITS = [
+  String.raw`silent`,
+  String.raw`(?:with\s+(?:\p{L}+\s+)?)?(?:subtitles|subs)|subtitled`,
+  String.raw`dubbed`,
+  String.raw`black[- ](?:and|&)[- ]white|b\s?&\s?w`,
+  String.raw`(?:on\s+)?(?:netflix|hulu|prime\s+video|disney\s?(?:\+|plus)|hbo(?:\s+max)?|apple\s+tv(?:\+)?|paramount(?:\+|\s+plus)|mubi)|on\s+peacock`,
+  String.raw`(?:in\s+)?(?:4k|uhd|hdr|imax|3d|blu-?ray|dolby(?:\s+(?:vision|atmos))?)`,
+];
+const UNKNOWN_RE = new RegExp(String.raw`(?<![\p{L}\p{N}])(?:${UNKNOWN_TRAITS.join('|')})(?![\p{L}\p{N}])`, 'giu');
+
+/**
+ * The words of the text that ask for something the catalogue does not know, as typed. They are
+ * only named: the request and the embedded text keep them. A word inside a title ("like Silent
+ * Running") asks for nothing.
+ */
+export function unknownTraits(text: string, names: TextNames): string[] {
+  const { seed, whole } = titleSpans(text, names);
+  const inTitle = (at: number, end: number) => [seed, whole].some((span) => span && at < span[1] && end > span[0]);
+  const found = [...text.matchAll(UNKNOWN_RE)].filter((m) => !inTitle(m.index, m.index + m[0].length)).map((m) => m[0]);
+  return found.filter((phrase, i) => found.findIndex((p) => p.toLowerCase() === phrase.toLowerCase()) === i);
 }
 
 /** Sets the axis bounds of the applied words and keeps the axis target inside them. */

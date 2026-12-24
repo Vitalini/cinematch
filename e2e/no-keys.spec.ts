@@ -34,7 +34,7 @@ test('with no keys set, the whole flow runs on templates, shows no TMDB notice a
   await page.getByRole('button', { name: 'Find', exact: true }).click();
   const cards = page.getByTestId('film-card');
   await expect(cards.first()).toBeVisible({ timeout: 30_000 });
-  await expect(page.getByRole('list', { name: 'Understood' })).toContainText('As a couple');
+  await expect(page.getByRole('list', { name: t.tonight.understood })).toContainText('As a couple');
   for (const card of await cards.all()) await card.getByTestId('card-more').click();
   const lines = await page.locator('.card-reasons li').allTextContents();
   for (const line of lines) {
@@ -50,7 +50,7 @@ test('with no keys set, the whole flow runs on templates, shows no TMDB notice a
   await page.getByTestId('request-change').click();
   await page.getByLabel(t.tonight.textLabel).fill('like Arrival but lighter');
   await page.getByRole('button', { name: 'Find', exact: true }).click();
-  await expect(page.getByRole('list', { name: 'Understood' })).toContainText('Like Arrival');
+  await expect(page.getByRole('list', { name: t.tonight.understood })).toContainText('Close to Arrival');
   await expect(page.getByText('Close to what you described')).toHaveCount(0);
 
   const saved = page.waitForResponse((r) => r.url().endsWith('/api/v1/reactions') && r.request().method() === 'POST');

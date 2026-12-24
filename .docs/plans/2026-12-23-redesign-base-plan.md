@@ -159,6 +159,13 @@ Not in this pull request:
 | U9: "Seen it" on a series row | marks the series as seen in full and opens the row | The seasons and the rating are one tap away. |
 | U9: a film with no text vector in `like` | opens the chooser with the same note as an unknown id | Nothing can be compared with it. |
 | U9: the label "Understood" | "Understood as" | The toggles stand in the same list, so the label starts a sentence. |
+| U10: "Close to Arrival" taken back | "Released 2017 or later" and "Shorter" leave with it | They compare with that film; without it they have no meaning. |
+| U10: `drop` lists every part | a part that names a limit of the panel also changes the panel | The panel would show a limit that is not in force. |
+| U10: rows of a request no film fits | also "Older than Arrival too", "Any pace", "Scary films too", "Western too" | The requirements name only year, genre, length and company; every limit needs a row. |
+| U10: a count | stops at 100 and says "100 or more films" | A blocked request needs no exact large number, and the count stays fast. |
+| U10: no film and no limit to take away | "No film fits this" and "Try another mood, or say it in other words." | There is no row to offer, for example when every film of a mood is hidden. |
+| U10: a negated genre beside the never genres | two chips, and only the one from the text has a remove mark | The never genres belong to the profile. |
+| U10: `--radius-l` in Admin | `--radius-m` | The token does not exist, so four Admin panels had square corners. |
 
 #### Deferred to Follow-Up Work
 

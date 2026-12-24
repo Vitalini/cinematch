@@ -34,6 +34,55 @@ test('no text on a consumer screen is under 14 px, and the serif starts at 22 px
   expect.soft(await textFaults(page), 'picks').toEqual([]);
 });
 
+/**
+ * Every visible control under 44x44 px. A radio or a checkbox counts with its label, which takes
+ * the tap; a link inside a sentence is text.
+ */
+const targetFaults = (page: Page): Promise<string[]> =>
+  page.evaluate(() => {
+    const faults = new Set<string>();
+    for (const el of document.querySelectorAll<HTMLElement>('button, a[href], input, select, textarea, summary, [role="tab"], [role="button"]')) {
+      if (!el.checkVisibility({ visibilityProperty: true }) || el.closest('.visually-hidden, .skip-link')) continue;
+      if (el.tagName === 'A' && getComputedStyle(el).display === 'inline') continue;
+      const boxes = [el, el.closest('label')].flatMap((c) => (c ? [c.getBoundingClientRect()] : []));
+      if (boxes.some((b) => b.width >= 43.9 && b.height >= 43.9)) continue;
+      faults.add(`<${el.tagName.toLowerCase()} class="${el.className}"> "${(el.getAttribute('aria-label') ?? el.textContent ?? '').trim().slice(0, 30)}" ${Math.round(boxes[0]!.width)}x${Math.round(boxes[0]!.height)}`);
+    }
+    return [...faults];
+  });
+
+for (const [device, viewport] of [['phone', { width: 390, height: 844 }], ['laptop', { width: 1440, height: 900 }]] as const) {
+  test(`every control on a consumer screen is at least 44 px on a ${device}, with its disclosures open`, async ({ page }) => {
+    test.setTimeout(120_000);
+    await page.setViewportSize(viewport);
+    await page.goto('/onboarding');
+    await expect(page.getByTestId('about-step')).toBeVisible();
+    expect.soft(await targetFaults(page), 'the first questions').toEqual([]);
+    await fillProfile(page);
+    for (const route of CONSUMER_ROUTES) {
+      await openRoute(page, route);
+      expect.soft(await targetFaults(page), route[0]).toEqual([]);
+      // One of each kind: the rows of a list open the same way.
+      const closed = await page.evaluate(() => {
+        const kinds = new Map<string, Element>();
+        for (const el of document.querySelectorAll('[aria-expanded="false"], details:not([open]) > summary')) if (el.checkVisibility()) kinds.set(`${el.className}:${el.getAttribute('data-testid')}`, el);
+        return [...kinds.values()].map((el, i) => (el.setAttribute('data-disclosure', String(i)), i));
+      });
+      for (const i of closed) {
+        const toggle = page.locator(`[data-disclosure="${i}"]`);
+        if (!(await toggle.isVisible())) continue;
+        await toggle.click();
+        expect.soft(await targetFaults(page), `${route[0]}, disclosure ${i}`).toEqual([]);
+      }
+    }
+    await page.goto('/');
+    await page.getByLabel('Or in your own words').fill('like Arrival but newer, under two hours');
+    await page.getByRole('button', { name: 'Find', exact: true }).click();
+    await expect(page.getByTestId('understood-runtime')).toBeVisible({ timeout: 30_000 });
+    expect.soft(await targetFaults(page), 'the chips of a sentence').toEqual([]);
+  });
+}
+
 test.describe('with reduced motion', () => {
   test.use({ contextOptions: { reducedMotion: 'reduce' } });
 

@@ -78,10 +78,10 @@ test('a director request returns only that director’s four fixture films', asy
   await phone(page);
 });
 
-test('a title request names the film and its year', async ({ page }) => {
+test('a title request names the film', async ({ page }) => {
   await page.goto('/');
   await ask(page, 'like Arrival');
-  await expect(understood(page)).toContainText('Like Arrival (2016)');
+  await expect(understood(page)).toContainText('Close to Arrival');
   await expect(cards(page).first()).toBeVisible();
   await phone(page);
 });
@@ -89,7 +89,7 @@ test('a title request names the film and its year', async ({ page }) => {
 test('a series request explains the limit and links to search without film picks', async ({ page }) => {
   await page.goto('/');
   await ask(page, 'like Breaking Bad');
-  await expect(page.getByTestId('series-notice')).toHaveText('“Breaking Bad” is a series. Picks cover films only.');
+  await expect(page.getByTestId('series-notice')).toHaveText('Breaking Bad is a series. Picks cover films only.');
   const link = page.getByTestId('series-search');
   await expect(link).toHaveAttribute('href', '/search?q=Breaking%20Bad');
   await expect(cards(page)).toHaveCount(0);
@@ -100,27 +100,27 @@ test('a near title offers a correction instead of silently picking another film'
   await page.goto('/');
   await ask(page, 'like Arival');
   const correction = page.getByTestId('did-you-mean');
-  await expect(correction).toHaveText('Did you mean Arrival (2016)?');
+  await expect(correction).toHaveText('Did you mean Arrival?');
   await expect(cards(page)).toHaveCount(0);
   await phone(page, correction);
   await correction.click();
   await expect(page.getByTestId('folded-name')).toHaveText('“like Arrival”');
   await expect(page.locator('.text-input')).toHaveValue('like Arrival');
-  await expect(understood(page)).toContainText('Like Arrival (2016)');
+  await expect(understood(page)).toContainText('Close to Arrival');
   await expect(cards(page).first()).toBeVisible();
 });
 
-test('unread text is quoted and offers search without picks', async ({ page }) => {
+test('unread text offers a mood or a search, without picks', async ({ page }) => {
   await page.goto('/');
   await ask(page, 'asdfgh');
-  await expect(page.getByTestId('unclear')).toHaveText('I could not read “asdfgh”. Pick a mood or try a genre, a director or a film title.');
+  await expect(page.getByTestId('unclear')).toHaveText('CineMatch did not understand this. Try a mood, or search for a title.');
   await expect(cards(page)).toHaveCount(0);
   const link = page.getByTestId('unclear-search');
   await expect(link).toHaveAttribute('href', '/search?q=asdfgh');
   await phone(page, link);
 });
 
-test('era and negation words appear in Understood', async ({ page }) => {
+test('era and negation words appear as chips', async ({ page }) => {
   await page.goto('/');
   await ask(page, 'a 1980s film, not scary');
   await expect(page.getByTestId('understood-era')).toHaveText('The 1980s');
@@ -177,20 +177,58 @@ test('adding a favourite announces its title and Undo leaves the form open', asy
   await expect(page.getByTestId('about-film-search')).toBeFocused();
 });
 
-test('an impossible family runtime explains why there are no picks', async ({ page }) => {
+test('each part of a sentence is a chip, and a tap takes back that part only', async ({ page }) => {
+  await page.goto('/');
+  await ask(page, 'like Arrival but newer, under two hours');
+  const marks = understood(page).getByRole('button', { name: /^Remove/ });
+  await expect(marks).toHaveText(['Close to Arrival', 'Released 2017 or later', 'Up to 120 min']);
+  await expect(page.getByTestId('understood-company')).toHaveText('Solo');
+  await expect(page.getByTestId('folded-request')).toContainText('Solo · up to 120 min');
+  await phone(page, ...(await marks.all()));
+
+  const sent = page.waitForRequest((r) => r.url().endsWith('/api/v1/recommend'));
+  await marks.filter({ hasText: 'Up to 120 min' }).click();
+  expect((await sent).postDataJSON()).toMatchObject({ text: 'like Arrival but newer, under two hours', drop: ['runtime'] });
+  await expect(marks).toHaveText(['Close to Arrival', 'Released 2017 or later']);
+  await expect(page.getByTestId('folded-name')).toHaveText('“like Arrival but newer, under two hours”');
+  await expect(page.getByTestId('folded-request')).toContainText('Solo · Any length');
+  await expect(page.getByRole('heading', { name: t.tonight.resultsTitle })).toBeFocused();
+
+  // The same sentence sent again has all its parts.
+  await page.getByTestId('request-change').click();
+  await page.getByRole('button', { name: 'Find', exact: true }).click();
+  await expect(marks).toHaveCount(3);
+});
+
+test('words the catalog knows nothing about are named', async ({ page }) => {
+  await page.goto('/');
+  await ask(page, 'a silent western from 2024');
+  await expect(page.getByTestId('understood-unknown')).toHaveText('Not used: “silent” as a limit. CineMatch does not know this about its films.');
+  await phone(page);
+});
+
+test('a request no film fits names each limit, and a tap takes one away', async ({ page }) => {
   await page.goto('/');
   await ask(page, 'with kids under 60 minutes');
-  await expect(page.getByTestId('empty')).toHaveText('No film fits all of that. Try a longer runtime, another company or fewer words.');
+  const empty = page.getByTestId('empty');
+  await expect(empty.getByRole('heading')).toHaveText('No film fits both');
+  const rows = empty.getByRole('button');
+  await expect(rows).toHaveText([/^Any length\d+ films?$/, /^Without kids(No films|\d+ films?)$/]);
   await expect(cards(page)).toHaveCount(0);
   await expect(page.getByTestId('more-picks')).toHaveCount(0);
-  await phone(page);
+  await phone(page, ...(await rows.all()));
+  const sent = page.waitForRequest((r) => r.url().endsWith('/api/v1/recommend'));
+  await rows.first().click();
+  expect((await sent).postDataJSON()).toMatchObject({ text: 'with kids under 60 minutes', drop: ['runtime'] });
+  await expect(cards(page).first()).toBeVisible();
+  await expect(page.getByTestId('understood-company')).toHaveText('With kids');
 });
 
 test('a comparative without a film explains the dropped phrase', async ({ page }) => {
   await page.goto('/');
   await ask(page, 'a slow film but newer');
   await expect(page.getByTestId('understood-applied')).toHaveText('Slow pace');
-  await expect(page.getByTestId('understood-dropped')).toHaveText('“newer” needs a film to compare with, such as “like Arrival but newer”');
+  await expect(page.getByTestId('understood-dropped')).toHaveText('Not used: “newer”. It needs a film to compare with, such as “like Arrival but newer”.');
   await expect(cards(page).first()).toBeVisible();
   await phone(page);
 });

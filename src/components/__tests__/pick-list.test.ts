@@ -2,6 +2,7 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { t } from '../../i18n/index.ts';
+import { COUNT_LIMIT } from '../../server/limit-counts.ts';
 import type { Pick, Understood } from '../../server/recommend-service.ts';
 import { outOfPicks, PickList } from '../PickList.tsx';
 import type { RecommendRequestBody } from '../usePicks.ts';
@@ -63,27 +64,44 @@ const range = (from: number, to: number) => Array.from({ length: to - from + 1 }
 describe('a request answered with no picks', () => {
   it('says a series is no film and links to it in search', () => {
     const html = answer({ series: { id: 'Q1', title: 'Breaking Bad' } });
-    expect(html).toContain('data-testid="series-notice">“Breaking Bad” is a series. Picks cover films only.<');
+    expect(html).toContain('data-testid="series-notice">Breaking Bad is a series. Picks cover films only.<');
     expect(html).toContain('data-testid="series-search" href="/search?q=Breaking%20Bad">Find Breaking Bad in search<');
     expect(html).not.toContain('film-card');
   });
 
-  it('offers the close title as a button', () => {
+  it('offers the close title as a link', () => {
     const html = answer({ didYouMean: { phrase: 'Arival', filmId: 'Q2', title: 'Arrival', year: 2016 } }, { text: 'like Arival' });
-    expect(html).toMatch(/<button[^>]*data-testid="did-you-mean">Did you mean Arrival \(2016\)\?</);
+    expect(html).toMatch(/<button[^>]*data-testid="did-you-mean">Did you mean Arrival\?</);
   });
 
-  it('quotes text it could not read and links to a search for it', () => {
+  it('says it did not understand, and links to a search for the text', () => {
     const html = answer({ unclear: true }, { text: 'asdfgh' });
-    expect(html).toContain(`data-testid="unclear">${t.tonight.unclear('asdfgh')}<`);
-    expect(html).toContain('I could not read “asdfgh”. Pick a mood or try a genre, a director or a film title.');
+    expect(html).toContain(`data-testid="unclear">${t.tonight.unclear}<`);
     expect(html).toContain('data-testid="unclear-search" href="/search?q=asdfgh">');
   });
 
-  it('says nothing fits when no film passes the limits', () => {
-    const html = answer({}, { moodId: 'cozy' });
-    expect(html).toContain(`data-testid="empty">${t.tonight.empty}<`);
-    expect(html).not.toContain('unclear');
+  it('names each limit that blocks the request, with the films it frees', () => {
+    const html = answer({
+      genres: ['western'],
+      blocking: [{ part: 'era', films: 9 }, { part: 'genres', films: COUNT_LIMIT }, { part: 'company' }],
+    });
+    expect(html).toContain('>No film fits all three</h3>');
+    expect(html).toContain('Take one away and look again.');
+    const rows = [...html.matchAll(/data-testid="without-(\w+)"><span class="link-row-text">(.*?)<\/span><svg/g)].map((m) => [m[1], m[2]!.replace(/<[^>]*>/g, '|')]);
+    expect(rows).toEqual([
+      ['era', '|Any year||9 films|'],
+      ['genres', '|Any genre||100 or more films|'],
+      ['company', '|Without kids|'],
+    ]);
+  });
+
+  it('says the real number of limits', () => {
+    expect(answer({ blocking: [{ part: 'runtime', films: 0 }] })).toMatch(/>No film fits this<.*>No films</);
+    expect(answer({ blocking: [{ part: 'runtime', films: 3 }, { part: 'not_scary' }] })).toMatch(/>No film fits both<.*>3 films</);
+    const none = answer({}, { moodId: 'cozy' });
+    expect(none).toContain('>No film fits this<');
+    expect(none).toContain(t.nothingFits.other);
+    expect(none).not.toContain('link-rows');
   });
 });
 

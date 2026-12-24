@@ -13,10 +13,13 @@ export const FILTERS_TOGGLE = 'filters-toggle';
 
 const runtimeLabel = (r: Runtime) => (r === 'any' ? t.runtime.any : t.runtime.upTo(Number(r)));
 
+/** The minutes of a length; null for any. */
+export const minutesOf = (r: Runtime): number | null => (r === 'any' ? null : Number(r));
+
 /** The limits in one line: "Solo · up to 120 min"; the length alone until the company is known. */
-export const limitsLine = (runtime: Runtime, company: Company | null) => {
-  if (!company) return runtimeLabel(runtime);
-  return `${t.company[company]} · ${runtime === 'any' ? t.runtime.any : t.runtime.within(Number(runtime))}`;
+export const limitsLine = (minutes: number | null, company: Company | null) => {
+  if (!company) return minutes == null ? t.runtime.any : t.runtime.upTo(minutes);
+  return `${t.company[company]} · ${minutes == null ? t.runtime.any : t.runtime.within(minutes)}`;
 };
 
 /**
@@ -44,7 +47,7 @@ export function TonightFilters({
     <div className="limits">
       <div className="limits-row">
         <p className="limits-line" data-testid="limits-line">
-          {limitsLine(runtime, company)}
+          {limitsLine(minutesOf(runtime), company)}
         </p>
         <button type="button" className="link-button" id={FILTERS_TOGGLE} aria-expanded={open} aria-controls="tonight-filters" onClick={() => onOpen(!open)} data-testid="filters-toggle">
           {t.tonight.changeLimits}

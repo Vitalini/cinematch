@@ -25,10 +25,23 @@ no releases yet.
 - A new limit asks again at once. A failed request says so in place, with Try again, and keeps the last
   films. A slow one says so after eight seconds. A short set says how many films fit.
 - Tonight keeps the last request while you visit other screens. A reload clears it.
+- Five tabs with words: Tonight, Search, Taste, My list and You. You holds the profile's answers, the
+  stats, the hidden films, the theme, the backup of the profile and Reset profile.
+- Taste shows films in rows with three rating buttons, theme chips and the progress of each pack. The
+  first set after it says how many picks the new ratings changed.
+- My list has two views, Saved and History. A row opens in place, and a removed film can come back with Undo.
+- Search finds films, series and people in rows, and starts with the recent searches and loved films.
+- A typed request shows each part it read as a chip, and a tap on a chip takes that part back. Words for
+  facts the catalog does not hold, such as "silent", are named.
+- When no film fits, Tonight names each limit with the number of films that fit without it.
+- About says where a profile is kept: on the server, opened by an anonymous cookie.
 - Pages fit phones down to 320 px, and an unknown address shows a page in the style of the app.
 
 ### Added
 
+- "Films like this" on every film: five picks close to it, with Lighter, Darker, Shorter and Newer.
+- `POST /api/v1/recommend` takes `drop`, the parts of a request to leave out, and answers with the words it
+  did not use and with the limits that keep every film out.
 - Fresh films: the Admin job and `npm run fresh:refresh` add recent releases based on English
   Wikipedia article views. The first refresh added 56 films. Cards mark recent releases as Fresh.
 - Typed requests read "new", "recent", "latest" and a year as release limits, and leave a refused year
@@ -128,6 +141,8 @@ no releases yet.
 
 ### Removed
 
+- The Similar and History tabs, the "More" menu, the search field in the header and the generated covers.
+  "Films like this" and the History view of My list take the place of the two tabs.
 - The separate Seen button, Haven't seen and the 1–10 picker from the film-rating UI. Legacy
   numeric ratings display in three bands; the HTTP API still accepts numeric ratings.
 

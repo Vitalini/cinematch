@@ -8,6 +8,7 @@
 import type { Company, MoodId } from '../engine/types.ts';
 import type { SeedFilm } from '../server/api.ts';
 import type { EarlierRating } from '../server/profile.ts';
+import type { RequestPart } from '../server/request-parts.ts';
 import type { OfferedModifier } from './SeedModifiers.tsx';
 import type { Preset } from './tonight-request.ts';
 import type { Runtime } from './TonightFilters.tsx';
@@ -27,6 +28,8 @@ export interface TonightRequest {
   company: Company | null;
   /** The preset the company was read against, so the same request goes out before the profile answers. */
   preset: Preset | null;
+  /** The parts of the request the person took back. */
+  drop: readonly RequestPart[];
 }
 
 let last: TonightRequest | null = null;
