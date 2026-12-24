@@ -181,9 +181,10 @@ export async function prepareGolden(db: Db, set: GoldenSet, catalog: EvalCatalog
  * The labels of a golden set that name a film the catalogue does not hold, or null. A new catalogue
  * holds other recent films than the one the labels were written on, so such a label is no error
  * while the tag file knows the film: the film cannot be picked, and the coverage check still
- * finds a pick without a label.
+ * finds a pick without a label. An empty catalogue has no pick to find, so it stops the run.
  */
 export function absentLabels(set: GoldenSet, labels: readonly Pick<GoldenLabel, 'film_id'>[], catalog: ReadonlyMap<string, unknown>): string | null {
+  if (catalog.size === 0) throw new Error('the catalogue holds no films: run `npm run setup` first');
   const absent = labels.filter((l) => !catalog.has(l.film_id)).map((l) => l.film_id);
   if (absent.length === 0) return null;
   return `${set}: ${absent.length} labels name films that this catalogue does not hold (${[...new Set(absent)].join(', ')}); they count for no pick`;
