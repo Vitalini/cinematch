@@ -64,6 +64,13 @@
       "when": 1797982568481,
       "tag": "0008_fresh_films",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1798154229906,
+      "tag": "0009_new_releases",
+      "breakpoints": true
     }
   ]
 }

@@ -25,6 +25,18 @@ import type { AboutYou } from '../server/about-answers.ts';
 export type CriticScore = { source: 'rotten_tomatoes' | 'metacritic'; value: number };
 export type TextQuality = 'full' | 'thin' | 'none';
 export type MoodFit = { id: string; fit: number };
+export type ReleaseChannel = 'cinema' | 'streaming' | 'tv' | 'video';
+/** One release day as a source states it. Only a `country` or `none` place, or a lone `platform`, can count as the release day. */
+export type ReleaseStatement = {
+  day: string;
+  country: string | null;
+  placeKind: 'country' | 'event' | 'platform' | 'none';
+  channel: ReleaseChannel | null;
+  source: 'infobox' | 'wikidata';
+  revision: number | null;
+};
+/** The source statements behind each channel mark. */
+export type ChannelEvidence = Partial<Record<ReleaseChannel, Array<{ kind: 'p437' | 'gross' | 'platform' | 'category'; value: string }>>>;
 export type TagMethod = 'zero_shot' | 'haiku' | 'tags';
 export const REACTION_KINDS = ['love', 'dislike', 'not_seen', 'watchlist', 'watch_now', 'seen', 'not_this', 'hide'] as const;
 export type ReactionKind = (typeof REACTION_KINDS)[number];
@@ -257,6 +269,38 @@ export const tvSeriesWatch = pgTable(
     check('tv_series_watch_rating_range', sql`${t.rating} is null or ${t.rating} between 1 and 10`),
     check('tv_series_watch_seasons_positive', sql`${t.seasonsSeen} is null or ${t.seasonsSeen} >= 1`),
   ],
+);
+
+/**
+ * Films of the lists "New releases" and "Coming soon", kept apart from `film` so that no film step
+ * and no engine query ever reads them. No foreign key: a film deleted from the catalogue stays listed.
+ */
+export const newRelease = pgTable(
+  'new_release',
+  {
+    id: text('id').primaryKey(),
+    title: text('title').notNull(),
+    /** English Wikipedia article name, for the link. */
+    article: text('article').notNull(),
+    /** The first reported public release, not a festival day. */
+    releaseDate: date('release_date').notNull(),
+    releaseCountry: text('release_country'),
+    releases: jsonb('releases').$type<ReleaseStatement[]>().notNull().default([]),
+    /** Empty when no source states a channel. */
+    channels: text('channels').array().$type<ReleaseChannel[]>().notNull().default(sql`'{}'::text[]`),
+    channelEvidence: jsonb('channel_evidence').$type<ChannelEvidence>().notNull().default({}),
+    genreBuckets: text('genre_buckets').array().notNull().default(sql`'{}'::text[]`),
+    runtimeMin: integer('runtime_min'),
+    tmdbId: integer('tmdb_id'),
+    /** Article views of 7 complete days, the last of them `viewsThrough`. Null: no count. */
+    views7d: integer('views_7d'),
+    viewsThrough: date('views_through'),
+    /** When a refresh first saw the film among the first 100 of "New releases". */
+    firstListedAt: timestamp('first_listed_at', { withTimezone: true }),
+    /** The last refresh that saw the film; an older one than the last good run hides it. */
+    refreshedAt: timestamp('refreshed_at', { withTimezone: true }).notNull(),
+  },
+  (t) => [index('new_release_release_date_idx').on(t.releaseDate)],
 );
 
 export const setupStep = pgTable('setup_step', {
