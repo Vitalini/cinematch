@@ -13,7 +13,7 @@ describe('releaseCandidates', () => {
     const { films, counts, unread } = await releaseCandidates(src);
     expect(films).toMatchObject([
       { id: 'Q101', title: 'Made One', article: 'Made One (2026 film)', releaseDate: '2026-12-04', releaseCountry: 'US', channels: ['cinema'], genreBuckets: ['drama'], runtimeMin: 101, tmdbId: 55 },
-      { id: 'Q102', title: 'Made Two, the Film', releaseDate: '2027-01-08', releaseCountry: 'FR', channels: ['streaming'], runtimeMin: 95, tmdbId: null },
+      { id: 'Q102', title: 'Made Two, the Film', releaseDate: '2027-01-08', releaseCountry: 'FR', channels: [], runtimeMin: 95, tmdbId: null },
       { id: 'Q103', releaseDate: '2027-01-15', releaseCountry: null, channels: ['streaming'], genreBuckets: [] },
     ]);
     expect(films[1]!.releases).toEqual([{ day: '2027-01-08', country: 'FR', placeKind: 'country', channel: 'streaming', source: 'wikidata', revision: 9 }]);

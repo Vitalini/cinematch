@@ -70,11 +70,12 @@ export function channelsOf(film: Omit<FilmSources, 'infoboxRevision' | 'wikidata
     const list = (channelEvidence[channel] ??= []);
     if (!list.some((e) => e.kind === kind && e.value === value)) list.push({ kind, value });
   };
-  // A planned cinema day does not prove a cinema run.
-  for (const d of film.wikidata) if (d.channel && (d.channel !== 'cinema' || lastDay(d.date) <= today)) add(d.channel, 'p437', d.evidence!);
+  // A dated statement says nothing about the present before its own day; until then it stands only in `releases`.
+  const begun = (d: SourceDate) => lastDay(d.date) <= today;
+  for (const d of film.wikidata) if (d.channel && begun(d)) add(d.channel, 'p437', d.evidence!);
   // Money taken before the first release day is not from a public run: a wrong entry, or an event.
   if (film.gross && film.releaseDate <= today) add('cinema', 'gross', film.gross);
-  for (const d of film.infobox) if (d.channel) add(d.channel, 'platform', d.evidence!);
+  for (const d of film.infobox) if (d.channel && begun(d)) add(d.channel, 'platform', d.evidence!);
   for (const category of film.categories) {
     // "Films based on television films" says nothing about the film itself.
     const kind = category.split(/ (?:about|adapted|based|of|set) /i)[0]!;

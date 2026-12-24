@@ -111,6 +111,22 @@ describe('channels', () => {
     expect(channels({ infobox: released, wikidata: [stated('2026-12-20', 'a city', 'Q3491297')] }, '2027-02-12')).toEqual(['cinema']);
   });
 
+  it('gives no mark now for a dated statement still to come, as for "Ink" (video on demand on 2027-01-08), and keeps its day', () => {
+    const ink = { infobox: infobox('{{Film date|2026|12|11|United States}}'), gross: '$651,683', wikidata: [stated('2027-01-08', 'US', 'Q723685')] };
+    const release = releaseOf(film(ink), TODAY)!;
+    expect(channelsOf({ ...film(ink), releaseDate: release.releaseDate }, TODAY)).toEqual({ channels: ['cinema'], channelEvidence: { cinema: [{ kind: 'gross', value: '$651,683' }] } });
+    expect(release.releases).toContainEqual({ day: '2027-01-08', country: 'US', placeKind: 'country', channel: 'streaming', source: 'wikidata', revision: 9 });
+  });
+
+  it.each([
+    ['yesterday', '2026-12-23', ['streaming']],
+    ['today', TODAY, ['streaming']],
+    ['tomorrow', '2026-12-25', []],
+  ])('a streaming statement or a platform day dated %s gives %j', (_, date, expected) => {
+    expect(channels({ wikidata: [stated(date, 'US', 'Q220499')] })).toEqual(expected);
+    expect(channels({ infobox: infobox(`{{Film date|${date.replaceAll('-', '|')}|Netflix}}`) })).toEqual(expected);
+  });
+
   it('keeps each statement once, with its value', () => {
     const { channelEvidence } = channelsOf(
       { releaseDate: '2026-12-04', ...film({ gross: '$26 million', wikidata: [stated('2026-12-04', 'US', 'Q47544021'), stated('2026-12-05', 'GB', 'Q47544021')], infobox: infobox('{{Film date|2026|12|18|[[Netflix]]}}'), categories: ['Netflix original films'] }) },
