@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { MAX_EXCLUDE as API_MAX_EXCLUDE } from '../../server/recommend-service.ts';
-import { canAskMore, capExclude, excludeFor, MAX_EXCLUDE, newChain, replacementOf, requestKey, restoredItems, withPage, withRejected, type Chain } from '../pick-chain.ts';
+import { canAskMore, capExclude, excludeFor, heldLines, MAX_EXCLUDE, newChain, replacementOf, requestKey, restoredItems, withPage, withRejected, type Chain } from '../pick-chain.ts';
 
 const ids = (from: number, to: number) => Array.from({ length: to - from + 1 }, (_, i) => `Q${from + i}`);
 /** A chain with `n` full pages shown: Q1-Q5, Q6-Q10 and so on. */
@@ -98,6 +98,18 @@ describe('a card replaced in place', () => {
     const four = ['Q1', 'Q3', 'Q4', 'Q5'].map(card);
     expect(restoredItems(four, { ...back, next: null })?.map((i) => i.film.id)).toEqual(['Q1', 'Q2', 'Q3', 'Q4', 'Q5']);
     expect(restoredItems([card('Q2'), ...four], { ...back, next: null })).toBeNull();
+  });
+
+  it('repeats no line of a card that stays or that an Undo can bring back', () => {
+    const card = (n: number) => ({ film: { id: `Q${n}` }, whyKey: `title:Q${n}` });
+    const keys = (...n: number[]) => n.map((i) => ({ filmId: `Q${i}`, key: `title:Q${i}` }));
+    // Q9 took the slot of Q2, and its Undo is on the page.
+    const swaps = [{ old: card(2), next: card(9) }];
+    const items = [1, 9, 3, 4, 5].map(card);
+    expect(heldLines(items, swaps, 'Q3')).toEqual(keys(1, 9, 4, 5, 2));
+    // The Undo leaves with Q9, or is done once Q2 is back.
+    expect(heldLines(items, swaps, 'Q9')).toEqual(keys(1, 3, 4, 5));
+    expect(heldLines([1, 2, 3, 4, 5].map(card), swaps, 'Q3')).toEqual(keys(1, 2, 4, 5));
   });
 
   it('adds optional ids after the required ones, once each, while they fit', () => {

@@ -63,6 +63,22 @@ test('"Not this" and Hide put another film in the slot, and only the hidden one 
   await expect(page.getByTestId('hidden')).toHaveCount(0);
 });
 
+test('a second replacement holds the line the first Undo can still bring back', async ({ page }) => {
+  await cozyPicks(page);
+  const held: string[][] = [];
+  page.on('request', (r) => {
+    if (r.url().endsWith('/api/v1/recommend')) held.push((r.postDataJSON() as { taken: Array<{ filmId: string }> }).taken.map((l) => l.filmId));
+  });
+  const first = (await cards(page).first().getByRole('heading', { level: 3 }).getAttribute('id'))!.replace('film-', '');
+  for (const [n, count] of [[0, 1], [1, 2]] as const) {
+    await cards(page).nth(n).getByRole('button', { name: t.actions.notThis, exact: true }).click();
+    await expect(message(page)).toHaveCount(count);
+    await settled(page);
+  }
+  expect(held[0]).not.toContain(first);
+  expect(held.at(-1)).toContain(first);
+});
+
 test('Undo beside the replaced film brings the first one back to its slot', async ({ page }) => {
   await cozyPicks(page);
   const before = await titles(page);

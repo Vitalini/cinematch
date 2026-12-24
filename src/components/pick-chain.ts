@@ -65,5 +65,19 @@ export function restoredItems<T extends { film: { id: string } }>(items: readonl
   return items.length < PICKS_K ? [...items.slice(0, r.slot), r.old, ...items.slice(r.slot)] : null;
 }
 
+/** A film that took a card's slot, and the card its Undo brings back. */
+type Swapped<T> = { old: T; next: T };
+
+/**
+ * The lines a new card must not repeat when the card of `leaving` goes: those of the cards that stay,
+ * and those of the cards an Undo still on the page can bring back. An Undo stands on the card that
+ * took the slot, so it goes with it.
+ */
+export function heldLines<T extends { film: { id: string }; whyKey: string }>(items: readonly T[], swaps: ReadonlyArray<Swapped<T>>, leaving: string): Array<{ filmId: string; key: string }> {
+  const stay = items.filter((i) => i.film.id !== leaving);
+  const undoable = swaps.filter((s) => stay.some((i) => i.film.id === s.next.film.id)).map((s) => s.old);
+  return [...stay, ...undoable].map((i) => ({ filmId: i.film.id, key: i.whyKey }));
+}
+
 /** A next page can be asked for: the last one was full, and the films to leave out fit the API's limit. */
 export const canAskMore = (chain: Chain, shown: number): boolean => shown >= PICKS_K && unique([...chain.pages.flat(), ...chain.rejected]).length <= MAX_EXCLUDE;

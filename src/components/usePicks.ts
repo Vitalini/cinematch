@@ -3,7 +3,7 @@
 import { useCallback, useRef, useState } from 'react';
 import type { Pick, RecommendBody, RecommendResponse } from '../server/recommend-service.ts';
 import { api, isAbort } from './api-client.ts';
-import { canAskMore, capExclude, excludeFor, newChain, PICKS_K, replacementOf, requestKey, restoredItems, withPage, withRejected, type Chain } from './pick-chain.ts';
+import { canAskMore, capExclude, excludeFor, heldLines, newChain, PICKS_K, replacementOf, requestKey, restoredItems, withPage, withRejected, type Chain } from './pick-chain.ts';
 import { askForMood, noteShown, sessionIds, sessionMood } from './session-picks.ts';
 
 export type RecommendRequestBody = Partial<RecommendBody>;
@@ -56,13 +56,14 @@ export interface Swap {
 /** How a replacement ended: a swap, or the old card still in place because no other film fits or the request failed. */
 export type Replaced = Swap | 'no-film' | 'failed';
 
-/** The last page asked for: its request, the chain so far, its index in the chain and its cards. */
+/** The last page asked for: its request, the chain so far, its index in the chain, its cards and the cards replaced on it. */
 interface Asked {
   body: RecommendRequestBody;
   chain: Chain;
   index: number;
   more: boolean;
   items: ShownItem[];
+  swaps: readonly Swap[];
 }
 /** The arguments of a request, to repeat it as it was. */
 type Load = [body: RecommendRequestBody, chain: Chain, index: number, opts?: { slowModel?: boolean; refresh?: boolean }];
@@ -106,7 +107,7 @@ export function usePicks() {
   const load = useCallback(async (...asked: Load): Promise<boolean> => {
     const [body, chain, index, opts = {}] = asked;
     const ctrl = start();
-    last.current = { body, chain, index, more: false, items: [] };
+    last.current = { body, chain, index, more: false, items: [], swaps: [] };
     failed.current = null;
     setView((v) => (opts.refresh && v.status === 'done' ? { ...v, refreshing: true, failed: undefined } : { status: 'loading', slowModel: opts.slowModel === true, kept: keptOf(v) }));
     const mood = sessionMood(body);
@@ -120,7 +121,7 @@ export function usePicks() {
       if (mood) noteShown(mood, items.map((i) => i.film.id));
       const shown = withPage(chain, index, items.map((i) => i.film.id));
       const more = canAskMore(shown, items.length);
-      last.current = good.current = { body, chain: shown, index, more, items };
+      last.current = good.current = { body, chain: shown, index, more, items, swaps: [] };
       setView({ status: 'done', request: body, data, items, page: index + 1, more, refreshing: false });
       return true;
     } catch (err) {
@@ -167,8 +168,7 @@ export function usePicks() {
   /**
    * Replaces the card of `filmId` in its slot after a saved "Not this" or "Hide"; the other cards
    * stay. The same request is asked again with the page's `exclude` ("Not this" also leaves the
-   * film out) and the reason keys of the cards that stay (`taken`), so the new card leads with
-   * another reason; its first film not on the page takes the slot. When none is new and the answer
+   * film out) and the reason keys the new card must not repeat (`taken`, see `heldLines`); its first film not on the page takes the slot. When none is new and the answer
    * was full, it is asked once more without the films on the page. With no film the old card stays.
    * Resolves null when a newer request took over.
    */
@@ -180,7 +180,7 @@ export function usePicks() {
     const chain = kind === 'not_this' ? withRejected(prev.chain, { reject: filmId }) : prev.chain;
     show({ ...prev, chain }, { replacing: filmId });
     const onPage = prev.items.map((i) => i.film.id);
-    const body = { ...prev.body, taken: prev.items.filter((i) => i.film.id !== filmId).map((i) => ({ filmId: i.film.id, key: i.whyKey })) };
+    const body = { ...prev.body, taken: heldLines(prev.items, prev.swaps, filmId) };
     let found: ShownItem | null = null;
     let failed = false;
     // A mood request leaves out what other moods showed in this visit, as its pages do.
@@ -206,8 +206,9 @@ export function usePicks() {
     if (mood) noteShown(mood, [next.film.id]);
     const items = cur.items.map((i) => (i.film.id === filmId ? next : i));
     const shown = withPage(cur.chain, cur.index, [next.film.id]);
-    show({ ...cur, chain: shown, items, more: canAskMore(shown, items.length) }, { replacing: null });
-    return { old: prev.items[slot]!, next, slot, kind, key: chain.key, index: prev.index };
+    const swap: Swap = { old: prev.items[slot]!, next, slot, kind, key: chain.key, index: prev.index };
+    show({ ...cur, chain: shown, items, more: canAskMore(shown, items.length), swaps: [...cur.swaps, swap] }, { replacing: null });
+    return swap;
   }, []);
 
   /**
