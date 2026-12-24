@@ -253,7 +253,10 @@ test('"Films like this" from a detail: the film in the bar, four toggles, and pi
   expect(await press('lighter')).toMatchObject({ seed: { filmId: 'Q20382729', modifiers: ['lighter'] } });
   expect(await press('shorter')).toMatchObject({ seed: { filmId: 'Q20382729', modifiers: ['lighter', 'shorter'] } });
   await expect(cards(page).first()).toBeVisible();
-  await expect.poll(async () => (await page.locator('.card-facts').allTextContents()).every((facts) => Number(facts.match(/(\d+) min/)![1]) <= 106)).toBe(true);
+  await expect.poll(async () => {
+    const facts = await page.locator('.card-facts').allTextContents();
+    return facts.length > 0 && facts.every((line) => Number(line.match(/(\d+) min/)![1]) <= 106);
+  }).toBe(true);
 
   // Another film starts without the toggles of the last one.
   await page.goto('/search?q=die%20hard');

@@ -37,6 +37,7 @@ test('with no keys set, the whole flow runs on templates, shows no TMDB notice a
   await expect(page.getByRole('list', { name: t.tonight.understood })).toContainText('As a couple');
   for (const card of await cards.all()) await card.getByTestId('card-more').click();
   const lines = await page.locator('.card-reasons li').allTextContents();
+  expect(lines.length).toBeGreaterThan(0);
   for (const line of lines) {
     const text = line.replace(/^Why this film/, '').trim();
     expect([...DETAILS, ...CARD_LINES].some((re) => re.test(text)), text).toBe(true);
