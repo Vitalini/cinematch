@@ -25,6 +25,13 @@ Two fast taps could leave a rejected film visible. Undo after "Back to the first
 - `src/components/PickList.tsx` supplies each card's request id to `useRatings`.
 - A replacement overtaken by a newer request keeps the saved reaction. Its Undo removes only that reaction.
 
+## Reserve the reason an Undo can restore
+Replace A, then B. The second replacement could take A's reason because A was off screen. Undo the first replacement and two of the five cards now give the same reason.
+
+`heldLines()` in `src/components/pick-chain.ts` keeps the four cards that stay and the old card behind each replacement that stays. The client sends their `whyKey` values as `taken` entries of the form `{ filmId, key }`. The server reserves those openings when it writes the new line. The keys affect neither ranking nor the request log.
+
+In `e2e/feedback.spec.ts`, the first request leaves A out of `taken`. The second must include it. Check the five lines after Undo, not just after the first replacement.
+
 ## Detect it again
 The restore rule has a test. Replacement checks kept the other four cards in place and focused the new heading. Undo restored the original slot without another picks request.
 

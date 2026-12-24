@@ -21,5 +21,10 @@ tags: [evaluation, labels, precision, coverage]
 5. Measure on the original set and on the newest set after every change; keep a change only if neither falls, and record the reverted tries with their numbers.
 6. Evaluate with and without a profile.
 
+## Check the catalogue first
+A cache clean-up removed the local catalogue. With no films there were no unlabelled picks, so the gate printed "coverage: OK". It failed only because a precision of zero did not beat either baseline at zero.
+
+A data folder that a check reads is not a cache. Keep it out of clean-up lists. Before looking for missing labels, `absentLabels()` in `src/eval/run.ts` now stops on an empty map with "the catalogue holds no films: run `npm run setup` first". The empty-map case in `src/eval/__tests__/fresh.test.ts` checks the message.
+
 ## Detect it again
 Score drop plus a coverage drop means missing labels. Score drop with full coverage is a real regression.
