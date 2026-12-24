@@ -7,6 +7,7 @@ import { requestFocus, type Weights } from './weights.ts';
  * shares the lists.
  */
 
+export const COMPANIES = ['solo', 'couple', 'kids'] as const satisfies readonly Company[];
 export const WATCH_WITH: readonly WatchWith[] = ['alone', 'partner', 'kids', 'friends'];
 export const ERA_IDS: readonly EraId[] = ['classics', '1970s_80s', '1990s_2000s', '2010s_now'];
 export const INTENSITIES: readonly Intensity[] = ['gentle', 'some_tension', 'anything'];

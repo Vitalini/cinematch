@@ -20,7 +20,7 @@ import { DEFAULT_WEIGHTS, type Weights } from '../engine/weights.ts';
 import { loadCatalog } from '../server/candidates.ts';
 import { parseText, type ParseDeps } from '../server/parse-text.ts';
 import { loadTextNames } from '../server/text-names.ts';
-import { buildProfile } from '../server/profile.ts';
+import { buildProfile } from '../server/build-profile.ts';
 import { genreOnly, mostPopular, requestGenres, type BaselineFilm } from './baselines.ts';
 import { assertCoverage, EXPECTED_QUERIES, goldenPrecision, indexLabels, judgedCoverage, loadGolden, GOLDEN_DIR, GOLDEN_SETS, type GoldenLabel, type GoldenQuery, type GoldenSet, type LabelIndex, type Ranking } from './golden.ts';
 import { fromRoot } from '../paths.ts';

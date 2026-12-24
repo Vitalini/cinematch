@@ -1,5 +1,5 @@
 import { genreLabel, joinWords, t } from '../i18n/index.ts';
-import type { Understood } from '../server/recommend-service.ts';
+import type { Understood } from '../server/recommend-core.ts';
 import type { RequestPart } from '../server/request-parts.ts';
 import { LinkRow } from './LinkRow.tsx';
 

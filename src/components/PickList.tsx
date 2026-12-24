@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import type { Axes } from '../engine/types.ts';
 import { t } from '../i18n/index.ts';
-import type { Understood } from '../server/recommend-service.ts';
+import type { Understood } from '../server/recommend-core.ts';
 import type { RequestPart } from '../server/request-parts.ts';
 import { LIST_OF, removeFromList, sendReaction } from './feedback-client.ts';
 import { FilmCard, FilmCardSkeleton } from './FilmCard.tsx';

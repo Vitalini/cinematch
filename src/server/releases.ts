@@ -4,7 +4,7 @@ import { addDays, recentWindow, soonWindow } from '../data/releases/window.ts';
 import { readStep } from '../data/setup-state.ts';
 import type { Db } from '../db/client.ts';
 import type { ReleaseChannel, ReleaseStatement } from '../db/schema.ts';
-import { requestCompany } from '../engine/about.ts';
+import { COMPANIES, requestCompany } from '../engine/about.ts';
 import { anyRule, minorRule, type Suitability } from '../engine/age.ts';
 import { recommend } from '../engine/recommend.ts';
 import type { Company, RecommendProfile } from '../engine/types.ts';
@@ -14,7 +14,8 @@ import { filmEffective, moodEffective } from './overrides.ts';
 import { titleStates } from './reactions.ts';
 import { cardLines, type TitleMark } from './reason-line.ts';
 import { renderReasons } from './reason-templates.ts';
-import { COMPANIES, engineProfile, reasonFilms } from './recommend-service.ts';
+import { reasonFilms } from './recommend-core.ts';
+import { engineProfile } from './recommend-service.ts';
 import { requestDay } from './request-day.ts';
 import type { Runtime } from './runtime.ts';
 
@@ -155,7 +156,8 @@ async function byTaste(rt: Runtime, profile: RecommendProfile, company: Company,
 export async function profileReleaseList(rt: Runtime, profileId: string, asked: { window: ReleaseListWindow; company?: ReleaseCompany; order: ReleaseOrder }): Promise<ProfileReleaseList> {
   const today = requestDay();
   const { window, order } = asked;
-  const { viewer, stated, profile } = await engineProfile(rt, profileId);
+  const profile = await engineProfile(rt, profileId);
+  const { viewer, stated } = profile;
   // For the engine `any` is a named solo: it sets the answers about company aside.
   const company = asked.company === 'any' ? 'solo' : requestCompany({ company: asked.company }, stated);
   const list = await releaseList(rt.db, { window, today, rule: { ...minorRule(viewer), kids: company === 'kids' } });

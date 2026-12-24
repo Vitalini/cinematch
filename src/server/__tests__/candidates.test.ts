@@ -18,7 +18,8 @@ import { createMemoryBackedSource, createPgSource, vectorLiteral } from '../cand
 import { createScaleCache, SCALE_CACHE_MAX_ENTRIES, scaleKey, type ScaleRef } from '../scale-cache.ts';
 import { catalogKnowsAWord, contentWords, namedGenres, namesTopic, nothingRead, parseText, wordAxes } from '../parse-text.ts';
 import { loadTextNames, type TextNames } from '../text-names.ts';
-import { buildProfile, loadProfile } from '../profile.ts';
+import { buildProfile } from '../build-profile.ts';
+import { loadProfile } from '../profile.ts';
 
 let h: DbHandle;
 let pg: CandidateSource;

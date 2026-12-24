@@ -20,7 +20,7 @@ import { recommend } from '../engine/recommend.ts';
 import { TAGGED_SEED_AXIS_SHARE } from '../engine/score.ts';
 import { DEFAULT_WEIGHTS } from '../engine/weights.ts';
 import { fromRoot } from '../paths.ts';
-import { buildProfile } from '../server/profile.ts';
+import { buildProfile } from '../server/build-profile.ts';
 import { normalizeTitle } from '../server/search.ts';
 import { loadEvalCatalog } from './run.ts';
 

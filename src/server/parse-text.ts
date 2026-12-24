@@ -319,11 +319,11 @@ export async function catalogKnowsAWord(db: Db, words: readonly string[]): Promi
  * occurs in any film's text. Random letters land here; a rare but real topic has a known word or a
  * clear match and still gets films.
  */
-export async function unreadText(deps: { source: CandidateSource; db: Db }, text: string, parsed: ParsedText['request']): Promise<boolean> {
+export async function unreadText(deps: { source: CandidateSource; knowsWord: (words: readonly string[]) => Promise<boolean> }, text: string, parsed: ParsedText['request']): Promise<boolean> {
   if (!parsed.queryVector || !nothingRead(parsed)) return false;
   const [scale] = await deps.source.similarityScales([{ vector: parsed.queryVector, film: false }]);
   if (scale && scale.max - scale.p50 >= UNKNOWN_TEXT_MIN_LEAD) return false;
-  return !(await catalogKnowsAWord(deps.db, contentWords(text)));
+  return !(await deps.knowsWord(contentWords(text)));
 }
 
 const moodVectorCache = new WeakMap<Embedder, Promise<Array<{ id: MoodId; v: Float32Array }>>>();

@@ -37,10 +37,10 @@ import { AXES, MOOD_IDS } from '../engine/moods.ts';
 import { recommend } from '../engine/recommend.ts';
 import type { Axes, Candidate, MoodId, RecommendRequest } from '../engine/types.ts';
 import { fromRoot } from '../paths.ts';
-import { APPLIED_WORDS, DROP_REASONS, parseText, unreadText, withReleaseBound, type AppliedWord, type DroppedPhrase, type ParseDeps, type ParsedText } from '../server/parse-text.ts';
+import { APPLIED_WORDS, catalogKnowsAWord, DROP_REASONS, parseText, unreadText, withReleaseBound, type AppliedWord, type DroppedPhrase, type ParseDeps, type ParsedText } from '../server/parse-text.ts';
 import { textNames } from '../server/text-names.ts';
 import { loadIndex, normalizeTitle, type SearchIndex } from '../server/search.ts';
-import { buildProfile } from '../server/profile.ts';
+import { buildProfile } from '../server/build-profile.ts';
 import { loadAboutQueries } from './about.ts';
 import { loadAgeQueries } from './age.ts';
 import { GOLDEN_DIR, GOLDEN_SETS, loadGolden, parseJsonl, type GoldenSet } from './golden.ts';
@@ -390,7 +390,7 @@ export async function runTextEval(catalog: EvalCatalog, db: Db, deps: ParseDeps,
     }
   }
 
-  const unread = async (text: string) => unreadText({ source: catalog.source, db }, text, (await parse(text)).request);
+  const unread = async (text: string) => unreadText({ source: catalog.source, knowsWord: (words) => catalogKnowsAWord(db, words) }, text, (await parse(text)).request);
   const texts = frozenTexts();
   const goldenTexts = [...new Set(texts.filter((t) => !t.id.startsWith('about/') && !t.id.startsWith('age/')).map((t) => t.text))];
   const cueTexts = labels.moods.filter((l) => l.ok.length > 0).map((l) => l.text);
