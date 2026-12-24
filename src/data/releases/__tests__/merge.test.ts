@@ -15,7 +15,7 @@ const day = (over: Partial<FilmSources>) => {
   const r = releaseOf(film(over), TODAY);
   return r && `${r.releaseDate} ${r.releaseCountry}`;
 };
-const channels = (over: Partial<FilmSources>) => channelsOf(film(over), TODAY).channels;
+const channels = (over: Partial<FilmSources>, releaseDate = '2026-12-04') => channelsOf({ ...film(over), releaseDate }, TODAY).channels;
 
 describe('release day', () => {
   it('is the first public day of both sources, not the festival day, and keeps every statement', () => {
@@ -103,9 +103,17 @@ describe('channels', () => {
     expect(channels(sources)).toEqual(expected);
   });
 
+  it('takes no gross as a cinema run before the first release day, as for "Tender Loving Care" (2027-02-12)', () => {
+    const released = infobox('{{Film date|2027|2|12}}');
+    expect(channels({ infobox: released, gross: '$26 million' }, '2027-02-12')).toEqual([]);
+    expect(channels({ infobox: released, gross: '$26 million' }, TODAY)).toEqual(['cinema']);
+    // An explicit statement of a run that has begun still counts, for example a limited run before the public day.
+    expect(channels({ infobox: released, wikidata: [stated('2026-12-20', 'a city', 'Q3491297')] }, '2027-02-12')).toEqual(['cinema']);
+  });
+
   it('keeps each statement once, with its value', () => {
     const { channelEvidence } = channelsOf(
-      film({ gross: '$26 million', wikidata: [stated('2026-12-04', 'US', 'Q47544021'), stated('2026-12-05', 'GB', 'Q47544021')], infobox: infobox('{{Film date|2026|12|18|[[Netflix]]}}'), categories: ['Netflix original films'] }),
+      { releaseDate: '2026-12-04', ...film({ gross: '$26 million', wikidata: [stated('2026-12-04', 'US', 'Q47544021'), stated('2026-12-05', 'GB', 'Q47544021')], infobox: infobox('{{Film date|2026|12|18|[[Netflix]]}}'), categories: ['Netflix original films'] }) },
       TODAY,
     );
     expect(channelEvidence).toEqual({

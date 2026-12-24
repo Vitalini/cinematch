@@ -136,7 +136,7 @@ Checked on 2026-12-24. "Now", "soon" and "country" say whether the source gives 
 
 | Source | Now | Soon | Country | Licence and terms | Key | Limits | Verdict |
 |---|---|---|---|---|---|---|---|
-| English Wikipedia infobox (`Film date`, `gross`), through the API | release day | yes | often | CC BY-SA 4.0 text; dates and sums are facts, the article is linked | no | serial requests, 50 titles each, `Retry-After` | **used**, first source of days; a gross confirms a cinema run |
+| English Wikipedia infobox (`Film date`, `gross`), through the API | release day | yes | often | CC BY-SA 4.0 text; dates and sums are facts, the article is linked | no | serial requests, 50 titles each, `Retry-After` | **used**, first source of days; a gross confirms a cinema run, but not before the first release day |
 | English Wikipedia categories (`2026 films`, `2027 films`, `Upcoming films`; streaming, television and video films) | candidates | candidates | no | as above | no | 500 names per request | **used** for candidates and for the streaming mark |
 | Wikidata release dates with place and channel (P577, P291, P437) | release day | few | yes | CC0 | no | 60 s per query | **used**, second source of days; also type, genre, runtime. P437 is stated for only 8 of 262 films |
 | Wikimedia article views | rank | rank | no | CC0 | no | 50 titles per request | **used** for the cap and the order |
@@ -181,7 +181,7 @@ One reading on 2026-12-24. The last complete view day was 2026-12-22: 260 of 262
   - The release day is the earliest day that counts. Its label is "First reported release", with the country when known.
   - A film with any date before the 24-month window (`freshWindow`) is a re-release and is left out.
 - The channel, from evidence only:
-  - `cinema`: a P437 of theatrical release (`Q47544021`) or limited release (`Q3491297`) on a date that is not in the future; or a sum of money in the infobox field `gross`. The template defines that field as the revenue of the theatrical run.
+  - `cinema`: a P437 of theatrical release (`Q47544021`) or limited release (`Q3491297`) on a date that is not in the future; or a sum of money in the infobox field `gross`. The template defines that field as the revenue of the theatrical run. A gross counts only when the first release day is not in the future.
   - `streaming`: a P437 of streaming media (`Q220499`) or video on demand (`Q723685`); a platform as the place of an infobox day; or a category of streaming films or of a platform's original films.
   - `tv` and `video`: a category of television films or of direct-to-video films.
   - A film can have more than one channel. The row then shows each, for example "Cinema release · Streaming".
@@ -315,9 +315,9 @@ The refresh writes its day, its counts by window and source, and the views day t
 | Wikidata: films with any date in the windows | 1 |
 | Wikidata: facts of the 350 to 450 candidates | 2 to 4 |
 | Views and categories of the candidates, with all continuations | about 20 |
-| **Total** | **about 90 requests, 5 to 10 minutes, one at a time** |
+| **Total** | **91 requests and 50 s in the full run of 2026-12-24, one at a time** |
 
-The minutes follow from the 284 s measured for 43 of the 53 infobox requests; U3 replaces them with the time of a full run. A retry counts as a request.
+The source can answer slower: 43 of the infobox requests once took 284 s. A retry counts as a request.
 
 - All reads end before the first write. The write is one short transaction: upsert the rows of this run, delete rows whose day is outside both windows.
 - A row that a good run no longer returns is hidden (its `refreshed_at` is older than the run) and kept until its window ends. So `first_listed_at` survives a gap.
@@ -408,7 +408,7 @@ Separate because the data and the routes can be live and checked before a screen
 - **Test scenarios, channels:**
   - Covers AE7: a United States day with P437 streaming gives `streaming` only. The country gives no cinema mark.
   - P437 limited release gives `cinema`. The same on a future day gives no mark.
-  - `gross = $26 million` gives `cinema`. An empty field, a comment, "TBA" and "$0" give none.
+  - `gross = $26 million` gives `cinema`, and none for a film whose first release day is in the future ("Tender Loving Care", 2027-02-12). An empty field, a comment, "TBA" and "$0" give none.
   - A gross and an infobox day at "Netflix" give `cinema` and `streaming`; the Netflix day is not a public release day when an earlier country day exists.
   - A film whose only day is placed at a platform: that day counts, and the channel is `streaming`.
   - A category of a platform's original films and a United States day without a channel: `streaming`, and the film is kept.
@@ -630,7 +630,7 @@ LIVE is the checkout that serves port 4310. Start only on an explicit instructio
 | The owner asked "what is showing now", and the list says "New releases" | the nearest true statement. The filter "Cinema releases" gives the films with a confirmed cinema run in the last 8 weeks. A real "now" needs a licensed listing for one market |
 | The first reported day is some days late (4 films seen, 1 to 7 days) | accepted; the label says "First reported release"; V6 part a sets the limit |
 | 33 of the first 100 films have no stated channel | accepted; the panel says so. U7 can close a part of the gap for a token holder |
-| A gross is entered for a film that never ran in cinemas | V6 part b; one false mark removes this evidence |
+| A gross is entered for a film that never ran in cinemas | a gross before the first release day is ignored; for the rest V6 part b: one false mark removes this evidence |
 | A new cinema film has no gross in its first days | it has no mark until the article gets one; the next refresh reads it |
 | A late opening in one country, a return to cinemas, or an opening in two cities is missing or has a later day | accepted; R17 names it |
 | The list is worldwide; the person sees films that do not run near them | accepted; the countries are stored and a setting is a later step |
@@ -647,6 +647,18 @@ LIVE is the checkout that serves port 4310. Start only on an explicit instructio
 | The copy of the frozen catalogue for guard E | a local folder that git ignores; U4 and U6 need it, and it is not part of the repository |
 
 **Owner steps:** none are needed. Optional: step 7 of the rollout; without it the lists change only after "Refresh new releases" in Admin. Optional: a free TMDB token for non-commercial use, which starts U7.
+
+---
+
+## Deviations from the plan
+
+| Unit | The plan said | What was built, and why |
+|---|---|---|
+| U2 | `FILM_CLASSES` tells what is a film | `RELEASE_CLASSES` adds the class "film project" for these lists only: most planned films have that class, and "Coming soon" had 85 films without it. `FILM_CLASSES` did not change |
+| U2 | a gross in the infobox is evidence of a cinema run | not for a film whose first release day is in the future. Such a film gets the mark only from a stated theatrical or limited release that has begun. Recorded case: "Tender Loving Care", 2027-02-12 |
+| U2 | the first reported day | four films opened 1 to 7 days before the first day in either source. They are recorded test cases, and the list gives the reported day |
+| U3 | the job caches through `withFreshCache`, a folder per job | one folder `new-releases` for the job, the command and the setup, removed by a good run. After a failure the next run takes the answers it has, also when it is another job |
+| U3 | a run that keeps the earlier views does not mark the day as finished | its `setup_step` row has the status `pending` and the day of the lists; `done` closes the day. "As of" reads the day with either status |
 
 ---
 

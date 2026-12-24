@@ -1,58 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { createWikidataClient, type Row } from '../../wikidata/client.ts';
-import { GENRE_ROOTS } from '../../wikidata/genres.ts';
-import { createWikipediaClient } from '../../wikipedia/client.ts';
 import { releaseCandidates } from '../candidates.ts';
-
-const DAY = '2026-12-24';
-const FILM = 'Q11424';
-const DRAMA = GENRE_ROOTS.drama[0]!;
-
-interface Made {
-  id: string;
-  title: string;
-  class?: string;
-  released?: string;
-  fields?: string;
-  categories?: string[];
-  /** Wikidata dates: day, ISO code, P437. */
-  dates?: Array<[day: string, iso: string, format?: string]>;
-  facts?: Array<[kind: string, value: string]>;
-}
-
-const json = (body: unknown) => new Response(JSON.stringify(body));
-
-/** Both sources for the given articles. `edit` changes the page records of an answer. */
-function sources(made: Made[], edit: (pages: object[], url: URL) => object[] = (p) => p) {
-  const requests: string[] = [];
-  const dateRow = (m: Made, [date, iso, format]: [string, string, string?]): Row => ({ film: m.id, kind: 'date', date: `${date}T00:00:00Z`, precision: '11', place: `Q-${iso}`, iso, ...(format && { channel: format }) });
-  const answer = (q: string): Row[] => {
-    if (q.includes('VALUES ?root')) return Array.from({ length: 200 }, (_, i) => ({ genre: i ? `Q${7_000_000 + i}` : DRAMA, root: DRAMA }));
-    if (q.includes('%dated')) return made.filter((m) => m.dates?.some(([d]) => d >= '2026-10-29' && d <= '2027-03-24')).map((m) => ({ film: m.id, title: m.title }));
-    return made.filter((m) => q.includes(`wd:${m.id} `)).flatMap((m) => [{ film: m.id, kind: 'class', value: m.class ?? FILM }, { film: m.id, kind: 'revision', value: '9' }, ...(m.facts ?? []).map(([kind, value]) => ({ film: m.id, kind, value })), ...(m.dates ?? []).map((d) => dateRow(m, d))]);
-  };
-  const stub = (async (input: string, init?: RequestInit) => {
-    const url = new URL(input);
-    if (url.hostname === 'query.wikidata.org') {
-      const q = new URLSearchParams(String(init!.body)).get('query')!;
-      requests.push(q);
-      return json({ results: { bindings: answer(q).map((r) => Object.fromEntries(Object.entries(r).map(([k, value]) => [k, { value }]))) } });
-    }
-    const p = url.searchParams;
-    requests.push(url.search);
-    if (p.get('list') === 'categorymembers') return json({ query: { categorymembers: p.get('cmtitle') === 'Category:2026 films' ? made.map((m) => ({ title: m.title })) : [] } });
-    const pages = p.get('titles')!.split('|').map((title) => {
-      const m = made.find((x) => x.title === title);
-      if (!m) return { title, missing: true };
-      if (p.get('prop') === 'categories') return { title, categories: (m.categories ?? []).map((c) => ({ title: `Category:${c}` })) };
-      const content = `{{Infobox film\n| released = ${m.released ?? ''}\n${m.fields ?? ''}}}`;
-      return { title, pageprops: { wikibase_item: m.id }, revisions: [{ revid: 7, slots: { main: { content } } }] };
-    });
-    return json({ query: { pages: edit(pages, url) } });
-  }) as typeof fetch;
-  const net = { fetch: stub, cacheDir: null };
-  return { day: DAY, requests, wikipedia: createWikipediaClient(net), wikidata: createWikidataClient(net) };
-}
+import { DAY, DRAMA, sources, type Made } from './sources.ts';
 
 describe('releaseCandidates', () => {
   it('gives the films of both windows with their facts, and the counts', async () => {

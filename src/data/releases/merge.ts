@@ -64,7 +64,7 @@ const CATEGORY_CHANNELS: ReadonlyArray<[ReleaseChannel, RegExp]> = [
 ];
 
 /** The channels that a source states, with the statements. A country, a distributor or the text of the article is no evidence. */
-export function channelsOf(film: Omit<FilmSources, 'infoboxRevision' | 'wikidataRevision'>, today: string): { channels: ReleaseChannel[]; channelEvidence: ChannelEvidence } {
+export function channelsOf(film: Omit<FilmSources, 'infoboxRevision' | 'wikidataRevision'> & Pick<Release, 'releaseDate'>, today: string): { channels: ReleaseChannel[]; channelEvidence: ChannelEvidence } {
   const channelEvidence: ChannelEvidence = {};
   const add = (channel: ReleaseChannel, kind: 'p437' | 'gross' | 'platform' | 'category', value: string) => {
     const list = (channelEvidence[channel] ??= []);
@@ -72,7 +72,8 @@ export function channelsOf(film: Omit<FilmSources, 'infoboxRevision' | 'wikidata
   };
   // A planned cinema day does not prove a cinema run.
   for (const d of film.wikidata) if (d.channel && (d.channel !== 'cinema' || lastDay(d.date) <= today)) add(d.channel, 'p437', d.evidence!);
-  if (film.gross) add('cinema', 'gross', film.gross);
+  // Money taken before the first release day is not from a public run: a wrong entry, or an event.
+  if (film.gross && film.releaseDate <= today) add('cinema', 'gross', film.gross);
   for (const d of film.infobox) if (d.channel) add(d.channel, 'platform', d.evidence!);
   for (const category of film.categories) {
     // "Films based on television films" says nothing about the film itself.

@@ -1,8 +1,23 @@
+import { resolve } from 'node:path';
 import { ExitError } from '../cli.ts';
+import { DEFAULT_DATABASE_URL, pgliteDir } from '../db/client.ts';
 import type { ServerMarker } from '../db/server-marker.ts';
 import type { JobView } from '../server/admin/jobs.ts';
 
 const POLL_MS = 1000;
+const DEFAULT_PORT = 4310;
+
+/** Stops before the default folder opens when a server without a marker (an older version) answers on the default port. */
+export async function refuseUnmarkedServer(dataDir: string): Promise<void> {
+  if (resolve(dataDir) !== resolve(pgliteDir(DEFAULT_DATABASE_URL)!)) return;
+  const port = Number(process.env.PORT) || DEFAULT_PORT;
+  const answers = await fetch(`http://127.0.0.1:${port}/api/v1/health`, { signal: AbortSignal.timeout(10_000) }).then(
+    (res) => res.status !== 404,
+    // A server too busy to answer in time is still a server.
+    (err: unknown) => (err as Error).name === 'TimeoutError',
+  );
+  if (answers) throw new Error(`A server answers on port ${port}, and ${dataDir} has no marker of a running server. It may hold the folder, which takes one process at a time. Stop that server, or start it again on this version, and run the command again.`);
+}
 
 /** The lines of `next` after the ones already printed; the server keeps only the last lines of a log. */
 function newLines(seen: readonly string[], next: readonly string[]): string[] {

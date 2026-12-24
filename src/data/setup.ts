@@ -6,6 +6,8 @@ import { tagCatalog } from './axes/zero-shot.ts';
 import { derive } from './derive.ts';
 import { embedFilms } from './embed/embed.ts';
 import { fetchModel, getEmbedder } from './embed/model.ts';
+import { fixtureFetchFromEnv } from './fixture-fetch.ts';
+import { refreshReleases, releasesSummary, STEP as RELEASES_STEP } from './releases/refresh.ts';
 import { fmt, readStep, writeStep } from './setup-state.ts';
 import { cacheDir } from './cache-root.ts';
 import { storeAltTitles, STEP as ALT_TITLES_STEP } from './wikidata/alt-titles.ts';
@@ -14,7 +16,7 @@ import { addFilms, listHash, readList, STEP as EXTRA_STEP, WIKIDATA_CACHE } from
 import { checkedClosure, ingest } from './wikidata/ingest.ts';
 import { recomputeGenres, STEP as GENRES_STEP } from './wikidata/recompute.ts';
 import { ingestSeries, SERIES_STEP } from './wikidata/series.ts';
-import { createWikipediaClient } from './wikipedia/client.ts';
+import { createWikipediaClient, type ApiOptions } from './wikipedia/client.ts';
 import { fetchPlots, plotClient, plotTitles, PLOT_CACHE_DIR, STEP as PLOT_STEP } from './wikipedia/plot.ts';
 import { buildText } from './wikipedia/text.ts';
 
@@ -216,8 +218,19 @@ export function isFresh(step: Step, row: StepRow, earlier: StepRow[], target: nu
   return earlier.every((e) => e == null || e.updatedAt <= row.updatedAt);
 }
 
-async function main() {
+/** Fills the lists of new releases. They are no part of the catalogue, so a failure is one line and not an error. */
+async function fillReleases(db: Db, force: boolean, net: Pick<ApiOptions, 'fetch' | 'sleep'>): Promise<void> {
+  const day = new Date().toISOString().slice(0, 10);
+  try {
+    console.log(releasesSummary(day, await refreshReleases(db, { day, force, cacheDir: cacheDir('new-releases'), ...net })));
+  } catch (err) {
+    console.log(`${RELEASES_STEP}: not refreshed (${(err as Error).message}); run npm run releases:refresh later`);
+  }
+}
+
+export async function setup(args: string[], net: Pick<ApiOptions, 'fetch' | 'sleep'> = {}): Promise<void> {
   const { values } = parseArgs({
+    args,
     options: {
       limit: { type: 'string' },
       target: { type: 'string' },
@@ -274,10 +287,11 @@ async function main() {
       }
       if (step.data) earlierData.push(await readStep(db, step.name));
     }
+    if (!values.only) await fillReleases(db, values.force, net);
     console.log(`setup: total ${fmt((Date.now() - started) / 1000)}`);
   } finally {
     await close();
   }
 }
 
-if (isMain(import.meta.url)) runCli(main);
+if (isMain(import.meta.url)) runCli(() => setup(process.argv.slice(2), { fetch: fixtureFetchFromEnv() }));

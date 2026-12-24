@@ -133,7 +133,7 @@ export async function releaseCandidates({ day, wikipedia, wikidata, log = () => 
       title: own.label ?? titleOf(article.title),
       article: article.title,
       ...release,
-      ...channelsOf({ ...sources, gross: article.infobox?.gross ?? null, categories: categories.get(article.title) ?? [] }, day),
+      ...channelsOf({ ...sources, releaseDate: release.releaseDate, gross: article.infobox?.gross ?? null, categories: categories.get(article.title) ?? [] }, day),
       genreBuckets: filmGenres(own.genreQids, closure, own.animated).genreBuckets,
       runtimeMin: own.runtimeMin ?? article.infobox?.runtimeMin ?? null,
       tmdbId: own.tmdbId,

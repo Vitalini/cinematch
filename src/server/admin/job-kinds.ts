@@ -7,6 +7,7 @@ import { tagCatalog } from '../../data/axes/zero-shot.ts';
 import { derive, deriveMoodFits } from '../../data/derive.ts';
 import { embedFilms } from '../../data/embed/embed.ts';
 import type { Embedder } from '../../data/embed/model.ts';
+import { refreshReleases, releasesSummary } from '../../data/releases/refresh.ts';
 import { readStep } from '../../data/setup-state.ts';
 import { checkFreshClosure, freshSummary, refreshFresh } from '../../data/wikidata/fresh.ts';
 import { ingest } from '../../data/wikidata/ingest.ts';
@@ -156,6 +157,27 @@ export function registerCatalogJobs(): void {
         ctx.log(freshSummary(day, r));
         return r;
       }),
+  });
+
+  registerJobKind('new-releases-refresh', {
+    label: 'Refresh new releases',
+    params: z.object({ day: z.iso.date().optional(), force: z.boolean().default(false) }).strict(),
+    needsModel: false,
+    network: true,
+    changesCatalog: false,
+    // No `ctx.step`: a failed run leaves the record of the last good lists.
+    async run(ctx, { day = requestDay(), force }) {
+      const r = await refreshReleases(ctx.rt.db, {
+        day,
+        force,
+        cacheDir: join(jobDeps.cacheRoot, 'new-releases'),
+        fetch: jobDeps.fetch,
+        log: (l) => ctx.log(l),
+        between: () => ctx.yieldToLoop(),
+      });
+      ctx.log(releasesSummary(day, r));
+      return r;
+    },
   });
 
   registerJobKind('grow', {

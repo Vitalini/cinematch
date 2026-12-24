@@ -7,7 +7,7 @@ export const RECENT_DAYS = 56;
 export const SOON_DAYS = 90;
 
 /** The UTC day `days` after `day` (`YYYY-MM-DD`). */
-function addDays(day: string, days: number): string {
+export function addDays(day: string, days: number): string {
   const date = new Date(`${day}T00:00:00Z`);
   date.setUTCDate(date.getUTCDate() + days);
   return date.toISOString().slice(0, 10);
