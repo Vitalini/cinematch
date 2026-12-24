@@ -96,6 +96,7 @@ describe('the ratings Taste changed', () => {
 
   it('has its own sentence for a set the ratings did not change', () => {
     expect(t.tonight.changedByRatings(2, 5)).toBe('Your ratings changed 2 of these 5 picks.');
+    expect(t.tonight.changedByRatings(1, 1)).toBe('Your ratings changed this pick.');
     expect(t.tonight.changedByRatings(0, 5)).toBe('These five are the same as before your new ratings.');
     expect(t.tonight.changedByRatings(0, 3)).toBe('This set is the same as before your new ratings.');
   });

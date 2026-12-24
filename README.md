@@ -197,7 +197,7 @@ remains, the page says so and offers a restart.
 
 **No LLM at run time.** The default path uses rules, local embeddings and templates. Two optional
 layers exist and are **off by default**: an LLM that parses free text and rewords reasons, and
-TMDB posters. TMDB data is display-only and never reaches the ranking.
+TMDB ratings. TMDB data is display-only and never reaches the ranking.
 
 ## Quality
 
@@ -362,7 +362,7 @@ npm run recommend -- --like "Mary Poppins" --modifier shorter --company kids
 ```
 
 <details>
-<summary><b>Optional layers: TMDB posters and the LLM</b></summary>
+<summary><b>Optional layers: TMDB ratings and the LLM</b></summary>
 
 <br>
 
@@ -371,11 +371,11 @@ behaves exactly as with no keys, and each command prints `SKIP: <reason>` and ex
 
 | Layer | Turn it on | What it adds |
 |---|---|---|
-| Posters | `TMDB_API_TOKEN`, an approved TMDB logo saved as `public/tmdb-logo.svg`, then `npm run tmdb:enrich` | a poster and a TMDB rating badge on cards, with the TMDB credit |
+| TMDB ratings | `TMDB_API_TOKEN`, an approved TMDB logo saved as `public/tmdb-logo.svg`, then `npm run tmdb:enrich` | a TMDB rating in the film details, with the TMDB credit |
 | LLM wording | `ANTHROPIC_API_KEY` and `LLM_ENABLED=true` (`LLM_MODEL`, default `claude-haiku-5-5`; `LLM_DAILY_CALL_CAP`, default 300) | the server parses free text with the LLM and rewords the first reason line of each pick |
 | LLM tagging | `ANTHROPIC_API_KEY` and `LLM_ENABLED=true` (`TAG_COST_CAP_USD`, default 10), then `npm run tag:haiku` | mood axes and mood fits from the Message Batches API instead of the zero-shot tagger |
 
-- **Posters** are display-only: TMDB data never reaches the embeddings, the mood axes, the
+- **TMDB ratings** are display-only: TMDB data never reaches the embeddings, the mood axes, the
   ranking, the reasons or an LLM prompt. A lint rule and a test enforce this. Rows older than six
   months are never shown; `npm run tmdb:purge` deletes all TMDB data. TMDB allows non-commercial
   use only.
@@ -429,7 +429,7 @@ per data folder.
 
 | Route | Does |
 |---|---|
-| `POST /api/v1/recommend` | `{ moodId?, text?, maxRuntimeMin?, company?, seed?, k?, drop? }` → five picks with reason lines; `drop` lists parts of the request to leave out, such as `runtime` or `newer`; `understood.unknown?` names words that set no limit; `understood.blocking?` lists, when no film fits, each limit with the films that fit without it; `understood.without?` lists active never genres and `understood.ceiling?` reports the intensity ceiling |
+| `POST /api/v1/recommend` | `{ moodId?, text?, maxRuntimeMin?, company?, seed?, k?, exclude?, drop?, taken? }` → five picks with reason lines; `taken` lists the `whyKey` of the cards that stay, so a new card says something else; `drop` lists parts of the request to leave out, such as `runtime` or `newer`; `understood.unknown?` names words that set no limit; `understood.blocking?` lists, when no film fits, each limit with the films that fit without it; `understood.without?` lists active never genres and `understood.ceiling?` reports the intensity ceiling |
 | `POST /api/v1/recommend/changed` | `{ requestId, ratingsBefore }` → `changedByRatings`: the shown films that the same request does not give with the earlier ratings; ranks only, stores nothing |
 | `GET /api/v1/search?q=&limit=` | films, series and the titles of matching people, with the profile's seen state and rating |
 | `GET /api/v1/stats` | counts, time on films and series, ratings, favourites, decades and a 12-month timeline |
@@ -597,7 +597,7 @@ ratings and badges.
 | Wikimedia article views (English Wikipedia) | which new films enter the catalogue | CC0 1.0 | no |
 | [English Wikipedia](https://en.wikipedia.org/wiki/Wikipedia:Copyrights) | leads and plot sections for the model text; excerpts on cards, linked to the article | CC BY-SA 4.0 | no (built locally) |
 | [`BAAI/bge-base-en-v1.5`](https://huggingface.co/BAAI/bge-base-en-v1.5) | text embeddings | MIT | no (downloaded at setup) |
-| TMDB (optional) | posters and a rating badge, display only | TMDB API terms, non-commercial | never |
+| TMDB (optional) | a rating in the film details, display only | TMDB API terms, non-commercial | never |
 | MovieLens `ml-latest-small` (optional) | an extra offline check | GroupLens, research use | never |
 | Newsreader, Inter (`@fontsource-variable`) | typefaces | SIL Open Font License 1.1 | via npm |
 | Lucide (`lucide-react`) | icons | ISC | via npm |

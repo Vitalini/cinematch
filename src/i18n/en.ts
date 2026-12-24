@@ -252,7 +252,7 @@ export const en = {
     /** Over the first set after Taste: how many of its `shown` films the new ratings brought in. */
     changedByRatings: (n: number, shown: number) =>
       n > 0
-        ? `Your ratings changed ${n} of these ${shown} ${shown === 1 ? 'pick' : 'picks'}.`
+        ? shown === 1 ? 'Your ratings changed this pick.' : `Your ratings changed ${n} of these ${shown} picks.`
         : shown === 5
           ? 'These five are the same as before your new ratings.'
           : 'This set is the same as before your new ratings.',
@@ -279,9 +279,9 @@ export const en = {
     /** A short set: "Three films fit. [Change limits] to see more." */
     fewer: (n: number) => `${filmCount(n)} ${n === 1 ? 'fits' : 'fit'}.`,
     fewerMore: 'to see more.',
-    kidsFill: (n: number) => `Only ${n} ${n === 1 ? 'film fits' : 'films fit'} this mood with kids. Close ones follow.`,
+    kidsFill: (n: number) => `${n === 0 ? 'No film fits' : `Only ${n} ${n === 1 ? 'film fits' : 'films fit'}`} this mood with kids. Close ones follow.`,
     more: 'Show five more',
-    page: (from: number, to: number) => `Picks ${from}–${to} for this request`,
+    page: (from: number, to: number) => `${from === to ? `Pick ${from}` : `Picks ${from}–${to}`} for this request`,
     restart: 'Back to the first five',
     noMore: 'No more films fit this request. Change the mood, the runtime or the company.',
     replacing: 'Finding another film…',
@@ -521,7 +521,6 @@ export const en = {
     fromWikipedia: 'From Wikipedia',
     wikipediaLink: (title: string) => `Read more on Wikipedia about ${title} (opens in a new tab)`,
     readMore: 'Read more on Wikipedia',
-    posterAlt: (title: string) => `Poster of ${title}`,
     tmdbRating: (average: number) => `TMDB rating ${average.toFixed(1)}/10`,
     tmdbCredit: 'Rating from TMDB',
     tmdbLogoAlt: 'TMDB',
@@ -700,7 +699,7 @@ export const en = {
     wikidataLicence: 'CC0 1.0',
     tmdbTitle: 'TMDB',
     tmdb: 'This product uses TMDB and the TMDB APIs but is not endorsed, certified, or otherwise approved by TMDB.',
-    tmdbUse: 'Posters and the rating badge on cards come from TMDB. They are shown only; they never affect which films are picked.',
+    tmdbUse: 'The TMDB rating in the film details comes from TMDB. It is shown only; it never affects which films are picked.',
     tmdbLogoAlt: 'The Movie Database (TMDB)',
     codeTitle: 'Code',
     code: 'The source code is under the MIT License. The licence does not cover the data.',

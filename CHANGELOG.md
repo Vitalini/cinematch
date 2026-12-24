@@ -10,8 +10,8 @@ no releases yet.
 ### Changed
 
 - New look: a neutral page in light and dark, one petrol accent, and red for errors only. Text is
-  larger (14 px at least), nothing is in capitals, every control has a wide focus ring, and nothing
-  moves when the system asks for reduced motion.
+  larger (14 px at least), no screen but Admin has text in capitals, every control has a wide focus
+  ring, and nothing moves when the system asks for reduced motion.
 - The line on a card is one full sentence: the loved film it is close to, or two words for how it
   feels. The five lines never repeat each other, and critic scores and awards are no longer in them.
 - A film card opens with its title on a colour for its genre and mood, then the reason, the credits and
@@ -26,7 +26,7 @@ no releases yet.
   films. A slow one says so after eight seconds. A short set says how many films fit.
 - Tonight keeps the last request while you visit other screens. A reload clears it.
 - Five tabs with words: Tonight, Search, Taste, My list and You. You holds the profile's answers, the
-  stats, the hidden films, the theme, the backup of the profile and Reset profile.
+  stats, the hidden films, the theme and Reset profile.
 - Taste shows films in rows with three rating buttons, theme chips and the progress of each pack. The
   first set after it says how many picks the new ratings changed.
 - My list has two views, Saved and History. A row opens in place, and a removed film can come back with Undo.
