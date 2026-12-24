@@ -14,7 +14,7 @@ tags: [tests, flaky, performance]
 
 # A latency assertion in a parallel test run measures the machine
 
-**Lesson:** a timing assertion inside a parallel run reports the load of the machine. Take the best of several runs, keep the threshold loose, and measure the real budget elsewhere.
+**Lesson:** a timing assertion inside a parallel run reports the load of the machine. Take the best of several runs, keep the agreed bound, and measure the real budget elsewhere.
 
 ## What was done
 `src/server/__tests__/search.test.ts` takes the best of three runs per query, then checks the p95 over the queries is under 20 ms on 15,000 titles and 70,000 names. Other test files running beside it no longer decide the result.
@@ -25,4 +25,4 @@ tags: [tests, flaky, performance]
 - A very loaded machine can still fail it.
 
 ## Detect it again
-A timing test that fails only in the full gate is the symptom. Run it alone to confirm.
+If the only failures under load are timing checks in untouched files, run each affected file alone with the same inputs and bound. A pass alone points to contention. Record both results. A repeat failure alone needs investigation. Never widen the bound to make the run pass.

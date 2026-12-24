@@ -23,6 +23,11 @@ tags: [css, theming, light-dark, fallback]
 - An inline script in the head, before `<body>`, reads the stored choice and sets `data-theme` before the first paint. This avoids a flash. The page renders dark with every JavaScript bundle blocked.
 - Browsers without `light-dark()` ignore the declaration and lose every colour. A block under `@supports not (color: light-dark(#000, #fff))` repeats the tokens as plain light and dark values.
 
+## Choose the look before building it
+Build the page structure, controls and focus order with the existing tokens. None of them needs to wait for a colour choice. Render the same populated screen in a few styles and compare them at phone and laptop widths in both themes.
+
+Choose one direction before styling every screen. The shared file made the later change of palette and type scale cheap: the cards and forms could keep using the same names. Check the few colours outside the stylesheet too, including the page background in the manifest.
+
 ## Pitfall
 The fallback block is a second copy of the tokens. It drifts when a token changes. `src/styles/__tests__/tokens.test.ts` splits the file at the `@supports not` line and checks that both copies hold the same values.
 
