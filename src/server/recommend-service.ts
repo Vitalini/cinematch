@@ -21,7 +21,7 @@ import { latestReactions, type LoggedLines } from './reactions.ts';
 import { cardLines, KEY_RE, opening, type TitleMark } from './reason-line.ts';
 import { askedLevels, renderReasons } from './reason-templates.ts';
 import { requestDay } from './request-day.ts';
-import { limitsOf, MODIFIERS, readingWithout, REQUEST_PARTS, withoutParts } from './request-parts.ts';
+import { limitsOf, MODIFIERS, readingWithout, REQUEST_PARTS, takenBack } from './request-parts.ts';
 import type { Runtime } from './runtime.ts';
 
 /** A Wikidata QID; the length cap keeps a long digit string out of the regex and the query. */
@@ -36,10 +36,10 @@ export const MAX_EXCLUDE = 100;
  * form's. Without a company (in the body or the text) the "About you" answers preset it. `exclude`
  * lists the films the client has shown in this chain of pages ("Five more"); the server keeps no
  * chain, so the next page is the same request with every shown film excluded. `drop` lists the
- * parts of the request the person took back: the text and the form are read as before, then those
- * parts are left out. `taken` names the
- * cards that stay on the page by the keys of their lines, so a new card says something else. It
- * never reaches the engine or the log.
+ * parts of the request the person took back: the text is read as before, then those parts are left
+ * out; a length or a company the form names stays. `taken` names the cards that stay on the page,
+ * and those an Undo can bring back, by the keys of their lines, so a new card says something else.
+ * It never reaches the engine or the log.
  */
 export const recommendBody = z
   .object({
@@ -170,14 +170,14 @@ interface EngineRequest {
 async function engineRequest(rt: Runtime, body: RecommendBody, today: string): Promise<EngineRequest> {
   const base: RecommendRequest = { company: body.company, moodId: body.moodId, maxRuntimeMin: body.maxRuntimeMin, seed: body.seed, k: body.k, ...(body.exclude?.length && { excludeIds: body.exclude }) };
   const drop = body.drop ?? [];
-  if (!body.text) return { request: withoutParts(base, drop), parsed: null, reading: null, unknown: [], llmUsed: false };
+  if (!body.text) return { request: takenBack(base, base, drop), parsed: null, reading: null, unknown: [], llmUsed: false };
   const names = textNames(await rt.searchIndex());
   const deps = { embedder: await rt.embedder(), names };
   const viaLlm = rt.llm ? await llmParseText(body.text, rt.llm, deps) : null;
   const parsed = withReleaseBound(viaLlm ?? (await parseText(body.text, deps)), today);
   const request = { ...base, ...parsed.request, maxRuntimeMin: minDefined(body.maxRuntimeMin, parsed.request.maxRuntimeMin), k: body.k };
   return {
-    request: withoutParts(request, drop, parsed.applied),
+    request: takenBack(request, base, drop, parsed.applied),
     parsed,
     reading: readingWithout(parsed, drop),
     unknown: unknownTraits(body.text, names),

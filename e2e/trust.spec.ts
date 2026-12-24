@@ -194,8 +194,13 @@ test('each part of a sentence is a chip, and a tap takes back that part only', a
   await expect(page.getByTestId('folded-request')).toContainText('Solo · Any length');
   await expect(page.getByRole('heading', { name: t.tonight.resultsTitle })).toBeFocused();
 
-  // The same sentence sent again has all its parts.
+  // A length chosen now holds; the one the text named stays taken back.
   await page.getByTestId('request-change').click();
+  await page.getByTestId('filters-toggle').click();
+  await page.getByRole('radio', { name: 'Up to 150 min' }).check();
+  await expect(marks).toHaveText(['Close to Arrival', 'Released 2017 or later', 'Up to 150 min']);
+
+  // The same sentence sent again has all its parts.
   await page.getByRole('button', { name: 'Find', exact: true }).click();
   await expect(marks).toHaveCount(3);
 });

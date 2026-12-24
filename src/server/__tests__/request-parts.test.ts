@@ -65,11 +65,13 @@ describe('a part of the request taken back', () => {
     for (const min of shorter.runtimes) expect(min).toBeLessThanOrEqual(106);
   });
 
-  it('takes the limit of the form and of the text at once, for a mood too', async () => {
-    const both = await ask({ text: 'a funny film under two hours', maxRuntimeMin: 90 });
-    expect(both.understood.maxRuntimeMin).toBe(90);
-    expect((await ask({ text: 'a funny film under two hours', maxRuntimeMin: 90, drop: ['runtime'] })).understood).not.toHaveProperty('maxRuntimeMin');
-    expect((await ask({ moodId: 'cozy', maxRuntimeMin: 90, drop: ['runtime'] })).understood).not.toHaveProperty('maxRuntimeMin');
+  it('keeps a length and a company chosen after the text lost its own', async () => {
+    const text = 'a funny film with kids under two hours';
+    expect((await ask({ text, maxRuntimeMin: 90 })).understood).toMatchObject({ maxRuntimeMin: 90, company: 'kids' });
+    const longer = await ask({ text, maxRuntimeMin: 150, company: 'couple', drop: ['runtime', 'company'] });
+    expect(longer.understood).toMatchObject({ maxRuntimeMin: 150, company: 'couple' });
+    expect((await ask({ text, company: 'couple', drop: ['runtime'] })).understood).toMatchObject({ company: 'kids' });
+    expect((await ask({ moodId: 'cozy', maxRuntimeMin: 90, drop: ['runtime'] })).understood.maxRuntimeMin).toBe(90);
   });
 
   it('takes the preset company, and never the age rule', async () => {

@@ -301,8 +301,8 @@ Adjectives and commas may stand between "new" and the genre ("new French comedy"
 A refused year ("no films from 2025") and an open range ("up to 2000") are named as not used.
 The word lists are fixed: "a new Lisbon thriller" sets no limit.
 
-A request goes again with `drop`, the parts to leave out: the server reads the same text and form, then
-takes those parts away (`src/server/request-parts.ts`). The embedded text does not change. When no film
+A request goes again with `drop`, the parts to leave out: the server reads the same text, then
+takes those parts away (`src/server/request-parts.ts`). A length or a company sent in its own field stays. The embedded text does not change. When no film
 passes, `src/server/limit-counts.ts` counts the films without each limit, 100 at most; a count over one
 second is left out. The words the catalog knows nothing about are a fixed list in `parse-text.ts`: they
 are only named and change no pick.

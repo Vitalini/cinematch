@@ -29,9 +29,10 @@ export async function tonightProfile(): Promise<{ summary: Summary; preset: Pres
 /**
  * The company of a request, sent only when the chip differs from the preset: a named company sets
  * the answers' leans aside. A chip not chosen yet (null) sends nothing, and the server applies the
- * same preset; a chosen chip before the preset is known is sent.
+ * same preset; a chosen chip before the preset is known is sent. Once the request's own company is
+ * taken back (`dropped`) no preset applies, so the chip is always sent.
  */
-export const companyField = (chip: Company | null, preset: Company | null): { company?: Company } => (chip == null || chip === preset ? {} : { company: chip });
+export const companyField = (chip: Company | null, preset: Company | null, dropped = false): { company?: Company } => (chip == null || (chip === preset && !dropped) ? {} : { company: chip });
 
 const escapeRegExp = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 

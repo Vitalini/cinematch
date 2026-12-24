@@ -114,7 +114,7 @@ export function Tonight({ like = null, unknown = false }: { like?: SeedFilm | nu
     setDrop(without);
     keepRequest({ query: q, runtime: rt, company: co, preset, drop: without });
     const asked = q.kind === 'mood' ? { moodId: q.moodId } : q.kind === 'text' ? { text: q.text } : { seed: { filmId: q.filmId, modifiers: [...q.modifiers] } };
-    const body = { ...asked, ...companyField(co, preset?.company ?? null), k: PICKS_K, ...(rt !== 'any' ? { maxRuntimeMin: Number(rt) } : {}), ...(without.length ? { drop: [...without] } : {}) };
+    const body = { ...asked, ...companyField(co, preset?.company ?? null, without.includes('company')), k: PICKS_K, ...(rt !== 'any' ? { maxRuntimeMin: Number(rt) } : {}), ...(without.length ? { drop: [...without] } : {}) };
     const ok = await request(body, { slowModel: q.kind === 'text' && !modelReady.current });
     if (ok && q.kind === 'text') modelReady.current = true;
     return ok;
@@ -175,14 +175,13 @@ export function Tonight({ like = null, unknown = false }: { like?: SeedFilm | nu
     if (query?.kind === 'mood') moodsRef.current?.querySelector<HTMLElement>('[aria-pressed="true"]')?.focus();
     else textRef.current?.focus();
   };
-  // A limit chosen again in the panel is no longer taken back.
   const changeRuntime = (v: Runtime) => {
     setRuntime(v);
-    if (query) void run(query, v, company, v === 'any' ? drop : drop.filter((p) => p !== 'runtime'));
+    if (query) void run(query, v, company, drop);
   };
   const changeCompany = (v: Company) => {
     setCompany(v);
-    if (query) void run(query, runtime, v, v === 'solo' ? drop : drop.filter((p) => p !== 'company'));
+    if (query) void run(query, runtime, v, drop);
   };
   /** The same request without one part: a chip's remove mark, or a row of a request no film fits. */
   const dropPart = (part: RequestPart) => {
@@ -193,7 +192,7 @@ export function Tonight({ like = null, unknown = false }: { like?: SeedFilm | nu
     setRuntime(rt);
     setCompany(co);
     if (query.kind === 'like' && query.modifiers.some((m) => m === part)) void ask({ ...query, modifiers: query.modifiers.filter((m) => m !== part) }, rt, co, drop);
-    else void ask(query, rt, co, [...drop, part]);
+    else void ask(query, rt, co, [...new Set([...drop, part])]);
   };
   /** "Did you mean": the request again, with the title in place of the phrase the catalog lacks. */
   const askTitle = (d: DidYouMean) => {

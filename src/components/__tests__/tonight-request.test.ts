@@ -19,6 +19,11 @@ describe('the Watching chip preset', () => {
     expect(companyField(null, null)).toEqual({});
     expect(companyField('couple', null)).toEqual({ company: 'couple' });
   });
+
+  it('always sends the chip once the company of the request is taken back', () => {
+    expect(companyField('couple', 'couple', true)).toEqual({ company: 'couple' });
+    expect(companyField(null, 'couple', true)).toEqual({});
+  });
 });
 
 describe('the profile Tonight reads', () => {

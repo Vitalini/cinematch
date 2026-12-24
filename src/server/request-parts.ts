@@ -97,6 +97,17 @@ function withoutPart(request: RecommendRequest, part: RequestPart, applied: read
 export const withoutParts = (request: RecommendRequest, parts: readonly RequestPart[], applied: readonly AppliedWord[] = []): RecommendRequest =>
   parts.reduce((r, part) => withoutPart(r, part, applied), request);
 
+/**
+ * The request without the parts taken back. A length or a company the form names stays: it was
+ * chosen after the text's own was taken back.
+ */
+export function takenBack(request: RecommendRequest, form: Pick<RecommendRequest, 'maxRuntimeMin' | 'company'>, drop: readonly RequestPart[], applied?: readonly AppliedWord[]): RecommendRequest {
+  const next = withoutParts(request, drop, applied);
+  if (drop.includes('runtime') && form.maxRuntimeMin != null) next.maxRuntimeMin = form.maxRuntimeMin;
+  if (drop.includes('company') && form.company) next.company = form.company;
+  return next;
+}
+
 /** What the text said, without `parts`, for the chips. */
 export function readingWithout(parsed: ParsedText, parts: readonly RequestPart[]): ParsedText {
   const applied = parsed.applied?.filter((w) => !parts.includes(w));
