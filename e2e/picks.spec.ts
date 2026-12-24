@@ -1,5 +1,5 @@
 import { t } from '../src/i18n/index.ts';
-import { expect, test, type Locator } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 import { showAllFilms, tasteRows } from './taste.ts';
 
 /** What a pick card shows, in reading order. */
@@ -101,4 +101,43 @@ test('links to other sites open in a new tab with no opener and no referrer', as
     await expect(link).toHaveAttribute('target', '_blank');
     await expect(link).toHaveAttribute('rel', 'noopener noreferrer');
   }
+});
+
+const names = (page: Page) => page.getByTestId('film-card').getByRole('heading', { level: 3 });
+async function cozyFive(page: Page) {
+  await page.goto('/');
+  await page.getByRole('button', { name: /^Cozy/ }).click();
+  await expect(names(page)).toHaveCount(5);
+}
+
+test('Undo while the next page loads keeps the cards, also when that page fails', async ({ page }) => {
+  await cozyFive(page);
+  const before = await names(page).allTextContents();
+  await page.getByTestId('film-card').first().getByRole('button', { name: t.actions.notThis, exact: true }).click();
+  await expect(page.getByTestId('inline-message')).toContainText(t.actions.outOfPicks(before[0]!));
+  await expect(page.getByTestId('card-replacing')).toHaveCount(0);
+  let release!: () => void;
+  const held = new Promise<void>((resolve) => { release = resolve; });
+  await page.route('**/api/v1/recommend', async (route) => { await held; await route.abort(); });
+  await page.getByTestId('more-picks').click();
+  await page.getByTestId('inline-message').getByRole('button', { name: t.actions.undo, exact: true }).click();
+  await expect(names(page)).toHaveText(before);
+  release();
+  await expect(page.getByTestId('picks-error')).toBeVisible();
+  await expect(names(page)).toHaveText(before);
+});
+
+test('Try again after a failed page leaves out a card replaced since', async ({ page }) => {
+  await cozyFive(page);
+  await page.route('**/api/v1/recommend', (route) => route.abort());
+  await page.getByTestId('more-picks').click();
+  await expect(page.getByTestId('picks-error')).toBeVisible();
+  await page.unrouteAll({ behavior: 'wait' });
+  await page.getByTestId('film-card').first().getByRole('button', { name: t.actions.notThis, exact: true }).click();
+  await expect(page.getByTestId('inline-message')).toBeVisible();
+  await expect(page.getByTestId('card-replacing')).toHaveCount(0);
+  const replaced = (await names(page).first().getAttribute('id'))!.replace('film-', '');
+  const sent = page.waitForRequest((r) => r.url().endsWith('/api/v1/recommend'));
+  await page.getByTestId('picks-error').getByRole('button', { name: t.tonight.retry }).click();
+  expect((await sent).postDataJSON().exclude).toContain(replaced);
 });

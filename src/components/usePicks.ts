@@ -3,7 +3,7 @@
 import { useCallback, useRef, useState } from 'react';
 import type { Pick, RecommendBody, RecommendResponse } from '../server/recommend-service.ts';
 import { api, isAbort } from './api-client.ts';
-import { canAskMore, capExclude, excludeFor, heldLines, newChain, PICKS_K, replacementOf, requestKey, restoredItems, withPage, withRejected, type Chain } from './pick-chain.ts';
+import { canAskMore, capExclude, excludeFor, heldLines, newChain, PICKS_K, replacementOf, requestKey, restoredItems, retryChain, withPage, withRejected, type Chain } from './pick-chain.ts';
 import { askForMood, noteShown, sessionIds, sessionMood } from './session-picks.ts';
 
 export type RecommendRequestBody = Partial<RecommendBody>;
@@ -97,11 +97,11 @@ export function usePicks() {
     inFlight.current = ctrl;
     return ctrl;
   };
-  /** Puts a changed page on screen; a view that is no longer the page keeps its state. */
+  /** Puts a changed page on screen, or in the page a loading request would give back. */
   const show = (next: Asked, extra: { replacing?: string | null }) => {
-    if (good.current === last.current) good.current = next;
-    last.current = next;
-    setView((v) => (v.status === 'done' ? { ...v, items: next.items, more: next.more, ...extra } : v));
+    last.current = good.current = next;
+    const changed = (v: DoneView): DoneView => ({ ...v, items: next.items, more: next.more, ...extra });
+    setView((v) => (v.status === 'done' ? changed(v) : v.status === 'loading' && v.kept ? { ...v, kept: changed(v.kept) } : v));
   };
 
   const load = useCallback(async (...asked: Load): Promise<boolean> => {
@@ -119,7 +119,8 @@ export function usePicks() {
       if (ctrl.signal.aborted) return false;
       const items = shownItems(data);
       if (mood) noteShown(mood, items.map((i) => i.film.id));
-      const shown = withPage(chain, index, items.map((i) => i.film.id));
+      // An Undo while this page loaded let its film back into the chain (`restore`).
+      const shown = withPage(last.current.chain, index, items.map((i) => i.film.id));
       const more = canAskMore(shown, items.length);
       last.current = good.current = { body, chain: shown, index, more, items, swaps: [] };
       setView({ status: 'done', request: body, data, items, page: index + 1, more, refreshing: false });
@@ -158,11 +159,14 @@ export function usePicks() {
     return prev ? load(prev.body, newChain(prev.chain.key, prev.chain.rejected), 0, { refresh: true }) : Promise.resolve(false);
   }, [load]);
 
-  /** Try again: repeats the request that failed, keeping the cards on screen meanwhile. */
+  /**
+   * Try again: repeats the request that failed, keeping the cards on screen meanwhile. A card of the
+   * same request replaced or put back since then counts.
+   */
   const retry = useCallback(() => {
     if (!failed.current) return Promise.resolve(false);
     const [body, chain, index, opts] = failed.current;
-    return load(body, chain, index, { ...opts, refresh: true });
+    return load(body, retryChain(chain, last.current?.chain ?? chain, index), index, { ...opts, refresh: true });
   }, [load]);
 
   /**
@@ -215,15 +219,20 @@ export function usePicks() {
    * Undo of a replacement, once the reaction is removed: the film goes back to its slot and the
    * film that took it leaves, with no request. "Not this" lets the film back into later pages.
    * A page that has changed since keeps its cards, and a full page takes no sixth; a replacement
-   * running for another card keeps running. True when the film is back on the page.
+   * running for another card keeps running. While another page loads, the page on screen is the last
+   * good one. True when the film is back on the page.
    */
   const restore = useCallback((r: Swap): boolean => {
-    const cur = last.current;
+    const cur = good.current;
     if (!cur) return false;
-    const chain = r.kind === 'not_this' ? withRejected(cur.chain, { restore: r.old.film.id }) : cur.chain;
+    const back = (chain: Chain) => (r.kind === 'not_this' ? withRejected(chain, { restore: r.old.film.id }) : chain);
+    const chain = back(cur.chain);
     const restored = cur.chain.key === r.key && cur.index === r.index ? restoredItems(cur.items, r) : null;
     const items = restored ?? cur.items;
-    show({ ...cur, chain, items, more: canAskMore(chain, items.length) }, {});
+    const next = { ...cur, chain, items, more: canAskMore(chain, items.length) };
+    const loading = last.current !== cur ? last.current : null;
+    show(next, {});
+    if (loading) last.current = { ...loading, chain: back(loading.chain) };
     return restored != null;
   }, []);
 

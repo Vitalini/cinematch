@@ -33,6 +33,9 @@ export const excludeFor = (chain: Chain, index: number): string[] => unique([...
 /** The chain once page `index` showed `ids`; asked again, the page keeps the films it showed before. */
 export const withPage = (chain: Chain, index: number, ids: readonly string[]): Chain => ({ ...chain, pages: [...chain.pages.slice(0, index), unique([...(chain.pages[index] ?? []), ...ids])] });
 
+/** The chain a failed page is asked again with: `now`, the chain on screen, when it is still that request's; a first page starts it over. */
+export const retryChain = (failed: Chain, now: Chain, index: number): Chain => (now.key !== failed.key ? failed : index === 0 ? newChain(now.key, now.rejected) : now);
+
 /** "Not this" leaves a film out of every page; Undo lets it back. */
 export const withRejected = (chain: Chain, change: { reject?: string; restore?: string }): Chain => ({
   ...chain,

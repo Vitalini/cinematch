@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { MAX_EXCLUDE as API_MAX_EXCLUDE } from '../../server/recommend-service.ts';
-import { canAskMore, capExclude, excludeFor, heldLines, MAX_EXCLUDE, newChain, replacementOf, requestKey, restoredItems, withPage, withRejected, type Chain } from '../pick-chain.ts';
+import { canAskMore, capExclude, excludeFor, heldLines, MAX_EXCLUDE, newChain, replacementOf, requestKey, restoredItems, retryChain, withPage, withRejected, type Chain } from '../pick-chain.ts';
 
 const ids = (from: number, to: number) => Array.from({ length: to - from + 1 }, (_, i) => `Q${from + i}`);
 /** A chain with `n` full pages shown: Q1-Q5, Q6-Q10 and so on. */
@@ -38,6 +38,16 @@ describe('the Five more chain', () => {
     const chain = withPage(shown(1), 0, ['Q1', 'Q2', 'Q4', 'Q5', 'Q9']);
     expect(chain.pages[0]).toEqual(['Q1', 'Q2', 'Q3', 'Q4', 'Q5', 'Q9']);
     expect(withPage(chain, 1, ids(10, 14)).pages).toHaveLength(2);
+  });
+
+  it('tries a failed page again with the changes made since', () => {
+    const failed = shown(1);
+    const now = withPage(withRejected(failed, { reject: 'Q1' }), 0, ['Q9']);
+    expect(excludeFor(retryChain(failed, now, 1), 1)).toEqual([...ids(1, 5), 'Q9']);
+    // The first page starts over, without the rejected film.
+    expect(retryChain(newChain('k'), now, 0)).toEqual(newChain('k', ['Q1']));
+    // The cards on screen answer another request: the failed one goes as it was.
+    expect(retryChain(newChain('other'), now, 0)).toEqual(newChain('other'));
   });
 
   it('offers more only after a full page', () => {
