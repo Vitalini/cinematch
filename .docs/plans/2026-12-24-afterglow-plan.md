@@ -107,6 +107,13 @@ The restyle carries the Afterglow direction into every consumer screen. Function
 | U5 | (not in the plan) | The progress, the badge and the count stand under the rows | Above them a rating would move the rows |
 | U5 | (not in the plan) | "Set from your About you answers" stands under Company in the limits panel | Over the moods it pushed two of them under the dock |
 | U5 | File list | Also `cards.css`, `Tonight.tsx`, `TonightFilters.tsx`, `en.ts`, `about-you.spec.ts`, `taste.test.ts`, `tokens.test.ts` | The row and the rating are shared; the street picture leaves the page under a folded request, so the first screen of picks again decodes at most six pictures |
+| U6 | Full suite at the end of the unit | The specs that U5 and U6 can touch, one file at a time, and the quick gate | The full suite uses ports that other work can hold. It runs once before the pull request |
+| U6 | Pictures go to `data/shots/` | They go to `SHOTS_DIR`, by default the temporary folder of the system | A run leaves the repository clean |
+| U6 | Rows with a picture on every list | History keeps text rows without a picture | Its rows have a bound of 88 px at 320 px, and a long list is read faster there |
+| U6 | The action stands beside the title | Under 375 px it stands under the text | Picture, title and button do not fit side by side |
+| U6 | (not in the plan) | A closed row cuts its title after two lines. The open row shows all of it | One fixture title of 48 is cut at 390 px. The row keeps its height |
+| U6 | (not in the plan) | On My list the detail and the messages stand under the scene | Text on the picture needs the night shade |
+| U6 | File list | Also `tokens.css` (`--text-row`, `--radius-crop`), `SeriesCard.tsx`, `playwright.shots.config.ts`, `search-honesty.test.ts`, `tokens.test.ts` | The size and the corner of the crop rows; a series is a row of Search |
 
 ---
 
