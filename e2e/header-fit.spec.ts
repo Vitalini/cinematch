@@ -21,6 +21,8 @@ const TAB: Record<string, string | null> = {
   '/you/hidden': t.nav.you,
   '/you/data': t.nav.you,
   '/stats': t.nav.you,
+  '/new-releases': t.nav.tonight,
+  '/new-releases?view=soon': t.nav.tonight,
   '/about': t.nav.you,
   '/no-such-page': null,
 };

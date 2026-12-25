@@ -43,6 +43,13 @@ no releases yet.
 
 ### Added
 
+- New releases and Coming soon: films first released worldwide in the last 8 weeks, and films expected in
+  the next 90 days, from open data. Tonight shows three of them, marks the films that are new since the last
+  visit, and links to the full lists at `/new-releases`. A film opens in place, or beside the list on a wide
+  screen. The lists can be ordered by article views or by taste and cut to cinema releases. They are not
+  a cinema programme, and the five picks do not change.
+- `npm run releases:refresh` and the Admin job "Refresh new releases" fill both lists. `GET /api/v1/fresh`
+  and `GET /api/v1/profile/fresh` serve them.
 - A public API at `/api/public/v1/` for other applications: picks for a mood or a typed wish, picks like
   one film, a title search, film facts with the licence of each field, and an OpenAPI description. It reads
   no profile and stores nothing. `PUBLIC_API` says who may call: this machine only by default.

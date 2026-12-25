@@ -108,6 +108,14 @@ test('every control is at least 44 px in its smaller side on a 390 px phone', as
   await openRow(rated.first());
   await expectTapTargets(page, 'history, a film open');
 
+  await page.goto('/new-releases');
+  const released = page.getByTestId('release-row');
+  await openRow(released.filter({ hasText: 'Arrival' }));
+  await expectTapTargets(page, 'new releases, a film open');
+  await page.goto('/new-releases?view=soon');
+  await openRow(released.first());
+  await expectTapTargets(page, 'coming soon, a film open');
+
   await page.goto('/search?q=the');
   const found = page.getByTestId('search-film');
   await openRow(found.first());

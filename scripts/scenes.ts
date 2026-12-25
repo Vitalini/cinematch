@@ -1,7 +1,7 @@
 /**
- * Draws the fixed pictures: the theatre with the lit sign for Tonight, and the grain tile that lies
- * over a large film scene. The films' own scenes are drawn in the browser (src/art/scene.ts).
- * Writes public/scenes/theatre-{860,1600,2400}.webp and public/scenes/grain.png.
+ * Draws the fixed pictures: the theatre with the lit sign for Tonight, the bridge for the new
+ * releases, and the grain tile that lies over a large film scene. The films' own scenes are drawn in
+ * the browser (src/art/scene.ts). Writes public/scenes/{theatre,bridge}-*.webp and public/scenes/grain.png.
  *   npm run scenes
  * The same code writes the same picture: every random detail has a fixed seed.
  */
@@ -41,6 +41,7 @@ const GRADIENTS = [
   gradient('sky', [['#12132e'], ['#413062', 1, 0.21], ['#a24570', 1, 0.36], ['#f47860', 1, 0.51], ['#ffba68', 1, 0.6], ['#65234d']]),
   gradient('sun', [['#fffbd4'], ['#ffdfa0'], ['#ff8e64']]),
   gradient('ground', [['#341c33'], ['#161224'], ['#0c0d17']]),
+  gradient('river', [['#e8816c'], ['#7c3a63', 1, 0.3], ['#1a1530']]),
   gradient('wall', [['#32152b'], ['#8c2739'], ['#3e1422'], ['#1c1122']]),
   gradient('window', [['#ffd890'], ['#ff9844'], ['#913139']]),
   gradient('marquee', [['#fff5ab'], ['#ffcc75'], ['#ff9b46']]),
@@ -74,19 +75,26 @@ function palm(random: Random, x: number, y: number, size: number, tilt: number, 
   return group(`translate(${x} ${y}) rotate(${tilt}) scale(${size})`, shape('M-9 0Q2 -98 -2 -192H3Q8 -90 7 0Z', colour) + leaves);
 }
 
-function drawSky(random: Random) {
-  const stars = times(132, (i) => {
+/** A drawing as a file; a `width` under the full one shows its middle. */
+const picture = (width: number, body: string) =>
+  `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${(WIDTH - width) / 2} 0 ${width} ${HEIGHT}" width="${width}" height="${HEIGHT}"><defs>${GRADIENTS}</defs>${body}</svg>`;
+
+const stars = (random: Random) =>
+  times(132, (i) => {
     const x = random() * WIDTH, y = random() * 242, size = 0.3 + random() ** 6 * 1.9;
     return circle(x, y, size, '#fffbea', 0.25 + random() * 0.75) + (i % 47 ? '' : oval(x, y, 1, 7, '#fff', 0.6) + oval(x, y, 7, 1, '#fff', 0.6));
   });
-  const clouds = () => times(32, () => {
+const clouds = (random: Random) =>
+  times(32, () => {
     const x = random() * 1160, y = 130 + random() * 185;
     return oval(x, y, 20 + random() * 128, 0.3 + random() * 1.8, '#ffb28d', random() * 0.32);
   });
+
+function drawSky(random: Random) {
   const birds = times(6, (i) => shape(`M${633 + i * 15} ${208 - Math.sin(i) * 10 - i * 4}q5 -2 8 3q3 -6 9 -6q-6 2 -9 9Z`, '#50203a'));
   return [
-    rect(0, 0, WIDTH, HEIGHT, 'url(#sky)'), stars,
-    oval(632, 312, 393, 303, HAZE), circle(625, 317, 91, 'url(#sun)'), clouds(),
+    rect(0, 0, WIDTH, HEIGHT, 'url(#sky)'), stars(random),
+    oval(632, 312, 393, 303, HAZE), circle(625, 317, 91, 'url(#sun)'), clouds(random),
     line('M462 169l95 -49', '#ffe1db', 1.1, 0.75), circle(462, 169, 1.8, '#ffe9dd'), birds,
     mountains(random, 352, 44, '#ae4963', 1.3), mountains(random, 376, 59, '#623358', 0.6), mountains(random, 403, 70, '#362748', 3.3),
   ].join('');
@@ -146,15 +154,62 @@ function drawForeground(random: Random) {
 export function theatreSvg(width = WIDTH): string {
   const random = randomFrom(22);
   const body = drawSky(random) + drawTown(random) + drawTheatre() + drawForeground(random);
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${(WIDTH - width) / 2} 0 ${width} ${HEIGHT}" width="${width}" height="${HEIGHT}"><defs>${GRADIENTS}</defs>${body}</svg>`;
+  return picture(width, body);
 }
 
-/** The files of the theatre: the width in pixels, and how much of the picture is in it. */
+const DECK = 418;
+/** The heights of the cable between the two towers, and from each one down to its bank. */
+const cableY = (x: number) => {
+  if (x < 420) return DECK - 8 - 206 * (x / 420) ** 2;
+  if (x > 900) return DECK - 8 - 206 * ((WIDTH - x) / 300) ** 2;
+  return DECK - 14 - 200 * ((x - 660) / 240) ** 2;
+};
+
+function drawBridge() {
+  const path = (from: number, to: number) => `M${from} ${cableY(from)}${times((to - from) / 12, (i) => `L${from + (i + 1) * 12} ${cableY(from + (i + 1) * 12).toFixed(1)}`)}`;
+  const tower = (x: number) => shape(`M${x - 11} 500L${x - 8} 204H${x - 3}V500ZM${x + 11} 500L${x + 8} 204H${x + 3}V500Z`, NIGHT) + times(4, (i) => rect(x - 9, 214 + i * 50, 18, 6, NIGHT)) + circle(x, 202, 2.6, '#ff6a4a');
+  return [
+    times(49, (i) => line(`M${12 + i * 24} ${cableY(12 + i * 24).toFixed(1)}V${DECK}`, NIGHT, 1.1, 0.8)),
+    line(path(0, 420), NIGHT, 4), line(path(420, 900), NIGHT, 4), line(path(900, WIDTH), NIGHT, 4),
+    rect(0, DECK, WIDTH, 13, NIGHT), rect(396, DECK - 13, 330, 13, '#241a35'), times(27, (i) => rect(402 + i * 12, DECK - 10, 8, 5, '#ffd890')),
+    tower(420), tower(900),
+  ].join('');
+}
+
+function drawCity(random: Random) {
+  const row = (count: number, base: number, height: number, colour: string, lit: number) =>
+    times(count, (i) => {
+      const w = 22 + random() * 34, h = height * (0.35 + random() * 0.65), x = (i * WIDTH) / count - 8;
+      const windows = times(9, () => rect(x + 4 + random() * (w - 10), base - h + 6 + random() * (h - 12), 2.4, 3.2, '#ffc27d', random() * lit));
+      return rect(x, base - h, w, h + 4, colour) + windows;
+    });
+  return row(34, 446, 128, '#7d3a63', 0.45) + row(27, 448, 84, '#3b2349', 0.85);
+}
+
+/** The bridge at dusk, with a lit train; no part of it is a cinema. */
+export function bridgeSvg(width = WIDTH): string {
+  const random = randomFrom(31);
+  const birds = times(5, (i) => shape(`M${560 + i * 26} ${212 - Math.sin(i * 2) * 14}q7 -5 11 3q5 -8 13 -7q-9 2 -12 11q-5 -6 -12 -7Z`, '#50203a'));
+  const ripples = times(150, () => {
+    const y = 462 + random() ** 1.6 * 150, x = 760 + (random() - 0.5) * (120 + (y - 440) * 3);
+    return oval(x, y, 6 + random() * 34, 0.6 + random() * 1.3, '#ffc78c', 0.12 + random() * 0.4);
+  });
+  const body = [
+    rect(0, 0, WIDTH, HEIGHT, 'url(#sky)'), stars(random), oval(760, 318, 393, 280, HAZE), circle(760, 318, 84, 'url(#sun)'), clouds(random), birds,
+    drawCity(random), rect(0, 448, WIDTH, 180, 'url(#river)'), ripples, drawBridge(),
+    shape('M0 372H58V330H132V388H196V430L262 470V620H0Z', NIGHT), shape('M1200 356H1140V400H1086V442L1010 486V620H1200Z', NIGHT),
+  ].join('');
+  return picture(width, body);
+}
+
+/** The files of the pictures: the width in pixels, and how much of the picture is in it. */
 export const THEATRE = [
   { pixels: 860, shown: PHONE_WIDTH },
   { pixels: 1600, shown: WIDTH },
   { pixels: 2400, shown: WIDTH },
 ] as const;
+/** The bridge is a band on a phone and half a page on a laptop, so it needs no larger file. */
+export const BRIDGE = THEATRE.slice(0, 2);
 
 export const GRAIN_SIZE = 96;
 /** Grey noise round the middle grey, so an overlay of it changes the texture and not the brightness. */
@@ -165,9 +220,11 @@ export function grainPixels(): Buffer {
 
 async function main() {
   const dir = fileURLToPath(new URL('../public/scenes/', import.meta.url));
-  for (const { pixels, shown } of THEATRE) {
-    const file = await sharp(Buffer.from(theatreSvg(shown)), { density: (72 * pixels) / shown }).resize(pixels).webp({ quality: 74, effort: 6 }).toFile(`${dir}theatre-${pixels}.webp`);
-    console.log(`theatre-${pixels}.webp  ${file.width}x${file.height}  ${file.size} bytes`);
+  for (const [name, svg, files] of [['theatre', theatreSvg, THEATRE], ['bridge', bridgeSvg, BRIDGE]] as const) {
+    for (const { pixels, shown } of files) {
+      const file = await sharp(Buffer.from(svg(shown)), { density: (72 * pixels) / shown }).resize(pixels).webp({ quality: 74, effort: 6 }).toFile(`${dir}${name}-${pixels}.webp`);
+      console.log(`${name}-${pixels}.webp  ${file.width}x${file.height}  ${file.size} bytes`);
+    }
   }
   const grain = await sharp(grainPixels(), { raw: { width: GRAIN_SIZE, height: GRAIN_SIZE, channels: 1 } }).png({ palette: true, colours: 16, compressionLevel: 9 }).toFile(`${dir}grain.png`);
   console.log(`grain.png  ${grain.width}x${grain.height}  ${grain.size} bytes`);

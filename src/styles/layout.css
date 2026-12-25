@@ -179,16 +179,26 @@ main {
 }
 
 /* Text over a picture (tokens.css, the night colours). The start of Tonight has its header on the
-   picture at every width, and from the laptop width the limits and the notes too. Open limits push the
+   picture at every width (the new releases only up to it), and from the laptop width the limits and the notes too. Open limits push the
    notes below the picture. */
 .on-night,
-.site-header:has(~ main .ask:not([data-folded])) :is(.wordmark, .theme-button) {
+.site-header:has(~ main .ask:not([data-folded])) :is(.wordmark, .theme-button),
+.site-header:has(~ main .release-page) .theme-button {
   --ink: var(--night-ink);
   --ink-muted: var(--night-ink);
   --accent: var(--night-accent);
   --focus-ring: 3px solid var(--night-accent);
   --focus-halo: 0 0 0 3px var(--night);
   color: var(--ink);
+}
+
+@media (max-width: 999px) {
+  .site-header:has(~ main .release-page) .wordmark {
+    --ink: var(--night-ink);
+    --accent: var(--night-accent);
+    --focus-ring: 3px solid var(--night-accent);
+    --focus-halo: 0 0 0 3px var(--night);
+  }
 }
 
 @media (min-width: 1000px) {
@@ -525,8 +535,8 @@ main {
   background: var(--surface);
 }
 
-/* On Tonight the header lies on the picture. Over an open film a phone keeps only the theme button there. */
-.site-header:has(~ main .ask) {
+/* On Tonight and the new releases the header lies on the picture. Over an open film a phone keeps only the theme button there. */
+.site-header:has(~ main :is(.ask, .release-page)) {
   :is(.site-nav, .theme-button, .wordmark) {
     pointer-events: auto;
   }
@@ -540,7 +550,7 @@ main {
   }
 }
 
-.site-header:has(~ main .ask:not([data-folded])) {
+.site-header:has(~ main :is(.ask:not([data-folded]), .release-page)) {
   position: absolute;
   inset: 0 0 auto;
   /* Over the fade behind the dock: the dock is part of the header. */
@@ -570,7 +580,7 @@ main {
 }
 
 @media (min-width: 1000px) {
-  .site-header:has(~ main .ask) {
+  .site-header:has(~ main :is(.ask, .release-page)) {
     .site-nav {
       --ink: var(--night-ink);
       --ink-muted: #ebe6ee;

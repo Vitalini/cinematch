@@ -13,6 +13,8 @@ export const CONSUMER_ROUTES: ReadonlyArray<readonly [path: string, ready: strin
   ['/you', '[data-testid="you"][data-state="ready"]'],
   ['/you/hidden', '[data-testid="hidden-film"]'],
   ['/you/data', '[data-testid="reset"]'],
+  ['/new-releases', '[data-testid="release-list"][aria-busy="false"]'],
+  ['/new-releases?view=soon', '[data-testid="release-list"][aria-busy="false"]'],
   ['/about', 'h1'],
   ['/no-such-page', 'h1'],
 ];

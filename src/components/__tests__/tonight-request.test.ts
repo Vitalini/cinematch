@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { EMPTY_ABOUT } from '../../server/about-answers.ts';
-import { companyField, presetOf, tonightProfile, withTitle } from '../tonight-request.ts';
+import { LOAD_LIMIT_MS } from '../LoadState.tsx';
+import { companyField, keptCompany, presetOf, tonightProfile, withTitle } from '../tonight-request.ts';
 
 describe('the Watching chip preset', () => {
   it('follows one single company answer and falls back to Solo', () => {
@@ -26,8 +27,36 @@ describe('the Watching chip preset', () => {
   });
 });
 
+describe('the company of a kept request', () => {
+  const kept = (company: 'solo' | 'couple' | 'kids' | null, preset: 'solo' | 'kids' | null, drop: 'company'[] = []) => ({ company, preset: preset && { company: preset, fromAnswer: true }, drop });
+
+  it('follows a preset that changed since when it only repeated its own', () => {
+    expect(keptCompany(kept('solo', 'solo'), 'kids')).toBe('kids');
+    expect(keptCompany(kept('kids', 'kids'), 'solo')).toBe('solo');
+    expect(keptCompany(kept(null, null), 'kids')).toBe('kids');
+  });
+
+  it('stays when the person chose it', () => {
+    expect(keptCompany(kept('couple', 'solo'), 'kids')).toBe('couple');
+    expect(keptCompany(kept('solo', 'kids'), 'kids')).toBe('solo');
+    expect(keptCompany(kept('couple', null), 'kids')).toBe('couple');
+    expect(keptCompany(kept('solo', 'solo', ['company']), 'kids')).toBe('solo');
+  });
+});
+
 describe('the profile Tonight reads', () => {
-  afterEach(() => vi.unstubAllGlobals());
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.useRealTimers();
+  });
+
+  it('gives up on a server that never answers', async () => {
+    vi.useFakeTimers();
+    vi.stubGlobal('fetch', (_: string, init: RequestInit) => new Promise((_resolve, reject) => init.signal?.addEventListener('abort', () => reject(new DOMException('', 'AbortError')))));
+    const outcome = tonightProfile().catch((err) => err.code);
+    await vi.advanceTimersByTimeAsync(LOAD_LIMIT_MS);
+    expect(await Promise.race([outcome, Promise.resolve().then(() => Promise.resolve()).then(() => 'waits')])).toBe('timeout');
+  });
 
   it('only reads the profile, and keeps no answer and no year in the browser', async () => {
     const store = new Map<string, string>([['cinematch.first-run-dismissed', '1']]);
@@ -41,21 +70,24 @@ describe('the profile Tonight reads', () => {
     });
     vi.stubGlobal('document', { documentElement: { dataset: {} } });
     const lovedAxes = { tone: 0.7, pace: 0.2, intensity: -0.4, complexity: 0.1 };
+    const birthYear = new Date().getUTCFullYear() - 15;
     const calls: Array<[string, RequestInit | undefined]> = [];
     const about = { ...EMPTY_ABOUT, watchWith: ['kids'], neverGenres: ['horror'] };
     vi.stubGlobal('fetch', async (url: string, init?: RequestInit) => {
       calls.push([url, init]);
-      return Response.json({ marked: 4, tasteFilms: 3, lovedAxes, birthYear: 2011, about });
+      return Response.json({ marked: 4, tasteFilms: 3, lovedAxes, birthYear, about });
     });
 
     const before = localStorage.length;
-    const { summary, preset } = await tonightProfile();
+    const { summary, preset, minor } = await tonightProfile();
     expect(preset).toEqual({ company: 'kids', fromAnswer: true });
     expect(summary).toEqual({ marked: 4, tasteFilms: 3, lovedAxes });
+    // Only whether an age rule applies leaves the call, not the year.
+    expect(minor).toBe(true);
     expect(calls.map(([url, init]) => [url, init?.method])).toEqual([['/api/v1/profile', 'GET']]);
     // The summary key is the only one added, and it holds the two counts.
     expect(localStorage.length).toBe(before + 1);
-    expect([...store.values()].join(' ')).not.toMatch(/2011|kids|horror|0\.7/);
+    expect([...store.values()].join(' ')).not.toMatch(new RegExp(`${birthYear}|kids|horror|0\\.7`));
   });
 });
 

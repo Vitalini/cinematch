@@ -10,6 +10,7 @@ import { forgetSearches } from './recent-searches.ts';
 import { forget } from './session-picks.ts';
 import { forgetRequest } from './tonight-session.ts';
 import { forgetAboutAsked } from './visitor.ts';
+import { forgetVisits } from './visits.ts';
 
 type Step = 'idle' | 'confirm' | 'working' | 'done' | 'failed';
 
@@ -24,7 +25,7 @@ export function deletionText({ history, series, watchlist, hidden }: Pick<Profil
 /**
  * Deletes the profile after a confirmation on the page that names what goes. A deletion also
  * forgets that this browser answered the About you step, so the fresh profile is asked again, and
- * the films and the last request of this visit, and the recent searches.
+ * the films and the last request of this visit, the recent searches and the times of the visits.
  */
 export function ResetProfile() {
   const [step, setStep] = useState<Step>('idle');
@@ -56,6 +57,7 @@ export function ResetProfile() {
       forget();
       forgetRequest();
       forgetSearches();
+      forgetVisits();
       go('done');
     } catch {
       go('failed');

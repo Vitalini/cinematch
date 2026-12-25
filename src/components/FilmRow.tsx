@@ -12,6 +12,8 @@ export interface FilmRowProps {
   title: string;
   /** The film of the picture before the text; a row without it is text alone. */
   art?: ArtFilm;
+  /** How far from the screen the crop is loaded; without it a little before it comes into view. */
+  artNear?: string;
   /** The row stands on its picture, not beside a crop of it. */
   scene?: boolean;
   /** One quiet line under the title: "100 min · Comedy · 2025". */
@@ -25,6 +27,8 @@ export interface FilmRowProps {
   /** A tap on the text; a row without it does not open. */
   onOpen?(): void;
   open?: boolean;
+  /** The id of the region beside the list that shows the film: an open row is then the current one, and has no panel. */
+  pane?: string;
   /** Under the row over its full width: the detail or the rating control; one node, or nothing when closed. */
   children?: ReactNode;
   message?: CardMessage;
@@ -39,7 +43,7 @@ export interface FilmRowProps {
  * The picture and the text are one button that opens the row in place. When a pressed control leaves with a
  * change, the focus goes to the first control the row has then.
  */
-export function FilmRow({ id, title, art, scene = false, facts, line, end, action, onOpen, open = false, children, message, gone = false, testId }: FilmRowProps) {
+export function FilmRow({ id, title, art, artNear, scene = false, facts, line, end, action, onOpen, open = false, pane, children, message, gone = false, testId }: FilmRowProps) {
   const row = useRef<HTMLLIElement>(null);
   const pressed = useRef(false);
   useEffect(() => {
@@ -61,7 +65,7 @@ export function FilmRow({ id, title, art, scene = false, facts, line, end, actio
         <div className="film-row-main">
           {!scene && art && (
             <div className="film-row-crop">
-              <FilmArt film={art} size="thumb" />
+              <FilmArt film={art} size="thumb" near={artNear} />
             </div>
           )}
           <div className={scene ? 'film-row-text scene-text' : 'film-row-text'}>
@@ -92,7 +96,7 @@ export function FilmRow({ id, title, art, scene = false, facts, line, end, actio
             </div>
           )}
           {!gone && onOpen && (
-            <button type="button" className="film-row-open" aria-expanded={open} aria-controls={part('panel')} aria-labelledby={['title', facts && 'facts', end && 'end'].filter(Boolean).map((p) => part(p as string)).join(' ')} onClick={onOpen} />
+            <button type="button" className="film-row-open" {...(pane ? { 'aria-current': open || undefined, 'aria-controls': pane } : { 'aria-expanded': open, 'aria-controls': part('panel') })} aria-labelledby={['title', facts && 'facts', end && 'end'].filter(Boolean).map((p) => part(p as string)).join(' ')} onClick={onOpen} />
           )}
         </div>
         {gone ? !scene && message && <InlineMessage message={message} /> : action}

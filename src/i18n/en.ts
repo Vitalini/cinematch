@@ -1,7 +1,9 @@
+import type { ReleaseChannel } from '../db/schema.ts';
 import type { Ceiling, Company, EraId, Intensity, MoodId, SeedModifier, WatchWith } from '../engine/types.ts';
 import type { ListOrder } from '../components/list-view.ts';
 import type { AppliedWord, DropReason } from '../server/parse-text.ts';
 import type { RatingLevel } from '../server/rating.ts';
+import type { ReleaseOrder } from '../server/releases.ts';
 import type { ThemeId } from '../server/themes.ts';
 
 /** A count of films and series together: "1 title", "12 titles". */
@@ -14,6 +16,9 @@ const withYear = (title: string, year: number | null) => (year == null ? title :
 
 /** "a comedy", "an action film", "an 87-minute drama": numbers read aloud from 8, 11 and 18 take "an". */
 const withArticle = (words: string, capital = false) => `${capital ? 'A' : 'a'}${/^([aeiou]|8|1[18]\b)/i.test(words) ? 'n' : ''} ${words}`;
+
+/** A release or refresh day (`YYYY-MM-DD`), the same in every time zone: "4 December 2026", or "4 December". */
+const calendarDay = (day: string, year = true) => new Date(`${day}T00:00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', ...(year && { year: 'numeric' }), timeZone: 'UTC' });
 
 /** A 0-1 score as "94%". */
 const percent = (score: number) => `${Math.round(score * 100)}%`;
@@ -512,6 +517,64 @@ export const en = {
     and: ' and ',
     list: ', ',
   },
+  /** The lists of new films. No word here says that a cinema shows a film today. */
+  releases: {
+    title: 'New releases',
+    views: { label: 'The two release lists', now: 'Last 8 weeks', soon: 'Coming soon' },
+    /** The way from a pick to the shelf. It says nothing about the mood of the picks. */
+    entry: 'Worldwide · Last 8 weeks',
+    lead: 'First reported release worldwide. Not a cinema programme.',
+    nowLead: 'First reported release worldwide. No re-releases or later local openings. “Cinema release” means a cinema ran the film, not that it’s on today.',
+    soonLead: 'First reported release worldwide in the next 90 days. Dates can change.',
+    order: 'By article views',
+    orderLabel: 'Order of the films',
+    orders: { views: 'Article views (7 days)', taste: 'For your taste' } satisfies Record<ReleaseOrder, string>,
+    byDay: 'By release date',
+    /** The lists change day in UTC, so the zone stands beside a day that can still be tomorrow here. */
+    asOf: (day: string) => `As of ${calendarDay(day)} (UTC)`,
+    /** Of the films to come, how many show so far. */
+    count: (n: number, shown = n) => (shown < n ? `${shown} of ${n} films` : n === 1 ? '1 film' : `${n} films`),
+    more: 'Show 20 more',
+    month: (day: string) => new Date(`${day}T00:00:00Z`).toLocaleDateString('en-GB', { month: 'long', year: 'numeric', timeZone: 'UTC' }),
+    compared: (n: number, all: number) => `${n} of ${all} ${all === 1 ? 'film' : 'films'} compared with your taste`,
+    notCompared: 'Not compared with your taste',
+    noCinema: 'No cinema releases in this list',
+    noCinemaText: 'None of these films has a confirmed cinema release.',
+    clearFilter: 'Clear filter',
+    neverFilled: 'No release data yet.',
+    noSoon: 'No upcoming films in this list now.',
+    /** Under 18 or with kids: why there is no list of films to come, without an age. */
+    soonClosed: 'No upcoming films for this profile',
+    soonClosedText: 'This profile needs an age rating for each film. Upcoming films don’t have one yet.',
+    toRecent: 'See recent releases',
+    sourcesLine: 'Release dates from Wikipedia and Wikidata.',
+    viewsLine: (day: string) => `Article views from English Wikipedia for the 7 days ending ${calendarDay(day)}.`,
+    stale: (day: string) => `This list was not updated since ${calendarDay(day, false)}. Newer films can be missing.`,
+    loading: 'Loading releases…',
+    failed: 'Couldn’t load releases.',
+    noMatch: 'No new release fits your profile now.',
+    /** For a viewer under 18 or with kids: why the list is short, without an age. */
+    ratedOnly: 'Only films with a suitable age rating appear for this profile.',
+    all: (n: number) => (n === 0 ? 'All new releases' : n === 1 ? 'See the release' : `All ${n} new releases`),
+    soon: 'Coming soon',
+    fresh: 'New',
+    released: (day: string) => `Released ${calendarDay(day)}`,
+    expected: (day: string) => `Expected ${calendarDay(day)}`,
+    expectedDays: 'Expected release days',
+    cinemaOnly: 'Cinema releases',
+    channels: { cinema: 'Cinema release', streaming: 'Streaming', tv: 'Television', video: 'Home video' } satisfies Record<ReleaseChannel, string>,
+    days: 'Release days',
+    day: (day: string) => calendarDay(day),
+    event: 'Festival or event',
+    sources: { infobox: 'Wikipedia', wikidata: 'Wikidata' },
+    channel: 'Channel',
+    noChannel: 'Channel not stated',
+    genre: 'Genre',
+    runtime: 'Length',
+    newFilms: (n: number, since: number) => `${n} ${n === 1 ? 'film is' : 'films are'} new to this list since ${new Date(since).toLocaleDateString('en-GB', { day: 'numeric', month: 'long' })}.`,
+    show: 'Show them',
+    close: 'Close',
+  },
   card: {
     minutes: (min: number) => `${min} min`,
     /** The mark of a film released in the last 24 months. */
@@ -699,10 +762,10 @@ export const en = {
       'Your ratings, lists and answers are kept in a profile on the CineMatch server. An anonymous cookie in this browser opens it; there is no sign-in. A backup of the server holds your profile too.',
     sourcesTitle: 'Sources and licences',
     wikipediaTitle: 'Wikipedia',
-    wikipedia: 'Film descriptions and the text the model reads come from the English Wikipedia, available under the Creative Commons Attribution-ShareAlike 4.0 License. Each card links to its article. CineMatch uses Wikimedia article views for English Wikipedia (CC0 1.0) to select new films for the catalog.',
+    wikipedia: 'Film descriptions and the text the model reads come from the English Wikipedia, available under the Creative Commons Attribution-ShareAlike 4.0 License. Each card links to its article. CineMatch uses Wikimedia article views for English Wikipedia (CC0 1.0) to select new films for the catalog and to order New releases. The release days, the box office figures that show a cinema release, and the article links in New releases and Coming soon come from the English Wikipedia too.',
     wikipediaLicence: 'CC BY-SA 4.0',
     wikidataTitle: 'Wikidata',
-    wikidata: 'Titles, years, runtimes, genres, ratings, awards and people come from Wikidata, available under Creative Commons CC0 1.0 (public domain dedication).',
+    wikidata: 'Titles, years, runtimes, genres, ratings, awards, people, and release days and channels come from Wikidata, available under Creative Commons CC0 1.0 (public domain dedication).',
     wikidataLicence: 'CC0 1.0',
     tmdbTitle: 'TMDB',
     tmdb: 'This product uses TMDB and the TMDB APIs but is not endorsed, certified, or otherwise approved by TMDB.',
@@ -954,6 +1017,7 @@ export const en = {
   },
   meta: {
     title: 'CineMatch',
+    releasesTitle: 'New releases · CineMatch',
     aboutTitle: 'About · CineMatch',
     onboardingTitle: 'Your taste · CineMatch',
     listTitle: 'My list · CineMatch',

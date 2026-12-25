@@ -28,9 +28,13 @@ export async function faint(page: Page, scene = '.card-scene'): Promise<string[]
   }, scene);
   // The words of the header do not count: they lie over the picture on every screen.
   expect(words.filter((w) => !w.header).length).toBeGreaterThan(2);
-  const hidden = await page.addStyleTag({ content: '*, ::before, ::after { color: transparent !important; text-shadow: none !important; }' });
+  const hidden = await page.addStyleTag({ content: '*, ::before, ::after { color: transparent !important; text-shadow: none !important; transition: none !important; }' });
   const shot = (await page.screenshot({ scale: 'css' })).toString('base64');
-  await hidden.evaluate((el) => (el as Element).remove());
+  // The words come back at once, so a second reading does not meet a colour on its way.
+  await hidden.evaluate((el) => {
+    (el as Element).remove();
+    document.getAnimations().forEach((a) => a instanceof CSSTransition && a.finish());
+  });
   return page.evaluate(
     async ({ words, shot }) => {
       const image = new Image();

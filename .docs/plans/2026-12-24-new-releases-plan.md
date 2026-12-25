@@ -694,6 +694,21 @@ LIVE is the checkout that serves port 4310. Start only on an explicit instructio
 | U4 | `soon` has no taste order | `window=soon&order=taste` is a 400, not an order that is ignored |
 | U4 | the fixture loader fills the lists | the two fixture commands fill them, as of the day they run. `loadFixtureCatalog()` does not, so other tests keep an empty table; a test calls `loadFixtureReleases(db, day)` |
 | U4 | no README change in this unit | two rows in the route table, with the meaning of `now` (R18) |
+| U5 | the shelf loads after the first paint | after the first answer (or failure) of the profile request. A request without a device cookie starts a profile, so two at once on a first visit would start two |
+| U5 | the way to the shelf is the page itself | a button "New releases / Worldwide · Last 8 weeks" (class `release-entry`) stands under the row of five picks, in the first phone screen of an answer; at 1000 px and wider under the actions. It moves the focus to the shelf and says nothing of the mood. It has the ground colours of three pictures and no picture, because an answer decodes at most six |
+| U5 | "Add to list" is the action of a row with a card | the button stands in the open panel. On a narrow phone it leaves no room for the title and the facts |
+| U5 | no "Coming soon" link under 18 or With kids | also none until the profile has answered. The profile call gives Tonight only whether an age rule applies, never the year. These viewers read "Only films with a suitable age rating appear for this profile." |
+| U5 | the strip stands above the title | it lies on the picture between the header and the title, so nothing moves when it comes or goes |
+| U5 | marks compare with the visit before | the date in the strip stays the visit before also after Close; only the count starts from the last closed film |
+| U5 | the files of the unit | also `FilmCard`, `PickList` (the place of the button), `FilmArt`, `FilmRow` (the shelf loads a picture only on the screen), `tonight-request.ts` and `cards.css` |
+| U6 | the R8 text names viewers under 18 | "This profile needs an age rating for each film. Upcoming films don't have one yet." with a button to the recent releases: the reason without an age |
+| U6 | a row opens in place | on a phone, and several may be open, so nothing jumps under the tap. At 1000 px and wider the film stands beside the list, and Escape goes back to its row |
+| U6 | "As of 24 December 2026" | "As of 24 December 2026 (UTC)", because the day of the data is a UTC day |
+| U6 | an old list says so | the text and the reason of a short list stand under the filter and the order, and the lines above keep their height, so nothing moves when the answer comes |
+| U6 | two orders | a profile without a taste reads the order as text and gets no control with one choice |
+| U6 | sizes come from the type scale | two sizes more in `tokens.css`, `--text-pane` and `--text-pane-long`: the title of the film beside the list, and a long title or the text of an empty list. The list of sizes in `tokens.test.ts` has them |
+| U6 | nothing in Tonight changes | picks that load are at least as high as the screen: the shelf under them was seen to move when a late answer arrived |
+| U6 | the files of the unit | also a picture for the head of the page, drawn by `scripts/scenes.ts`, `useReleases.ts` (shared with the shelf), `FilmRow` and `ReleaseRow` (the wide view) |
 
 ---
 

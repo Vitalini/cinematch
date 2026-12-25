@@ -16,11 +16,14 @@ Embedding model (downloaded at setup into .cache/models, not committed)
 
 Data (downloaded and built locally into data/, not committed)
 - Wikidata: structured data under CC0 1.0.
-- Wikimedia article views (English Wikipedia): CC0 1.0. The refresh uses these counts to select new films.
+- Wikimedia article views (English Wikipedia): CC0 1.0. The refresh uses these counts to select new films
+  and to order the release lists.
 - Wikipedia: text under CC BY-SA 4.0. The app links each excerpt to its source article.
   The public API gives an excerpt with its credit (English Wikipedia contributors), its licence, the
   link to the article and its version when it is known, and the note "cleaned and shortened". Whoever passes it on
   keeps all of them, and a changed excerpt stays under CC BY-SA 4.0.
+- Release lists ("New releases", "Coming soon"): release days, countries, channels, gross facts and article
+  links from English Wikipedia (CC BY-SA 4.0) and Wikidata (CC0 1.0). Each film links to its article.
 - TMDB (optional, off by default): "This product uses TMDB and the TMDB APIs but is not endorsed,
   certified, or otherwise approved by TMDB." TMDB data is display-only and never committed.
 - MovieLens ml-latest-small (optional evaluation): GroupLens, research use, not redistributed.
