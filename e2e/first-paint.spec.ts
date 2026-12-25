@@ -54,6 +54,40 @@ for (const width of [390, 1440]) {
   });
 }
 
+/** Opens a page with the profile answer held back, reads it, lets the answer in, waits for `ready` and reads again. */
+async function aroundTheProfile<T>(page: Page, path: string, read: () => Promise<T>, ready: () => Promise<void>): Promise<[T, T]> {
+  let release!: () => void;
+  const held = new Promise<void>((resolve) => { release = resolve; });
+  await page.route('**/api/v1/profile', async (route) => { await held; await route.continue(); });
+  try {
+    await page.goto(path, { waitUntil: 'domcontentloaded' });
+    await settled(page);
+    const before = await read();
+    release();
+    await ready();
+    await settled(page);
+    return [before, await read()];
+  } finally {
+    release();
+    await page.unrouteAll({ behavior: 'wait' });
+  }
+}
+const top = async (page: Page, selector: string) => (await page.locator(selector).boundingBox())!.y;
+
+for (const width of [390, 1440]) {
+  test(`the numbers of Stats take the place of their skeleton at ${width} px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await startProfile(page);
+    for (const filmId of ['Q190525', 'Q20382729']) expect((await page.request.post('/api/v1/reactions', { data: { filmId, kind: 'love' } })).ok()).toBe(true);
+    const [before, after] = await aroundTheProfile(page, '/stats', () => top(page, '.stat-tiles'), () => expect(page.getByTestId('stats')).toBeVisible());
+    expect(Math.abs(after - before), `${before} and ${after}`).toBeLessThanOrEqual(1);
+    expect(await shiftInside(page, 'main')).toBe(0);
+    // The check sees numbers that move.
+    await page.locator('.stat-tiles').evaluate((el) => { el.style.marginTop = '40px'; });
+    await expect.poll(() => shiftInside(page, 'main')).toBeGreaterThan(0);
+  });
+
+}
 test.describe('on a 1440 px desktop', () => {
   test.use({ viewport: { width: 1440, height: 1000 }, deviceScaleFactor: 1, isMobile: false, hasTouch: false });
 

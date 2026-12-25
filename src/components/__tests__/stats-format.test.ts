@@ -125,6 +125,8 @@ describe('Stats formatting and screen', () => {
     const html = render({ status: 'loading' });
     expect(html).toContain('role="status"');
     expect(html.match(/stat-tile skeleton/g)).toHaveLength(2);
+    // The words take no room, and the summary has its place over the numbers.
+    expect(html).toContain(`<p class="visually-hidden">${t.stats.loading}</p><div class="about-summary about-summary-loading" aria-hidden="true">`);
   });
   it('announces an error with a retry button', () => {
     const html = render({ status: 'error', message: t.stats.error });

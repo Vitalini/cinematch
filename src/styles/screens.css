@@ -760,6 +760,19 @@ html:has(.about-bar) {
   text-wrap: pretty;
 }
 
+/* As high as the summary with one line of text, so the tiles under it keep their place. */
+.about-summary-loading {
+  grid-template-columns: minmax(0, 1fr);
+  align-content: space-evenly;
+  height: calc(var(--tap) + 1lh + var(--space-1) + var(--space-3));
+  font-size: var(--text-s);
+  line-height: var(--leading-s);
+}
+
+.about-summary-loading > .skeleton-line {
+  margin: 0;
+}
+
 .about-summary .link-button {
   grid-row: 1;
   grid-column: 2;
@@ -1623,6 +1636,11 @@ html:has(.about-bar) {
 .stat-tiles {
   display: grid;
   gap: var(--space-3);
+}
+
+/* The same place for the skeleton and for the list of numbers, which has a margin from the browser. */
+.stats > .stat-tiles {
+  margin: var(--space-4) 0;
 }
 
 .stat-tile {
