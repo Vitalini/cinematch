@@ -173,6 +173,9 @@ describe('the age band', () => {
   /** Films planted on fixture rows: what the band reads of each one. */
   const planted = {
     family: byTitle('My Neighbor Totoro'),
+    from10: byTitle('Paterson'),
+    from13: byTitle('Chef'),
+    from16: byTitle('Arrival'),
     r: byTitle('Hot Fuzz'),
     nc17: byTitle('Seven'),
     horror: byTitle('The Conjuring'),
@@ -190,6 +193,10 @@ describe('the age band', () => {
   beforeAll(async () => {
     const ids = Object.values(planted);
     saved = { films: await h.db.select().from(film).where(inArray(film.id, ids)), moods: await h.db.select().from(filmMood).where(inArray(filmMood.filmId, ids)) };
+    for (const [id, minAge] of [[planted.from10, 10], [planted.from13, 13], [planted.from16, 16]] as const) {
+      await h.db.update(film).set({ minAge }).where(eq(film.id, id));
+      await h.db.update(filmMood).set({ family: false, tagMinAge: minAge, known: true, intensity: 2 }).where(eq(filmMood.filmId, id));
+    }
     await h.db.update(film).set({ minAge: 18, mpaRating: 'NC-17' }).where(eq(film.id, planted.nc17));
     await h.db.update(film).set({ minAge: null, mpaRating: null }).where(eq(film.id, planted.horror));
     await h.db.update(film).set({ lane: 'fresh', releaseDate: '2024-03-01', minAge: null, mpaRating: null }).where(eq(film.id, planted.newFresh));
@@ -204,11 +211,11 @@ describe('the age band', () => {
 
   it.each([
     ['under_10', ['family']],
-    ['10_12', ['family']],
-    ['13_15', ['family']],
-    ['16_17', ['family']],
-    [undefined, ['family']],
-    ['adult', ['family', 'r', 'nc17', 'horror', 'newFresh', 'newNoLane']],
+    ['10_12', ['family', 'from10']],
+    ['13_15', ['family', 'from10', 'from13']],
+    ['16_17', ['family', 'from10', 'from13', 'from16']],
+    [undefined, ['family', 'from10', 'from13', 'from16']],
+    ['adult', ['family', 'from10', 'from13', 'from16', 'r', 'nc17', 'horror', 'newFresh', 'newNoLane']],
   ])('%s', async (ageBand, expected) => {
     serve(bands);
     expect(await passing({ ageBand })).toEqual(expected);
