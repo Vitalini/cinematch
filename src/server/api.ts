@@ -346,7 +346,8 @@ export async function handleProfilePatch(rt: Runtime, req: Request): Promise<Res
 }
 
 const AUDIENCE_RULES: Readonly<Record<'family' | 'teen', Suitability>> = { family: { ...NO_RULE, kids: true }, teen: { ...NO_RULE, teenAge: TEEN_AGE } };
-const freshQuery = z.object({ window: z.enum(RELEASE_WINDOWS), audience: z.enum(['family', 'teen']).optional() });
+/** Strict: a misspelled `audience` must not give the list without its age rule. */
+const freshQuery = z.object({ window: z.enum(RELEASE_WINDOWS), audience: z.enum(['family', 'teen']).optional() }).strict();
 const profileFreshQuery = z
   .object({ window: z.enum(RELEASE_WINDOWS), company: z.enum(RELEASE_COMPANIES).optional(), order: z.enum(RELEASE_ORDERS).default('views') })
   .refine((q) => q.window === 'now' || q.order === 'views', { path: ['order'], message: 'only the window "now" has a taste order' });

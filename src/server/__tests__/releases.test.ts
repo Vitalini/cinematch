@@ -61,7 +61,7 @@ async function person(patch: Record<string, unknown> = {}) {
   };
 }
 const about = (fields: Record<string, unknown>) => ({ about: { watchWith: [], lovedGenres: [], neverGenres: [], eras: [], intensity: null, ...fields } });
-const bornFor = (age: number) => ({ birthYear: Number(TODAY.slice(0, 4)) - age });
+const bornFor = (age: number) => ({ birthYear: new Date().getUTCFullYear() - age });
 
 describe('releaseList', () => {
   it('lists "now" by views and "soon" by date, with their day', async () => {

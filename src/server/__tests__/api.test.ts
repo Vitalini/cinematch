@@ -879,7 +879,7 @@ describe('the release lists', () => {
   });
 
   it('answers 400 to an unknown query', async () => {
-    for (const query of ['', 'window=later', 'window=now&audience=adult']) {
+    for (const query of ['', 'window=later', 'window=now&audience=adult', 'window=now&audiance=family']) {
       const res = await handleFresh(rt, get(`/fresh?${query}`));
       expect(res.status).toBe(400);
       expect((await read(res)).error.code).toBe('invalid_request');

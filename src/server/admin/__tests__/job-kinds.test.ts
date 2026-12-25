@@ -16,7 +16,7 @@ import { filmViews } from '../../films.ts';
 import { writeOverride } from '../../overrides.ts';
 import { createRuntime, type Runtime } from '../../runtime.ts';
 import { registerCatalogJobs } from '../job-kinds.ts';
-import { currentJob, settled, startJob } from '../jobs.ts';
+import { currentJob, jobKinds, settled, startJob } from '../jobs.ts';
 import { jobDeps } from '../net.ts';
 
 let h: DbHandle;
@@ -139,7 +139,8 @@ describe('catalog job kinds', () => {
       const job = await startJob(bare, 'new-releases-refresh', { day: DAY });
       await settled();
       expect(currentJob()).toMatchObject({ id: job.id, status: 'done', result: { skipped: false, recent: 110, soon: 70, viewsThrough: '2026-12-23' } });
-      expect(currentJob()!.log.filter((l) => l.startsWith('backup'))).toEqual([]);
+      // Only a kind that changes the catalogue makes a backup first.
+      expect(jobKinds().get('new-releases-refresh')!.changesCatalog).toBe(false);
       expect(readdirSync(dir)).toEqual([]);
     } finally {
       Object.assign(jobDeps, before.deps);
