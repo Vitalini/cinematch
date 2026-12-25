@@ -33,8 +33,8 @@ export interface TextNames {
    * spelling of an alternate title.
    */
   title(phrase: string): TitleHit | null;
-  /** True when the phrase is a whole title or what `altTitle` reads. A lookup, not a scan: a text can ask it hundreds of times. */
-  isTitle(phrase: string): boolean;
+  /** The title the phrase is, whole, or what `altTitle` reads. A lookup, not a scan: a text can ask it hundreds of times. */
+  wholeTitle(phrase: string): TitleHit | null;
   /**
    * The film whose original or alternate title is the whole phrase, when no title is: a phrase of
    * two or more words, or one word of two or more characters with a letter outside the Latin script
@@ -168,8 +168,9 @@ export function textNames(index: SearchIndex): TextNames {
       }
       return null;
     },
-    isTitle(phrase) {
-      return tiers(phrase)[0]?.()?.key === normalizeTitle(phrase) || names.altTitle(phrase) != null;
+    wholeTitle(phrase) {
+      const e = tiers(phrase)[0]?.();
+      return e?.key === normalizeTitle(phrase) ? titleHit(e) : names.altTitle(phrase);
     },
     altTitle(phrase) {
       const [exact, altExact] = tiers(phrase);

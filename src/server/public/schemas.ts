@@ -195,7 +195,7 @@ const understood = z.looseObject({
     .optional()
     .describe('Few films for children fit the mood: the first `fit` picks do, the rest fit these close moods.'),
   dropped: z.array(z.string()).optional().describe('Phrases of the text that changed nothing.'),
-  unclear: z.literal(true).optional().describe('The text could not be read, or names a film outside the age band: there are no picks.'),
+  unclear: z.literal(true).optional().describe('The text could not be read, or names a film outside the age band or a person with no film in it: there are no picks.'),
 });
 export type PublicUnderstood = z.infer<typeof understood>;
 

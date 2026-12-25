@@ -2274,7 +2274,7 @@
                 }
               },
               "unclear": {
-                "description": "The text could not be read, or names a film outside the age band: there are no picks.",
+                "description": "The text could not be read, or names a film outside the age band or a person with no film in it: there are no picks.",
                 "type": "boolean",
                 "const": true
               }

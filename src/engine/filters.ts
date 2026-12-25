@@ -107,6 +107,26 @@ export function buildFilters(input: RecommendInput, seed?: Candidate | null): Fi
   };
 }
 
+/** The filters that every film passes. */
+export const NO_FILTERS: Filters = Object.freeze({
+  maxRuntimeMin: null,
+  afterYear: null,
+  beforeYear: null,
+  released: null,
+  axisMin: {},
+  axisMax: {},
+  kids: false,
+  childAge: null,
+  teenAge: null,
+  excludeIds: new Set<string>(),
+  onlyIds: null,
+  excludeDocumentaries: false,
+  requireMood: false,
+  genres: null,
+  neverGenres: null,
+  ceiling: null,
+});
+
 type Suitable = Pick<Candidate, 'minAge' | 'mood' | 'genres'>;
 
 /** A film from the tag file: its mood row carries the family flag and the estimated minimum age. */

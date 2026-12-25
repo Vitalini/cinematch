@@ -3,14 +3,14 @@ import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest
 import { POST } from '../../../app/api/public/v1/recommend/route.ts';
 import type { DbHandle } from '../../../db/client.ts';
 import { film, filmMood, profile, titleOverride } from '../../../db/schema.ts';
-import { byTitle } from '../../../engine/__tests__/fixture-source.ts';
+import { byTitle, fixtureVector } from '../../../engine/__tests__/fixture-source.ts';
 import type { Llm } from '../../../llm/client.ts';
 import { peerStamp } from '../../admin/peer.ts';
 import { handleReactionPost, handleRecommend } from '../../api.ts';
 import { getRuntime, type Runtime } from '../../runtime.ts';
 import { COOKIE_NAME, signProfileId } from '../../session.ts';
 import { publicCatalogOf } from '../runtime.ts';
-import { answerOf, only, openCatalog, post, runtimeOn, SECRET, TODAY } from './helpers.ts';
+import { answerOf, only, openCatalog, post, runtimeOn, SECRET, stubEmbedder, TODAY } from './helpers.ts';
 
 vi.mock('../../runtime.ts', async (original) => ({ ...(await original<typeof import('../../runtime.ts')>()), getRuntime: vi.fn() }));
 
@@ -247,5 +247,52 @@ describe('the age band', () => {
     const adult = await ask({ text: 'films like Hereditary', ageBand: 'adult' });
     expect(adult.items.length).toBeGreaterThan(0);
     expect((await ask({ text: 'films like Hereditarry', ageBand: 'adult' })).understood.didYouMean).toMatchObject({ title: 'Hereditary' });
+  });
+
+  /** An answer that says nothing but the request's own fields. */
+  const unread = { items: [], understood: { company: 'solo', unclear: true } };
+
+  it('never names a person whose films are all outside the band', async () => {
+    const text = 'films by Ari Aster';
+    expect(await ask({ text })).toMatchObject(unread);
+    expect((await ask({ text })).understood).toEqual(unread.understood);
+    const adult = await ask({ text, ageBand: 'adult' });
+    expect(adult.understood.person).toMatchObject({ name: 'Ari Aster' });
+    expect(adult.items.map((i) => i.title)).toEqual(['Hereditary']);
+    // One film inside the band is enough, and only that film is picked.
+    expect((await ask({ text: 'films by Richard Linklater', ageBand: '13_15' })).items.map((i) => i.title)).toEqual(['School of Rock']);
+  });
+
+  it.each([
+    ['its text', 'xqzvbn hereditary', stubEmbedder],
+    // The typed words are in no film's text, and their meaning is near that film alone.
+    ['its meaning', 'xqzvbn', { ...stubEmbedder, embed: async (texts: string[]) => texts.map(() => fixtureVector(byTitle('Hereditary'))) }],
+  ])('does not read a text that only a film outside the band knows, by %s', async (_, text, embedder) => {
+    serve(await runtimeOn(h, { loadEmbedder: async () => embedder }));
+    expect((await ask({ text })).understood).toEqual(unread.understood);
+    expect((await ask({ text })).items).toEqual([]);
+    expect((await ask({ text, ageBand: 'adult' })).items.length).toBeGreaterThan(0);
+    await h.db.insert(titleOverride).values({ kind: 'film', titleId: byTitle('Hereditary'), hidden: true });
+    try {
+      serve(await runtimeOn(h, { loadEmbedder: async () => embedder }));
+      expect((await ask({ text, ageBand: 'adult' })).understood).toEqual(unread.understood);
+    } finally {
+      await h.db.delete(titleOverride);
+    }
+  });
+
+  it.each([
+    ['a year', 'Death Race 2000', 'Death Race 2000 tonight'],
+    ['a word for new films', 'The New Mutants', 'The New Mutants film tonight'],
+    ['the words of its other title', 'Date Night Western', 'cidade de deus'],
+  ])('takes nothing from the title of a film outside the band: %s', async (_, title, text) => {
+    await h.db.insert(titleOverride).values({ kind: 'film', titleId: byTitle('City of God'), title });
+    try {
+      serve(await runtimeOn(h));
+      expect((await ask({ text })).understood).toEqual(unread.understood);
+      expect((await ask({ text, ageBand: 'adult' })).understood).not.toHaveProperty('years');
+    } finally {
+      await h.db.delete(titleOverride);
+    }
   });
 });

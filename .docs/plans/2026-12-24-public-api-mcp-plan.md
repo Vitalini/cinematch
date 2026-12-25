@@ -406,6 +406,8 @@ Waits on: the redesign branch in `main`.
 | `untaggedBefore` for a film with a date or a year | A film with neither counts as new | Its age is unknown, so the safe side holds |
 | `Runtime` unchanged | `sourceInMemory` and `revision` | The public runtime must know the backend and when the catalogue changed |
 | `understood.dropped` always | Left out when the text names a known film outside the band | The answer must not repeat that title |
+| `unclear` for a film outside the band that the text names | Also for its other title, for a title that holds a year or a "new" of the text, and for a person with no film in the band; `understood` then holds only the fields of the request | Genres, dates and a company could come from the title |
+| A text is known by any film of the catalogue | In the public API only a film of the band makes a text known, by its words or by its meaning | A hidden film or a film outside the band showed through `unclear` |
 
 ### U2. Search, similar films and film facts
 

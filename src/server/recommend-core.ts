@@ -35,8 +35,8 @@ export interface CoreDeps<F extends CoreFilm> {
   searchIndex(): Promise<SearchIndex>;
   /** The films by id, in the order of `ids`; unknown ids are skipped. */
   films(ids: readonly string[]): Promise<F[]>;
-  /** True when one of `words` occurs in a film's title or model text. */
-  knowsWord(words: readonly string[]): Promise<boolean>;
+  /** True when one of `words` occurs in the title or model text of a film; `only` leaves the other films out. */
+  knowsWord(words: readonly string[], only?: ReadonlySet<string>): Promise<boolean>;
   /** Reads the text before the rules do; null leaves it to the rules. */
   parseFirst?(text: string, deps: ParseDeps): Promise<ParsedText | null>;
 }
@@ -49,7 +49,10 @@ export interface CoreInput {
   today: string;
   /** Fields that win over what the text says, for a caller that sends exact values. */
   explicit?: ExplicitFields;
-  /** The films an answer for this company may name. A text that names any other film counts as unread. */
+  /**
+   * The films an answer for this company may name. A text that names any other film, or a person
+   * with other films only, counts as unread, and then nothing of the text shows.
+   */
   allowed?(company: Company): Promise<ReadonlySet<string>>;
 }
 
@@ -140,6 +143,15 @@ function withExplicit(request: RecommendRequest, { years, released, company, onl
   };
 }
 
+/** The request of the form's fields alone. */
+const formRequest = (body: CoreBody): EngineRequest => ({
+  request: { company: body.company, moodId: body.moodId, maxRuntimeMin: body.maxRuntimeMin, seed: body.seed, k: body.k, ...(body.exclude?.length && { excludeIds: body.exclude }) },
+  parsed: null,
+  reading: null,
+  unknown: [],
+  parsedFirst: false,
+});
+
 /**
  * The engine request: the form's fields, then whatever the free text adds. `parseFirst` parses the
  * text when it is given; on any failure the rules parse it. A recency word becomes
@@ -147,9 +159,10 @@ function withExplicit(request: RecommendRequest, { years, released, company, onl
  * all the text holds and `reading` what is left of it.
  */
 async function engineRequest(deps: Pick<CoreDeps<CoreFilm>, 'embedder' | 'searchIndex' | 'parseFirst'>, body: CoreBody, today: string): Promise<EngineRequest> {
-  const base: RecommendRequest = { company: body.company, moodId: body.moodId, maxRuntimeMin: body.maxRuntimeMin, seed: body.seed, k: body.k, ...(body.exclude?.length && { excludeIds: body.exclude }) };
+  const form = formRequest(body);
+  const base = form.request;
   const drop = body.drop ?? [];
-  if (!body.text) return { request: takenBack(base, base, drop), parsed: null, reading: null, unknown: [], parsedFirst: false };
+  if (!body.text) return { ...form, request: takenBack(base, base, drop) };
   const names = textNames(await deps.searchIndex());
   const parseDeps = { embedder: await deps.embedder(), names };
   const first = (await deps.parseFirst?.(body.text, parseDeps)) ?? null;
@@ -164,19 +177,15 @@ async function engineRequest(deps: Pick<CoreDeps<CoreFilm>, 'embedder' | 'search
   };
 }
 
-/** The request kept to the films in `allowed`; `outside` when the text names a film that is not one of them. */
-function keepTo(allowed: ReadonlySet<string>, { request, parsed }: EngineRequest): { request: RecommendRequest; outside: boolean } {
-  const { seed, onlyIds, ...rest } = request;
-  const close = parsed?.didYouMean?.filmId;
-  return {
-    request: { ...rest, ...(seed && allowed.has(seed.filmId) && { seed }), ...(onlyIds && { onlyIds: onlyIds.filter((id) => allowed.has(id)) }) },
-    outside: (seed != null && !allowed.has(seed.filmId)) || (close != null && !allowed.has(close)),
-  };
+/** True when a film the request or its text names is not in `allowed`, or when the person it names has no film there. */
+function namesOutside(allowed: ReadonlySet<string>, { request, parsed }: EngineRequest): boolean {
+  const films = [request.seed?.filmId, parsed?.didYouMean?.filmId, parsed?.altTitle?.filmId, ...(parsed?.datedTitles ?? [])];
+  return films.some((id) => id != null && !allowed.has(id)) || (parsed?.person != null && !parsed.request.onlyIds?.some((id) => allowed.has(id)));
 }
 
 /** True when free text alone makes the request and the app cannot read it (`unreadText`). */
-const unclearText = async (deps: Pick<CoreDeps<CoreFilm>, 'source' | 'knowsWord'>, body: CoreBody, parsed: ParsedText | null) =>
-  body.text != null && !body.moodId && !body.seed && parsed != null && (await unreadText(deps, body.text, parsed.request));
+const unclearText = async (deps: Pick<CoreDeps<CoreFilm>, 'source' | 'knowsWord'>, body: CoreBody, parsed: ParsedText | null, only?: ReadonlySet<string>) =>
+  body.text != null && !body.moodId && !body.seed && parsed != null && (await unreadText(deps, body.text, parsed.request, only));
 
 /** The films that the reasons of `items` name: the loved films and the seed. */
 export const reasonFilms = (items: RecommendResult['items']): string[] =>
@@ -187,15 +196,22 @@ export const reasonFilms = (items: RecommendResult['items']): string[] =>
  * what it understood. It stores and logs nothing; the callers own the profile and the log.
  */
 export async function recommendCore<F extends CoreFilm>(deps: CoreDeps<F>, { body, profile: readProfile, today, explicit, allowed }: CoreInput): Promise<CoreAnswer<F>> {
-  const asked = await engineRequest(deps, body, today);
+  let asked = await engineRequest(deps, body, today);
   const profile = await readProfile();
   const { viewer, stated } = profile;
   if (explicit) asked.request = withExplicit(asked.request, explicit);
+  const only = await allowed?.(requestCompany(asked.request, stated));
+  const outside = only != null && namesOutside(only, asked);
+  // Genres, dates or a company can come from the title itself, so only the form's fields stay.
+  if (outside) {
+    asked = formRequest({ ...body, seed: undefined });
+    asked.request = withExplicit(asked.request, explicit ?? {});
+  }
   const { parsed, reading, unknown, parsedFirst } = asked;
-  const { request, outside } = allowed ? keepTo(await allowed(requestCompany(asked.request, stated)), asked) : { request: asked.request, outside: false };
+  const request = only && asked.request.onlyIds ? { ...asked.request, onlyIds: asked.request.onlyIds.filter((id) => only.has(id)) } : asked.request;
   // A series, a "Did you mean" or unread text gets no picks: default picks would look like an answer.
   const named = !outside && !body.seed && (parsed?.series != null || parsed?.didYouMean != null);
-  const unclear = outside || (!named && (await unclearText(deps, body, parsed)));
+  const unclear = outside || (!named && (await unclearText(deps, body, parsed, only)));
   const input = { request, profile, catalogVersion: deps.catalogVersion, today };
   const result: Omit<RecommendResult, 'inputHash'> =
     named || unclear ? { items: [], engineVersion: ENGINE_VERSION, weights: DEFAULT_WEIGHTS, catalogVersion: deps.catalogVersion } : await recommend(input, { source: deps.source });
@@ -235,7 +251,7 @@ export async function recommendCore<F extends CoreFilm>(deps: CoreDeps<F>, { bod
   if (reading?.applied) understood.applied = reading.applied;
   // Only ranked picks can be matched by meaning: a series, a "Did you mean" or unread text has none.
   if (parsed?.semantic && !named && !unclear) understood.semantic = true;
-  if (parsed?.dropped && !outside) understood.dropped = parsed.dropped;
+  if (parsed?.dropped) understood.dropped = parsed.dropped;
   if (unknown.length) understood.unknown = unknown;
   if (request.includeDocumentaries) understood.includeDocumentaries = true;
   if (request.lesserKnown) understood.lesserKnown = true;

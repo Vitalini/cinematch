@@ -130,14 +130,15 @@ describe('the title rule', () => {
 });
 
 it('reads no catalogue title again for each year of a text', () => {
-  const index = buildIndex([...titles, film('Death Race 2000', 20)], []);
+  const race = film('Death Race 2000', 20);
+  const index = buildIndex([...titles, race], []);
   let reads = 0;
   for (const e of index.titles) {
     const { key } = e;
     Object.defineProperty(e, 'key', { get: () => (reads++, key) });
   }
   const own = textNames(index);
-  expect(readRecency('Death Race 2000 tonight', own)).toEqual({ text: 'Death Race 2000 tonight' });
+  expect(readRecency('Death Race 2000 tonight', own)).toEqual({ text: 'Death Race 2000 tonight', datedTitles: [race.id] });
   reads = 0;
   readRecency('2001 '.repeat(60).trim(), own);
   expect(reads).toBeLessThan(index.titles.length);

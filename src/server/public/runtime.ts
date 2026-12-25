@@ -27,7 +27,8 @@ export interface PublicRuntime {
   films(ids: readonly string[], today: string): Promise<PublicFilm[]>;
   /** The people, the moods and the article text of a film. It does not look at the hidden mark or the age: `admitted` comes first. */
   details(id: string): Promise<FilmDetails | null>;
-  knowsWord(words: readonly string[]): Promise<boolean>;
+  /** True when a film of `only` has one of the words. */
+  knowsWord(words: readonly string[], only?: ReadonlySet<string>): Promise<boolean>;
   /** The films an answer for `band` may name on `today`: visible, with an embedding, and suitable. */
   admitted(band: AgeBand, today: string): Promise<ReadonlySet<string>>;
   /** The catalogue films of "New releases" that a source reports in cinemas somewhere. `admitted` still decides. */
@@ -144,7 +145,7 @@ export function publicRuntime(catalog: PublicCatalog, work: Work): PublicRuntime
     searchIndex: () => work.step(() => rt.searchIndex()),
     films: (ids, today) => work.step(() => publicFilms(rt.db, ids, today)),
     details: (id) => work.step(() => publicDetails(rt.db, id)),
-    knowsWord: (words) => work.step(() => catalogKnowsAWord(rt.db, words, { visibleOnly: true })),
+    knowsWord: (words, only) => work.step(() => catalogKnowsAWord(rt.db, words, only)),
     admitted: (band, today) => work.step(() => admittedOf(catalog, band, today)),
     cinemaReleases: (band, today) => work.step(() => cinemaReleasesOf(rt, band, today)),
   };
