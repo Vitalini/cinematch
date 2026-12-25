@@ -27,5 +27,12 @@ A short token fell back to local mode. A default reverse proxy supplied a loopba
 - Every admin API request with `Sec-Fetch-Site: cross-site` gets `403 cross_origin`, including GET and status. Requests without the header still work.
 - Cache settings on `globalThis` so separate route bundles emit only one short-token warning per process.
 
+## Check the socket before trusting local access
+The public API uses the same `isLocal` check. At startup, `src/instrumentation.ts` installs the peer stamp for HTTP and HTTPS. Replace any client value with the signed socket address. If a request arrives before installation, a missing or forged stamp still gives 403 in local mode. Never fall back to Host alone.
+
+Require a loopback peer and Host. Refuse `Forwarded` and any non-loopback entry in `X-Forwarded-For`. Check Origin and cross-site requests too. A plain proxy on this machine that supplies a loopback Host and no forwarding headers looks local. Do not expose the local route through it.
+
+In `src/server/public/__tests__/access.test.ts`, check missing and forged stamps on both the request and its preflight. Neither may start work.
+
 ## Detect it again
 Check short tokens with local mode enabled, production without the local switch, and cross-site GET, POST and status requests. A configured token must never fall back to local access.

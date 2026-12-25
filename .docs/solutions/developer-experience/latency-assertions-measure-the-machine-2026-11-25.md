@@ -24,5 +24,11 @@ tags: [tests, flaky, performance]
 - The 150 ms full-catalog route budget is not asserted. It was measured by hand once.
 - A very loaded machine can still fail it.
 
+## Bound the work of parsers too
+Give every parser of outside text a worst-case input and a generous time bound. This checks for runaway work, not normal request speed.
+
+- A broken article field with 4,000 spaces took 22 seconds. Split at the first equals sign, bound long fields and limit nesting. `infobox.test.ts` gives three malformed fields together two seconds and separately checks 3,000 nested lists.
+- A typed request of about 300 characters of years took 435 ms over 15,582 titles. Each year caused another scan. Index title and alternate keys once. `text-names.test.ts` bounds work rather than elapsed time: after indexing, 60 repeated years must read fewer keys than one pass over the titles.
+
 ## Detect it again
 If the only failures under load are timing checks in untouched files, run each affected file alone with the same inputs and bound. A pass alone points to contention. Record both results. A repeat failure alone needs investigation. Never widen the bound to make the run pass.
