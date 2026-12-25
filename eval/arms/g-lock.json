@@ -1,0 +1,21 @@
+{
+ "preRegistration": {
+  "commit": "bd0cd10ac0355b60e8cc08f13e3cd9ed36c492e6",
+  "rule": "55b43d5ff9125e1eb35a7ec3840ee5cfeac94ace49be0cd600b03c104bf4367b"
+ },
+ "baseline": {
+  "commit": "1ec50148cb19b0d26401e6fe9175412de310e66e",
+  "items": "a13882729da18347deb5a7d4b7e9f301647c666806fca163b3112d0038217a84"
+ },
+ "code": {
+  "commit": "24ae4b64a44e609082a2735399c7149bd2054095",
+  "files": {
+   "src/engine/fresh-pick.ts": "e87b63a593d6d66eea90997475e02fc16c0f3e82bd6ea4d090ed4d56d78a12a3",
+   "src/engine/memory-source.ts": "a179172de5464b881e66810c14ee216eef825345f3c553f1fd8d9046d31cde5d",
+   "src/engine/recommend.ts": "449c900fee5c9bdcab65e2f9c71af26c9ec726dd82da9b2e7d41013291449545",
+   "src/engine/types.ts": "2a798a6419b46c2410a7b9d88c29cb986d33cd0e57ffa217766231b97f96863e",
+   "src/server/candidates.ts": "cb7b15632c6db72c33edc4a2e0f7e80a6d9d650adededc90d52d8fc6163a3b8f",
+   "src/eval/arm-g.ts": "79bf206078cc9238e1560ef1840e62300f98051944865ddf4847ad3255eb1394"
+  }
+ }
+}
