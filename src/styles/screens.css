@@ -58,6 +58,7 @@
 
 /* The folded request over the picture: its name with the way back to the chooser, and which pick is open. */
 .folded {
+  container-type: inline-size;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -153,6 +154,27 @@
     height: 1px;
     overflow: hidden;
     clip-path: inset(50%);
+  }
+}
+
+/* Large text: the way back stays inside its pill, the name is read out only, and the place is short. */
+@container (max-width: 14.5rem) {
+  .folded-pill {
+    flex: none;
+  }
+
+  .folded-name,
+  .folded-position > span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .folded-position::before {
+    content: attr(data-short);
+    content: attr(data-short) / '';
   }
 }
 

@@ -250,6 +250,13 @@
   }
 }
 
+/* On the shortest phones the row of films ends no lower than it does without images. */
+@media (max-width: 378px) and (max-height: 600px) {
+  .credited-page .card-under {
+    margin-top: 9px;
+  }
+}
+
 @media (min-width: 640px) {
   .credited-page .pick-thumb-art {
     width: 62px;
@@ -591,12 +598,19 @@
 
 .detail-facts > div {
   display: flex;
-  gap: var(--space-4);
+  flex-wrap: wrap;
+  column-gap: var(--space-4);
 }
 
 .detail-facts dt {
   flex: 0 0 6rem;
   color: var(--ink-muted);
+}
+
+/* Large text puts the value under its name. */
+.detail-facts dd {
+  flex: 1 1 3rem;
+  min-width: 0;
 }
 
 /* Four scales in two columns: five parts of a track, the film's part raised and filled. */
