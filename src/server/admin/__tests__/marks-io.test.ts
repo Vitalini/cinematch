@@ -36,6 +36,19 @@ it('marks the profile as seen, so the clean-up of empty profiles that waits for 
 });
 
 describe('marks export and import', () => {
+  it('leaves out a "Seen it" that comes after a rating, whichever of the two was there first', async () => {
+    const watched = { ...mark('2021-01-01T00:00:00.000Z'), kind: 'watched' as const, rating: null };
+    await importMarks(h.db, id, { ...empty(), reactions: [mark()] });
+    expect(await importMarks(h.db, id, { ...empty(), reactions: [watched] })).toMatchObject({ imported: 0, skipped: 1 });
+    expect((await exportMarks(h.db, id)).reactions.map((r) => r.kind)).toEqual(['love']);
+
+    const other = (await importMarks(h.db, null, { ...empty(), reactions: [watched] })).profileId;
+    const file = { ...empty(), reactions: [mark(), watched] };
+    expect(await importMarks(h.db, other, file)).toMatchObject({ imported: 1, skipped: 1 });
+    expect(await importMarks(h.db, other, file)).toMatchObject({ imported: 0, skipped: 2 });
+    expect((await exportMarks(h.db, other)).reactions.map((r) => r.kind)).toEqual(['love']);
+  });
+
   it('round-trips the whole log, latest marks, ratings, lists, series and rebuilt taste', async () => {
     const file = { ...empty(), reactions: [mark(), { ...mark('2021-01-01T00:00:00.000Z'), kind: 'seen' as const, rating: 6 }, { ...mark(), filmId: 'Q2', kind: 'watchlist' as const, rating: null }], series: [series()] };
     await importMarks(h.db, id, file);

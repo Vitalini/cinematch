@@ -12,6 +12,7 @@ import { ConfirmDialog } from './ConfirmDialog.tsx';
 import { DataTable, type Column } from './DataTable.tsx';
 import { useAdminData } from './hooks.ts';
 import { previewMarks } from './marks-import.ts';
+import { noteDeletion } from '../visitor.ts';
 import { AdminHeader, AdminNotice, EmptyState, ErrorState, Field, LoadingState, type Notice } from './ui.tsx';
 
 const p = t.admin.profiles;
@@ -41,10 +42,15 @@ export function ProfilesTable() {
   /** Another profile on this device loads the page in full, also after a lost answer. */
   const switchTo = async (id: string) => {
     let note = 'done';
+    // Before the request: a save that still waits, here or in another tab, belongs to the profile before.
+    const takeBack = noteDeletion();
     try {
       await inProfileLock(() => admin.post(`${pathOf(id)}/device`));
     } catch (err) {
-      if (!mayBeStored(err)) throw err;
+      if (!mayBeStored(err)) {
+        takeBack();
+        throw err;
+      }
       note = errorMessage(err);
     }
     forgetProfile();

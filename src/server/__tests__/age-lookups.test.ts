@@ -115,6 +115,19 @@ describe('a lookup names no film that the picks refuse', () => {
     expect(new Set((await lists(p)).history.map(idOf))).toEqual(marked);
   }, 120_000);
 
+  it.each([10, 15])('no reason names a film loved before the year of birth was given, age %s', async (age) => {
+    const p = await person(null);
+    const allowed = await admittedIds(h.db, minorRule(viewerOf(yearOf(age))));
+    const refused = new Map((await rt.searchIndex()).titles.filter((f) => f.kind === 'film' && !allowed.has(f.id)).map((f) => [f.id, f.title]));
+    for (const filmId of refused.keys()) await handleReactionPost(rt, send('POST', '/reactions', p.cookie, { filmId, kind: 'love' }));
+    await handleProfilePatch(rt, send('PATCH', '/profile', p.cookie, { birthYear: yearOf(age) }));
+    const { items } = await ask(p, { company: 'solo', k: 10 });
+    const releases = await read(await handleProfileFresh(rt, send('GET', '/profile/fresh?window=now&order=taste', p.cookie)));
+    const said = [...items, ...releases.items].flatMap((i: { why?: string; whyKey?: string; reasons?: string[] }) => [i.why, i.whyKey, ...(i.reasons ?? [])]).join('\n');
+    expect(items.length).toBeGreaterThan(0);
+    expect([...refused].filter(([id, title]) => said.includes(title) || said.includes(`loved:${id}`))).toEqual([]);
+  });
+
   it('leaves the answers of an adult and of a profile with no year as they were', async () => {
     const admitted = vi.spyOn(rt, 'admitted');
     const titlesOf = (hits: Array<{ film?: { title: string }; series?: { title: string } }>) => hits.map((r) => (r.film ?? r.series)!.title);

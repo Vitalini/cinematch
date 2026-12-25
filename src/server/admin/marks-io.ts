@@ -2,6 +2,8 @@ import { eq, inArray, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import type { Db } from '../../db/client.ts';
 import { film, profile, reaction, REACTION_KINDS, tvSeries, tvSeriesWatch } from '../../db/schema.ts';
+import { textArray } from '../candidates.ts';
+import { SEEN_KINDS } from '../rating.ts';
 import { rebuildTaste } from '../reactions.ts';
 import { AdminError, parseOr400 } from './http.ts';
 import { requireProfile } from './profiles.ts';
@@ -73,6 +75,18 @@ export async function exportMarks(db: Db, id: string): Promise<MarksFile> {
 const eventKey = (r: MarksFile['reactions'][number]) => JSON.stringify([r.filmId, r.kind, r.rating, r.createdAt]);
 
 /**
+ * Deletes each "Seen it" that comes after a mark that already said so. It would hide the rating, and the
+ * app never writes one (`addReaction`), but two logs merged by time can hold it.
+ */
+const dropEmptySeen = (db: Db, profileId: string) =>
+  db.delete(reaction).where(sql`${reaction.id} in (
+    select id from (
+      select id, kind, lag(kind) over (partition by film_id order by created_at, id) as before
+      from reaction where profile_id = ${profileId} and kind <> 'watchlist'
+    ) marks where kind = 'watched' and before = any(${textArray(SEEN_KINDS)})
+  )`).returning({ id: reaction.id });
+
+/**
  * Merge atomically. The first write puts imports into the same profile in a row, and marks the profile as
  * seen: a clean-up of empty profiles that waits for this row then reads it again and leaves it alone.
  */
@@ -91,6 +105,7 @@ export async function importMarks(db: Db, id: string | null, raw: unknown) {
     // "Not seen" is no longer a mark, and an older file may still carry it. As migration 0004 does,
     // a film whose latest event in the file is "not seen" is left out whole, so the love or
     // watchlist mark under it does not come back.
+    const added = new Set<number>();
     const latestKind = new Map(events.map((r) => [r.filmId, r.kind]));
     const notSeen = new Set([...latestKind].flatMap(([filmId, kind]) => (kind === 'not_seen' ? [filmId] : [])));
     for (let offset = 0; offset < events.length; offset += 500) {
@@ -105,8 +120,11 @@ export async function importMarks(db: Db, id: string | null, raw: unknown) {
         values.push({ ...r, profileId, createdAt: sql`${r.createdAt}::timestamptz` });
         summary.imported++;
       }
-      if (values.length) await tx.insert(reaction).values(values);
+      if (values.length) for (const { id } of await tx.insert(reaction).values(values).returning({ id: reaction.id })) added.add(id);
     }
+    const dropped = (await dropEmptySeen(dbTx, profileId)).filter((r) => added.has(r.id)).length;
+    summary.imported -= dropped;
+    summary.skipped += dropped;
     const current = new Map(existing.series.map((r) => [r.seriesId, r]));
     for (let offset = 0; offset < file.series.length; offset += 500) {
       const batch = file.series.slice(offset, offset + 500);
