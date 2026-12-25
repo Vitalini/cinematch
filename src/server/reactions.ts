@@ -1,11 +1,13 @@
-import { and, eq, inArray, sql } from 'drizzle-orm';
+import { and, desc, eq, inArray, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import type { Db } from '../db/client.ts';
 import { profileTaste, reaction, recommendationLog, type ReactionKind } from '../db/schema.ts';
 import { textArray, vectorLiteral } from './candidates.ts';
 import { filmViews, type FilmView } from './films.ts';
 import { LIKED_RATING } from './build-profile.ts';
+import { filmMarkRows } from './film-marks.ts';
 import { loadProfile } from './profile.ts';
+import { RATED_KINDS } from './rating.ts';
 import type { TitleMark } from './reason-line.ts';
 
 const qid = z.string().regex(/^Q\d+$/, 'expected a Wikidata QID');
@@ -18,10 +20,10 @@ export type CardReaction = (typeof CARD_REACTIONS)[number];
 export const LISTS = ['watchlist', 'history', 'hidden', 'not_this'] as const;
 export type ListName = (typeof LISTS)[number];
 
-/** The latest reaction kinds that put a film on each list. */
+/** The kinds that put a film on each list, from the marks that count now. */
 const LIST_KINDS: Record<ListName, readonly ReactionKind[]> = {
   watchlist: ['watchlist'],
-  history: ['seen', 'love', 'dislike'],
+  history: RATED_KINDS,
   hidden: ['hide'],
   not_this: ['not_this'],
 };
@@ -34,14 +36,17 @@ export const reactionBody = z
     rating: z.number().int().min(1).max(10).optional(),
     /** The recommendation the card came from, when it came from one. */
     requestId: z.uuid().optional(),
+    /** The Undo of a cleared rating: true puts it under the list mark, which stays. Without it a rating ends the list mark. */
+    keepList: z.boolean().optional(),
   })
   .strict()
+  .refine((b) => b.keepList == null || LIST_KINDS.history.includes(b.kind), { message: 'only a rating can keep the list mark', path: ['keepList'] })
   .refine((b) => b.rating == null || b.kind === 'seen', { message: 'only "seen" takes a rating', path: ['rating'] });
 export type ReactionBody = z.infer<typeof reactionBody>;
 
-/** Removing a film from a list deletes the reactions that put it there; the latest one left wins. */
-export const removeBody = z.object({ filmId: qid, list: z.enum(LISTS) }).strict();
-export type RemoveBody = z.infer<typeof removeBody>;
+const listRemoval = z.object({ filmId: qid, list: z.enum(LISTS) }).strict();
+/** Removing a film from a list deletes all reactions that put it there. An Undo deletes the one row its action wrote. */
+export const removeBody = z.union([listRemoval, z.object({ reactionId: z.number().int().positive() }).strict()]);
 
 /** Rewrites `profile_taste` from the reactions, so the stored vector never lags behind them. */
 export async function rebuildTaste(db: Db, profileId: string): Promise<void> {
@@ -56,14 +61,36 @@ export async function rebuildTaste(db: Db, profileId: string): Promise<void> {
 /** A "seen" film rated LIKED_RATING or more is stored as loved, with its rating. */
 export const storedKind = (body: Pick<ReactionBody, 'kind' | 'rating'>): CardReaction => (body.kind === 'seen' && (body.rating ?? 0) >= LIKED_RATING ? 'love' : body.kind);
 
-/** Stores one reaction and rebuilds the taste vector. */
-export async function addReaction(db: Db, profileId: string, body: ReactionBody): Promise<void> {
-  await db.insert(reaction).values({ profileId, filmId: body.filmId, kind: storedKind(body), rating: body.rating ?? null, requestId: body.requestId ?? null });
+/** The time just before the list mark of a film, when that is its latest reaction. */
+async function beforeListMark(db: Db, profileId: string, filmId: string): Promise<Date | undefined> {
+  const [last] = await db
+    .select({ kind: reaction.kind, at: reaction.createdAt })
+    .from(reaction)
+    .where(and(eq(reaction.profileId, profileId), eq(reaction.filmId, filmId)))
+    .orderBy(desc(reaction.createdAt), desc(reaction.id))
+    .limit(1);
+  return last?.kind === 'watchlist' ? new Date(last.at.getTime() - 1) : undefined;
+}
+
+/** Stores one reaction, rebuilds the taste vector and gives the id of the row, for its Undo. */
+export async function addReaction(db: Db, profileId: string, body: ReactionBody): Promise<number> {
+  const createdAt = body.keepList ? await beforeListMark(db, profileId, body.filmId) : undefined;
+  const [row] = await db
+    .insert(reaction)
+    .values({ profileId, filmId: body.filmId, kind: storedKind(body), rating: body.rating ?? null, requestId: body.requestId ?? null, createdAt })
+    .returning({ id: reaction.id });
+  await rebuildTaste(db, profileId);
+  return row!.id;
+}
+
+/** Takes back one saved reaction of this profile; the row of another profile stays. */
+export async function undoReaction(db: Db, profileId: string, reactionId: number): Promise<void> {
+  await db.delete(reaction).where(and(eq(reaction.profileId, profileId), eq(reaction.id, reactionId)));
   await rebuildTaste(db, profileId);
 }
 
 /** Takes a film off one list and rebuilds the taste vector. */
-export async function removeFromList(db: Db, profileId: string, body: RemoveBody): Promise<void> {
+export async function removeFromList(db: Db, profileId: string, body: z.infer<typeof listRemoval>): Promise<void> {
   await db.delete(reaction).where(and(eq(reaction.profileId, profileId), eq(reaction.filmId, body.filmId), inArray(reaction.kind, [...LIST_KINDS[body.list]])));
   await rebuildTaste(db, profileId);
 }
@@ -89,18 +116,14 @@ export interface ListEntry extends Partial<SavedLine> {
 
 export type Lists = Record<ListName, ListEntry[]>;
 
-type LatestRow = { film_id: string; kind: ReactionKind; rating: number | null; at: string; request_id: string | null };
+type MarkRow = { film_id: string; kind: ReactionKind; rating: number | null; at: string; request_id: string | null };
 
-/** The latest reaction per film of a profile (of `filmIds` when given), the newest first. */
-export async function latestReactions(db: Db, profileId: string, filmIds?: readonly string[]): Promise<LatestRow[]> {
+/** The marks of a profile that count now (of `filmIds` when given), the newest first: a film that is rated and on the list has two. */
+export async function profileMarks(db: Db, profileId: string, filmIds?: readonly string[]): Promise<MarkRow[]> {
   const only = filmIds ? sql`and film_id = any(${textArray(filmIds)})` : sql``;
-  const res = await db.execute<LatestRow>(sql`
-    select film_id, kind, rating, at, request_id from (
-      select distinct on (film_id) film_id, kind, rating, created_at as at, request_id, id from reaction
-      where profile_id = ${profileId} ${only}
-      order by film_id, created_at desc, id desc
-    ) latest
-    order by at desc, id desc`);
+  const res = await db.execute<MarkRow>(sql`
+    select film_id, kind, rating, created_at as at, request_id from ${filmMarkRows(sql`profile_id = ${profileId} ${only}`)} marks
+    order by created_at desc, id desc`);
   return res.rows;
 }
 
@@ -116,15 +139,15 @@ export interface TitleState {
   onList: boolean;
 }
 
-/** Seen, rating and watchlist state of each film in `filmIds`, from the latest reaction per film. */
+/** Seen, rating and watchlist state of each film in `filmIds`. */
 export async function titleStates(db: Db, profileId: string, filmIds: readonly string[]): Promise<Map<string, TitleState>> {
-  const rows = filmIds.length ? await latestReactions(db, profileId, filmIds) : [];
-  const latest = new Map(rows.map((r) => [r.film_id, r]));
+  const rows = filmIds.length ? await profileMarks(db, profileId, filmIds) : [];
+  const listed = new Set(rows.filter((r) => r.kind === 'watchlist').map((r) => r.film_id));
+  const rated = new Map(rows.filter((r) => LIST_KINDS.history.includes(r.kind)).map((r) => [r.film_id, r]));
   return new Map(
     filmIds.map((id) => {
-      const r = latest.get(id);
-      const seen = r != null && LIST_KINDS.history.includes(r.kind);
-      return [id, { seen, rating: seen ? r.rating : null, seenKind: seen ? (r.kind as SeenKind) : null, onList: r?.kind === 'watchlist' }];
+      const r = rated.get(id);
+      return [id, { seen: r != null, rating: r?.rating ?? null, seenKind: (r?.kind as SeenKind | undefined) ?? null, onList: listed.has(id) }];
     }),
   );
 }
@@ -140,12 +163,12 @@ async function loggedLines(db: Db, profileId: string, requestIds: readonly strin
 }
 
 /**
- * The profile's lists from the latest reaction per film, the newest first. A saved film
- * carries the line of the card it was saved from. Without `titledLines` a line that names a film
+ * The profile's lists from the marks of its films, the newest first. A film that is rated and saved
+ * stands in both. A saved film carries the line of the card it was saved from. Without `titledLines` a line that names a film
  * is left out: a line saved before a year of birth can name a film the age rule refuses now.
  */
 export async function profileLists(db: Db, profileId: string, { titledLines = true } = {}): Promise<Lists> {
-  const rows = await latestReactions(db, profileId);
+  const rows = await profileMarks(db, profileId);
   const views = new Map((await filmViews(db, rows.map((r) => r.film_id))).map((v) => [v.id, v]));
   const lines = await loggedLines(db, profileId, [...new Set(rows.flatMap((r) => (r.kind === 'watchlist' && r.request_id ? [r.request_id] : [])))]);
   const lists: Lists = { watchlist: [], history: [], hidden: [], not_this: [] };

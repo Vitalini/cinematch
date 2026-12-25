@@ -3,6 +3,7 @@ import type { Db } from '../db/client.ts';
 import type { ReactionKind } from '../db/schema.ts';
 import { titleOverride, tvSeries, tvSeriesWatch } from '../db/schema.ts';
 import { textArray } from './candidates.ts';
+import { filmMarkRows } from './film-marks.ts';
 import { applySeriesOverride, filmEffective, seriesOverrideJoin } from './overrides.ts';
 import { ratingLevel, seriesLevel, type RatingLevel } from './rating.ts';
 import { seriesTime, toSeriesView } from './series.ts';
@@ -17,7 +18,7 @@ const TOP = 5;
 const TIMELINE_MONTHS = 12;
 const SEEN_KINDS: readonly ReactionKind[] = ['seen', 'love', 'dislike'];
 
-/** One film of the profile: its latest reaction and the catalog facts the stats read. */
+/** One mark of a film of the profile (a list mark is one of its own) and the catalog facts the stats read. */
 export interface StatsRow {
   filmId: string;
   kind: ReactionKind;
@@ -166,7 +167,7 @@ const seriesAsTitle = (s: SeriesStatsRow): StatsRow => ({
 });
 
 /**
- * Every number of the Stats screen, from the latest reaction per film and the watched series of one
+ * Every number of the Stats screen, from the marks of the films and the watched series of one
  * profile. Ratings, genres, actors, decades and the timeline span films and series; directors are films only.
  * All times are UTC.
  */
@@ -262,17 +263,13 @@ async function loadSeriesRows(db: Db, profileId: string): Promise<SeriesStatsRow
 /** Reads the profile's films and series and the names of their people, then computes the stats. */
 export async function loadStats(db: Db, profileId: string, now = new Date()): Promise<Stats> {
   const res = await db.execute<Row>(sql`
-    with latest as (
-      select distinct on (film_id) film_id, kind, rating from reaction
-      where profile_id = ${profileId}
-      order by film_id, created_at desc, id desc
-    ), first_seen as (
+    with first_seen as (
       select film_id, min(created_at) as seen_at from reaction
       where profile_id = ${profileId} and kind in ('seen', 'love', 'dislike')
       group by film_id
     )
     select l.film_id, l.kind, l.rating, s.seen_at, f.runtime_min, f.year, f.genre_buckets, f.director_qids, f.cast_qids
-    from latest l join ${filmEffective} f on f.id = l.film_id left join first_seen s on s.film_id = l.film_id`);
+    from ${filmMarkRows(sql`profile_id = ${profileId}`)} l join ${filmEffective} f on f.id = l.film_id left join first_seen s on s.film_id = l.film_id`);
   const rows: StatsRow[] = res.rows.map((r) => ({
     filmId: r.film_id,
     kind: r.kind,

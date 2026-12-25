@@ -9,7 +9,7 @@ import { aboutSchema, loadAboutYou, normaliseAbout } from './about-store.ts';
 import { lookupRule, profileViewer } from './lookup-rule.ts';
 import { loadProfile, viewerOf } from './profile.ts';
 import { RATED_KINDS, ratingLevel, type RatedKind, type RatingLevel } from './rating.ts';
-import { addReaction, latestReactions, profileLists, reactionBody, rebuildTaste, removeBody, removeFromList, titleStates, type TitleState } from './reactions.ts';
+import { addReaction, profileLists, profileMarks, reactionBody, rebuildTaste, removeBody, removeFromList, titleStates, undoReaction, type TitleState } from './reactions.ts';
 import { RELEASE_WINDOWS, releaseList } from './release-list.ts';
 import { profileReleaseList, RELEASE_COMPANIES, RELEASE_ORDERS } from './releases.ts';
 import { requestDay } from './request-day.ts';
@@ -54,9 +54,9 @@ async function readBody<T>(req: Request, schema: z.ZodType<T>): Promise<{ ok: tr
 /** The level a rating shows, and what its row stores: old rows hold a 1-10 rating. */
 export type FilmRating = { filmId: string; level: RatingLevel; kind: RatedKind; rating: number | null };
 
-/** The rating of every film a profile has rated, on any screen, from the latest reaction per film. */
+/** The rating of every film a profile has rated, on any screen, also of a film that is on the list. */
 async function ratingsOf(rt: Runtime, profileId: string): Promise<FilmRating[]> {
-  return (await latestReactions(rt.db, profileId)).flatMap((r) => {
+  return (await profileMarks(rt.db, profileId)).flatMap((r) => {
     const level = ratingLevel(r.kind, r.rating);
     return level ? [{ filmId: r.film_id, level, kind: r.kind as RatedKind, rating: r.rating }] : [];
   });
@@ -183,7 +183,7 @@ export async function lovedSeeds(rt: Runtime, profileId: string | null, n = 3): 
   const rule = await lookupRule(rt, profileId);
   const { titles } = await rt.searchIndex();
   const usable = new Set(titles.filter((e) => e.embedded && !e.hidden && (!rule || rule.only.has(e.id))).map((e) => e.id));
-  const loved = (await latestReactions(rt.db, profileId)).filter((r) => usable.has(r.film_id) && ratingLevel(r.kind, r.rating) === 'loved');
+  const loved = (await profileMarks(rt.db, profileId)).filter((r) => usable.has(r.film_id) && ratingLevel(r.kind, r.rating) === 'loved');
   return (await filmViews(rt.db, loved.slice(0, n).map((r) => r.film_id))).map(({ id, title, year }) => ({ id, title, year }));
 }
 
@@ -287,19 +287,21 @@ async function knownFilm(rt: Runtime, filmId: string): Promise<boolean> {
   return (await rt.db.select({ id: film.id }).from(film).where(eq(film.id, filmId))).length > 0;
 }
 
-/** `POST /api/v1/reactions`: one reaction to a film; the latest reaction per film wins. */
+/** `POST /api/v1/reactions`: one reaction to a film (`film-marks.ts` tells which ones count). It answers the summary and the id of the row. */
 export async function handleReactionPost(rt: Runtime, req: Request): Promise<Response> {
   const body = await readBody(req, reactionBody);
   if (!body.ok) return body.res;
   if (!(await knownFilm(rt, body.value.filmId))) return fail(400, 'unknown_film', `Unknown film: ${body.value.filmId}`);
-  return saved(rt, await writeProfile(rt, req, (tx, profileId) => addReaction(tx, profileId, body.value)));
+  const written = await writeProfile(rt, req, (tx, profileId) => addReaction(tx, profileId, body.value));
+  return written.ok ? json({ ...(await profileSummary(rt, written.profileId)), reactionId: written.value }) : noProfile(written);
 }
 
-/** `DELETE /api/v1/reactions`: takes a film off one list (watchlist, history, hidden, not this). */
+/** `DELETE /api/v1/reactions`: takes a film off one list (watchlist, history, hidden, not this), or takes back one reaction by its id. */
 export async function handleReactionDelete(rt: Runtime, req: Request): Promise<Response> {
   const body = await readBody(req, removeBody);
   if (!body.ok) return body.res;
-  return json(await profileSummary(rt, await removeFrom(rt, req, (tx, profileId) => removeFromList(tx, profileId, body.value))));
+  const remove = body.value;
+  return json(await profileSummary(rt, await removeFrom(rt, req, (tx, id) => ('reactionId' in remove ? undoReaction(tx, id, remove.reactionId) : removeFromList(tx, id, remove)))));
 }
 
 /** `GET /api/v1/profile/lists`: watchlist, history, hidden and "not this" films, and the watched series, the newest first. */

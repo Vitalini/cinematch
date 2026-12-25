@@ -3,6 +3,7 @@ import { z } from 'zod';
 import type { Db } from '../../db/client.ts';
 import { profile, profileTaste, reaction, recommendationLog, tvSeriesWatch } from '../../db/schema.ts';
 import { textArray } from '../candidates.ts';
+import { filmMarkRows } from '../film-marks.ts';
 import { RATED_KINDS } from '../rating.ts';
 import { cookieHeader, removeProfile, signProfileId } from '../session.ts';
 import { suitabilityOf } from '../suitability.ts';
@@ -37,14 +38,11 @@ export async function listProfiles(db: Db, refYear = new Date().getUTCFullYear()
     id: string; label: string | null; createdAt: string; lastSeenAt: string; birthYear: number | null; aboutFilled: boolean;
     filmMarks: number; ratings: number; seriesMarks: number;
   }>(sql`
-    with latest as (
-      select distinct on (profile_id, film_id) profile_id, film_id, kind
-      from reaction order by profile_id, film_id, created_at desc, id desc
-    )
+    with marks as (select profile_id, film_id, kind from ${filmMarkRows()} m)
     select p.id, p.label, p.created_at as "createdAt", p.last_seen_at as "lastSeenAt", p.birth_year as "birthYear",
       p.about is not null as "aboutFilled",
-      (select count(*)::int from latest r where r.profile_id = p.id) as "filmMarks",
-      (select count(*)::int from latest r where r.profile_id = p.id and r.kind = any(${textArray(RATED_KINDS)})) as ratings,
+      (select count(distinct r.film_id)::int from marks r where r.profile_id = p.id) as "filmMarks",
+      (select count(*)::int from marks r where r.profile_id = p.id and r.kind = any(${textArray(RATED_KINDS)})) as ratings,
       (select count(*)::int from tv_series_watch w where w.profile_id = p.id) as "seriesMarks"
     from profile p order by p.created_at desc, p.id`);
   return rows.rows.map(({ birthYear, ...p }) => ({

@@ -8,7 +8,7 @@ import { t } from '../i18n/index.ts';
 import type { Understood } from '../server/recommend-core.ts';
 import type { RequestPart } from '../server/request-parts.ts';
 import { saveFailure } from './api-client.ts';
-import { LIST_OF, removeFromList, sendReaction } from './feedback-client.ts';
+import { removeFromList, sendReaction, undoReaction } from './feedback-client.ts';
 import { listShots } from './film-art.ts';
 import { FilmCard, FilmCardSkeleton } from './FilmCard.tsx';
 import { messageOf, type CardMessage } from './InlineMessage.tsx';
@@ -169,17 +169,21 @@ export function PickList({
     });
   };
 
-  const mark = (id: string, on: boolean) =>
+  const mark = (id: string, on: boolean, listEnded = false) => {
     setListed((s) => {
       const next = new Set(s);
       if (on) next.add(id);
       else next.delete(id);
       return next;
     });
+    ratings.setListEnded(id, listEnded);
+  };
+  const isListed = (id: string) => listed.has(id) && !ratings.listEnded(id);
 
   /** Puts a film on the list or takes it off; the button changes at once, and back when the save fails. */
   const setOnList = async (item: ShownItem, on: boolean, undo = false) => {
     const { id } = item.film;
+    const [was, ended] = [listed.has(id), ratings.listEnded(id)];
     quiet(id);
     setBusy(id);
     mark(id, on);
@@ -188,20 +192,20 @@ export function PickList({
       if (undo) say(messageOf({ text: t.actions.undoneOnly }), id);
       else if (!on) say(messageOf({ text: t.actions.removedHere, onUndo: () => void setOnList(item, true, true) }), id);
     } catch (err) {
-      mark(id, !on);
+      mark(id, was, ended);
       say(messageOf({ text: t.actions[saveFailure(err)], tone: 'error', onRetry: () => void setOnList(item, on, undo) }), id);
     } finally {
       setBusy(null);
     }
   };
 
-  /** Undo of a swap: the reaction is removed, then the first film goes back to its slot. */
-  const undoSwap = async (r: Swap) => {
+  /** Undo of a swap: its reaction is taken back, then the first film goes back to its slot. */
+  const undoSwap = async (r: Swap, reactionId: number) => {
     const { id } = r.old.film;
     try {
-      await removeFromList(id, LIST_OF[r.kind]);
+      await undoReaction(reactionId);
     } catch (err) {
-      return say(messageOf({ text: t.actions[saveFailure(err)], tone: 'error', onRetry: () => void undoSwap(r) }), r.next.film.id);
+      return say(messageOf({ text: t.actions[saveFailure(err)], tone: 'error', onRetry: () => void undoSwap(r, reactionId) }), r.next.film.id);
     }
     if (onRestore(r)) setFocusTo({ filmId: id, reveal: false });
     quiet(r.next.film.id);
@@ -210,9 +214,9 @@ export function PickList({
 
   /**
    * "Not this" or "Hide": saves the reaction, then asks for the film that takes the slot. A retry
-   * runs only the step that failed: `saved` skips the first one.
+   * runs only the step that failed: `saved`, the row of the reaction, skips the first one.
    */
-  const reject = async (item: ShownItem, kind: ReplaceKind, saved = false): Promise<void> => {
+  const reject = async (item: ShownItem, kind: ReplaceKind, saved?: number): Promise<void> => {
     // From the tap on, so a second tap while the first is saved does not start another.
     if (replacingNow.current) return;
     replacingNow.current = true;
@@ -220,10 +224,11 @@ export function PickList({
     const { film } = item;
     quiet(film.id);
     try {
-      if (!saved) {
+      let reactionId = saved;
+      if (reactionId == null) {
         setBusy(film.id);
         try {
-          await sendReaction(film.id, kind, { requestId: item.requestId ?? undefined });
+          ({ reactionId } = await sendReaction(film.id, kind, { requestId: item.requestId ?? undefined }));
         } catch (err) {
           return say(messageOf({ text: t.actions[saveFailure(err)], tone: 'error', onRetry: () => void reject(item, kind) }), film.id);
         } finally {
@@ -235,10 +240,10 @@ export function PickList({
       if (!r) return;
       const swapped = typeof r === 'object';
       setFocusTo({ filmId: swapped ? r.next.film.id : film.id, reveal: kind === 'hide' });
-      if (r === 'failed') return say(messageOf({ text: t.actions.replaceFailed, tone: 'error', onRetry: () => void reject(item, kind, true) }), film.id);
+      if (r === 'failed') return say(messageOf({ text: t.actions.replaceFailed, tone: 'error', onRetry: () => void reject(item, kind, reactionId) }), film.id);
       if (r === 'no-film') return say(messageOf({ text: t.tonight.noReplacement, onChangeLimits }), film.id);
       if (r.next.onList) mark(r.next.film.id, true);
-      say(messageOf({ ...outOfPicks(film.title), onUndo: () => void undoSwap(r) }), r.next.film.id);
+      say(messageOf({ ...outOfPicks(film.title), onUndo: () => void undoSwap(r, reactionId) }), r.next.film.id);
     } finally {
       replacingNow.current = false;
       setPending(false);
@@ -288,13 +293,13 @@ export function PickList({
               before={index === open && before}
               after={index === open && after}
               controls={{
-                listed: listed.has(film.id),
+                listed: isListed(film.id),
                 level: ratings.levelOf(film.id),
                 busy: busy === film.id || replacing,
                 locked,
-                onList: () => void setOnList(item, !listed.has(film.id)),
+                onList: () => void setOnList(item, !isListed(film.id)),
                 onNotThis: () => void reject(item, 'not_this'),
-                onRate: (level) => void ratings.rate(film, level),
+                onRate: (level) => void ratings.rate(film, level, null, isListed(film.id)),
                 onHide: () => void reject(item, 'hide'),
               }}
             />

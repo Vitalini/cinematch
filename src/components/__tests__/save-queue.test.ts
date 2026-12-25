@@ -20,7 +20,7 @@ function controlled(log: string[], name: string) {
 
 function setup() {
   const shown = new Map<string, string | null>();
-  const queue = createSaveQueue<string>((id, v) => shown.set(id, v));
+  const queue = createSaveQueue<string | null>((id, v) => shown.set(id, v));
   return { shown, queue };
 }
 
@@ -126,6 +126,18 @@ describe('the rating save queue', () => {
     b.settle(true);
     expect(await second).toBeNull();
     expect(shown.get('Q1')).toBe('ok');
+  });
+
+  it('takes a change saved elsewhere, also as the value a later failure goes back to', async () => {
+    const { shown, queue } = setup();
+    queue.amend('Q1', () => 'unknown');
+    expect(shown.has('Q1')).toBe(false);
+    await queue.set('Q1', 'loved', null, async () => {});
+    const waiting = queue.set('Q1', 'ok', 'loved', () => Promise.reject(new Error('offline')));
+    queue.amend('Q1', (v) => `${v}, listed`);
+    expect(shown.get('Q1')).toBe('ok');
+    await waiting;
+    expect(shown.get('Q1')).toBe('loved, listed');
   });
 
   it('never runs saves of different films at the same time', async () => {

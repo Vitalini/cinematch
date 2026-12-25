@@ -4,7 +4,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { EMBEDDING_DIM } from '../../../data/embed/model.ts';
 import { openDb, type DbHandle } from '../../../db/client.ts';
 import { film, filmEmbedding, profile, profileTaste, reaction, REACTION_KINDS, tvSeries } from '../../../db/schema.ts';
-import { latestReactions, profileLists, rebuildTaste } from '../../reactions.ts';
+import { profileMarks, profileLists, rebuildTaste } from '../../reactions.ts';
 import { exportMarks, importMarks, readMarks, type MarksFile } from '../marks-io.ts';
 
 let h: DbHandle;
@@ -44,7 +44,7 @@ describe('marks export and import', () => {
     expect(exported.reactions[0]).not.toHaveProperty('requestId');
     const target = await importMarks(h.db, null, exported);
     expect(stable(await exportMarks(h.db, target.profileId))).toEqual(stable(exported));
-    expect(await latestReactions(h.db, target.profileId)).toEqual(await latestReactions(h.db, id));
+    expect(await profileMarks(h.db, target.profileId)).toEqual(await profileMarks(h.db, id));
     expect(await profileLists(h.db, target.profileId)).toEqual(await profileLists(h.db, id));
     const tastes = await h.db.select({ taste: profileTaste.taste, nRated: profileTaste.nRated }).from(profileTaste);
     expect(tastes[0]).toEqual(tastes[1]);
@@ -76,13 +76,13 @@ describe('marks export and import', () => {
   it('keeps a newer local film and series mark when importing older marks', async () => {
     await importMarks(h.db, id, { ...empty(), reactions: [{ ...mark('2022-01-01T00:00:00.000Z'), kind: 'hide' }], series: [{ ...series('2022-01-01T00:00:00.000Z'), rating: 3 }] });
     expect(await importMarks(h.db, id, { ...empty(), reactions: [mark()], series: [series()] })).toMatchObject({ imported: 1, skipped: 1 });
-    expect((await latestReactions(h.db, id))[0]!.kind).toBe('hide');
+    expect((await profileMarks(h.db, id))[0]!.kind).toBe('hide');
     expect((await exportMarks(h.db, id)).series[0]!.rating).toBe(3);
   });
 
   it('sorts out-of-order film events and keeps the newest imported series mark', async () => {
     await importMarks(h.db, id, { ...empty(), reactions: [{ ...mark('2022-01-01T00:00:00.000Z'), kind: 'hide' }, mark()], series: [series('2022-01-01T00:00:00.000Z'), { ...series(), rating: 2 }] });
-    expect((await latestReactions(h.db, id))[0]!.kind).toBe('hide');
+    expect((await profileMarks(h.db, id))[0]!.kind).toBe('hide');
     expect((await exportMarks(h.db, id)).series[0]!.rating).toBe(8);
     await importMarks(h.db, id, { ...empty(), series: [{ ...series('2023-01-01T00:00:00.000Z'), rating: 10 }] });
     expect((await exportMarks(h.db, id)).series[0]!.rating).toBe(10);
@@ -142,7 +142,7 @@ describe('marks export and import', () => {
     expect(await importMarks(h.db, id, file)).toMatchObject({ imported: 0, skipped: 3 });
     const copy = await importMarks(h.db, null, file);
     expect(stable(await exportMarks(h.db, copy.profileId))).toEqual(stable(file));
-    expect((await latestReactions(h.db, copy.profileId))[0]!.kind).toBe('watchlist');
+    expect((await profileMarks(h.db, copy.profileId))[0]!.kind).toBe('watchlist');
   });
 
   it('export → import → export is stable apart from exportedAt (property)', async () => {

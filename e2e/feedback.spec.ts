@@ -95,6 +95,27 @@ function countCalls(page: Page) {
   return calls;
 }
 
+test('Undo of "Not this" keeps the rating and the list mark of the film', async ({ page }) => {
+  await cozyPicks(page);
+  const film = (await titles(page))[1]!;
+  const card = await showPick(page, 1);
+  const list = card.locator('[data-action="watchlist"]');
+  await openDetail(card);
+  await card.getByRole('radio', { name: t.rating.loved, exact: true }).click();
+  await expect(message(page)).toContainText(t.rating.savedNext);
+  await list.click();
+  await expect(list).toHaveText(t.actions.onList);
+  await card.getByRole('button', { name: t.actions.notThis, exact: true }).click();
+  await expect(message(page)).toContainText(t.actions.outOfPicks(film));
+  await settled(page);
+  await message(page).getByRole('button', { name: t.actions.undo, exact: true }).click();
+  await expect(pickTitles(page).nth(1)).toHaveText(film);
+  await expect(card.getByRole('radio', { name: t.rating.loved, exact: true }).first()).toBeChecked();
+  await expectInHistory(page, { [film]: t.rating.loved });
+  await page.goto('/list');
+  await expect(listRow(page, 'watchlist', film)).toBeVisible();
+});
+
 test('when the other film does not load, "Try again" asks for it alone', async ({ page }) => {
   await cozyPicks(page);
   const before = await titles(page);

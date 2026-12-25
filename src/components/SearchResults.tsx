@@ -8,7 +8,7 @@ import type { SearchAnswer, SearchHit, SeedFilm } from '../server/api.ts';
 import type { RatingLevel } from '../server/rating.ts';
 import type { PersonHit } from '../server/search.ts';
 import { api, isAbort } from './api-client.ts';
-import { removeFromList, sendReaction } from './feedback-client.ts';
+import { removeFromList, sendReaction, undoReaction, type SavedReaction } from './feedback-client.ts';
 import { filmFacts } from './film-label.ts';
 import { DetailSection, FilmDetail } from './FilmDetail.tsx';
 import { FilmRow } from './FilmRow.tsx';
@@ -224,16 +224,7 @@ function Answer({ answer, person }: { answer: SearchAnswer; person?: PersonHit }
   const changes = useRowChanges();
   /** The films whose list mark changed here: on the list or not. */
   const [listed, setListed] = useState<ReadonlyMap<string, boolean>>(new Map());
-  /** The films put on the list here over a rating, which the mark hides until it goes. */
-  const [unrated, setUnrated] = useState<ReadonlySet<string>>(new Set());
-  const hideRating = (id: string, on: boolean) => setUnrated((s) => new Set(on ? [...s, id] : [...s].filter((x) => x !== id)));
-  const ratings = useRatings({
-    say: changes.say,
-    onChanged: (id, from, to) => {
-      noteRating(id, from, to);
-      if (to) hideRating(id, false);
-    },
-  });
+  const ratings = useRatings({ say: changes.say, onChanged: noteRating });
   const films = answer.results.filter((h) => h.kind === 'film');
   const series = answer.results.filter((h) => h.kind === 'series');
   const top = films.find((h) => !h.via)?.film;
@@ -241,14 +232,16 @@ function Answer({ answer, person }: { answer: SearchAnswer; person?: PersonHit }
   const filmRow = (hit: FilmHit) => {
     const { film, state } = hit;
     const stored = storedRating(state.seenKind, state.rating);
-    const level = unrated.has(film.id) ? null : ratings.levelOf(film.id, stored);
+    const level = ratings.levelOf(film.id, stored);
     const marked = listed.get(film.id) ?? state.onList;
-    const onList = marked && !level;
-    const show = (on: boolean) => () => {
+    const ended = ratings.listEnded(film.id);
+    const onList = marked && !ended;
+    const show = (on: boolean, listEnded = false) => () => {
       setListed((m) => new Map(m).set(film.id, on));
-      hideRating(film.id, on);
+      ratings.setListEnded(film.id, listEnded);
     };
     const add = { save: () => sendReaction(film.id, 'watchlist'), show: show(true) };
+    const undoAdd = { save: ({ reactionId }: SavedReaction) => undoReaction(reactionId), show: show(marked, ended) };
     const take = { save: () => removeFromList(film.id, 'watchlist'), show: show(false) };
     return (
       <SearchFilmRow
@@ -258,8 +251,8 @@ function Answer({ answer, person }: { answer: SearchAnswer; person?: PersonHit }
         level={level}
         onList={onList}
         changes={changes}
-        onToggleList={() => (onList ? changes.change(film.id, t.actions.removed(film.title), take, add) : changes.change(film.id, t.actions.added(film.title), add, take))}
-        onRate={(next) => void ratings.rate(film, next, stored, onList ? () => hideRating(film.id, true) : undefined)}
+        onToggleList={() => (onList ? changes.change(film.id, t.actions.removed(film.title), take, add) : changes.change(film.id, t.actions.added(film.title), add, undoAdd))}
+        onRate={(next) => void ratings.rate(film, next, stored, onList)}
       />
     );
   };
@@ -320,13 +313,12 @@ function SearchFilmRow({
 }) {
   const [open, setOpen] = useState(false);
   const listAction = onList ? t.actions.onList : t.actions.watchlist;
-  const state = level ? t.search.rated[level] : onList && t.search.onList;
   const hide = () =>
     changes.leave(
       film.id,
       t.actions.hidden(film.title),
       () => sendReaction(film.id, 'hide'),
-      () => removeFromList(film.id, 'hidden'),
+      ({ reactionId }) => undoReaction(reactionId),
     );
   return (
     <FilmRow
@@ -335,7 +327,7 @@ function SearchFilmRow({
       title={film.title}
       art={film}
       facts={filmFacts(film)}
-      line={[state, reason].filter(Boolean).join(' · ')}
+      line={[level && t.search.rated[level], onList && t.search.onList, reason].filter(Boolean).join(' · ')}
       action={
         <button type="button" className="button button-ghost button-small film-row-action" aria-pressed={onList} aria-label={t.search.actionLabel(listAction, film.title)} onClick={onToggleList} data-action="watchlist">
           {onList ? <Check className="icon" aria-hidden="true" /> : <Plus className="icon" aria-hidden="true" />}

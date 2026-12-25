@@ -57,7 +57,7 @@ describe('admin profiles', () => {
     await seed();
     await h.db.insert(profile).values({});
     const rows = await listProfiles(h.db);
-    expect(rows.find((p) => p.id === id)).toMatchObject({ label: 'Original', filmMarks: 2, ratings: 1, seriesMarks: 1 });
+    expect(rows.find((p) => p.id === id)).toMatchObject({ label: 'Original', filmMarks: 2, ratings: 2, seriesMarks: 1 });
     expect(rows.find((p) => p.id !== id)).toMatchObject({ label: null, filmMarks: 0, ratings: 0, seriesMarks: 0 });
     expect(rows[0]!.createdAt).toMatch(/Z$/);
     expect(rows[0]!.lastSeenAt).toMatch(/Z$/);

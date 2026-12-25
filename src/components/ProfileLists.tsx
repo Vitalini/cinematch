@@ -94,7 +94,7 @@ export function ProfileLists({ view }: { view: ListView }) {
         </div>
       </div>
     );
-  return view === 'saved' ? <Saved films={load.lists.watchlist} /> : <HistoryView lists={load.lists} />;
+  return view === 'saved' ? <Saved lists={load.lists} /> : <HistoryView lists={load.lists} />;
 }
 
 function EmptyView({ icon: Icon, text, action, href }: { icon: typeof Bookmark; text: string; action: string; href: string }) {
@@ -109,16 +109,17 @@ function EmptyView({ icon: Icon, text, action, href }: { icon: typeof Bookmark; 
   );
 }
 
-function Saved({ films }: { films: readonly ListEntry[] }) {
+function Saved({ lists: { watchlist: films, history } }: { lists: ProfileListsData }) {
   const [order, setOrder] = useState<ListOrder>('newest');
   const changes = useRowChanges();
   const requests = new Map(films.map((e) => [e.film.id, e.requestId]));
+  const stored = new Map(history.map((e) => [e.film.id, storedRating(e.kind, e.rating)]));
   const ratings = useRatings({
     say: changes.say,
     requestIdOf: (id) => requests.get(id),
-    onChanged: (id, from, to) => {
+    onChanged: (id, from, to, listEnded) => {
       noteRating(id, from, to);
-      changes.mark(id, to != null);
+      changes.mark(id, listEnded);
     },
     savedText: t.lists.moved,
   });
@@ -150,8 +151,8 @@ function Saved({ films }: { films: readonly ListEntry[] }) {
               <SavedRow
                 key={e.film.id}
                 entry={e}
-                level={ratings.levelOf(e.film.id)}
-                onRate={(level) => void ratings.rate(e.film, level)}
+                level={ratings.levelOf(e.film.id, stored.get(e.film.id))}
+                onRate={(level) => void ratings.rate(e.film, level, stored.get(e.film.id), true)}
                 onRemove={() =>
                   changes.leave(
                     e.film.id,
@@ -237,6 +238,7 @@ function HistoryView({ lists }: { lists: ProfileListsData }) {
     savedText: t.lists.saved,
     clearedText: t.lists.removed,
   });
+  const saved = new Set(lists.watchlist.map((e) => e.film.id));
   const months = byMonth<(ListEntry & { series?: undefined }) | (SeriesEntryData & { film?: undefined })>([...lists.history, ...lists.series]);
 
   return (
@@ -252,7 +254,7 @@ function HistoryView({ lists }: { lists: ProfileListsData }) {
                 {rows.map((e) => {
                   if (e.series) return <SeriesHistoryRow key={e.series.id} entry={e} changes={changes} />;
                   const stored = storedRating(e.kind, e.rating);
-                  const rate = (level: RatingLevel | null) => void ratings.rate(e.film, level, stored);
+                  const rate = (level: RatingLevel | null) => void ratings.rate(e.film, level, stored, saved.has(e.film.id));
                   return (
                     <HistoryRow
                       key={e.film.id}

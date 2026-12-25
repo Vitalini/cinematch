@@ -209,41 +209,6 @@ test('films chosen in the About you form start no profile when the profile is de
   expect(await profileCount(page)).toBe(before - 1);
 });
 
-test('an Undo that puts back a rating and the list mark starts no profile when the profile is deleted between the two', async ({ page, context }) => {
-  await startProfile(page);
-  expect((await page.request.post('/api/v1/reactions', { data: { filmId: MEMENTO, kind: 'love' } })).ok()).toBe(true);
-  const before = await profileCount(page);
-  await openSearch(page, 'Memento');
-  const row = searchRow(page, 'Memento');
-  await addButton(page, 'Memento').click();
-  await expect(row.getByTestId('row-line')).toHaveText(t.search.onList);
-  await openRow(row);
-  await row.getByRole('radio', { name: t.rating.ok, exact: true }).click();
-  await expect(message(page)).toContainText(t.rating.saved('Memento', t.rating.ok));
-
-  let release!: () => void;
-  const held = new Promise<void>((r) => (release = r));
-  const saved: string[] = [];
-  await page.route('**/api/v1/reactions', async (route) => {
-    saved.push(route.request().postDataJSON().kind);
-    const response = await route.fetch();
-    if (saved.length === 1) await held;
-    await route.fulfill({ status: response.status(), json: await response.json() });
-  });
-  await row.getByRole('button', { name: t.actions.undo, exact: true }).click();
-  await expect.poll(() => saved).toEqual(['love']);
-  const other = await context.newPage();
-  await other.goto('/you/data');
-  await confirmReset(other);
-  await expect(other.getByTestId('reset').getByText(t.reset.done)).toBeVisible();
-  await page.evaluate(() => Object.assign(window, { old: true }));
-  release();
-  // The deletion loads this tab in full once its save has ended.
-  await expect.poll(() => page.evaluate(() => 'old' in window).catch(() => true)).toBe(false);
-  expect(saved).toEqual(['love']);
-  expect(await profileCount(other)).toBe(before - 1);
-});
-
 test('a reset that the server refuses ends no save that waits', async ({ page, context }) => {
   await startProfile(page);
   const rows = await openTaste(page);

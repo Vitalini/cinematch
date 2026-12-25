@@ -4,6 +4,7 @@ import type { Suitability } from '../engine/age.ts';
 import type { EraId } from '../engine/types.ts';
 import type { AboutYou } from './about-answers.ts';
 import { suitabilitySql, textArray, withoutNeverSql } from './candidates.ts';
+import { filmMarkRows } from './film-marks.ts';
 import { onePerGroup, type GroupedFilm } from './films.ts';
 import { filmEffective, moodEffective, seriesEffective } from './overrides.ts';
 import { LOVED_MIN_RATING, RATED_KINDS } from './rating.ts';
@@ -145,12 +146,8 @@ export async function badgeProgress(db: Db, profileId: string, themes: readonly 
   const rated = sql`l.kind = any(${textArray(RATED_KINDS)})`;
   const [films, series] = await Promise.all([
     db.execute<Record<string, number>>(sql`
-      with l as (
-        select distinct on (film_id) film_id, kind from reaction where profile_id = ${profileId}
-        order by film_id, created_at desc, id desc
-      )
       select ${perTheme('r', (r) => sql`${rated} and ${r}`)}, ${perTheme('l', (r) => sql`l.kind = 'love' and ${r}`)}
-      from l join ${filmEffective} f on f.id = l.film_id`),
+      from ${filmMarkRows(sql`profile_id = ${profileId}`)} l join ${filmEffective} f on f.id = l.film_id`),
     db.execute<{ rated: number; loved: number }>(sql`
       select count(*) filter (where rating is not null)::int as rated, count(*) filter (where rating >= ${LOVED_MIN_RATING})::int as loved
       from tv_series_watch where profile_id = ${profileId}`),

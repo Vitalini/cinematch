@@ -81,25 +81,31 @@ test('Undo of a new rating puts back the list mark and the old rating under it',
   const list = row.locator('[data-action="watchlist"]');
   await expect(line).toContainText(t.search.rated.loved);
   await list.click();
-  await expect(line).toHaveText(t.search.onList);
+  const both = `${t.search.rated.loved} · ${t.search.onList}`;
+  await expect(line).toHaveText(both);
   await expect.poll(stored).toBe(true);
 
   await openRow(row);
   await row.getByRole('radio', { name: t.rating.ok, exact: true }).click();
-  await expect(line).toContainText(t.search.rated.ok);
+  await expect(line).toHaveText(t.search.rated.ok);
   await expect(message(page)).toContainText(t.rating.saved('Memento', t.rating.ok));
   expect(await stored()).toBe(false);
 
   await row.getByRole('button', { name: t.actions.undo, exact: true }).click();
   await expect(page.getByTestId('lists-status')).toHaveText(t.actions.undoneOnly);
-  await expect(line).toHaveText(t.search.onList);
+  await expect(line).toHaveText(both);
   await expect(list).toHaveText(t.actions.onList);
   expect(await stored()).toBe(true);
-  // Taken off the list, the film has the rating it had before.
-  await list.click();
-  await expect(line).toContainText(t.search.rated.loved);
+  // A cleared rating leaves the list mark, and its Undo puts the rating back under it.
+  await row.getByRole('radio', { name: t.rating.loved, exact: true }).click();
+  await expect(line).toHaveText(t.search.onList);
+  await row.getByRole('button', { name: t.actions.undo, exact: true }).click();
+  await expect(line).toHaveText(both);
+  await expect(page.getByTestId('lists-status')).toHaveText(t.actions.undoneOnly);
   await page.reload();
-  await expect(line).toContainText(t.search.rated.loved);
+  await expect(line).toHaveText(both);
+  await list.click();
+  await expect(line).toHaveText(t.search.rated.loved);
 });
 
 test('Undo of the first rating of a film leaves it with no rating and off the list', async ({ page }) => {
