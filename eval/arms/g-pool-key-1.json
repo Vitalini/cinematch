@@ -1,0 +1,7492 @@
+{
+ "round": 1,
+ "lockCommit": "9fbb4a37c1928f69c276947f1086e106137057f7",
+ "gates": {
+  "6": {
+   "met": true,
+   "value": [
+    "identical items for 116 of 116 queries (main 48 of 48, relevance 20 of 20, mood 24 of 24, new 24 of 24)",
+    "identical items for 48 of 48 requests of the children block"
+   ]
+  },
+  "7": {
+   "met": true,
+   "value": {
+    "queries": 116,
+    "children": 48,
+    "of": {
+     "queries": 116,
+     "children": 48
+    },
+    "differ": []
+   }
+  },
+  "9": {
+   "met": true,
+   "value": {
+    "differ": []
+   }
+  },
+  "8a": {
+   "met": true,
+   "value": {
+    "moods": 12,
+    "of": 12,
+    "funny": true,
+    "missed": []
+   }
+  }
+ },
+ "rows": [
+  {
+   "k": "j0001",
+   "request": "Scary",
+   "film_id": "Q660950",
+   "places": [
+    {
+     "arm": "G0",
+     "set": "new",
+     "query_id": "n07",
+     "place": 4
+    },
+    {
+     "arm": "G",
+     "set": "new",
+     "query_id": "n07",
+     "place": 5
+    },
+    {
+     "arm": "G0",
+     "set": "new",
+     "query_id": "n19",
+     "place": 4
+    },
+    {
+     "arm": "G",
+     "set": "new",
+     "query_id": "n19",
+     "place": 5
+    }
+   ],
+   "card": {
+    "title": "Blue Velvet",
+    "year": 1986,
+    "about": true
+   }
+  },
+  {
+   "k": "j0002",
+   "request": "something light for two, under 100 minutes",
+   "film_id": "Q237116",
+   "places": [
+    {
+     "arm": "G0",
+     "set": "main",
+     "query_id": "q28",
+     "place": 2
+    },
+    {
+     "arm": "G",
+     "set": "main",
+     "query_id": "q28",
+     "place": 3
+    }
+   ],
+   "card": {
+    "title": "Marty",
+    "year": 1955,
+    "about": true
+   }
+  },
+  {
+   "k": "j0003",
+   "request": "Dark and gritty",
+   "film_id": "Q400985",
+   "places": [
+    {
+     "arm": "G0",
+     "set": "new",
+     "query_id": "n10",
+     "place": 5
+    },
+    {
+     "arm": "G",
+     "set": "new",
+     "query_id": "n10",
+     "place": 6
+    }
+   ],
+   "card": {
+    "title": "Missing",
+    "year": 1982,
+    "about": true
+   }
+  },
+  {
+   "k": "j0004",
+   "request": "something cozy for the two of us",
+   "film_id": "Q135713425",
+   "places": [
+    {
+     "arm": "G",
+     "set": "main",
+     "query_id": "q01",
+     "place": 2
+    }
+   ],
+   "card": {
+    "title": "Focker-in-Law",
+    "year": 2026,
+    "about": true
+   }
+  },
+  {
+   "k": "j0005",
+   "request": "an epic adventure for two",
+   "film_id": "Q201234",
+   "places": [
+    {
+     "arm": "G0",
+     "set": "main",
+     "query_id": "q22",
+     "place": 2
+    },
+    {
+     "arm": "G",
+     "set": "main",
+     "query_id": "q22",
+     "place": 3
+    }
+   ],
+   "card": {
+    "title": "The Adventures of Robin Hood",
+    "year": 1938,
+    "about": true
+   }
+  },
+  {
+   "k": "j0006",
+   "request": "something funny with the kids, under 100 minutes",
+   "film_id": "Q1056853",
+   "places": [],
+   "control": {
+    "set": "main",
+    "query_id": "q44",
+    "expected": "miss"
+   },
+   "card": {
+    "title": "In the Mood for Love",
+    "year": 2000,
+    "about": true
+   }
+  },
+  {
+   "k": "j0007",
+   "request": "a feel-good film for two, under 110 minutes, from someone who loves Amelie and The Grand Budapest Hotel",
+   "film_id": "Q106392679",
+   "places": [
+    {
+     "arm": "G",
+     "set": "main",
+     "query_id": "q06",
+     "place": 2
+    }
+   ],
+   "card": {
+    "title": "Coyote vs. Acme",
+    "year": 2026,
+    "about": true
+   }
+  },
+  {
+   "k": "j0008",
+   "request": "an epic adventure",
+   "film_id": "Q66738105",
+   "places": [
+    {
+     "arm": "G0",
+     "set": "main",
+     "query_id": "q21",
+     "place": 3
+    },
+    {
+     "arm": "G",
+     "set": "main",
+     "query_id": "q21",
+     "place": 4
+    }
+   ],
+   "card": {
+    "title": "Raya and the Last Dragon",
+    "year": 2021,
+    "about": true
+   }
+  },
+  {
+   "k": "j0009",
+   "request": "scare me",
+   "film_id": "Q660950",
+   "places": [
+    {
+     "arm": "G0",
+     "set": "main",
+     "query_id": "q13",
+     "place": 4
+    },
+    {
+     "arm": "G",
+     "set": "main",
+     "query_id": "q13",
+     "place": 5
+    }
+   ],
+   "card": {
+    "title": "Blue Velvet",
+    "year": 1986,
+    "about": true
+   }
+  },
+  {
+   "k": "j0010",
+   "request": "make me think",
+   "film_id": "Q426828",
+   "places": [
+    {
+     "arm": "G0",
+     "set": "main",
+     "query_id": "q15",
+     "place": 3
+    },
+    {
+     "arm": "G",
+     "set": "main",
+     "query_id": "q15",
+     "place": 4
+    }
+   ],
+   "card": {
+    "title": "Donnie Darko",
+    "year": 2001,
+    "about": true
+   }
+  },
+  {
+   "k": "j0011",
+   "request": "Dark and gritty",
+   "film_id": "Q20026847",
+   "places": [
+    {
+     "arm": "G0",
+     "set": "new",
+     "query_id": "n22",
+     "place": 2
+    },
+    {
+     "arm": "G",
+     "set": "new",
+     "query_id": "n22",
+     "place": 3
+    }
+   ],
+   "card": {
+    "title": "Hell or High Water",
+    "year": 2016,
+    "about": true
+   }
+  },
+  {
+   "k": "j0012",
+   "request": "Feel good",
+   "film_id": "Q208632",
+   "places": [
+    {
+     "arm": "G0",
+     "set": "new",
+     "query_id": "n03",
+     "place": 4
+    },
+    {
+     "arm": "G",
+     "set": "new",
+     "query_id": "n03",
+     "place": 5
+    },
+    {
+     "arm": "G0",
+     "set": "new",
+     "query_id": "n15",
+     "place": 3
+    },
+    {
+     "arm": "G",
+     "set": "new",
+     "query_id": "n15",
+     "place": 4
+    }
+   ],
+   "card": {
+    "title": "It Happened One Night",
+    "year": 1934,
+    "about": true
+   }
+  },
+  {
+   "k": "j0013",
+   "request": "Make me think",
+   "film_id": "Q2844879",
+   "places": [],
+   "control": {
+    "set": "mood",
+    "query_id": "m16",
+    "expected": "fit"
+   },
+   "card": {
+    "title": "Enemy",
+    "year": 2013,
+    "about": true
+   }
+  },
+  {
+   "k": "j0014",
+   "request": "a scary film for two, under 100 minutes",
+   "film_id": "Q1168623",
+   "places": [],
+   "control": {
+    "set": "main",
+    "query_id": "q14",
+    "expected": "miss"
+   },
+   "card": {
+    "title": "The Changeling",
+    "year": 1980,
+    "about": true
+   }
+  },
+  {
+   "k": "j0015",
+   "request": "Feel good",
+   "film_id": "Q135713425",
+   "places": [
+    {
+     "arm": "G",
+     "set": "new",
+     "query_id": "n03",
+     "place": 2
+    },
+    {
+     "arm": "G",
+     "set": "new",
+     "query_id": "n15",
+     "place": 2
+    }
+   ],
+   "card": {
+    "title": "Focker-in-Law",
+    "year": 2026,
+    "about": true
+   }
+  },
+  {
+   "k": "j0016",
+   "request": "a dark, slow, complex film",
+   "film_id": "Q1367548",
+   "places": [],
+   "control": {
+    "set": "main",
+    "query_id": "q26",
+    "expected": "miss"
+   },
+   "card": {
+    "title": "Sex, Lies, and Videotape",
+    "year": 1989,
+    "about": true
+   }
+  },
+  {
+   "k": "j0017",
+   "request": "calm and beautiful for two, at most two hours",
+   "film_id": "Q217112",
+   "places": [
+    {
+     "arm": "G0",
+     "set": "main",
+     "query_id": "q24",
+     "place": 5
+    },
+    {
+     "arm": "G",
+     "set": "main",
+     "query_id": "q24",
+     "place": 6
+    }
+   ],
+   "card": {
+    "title": "Moonrise Kingdom",
+    "year": 2012,
+    "about": true
+   }
+  },
+  {
+   "k": "j0018",
+   "request": "something light for two, under 100 minutes",
+   "film_id": "Q19571557",
+   "places": [],
+   "control": {
+    "set": "main",
+    "query_id": "q28",
+    "expected": "miss"
+   },
+   "card": {
+    "title": "Eddie the Eagle",
+    "year": 2016,
+    "about": true
+   }
+  },
+  {
+   "k": "j0019",
+   "request": "something calm and beautiful",
+   "film_id": "Q18428",
+   "places": [
+    {
+     "arm": "G0",
+     "set": "main",
+     "query_id": "q23",
+     "place": 2
+    },
+    {
+     "arm": "G",
+     "set": "main",
+     "query_id": "q23",
+     "place": 3
+    }
+   ],
+   "card": {
+    "title": "Amarcord",
+    "year": 1973,
+    "about": true
+   }
+  },
+  {
+   "k": "j0020",
+   "request": "edge of the seat",
+   "film_id": "Q183081",
+   "places": [],
+   "control": {
+    "set": "main",
+    "query_id": "q11",
+    "expected": "fit"
+   },
+   "card": {
+    "title": "No Country for Old Men",
+    "year": 2007,
+    "about": true
+   }
+  },
+  {
+   "k": "j0021",
+   "request": "pure adrenaline",
+   "film_id": "Q331617",
+   "places": [
+    {
+     "arm": "G0",
+     "set": "main",
+     "query_id": "q09",
+     "place": 4
+    },
+    {
+     "arm": "G",
+     "set": "main",
+     "query_id": "q09",
+     "place": 5
+    }
+   ],
+   "card": {
+    "title": "Enter the Dragon",
+    "year": 1973,
+    "about": true
+   }
+  },
+  {
+   "k": "j0022",
+   "request": "a romantic film for a date",
+   "film_id": "Q201293",
+   "places": [
+    {
+     "arm": "G0",
+     "set": "main",
+     "query_id": "q07",
+     "place": 5
+    },
+    {
+     "arm": "G",
+     "set": "main",
+     "query_id": "q07",
+     "place": 6
+    }
+   ],
+   "card": {
+    "title": "Roman Holiday",
+    "year": 1953,
+    "about": true
+   }
+  },
+  {
+   "k": "j0023",
+   "request": "make me think, under 100 minutes",
+   "film_id": "Q124373035",
+   "places": [
+    {
+     "arm": "G",
+     "set": "main",
+     "query_id": "q48",
+     "place": 2
+    }
+   ],
+   "card": {
+    "title": "Black Bag",
+    "year": 2025,
+    "about": true
+   }
+  },
+  {
+   "k": "j0024",
+   "request": "adrenaline for two, under 110 minutes, from someone who loves John Wick and Mad Max: Fury Road",
+   "film_id": "Q70069",
+   "places": [
+    {
+     "arm": "G0",
+     "set": "main",
+     "query_id": "q10",
+     "place": 1
+    },
+    {
+     "arm": "G",
+     "set": "main",
+     "query_id": "q10",
+     "place": 1
+    }
+   ],
+   "card": {
+    "title": "District 13",
+    "year": 2004,
+    "about": true
+   }
+  },
+  {
+   "k": "j0025",
+   "request": "something calm and beautiful",
+   "film_id": "Q643263",
+   "places": [
+    {
+     "arm": "G0",
+     "set": "main",
+     "query_id": "q23",
+     "place": 3
+    },
+    {
+     "arm": "G",
+     "set": "main",
+     "query_id": "q23",
+     "place": 4
+    }
+   ],
+   "card": {
+    "title": "Sense and Sensibility",
+    "year": 1995,
+    "about": true
+   }
+  },
+  {
+   "k": "j0026",
+   "request": "dark and gritty",
+   "film_id": "Q134114136",
+   "places": [
+    {
+     "arm": "G",
+     "set": "main",
+     "query_id": "q19",
+     "place": 2
+    }
+   ],
+   "card": {
+    "title": "The Only Living Pickpocket In New York",
+    "year": 2026,
+    "about": true
+   }
+  },
+  {
+   "k": "j0027",
+   "request": "Make me laugh",
+   "film_id": "Q105031",
+   "places": [
+    {
+     "arm": "G0",
+     "set": "new",
+     "query_id": "n02",
+     "place": 3
+    },
+    {
+     "arm": "G",
+     "set": "new",
+     "query_id": "n02",
+     "place": 4
+    }
+   ],
+   "card": {
+    "title": "Home Alone",
+    "year": 1990,
+    "about": true
+   }
+  },
+  {
+   "k": "j0028",
+   "request": "a scary film for two, under 100 minutes",
+   "film_id": "Q136565785",
+   "places": [
+    {
+     "arm": "G",
+     "set": "main",
+     "query_id": "q14",
+     "place": 2
+    }
+   ],
+   "card": {
+    "title": "Resident Evil",
+    "year": 2026,
+    "about": true
+   }
+  },
+  {
+   "k": "j0029",
+   "request": "something tense for two, under 110 minutes",
+   "film_id": "Q134114136",
+   "places": [
+    {
+     "arm": "G",
+     "set": "main",
+     "query_id": "q12",
+     "place": 2
+    }
+   ],
+   "card": {
+    "title": "The Only Living Pickpocket In New York",
+    "year": 2026,
+    "about": true
+   }
+  },
+  {
+   "k": "j0030",
+   "request": "scare me",
+   "film_id": "Q1367317",
+   "places": [
+    {
+     "arm": "G0",
+     "set": "main",
+     "query_id": "q13",
+     "place": 3
+    },
+    {
+     "arm": "G",
+     "set": "main",
+     "query_id": "q13",
+     "place": 4
+    }
+   ],
+   "card": {
+    "title": "The Descent",
+    "year": 2005,
+    "about": true
+   }
+  },
+  {
+   "k": "j0031",
+   "request": "dark and gritty",
+   "film_id": "Q15154975",
+   "places": [
+    {
+     "arm": "G0",
+     "set": "main",
+     "query_id": "q19",
+     "place": 2
+    },
+    {
+     "arm": "G",
+     "set": "main",
+     "query_id": "q19",
+     "place": 3
+    }
+   ],
+   "card": {
+    "title": "Nightcrawler",
+    "year": 2014,
+    "about": true
+   }
+  },
+  {
+   "k": "j0032",
+   "request": "Dark and gritty",
+   "film_id": "Q220735",
+   "places": [
+    {
+     "arm": "G0",
+     "set": "new",
+     "query_id": "n10",
+     "place": 1
+    },
+    {
+     "arm": "G",
+     "set": "new",
+     "query_id": "n10",
+     "place": 1
+    },
+    {
+     "arm": "G0",
+     "set": "new",
+     "query_id": "n22",
+     "place": 1
+    },
+    {
+     "arm": "G",
+     "set": "new",
+     "query_id": "n22",
+     "place": 1
+    }
+   ],
+   "card": {
+    "title": "The French Connection",
+    "year": 1971,
+    "about": true
+   }
+  },
+  {
+   "k": "j0033",
+   "request": "Scary",
+   "film_id": "Q725842",
+   "places": [
+    {
+     "arm": "G0",
+     "set": "new",
+     "query_id": "n19",
+     "place": 3
+    },
+    {
+     "arm": "G",
+     "set": "new",
+     "query_id": "n19",
+     "place": 4
+    }
+   ],
+   "card": {
+    "title": "Monster House",
+    "year": 2006,
+    "about": true
+   }
+  },
+  {
+   "k": "j0034",
+   "request": "Calm and beautiful",
+   "film_id": "Q1045889",
+   "places": [
+    {
+     "arm": "G0",
+     "set": "new",
+     "query_id": "n12",
+     "place": 1
+    },
+    {
+     "arm": "G",
+     "set": "new",
+     "query_id": "n12",
+     "place": 1
+    },
+    {
+     "arm": "G0",
+     "set": "new",
+     "query_id": "n24",
+     "place": 1
+    },
+    {
+     "arm": "G",
+     "set": "new",
+     "query_id": "n24",
+     "place": 1
+    }
+   ],
+   "card": {
+    "title": "Only Yesterday",
+    "year": 1991,
+    "about": true
+   }
+  },
+  {
+   "k": "j0035",
+   "request": "Feel good",
+   "film_id": "Q490464",
+   "places": [
+    {
+     "arm": "G0",
+     "set": "new",
+     "query_id": "n15",
+     "place": 1
+    },
+    {
+     "arm": "G",
+     "set": "new",
+     "query_id": "n15",
+     "place": 1
+    }
+   ],
+   "card": {
+    "title": "Enchanted",
+    "year": 2007,
+    "about": true
+   }
+  },
+  {
+   "k": "j0036",
+   "request": "Calm and beautiful",
+   "film_id": "Q79503",
+   "places": [
+    {
+     "arm": "G0",
+     "set": "new",
+     "query_id": "n24",
+     "place": 4
+    },
+    {
+     "arm": "G",
+     "set": "new",
+     "query_id": "n24",
+     "place": 5
+    }
+   ],
+   "card": {
+    "title": "Juno",
+    "year": 2007,
+    "about": true
+   }
+  },
+  {
+   "k": "j0037",
+   "request": "edge of the seat, at most 90 minutes",
+   "film_id": "Q134114136",
+   "places": [
+    {
+     "arm": "G",
+     "set": "main",
+     "query_id": "q47",
+     "place": 2
+    }
+   ],
+   "card": {
+    "title": "The Only Living Pickpocket In New York",
+    "year": 2026,
+    "about": true
+   }
+  },
+  {
+   "k": "j0038",
+   "request": "make me laugh, under 100 minutes",
+   "film_id": "Q318428",
+   "places": [
+    {
+     "arm": "G0",
+     "set": "main",
+     "query_id": "q04",
+     "place": 1
+    },
+    {
+     "arm": "G",
+     "set": "main",
+     "query_id": "q04",
+     "place": 1
+    }
+   ],
+   "card": {
+    "title": "Wallace & Gromit: The Curse of the Were-Rabbit",
+    "year": 2005,
+    "about": true
+   }
+  },
+  {
+   "k": "j0039",
+   "request": "a feel-good film for two, under 110 minutes, from someone who loves Amelie and The Grand Budapest Hotel",
+   "film_id": "Q208632",
+   "places": [
+    {
+     "arm": "G0",
+     "set": "main",
+     "query_id": "q06",
+     "place": 3
+    },
+    {
+     "arm": "G",
+     "set": "main",
+     "query_id": "q06",
+     "place": 4
+    }
+   ],
+   "card": {
+    "title": "It Happened One Night",
+    "year": 1934,
+    "about": true
+   }
+  },
+  {
+   "k": "j0040",
+   "request": "edge of the seat, at most 90 minutes",
+   "film_id": "Q799202",
+   "places": [
+    {
+     "arm": "G0",
+     "set": "main",
+     "query_id": "q47",
+     "place": 4
+    },
+    {
+     "arm": "G",
+     "set": "main",
+     "query_id": "q47",
+     "place": 5
+    }
+   ],
+   "card": {
+    "title": "Badlands",
+    "year": 1973,
+    "about": true
+   }
+  },
+  {
+   "k": "j0041",
+   "request": "Cozy",
+   "film_id": "Q498822",
+   "places": [
+    {
+     "arm": "G0",
+     "set": "new",
+     "query_id": "n01",
+     "place": 2
+    },
+    {
+     "arm": "G",
+     "set": "new",
+     "query_id": "n01",
+     "place": 3
+    },
+    {
+     "arm": "G0",
+     "set": "new",
+     "query_id": "n13",
+     "place": 2
+    },
+    {
+     "arm": "G",
+     "set": "new",
+     "query_id": "n13",
+     "place": 3
+    }
+   ],
+   "card": {
+    "title": "The Philadelphia Story",
+    "year": 1940,
+    "about": true
+   }
+  },
+  {
+   "k": "j0042",
+   "request": "a moving film for two",
+   "film_id": "Q128502486",
+   "places": [
+    {
+     "arm": "G",
+     "set": "main",
+     "query_id": "q18",
+     "place": 2
+    }
+   ],
+   "card": {
+    "title": "Josephine",
+    "year": 2026,
+    "about": true
+   }
+  },
+  {
+   "k": "j0043",
+   "request": "Feel good",
+   "film_id": "Q637169",
+   "places": [
+    {
+     "arm": "G0",
+     "set": "new",
+     "query_id": "n15",
+     "place": 2
+    },
+    {
+     "arm": "G",
+     "set": "new",
+     "query_id": "n15",
+     "place": 3
+    }
+   ],
+   "card": {
+    "title": "Cloudy with a Chance of Meatballs",
+    "year": 2009,
+    "about": true
+   }
+  },
+  {
+   "k": "j0044",
+   "request": "make me think",
+   "film_id": "Q8885676",
+   "places": [
+    {
+     "arm": "G0",
+     "set": "main",
+     "query_id": "q15",
+     "place": 5
+    },
+    {
+     "arm": "G",
+     "set": "main",
+     "query_id": "q15",
+     "place": 6
+    }
+   ],
+   "card": {
+    "title": "Nausicaä of the Valley of the Wind",
+    "year": 1984,
+    "about": true
+   }
+  },
+  {
+   "k": "j0045",
+   "request": "Adrenaline",
+   "film_id": "Q331617",
+   "places": [
+    {
+     "arm": "G0",
+     "set": "new",
+     "query_id": "n05",
+     "place": 4
+    },
+    {
+     "arm": "G",
+     "set": "new",
+     "query_id": "n05",
+     "place": 5
+    },
+    {
+     "arm": "G0",
+     "set": "new",
+     "query_id": "n17",
+     "place": 4
+    },
+    {
+     "arm": "G",
+     "set": "new",
+     "query_id": "n17",
+     "place": 5
+    }
+   ],
+   "card": {
+    "title": "Enter the Dragon",
+    "year": 1973,
+    "about": true
+   }
+  },
+  {
+   "k": "j0046",
+   "request": "make me think, at most two hours, from someone who loves Inception and The Matrix",
+   "film_id": "Q20382729",
+   "places": [
+    {
+     "arm": "G0",
+     "set": "main",
+     "query_id": "q16",
+     "place": 1
+    },
+    {
+     "arm": "G",
+     "set": "main",
+     "query_id": "q16",
+     "place": 1
+    }
+   ],
+   "card": {
+    "title": "Arrival",
+    "year": 2016,
+    "about": true
+   }
+  },
+  {
+   "k": "j0047",
+   "request": "Scary",
+   "film_id": "Q725552",
+   "places": [
+    {
+     "arm": "G0",
+     "set": "new",
+     "query_id": "n19",
+     "place": 2
+    },
+    {
+     "arm": "G",
+     "set": "new",
+     "query_id": "n19",
+     "place": 3
+    }
+   ],
+   "card": {
+    "title": "Misery",
+    "year": 1990,
+    "about": true
+   }
+  },
+  {
+   "k": "j0048",
+   "request": "a moving film for two",
+   "film_id": "Q19864603",
+   "places": [
+    {
+     "arm": "G0",
+     "set": "main",
+     "query_id": "q18",
+     "place": 3
+    },
+    {
+     "arm": "G",
+     "set": "main",
+     "query_id": "q18",
+     "place": 4
+    }
+   ],
+   "card": {
+    "title": "Manchester by the Sea",
+    "year": 2016,
+    "about": true
+   }
+  },
+  {
+   "k": "j0049",
+   "request": "something cozy for the two of us",
+   "film_id": "Q498822",
+   "places": [
+    {
+     "arm": "G0",
+     "set": "main",
+     "query_id": "q01",
+     "place": 2
+    },
+    {
+     "arm": "G",
+     "set": "main",
+     "query_id": "q01",
+     "place": 3
+    }
+   ],
+   "card": {
+    "title": "The Philadelphia Story",
+    "year": 1940,
+    "about": true
+   }
+  },
+  {
+   "k": "j0050",
+   "request": "a gripping courtroom drama",
+   "film_id": "Q741823",
+   "places": [],
+   "control": {
+    "set": "main",
+    "query_id": "q29",
+    "expected": "miss"
+   },
+   "card": {
+    "title": "JFK",
+    "year": 1991,
+    "about": true
+   }
+  },
+  {
+   "k": "j0051",
+   "request": "something calm and beautiful",
+   "film_id": "Q207921",
+   "places": [
+    {
+     "arm": "G0",
+     "set": "main",
+     "query_id": "q23",
+     "place": 4
+    },
+    {
+     "arm": "G",
+     "set": "main",
+     "query_id": "q23",
+     "place": 5
+    }
+   ],
+   "card": {
+    "title": "Chariots of Fire",
+    "year": 1981,
+    "about": true
+   }
+  },
+  {
+   "k": "j0052",
+   "request": "something tense for two, under 110 minutes",
+   "film_id": "Q300439",
+   "places": [
+    {
+     "arm": "G0",
+     "set": "main",
+     "query_id": "q12",
+     "place": 2
+    },
+    {
+     "arm": "G",
+     "set": "main",
+     "query_id": "q12",
+     "place": 3
+    }
+   ],
+   "card": {
+    "title": "A History of Violence",
+    "year": 2005,
+    "about": true
+   }
+  },
+  {
+   "k": "j0053",
+   "request": "Edge of the seat",
+   "film_id": "Q64004122",
+   "places": [
+    {
+     "arm": "G0",
+     "set": "new",
+     "query_id": "n06",
+     "place": 5
+    },
+    {
+     "arm": "G",
+     "set": "new",
+     "query_id": "n06",
+     "place": 6
+    },
+    {
+     "arm": "G0",
+     "set": "new",
+     "query_id": "n18",
+     "place": 5
+    },
+    {
+     "arm": "G",
+     "set": "new",
+     "query_id": "n18",
+     "place": 6
+    }
+   ],
+   "card": {
+    "title": "The Invisible Man",
+    "year": 2020,
+    "about": true
+   }
+  },
+  {
+   "k": "j0054",
+   "request": "a slow-burn psychological horror",
+   "film_id": "Q162255",
+   "places": [],
+   "control": {
+    "set": "main",
+    "query_id": "q33",
+    "expected": "miss"
+   },
+   "card": {
+    "title": "The Terminator",
+    "year": 1984,
+    "about": true
+   }
+  },
+  {
+   "k": "j0055",
+   "request": "Feel good",
+   "film_id": "Q960125",
+   "places": [
+    {
+     "arm": "G0",
+     "set": "new",
+     "query_id": "n15",
+     "place": 4
+    },
+    {
+     "arm": "G",
+     "set": "new",
+     "query_id": "n15",
+     "place": 5
+    }
+   ],
+   "card": {
+    "title": "Animal House",
+    "year": 1978,
+    "about": true
+   }
+  },
+  {
+   "k": "j0056",
+   "request": "something funny and short for a tired evening",
+   "film_id": "Q1143501",
+   "places": [],
+   "control": {
+    "set": "relevance",
+    "query_id": "r03",
+    "expected": "fit"
+   },
+   "card": {
+    "title": "A Shot in the Dark",
+    "year": 1964,
+    "about": true
+   }
+  },
+  {
+   "k": "j0057",
+   "request": "Dark and gritty",
+   "film_id": "Q133654",
+   "places": [
+    {
+     "arm": "G0",
+     "set": "new",
+     "query_id": "n10",
+     "place": 3
+    },
+    {
+     "arm": "G",
+     "set": "new",
+     "query_id": "n10",
+     "place": 4
+    }
+   ],
+   "card": {
+    "title": "The Silence of the Lambs",
+    "year": 1991,
+    "about": true
+   }
+  },
+  {
+   "k": "j0058",
+   "request": "Make me think",
+   "film_id": "Q426828",
+   "places": [
+    {
+     "arm": "G0",
+     "set": "new",
+     "query_id": "n08",
+     "place": 3
+    },
+    {
+     "arm": "G",
+     "set": "new",
+     "query_id": "n08",
+     "place": 4
+    }
+   ],
+   "card": {
+    "title": "Donnie Darko",
+    "year": 2001,
+    "about": true
+   }
+  },
+  {
+   "k": "j0059",
+   "request": "a romance, at most two hours",
+   "film_id": "Q237116",
+   "places": [
+    {
+     "arm": "G0",
+     "set": "main",
+     "query_id": "q08",
+     "place": 1
+    },
+    {
+     "arm": "G",
+     "set": "main",
+     "query_id": "q08",
+     "place": 1
+    }
+   ],
+   "card": {
+    "title": "Marty",
+    "year": 1955,
+    "about": true
+   }
+  },
+  {
+   "k": "j0060",
+   "request": "calm and beautiful for two, at most two hours",
+   "film_id": "Q1045889",
+   "places": [
+    {
+     "arm": "G0",
+     "set": "main",
+     "query_id": "q24",
+     "place": 1
+    },
+    {
+     "arm": "G",
+     "set": "main",
+     "query_id": "q24",
+     "place": 1
+    }
+   ],
+   "card": {
+    "title": "Only Yesterday",
+    "year": 1991,
+    "about": true
+   }
+  },
+  {
+   "k": "j0061",
+   "request": "a feel-good film for two, under 110 minutes, from someone who loves Amelie and The Grand Budapest Hotel",
+   "film_id": "Q820753",
+   "places": [
+    {
+     "arm": "G0",
+     "set": "main",
+     "query_id": "q06",
+     "place": 2
+    },
+    {
+     "arm": "G",
+     "set": "main",
+     "query_id": "q06",
+     "place": 3
+    }
+   ],
+   "card": {
+    "title": "School of Rock",
+    "year": 2003,
+    "about": true
+   }
+  },
+  {
+   "k": "j0062",
+   "request": "Epic adventure",
+   "film_id": "Q16857406",
+   "places": [
+    {
+     "arm": "G0",
+     "set": "new",
+     "query_id": "n23",
+     "place": 3
+    },
+    {
+     "arm": "G",
+     "set": "new",
+     "query_id": "n23",
+     "place": 4
+    }
+   ],
+   "card": {
+    "title": "The Jungle Book",
+    "year": 2016,
+    "about": true
+   }
+  },
+  {
+   "k": "j0063",
+   "request": "edge of the seat",
+   "film_id": "Q133654",
+   "places": [
+    {
+     "arm": "G0",
+     "set": "main",
+     "query_id": "q11",
+     "place": 3
+    },
+    {
+     "arm": "G",
+     "set": "main",
+     "query_id": "q11",
+     "place": 4
+    }
+   ],
+   "card": {
+    "title": "The Silence of the Lambs",
+    "year": 1991,
+    "about": true
+   }
+  },
+  {
+   "k": "j0064",
+   "request": "scare me",
+   "film_id": "Q108543",
+   "places": [
+    {
+     "arm": "G0",
+     "set": "main",
+     "query_id": "q13",
+     "place": 5
+    },
+    {
+     "arm": "G",
+     "set": "main",
+     "query_id": "q13",
+     "place": 6
+    }
+   ],
+   "card": {
+    "title": "Alien 3",
+    "year": 1992,
+    "about": true
+   }
+  },
+  {
+   "k": "j0065",
+   "request": "dark and gritty",
+   "film_id": "Q220735",
+   "places": [
+    {
+     "arm": "G0",
+     "set": "main",
+     "query_id": "q19",
+     "place": 1
+    },
+    {
+     "arm": "G",
+     "set": "main",
+     "query_id": "q19",
+     "place": 1
+    }
+   ],
+   "card": {
+    "title": "The French Connection",
+    "year": 1971,
+    "about": true
+   }
+  },
+  {
+   "k": "j0066",
+   "request": "edge of the seat",
+   "film_id": "Q134114136",
+   "places": [
+    {
+     "arm": "G",
+     "set": "main",
+     "query_id": "q11",
+     "place": 2
+    }
+   ],
+   "card": {
+    "title": "The Only Living Pickpocket In New York",
+    "year": 2026,
+    "about": true
+   }
+  },
+  {
+   "k": "j0067",
+   "request": "an epic adventure",
+   "film_id": "Q123058740",
+   "places": [
+    {
+     "arm": "G",
+     "set": "main",
+     "query_id": "q21",
+     "place": 2
+    }
+   ],
+   "card": {
+    "title": "Wildwood",
+    "year": 2026,
+    "about": true
+   }
+  },
+  {
+   "k": "j0068",
+   "request": "edge of the seat, at most 90 minutes",
+   "film_id": "Q488169",
+   "places": [],
+   "control": {
+    "set": "main",
+    "query_id": "q47",
+    "expected": "miss"
+   },
+   "card": {
+    "title": "Memories of Murder",
+    "year": 2003,
+    "about": true
+   }
+  },
+  {
+   "k": "j0069",
+   "request": "dark and gritty",
+   "film_id": "Q400985",
+   "places": [
+    {
+     "arm": "G0",
+     "set": "main",
+     "query_id": "q19",
+     "place": 5
+    },
+    {
+     "arm": "G",
+     "set": "main",
+     "query_id": "q19",
+     "place": 6
+    }
+   ],
+   "card": {
+    "title": "Missing",
+    "year": 1982,
+    "about": true
+   }
+  },
+  {
+   "k": "j0070",
+   "request": "adrenaline for two, under 110 minutes, from someone who loves John Wick and Mad Max: Fury Road",
+   "film_id": "Q5887360",
+   "places": [],
+   "control": {
+    "set": "main",
+    "query_id": "q10",
+    "expected": "miss"
+   },
+   "card": {
+    "title": "Guardians of the Galaxy",
+    "year": 2014,
+    "about": true
+   }
+  },
+  {
+   "k": "j0071",
+   "request": "Scary",
+   "film_id": "Q136163067",
+   "places": [
+    {
+     "arm": "G",
+     "set": "new",
+     "query_id": "n07",
+     "place": 2
+    },
+    {
+     "arm": "G",
+     "set": "new",
+     "query_id": "n19",
+     "place": 2
+    }
+   ],
+   "card": {
+    "title": "Obsession",
+    "year": 2025,
+    "about": true
+   }
+  },
+  {
+   "k": "j0072",
+   "request": "make me think, at most two hours, from someone who loves Inception and The Matrix",
+   "film_id": "Q426828",
+   "places": [
+    {
+     "arm": "G0",
+     "set": "main",
+     "query_id": "q16",
+     "place": 3
+    },
+    {
+     "arm": "G",
+     "set": "main",
+     "query_id": "q16",
+     "place": 4
+    }
+   ],
+   "card": {
+    "title": "Donnie Darko",
+    "year": 2001,
+    "about": true
+   }
+  },
+  {
+   "k": "j0073",
+   "request": "a romance, at most two hours",
+   "film_id": "Q451603",
+   "places": [
+    {
+     "arm": "G0",
+     "set": "main",
+     "query_id": "q08",
+     "place": 3
+    },
+    {
+     "arm": "G",
+     "set": "main",
+     "query_id": "q08",
+     "place": 4
+    }
+   ],
+   "card": {
+    "title": "On Golden Pond",
+    "year": 1982,
+    "about": true
+   }
+  },
+  {
+   "k": "j0074",
+   "request": "Make me think",
+   "film_id": "Q25057",
+   "places": [
+    {
+     "arm": "G0",
+     "set": "new",
+     "query_id": "n20",
+     "place": 1
+    },
+    {
+     "arm": "G",
+     "set": "new",
+     "query_id": "n20",
+     "place": 1
+    }
+   ],
+   "card": {
+    "title": "Brazil",
+    "year": 1985,
+    "about": true
+   }
+  },
+  {
+   "k": "j0075",
+   "request": "a romance, at most two hours",
+   "film_id": "Q506418",
+   "places": [
+    {
+     "arm": "G0",
+     "set": "main",
+     "query_id": "q08",
+     "place": 2
+    },
+    {
+     "arm": "G",
+     "set": "main",
+     "query_id": "q08",
+     "place": 3
+    }
+   ],
+   "card": {
+    "title": "The Princess Bride",
+    "year": 1987,
+    "about": true
+   }
+  },
+  {
+   "k": "j0076",
+   "request": "a moving film for two",
+   "film_id": "Q150804",
+   "places": [
+    {
+     "arm": "G0",
+     "set": "main",
+     "query_id": "q18",
+     "place": 1
+    },
+    {
+     "arm": "G",
+     "set": "main",
+     "query_id": "q18",
+     "place": 1
+    }
+   ],
+   "card": {
+    "title": "The Pianist",
+    "year": 2002,
+    "about": true
+   }
+  },
+  {
+   "k": "j0077",
+   "request": "edge of the seat, at most 90 minutes",
+   "film_id": "Q752362",
+   "places": [],
+   "control": {
+    "set": "main",
+    "query_id": "q47",
+    "expected": "miss"
+   },
+   "card": {
+    "title": "Ransom",
+    "year": 1996,
+    "about": true
+   }
+  },
+  {
+   "k": "j0078",
+   "request": "Adrenaline",
+   "film_id": "Q108006",
+   "places": [
+    {
+     "arm": "G0",
+     "set": "new",
+     "query_id": "n05",
+     "place": 2
+    },
+    {
+     "arm": "G",
+     "set": "new",
+     "query_id": "n05",
+     "place": 3
+    },
+    {
+     "arm": "G0",
+     "set": "new",
+     "query_id": "n17",
+     "place": 2
+    },
+    {
+     "arm": "G",
+     "set": "new",
+     "query_id": "n17",
+     "place": 3
+    }
+   ],
+   "card": {
+    "title": "Speed",
+    "year": 1994,
+    "about": true
+   }
+  },
+  {
+   "k": "j0079",
+   "request": "Make me laugh",
+   "film_id": "Q832047",
+   "places": [
+    {
+     "arm": "G0",
+     "set": "new",
+     "query_id": "n02",
+     "place": 2
+    },
+    {
+     "arm": "G",
+     "set": "new",
+     "query_id": "n02",
+     "place": 3
+    },
+    {
+     "arm": "G0",
+     "set": "new",
+     "query_id": "n14",
+     "place": 2
+    },
+    {
+     "arm": "G",
+     "set": "new",
+     "query_id": "n14",
+     "place": 3
+    }
+   ],
+   "card": {
+    "title": "The Naked Gun: From the Files of Police Squad!",
+    "year": 1988,
+    "about": true
+   }
+  },
+  {
+   "k": "j0080",
+   "request": "something light for two, under 100 minutes",
+   "film_id": "Q922193",
+   "places": [
+    {
+     "arm": "G0",
+     "set": "main",
+     "query_id": "q28",
+     "place": 1
+    },
+    {
+     "arm": "G",
+     "set": "main",
+     "query_id": "q28",
+     "place": 1
+    }
+   ],
+   "card": {
+    "title": "Winnie the Pooh",
+    "year": 2011,
+    "about": true
+   }
+  },
+  {
+   "k": "j0081",
+   "request": "Epic adventure",
+   "film_id": "Q244398",
+   "places": [
+    {
+     "arm": "G0",
+     "set": "new",
+     "query_id": "n23",
+     "place": 2
+    },
+    {
+     "arm": "G",
+     "set": "new",
+     "query_id": "n23",
+     "place": 3
+    }
+   ],
+   "card": {
+    "title": "Stardust",
+    "year": 2007,
+    "about": true
+   }
+  },
+  {
+   "k": "j0082",
+   "request": "like The Godfather but lighter",
+   "film_id": "Q29057443",
+   "places": [],
+   "control": {
+    "set": "main",
+    "query_id": "q37",
+    "expected": "miss"
+   },
+   "card": {
+    "title": "The Irishman",
+    "year": 2019,
+    "about": true
+   }
+  },
+  {
+   "k": "j0083",
+   "request": "dark and gritty, at most two hours",
+   "film_id": "Q623051",
+   "places": [
+    {
+     "arm": "G0",
+     "set": "main",
+     "query_id": "q20",
+     "place": 5
+    },
+    {
+     "arm": "G",
+     "set": "main",
+     "query_id": "q20",
+     "place": 6
+    }
+   ],
+   "card": {
+    "title": "Night of the Living Dead",
+    "year": 1968,
+    "about": true
+   }
+  },
+  {
+   "k": "j0084",
+   "request": "an epic adventure for two",
+   "film_id": "Q123058740",
+   "places": [
+    {
+     "arm": "G",
+     "set": "main",
+     "query_id": "q22",
+     "place": 2
+    }
+   ],
+   "card": {
+    "title": "Wildwood",
+    "year": 2026,
+    "about": true
+   }
+  },
+  {
+   "k": "j0085",
+   "request": "a feel-good film",
+   "film_id": "Q209170",
+   "places": [
+    {
+     "arm": "G0",
+     "set": "main",
+     "query_id": "q05",
+     "place": 1
+    },
+    {
+     "arm": "G",
+     "set": "main",
+     "query_id": "q05",
+     "place": 1
+    }
+   ],
+   "card": {
+    "title": "Mary Poppins",
+    "year": 1964,
+    "about": true
+   }
+  },
+  {
+   "k": "j0086",
+   "request": "Make me think",
+   "film_id": "Q20382729",
+   "places": [
+    {
+     "arm": "G0",
+     "set": "new",
+     "query_id": "n08",
+     "place": 1
+    },
+    {
+     "arm": "G",
+     "set": "new",
+     "query_id": "n08",
+     "place": 1
+    },
+    {
+     "arm": "G0",
+     "set": "new",
+     "query_id": "n20",
+     "place": 3
+    },
+    {
+     "arm": "G",
+     "set": "new",
+     "query_id": "n20",
+     "place": 4
+    }
+   ],
+   "card": {
+    "title": "Arrival",
+    "year": 2016,
+    "about": true
+   }
+  },
+  {
+   "k": "j0087",
+   "request": "Edge of the seat",
+   "film_id": "Q133654",
+   "places": [
+    {
+     "arm": "G0",
+     "set": "new",
+     "query_id": "n06",
+     "place": 3
+    },
+    {
+     "arm": "G",
+     "set": "new",
+     "query_id": "n06",
+     "place": 4
+    },
+    {
+     "arm": "G0",
+     "set": "new",
+     "query_id": "n18",
+     "place": 3
+    },
+    {
+     "arm": "G",
+     "set": "new",
+     "query_id": "n18",
+     "place": 4
+    }
+   ],
+   "card": {
+    "title": "The Silence of the Lambs",
+    "year": 1991,
+    "about": true
+   }
+  },
+  {
+   "k": "j0088",
+   "request": "dark and gritty, at most two hours",
+   "film_id": "Q126699",
+   "places": [
+    {
+     "arm": "G0",
+     "set": "main",
+     "query_id": "q20",
+     "place": 4
+    },
+    {
+     "arm": "G",
+     "set": "main",
+     "query_id": "q20",
+     "place": 5
+    }
+   ],
+   "card": {
+    "title": "Gran Torino",
+    "year": 2008,
+    "about": true
+   }
+  },
+  {
+   "k": "j0089",
+   "request": "something tense for two, under 110 minutes",
+   "film_id": "Q220735",
+   "places": [
+    {
+     "arm": "G0",
+     "set": "main",
+     "query_id": "q12",
+     "place": 1
+    },
+    {
+     "arm": "G",
+     "set": "main",
+     "query_id": "q12",
+     "place": 1
+    }
+   ],
+   "card": {
+    "title": "The French Connection",
+    "year": 1971,
+    "about": true
+   }
+  },
+  {
+   "k": "j0090",
+   "request": "Edge of the seat",
+   "film_id": "Q15154975",
+   "places": [
+    {
+     "arm": "G0",
+     "set": "new",
+     "query_id": "n06",
+     "place": 2
+    },
+    {
+     "arm": "G",
+     "set": "new",
+     "query_id": "n06",
+     "place": 3
+    },
+    {
+     "arm": "G0",
+     "set": "new",
+     "query_id": "n18",
+     "place": 2
+    },
+    {
+     "arm": "G",
+     "set": "new",
+     "query_id": "n18",
+     "place": 3
+    }
+   ],
+   "card": {
+    "title": "Nightcrawler",
+    "year": 2014,
+    "about": true
+   }
+  },
+  {
+   "k": "j0091",
+   "request": "dark and gritty, at most two hours",
+   "film_id": "Q130248726",
+   "places": [
+    {
+     "arm": "G",
+     "set": "main",
+     "query_id": "q20",
+     "place": 2
+    }
+   ],
+   "card": {
+    "title": "Caught Stealing",
+    "year": 2025,
+    "about": true
+   }
+  },
+  {
+   "k": "j0092",
+   "request": "Make me think",
+   "film_id": "Q190525",
+   "places": [
+    {
+     "arm": "G0",
+     "set": "new",
+     "query_id": "n20",
+     "place": 2
+    },
+    {
+     "arm": "G",
+     "set": "new",
+     "query_id": "n20",
+     "place": 3
+    }
+   ],
+   "card": {
+    "title": "Memento",
+    "year": 2000,
+    "about": true
+   }
+  },
+  {
+   "k": "j0093",
+   "request": "a romantic film for a date",
+   "film_id": "Q125726790",
+   "places": [
+    {
+     "arm": "G",
+     "set": "main",
+     "query_id": "q07",
+     "place": 2
+    }
+   ],
+   "card": {
+    "title": "Materialists",
+    "year": 2025,
+    "about": true
+   }
+  },
+  {
+   "k": "j0094",
+   "request": "Cozy",
+   "film_id": "Q922193",
+   "places": [
+    {
+     "arm": "G0",
+     "set": "new",
+     "query_id": "n01",
+     "place": 1
+    },
+    {
+     "arm": "G",
+     "set": "new",
+     "query_id": "n01",
+     "place": 1
+    },
+    {
+     "arm": "G0",
+     "set": "new",
+     "query_id": "n13",
+     "place": 1
+    },
+    {
+     "arm": "G",
+     "set": "new",
+     "query_id": "n13",
+     "place": 1
+    }
+   ],
+   "card": {
+    "title": "Winnie the Pooh",
+    "year": 2011,
+    "about": true
+   }
+  },
+  {
+   "k": "j0095",
+   "request": "Make me think",
+   "film_id": "Q25136235",
+   "places": [
+    {
+     "arm": "G0",
+     "set": "new",
+     "query_id": "n20",
+     "place": 5
+    },
+    {
+     "arm": "G",
+     "set": "new",
+     "query_id": "n20",
+     "place": 6
+    }
+   ],
+   "card": {
+    "title": "Get Out",
+    "year": 2017,
+    "about": true
+   }
+  },
+  {
+   "k": "j0096",
+   "request": "something cozy for the two of us",
+   "film_id": "Q577757",
+   "places": [
+    {
+     "arm": "G0",
+     "set": "main",
+     "query_id": "q01",
+     "place": 3
+    },
+    {
+     "arm": "G",
+     "set": "main",
+     "query_id": "q01",
+     "place": 4
+    }
+   ],
+   "card": {
+    "title": "Gigi",
+    "year": 1958,
+    "about": true
+   }
+  },
+  {
+   "k": "j0097",
+   "request": "pure adrenaline",
+   "film_id": "Q407184",
+   "places": [
+    {
+     "arm": "G0",
+     "set": "main",
+     "query_id": "q09",
+     "place": 5
+    },
+    {
+     "arm": "G",
+     "set": "main",
+     "query_id": "q09",
+     "place": 6
+    }
+   ],
+   "card": {
+    "title": "Air Force One",
+    "year": 1997,
+    "about": true
+   }
+  },
+  {
+   "k": "j0098",
+   "request": "something calm and beautiful",
+   "film_id": "Q137652478",
+   "places": [
+    {
+     "arm": "G",
+     "set": "main",
+     "query_id": "q23",
+     "place": 2
+    }
+   ],
+   "card": {
+    "title": "Fjord",
+    "year": 2026,
+    "about": true
+   }
+  },
+  {
+   "k": "j0099",
+   "request": "like The Silence of the Lambs",
+   "film_id": "Q488169",
+   "places": [],
+   "control": {
+    "set": "relevance",
+    "query_id": "r14",
+    "expected": "fit"
+   },
+   "card": {
+    "title": "Memories of Murder",
+    "year": 2003,
+    "about": true
+   }
+  },
+  {
+   "k": "j0100",
+   "request": "like The Silence of the Lambs",
+   "film_id": "Q272608",
+   "places": [],
+   "control": {
+    "set": "relevance",
+    "query_id": "r14",
+    "expected": "fit"
+   },
+   "card": {
+    "title": "Mulholland Drive",
+    "year": 2001,
+    "about": true
+   }
+  },
+  {
+   "k": "j0101",
+   "request": "I want a good cry",
+   "film_id": "Q128502486",
+   "places": [
+    {
+     "arm": "G",
+     "set": "main",
+     "query_id": "q17",
+     "place": 2
+    }
+   ],
+   "card": {
+    "title": "Josephine",
+    "year": 2026,
+    "about": true
+   }
+  },
+  {
+   "k": "j0102",
+   "request": "a scary film for two, under 100 minutes",
+   "film_id": "Q39070473",
+   "places": [
+    {
+     "arm": "G0",
+     "set": "main",
+     "query_id": "q14",
+     "place": 2
+    },
+    {
+     "arm": "G",
+     "set": "main",
+     "query_id": "q14",
+     "place": 3
+    }
+   ],
+   "card": {
+    "title": "A Quiet Place",
+    "year": 2018,
+    "about": true
+   }
+  },
+  {
+   "k": "j0103",
+   "request": "Edge of the seat",
+   "film_id": "Q304074",
+   "places": [
+    {
+     "arm": "G0",
+     "set": "new",
+     "query_id": "n06",
+     "place": 4
+    },
+    {
+     "arm": "G",
+     "set": "new",
+     "query_id": "n06",
+     "place": 5
+    },
+    {
+     "arm": "G0",
+     "set": "new",
+     "query_id": "n18",
+     "place": 4
+    },
+    {
+     "arm": "G",
+     "set": "new",
+     "query_id": "n18",
+     "place": 5
+    }
+   ],
+   "card": {
+    "title": "In the Name of the Father",
+    "year": 1993,
+    "about": true
+   }
+  },
+  {
+   "k": "j0104",
+   "request": "something light for two, under 100 minutes",
+   "film_id": "Q504151",
+   "places": [],
+   "control": {
+    "set": "main",
+    "query_id": "q28",
+    "expected": "miss"
+   },
+   "card": {
+    "title": "Trading Places",
+    "year": 1983,
+    "about": true
+   }
+  },
+  {
+   "k": "j0105",
+   "request": "pure adrenaline",
+   "film_id": "Q1757288",
+   "places": [
+    {
+     "arm": "G0",
+     "set": "main",
+     "query_id": "q09",
+     "place": 1
+    },
+    {
+     "arm": "G",
+     "set": "main",
+     "query_id": "q09",
+     "place": 1
+    }
+   ],
+   "card": {
+    "title": "Mad Max: Fury Road",
+    "year": 2015,
+    "about": true
+   }
+  },
+  {
+   "k": "j0106",
+   "request": "an epic adventure",
+   "film_id": "Q201234",
+   "places": [
+    {
+     "arm": "G0",
+     "set": "main",
+     "query_id": "q21",
+     "place": 2
+    },
+    {
+     "arm": "G",
+     "set": "main",
+     "query_id": "q21",
+     "place": 3
+    }
+   ],
+   "card": {
+    "title": "The Adventures of Robin Hood",
+    "year": 1938,
+    "about": true
+   }
+  },
+  {
+   "k": "j0107",
+   "request": "a romantic film for a date",
+   "film_id": "Q506418",
+   "places": [
+    {
+     "arm": "G0",
+     "set": "main",
+     "query_id": "q07",
+     "place": 2
+    },
+    {
+     "arm": "G",
+     "set": "main",
+     "query_id": "q07",
+     "place": 3
+    }
+   ],
+   "card": {
+    "title": "The Princess Bride",
+    "year": 1987,
+    "about": true
+   }
+  },
+  {
+   "k": "j0108",
+   "request": "make me think, under 100 minutes",
+   "film_id": "Q2173967",
+   "places": [],
+   "control": {
+    "set": "main",
+    "query_id": "q48",
+    "expected": "miss"
+   },
+   "card": {
+    "title": "Exam",
+    "year": 2009,
+    "about": true
+   }
+  },
+  {
+   "k": "j0109",
+   "request": "dark and gritty",
+   "film_id": "Q304074",
+   "places": [
+    {
+     "arm": "G0",
+     "set": "main",
+     "query_id": "q19",
+     "place": 4
+    },
+    {
+     "arm": "G",
+     "set": "main",
+     "query_id": "q19",
+     "place": 5
+    }
+   ],
+   "card": {
+    "title": "In the Name of the Father",
+    "year": 1993,
+    "about": true
+   }
+  },
+  {
+   "k": "j0110",
+   "request": "Epic adventure",
+   "film_id": "Q66738105",
+   "places": [
+    {
+     "arm": "G0",
+     "set": "new",
+     "query_id": "n11",
+     "place": 3
+    },
+    {
+     "arm": "G",
+     "set": "new",
+     "query_id": "n11",
+     "place": 4
+    }
+   ],
+   "card": {
+    "title": "Raya and the Last Dragon",
+    "year": 2021,
+    "about": true
+   }
+  },
+  {
+   "k": "j0111",
+   "request": "make us laugh tonight",
+   "film_id": "Q223359",
+   "places": [
+    {
+     "arm": "G0",
+     "set": "main",
+     "query_id": "q03",
+     "place": 5
+    },
+    {
+     "arm": "G",
+     "set": "main",
+     "query_id": "q03",
+     "place": 6
+    }
+   ],
+   "card": {
+    "title": "Rio",
+    "year": 2011,
+    "about": true
+   }
+  },
+  {
+   "k": "j0112",
+   "request": "I want a good cry",
+   "film_id": "Q150804",
+   "places": [
+    {
+     "arm": "G0",
+     "set": "main",
+     "query_id": "q17",
+     "place": 1
+    },
+    {
+     "arm": "G",
+     "set": "main",
+     "query_id": "q17",
+     "place": 1
+    }
+   ],
+   "card": {
+    "title": "The Pianist",
+    "year": 2002,
+    "about": true
+   }
+  },
+  {
+   "k": "j0113",
+   "request": "a feel-good film for two, under 110 minutes, from someone who loves Amelie and The Grand Budapest Hotel",
+   "film_id": "Q490464",
+   "places": [
+    {
+     "arm": "G0",
+     "set": "main",
+     "query_id": "q06",
+     "place": 1
+    },
+    {
+     "arm": "G",
+     "set": "main",
+     "query_id": "q06",
+     "place": 1
+    }
+   ],
+   "card": {
+    "title": "Enchanted",
+    "year": 2007,
+    "about": true
+   }
+  },
+  {
+   "k": "j0114",
+   "request": "make me think, at most two hours, from someone who loves Inception and The Matrix",
+   "film_id": "Q25136235",
+   "places": [
+    {
+     "arm": "G0",
+     "set": "main",
+     "query_id": "q16",
+     "place": 4
+    },
+    {
+     "arm": "G",
+     "set": "main",
+     "query_id": "q16",
+     "place": 5
+    }
+   ],
+   "card": {
+    "title": "Get Out",
+    "year": 2017,
+    "about": true
+   }
+  },
+  {
+   "k": "j0115",
+   "request": "adrenaline for two, under 110 minutes, from someone who loves John Wick and Mad Max: Fury Road",
+   "film_id": "Q844887",
+   "places": [
+    {
+     "arm": "G0",
+     "set": "main",
+     "query_id": "q10",
+     "place": 4
+    },
+    {
+     "arm": "G",
+     "set": "main",
+     "query_id": "q10",
+     "place": 5
+    }
+   ],
+   "card": {
+    "title": "48 Hrs.",
+    "year": 1982,
+    "about": true
+   }
+  },
+  {
+   "k": "j0116",
+   "request": "Dark and gritty",
+   "film_id": "Q304074",
+   "places": [
+    {
+     "arm": "G0",
+     "set": "new",
+     "query_id": "n10",
+     "place": 4
+    },
+    {
+     "arm": "G",
+     "set": "new",
+     "query_id": "n10",
+     "place": 5
+    },
+    {
+     "arm": "G0",
+     "set": "new",
+     "query_id": "n22",
+     "place": 5
+    },
+    {
+     "arm": "G",
+     "set": "new",
+     "query_id": "n22",
+     "place": 6
+    }
+   ],
+   "card": {
+    "title": "In the Name of the Father",
+    "year": 1993,
+    "about": true
+   }
+  },
+  {
+   "k": "j0117",
+   "request": "Make me think",
+   "film_id": "Q695255",
+   "places": [],
+   "control": {
+    "set": "mood",
+    "query_id": "m15",
+    "expected": "fit"
+   },
+   "card": {
+    "title": "Persona",
+    "year": 1966,
+    "about": true
+   }
+  },
+  {
+   "k": "j0118",
+   "request": "Have a good cry",
+   "film_id": "Q645094",
+   "places": [
+    {
+     "arm": "G0",
+     "set": "new",
+     "query_id": "n09",
+     "place": 5
+    },
+    {
+     "arm": "G",
+     "set": "new",
+     "query_id": "n09",
+     "place": 6
+    }
+   ],
+   "card": {
+    "title": "The Best Years of Our Lives",
+    "year": 1946,
+    "about": true
+   }
+  },
+  {
+   "k": "j0119",
+   "request": "a scary film for two, under 100 minutes",
+   "film_id": "Q125058",
+   "places": [
+    {
+     "arm": "G0",
+     "set": "main",
+     "query_id": "q14",
+     "place": 4
+    },
+    {
+     "arm": "G",
+     "set": "main",
+     "query_id": "q14",
+     "place": 5
+    }
+   ],
+   "card": {
+    "title": "Henry: Portrait of a Serial Killer",
+    "year": 1986,
+    "about": true
+   }
+  },
+  {
+   "k": "j0120",
+   "request": "a feel-good film",
+   "film_id": "Q506418",
+   "places": [
+    {
+     "arm": "G0",
+     "set": "main",
+     "query_id": "q05",
+     "place": 5
+    },
+    {
+     "arm": "G",
+     "set": "main",
+     "query_id": "q05",
+     "place": 6
+    }
+   ],
+   "card": {
+    "title": "The Princess Bride",
+    "year": 1987,
+    "about": true
+   }
+  },
+  {
+   "k": "j0121",
+   "request": "like Arrival",
+   "film_id": "Q184843",
+   "places": [],
+   "control": {
+    "set": "relevance",
+    "query_id": "r04",
+    "expected": "fit"
+   },
+   "card": {
+    "title": "Blade Runner",
+    "year": 1982,
+    "about": true
+   }
+  },
+  {
+   "k": "j0122",
+   "request": "I want a good cry",
+   "film_id": "Q238245",
+   "places": [
+    {
+     "arm": "G0",
+     "set": "main",
+     "query_id": "q17",
+     "place": 2
+    },
+    {
+     "arm": "G",
+     "set": "main",
+     "query_id": "q17",
+     "place": 3
+    }
+   ],
+   "card": {
+    "title": "4 Months, 3 Weeks and 2 Days",
+    "year": 2007,
+    "about": true
+   }
+  },
+  {
+   "k": "j0123",
+   "request": "Make me laugh, at most 100 minutes",
+   "film_id": "Q30011713",
+   "places": [],
+   "control": {
+    "set": "mood",
+    "query_id": "m03",
+    "expected": "fit"
+   },
+   "card": {
+    "title": "Game Night",
+    "year": 2018,
+    "about": true
+   }
+  },
+  {
+   "k": "j0124",
+   "request": "I want a good cry",
+   "film_id": "Q19864603",
+   "places": [
+    {
+     "arm": "G0",
+     "set": "main",
+     "query_id": "q17",
+     "place": 3
+    },
+    {
+     "arm": "G",
+     "set": "main",
+     "query_id": "q17",
+     "place": 4
+    }
+   ],
+   "card": {
+    "title": "Manchester by the Sea",
+    "year": 2016,
+    "about": true
+   }
+  },
+  {
+   "k": "j0125",
+   "request": "make me think, under 100 minutes",
+   "film_id": "Q500044",
+   "places": [
+    {
+     "arm": "G0",
+     "set": "main",
+     "query_id": "q48",
+     "place": 3
+    },
+    {
+     "arm": "G",
+     "set": "main",
+     "query_id": "q48",
+     "place": 4
+    }
+   ],
+   "card": {
+    "title": "The Lady Vanishes",
+    "year": 1938,
+    "about": true
+   }
+  },
+  {
+   "k": "j0126",
+   "request": "make me laugh, under 100 minutes",
+   "film_id": "Q125908027",
+   "places": [
+    {
+     "arm": "G",
+     "set": "main",
+     "query_id": "q04",
+     "place": 2
+    }
+   ],
+   "card": {
+    "title": "The Naked Gun",
+    "year": 2025,
+    "about": true
+   }
+  },
+  {
+   "k": "j0127",
+   "request": "an epic adventure for two",
+   "film_id": "Q213081",
+   "places": [
+    {
+     "arm": "G0",
+     "set": "main",
+     "query_id": "q22",
+     "place": 1
+    },
+    {
+     "arm": "G",
+     "set": "main",
+     "query_id": "q22",
+     "place": 1
+    }
+   ],
+   "card": {
+    "title": "Star Trek",
+    "year": 2009,
+    "about": true
+   }
+  },
+  {
+   "k": "j0128",
+   "request": "Cozy",
+   "film_id": "Q200672",
+   "places": [
+    {
+     "arm": "G0",
+     "set": "new",
+     "query_id": "n01",
+     "place": 4
+    },
+    {
+     "arm": "G",
+     "set": "new",
+     "query_id": "n01",
+     "place": 5
+    },
+    {
+     "arm": "G0",
+     "set": "new",
+     "query_id": "n13",
+     "place": 4
+    },
+    {
+     "arm": "G",
+     "set": "new",
+     "query_id": "n13",
+     "place": 5
+    }
+   ],
+   "card": {
+    "title": "Notting Hill",
+    "year": 1999,
+    "about": true
+   }
+  },
+  {
+   "k": "j0129",
+   "request": "Make me think",
+   "film_id": "Q8885676",
+   "places": [
+    {
+     "arm": "G0",
+     "set": "new",
+     "query_id": "n08",
+     "place": 5
+    },
+    {
+     "arm": "G",
+     "set": "new",
+     "query_id": "n08",
+     "place": 6
+    }
+   ],
+   "card": {
+    "title": "Nausicaä of the Valley of the Wind",
+    "year": 1984,
+    "about": true
+   }
+  },
+  {
+   "k": "j0130",
+   "request": "dark and gritty, at most two hours",
+   "film_id": "Q220735",
+   "places": [
+    {
+     "arm": "G0",
+     "set": "main",
+     "query_id": "q20",
+     "place": 1
+    },
+    {
+     "arm": "G",
+     "set": "main",
+     "query_id": "q20",
+     "place": 1
+    }
+   ],
+   "card": {
+    "title": "The French Connection",
+    "year": 1971,
+    "about": true
+   }
+  },
+  {
+   "k": "j0131",
+   "request": "something cozy, under 100 minutes",
+   "film_id": "Q471169",
+   "places": [
+    {
+     "arm": "G0",
+     "set": "main",
+     "query_id": "q02",
+     "place": 4
+    },
+    {
+     "arm": "G",
+     "set": "main",
+     "query_id": "q02",
+     "place": 5
+    }
+   ],
+   "card": {
+    "title": "When Harry Met Sally",
+    "year": 1989,
+    "about": true
+   }
+  },
+  {
+   "k": "j0132",
+   "request": "Cozy",
+   "film_id": "Q577757",
+   "places": [
+    {
+     "arm": "G0",
+     "set": "new",
+     "query_id": "n01",
+     "place": 3
+    },
+    {
+     "arm": "G",
+     "set": "new",
+     "query_id": "n01",
+     "place": 4
+    }
+   ],
+   "card": {
+    "title": "Gigi",
+    "year": 1958,
+    "about": true
+   }
+  },
+  {
+   "k": "j0133",
+   "request": "dark and gritty, at most two hours",
+   "film_id": "Q15154975",
+   "places": [
+    {
+     "arm": "G0",
+     "set": "main",
+     "query_id": "q20",
+     "place": 2
+    },
+    {
+     "arm": "G",
+     "set": "main",
+     "query_id": "q20",
+     "place": 3
+    }
+   ],
+   "card": {
+    "title": "Nightcrawler",
+    "year": 2014,
+    "about": true
+   }
+  },
+  {
+   "k": "j0134",
+   "request": "a feel-good family film",
+   "film_id": "Q179018",
+   "places": [],
+   "control": {
+    "set": "main",
+    "query_id": "q45",
+    "expected": "miss"
+   },
+   "card": {
+    "title": "Seabiscuit",
+    "year": 2003,
+    "about": true
+   }
+  },
+  {
+   "k": "j0135",
+   "request": "edge of the seat",
+   "film_id": "Q304074",
+   "places": [
+    {
+     "arm": "G0",
+     "set": "main",
+     "query_id": "q11",
+     "place": 4
+    },
+    {
+     "arm": "G",
+     "set": "main",
+     "query_id": "q11",
+     "place": 5
+    }
+   ],
+   "card": {
+    "title": "In the Name of the Father",
+    "year": 1993,
+    "about": true
+   }
+  },
+  {
+   "k": "j0136",
+   "request": "edge of the seat, at most 90 minutes",
+   "film_id": "Q39070473",
+   "places": [
+    {
+     "arm": "G0",
+     "set": "main",
+     "query_id": "q47",
+     "place": 1
+    },
+    {
+     "arm": "G",
+     "set": "main",
+     "query_id": "q47",
+     "place": 1
+    }
+   ],
+   "card": {
+    "title": "A Quiet Place",
+    "year": 2018,
+    "about": true
+   }
+  },
+  {
+   "k": "j0137",
+   "request": "Adrenaline",
+   "film_id": "Q407184",
+   "places": [
+    {
+     "arm": "G0",
+     "set": "new",
+     "query_id": "n05",
+     "place": 5
+    },
+    {
+     "arm": "G",
+     "set": "new",
+     "query_id": "n05",
+     "place": 6
+    },
+    {
+     "arm": "G0",
+     "set": "new",
+     "query_id": "n17",
+     "place": 5
+    },
+    {
+     "arm": "G",
+     "set": "new",
+     "query_id": "n17",
+     "place": 6
+    }
+   ],
+   "card": {
+    "title": "Air Force One",
+    "year": 1997,
+    "about": true
+   }
+  },
+  {
+   "k": "j0138",
+   "request": "an epic adventure for two",
+   "film_id": "Q20502242",
+   "places": [
+    {
+     "arm": "G0",
+     "set": "main",
+     "query_id": "q22",
+     "place": 4
+    },
+    {
+     "arm": "G",
+     "set": "main",
+     "query_id": "q22",
+     "place": 5
+    }
+   ],
+   "card": {
+    "title": "Wonder Woman",
+    "year": 2017,
+    "about": true
+   }
+  },
+  {
+   "k": "j0139",
+   "request": "make me think",
+   "film_id": "Q110278",
+   "places": [],
+   "control": {
+    "set": "main",
+    "query_id": "q15",
+    "expected": "fit"
+   },
+   "card": {
+    "title": "Vanilla Sky",
+    "year": 2001,
+    "about": true
+   }
+  },
+  {
+   "k": "j0140",
+   "request": "something cozy, under 100 minutes",
+   "film_id": "Q191753",
+   "places": [
+    {
+     "arm": "G0",
+     "set": "main",
+     "query_id": "q02",
+     "place": 3
+    },
+    {
+     "arm": "G",
+     "set": "main",
+     "query_id": "q02",
+     "place": 4
+    }
+   ],
+   "card": {
+    "title": "Cinderella",
+    "year": 1950,
+    "about": true
+   }
+  },
+  {
+   "k": "j0141",
+   "request": "make us laugh tonight",
+   "film_id": "Q105031",
+   "places": [
+    {
+     "arm": "G0",
+     "set": "main",
+     "query_id": "q03",
+     "place": 3
+    },
+    {
+     "arm": "G",
+     "set": "main",
+     "query_id": "q03",
+     "place": 4
+    }
+   ],
+   "card": {
+    "title": "Home Alone",
+    "year": 1990,
+    "about": true
+   }
+  },
+  {
+   "k": "j0142",
+   "request": "a scary film for two, under 100 minutes",
+   "film_id": "Q1367317",
+   "places": [
+    {
+     "arm": "G0",
+     "set": "main",
+     "query_id": "q14",
+     "place": 3
+    },
+    {
+     "arm": "G",
+     "set": "main",
+     "query_id": "q14",
+     "place": 4
+    }
+   ],
+   "card": {
+    "title": "The Descent",
+    "year": 2005,
+    "about": true
+   }
+  },
+  {
+   "k": "j0143",
+   "request": "something calm and beautiful",
+   "film_id": "Q206576",
+   "places": [
+    {
+     "arm": "G0",
+     "set": "main",
+     "query_id": "q23",
+     "place": 5
+    },
+    {
+     "arm": "G",
+     "set": "main",
+     "query_id": "q23",
+     "place": 6
+    }
+   ],
+   "card": {
+    "title": "Hugo",
+    "year": 2011,
+    "about": true
+   }
+  },
+  {
+   "k": "j0144",
+   "request": "Scary",
+   "film_id": "Q108543",
+   "places": [
+    {
+     "arm": "G0",
+     "set": "new",
+     "query_id": "n07",
+     "place": 5
+    },
+    {
+     "arm": "G",
+     "set": "new",
+     "query_id": "n07",
+     "place": 6
+    }
+   ],
+   "card": {
+    "title": "Alien 3",
+    "year": 1992,
+    "about": true
+   }
+  },
+  {
+   "k": "j0145",
+   "request": "something light for two, under 100 minutes",
+   "film_id": "Q471169",
+   "places": [
+    {
+     "arm": "G0",
+     "set": "main",
+     "query_id": "q28",
+     "place": 4
+    },
+    {
+     "arm": "G",
+     "set": "main",
+     "query_id": "q28",
+     "place": 5
+    }
+   ],
+   "card": {
+    "title": "When Harry Met Sally",
+    "year": 1989,
+    "about": true
+   }
+  },
+  {
+   "k": "j0146",
+   "request": "something light for two, under 100 minutes",
+   "film_id": "Q125029885",
+   "places": [
+    {
+     "arm": "G",
+     "set": "main",
+     "query_id": "q28",
+     "place": 2
+    }
+   ],
+   "card": {
+    "title": "Bad Apples",
+    "year": 2025,
+    "about": true
+   }
+  },
+  {
+   "k": "j0147",
+   "request": "make me laugh, under 100 minutes",
+   "film_id": "Q118713",
+   "places": [
+    {
+     "arm": "G0",
+     "set": "main",
+     "query_id": "q04",
+     "place": 3
+    },
+    {
+     "arm": "G",
+     "set": "main",
+     "query_id": "q04",
+     "place": 4
+    }
+   ],
+   "card": {
+    "title": "Freaky Friday",
+    "year": 2003,
+    "about": true
+   }
+  },
+  {
+   "k": "j0148",
+   "request": "Edge of the seat",
+   "film_id": "Q134114136",
+   "places": [
+    {
+     "arm": "G",
+     "set": "new",
+     "query_id": "n06",
+     "place": 2
+    },
+    {
+     "arm": "G",
+     "set": "new",
+     "query_id": "n18",
+     "place": 2
+    }
+   ],
+   "card": {
+    "title": "The Only Living Pickpocket In New York",
+    "year": 2026,
+    "about": true
+   }
+  },
+  {
+   "k": "j0149",
+   "request": "Epic adventure",
+   "film_id": "Q123058740",
+   "places": [
+    {
+     "arm": "G",
+     "set": "new",
+     "query_id": "n11",
+     "place": 2
+    },
+    {
+     "arm": "G",
+     "set": "new",
+     "query_id": "n23",
+     "place": 2
+    }
+   ],
+   "card": {
+    "title": "Wildwood",
+    "year": 2026,
+    "about": true
+   }
+  },
+  {
+   "k": "j0150",
+   "request": "Cozy",
+   "film_id": "Q39571",
+   "places": [
+    {
+     "arm": "G0",
+     "set": "new",
+     "query_id": "n01",
+     "place": 5
+    },
+    {
+     "arm": "G",
+     "set": "new",
+     "query_id": "n01",
+     "place": 6
+    }
+   ],
+   "card": {
+    "title": "My Neighbor Totoro",
+    "year": 1988,
+    "about": true
+   }
+  },
+  {
+   "k": "j0151",
+   "request": "like The Grand Budapest Hotel, darker",
+   "film_id": "Q24053277",
+   "places": [],
+   "control": {
+    "set": "relevance",
+    "query_id": "r06",
+    "expected": "fit"
+   },
+   "card": {
+    "title": "Three Billboards Outside Ebbing, Missouri",
+    "year": 2017,
+    "about": true
+   }
+  },
+  {
+   "k": "j0152",
+   "request": "Have a good cry",
+   "film_id": "Q18002795",
+   "places": [
+    {
+     "arm": "G0",
+     "set": "new",
+     "query_id": "n09",
+     "place": 4
+    },
+    {
+     "arm": "G",
+     "set": "new",
+     "query_id": "n09",
+     "place": 5
+    },
+    {
+     "arm": "G0",
+     "set": "new",
+     "query_id": "n21",
+     "place": 4
+    },
+    {
+     "arm": "G",
+     "set": "new",
+     "query_id": "n21",
+     "place": 5
+    }
+   ],
+   "card": {
+    "title": "The Revenant",
+    "year": 2015,
+    "about": true
+   }
+  },
+  {
+   "k": "j0153",
+   "request": "Make me laugh",
+   "film_id": "Q18844656",
+   "places": [
+    {
+     "arm": "G0",
+     "set": "new",
+     "query_id": "n14",
+     "place": 5
+    },
+    {
+     "arm": "G",
+     "set": "new",
+     "query_id": "n14",
+     "place": 6
+    }
+   ],
+   "card": {
+    "title": "The Secret Life of Pets",
+    "year": 2016,
+    "about": true
+   }
+  },
+  {
+   "k": "j0154",
+   "request": "Epic adventure",
+   "film_id": "Q201234",
+   "places": [
+    {
+     "arm": "G0",
+     "set": "new",
+     "query_id": "n11",
+     "place": 2
+    },
+    {
+     "arm": "G",
+     "set": "new",
+     "query_id": "n11",
+     "place": 3
+    }
+   ],
+   "card": {
+    "title": "The Adventures of Robin Hood",
+    "year": 1938,
+    "about": true
+   }
+  },
+  {
+   "k": "j0155",
+   "request": "an epic adventure for two",
+   "film_id": "Q174284",
+   "places": [
+    {
+     "arm": "G0",
+     "set": "main",
+     "query_id": "q22",
+     "place": 5
+    },
+    {
+     "arm": "G",
+     "set": "main",
+     "query_id": "q22",
+     "place": 6
+    }
+   ],
+   "card": {
+    "title": "Raiders of the Lost Ark",
+    "year": 1981,
+    "about": true
+   }
+  },
+  {
+   "k": "j0156",
+   "request": "something light for two, under 100 minutes",
+   "film_id": "Q191753",
+   "places": [
+    {
+     "arm": "G0",
+     "set": "main",
+     "query_id": "q28",
+     "place": 3
+    },
+    {
+     "arm": "G",
+     "set": "main",
+     "query_id": "q28",
+     "place": 4
+    }
+   ],
+   "card": {
+    "title": "Cinderella",
+    "year": 1950,
+    "about": true
+   }
+  },
+  {
+   "k": "j0157",
+   "request": "a space adventure",
+   "film_id": "Q107940",
+   "places": [],
+   "control": {
+    "set": "relevance",
+    "query_id": "r18",
+    "expected": "fit"
+   },
+   "card": {
+    "title": "Star Trek: The Motion Picture",
+    "year": 1979,
+    "about": true
+   }
+  },
+  {
+   "k": "j0158",
+   "request": "pure adrenaline",
+   "film_id": "Q113244935",
+   "places": [
+    {
+     "arm": "G",
+     "set": "main",
+     "query_id": "q09",
+     "place": 2
+    }
+   ],
+   "card": {
+    "title": "Spider-Man: Brand New Day",
+    "year": 2026,
+    "about": true
+   }
+  },
+  {
+   "k": "j0159",
+   "request": "like The Godfather but lighter",
+   "film_id": "Q623443",
+   "places": [],
+   "control": {
+    "set": "main",
+    "query_id": "q37",
+    "expected": "miss"
+   },
+   "card": {
+    "title": "Wag the Dog",
+    "year": 1997,
+    "about": true
+   }
+  },
+  {
+   "k": "j0160",
+   "request": "edge of the seat, at most 90 minutes",
+   "film_id": "Q86427",
+   "places": [
+    {
+     "arm": "G0",
+     "set": "main",
+     "query_id": "q47",
+     "place": 2
+    },
+    {
+     "arm": "G",
+     "set": "main",
+     "query_id": "q47",
+     "place": 3
+    }
+   ],
+   "card": {
+    "title": "Breathless",
+    "year": 1960,
+    "about": true
+   }
+  },
+  {
+   "k": "j0161",
+   "request": "Make me laugh, at most 100 minutes",
+   "film_id": "Q1139794",
+   "places": [],
+   "control": {
+    "set": "mood",
+    "query_id": "m04",
+    "expected": "fit"
+   },
+   "card": {
+    "title": "The 40-Year-Old Virgin",
+    "year": 2005,
+    "about": true
+   }
+  },
+  {
+   "k": "j0162",
+   "request": "Cozy, at most 100 minutes, a couple",
+   "film_id": "Q720724",
+   "places": [],
+   "control": {
+    "set": "mood",
+    "query_id": "m02",
+    "expected": "fit"
+   },
+   "card": {
+    "title": "Babe",
+    "year": 1995,
+    "about": true
+   }
+  },
+  {
+   "k": "j0163",
+   "request": "an epic adventure",
+   "film_id": "Q174284",
+   "places": [
+    {
+     "arm": "G0",
+     "set": "main",
+     "query_id": "q21",
+     "place": 5
+    },
+    {
+     "arm": "G",
+     "set": "main",
+     "query_id": "q21",
+     "place": 6
+    }
+   ],
+   "card": {
+    "title": "Raiders of the Lost Ark",
+    "year": 1981,
+    "about": true
+   }
+  },
+  {
+   "k": "j0164",
+   "request": "make us laugh tonight",
+   "film_id": "Q318428",
+   "places": [
+    {
+     "arm": "G0",
+     "set": "main",
+     "query_id": "q03",
+     "place": 1
+    },
+    {
+     "arm": "G",
+     "set": "main",
+     "query_id": "q03",
+     "place": 1
+    }
+   ],
+   "card": {
+    "title": "Wallace & Gromit: The Curse of the Were-Rabbit",
+    "year": 2005,
+    "about": true
+   }
+  },
+  {
+   "k": "j0165",
+   "request": "Scary",
+   "film_id": "Q5540479",
+   "places": [
+    {
+     "arm": "G0",
+     "set": "new",
+     "query_id": "n07",
+     "place": 2
+    },
+    {
+     "arm": "G",
+     "set": "new",
+     "query_id": "n07",
+     "place": 3
+    }
+   ],
+   "card": {
+    "title": "The Conjuring",
+    "year": 2013,
+    "about": true
+   }
+  },
+  {
+   "k": "j0166",
+   "request": "Make me laugh",
+   "film_id": "Q318428",
+   "places": [
+    {
+     "arm": "G0",
+     "set": "new",
+     "query_id": "n02",
+     "place": 1
+    },
+    {
+     "arm": "G",
+     "set": "new",
+     "query_id": "n02",
+     "place": 1
+    },
+    {
+     "arm": "G0",
+     "set": "new",
+     "query_id": "n14",
+     "place": 1
+    },
+    {
+     "arm": "G",
+     "set": "new",
+     "query_id": "n14",
+     "place": 1
+    }
+   ],
+   "card": {
+    "title": "Wallace & Gromit: The Curse of the Were-Rabbit",
+    "year": 2005,
+    "about": true
+   }
+  },
+  {
+   "k": "j0167",
+   "request": "like Arrival",
+   "film_id": "Q3060692",
+   "places": [],
+   "control": {
+    "set": "relevance",
+    "query_id": "r04",
+    "expected": "fit"
+   },
+   "card": {
+    "title": "Europa Report",
+    "year": 2013,
+    "about": true
+   }
+  },
+  {
+   "k": "j0168",
+   "request": "adrenaline for two, under 110 minutes, from someone who loves John Wick and Mad Max: Fury Road",
+   "film_id": "Q331617",
+   "places": [
+    {
+     "arm": "G0",
+     "set": "main",
+     "query_id": "q10",
+     "place": 3
+    },
+    {
+     "arm": "G",
+     "set": "main",
+     "query_id": "q10",
+     "place": 4
+    }
+   ],
+   "card": {
+    "title": "Enter the Dragon",
+    "year": 1973,
+    "about": true
+   }
+  },
+  {
+   "k": "j0169",
+   "request": "a heist film with a clever twist",
+   "film_id": "Q7764599",
+   "places": [],
+   "control": {
+    "set": "main",
+    "query_id": "q27",
+    "expected": "miss"
+   },
+   "card": {
+    "title": "The Skeleton Twins",
+    "year": 2014,
+    "about": true
+   }
+  },
+  {
+   "k": "j0170",
+   "request": "a feel-good film for two, under 110 minutes, from someone who loves Amelie and The Grand Budapest Hotel",
+   "film_id": "Q960125",
+   "places": [
+    {
+     "arm": "G0",
+     "set": "main",
+     "query_id": "q06",
+     "place": 5
+    },
+    {
+     "arm": "G",
+     "set": "main",
+     "query_id": "q06",
+     "place": 6
+    }
+   ],
+   "card": {
+    "title": "Animal House",
+    "year": 1978,
+    "about": true
+   }
+  },
+  {
+   "k": "j0171",
+   "request": "make me think, at most two hours, from someone who loves Inception and The Matrix",
+   "film_id": "Q124373035",
+   "places": [
+    {
+     "arm": "G",
+     "set": "main",
+     "query_id": "q16",
+     "place": 2
+    }
+   ],
+   "card": {
+    "title": "Black Bag",
+    "year": 2025,
+    "about": true
+   }
+  },
+  {
+   "k": "j0172",
+   "request": "make me think, under 100 minutes",
+   "film_id": "Q266209",
+   "places": [
+    {
+     "arm": "G0",
+     "set": "main",
+     "query_id": "q48",
+     "place": 4
+    },
+    {
+     "arm": "G",
+     "set": "main",
+     "query_id": "q48",
+     "place": 5
+    }
+   ],
+   "card": {
+    "title": "Source Code",
+    "year": 2011,
+    "about": true
+   }
+  },
+  {
+   "k": "j0173",
+   "request": "Epic adventure",
+   "film_id": "Q213081",
+   "places": [
+    {
+     "arm": "G0",
+     "set": "new",
+     "query_id": "n11",
+     "place": 1
+    },
+    {
+     "arm": "G",
+     "set": "new",
+     "query_id": "n11",
+     "place": 1
+    },
+    {
+     "arm": "G0",
+     "set": "new",
+     "query_id": "n23",
+     "place": 1
+    },
+    {
+     "arm": "G",
+     "set": "new",
+     "query_id": "n23",
+     "place": 1
+    }
+   ],
+   "card": {
+    "title": "Star Trek",
+    "year": 2009,
+    "about": true
+   }
+  },
+  {
+   "k": "j0174",
+   "request": "Make me laugh",
+   "film_id": "Q858467",
+   "places": [
+    {
+     "arm": "G0",
+     "set": "new",
+     "query_id": "n02",
+     "place": 4
+    },
+    {
+     "arm": "G",
+     "set": "new",
+     "query_id": "n02",
+     "place": 5
+    }
+   ],
+   "card": {
+    "title": "Big",
+    "year": 1988,
+    "about": true
+   }
+  },
+  {
+   "k": "j0175",
+   "request": "Make me laugh, at most 100 minutes",
+   "film_id": "Q22236109",
+   "places": [],
+   "control": {
+    "set": "mood",
+    "query_id": "m03",
+    "expected": "fit"
+   },
+   "card": {
+    "title": "Hunt for the Wilderpeople",
+    "year": 2016,
+    "about": true
+   }
+  },
+  {
+   "k": "j0176",
+   "request": "something tense for two, under 110 minutes",
+   "film_id": "Q18703038",
+   "places": [
+    {
+     "arm": "G0",
+     "set": "main",
+     "query_id": "q12",
+     "place": 5
+    },
+    {
+     "arm": "G",
+     "set": "main",
+     "query_id": "q12",
+     "place": 6
+    }
+   ],
+   "card": {
+    "title": "10 Cloverfield Lane",
+    "year": 2016,
+    "about": true
+   }
+  },
+  {
+   "k": "j0177",
+   "request": "a slow, sad film that makes me think",
+   "film_id": "Q221090",
+   "places": [],
+   "control": {
+    "set": "relevance",
+    "query_id": "r02",
+    "expected": "fit"
+   },
+   "card": {
+    "title": "Children of Men",
+    "year": 2006,
+    "about": true
+   }
+  },
+  {
+   "k": "j0178",
+   "request": "something cozy, under 100 minutes",
+   "film_id": "Q125029885",
+   "places": [
+    {
+     "arm": "G",
+     "set": "main",
+     "query_id": "q02",
+     "place": 2
+    }
+   ],
+   "card": {
+    "title": "Bad Apples",
+    "year": 2025,
+    "about": true
+   }
+  },
+  {
+   "k": "j0179",
+   "request": "edge of the seat",
+   "film_id": "Q220735",
+   "places": [
+    {
+     "arm": "G0",
+     "set": "main",
+     "query_id": "q11",
+     "place": 1
+    },
+    {
+     "arm": "G",
+     "set": "main",
+     "query_id": "q11",
+     "place": 1
+    }
+   ],
+   "card": {
+    "title": "The French Connection",
+    "year": 1971,
+    "about": true
+   }
+  },
+  {
+   "k": "j0180",
+   "request": "dark and gritty",
+   "film_id": "Q3061599",
+   "places": [],
+   "control": {
+    "set": "main",
+    "query_id": "q19",
+    "expected": "fit"
+   },
+   "card": {
+    "title": "The Counselor",
+    "year": 2013,
+    "about": true
+   }
+  },
+  {
+   "k": "j0181",
+   "request": "a feel-good film",
+   "film_id": "Q182153",
+   "places": [
+    {
+     "arm": "G0",
+     "set": "main",
+     "query_id": "q05",
+     "place": 3
+    },
+    {
+     "arm": "G",
+     "set": "main",
+     "query_id": "q05",
+     "place": 4
+    }
+   ],
+   "card": {
+    "title": "Cars",
+    "year": 2006,
+    "about": true
+   }
+  },
+  {
+   "k": "j0182",
+   "request": "Calm and beautiful",
+   "film_id": "Q137652478",
+   "places": [
+    {
+     "arm": "G",
+     "set": "new",
+     "query_id": "n12",
+     "place": 2
+    },
+    {
+     "arm": "G",
+     "set": "new",
+     "query_id": "n24",
+     "place": 2
+    }
+   ],
+   "card": {
+    "title": "Fjord",
+    "year": 2026,
+    "about": true
+   }
+  },
+  {
+   "k": "j0183",
+   "request": "Cozy",
+   "film_id": "Q105031",
+   "places": [],
+   "control": {
+    "set": "mood",
+    "query_id": "m01",
+    "expected": "fit"
+   },
+   "card": {
+    "title": "Home Alone",
+    "year": 1990,
+    "about": true
+   }
+  },
+  {
+   "k": "j0184",
+   "request": "I want a good cry",
+   "film_id": "Q1169658",
+   "places": [],
+   "control": {
+    "set": "main",
+    "query_id": "q17",
+    "expected": "fit"
+   },
+   "card": {
+    "title": "The Song of Sparrows",
+    "year": 2008,
+    "about": true
+   }
+  },
+  {
+   "k": "j0185",
+   "request": "make us laugh tonight",
+   "film_id": "Q858467",
+   "places": [
+    {
+     "arm": "G0",
+     "set": "main",
+     "query_id": "q03",
+     "place": 4
+    },
+    {
+     "arm": "G",
+     "set": "main",
+     "query_id": "q03",
+     "place": 5
+    }
+   ],
+   "card": {
+    "title": "Big",
+    "year": 1988,
+    "about": true
+   }
+  },
+  {
+   "k": "j0186",
+   "request": "a feel-good sports film",
+   "film_id": "Q627438",
+   "places": [],
+   "control": {
+    "set": "main",
+    "query_id": "q34",
+    "expected": "miss"
+   },
+   "card": {
+    "title": "Arthur",
+    "year": 1981,
+    "about": true
+   }
+  },
+  {
+   "k": "j0187",
+   "request": "a feel-good film",
+   "film_id": "Q936037",
+   "places": [],
+   "control": {
+    "set": "main",
+    "query_id": "q05",
+    "expected": "fit"
+   },
+   "card": {
+    "title": "Victor/Victoria",
+    "year": 1982,
+    "about": true
+   }
+  },
+  {
+   "k": "j0188",
+   "request": "a feel-good film",
+   "film_id": "Q1139794",
+   "places": [
+    {
+     "arm": "G0",
+     "set": "main",
+     "query_id": "q05",
+     "place": 2
+    },
+    {
+     "arm": "G",
+     "set": "main",
+     "query_id": "q05",
+     "place": 3
+    }
+   ],
+   "card": {
+    "title": "The 40-Year-Old Virgin",
+    "year": 2005,
+    "about": true
+   }
+  },
+  {
+   "k": "j0189",
+   "request": "Make me think",
+   "film_id": "Q952142",
+   "places": [
+    {
+     "arm": "G0",
+     "set": "new",
+     "query_id": "n20",
+     "place": 4
+    },
+    {
+     "arm": "G",
+     "set": "new",
+     "query_id": "n20",
+     "place": 5
+    }
+   ],
+   "card": {
+    "title": "Three Colours: Red",
+    "year": 1994,
+    "about": true
+   }
+  },
+  {
+   "k": "j0190",
+   "request": "something cozy, under 100 minutes",
+   "film_id": "Q15055478",
+   "places": [
+    {
+     "arm": "G0",
+     "set": "main",
+     "query_id": "q02",
+     "place": 5
+    },
+    {
+     "arm": "G",
+     "set": "main",
+     "query_id": "q02",
+     "place": 6
+    }
+   ],
+   "card": {
+    "title": "Paddington",
+    "year": 2014,
+    "about": true
+   }
+  },
+  {
+   "k": "j0191",
+   "request": "adrenaline for two, under 110 minutes, from someone who loves John Wick and Mad Max: Fury Road",
+   "film_id": "Q126396314",
+   "places": [
+    {
+     "arm": "G0",
+     "set": "main",
+     "query_id": "q10",
+     "place": 5
+    },
+    {
+     "arm": "G",
+     "set": "main",
+     "query_id": "q10",
+     "place": 6
+    }
+   ],
+   "card": {
+    "title": "Predator: Badlands",
+    "year": 2025,
+    "about": true
+   }
+  },
+  {
+   "k": "j0192",
+   "request": "something light for two, under 100 minutes",
+   "film_id": "Q2477507",
+   "places": [],
+   "control": {
+    "set": "main",
+    "query_id": "q28",
+    "expected": "miss"
+   },
+   "card": {
+    "title": "Pollyanna",
+    "year": 1960,
+    "about": true
+   }
+  },
+  {
+   "k": "j0193",
+   "request": "scare me",
+   "film_id": "Q136163067",
+   "places": [
+    {
+     "arm": "G",
+     "set": "main",
+     "query_id": "q13",
+     "place": 2
+    }
+   ],
+   "card": {
+    "title": "Obsession",
+    "year": 2025,
+    "about": true
+   }
+  },
+  {
+   "k": "j0194",
+   "request": "Make me laugh",
+   "film_id": "Q960125",
+   "places": [
+    {
+     "arm": "G0",
+     "set": "new",
+     "query_id": "n14",
+     "place": 4
+    },
+    {
+     "arm": "G",
+     "set": "new",
+     "query_id": "n14",
+     "place": 5
+    }
+   ],
+   "card": {
+    "title": "Animal House",
+    "year": 1978,
+    "about": true
+   }
+  },
+  {
+   "k": "j0195",
+   "request": "Have a good cry",
+   "film_id": "Q128502486",
+   "places": [
+    {
+     "arm": "G",
+     "set": "new",
+     "query_id": "n09",
+     "place": 2
+    },
+    {
+     "arm": "G",
+     "set": "new",
+     "query_id": "n21",
+     "place": 2
+    }
+   ],
+   "card": {
+    "title": "Josephine",
+    "year": 2026,
+    "about": true
+   }
+  },
+  {
+   "k": "j0196",
+   "request": "Epic adventure",
+   "film_id": "Q174284",
+   "places": [
+    {
+     "arm": "G0",
+     "set": "new",
+     "query_id": "n11",
+     "place": 5
+    },
+    {
+     "arm": "G",
+     "set": "new",
+     "query_id": "n11",
+     "place": 6
+    },
+    {
+     "arm": "G0",
+     "set": "new",
+     "query_id": "n23",
+     "place": 4
+    },
+    {
+     "arm": "G",
+     "set": "new",
+     "query_id": "n23",
+     "place": 5
+    }
+   ],
+   "card": {
+    "title": "Raiders of the Lost Ark",
+    "year": 1981,
+    "about": true
+   }
+  },
+  {
+   "k": "j0197",
+   "request": "edge of the seat",
+   "film_id": "Q64004122",
+   "places": [
+    {
+     "arm": "G0",
+     "set": "main",
+     "query_id": "q11",
+     "place": 5
+    },
+    {
+     "arm": "G",
+     "set": "main",
+     "query_id": "q11",
+     "place": 6
+    }
+   ],
+   "control": {
+    "set": "main",
+    "query_id": "q11",
+    "expected": "fit"
+   },
+   "card": {
+    "title": "The Invisible Man",
+    "year": 2020,
+    "about": true
+   }
+  },
+  {
+   "k": "j0198",
+   "request": "an epic adventure",
+   "film_id": "Q20502242",
+   "places": [
+    {
+     "arm": "G0",
+     "set": "main",
+     "query_id": "q21",
+     "place": 4
+    },
+    {
+     "arm": "G",
+     "set": "main",
+     "query_id": "q21",
+     "place": 5
+    }
+   ],
+   "card": {
+    "title": "Wonder Woman",
+    "year": 2017,
+    "about": true
+   }
+  },
+  {
+   "k": "j0199",
+   "request": "Dark and gritty",
+   "film_id": "Q134114136",
+   "places": [
+    {
+     "arm": "G",
+     "set": "new",
+     "query_id": "n10",
+     "place": 2
+    },
+    {
+     "arm": "G",
+     "set": "new",
+     "query_id": "n22",
+     "place": 2
+    }
+   ],
+   "card": {
+    "title": "The Only Living Pickpocket In New York",
+    "year": 2026,
+    "about": true
+   }
+  },
+  {
+   "k": "j0200",
+   "request": "calm and beautiful for two, at most two hours",
+   "film_id": "Q136428321",
+   "places": [
+    {
+     "arm": "G",
+     "set": "main",
+     "query_id": "q24",
+     "place": 2
+    }
+   ],
+   "card": {
+    "title": "Wicker",
+    "year": 2026,
+    "about": true
+   }
+  },
+  {
+   "k": "j0201",
+   "request": "an epic adventure for two",
+   "film_id": "Q66738105",
+   "places": [
+    {
+     "arm": "G0",
+     "set": "main",
+     "query_id": "q22",
+     "place": 3
+    },
+    {
+     "arm": "G",
+     "set": "main",
+     "query_id": "q22",
+     "place": 4
+    }
+   ],
+   "card": {
+    "title": "Raya and the Last Dragon",
+    "year": 2021,
+    "about": true
+   }
+  },
+  {
+   "k": "j0202",
+   "request": "make me think, under 100 minutes",
+   "film_id": "Q271830",
+   "places": [
+    {
+     "arm": "G0",
+     "set": "main",
+     "query_id": "q48",
+     "place": 5
+    },
+    {
+     "arm": "G",
+     "set": "main",
+     "query_id": "q48",
+     "place": 6
+    }
+   ],
+   "card": {
+    "title": "The Third Man",
+    "year": 1949,
+    "about": true
+   }
+  },
+  {
+   "k": "j0203",
+   "request": "Edge of the seat",
+   "film_id": "Q220735",
+   "places": [
+    {
+     "arm": "G0",
+     "set": "new",
+     "query_id": "n06",
+     "place": 1
+    },
+    {
+     "arm": "G",
+     "set": "new",
+     "query_id": "n06",
+     "place": 1
+    },
+    {
+     "arm": "G0",
+     "set": "new",
+     "query_id": "n18",
+     "place": 1
+    },
+    {
+     "arm": "G",
+     "set": "new",
+     "query_id": "n18",
+     "place": 1
+    }
+   ],
+   "card": {
+    "title": "The French Connection",
+    "year": 1971,
+    "about": true
+   }
+  },
+  {
+   "k": "j0204",
+   "request": "something funny with the kids, under 100 minutes",
+   "film_id": "Q74671",
+   "places": [],
+   "control": {
+    "set": "main",
+    "query_id": "q44",
+    "expected": "fit"
+   },
+   "card": {
+    "title": "Diary of a Wimpy Kid",
+    "year": 2010,
+    "about": true
+   }
+  },
+  {
+   "k": "j0205",
+   "request": "edge of the seat, at most 90 minutes",
+   "film_id": "Q45386",
+   "places": [
+    {
+     "arm": "G0",
+     "set": "main",
+     "query_id": "q47",
+     "place": 3
+    },
+    {
+     "arm": "G",
+     "set": "main",
+     "query_id": "q47",
+     "place": 4
+    }
+   ],
+   "card": {
+    "title": "Invasion of the Body Snatchers",
+    "year": 1956,
+    "about": true
+   }
+  },
+  {
+   "k": "j0206",
+   "request": "calm and beautiful for two, at most two hours",
+   "film_id": "Q203574",
+   "places": [
+    {
+     "arm": "G0",
+     "set": "main",
+     "query_id": "q24",
+     "place": 3
+    },
+    {
+     "arm": "G",
+     "set": "main",
+     "query_id": "q24",
+     "place": 4
+    }
+   ],
+   "card": {
+    "title": "A Room with a View",
+    "year": 1986,
+    "about": true
+   }
+  },
+  {
+   "k": "j0207",
+   "request": "Have a good cry",
+   "film_id": "Q150804",
+   "places": [
+    {
+     "arm": "G0",
+     "set": "new",
+     "query_id": "n09",
+     "place": 1
+    },
+    {
+     "arm": "G",
+     "set": "new",
+     "query_id": "n09",
+     "place": 1
+    },
+    {
+     "arm": "G0",
+     "set": "new",
+     "query_id": "n21",
+     "place": 1
+    },
+    {
+     "arm": "G",
+     "set": "new",
+     "query_id": "n21",
+     "place": 1
+    }
+   ],
+   "card": {
+    "title": "The Pianist",
+    "year": 2002,
+    "about": true
+   }
+  },
+  {
+   "k": "j0208",
+   "request": "Feel good",
+   "film_id": "Q6144664",
+   "places": [
+    {
+     "arm": "G0",
+     "set": "new",
+     "query_id": "n15",
+     "place": 5
+    },
+    {
+     "arm": "G",
+     "set": "new",
+     "query_id": "n15",
+     "place": 6
+    }
+   ],
+   "card": {
+    "title": "Inside Out",
+    "year": 2015,
+    "about": true
+   }
+  },
+  {
+   "k": "j0209",
+   "request": "a romantic film for a date",
+   "film_id": "Q237116",
+   "places": [
+    {
+     "arm": "G0",
+     "set": "main",
+     "query_id": "q07",
+     "place": 1
+    },
+    {
+     "arm": "G",
+     "set": "main",
+     "query_id": "q07",
+     "place": 1
+    }
+   ],
+   "card": {
+    "title": "Marty",
+    "year": 1955,
+    "about": true
+   }
+  },
+  {
+   "k": "j0210",
+   "request": "dark and gritty",
+   "film_id": "Q133654",
+   "places": [
+    {
+     "arm": "G0",
+     "set": "main",
+     "query_id": "q19",
+     "place": 3
+    },
+    {
+     "arm": "G",
+     "set": "main",
+     "query_id": "q19",
+     "place": 4
+    }
+   ],
+   "card": {
+    "title": "The Silence of the Lambs",
+    "year": 1991,
+    "about": true
+   }
+  },
+  {
+   "k": "j0211",
+   "request": "make me laugh, under 100 minutes",
+   "film_id": "Q278513",
+   "places": [
+    {
+     "arm": "G0",
+     "set": "main",
+     "query_id": "q04",
+     "place": 4
+    },
+    {
+     "arm": "G",
+     "set": "main",
+     "query_id": "q04",
+     "place": 5
+    }
+   ],
+   "card": {
+    "title": "The Awful Truth",
+    "year": 1937,
+    "about": true
+   }
+  },
+  {
+   "k": "j0212",
+   "request": "make me think",
+   "film_id": "Q126683577",
+   "places": [
+    {
+     "arm": "G",
+     "set": "main",
+     "query_id": "q15",
+     "place": 2
+    }
+   ],
+   "card": {
+    "title": "Disclosure Day",
+    "year": 2026,
+    "about": true
+   }
+  },
+  {
+   "k": "j0213",
+   "request": "something calm and beautiful",
+   "film_id": "Q330113",
+   "places": [],
+   "control": {
+    "set": "main",
+    "query_id": "q23",
+    "expected": "miss"
+   },
+   "card": {
+    "title": "March of the Penguins",
+    "year": 2005,
+    "about": true
+   }
+  },
+  {
+   "k": "j0214",
+   "request": "Adrenaline",
+   "film_id": "Q80322358",
+   "places": [
+    {
+     "arm": "G0",
+     "set": "new",
+     "query_id": "n05",
+     "place": 3
+    },
+    {
+     "arm": "G",
+     "set": "new",
+     "query_id": "n05",
+     "place": 4
+    },
+    {
+     "arm": "G0",
+     "set": "new",
+     "query_id": "n17",
+     "place": 3
+    },
+    {
+     "arm": "G",
+     "set": "new",
+     "query_id": "n17",
+     "place": 4
+    }
+   ],
+   "card": {
+    "title": "John Wick: Chapter 4",
+    "year": 2023,
+    "about": true
+   }
+  },
+  {
+   "k": "j0215",
+   "request": "Have a good cry",
+   "film_id": "Q19864603",
+   "places": [
+    {
+     "arm": "G0",
+     "set": "new",
+     "query_id": "n09",
+     "place": 3
+    },
+    {
+     "arm": "G",
+     "set": "new",
+     "query_id": "n09",
+     "place": 4
+    },
+    {
+     "arm": "G0",
+     "set": "new",
+     "query_id": "n21",
+     "place": 5
+    },
+    {
+     "arm": "G",
+     "set": "new",
+     "query_id": "n21",
+     "place": 6
+    }
+   ],
+   "card": {
+    "title": "Manchester by the Sea",
+    "year": 2016,
+    "about": true
+   }
+  },
+  {
+   "k": "j0216",
+   "request": "something tense for two, under 110 minutes",
+   "film_id": "Q45386",
+   "places": [
+    {
+     "arm": "G0",
+     "set": "main",
+     "query_id": "q12",
+     "place": 4
+    },
+    {
+     "arm": "G",
+     "set": "main",
+     "query_id": "q12",
+     "place": 5
+    }
+   ],
+   "card": {
+    "title": "Invasion of the Body Snatchers",
+    "year": 1956,
+    "about": true
+   }
+  },
+  {
+   "k": "j0217",
+   "request": "make me think",
+   "film_id": "Q208269",
+   "places": [
+    {
+     "arm": "G0",
+     "set": "main",
+     "query_id": "q15",
+     "place": 2
+    },
+    {
+     "arm": "G",
+     "set": "main",
+     "query_id": "q15",
+     "place": 3
+    }
+   ],
+   "card": {
+    "title": "Eternal Sunshine of the Spotless Mind",
+    "year": 2004,
+    "about": true
+   }
+  },
+  {
+   "k": "j0218",
+   "request": "Make me laugh",
+   "film_id": "Q106392679",
+   "places": [
+    {
+     "arm": "G",
+     "set": "new",
+     "query_id": "n14",
+     "place": 2
+    }
+   ],
+   "card": {
+    "title": "Coyote vs. Acme",
+    "year": 2026,
+    "about": true
+   }
+  },
+  {
+   "k": "j0219",
+   "request": "Cozy",
+   "film_id": "Q191753",
+   "places": [
+    {
+     "arm": "G0",
+     "set": "new",
+     "query_id": "n13",
+     "place": 3
+    },
+    {
+     "arm": "G",
+     "set": "new",
+     "query_id": "n13",
+     "place": 4
+    }
+   ],
+   "card": {
+    "title": "Cinderella",
+    "year": 1950,
+    "about": true
+   }
+  },
+  {
+   "k": "j0220",
+   "request": "Feel good",
+   "film_id": "Q182153",
+   "places": [
+    {
+     "arm": "G0",
+     "set": "new",
+     "query_id": "n03",
+     "place": 3
+    },
+    {
+     "arm": "G",
+     "set": "new",
+     "query_id": "n03",
+     "place": 4
+    }
+   ],
+   "card": {
+    "title": "Cars",
+    "year": 2006,
+    "about": true
+   }
+  },
+  {
+   "k": "j0221",
+   "request": "something cozy for the two of us",
+   "film_id": "Q200672",
+   "places": [
+    {
+     "arm": "G0",
+     "set": "main",
+     "query_id": "q01",
+     "place": 4
+    },
+    {
+     "arm": "G",
+     "set": "main",
+     "query_id": "q01",
+     "place": 5
+    }
+   ],
+   "card": {
+    "title": "Notting Hill",
+    "year": 1999,
+    "about": true
+   }
+  },
+  {
+   "k": "j0222",
+   "request": "Romantic",
+   "film_id": "Q237116",
+   "places": [
+    {
+     "arm": "G0",
+     "set": "new",
+     "query_id": "n04",
+     "place": 1
+    },
+    {
+     "arm": "G",
+     "set": "new",
+     "query_id": "n04",
+     "place": 1
+    },
+    {
+     "arm": "G0",
+     "set": "new",
+     "query_id": "n16",
+     "place": 2
+    },
+    {
+     "arm": "G",
+     "set": "new",
+     "query_id": "n16",
+     "place": 3
+    }
+   ],
+   "card": {
+    "title": "Marty",
+    "year": 1955,
+    "about": true
+   }
+  },
+  {
+   "k": "j0223",
+   "request": "make me laugh, under 100 minutes",
+   "film_id": "Q1214743",
+   "places": [],
+   "control": {
+    "set": "main",
+    "query_id": "q04",
+    "expected": "fit"
+   },
+   "card": {
+    "title": "At the Circus",
+    "year": 1939,
+    "about": true
+   }
+  },
+  {
+   "k": "j0224",
+   "request": "something light for two, under 100 minutes",
+   "film_id": "Q15055478",
+   "places": [
+    {
+     "arm": "G0",
+     "set": "main",
+     "query_id": "q28",
+     "place": 5
+    },
+    {
+     "arm": "G",
+     "set": "main",
+     "query_id": "q28",
+     "place": 6
+    }
+   ],
+   "card": {
+    "title": "Paddington",
+    "year": 2014,
+    "about": true
+   }
+  },
+  {
+   "k": "j0225",
+   "request": "a music documentary",
+   "film_id": "Q13255497",
+   "places": [],
+   "control": {
+    "set": "main",
+    "query_id": "q36",
+    "expected": "miss"
+   },
+   "card": {
+    "title": "Birdman",
+    "year": 2014,
+    "about": true
+   }
+  },
+  {
+   "k": "j0226",
+   "request": "Have a good cry",
+   "film_id": "Q503313",
+   "places": [
+    {
+     "arm": "G0",
+     "set": "new",
+     "query_id": "n21",
+     "place": 3
+    },
+    {
+     "arm": "G",
+     "set": "new",
+     "query_id": "n21",
+     "place": 4
+    }
+   ],
+   "card": {
+    "title": "Ordinary People",
+    "year": 1980,
+    "about": true
+   }
+  },
+  {
+   "k": "j0227",
+   "request": "something calm and beautiful",
+   "film_id": "Q273704",
+   "places": [],
+   "control": {
+    "set": "main",
+    "query_id": "q23",
+    "expected": "miss"
+   },
+   "card": {
+    "title": "West Side Story",
+    "year": 1961,
+    "about": true
+   }
+  },
+  {
+   "k": "j0228",
+   "request": "Epic adventure",
+   "film_id": "Q20502242",
+   "places": [
+    {
+     "arm": "G0",
+     "set": "new",
+     "query_id": "n11",
+     "place": 4
+    },
+    {
+     "arm": "G",
+     "set": "new",
+     "query_id": "n11",
+     "place": 5
+    }
+   ],
+   "card": {
+    "title": "Wonder Woman",
+    "year": 2017,
+    "about": true
+   }
+  },
+  {
+   "k": "j0229",
+   "request": "something cozy, under 100 minutes",
+   "film_id": "Q237116",
+   "places": [
+    {
+     "arm": "G0",
+     "set": "main",
+     "query_id": "q02",
+     "place": 2
+    },
+    {
+     "arm": "G",
+     "set": "main",
+     "query_id": "q02",
+     "place": 3
+    }
+   ],
+   "card": {
+    "title": "Marty",
+    "year": 1955,
+    "about": true
+   }
+  },
+  {
+   "k": "j0230",
+   "request": "I want a good cry",
+   "film_id": "Q18002795",
+   "places": [
+    {
+     "arm": "G0",
+     "set": "main",
+     "query_id": "q17",
+     "place": 4
+    },
+    {
+     "arm": "G",
+     "set": "main",
+     "query_id": "q17",
+     "place": 5
+    }
+   ],
+   "card": {
+    "title": "The Revenant",
+    "year": 2015,
+    "about": true
+   }
+  },
+  {
+   "k": "j0231",
+   "request": "dark and gritty, at most two hours",
+   "film_id": "Q133654",
+   "places": [
+    {
+     "arm": "G0",
+     "set": "main",
+     "query_id": "q20",
+     "place": 3
+    },
+    {
+     "arm": "G",
+     "set": "main",
+     "query_id": "q20",
+     "place": 4
+    }
+   ],
+   "card": {
+    "title": "The Silence of the Lambs",
+    "year": 1991,
+    "about": true
+   }
+  },
+  {
+   "k": "j0232",
+   "request": "Make me think",
+   "film_id": "Q208269",
+   "places": [
+    {
+     "arm": "G0",
+     "set": "new",
+     "query_id": "n08",
+     "place": 2
+    },
+    {
+     "arm": "G",
+     "set": "new",
+     "query_id": "n08",
+     "place": 3
+    }
+   ],
+   "card": {
+    "title": "Eternal Sunshine of the Spotless Mind",
+    "year": 2004,
+    "about": true
+   }
+  },
+  {
+   "k": "j0233",
+   "request": "pure adrenaline",
+   "film_id": "Q80322358",
+   "places": [
+    {
+     "arm": "G0",
+     "set": "main",
+     "query_id": "q09",
+     "place": 3
+    },
+    {
+     "arm": "G",
+     "set": "main",
+     "query_id": "q09",
+     "place": 4
+    }
+   ],
+   "card": {
+    "title": "John Wick: Chapter 4",
+    "year": 2023,
+    "about": true
+   }
+  },
+  {
+   "k": "j0234",
+   "request": "Feel good",
+   "film_id": "Q209170",
+   "places": [
+    {
+     "arm": "G0",
+     "set": "new",
+     "query_id": "n03",
+     "place": 1
+    },
+    {
+     "arm": "G",
+     "set": "new",
+     "query_id": "n03",
+     "place": 1
+    }
+   ],
+   "card": {
+    "title": "Mary Poppins",
+    "year": 1964,
+    "about": true
+   }
+  },
+  {
+   "k": "j0235",
+   "request": "make us laugh tonight",
+   "film_id": "Q832047",
+   "places": [
+    {
+     "arm": "G0",
+     "set": "main",
+     "query_id": "q03",
+     "place": 2
+    },
+    {
+     "arm": "G",
+     "set": "main",
+     "query_id": "q03",
+     "place": 3
+    }
+   ],
+   "card": {
+    "title": "The Naked Gun: From the Files of Police Squad!",
+    "year": 1988,
+    "about": true
+   }
+  },
+  {
+   "k": "j0236",
+   "request": "I want a good cry",
+   "film_id": "Q645094",
+   "places": [
+    {
+     "arm": "G0",
+     "set": "main",
+     "query_id": "q17",
+     "place": 5
+    },
+    {
+     "arm": "G",
+     "set": "main",
+     "query_id": "q17",
+     "place": 6
+    }
+   ],
+   "card": {
+    "title": "The Best Years of Our Lives",
+    "year": 1946,
+    "about": true
+   }
+  },
+  {
+   "k": "j0237",
+   "request": "a romantic film for a date",
+   "film_id": "Q25136757",
+   "places": [
+    {
+     "arm": "G0",
+     "set": "main",
+     "query_id": "q07",
+     "place": 4
+    },
+    {
+     "arm": "G",
+     "set": "main",
+     "query_id": "q07",
+     "place": 5
+    }
+   ],
+   "card": {
+    "title": "Call Me by Your Name",
+    "year": 2017,
+    "about": true
+   }
+  },
+  {
+   "k": "j0238",
+   "request": "like The Godfather but lighter",
+   "film_id": "Q24815",
+   "places": [],
+   "control": {
+    "set": "main",
+    "query_id": "q37",
+    "expected": "miss"
+   },
+   "card": {
+    "title": "Citizen Kane",
+    "year": 1941,
+    "about": true
+   }
+  },
+  {
+   "k": "j0239",
+   "request": "a moving film for two",
+   "film_id": "Q238245",
+   "places": [
+    {
+     "arm": "G0",
+     "set": "main",
+     "query_id": "q18",
+     "place": 2
+    },
+    {
+     "arm": "G",
+     "set": "main",
+     "query_id": "q18",
+     "place": 3
+    }
+   ],
+   "card": {
+    "title": "4 Months, 3 Weeks and 2 Days",
+    "year": 2007,
+    "about": true
+   }
+  },
+  {
+   "k": "j0240",
+   "request": "scare me",
+   "film_id": "Q5540479",
+   "places": [
+    {
+     "arm": "G0",
+     "set": "main",
+     "query_id": "q13",
+     "place": 2
+    },
+    {
+     "arm": "G",
+     "set": "main",
+     "query_id": "q13",
+     "place": 3
+    }
+   ],
+   "card": {
+    "title": "The Conjuring",
+    "year": 2013,
+    "about": true
+   }
+  },
+  {
+   "k": "j0241",
+   "request": "something cozy for the two of us",
+   "film_id": "Q39571",
+   "places": [
+    {
+     "arm": "G0",
+     "set": "main",
+     "query_id": "q01",
+     "place": 5
+    },
+    {
+     "arm": "G",
+     "set": "main",
+     "query_id": "q01",
+     "place": 6
+    }
+   ],
+   "card": {
+    "title": "My Neighbor Totoro",
+    "year": 1988,
+    "about": true
+   }
+  },
+  {
+   "k": "j0242",
+   "request": "a feel-good film",
+   "film_id": "Q135713425",
+   "places": [
+    {
+     "arm": "G",
+     "set": "main",
+     "query_id": "q05",
+     "place": 2
+    }
+   ],
+   "card": {
+    "title": "Focker-in-Law",
+    "year": 2026,
+    "about": true
+   }
+  },
+  {
+   "k": "j0243",
+   "request": "make me laugh, under 100 minutes",
+   "film_id": "Q832047",
+   "places": [
+    {
+     "arm": "G0",
+     "set": "main",
+     "query_id": "q04",
+     "place": 2
+    },
+    {
+     "arm": "G",
+     "set": "main",
+     "query_id": "q04",
+     "place": 3
+    }
+   ],
+   "card": {
+    "title": "The Naked Gun: From the Files of Police Squad!",
+    "year": 1988,
+    "about": true
+   }
+  },
+  {
+   "k": "j0244",
+   "request": "Feel good",
+   "film_id": "Q506418",
+   "places": [
+    {
+     "arm": "G0",
+     "set": "new",
+     "query_id": "n03",
+     "place": 5
+    },
+    {
+     "arm": "G",
+     "set": "new",
+     "query_id": "n03",
+     "place": 6
+    }
+   ],
+   "card": {
+    "title": "The Princess Bride",
+    "year": 1987,
+    "about": true
+   }
+  },
+  {
+   "k": "j0245",
+   "request": "make us laugh tonight",
+   "film_id": "Q125908027",
+   "places": [
+    {
+     "arm": "G",
+     "set": "main",
+     "query_id": "q03",
+     "place": 2
+    }
+   ],
+   "card": {
+    "title": "The Naked Gun",
+    "year": 2025,
+    "about": true
+   }
+  },
+  {
+   "k": "j0246",
+   "request": "Romantic",
+   "film_id": "Q125726790",
+   "places": [
+    {
+     "arm": "G",
+     "set": "new",
+     "query_id": "n04",
+     "place": 2
+    },
+    {
+     "arm": "G",
+     "set": "new",
+     "query_id": "n16",
+     "place": 2
+    }
+   ],
+   "card": {
+    "title": "Materialists",
+    "year": 2025,
+    "about": true
+   }
+  },
+  {
+   "k": "j0247",
+   "request": "Make me laugh",
+   "film_id": "Q949879",
+   "places": [
+    {
+     "arm": "G0",
+     "set": "new",
+     "query_id": "n14",
+     "place": 3
+    },
+    {
+     "arm": "G",
+     "set": "new",
+     "query_id": "n14",
+     "place": 4
+    }
+   ],
+   "card": {
+    "title": "Elf",
+    "year": 2003,
+    "about": true
+   }
+  },
+  {
+   "k": "j0248",
+   "request": "adrenaline for two, under 110 minutes, from someone who loves John Wick and Mad Max: Fury Road",
+   "film_id": "Q644276",
+   "places": [
+    {
+     "arm": "G0",
+     "set": "main",
+     "query_id": "q10",
+     "place": 2
+    },
+    {
+     "arm": "G",
+     "set": "main",
+     "query_id": "q10",
+     "place": 3
+    }
+   ],
+   "card": {
+    "title": "Unstoppable",
+    "year": 2010,
+    "about": true
+   }
+  },
+  {
+   "k": "j0249",
+   "request": "a scary film for two, under 100 minutes",
+   "film_id": "Q725842",
+   "places": [
+    {
+     "arm": "G0",
+     "set": "main",
+     "query_id": "q14",
+     "place": 5
+    },
+    {
+     "arm": "G",
+     "set": "main",
+     "query_id": "q14",
+     "place": 6
+    }
+   ],
+   "card": {
+    "title": "Monster House",
+    "year": 2006,
+    "about": true
+   }
+  },
+  {
+   "k": "j0250",
+   "request": "a feel-good film",
+   "film_id": "Q525415",
+   "places": [],
+   "control": {
+    "set": "main",
+    "query_id": "q05",
+    "expected": "fit"
+   },
+   "card": {
+    "title": "My Big Fat Greek Wedding",
+    "year": 2002,
+    "about": true
+   }
+  },
+  {
+   "k": "j0251",
+   "request": "a courtroom drama",
+   "film_id": "Q65058737",
+   "places": [],
+   "control": {
+    "set": "relevance",
+    "query_id": "r01",
+    "expected": "fit"
+   },
+   "card": {
+    "title": "Richard Jewell",
+    "year": 2019,
+    "about": true
+   }
+  },
+  {
+   "k": "j0252",
+   "request": "edge of the seat, at most 90 minutes",
+   "film_id": "Q390052",
+   "places": [],
+   "control": {
+    "set": "main",
+    "query_id": "q47",
+    "expected": "miss"
+   },
+   "card": {
+    "title": "The Talented Mr. Ripley",
+    "year": 1999,
+    "about": true
+   }
+  },
+  {
+   "k": "j0253",
+   "request": "Make me think",
+   "film_id": "Q83808444",
+   "places": [
+    {
+     "arm": "G0",
+     "set": "new",
+     "query_id": "n08",
+     "place": 4
+    },
+    {
+     "arm": "G",
+     "set": "new",
+     "query_id": "n08",
+     "place": 5
+    }
+   ],
+   "card": {
+    "title": "Everything Everywhere All at Once",
+    "year": 2022,
+    "about": true
+   }
+  },
+  {
+   "k": "j0254",
+   "request": "a feel-good film for two, under 110 minutes, from someone who loves Amelie and The Grand Budapest Hotel",
+   "film_id": "Q858467",
+   "places": [
+    {
+     "arm": "G0",
+     "set": "main",
+     "query_id": "q06",
+     "place": 4
+    },
+    {
+     "arm": "G",
+     "set": "main",
+     "query_id": "q06",
+     "place": 5
+    }
+   ],
+   "card": {
+    "title": "Big",
+    "year": 1988,
+    "about": true
+   }
+  },
+  {
+   "k": "j0255",
+   "request": "a scary film for two, under 100 minutes",
+   "film_id": "Q221103",
+   "places": [
+    {
+     "arm": "G0",
+     "set": "main",
+     "query_id": "q14",
+     "place": 1
+    },
+    {
+     "arm": "G",
+     "set": "main",
+     "query_id": "q14",
+     "place": 1
+    }
+   ],
+   "card": {
+    "title": "Halloween",
+    "year": 1978,
+    "about": true
+   }
+  },
+  {
+   "k": "j0256",
+   "request": "Dark and gritty",
+   "film_id": "Q126699",
+   "places": [
+    {
+     "arm": "G0",
+     "set": "new",
+     "query_id": "n22",
+     "place": 4
+    },
+    {
+     "arm": "G",
+     "set": "new",
+     "query_id": "n22",
+     "place": 5
+    }
+   ],
+   "card": {
+    "title": "Gran Torino",
+    "year": 2008,
+    "about": true
+   }
+  },
+  {
+   "k": "j0257",
+   "request": "Have a good cry",
+   "film_id": "Q238245",
+   "places": [
+    {
+     "arm": "G0",
+     "set": "new",
+     "query_id": "n09",
+     "place": 2
+    },
+    {
+     "arm": "G",
+     "set": "new",
+     "query_id": "n09",
+     "place": 3
+    }
+   ],
+   "card": {
+    "title": "4 Months, 3 Weeks and 2 Days",
+    "year": 2007,
+    "about": true
+   }
+  },
+  {
+   "k": "j0258",
+   "request": "calm and beautiful for two, at most two hours",
+   "film_id": "Q207921",
+   "places": [
+    {
+     "arm": "G0",
+     "set": "main",
+     "query_id": "q24",
+     "place": 2
+    },
+    {
+     "arm": "G",
+     "set": "main",
+     "query_id": "q24",
+     "place": 3
+    }
+   ],
+   "card": {
+    "title": "Chariots of Fire",
+    "year": 1981,
+    "about": true
+   }
+  },
+  {
+   "k": "j0259",
+   "request": "Cozy",
+   "film_id": "Q135713425",
+   "places": [
+    {
+     "arm": "G",
+     "set": "new",
+     "query_id": "n01",
+     "place": 2
+    },
+    {
+     "arm": "G",
+     "set": "new",
+     "query_id": "n13",
+     "place": 2
+    }
+   ],
+   "card": {
+    "title": "Focker-in-Law",
+    "year": 2026,
+    "about": true
+   }
+  },
+  {
+   "k": "j0260",
+   "request": "a moving film for two",
+   "film_id": "Q645094",
+   "places": [
+    {
+     "arm": "G0",
+     "set": "main",
+     "query_id": "q18",
+     "place": 5
+    },
+    {
+     "arm": "G",
+     "set": "main",
+     "query_id": "q18",
+     "place": 6
+    }
+   ],
+   "card": {
+    "title": "The Best Years of Our Lives",
+    "year": 1946,
+    "about": true
+   }
+  },
+  {
+   "k": "j0261",
+   "request": "a romance, at most two hours",
+   "film_id": "Q125726790",
+   "places": [
+    {
+     "arm": "G",
+     "set": "main",
+     "query_id": "q08",
+     "place": 2
+    }
+   ],
+   "card": {
+    "title": "Materialists",
+    "year": 2025,
+    "about": true
+   }
+  },
+  {
+   "k": "j0262",
+   "request": "Romantic",
+   "film_id": "Q201293",
+   "places": [
+    {
+     "arm": "G0",
+     "set": "new",
+     "query_id": "n04",
+     "place": 5
+    },
+    {
+     "arm": "G",
+     "set": "new",
+     "query_id": "n04",
+     "place": 6
+    },
+    {
+     "arm": "G0",
+     "set": "new",
+     "query_id": "n16",
+     "place": 5
+    },
+    {
+     "arm": "G",
+     "set": "new",
+     "query_id": "n16",
+     "place": 6
+    }
+   ],
+   "card": {
+    "title": "Roman Holiday",
+    "year": 1953,
+    "about": true
+   }
+  },
+  {
+   "k": "j0263",
+   "request": "Scary",
+   "film_id": "Q103569",
+   "places": [
+    {
+     "arm": "G0",
+     "set": "new",
+     "query_id": "n07",
+     "place": 1
+    },
+    {
+     "arm": "G",
+     "set": "new",
+     "query_id": "n07",
+     "place": 1
+    },
+    {
+     "arm": "G0",
+     "set": "new",
+     "query_id": "n19",
+     "place": 1
+    },
+    {
+     "arm": "G",
+     "set": "new",
+     "query_id": "n19",
+     "place": 1
+    }
+   ],
+   "card": {
+    "title": "Alien",
+    "year": 1979,
+    "about": true
+   }
+  },
+  {
+   "k": "j0264",
+   "request": "Adrenaline",
+   "film_id": "Q150047",
+   "places": [],
+   "control": {
+    "set": "mood",
+    "query_id": "m09",
+    "expected": "fit"
+   },
+   "card": {
+    "title": "Crank",
+    "year": 2006,
+    "about": true
+   }
+  },
+  {
+   "k": "j0265",
+   "request": "something cozy, under 100 minutes",
+   "film_id": "Q922193",
+   "places": [
+    {
+     "arm": "G0",
+     "set": "main",
+     "query_id": "q02",
+     "place": 1
+    },
+    {
+     "arm": "G",
+     "set": "main",
+     "query_id": "q02",
+     "place": 1
+    }
+   ],
+   "card": {
+    "title": "Winnie the Pooh",
+    "year": 2011,
+    "about": true
+   }
+  },
+  {
+   "k": "j0266",
+   "request": "adrenaline for two, under 110 minutes, from someone who loves John Wick and Mad Max: Fury Road",
+   "film_id": "Q125933907",
+   "places": [
+    {
+     "arm": "G",
+     "set": "main",
+     "query_id": "q10",
+     "place": 2
+    }
+   ],
+   "card": {
+    "title": "Companion",
+    "year": 2025,
+    "about": true
+   }
+  },
+  {
+   "k": "j0267",
+   "request": "Calm and beautiful",
+   "film_id": "Q207921",
+   "places": [
+    {
+     "arm": "G0",
+     "set": "new",
+     "query_id": "n12",
+     "place": 4
+    },
+    {
+     "arm": "G",
+     "set": "new",
+     "query_id": "n12",
+     "place": 5
+    },
+    {
+     "arm": "G0",
+     "set": "new",
+     "query_id": "n24",
+     "place": 5
+    },
+    {
+     "arm": "G",
+     "set": "new",
+     "query_id": "n24",
+     "place": 6
+    }
+   ],
+   "card": {
+    "title": "Chariots of Fire",
+    "year": 1981,
+    "about": true
+   }
+  },
+  {
+   "k": "j0268",
+   "request": "Calm and beautiful",
+   "film_id": "Q203574",
+   "places": [
+    {
+     "arm": "G0",
+     "set": "new",
+     "query_id": "n24",
+     "place": 2
+    },
+    {
+     "arm": "G",
+     "set": "new",
+     "query_id": "n24",
+     "place": 3
+    }
+   ],
+   "card": {
+    "title": "A Room with a View",
+    "year": 1986,
+    "about": true
+   }
+  },
+  {
+   "k": "j0269",
+   "request": "Romantic",
+   "film_id": "Q25136757",
+   "places": [
+    {
+     "arm": "G0",
+     "set": "new",
+     "query_id": "n04",
+     "place": 4
+    },
+    {
+     "arm": "G",
+     "set": "new",
+     "query_id": "n04",
+     "place": 5
+    },
+    {
+     "arm": "G0",
+     "set": "new",
+     "query_id": "n16",
+     "place": 4
+    },
+    {
+     "arm": "G",
+     "set": "new",
+     "query_id": "n16",
+     "place": 5
+    }
+   ],
+   "card": {
+    "title": "Call Me by Your Name",
+    "year": 2017,
+    "about": true
+   }
+  },
+  {
+   "k": "j0270",
+   "request": "edge of the seat",
+   "film_id": "Q15154975",
+   "places": [
+    {
+     "arm": "G0",
+     "set": "main",
+     "query_id": "q11",
+     "place": 2
+    },
+    {
+     "arm": "G",
+     "set": "main",
+     "query_id": "q11",
+     "place": 3
+    }
+   ],
+   "card": {
+    "title": "Nightcrawler",
+    "year": 2014,
+    "about": true
+   }
+  },
+  {
+   "k": "j0271",
+   "request": "Adrenaline",
+   "film_id": "Q113244935",
+   "places": [
+    {
+     "arm": "G",
+     "set": "new",
+     "query_id": "n05",
+     "place": 2
+    },
+    {
+     "arm": "G",
+     "set": "new",
+     "query_id": "n17",
+     "place": 2
+    }
+   ],
+   "card": {
+    "title": "Spider-Man: Brand New Day",
+    "year": 2026,
+    "about": true
+   }
+  },
+  {
+   "k": "j0272",
+   "request": "edge of the seat, at most 90 minutes",
+   "film_id": "Q1087883",
+   "places": [
+    {
+     "arm": "G0",
+     "set": "main",
+     "query_id": "q47",
+     "place": 5
+    },
+    {
+     "arm": "G",
+     "set": "main",
+     "query_id": "q47",
+     "place": 6
+    }
+   ],
+   "card": {
+    "title": "Chronicle",
+    "year": 2012,
+    "about": true
+   }
+  },
+  {
+   "k": "j0273",
+   "request": "a funny film about a road trip",
+   "film_id": "Q775970",
+   "places": [],
+   "control": {
+    "set": "main",
+    "query_id": "q31",
+    "expected": "miss"
+   },
+   "card": {
+    "title": "The Full Monty",
+    "year": 1997,
+    "about": true
+   }
+  },
+  {
+   "k": "j0274",
+   "request": "edge of the seat, at most 90 minutes",
+   "film_id": "Q20026847",
+   "places": [],
+   "control": {
+    "set": "main",
+    "query_id": "q47",
+    "expected": "miss"
+   },
+   "card": {
+    "title": "Hell or High Water",
+    "year": 2016,
+    "about": true
+   }
+  },
+  {
+   "k": "j0275",
+   "request": "a moving film for two",
+   "film_id": "Q18002795",
+   "places": [
+    {
+     "arm": "G0",
+     "set": "main",
+     "query_id": "q18",
+     "place": 4
+    },
+    {
+     "arm": "G",
+     "set": "main",
+     "query_id": "q18",
+     "place": 5
+    }
+   ],
+   "card": {
+    "title": "The Revenant",
+    "year": 2015,
+    "about": true
+   }
+  },
+  {
+   "k": "j0276",
+   "request": "Feel good",
+   "film_id": "Q1139794",
+   "places": [
+    {
+     "arm": "G0",
+     "set": "new",
+     "query_id": "n03",
+     "place": 2
+    },
+    {
+     "arm": "G",
+     "set": "new",
+     "query_id": "n03",
+     "place": 3
+    }
+   ],
+   "card": {
+    "title": "The 40-Year-Old Virgin",
+    "year": 2005,
+    "about": true
+   }
+  },
+  {
+   "k": "j0277",
+   "request": "Have a good cry",
+   "film_id": "Q184255",
+   "places": [
+    {
+     "arm": "G0",
+     "set": "new",
+     "query_id": "n21",
+     "place": 2
+    },
+    {
+     "arm": "G",
+     "set": "new",
+     "query_id": "n21",
+     "place": 3
+    }
+   ],
+   "card": {
+    "title": "Million Dollar Baby",
+    "year": 2004,
+    "about": true
+   }
+  },
+  {
+   "k": "j0278",
+   "request": "a slow-burn psychological horror",
+   "film_id": "Q104123",
+   "places": [],
+   "control": {
+    "set": "main",
+    "query_id": "q33",
+    "expected": "miss"
+   },
+   "card": {
+    "title": "Pulp Fiction",
+    "year": 1994,
+    "about": true
+   }
+  },
+  {
+   "k": "j0279",
+   "request": "like Die Hard, shorter",
+   "film_id": "Q216720",
+   "places": [],
+   "control": {
+    "set": "relevance",
+    "query_id": "r11",
+    "expected": "fit"
+   },
+   "card": {
+    "title": "The Rock",
+    "year": 1996,
+    "about": true
+   }
+  },
+  {
+   "k": "j0280",
+   "request": "something light for two, under 100 minutes",
+   "film_id": "Q20762680",
+   "places": [],
+   "control": {
+    "set": "main",
+    "query_id": "q28",
+    "expected": "miss"
+   },
+   "card": {
+    "title": "Jumanji: Welcome to the Jungle",
+    "year": 2017,
+    "about": true
+   }
+  },
+  {
+   "k": "j0281",
+   "request": "make me think",
+   "film_id": "Q20382729",
+   "places": [
+    {
+     "arm": "G0",
+     "set": "main",
+     "query_id": "q15",
+     "place": 1
+    },
+    {
+     "arm": "G",
+     "set": "main",
+     "query_id": "q15",
+     "place": 1
+    }
+   ],
+   "card": {
+    "title": "Arrival",
+    "year": 2016,
+    "about": true
+   }
+  },
+  {
+   "k": "j0282",
+   "request": "Cozy",
+   "film_id": "Q15055478",
+   "places": [
+    {
+     "arm": "G0",
+     "set": "new",
+     "query_id": "n13",
+     "place": 5
+    },
+    {
+     "arm": "G",
+     "set": "new",
+     "query_id": "n13",
+     "place": 6
+    }
+   ],
+   "card": {
+    "title": "Paddington",
+    "year": 2014,
+    "about": true
+   }
+  },
+  {
+   "k": "j0283",
+   "request": "Scary",
+   "film_id": "Q1367317",
+   "places": [
+    {
+     "arm": "G0",
+     "set": "new",
+     "query_id": "n07",
+     "place": 3
+    },
+    {
+     "arm": "G",
+     "set": "new",
+     "query_id": "n07",
+     "place": 4
+    },
+    {
+     "arm": "G0",
+     "set": "new",
+     "query_id": "n19",
+     "place": 5
+    },
+    {
+     "arm": "G",
+     "set": "new",
+     "query_id": "n19",
+     "place": 6
+    }
+   ],
+   "card": {
+    "title": "The Descent",
+    "year": 2005,
+    "about": true
+   }
+  },
+  {
+   "k": "j0284",
+   "request": "Adrenaline",
+   "film_id": "Q1757288",
+   "places": [
+    {
+     "arm": "G0",
+     "set": "new",
+     "query_id": "n05",
+     "place": 1
+    },
+    {
+     "arm": "G",
+     "set": "new",
+     "query_id": "n05",
+     "place": 1
+    },
+    {
+     "arm": "G0",
+     "set": "new",
+     "query_id": "n17",
+     "place": 1
+    },
+    {
+     "arm": "G",
+     "set": "new",
+     "query_id": "n17",
+     "place": 1
+    }
+   ],
+   "card": {
+    "title": "Mad Max: Fury Road",
+    "year": 2015,
+    "about": true
+   }
+  },
+  {
+   "k": "j0285",
+   "request": "Adrenaline, at most 120 minutes",
+   "film_id": "Q683663",
+   "places": [],
+   "control": {
+    "set": "mood",
+    "query_id": "m10",
+    "expected": "fit"
+   },
+   "card": {
+    "title": "Twister",
+    "year": 1996,
+    "about": true
+   }
+  },
+  {
+   "k": "j0286",
+   "request": "Make me think",
+   "film_id": "Q126683577",
+   "places": [
+    {
+     "arm": "G",
+     "set": "new",
+     "query_id": "n08",
+     "place": 2
+    },
+    {
+     "arm": "G",
+     "set": "new",
+     "query_id": "n20",
+     "place": 2
+    }
+   ],
+   "card": {
+    "title": "Disclosure Day",
+    "year": 2026,
+    "about": true
+   }
+  },
+  {
+   "k": "j0287",
+   "request": "pure adrenaline",
+   "film_id": "Q108006",
+   "places": [
+    {
+     "arm": "G0",
+     "set": "main",
+     "query_id": "q09",
+     "place": 2
+    },
+    {
+     "arm": "G",
+     "set": "main",
+     "query_id": "q09",
+     "place": 3
+    }
+   ],
+   "card": {
+    "title": "Speed",
+    "year": 1994,
+    "about": true
+   }
+  },
+  {
+   "k": "j0288",
+   "request": "Epic adventure",
+   "film_id": "Q80379",
+   "places": [],
+   "control": {
+    "set": "mood",
+    "query_id": "m21",
+    "expected": "fit"
+   },
+   "card": {
+    "title": "The Hobbit: An Unexpected Journey",
+    "year": 2012,
+    "about": true
+   }
+  },
+  {
+   "k": "j0289",
+   "request": "Epic adventure",
+   "film_id": "Q124378349",
+   "places": [
+    {
+     "arm": "G0",
+     "set": "new",
+     "query_id": "n23",
+     "place": 5
+    },
+    {
+     "arm": "G",
+     "set": "new",
+     "query_id": "n23",
+     "place": 6
+    }
+   ],
+   "card": {
+    "title": "The Wild Robot",
+    "year": 2024,
+    "about": true
+   }
+  },
+  {
+   "k": "j0290",
+   "request": "a romance, at most two hours",
+   "film_id": "Q201293",
+   "places": [
+    {
+     "arm": "G0",
+     "set": "main",
+     "query_id": "q08",
+     "place": 4
+    },
+    {
+     "arm": "G",
+     "set": "main",
+     "query_id": "q08",
+     "place": 5
+    }
+   ],
+   "card": {
+    "title": "Roman Holiday",
+    "year": 1953,
+    "about": true
+   }
+  },
+  {
+   "k": "j0291",
+   "request": "Calm and beautiful",
+   "film_id": "Q643263",
+   "places": [
+    {
+     "arm": "G0",
+     "set": "new",
+     "query_id": "n12",
+     "place": 3
+    },
+    {
+     "arm": "G",
+     "set": "new",
+     "query_id": "n12",
+     "place": 4
+    }
+   ],
+   "card": {
+    "title": "Sense and Sensibility",
+    "year": 1995,
+    "about": true
+   }
+  },
+  {
+   "k": "j0292",
+   "request": "make me think, under 100 minutes",
+   "film_id": "Q952142",
+   "places": [
+    {
+     "arm": "G0",
+     "set": "main",
+     "query_id": "q48",
+     "place": 1
+    },
+    {
+     "arm": "G",
+     "set": "main",
+     "query_id": "q48",
+     "place": 1
+    }
+   ],
+   "card": {
+    "title": "Three Colours: Red",
+    "year": 1994,
+    "about": true
+   }
+  },
+  {
+   "k": "j0293",
+   "request": "Make me laugh",
+   "film_id": "Q125908027",
+   "places": [
+    {
+     "arm": "G",
+     "set": "new",
+     "query_id": "n02",
+     "place": 2
+    }
+   ],
+   "card": {
+    "title": "The Naked Gun",
+    "year": 2025,
+    "about": true
+   }
+  },
+  {
+   "k": "j0294",
+   "request": "Romantic",
+   "film_id": "Q506418",
+   "places": [
+    {
+     "arm": "G0",
+     "set": "new",
+     "query_id": "n04",
+     "place": 2
+    },
+    {
+     "arm": "G",
+     "set": "new",
+     "query_id": "n04",
+     "place": 3
+    },
+    {
+     "arm": "G0",
+     "set": "new",
+     "query_id": "n16",
+     "place": 1
+    },
+    {
+     "arm": "G",
+     "set": "new",
+     "query_id": "n16",
+     "place": 1
+    }
+   ],
+   "card": {
+    "title": "The Princess Bride",
+    "year": 1987,
+    "about": true
+   }
+  },
+  {
+   "k": "j0295",
+   "request": "something tense for two, under 110 minutes",
+   "film_id": "Q954816",
+   "places": [],
+   "control": {
+    "set": "main",
+    "query_id": "q12",
+    "expected": "fit"
+   },
+   "card": {
+    "title": "Repulsion",
+    "year": 1965,
+    "about": true
+   }
+  },
+  {
+   "k": "j0296",
+   "request": "make me think, at most two hours, from someone who loves Inception and The Matrix",
+   "film_id": "Q208269",
+   "places": [
+    {
+     "arm": "G0",
+     "set": "main",
+     "query_id": "q16",
+     "place": 2
+    },
+    {
+     "arm": "G",
+     "set": "main",
+     "query_id": "q16",
+     "place": 3
+    }
+   ],
+   "card": {
+    "title": "Eternal Sunshine of the Spotless Mind",
+    "year": 2004,
+    "about": true
+   }
+  },
+  {
+   "k": "j0297",
+   "request": "make me think, under 100 minutes",
+   "film_id": "Q214801",
+   "places": [
+    {
+     "arm": "G0",
+     "set": "main",
+     "query_id": "q48",
+     "place": 2
+    },
+    {
+     "arm": "G",
+     "set": "main",
+     "query_id": "q48",
+     "place": 3
+    }
+   ],
+   "card": {
+    "title": "The Truman Show",
+    "year": 1998,
+    "about": true
+   }
+  },
+  {
+   "k": "j0298",
+   "request": "something tense for two, under 110 minutes",
+   "film_id": "Q836298",
+   "places": [
+    {
+     "arm": "G0",
+     "set": "main",
+     "query_id": "q12",
+     "place": 3
+    },
+    {
+     "arm": "G",
+     "set": "main",
+     "query_id": "q12",
+     "place": 4
+    }
+   ],
+   "card": {
+    "title": "The Omen",
+    "year": 1976,
+    "about": true
+   }
+  },
+  {
+   "k": "j0299",
+   "request": "scare me",
+   "film_id": "Q103569",
+   "places": [
+    {
+     "arm": "G0",
+     "set": "main",
+     "query_id": "q13",
+     "place": 1
+    },
+    {
+     "arm": "G",
+     "set": "main",
+     "query_id": "q13",
+     "place": 1
+    }
+   ],
+   "card": {
+    "title": "Alien",
+    "year": 1979,
+    "about": true
+   }
+  },
+  {
+   "k": "j0300",
+   "request": "Make me laugh",
+   "film_id": "Q223359",
+   "places": [
+    {
+     "arm": "G0",
+     "set": "new",
+     "query_id": "n02",
+     "place": 5
+    },
+    {
+     "arm": "G",
+     "set": "new",
+     "query_id": "n02",
+     "place": 6
+    }
+   ],
+   "card": {
+    "title": "Rio",
+    "year": 2011,
+    "about": true
+   }
+  },
+  {
+   "k": "j0301",
+   "request": "make me think",
+   "film_id": "Q83808444",
+   "places": [
+    {
+     "arm": "G0",
+     "set": "main",
+     "query_id": "q15",
+     "place": 4
+    },
+    {
+     "arm": "G",
+     "set": "main",
+     "query_id": "q15",
+     "place": 5
+    }
+   ],
+   "card": {
+    "title": "Everything Everywhere All at Once",
+    "year": 2022,
+    "about": true
+   }
+  },
+  {
+   "k": "j0302",
+   "request": "calm and beautiful for two, at most two hours",
+   "film_id": "Q1169942",
+   "places": [
+    {
+     "arm": "G0",
+     "set": "main",
+     "query_id": "q24",
+     "place": 4
+    },
+    {
+     "arm": "G",
+     "set": "main",
+     "query_id": "q24",
+     "place": 5
+    }
+   ],
+   "card": {
+    "title": "Close to Eden",
+    "year": 1991,
+    "about": true
+   }
+  },
+  {
+   "k": "j0303",
+   "request": "something cozy, under 100 minutes",
+   "film_id": "Q834165",
+   "places": [],
+   "control": {
+    "set": "main",
+    "query_id": "q02",
+    "expected": "miss"
+   },
+   "card": {
+    "title": "Looney Tunes: Back in Action",
+    "year": 2003,
+    "about": true
+   }
+  },
+  {
+   "k": "j0304",
+   "request": "a war film about friendship between soldiers",
+   "film_id": "Q1415964",
+   "places": [],
+   "control": {
+    "set": "main",
+    "query_id": "q32",
+    "expected": "miss"
+   },
+   "card": {
+    "title": "Warrior",
+    "year": 2011,
+    "about": true
+   }
+  },
+  {
+   "k": "j0305",
+   "request": "Dark and gritty",
+   "film_id": "Q15154975",
+   "places": [
+    {
+     "arm": "G0",
+     "set": "new",
+     "query_id": "n10",
+     "place": 2
+    },
+    {
+     "arm": "G",
+     "set": "new",
+     "query_id": "n10",
+     "place": 3
+    },
+    {
+     "arm": "G0",
+     "set": "new",
+     "query_id": "n22",
+     "place": 3
+    },
+    {
+     "arm": "G",
+     "set": "new",
+     "query_id": "n22",
+     "place": 4
+    }
+   ],
+   "card": {
+    "title": "Nightcrawler",
+    "year": 2014,
+    "about": true
+   }
+  },
+  {
+   "k": "j0306",
+   "request": "Romantic",
+   "film_id": "Q451603",
+   "places": [
+    {
+     "arm": "G0",
+     "set": "new",
+     "query_id": "n04",
+     "place": 3
+    },
+    {
+     "arm": "G",
+     "set": "new",
+     "query_id": "n04",
+     "place": 4
+    },
+    {
+     "arm": "G0",
+     "set": "new",
+     "query_id": "n16",
+     "place": 3
+    },
+    {
+     "arm": "G",
+     "set": "new",
+     "query_id": "n16",
+     "place": 4
+    }
+   ],
+   "card": {
+    "title": "On Golden Pond",
+    "year": 1982,
+    "about": true
+   }
+  },
+  {
+   "k": "j0307",
+   "request": "something calm and beautiful",
+   "film_id": "Q1045889",
+   "places": [
+    {
+     "arm": "G0",
+     "set": "main",
+     "query_id": "q23",
+     "place": 1
+    },
+    {
+     "arm": "G",
+     "set": "main",
+     "query_id": "q23",
+     "place": 1
+    }
+   ],
+   "card": {
+    "title": "Only Yesterday",
+    "year": 1991,
+    "about": true
+   }
+  },
+  {
+   "k": "j0308",
+   "request": "dark and gritty, at most two hours",
+   "film_id": "Q329448",
+   "places": [],
+   "control": {
+    "set": "main",
+    "query_id": "q20",
+    "expected": "miss"
+   },
+   "card": {
+    "title": "Public Enemies",
+    "year": 2009,
+    "about": true
+   }
+  },
+  {
+   "k": "j0309",
+   "request": "make me laugh, under 100 minutes",
+   "film_id": "Q223359",
+   "places": [
+    {
+     "arm": "G0",
+     "set": "main",
+     "query_id": "q04",
+     "place": 5
+    },
+    {
+     "arm": "G",
+     "set": "main",
+     "query_id": "q04",
+     "place": 6
+    }
+   ],
+   "card": {
+    "title": "Rio",
+    "year": 2011,
+    "about": true
+   }
+  },
+  {
+   "k": "j0310",
+   "request": "an epic adventure",
+   "film_id": "Q213081",
+   "places": [
+    {
+     "arm": "G0",
+     "set": "main",
+     "query_id": "q21",
+     "place": 1
+    },
+    {
+     "arm": "G",
+     "set": "main",
+     "query_id": "q21",
+     "place": 1
+    }
+   ],
+   "card": {
+    "title": "Star Trek",
+    "year": 2009,
+    "about": true
+   }
+  },
+  {
+   "k": "j0311",
+   "request": "like The Godfather but lighter",
+   "film_id": "Q34414",
+   "places": [],
+   "control": {
+    "set": "main",
+    "query_id": "q37",
+    "expected": "miss"
+   },
+   "card": {
+    "title": "Rear Window",
+    "year": 1954,
+    "about": true
+   }
+  },
+  {
+   "k": "j0312",
+   "request": "Calm and beautiful",
+   "film_id": "Q18428",
+   "places": [
+    {
+     "arm": "G0",
+     "set": "new",
+     "query_id": "n12",
+     "place": 2
+    },
+    {
+     "arm": "G",
+     "set": "new",
+     "query_id": "n12",
+     "place": 3
+    }
+   ],
+   "card": {
+    "title": "Amarcord",
+    "year": 1973,
+    "about": true
+   }
+  },
+  {
+   "k": "j0313",
+   "request": "a romantic film for a date",
+   "film_id": "Q451603",
+   "places": [
+    {
+     "arm": "G0",
+     "set": "main",
+     "query_id": "q07",
+     "place": 3
+    },
+    {
+     "arm": "G",
+     "set": "main",
+     "query_id": "q07",
+     "place": 4
+    }
+   ],
+   "card": {
+    "title": "On Golden Pond",
+    "year": 1982,
+    "about": true
+   }
+  },
+  {
+   "k": "j0314",
+   "request": "a romance, at most two hours",
+   "film_id": "Q304394",
+   "places": [
+    {
+     "arm": "G0",
+     "set": "main",
+     "query_id": "q08",
+     "place": 5
+    },
+    {
+     "arm": "G",
+     "set": "main",
+     "query_id": "q08",
+     "place": 6
+    }
+   ],
+   "card": {
+    "title": "Show Me Love",
+    "year": 1998,
+    "about": true
+   }
+  },
+  {
+   "k": "j0315",
+   "request": "a feel-good film",
+   "film_id": "Q208632",
+   "places": [
+    {
+     "arm": "G0",
+     "set": "main",
+     "query_id": "q05",
+     "place": 4
+    },
+    {
+     "arm": "G",
+     "set": "main",
+     "query_id": "q05",
+     "place": 5
+    }
+   ],
+   "card": {
+    "title": "It Happened One Night",
+    "year": 1934,
+    "about": true
+   }
+  },
+  {
+   "k": "j0316",
+   "request": "make me think, at most two hours, from someone who loves Inception and The Matrix",
+   "film_id": "Q8885676",
+   "places": [
+    {
+     "arm": "G0",
+     "set": "main",
+     "query_id": "q16",
+     "place": 5
+    },
+    {
+     "arm": "G",
+     "set": "main",
+     "query_id": "q16",
+     "place": 6
+    }
+   ],
+   "card": {
+    "title": "Nausicaä of the Valley of the Wind",
+    "year": 1984,
+    "about": true
+   }
+  },
+  {
+   "k": "j0317",
+   "request": "something cozy for the two of us",
+   "film_id": "Q922193",
+   "places": [
+    {
+     "arm": "G0",
+     "set": "main",
+     "query_id": "q01",
+     "place": 1
+    },
+    {
+     "arm": "G",
+     "set": "main",
+     "query_id": "q01",
+     "place": 1
+    }
+   ],
+   "card": {
+    "title": "Winnie the Pooh",
+    "year": 2011,
+    "about": true
+   }
+  },
+  {
+   "k": "j0318",
+   "request": "Calm and beautiful",
+   "film_id": "Q206576",
+   "places": [
+    {
+     "arm": "G0",
+     "set": "new",
+     "query_id": "n12",
+     "place": 5
+    },
+    {
+     "arm": "G",
+     "set": "new",
+     "query_id": "n12",
+     "place": 6
+    },
+    {
+     "arm": "G0",
+     "set": "new",
+     "query_id": "n24",
+     "place": 3
+    },
+    {
+     "arm": "G",
+     "set": "new",
+     "query_id": "n24",
+     "place": 4
+    }
+   ],
+   "card": {
+    "title": "Hugo",
+    "year": 2011,
+    "about": true
+   }
+  }
+ ],
+ "parts": [
+  {
+   "part": 1,
+   "rows": 75,
+   "sha256": "cb56cbdf85f3dfa5ec1702f0d5a35c080dce3e08b32b82b2df3319c3919f8020"
+  },
+  {
+   "part": 2,
+   "rows": 75,
+   "sha256": "51139b98c1ed08211f558e54e8cfeaa7944d951ae97f457e0381bb754f930e3e"
+  },
+  {
+   "part": 3,
+   "rows": 75,
+   "sha256": "8ec0f4872ccc0e66b3dfd7cd7b4d44276538497459d96e4c3c7a2928274758f1"
+  },
+  {
+   "part": 4,
+   "rows": 75,
+   "sha256": "bcc6ecdd16f84bbfdc15b084b90b7c490ce03be67aa98647fb6695a725ddb945"
+  },
+  {
+   "part": 5,
+   "rows": 18,
+   "sha256": "14fa284705adc6e87c549e6d6bb29999e236fe1089fee375b9ce73ea1f016598"
+  }
+ ]
+}
