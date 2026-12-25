@@ -1006,6 +1006,10 @@ beside a server of yours, but not beside the specs. A new state is one entry in 
   For a profile under 18, Search, the title picker, "Films like this" and a typed request leave out the
   films the picks refuse, and all series: they carry no age data. My list and History keep the films the
   profile marked itself.
+- **A new year of birth or another profile loads every open tab again.** Text typed there and not saved
+  goes. A save on its way gets ten seconds to finish; if it then fails, no "Try again" shows. A browser
+  that blocks its storage cannot tell its other tabs, and keeps no request between two screens. When
+  Admin is closed during a restore, the other tabs load at its start and not at its end.
 - **Suitability data are incomplete.** Ratings do not cover every film. Estimated ages can differ
   from an independent tagger's ages. Known ratings remain part of the suitability check.
 - **About you answers are recommendation inputs, not a parental control.** Never genres and
