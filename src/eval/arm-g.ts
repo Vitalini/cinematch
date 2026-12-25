@@ -715,6 +715,7 @@ export type Attempt = z.infer<typeof attemptSchema>;
 /** Gates 1 and 2 of a round that ended. */
 const roundSchema = z.object({ round: count, gates: z.object({ '1': gateState, '2': gateState }).strict() }).strict();
 const judgedSoFar = { attempts: z.array(attemptSchema), rounds: z.array(roundSchema) };
+type JudgedSoFar = { attempts: Attempt[]; rounds: Array<z.infer<typeof roundSchema>> };
 const resultSchema = z.discriminatedUnion('stage', [
   z.object({ stage: z.literal('fail before the judge'), gates: allGates }).strict(),
   /** Between the first attempt of a round and the score; it holds no quality number. */
@@ -1092,6 +1093,12 @@ async function guardArm(db: Db): Promise<boolean> {
   return ok && films;
 }
 
+/** Gates 6, 7 and 8a over the frozen picks, beside gate 9. */
+export async function gatesBeforeJudge(arm: Arm, baseline: ArmItems, requests: readonly ArmRequest[], catalog: Pick<EvalCatalog, 'films' | 'byId' | 'source'>, frozen: Gate): Promise<Record<'6' | '7' | '8a' | '9', Gate>> {
+  const { lines, ok } = compareItems(baseline, byRequest(arm, requests, (e) => e.items), requests, 'identical items');
+  return { '6': { met: ok, value: lines }, '7': await checkPicks(arm, requests, catalog), '8a': freshMoodsGate(arm, loadNewQueries()), '9': frozen };
+}
+
 async function pool(db: Db, round: 1 | 2): Promise<void> {
   const { commit, differ } = readLock();
   committed(ARM_FILE);
@@ -1100,13 +1107,11 @@ async function pool(db: Db, round: 1 | 2): Promise<void> {
   const { rule, catalog, requests, facts } = await frozenInputs(db);
   const arm = readArm();
   const baseline = readBaseline();
-  const sets = loadQuerySets();
-  const { lines, ok } = compareItems(baseline, byRequest(arm, requests, (e) => e.items), requests, 'identical items');
-  const gates = { '6': { met: ok, value: lines }, '7': await checkPicks(arm, requests, catalog), '8a': freshMoodsGate(arm, sets.new), '9': frozenGate(rule, facts, [...differ, ...(arm.lockCommit === commit ? [] : ['the lock commit of G.json'])]) };
+  const gates = await gatesBeforeJudge(arm, baseline, requests, catalog, frozenGate(rule, facts, [...differ, ...(arm.lockCommit === commit ? [] : ['the lock commit of G.json'])]));
   if (round === 2 && failBeforeJudge(gates)) throw new Error(`a gate before the judge is missed in round 2:\n${gateLines(gates).join('\n')}`);
   if (stopOnFail(gates)) return;
   const { first, second } = JSON.parse(readFileSync(CONTROLS_FILE, 'utf8')) as Controls;
-  const rows = poolRows(sets, baseline.queries, arm, round === 1 ? first : second);
+  const rows = poolRows(loadQuerySets(), baseline.queries, arm, round === 1 ? first : second);
   if (rows.filter((r) => r.control).length !== LIMITS.controls.of) throw new Error(`a round holds exactly ${LIMITS.controls.of} controls`);
   const films = await cards(db, [...new Set(rows.map((r) => r.film_id))]);
   const judged = rows.map((r) => ({ row: r, film: judgeFilm(films.get(r.film_id)!) }));
@@ -1135,24 +1140,43 @@ export function endOfRound(key: PoolKey, attempts: readonly Attempt[], replies: 
   return { gates, labels: gates['1'].met && gates['2'].met ? labels : null };
 }
 
+/** The record after one more attempt, and the labels when it completes a round that is not void. */
+export function recordAttempt(key: PoolKey, before: JudgedSoFar, line: Attempt, replyOf: (attempt: Attempt) => string, arms: Pick<ScoreInput, 'sets' | 'g0' | 'g'>): { record: Extract<Result, JudgedSoFar>; labels: LabelRow[] | null } {
+  const attempts = [...before.attempts, line];
+  if (typeof roundState(key, attempts) === 'object') return { record: { stage: 'judging', attempts, rounds: before.rounds }, labels: null };
+  const { gates, labels } = endOfRound(key, attempts, attempts.filter((a) => a.round === key.round && a.status === 'valid').map(replyOf), arms);
+  return { record: { stage: labels ? 'judging' : 'void', attempts, rounds: [...before.rounds, { round: key.round, gates }] }, labels };
+}
+
 function save(round: 1 | 2, part: number, reply: string | null): void {
   requireLock();
   committed(poolKeyFile(round));
   const key = readPoolKeyOf(round);
   const old = readResult();
-  const before = old && 'attempts' in old ? old : { attempts: [], rounds: [] };
+  const before: JudgedSoFar = old && 'attempts' in old ? old : { attempts: [], rounds: [] };
   if (before.rounds.some((r) => r.round === round)) throw new Error(`round ${round} has ended`);
   const line = nextAttempt(key, before.attempts, part, readFileSync(partFile(round, part)), reply);
+  const { record, labels } = recordAttempt(key, before, line, (a) => (a === line ? reply! : readFileSync(replyFile(a), 'utf8')), { sets: loadQuerySets(), g0: readBaseline().queries, g: readArm() });
   if (reply != null) writeOnce(replyFile(line), reply);
-  const attempts = [...before.attempts, line];
-  console.log(`save: round ${round}, part ${part} of ${key.parts.length}, attempt ${line.attempt}: ${line.status}`);
-  const state = roundState(key, attempts);
-  if (typeof state === 'object') return writeResult({ stage: 'judging', attempts, rounds: before.rounds });
-  const replies = attempts.filter((a) => a.round === round && a.status === 'valid').map((a) => readFileSync(replyFile(a), 'utf8'));
-  const { gates, labels } = endOfRound(key, attempts, replies, { sets: loadQuerySets(), g0: readBaseline().queries, g: readArm() });
   if (labels) writeOnce(JUDGED_LABELS_FILE, labels.map((l) => JSON.stringify(l)).join('\n') + '\n');
-  writeResult({ stage: labels ? 'judging' : 'void', attempts, rounds: [...before.rounds, { round, gates }] });
-  console.log([...gateLines(gates), labels ? `round ${round} is complete -> ${JUDGED_LABELS_FILE}` : `round ${round} is void`].join('\n'));
+  writeResult(record);
+  console.log(`save: round ${round}, part ${part} of ${key.parts.length}, attempt ${line.attempt}: ${line.status}`);
+  const ended = record.rounds.find((r) => r.round === round);
+  if (ended) console.log([...gateLines(ended.gates), labels ? `round ${round} is complete -> ${JUDGED_LABELS_FILE}` : `round ${round} is void`].join('\n'));
+}
+
+/** The verdict of a complete round: every gate, every reported number and the lines of all attempts. */
+export function verdictRecord(input: ScoreInput, before: Partial<Record<GateId, Gate>>, { attempts, rounds }: JudgedSoFar): Extract<Result, { stage: 'verdict' }> {
+  const { gates, reported } = scoreArmG(input);
+  return {
+    stage: 'verdict',
+    verdict: Object.values(gates).every((g) => g.met) ? 'pass' : 'fail',
+    gates: withGates({ ...before, ...judgeGates(input), ...gates }),
+    attempts,
+    rounds,
+    reported,
+    notMeasured: NOT_MEASURED,
+  };
 }
 
 /** Scores the labelled round. A second run of a scored record prints it again and writes nothing. */
@@ -1161,24 +1185,14 @@ function scoreStep(): void {
   if (!old || (old.stage !== 'judging' && old.stage !== 'verdict')) throw new Error(`there is no complete round to score (${old?.stage ?? 'no record'})`);
   if (old.stage === 'judging') requireLock();
   committed(JUDGED_LABELS_FILE);
-  const { attempts, rounds } = old;
-  const last = rounds.at(-1);
+  const last = old.rounds.at(-1);
   if (!last) throw new Error('no round has ended');
   const key = readPoolKeyOf(last.round);
   const input: ScoreInput = { sets: loadQuerySets(), g0: readBaseline().queries, g: readArm(), key, labels: parseJsonl(readFileSync(JUDGED_LABELS_FILE, 'utf8'), labelRowSchema, 'g-labels.jsonl') };
-  const { gates, reported } = scoreArmG(input);
-  const next: Result = {
-    stage: 'verdict',
-    verdict: Object.values(gates).every((g) => g.met) ? 'pass' : 'fail',
-    gates: withGates({ ...key.gates, ...judgeGates(input), ...gates }),
-    attempts,
-    rounds,
-    reported,
-    notMeasured: NOT_MEASURED,
-  };
+  const next = verdictRecord(input, key.gates, old);
   if (old.stage === 'judging') writeResult(next);
   else if (JSON.stringify(old) !== JSON.stringify(resultSchema.parse(JSON.parse(JSON.stringify(next))))) throw new Error('the score differs from the frozen record');
-  console.log([...gateLines(next.gates), JSON.stringify(reported, null, 1), ...NOT_MEASURED, `verdict: ${next.verdict} -> ${RESULT_FILE}`].join('\n'));
+  console.log([...gateLines(next.gates), JSON.stringify(next.reported, null, 1), ...NOT_MEASURED, `verdict: ${next.verdict} -> ${RESULT_FILE}`].join('\n'));
 }
 
 // ---------- command line ----------
