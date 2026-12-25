@@ -191,6 +191,16 @@ no releases yet.
 
 - The first marks of a new browser stay in one profile when several are saved at once. Only two tabs that
   save first at the same moment on an address without HTTPS can still start two.
+- Undo of a rating in Search puts back what the film had before: its older rating, or its place on My list.
+- Tonight, Stats and New releases keep their places while the profile loads: "Change limits", the numbers and
+  the order control no longer move.
+- Text over a picture keeps its contrast: the title of Tonight on screens over 1440 px wide, the offer to
+  change the limits, and the lower part of a row on Taste.
+- With text at 200%, the actions of a film and the words of the tabs stay inside their buttons. On a phone of
+  320x568 the row of films ends above the tabs.
+- Admin shows the whole focus ring of each section tab, and starts a job with the options the form shows.
+- A strip about new films that was closed under "With kids" stays closed after a reload.
+- A typed wish for the kids shows only the kids' films under New releases, also before the first picks come.
 - A failed save says when the browser blocks the cookie that keeps the marks.
 - On Taste, a rating that was not saved is named over the films when its own row is no longer there, and
   "Show my picks" also waits for the ratings made after it was pressed.
