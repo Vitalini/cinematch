@@ -8,8 +8,8 @@ import type { SearchAnswer, SearchHit, SeedFilm } from '../server/api.ts';
 import type { RatingLevel } from '../server/rating.ts';
 import type { PersonHit } from '../server/search.ts';
 import { api, isAbort } from './api-client.ts';
-import { removeFromList, sendReaction, undoReaction, type SavedReaction } from './feedback-client.ts';
 import { filmFacts } from './film-label.ts';
+import { marksOf } from './film-taps.ts';
 import { DetailSection, FilmDetail } from './FilmDetail.tsx';
 import { FilmRow } from './FilmRow.tsx';
 import { LinkRow } from './LinkRow.tsx';
@@ -18,7 +18,7 @@ import { RatingChoice } from './RatingChoice.tsx';
 import { forgetSearches, recentSearches, rememberSearch } from './recent-searches.ts';
 import { SeriesRow } from './SeriesCard.tsx';
 import { noteRating } from './tonight-session.ts';
-import { storedRating, useRatings } from './useRatings.ts';
+import { useRatings } from './useRatings.ts';
 import { useRowChanges, type RowChanges } from './useRowChanges.tsx';
 
 type FilmHit = Extract<SearchHit, { kind: 'film' }>;
@@ -229,38 +229,27 @@ function Found({ answer: { query, results, people, closest } }: { answer: Search
 /** The groups of one answer, or one person's films. The changes made in the rows live as long as it shows. */
 function Answer({ answer, person }: { answer: SearchAnswer; person?: PersonHit }) {
   const changes = useRowChanges();
-  /** The films whose list mark changed here: on the list or not. */
-  const [listed, setListed] = useState<ReadonlyMap<string, boolean>>(new Map());
-  const ratings = useRatings({ say: changes.say, onChanged: noteRating });
+  const ratings = useRatings({ say: changes.say, onChanged: (id, from, to) => noteRating(id, from.rating, to.rating) });
   const films = answer.results.filter((h) => h.kind === 'film');
   const series = answer.results.filter((h) => h.kind === 'series');
   const top = films.find((h) => !h.via)?.film;
 
   const filmRow = (hit: FilmHit) => {
-    const { film, state } = hit;
-    const stored = storedRating(state.seenKind, state.rating);
-    const level = ratings.levelOf(film.id, stored);
-    const marked = listed.get(film.id) ?? state.onList;
-    const ended = ratings.listEnded(film.id);
-    const onList = marked && !ended;
-    const show = (on: boolean, listEnded = false) => () => {
-      setListed((m) => new Map(m).set(film.id, on));
-      ratings.setListEnded(film.id, listEnded);
-    };
-    const add = { save: () => sendReaction(film.id, 'watchlist'), show: show(true) };
-    const undoAdd = { save: ({ reactionId }: SavedReaction) => undoReaction(reactionId), show: show(marked, ended) };
-    const take = { save: () => removeFromList(film.id, 'watchlist'), show: show(false) };
+    const { film } = hit;
+    const initial = marksOf(hit.state);
+    const { rating, onList } = ratings.marksOf(film.id, initial);
     return (
       <SearchFilmRow
         key={film.id}
         film={film}
         reason={person ? undefined : reasonOf(hit)}
-        level={level}
-        seen={ratings.seen(film.id, stored)}
+        level={ratings.levelOf(film.id, initial)}
+        seen={rating != null}
         onList={onList}
-        changes={changes}
-        onToggleList={() => (onList ? changes.change(film.id, t.actions.removed(film.title), take, add) : changes.change(film.id, t.actions.added(film.title), add, undoAdd))}
-        onRate={(next) => void ratings.rate(film, next, stored, onList)}
+        row={changes.row(film.id)}
+        onToggleList={() => void ratings.mark(film, onList ? { list: 'watchlist' } : { kind: 'watchlist' }, { initial, text: (onList ? t.actions.removed : t.actions.added)(film.title) })}
+        onRate={(next) => void ratings.rate(film, next, initial)}
+        onHide={() => void ratings.mark(film, { kind: 'hide' }, { initial, text: t.actions.hidden(film.title), done: (hidden) => changes.mark(film.id, hidden) })}
       />
     );
   };
@@ -308,9 +297,10 @@ function SearchFilmRow({
   level,
   seen,
   onList,
-  changes,
+  row,
   onToggleList,
   onRate,
+  onHide,
 }: {
   film: FilmHit['film'];
   reason?: string;
@@ -318,19 +308,13 @@ function SearchFilmRow({
   /** Marked as seen, rated or not. */
   seen: boolean;
   onList: boolean;
-  changes: RowChanges;
+  row: ReturnType<RowChanges['row']>;
   onToggleList(): void;
   onRate(next: RatingLevel | null): void;
+  onHide(): void;
 }) {
   const [open, setOpen] = useState(false);
   const listAction = onList ? t.actions.onList : t.actions.watchlist;
-  const hide = () =>
-    changes.leave(
-      film.id,
-      t.actions.hidden(film.title),
-      () => sendReaction(film.id, 'hide'),
-      ({ reactionId }) => undoReaction(reactionId),
-    );
   return (
     <FilmRow
       id={film.id}
@@ -347,7 +331,7 @@ function SearchFilmRow({
       }
       open={open}
       onOpen={() => setOpen((o) => !o)}
-      {...changes.row(film.id)}
+      {...row}
     >
       {open && (
         <FilmDetail film={film}>
@@ -360,7 +344,7 @@ function SearchFilmRow({
               </button>
             )}
           </DetailSection>
-          <button type="button" className="link-button film-row-remove" onClick={hide} data-action="hide">
+          <button type="button" className="link-button film-row-remove" onClick={onHide} data-action="hide">
             {t.actions.hide}
           </button>
         </FilmDetail>

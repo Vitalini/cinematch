@@ -9,13 +9,13 @@ import { aboutSchema, loadAboutYou, normaliseAbout } from './about-store.ts';
 import { lookupRule, profileViewer } from './lookup-rule.ts';
 import { loadProfile, viewerOf } from './profile.ts';
 import { RATED_KINDS, ratingLevel, SEEN_KINDS, type RatedKind, type RatingLevel } from './rating.ts';
-import { addReaction, profileLists, profileMarks, reactionBody, rebuildTaste, removeBody, removeFromList, titleStates, undoReaction, type TitleState } from './reactions.ts';
+import { addReaction, profileLists, profileMarks, reactionBody, rebuildTaste, removeBody, removeFromList, titleStates, undoTap, type TapWork, type TitleState } from './reactions.ts';
 import { RELEASE_WINDOWS, releaseList } from './release-list.ts';
 import { profileReleaseList, RELEASE_COMPANIES, RELEASE_ORDERS } from './releases.ts';
 import { requestDay } from './request-day.ts';
 import { changedBody, changedByRatings, recommendBody, recommendForProfile } from './recommend-service.ts';
 import { routeWith } from './route.ts';
-import { forgetAnswers, getRuntime, type Runtime } from './runtime.ts';
+import { forgetAnswers, getRuntime, tapKey, type Runtime } from './runtime.ts';
 import { MAX_QUERY, onlyClosest, personFilms, queryIndex, queryPeople, type Hit, type PersonHit } from './search.ts';
 import { removeWatch, seriesStates, seriesViews, setWatch, UNSEEN_SERIES, unwatchBody, watchBody, watchedSeries, watchedView, type SeriesState, type SeriesView } from './series.ts';
 import { loadStats } from './stats.ts';
@@ -26,7 +26,7 @@ import { suitabilityOf, type LookupSuitability } from './suitability.ts';
 /** Rated films a profile needs before onboarding counts as done. */
 export const ONBOARDING_MIN_MARKS = 10;
 
-export type ErrorCode = 'invalid_json' | 'invalid_request' | 'unknown_film' | 'unknown_series' | 'unknown_theme' | 'unknown_request' | 'no_pack' | 'model_unavailable' | 'no_profile' | 'cross_origin' | 'unsupported_media_type' | 'maintenance' | 'server_error';
+export type ErrorCode = 'invalid_json' | 'invalid_request' | 'unknown_film' | 'unknown_series' | 'unknown_theme' | 'unknown_request' | 'unknown_tap' | 'no_pack' | 'model_unavailable' | 'no_profile' | 'cross_origin' | 'unsupported_media_type' | 'maintenance' | 'server_error';
 
 const json = (body: unknown, status = 200, headers: Record<string, string> = {}) =>
   new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json', 'cache-control': 'no-store', ...headers } });
@@ -287,21 +287,53 @@ async function knownFilm(rt: Runtime, filmId: string): Promise<boolean> {
   return (await rt.db.select({ id: film.id }).from(film).where(eq(film.id, filmId))).length > 0;
 }
 
-/** `POST /api/v1/reactions`: one reaction to a film (`film-marks.ts` tells which ones count). It answers the summary and the id of the row, or the mark it kept. */
+/** How many taps the runtime keeps. An Undo stands on the screen of its tap, so only the latest ones are asked for. */
+const TAPS_KEPT = 2000;
+type MarkWrite = { work: TapWork | null; state: TitleState };
+const NO_MARKS: TitleState = { seen: false, rating: null, seenKind: null, onList: false };
+
+/** Every write to the marks of a film answers what the film has now, so a screen never has to guess it. `changed` is false when there was nothing to do. */
+const marksAnswer = async (rt: Runtime, profileId: string, { work, state }: MarkWrite) =>
+  json({ ...(await profileSummary(rt, profileId)), state, changed: work != null && (work.added != null || work.removed.length > 0) });
+
+/** Runs one tap on a film. A tap that was done before is not done again. */
+async function writeTap(rt: Runtime, req: Request, { filmId, tapId }: { filmId: string; tapId?: string }, run: (tx: Db, profileId: string) => Promise<TapWork>): Promise<Written<MarkWrite>> {
+  const written = await writeProfile(rt, req, async (tx, id) => {
+    const work = (tapId && rt.taps.get(tapKey(id, tapId))) || (await run(tx, id));
+    return { work, state: (await titleStates(tx, id, [filmId])).get(filmId)! };
+  });
+  if (written.ok && tapId) {
+    rt.taps.set(tapKey(written.profileId, tapId), written.value.work);
+    if (rt.taps.size > TAPS_KEPT) rt.taps.delete(rt.taps.keys().next().value!);
+  }
+  return written;
+}
+
+/** `POST /api/v1/reactions`: one reaction to a film (`film-marks.ts` tells which ones count). */
 export async function handleReactionPost(rt: Runtime, req: Request): Promise<Response> {
   const body = await readBody(req, reactionBody);
   if (!body.ok) return body.res;
   if (!(await knownFilm(rt, body.value.filmId))) return fail(400, 'unknown_film', `Unknown film: ${body.value.filmId}`);
-  const written = await writeProfile(rt, req, (tx, profileId) => addReaction(tx, profileId, body.value));
-  return written.ok ? json({ ...(await profileSummary(rt, written.profileId)), ...written.value }) : noProfile(written);
+  const written = await writeTap(rt, req, body.value, (tx, id) => addReaction(tx, id, body.value));
+  return written.ok ? marksAnswer(rt, written.profileId, written.value) : noProfile(written);
 }
 
-/** `DELETE /api/v1/reactions`: takes a film off one list (watchlist, history, hidden, not this), or takes back one reaction by its id. */
+/** `DELETE /api/v1/reactions`: takes a film off one list (watchlist, history, hidden, not this), or takes back what one tap did. */
 export async function handleReactionDelete(rt: Runtime, req: Request): Promise<Response> {
   const body = await readBody(req, removeBody);
   if (!body.ok) return body.res;
   const remove = body.value;
-  return json(await profileSummary(rt, await removeFrom(rt, req, (tx, id) => ('reactionId' in remove ? undoReaction(tx, id, remove.reactionId) : removeFromList(tx, id, remove)))));
+  const written: Written<MarkWrite | null> =
+    'undo' in remove
+      ? await writeProfile(rt, req, async (tx, id) => {
+          const work = rt.taps.get(tapKey(id, remove.undo));
+          if (!work) return null;
+          await undoTap(tx, id, work);
+          return { work, state: (await titleStates(tx, id, [work.filmId])).get(work.filmId)! };
+        })
+      : await writeTap(rt, req, remove, (tx, id) => removeFromList(tx, id, remove));
+  if (!written.ok) return marksAnswer(rt, NO_PROFILE, { work: null, state: NO_MARKS });
+  return written.value ? marksAnswer(rt, written.profileId, written.value) : fail(404, 'unknown_tap', 'This change is not known any more, so it cannot be taken back.');
 }
 
 /** `GET /api/v1/profile/lists`: watchlist, history, hidden and "not this" films, and the watched series, the newest first. */

@@ -4,10 +4,10 @@ import { createSaveQueue } from '../save-queue.ts';
 import { noteDeletion } from '../visitor.ts';
 
 /** A save that waits until the test settles it, and records when it started. */
-function controlled(log: string[], name: string) {
+function controlled(log: string[], name: string, value = name) {
   let settle!: (ok: boolean) => void;
-  const done = new Promise<void>((resolve, reject) => {
-    settle = (ok) => (ok ? resolve() : reject(new Error(name)));
+  const done = new Promise<string>((resolve, reject) => {
+    settle = (ok) => (ok ? resolve(value) : reject(new Error(name)));
   });
   return {
     save: () => {
@@ -34,19 +34,19 @@ describe('the rating save queue', () => {
     expect(await queue.settled()).toBe(true);
     const fail = () => Promise.reject(new Error('offline'));
     queue.set('Q1', 'loved', null, fail);
-    queue.set('Q2', 'ok', null, async () => {});
+    queue.set('Q2', 'ok', null, async () => 'ok');
     expect(await queue.settled()).toBe(false);
     expect(await queue.settled()).toBe(true);
     // The later tap on the same title is saved, so nothing is lost.
     queue.set('Q1', 'loved', null, fail);
-    queue.set('Q1', 'ok', 'loved', async () => {});
+    queue.set('Q1', 'ok', 'loved', async () => 'ok');
     expect(await queue.settled()).toBe(true);
   });
 
   it('waits also for a save made while it waits, and tells when that one is lost', async () => {
     const { queue } = setup();
     const log: string[] = [];
-    const a = controlled(log, 'Q1');
+    const a = controlled(log, 'Q1', 'loved');
     queue.set('Q1', 'loved', null, a.save);
     const settled = queue.settled();
     queue.set('Q2', 'ok', null, () => Promise.reject(new Error('offline')));
@@ -58,7 +58,7 @@ describe('the rating save queue', () => {
     const store = new Map<string, string>();
     vi.stubGlobal('localStorage', { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => store.set(k, v) });
     const { shown, queue } = setup();
-    const save = vi.fn(async () => {});
+    const save = vi.fn(async () => 'loved');
     const waiting = queue.set('Q1', 'loved', null, save);
     noteDeletion();
     expect(await waiting).toBe('failed');
@@ -87,7 +87,7 @@ describe('the rating save queue', () => {
 
   it('puts a film back to its last saved level when its save fails, and returns the message key', async () => {
     const { shown, queue } = setup();
-    expect(await queue.set('Q1', 'loved', null, async () => {})).toBeNull();
+    expect(await queue.set('Q1', 'loved', null, async () => 'loved')).toBeNull();
     const failed = queue.set('Q1', 'not_for_me', 'loved', async () => {
       throw new Error('offline');
     });
@@ -128,23 +128,19 @@ describe('the rating save queue', () => {
     expect(shown.get('Q1')).toBe('ok');
   });
 
-  it('takes a change saved elsewhere, also as the value a later failure goes back to', async () => {
+  it('shows what a save gives as saved, also as the value a later failure goes back to', async () => {
     const { shown, queue } = setup();
-    queue.amend('Q1', () => 'unknown');
-    expect(shown.has('Q1')).toBe(false);
-    await queue.set('Q1', 'loved', null, async () => {});
-    const waiting = queue.set('Q1', 'ok', 'loved', () => Promise.reject(new Error('offline')));
-    queue.amend('Q1', (v) => `${v}, listed`);
-    expect(shown.get('Q1')).toBe('ok');
-    await waiting;
-    expect(shown.get('Q1')).toBe('loved, listed');
+    await queue.set('Q1', 'ok', null, async () => 'loved');
+    expect(shown.get('Q1')).toBe('loved');
+    await queue.set('Q1', 'ok', 'loved', () => Promise.reject(new Error('offline')));
+    expect(shown.get('Q1')).toBe('loved');
   });
 
   it('never runs saves of different films at the same time', async () => {
     const { queue } = setup();
     const log: string[] = [];
-    const a = controlled(log, 'Q1');
-    const b = controlled(log, 'Q2');
+    const a = controlled(log, 'Q1', 'loved');
+    const b = controlled(log, 'Q2', 'ok');
     queue.set('Q1', 'loved', null, a.save);
     queue.set('Q2', 'ok', null, b.save);
     await tick();
@@ -161,9 +157,9 @@ describe('the rating save queue', () => {
     const { queue } = setup();
     const seen: Array<string | null> = [];
     const failing = queue.set('Q1', 'loved', null, () => Promise.reject(new Error('offline')));
-    const next = queue.set('Q1', 'ok', 'loved', async (saved) => void seen.push(saved));
+    const next = queue.set('Q1', 'ok', 'loved', async (saved) => (seen.push(saved), 'ok'));
     await Promise.all([failing, next]);
-    await queue.set('Q1', null, 'ok', async (saved) => void seen.push(saved));
+    await queue.set('Q1', null, 'ok', async (saved) => (seen.push(saved), null));
     expect(seen).toEqual([null, 'ok']);
   });
 });

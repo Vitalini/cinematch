@@ -1,4 +1,4 @@
-import { eq } from 'drizzle-orm';
+import { eq, sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { openDb, type DbHandle } from '../../db/client.ts';
 import { loadFixtureCatalog } from '../../db/fixture-catalog.ts';
@@ -28,6 +28,7 @@ const [ARRIVAL, PRIMER, SICARIO] = [byTitle('Arrival'), byTitle('Primer'), byTit
 const request = (method: string, path: string, cookie: string, body?: unknown) =>
   new Request(`http://localhost/api/v1${path}`, { method, headers: { 'content-type': 'application/json', cookie }, ...(body !== undefined && { body: JSON.stringify(body) }) });
 
+let tapped = 0;
 /** One viewer: what the screens show of a film after each action. */
 async function viewer() {
   const cookie = await newProfile(rt);
@@ -46,10 +47,17 @@ async function viewer() {
     send: async (filmId: string, kind: ReactionKind, extra: object = {}) => read(await handleReactionPost(rt, request('POST', '/reactions', cookie, { filmId, kind, ...extra }))),
     /** The number of rows the log holds of this viewer. */
     rows: async () => h.db.$count(reaction, eq(reaction.profileId, id)),
-    /** Saves a mark and gives the id of its row. */
-    mark: async (filmId: string, kind: ReactionKind, extra: object = {}): Promise<number> => (await read(await handleReactionPost(rt, request('POST', '/reactions', cookie, { filmId, kind, ...extra })))).reactionId,
-    undo: async (reactionId: number) => read(await handleReactionDelete(rt, request('DELETE', '/reactions', cookie, { reactionId }))),
-    remove: async (filmId: string, list: string) => read(await handleReactionDelete(rt, request('DELETE', '/reactions', cookie, { filmId, list }))),
+    /** Saves a mark and gives its tap, for the Undo. */
+    mark: async (filmId: string, kind: ReactionKind, extra: object = {}): Promise<string> => {
+      const tapId = `test-tap-${++tapped}`;
+      await read(await handleReactionPost(rt, request('POST', '/reactions', cookie, { filmId, kind, tapId, ...extra })));
+      return tapId;
+    },
+    undoAnswer: (tapId: string) => handleReactionDelete(rt, request('DELETE', '/reactions', cookie, { undo: tapId })),
+    undo: async (tapId: string) => read(await handleReactionDelete(rt, request('DELETE', '/reactions', cookie, { undo: tapId }))),
+    remove: async (filmId: string, list: string, tapId?: string) => read(await handleReactionDelete(rt, request('DELETE', '/reactions', cookie, { filmId, list, tapId }))),
+    /** The rows of the log as they are stored. */
+    log: () => h.db.select({ row: reaction, at: sql<string>`${reaction.createdAt}::text` }).from(reaction).where(eq(reaction.profileId, id)).orderBy(reaction.id),
     /** On the list, the kind History shows, and what the picks read. */
     state: async (filmId: string) => {
       const [{ watchlist, history }, profile] = [await lists(), await loadProfile(rt.db, id)];
@@ -104,7 +112,7 @@ describe('the list mark and the rating of a film', () => {
   });
 });
 
-describe('Undo of one row', () => {
+describe('Undo of one tap', () => {
   it('of a save keeps the rating', async () => {
     const v = await viewer();
     await v.mark(PRIMER, 'love');
@@ -128,26 +136,76 @@ describe('Undo of one row', () => {
     expect(await v.state(PRIMER)).toMatchObject({ onList: true, rated: 'dislike' });
   });
 
-  it('with the row of another profile deletes nothing', async () => {
+  it('of another profile is unknown, and deletes nothing', async () => {
     const [owner, other] = [await viewer(), await viewer()];
-    const row = await owner.mark(PRIMER, 'love');
-    await other.undo(row);
+    const tap = await owner.mark(PRIMER, 'love');
+    expect((await other.undoAnswer(tap)).status).toBe(404);
     expect(await owner.state(PRIMER)).toMatchObject({ rated: 'love' });
   });
 
-  it('of a cleared rating puts it under the list mark, or on top when the film was not on the list', async () => {
+  it.each<[string, ReactionKind[]]>([
+    ['history', ['love', 'watchlist']],
+    ['history', ['watchlist', 'love']],
+    ['history', ['dislike', 'watched', 'love', 'watchlist']],
+    ['watchlist', ['watchlist', 'love', 'watchlist']],
+    ['hidden', ['dislike', 'watchlist', 'hide']],
+    ['not_this', ['watchlist', 'love', 'not_this']],
+  ])('of a removal from "%s" after %j puts the same rows back, once', async (list, kinds) => {
     const v = await viewer();
-    for (const [film, keepList] of [[PRIMER, true], [SICARIO, false]] as const) {
-      await v.mark(film, 'watchlist');
-      await v.mark(film, 'love');
-      if (keepList) await v.mark(film, 'watchlist');
-      const before = await v.state(film);
-      await v.remove(film, 'history');
-      expect(await v.state(film)).toMatchObject({ onList: true, rated: null });
-      await v.mark(film, 'love', { keepList });
-      expect(await v.state(film)).toEqual(before);
-      expect(before.onList).toBe(keepList);
-    }
+    for (const kind of kinds) await v.mark(PRIMER, kind);
+    const [state, log, { taste }] = [await v.state(PRIMER), await v.log(), await loadProfile(rt.db, v.id)];
+    await v.remove(PRIMER, list, 'removal-tap');
+    expect((await v.log()).length).toBeLessThan(log.length);
+    for (let i = 0; i < 2; i++) await v.undo('removal-tap');
+    expect(await v.log()).toEqual(log);
+    expect(await v.state(PRIMER)).toEqual(state);
+    expect((await loadProfile(rt.db, v.id)).taste).toEqual(taste);
+  });
+
+  it('of a removal leaves a rating made since then on top', async () => {
+    const v = await viewer();
+    await v.mark(PRIMER, 'love');
+    await v.remove(PRIMER, 'history', 'removal-tap');
+    await v.mark(PRIMER, 'dislike');
+    await v.undo('removal-tap');
+    expect(await v.state(PRIMER)).toMatchObject({ rated: 'dislike' });
+  });
+});
+
+describe('a tap sent again after its answer was lost', () => {
+  it('writes one row, and its Undo leaves none', async () => {
+    const v = await viewer();
+    const tapId = 'lost-answer';
+    const first = await v.send(PRIMER, 'love', { tapId });
+    expect(await v.send(PRIMER, 'love', { tapId })).toEqual(first);
+    expect(await v.rows()).toBe(1);
+    await v.undo(tapId);
+    expect(await v.rows()).toBe(0);
+  });
+
+  it('is the same "Seen it", not one that found a mark', async () => {
+    const v = await viewer();
+    await v.send(PRIMER, 'watched', { tapId: 'lost-seen' });
+    expect(await v.send(PRIMER, 'watched', { tapId: 'lost-seen' })).toMatchObject({ changed: true, state: { seenKind: 'watched' } });
+  });
+
+  it('is the same removal, whose Undo puts the rating back', async () => {
+    const v = await viewer();
+    await v.mark(PRIMER, 'love');
+    for (let i = 0; i < 2; i++) expect(await v.remove(PRIMER, 'history', 'lost-removal')).toMatchObject({ changed: true, state: { seen: false } });
+    await v.undo('lost-removal');
+    expect(await v.state(PRIMER)).toMatchObject({ rated: 'love' });
+  });
+});
+
+describe('the answer to a write', () => {
+  it('holds the marks the film has now', async () => {
+    const v = await viewer();
+    await v.mark(PRIMER, 'love');
+    expect((await v.send(PRIMER, 'watchlist')).state).toEqual({ seen: true, rating: null, seenKind: 'love', onList: true });
+    expect((await v.remove(PRIMER, 'history', 'a-removal')).state).toEqual({ seen: false, rating: null, seenKind: null, onList: true });
+    expect((await v.undo('a-removal')).state).toMatchObject({ seenKind: 'love', onList: true });
+    expect(await v.remove(PRIMER, 'hidden')).toMatchObject({ changed: false, state: { seenKind: 'love', onList: true } });
   });
 });
 
@@ -208,8 +266,7 @@ describe('a film marked as seen without a rating', () => {
     if (then) await v.mark(PRIMER, then);
     const [state, rows, { taste }] = [await v.state(PRIMER), await v.rows(), await loadProfile(rt.db, v.id)];
     const answer = await v.send(PRIMER, 'watched');
-    expect(answer.kept).toEqual({ kind, rating: null });
-    expect(answer.reactionId).toBeUndefined();
+    expect(answer).toMatchObject({ changed: false, state: { seenKind: kind, onList: then != null } });
     expect(await v.rows()).toBe(rows);
     expect(await v.state(PRIMER)).toEqual(state);
     expect((await loadProfile(rt.db, v.id)).taste).toEqual(taste);
@@ -219,15 +276,6 @@ describe('a film marked as seen without a rating', () => {
     const v = await viewer();
     await Promise.all([1, 2, 3].map(() => v.send(PRIMER, 'watched')));
     expect(await v.rows()).toBe(1);
-  });
-
-  it('goes back under the list mark on Undo of "Not seen"', async () => {
-    const v = await viewer();
-    await v.mark(PRIMER, 'watched');
-    await v.mark(PRIMER, 'watchlist');
-    await v.remove(PRIMER, 'history');
-    await v.mark(PRIMER, 'watched', { keepList: true });
-    expect(await v.state(PRIMER)).toMatchObject({ onList: true, rated: 'watched' });
   });
 });
 

@@ -4,12 +4,12 @@ import { ArrowUpRight, Check, ChevronDown, ChevronRight, Plus } from 'lucide-rea
 import { useState, type ReactNode } from 'react';
 import { genreLabel, t } from '../i18n/index.ts';
 import type { ProfileReleaseItem } from '../server/releases.ts';
-import { removeFromList, sendReaction } from './feedback-client.ts';
 import type { ArtFilm } from './film-art.ts';
 import { DetailSection, FilmDetail } from './FilmDetail.tsx';
 import { shownGenre } from './film-label.ts';
 import { FilmRow } from './FilmRow.tsx';
 import { InlineMessage, Marked } from './InlineMessage.tsx';
+import { useRatings } from './useRatings.ts';
 import { useRowChanges } from './useRowChanges.tsx';
 
 const plain = ({ genres }: Pick<ProfileReleaseItem, 'genres'>) => ({ genres, primaryGenre: genres[0] ?? null });
@@ -84,16 +84,13 @@ function ReleasePanel({ item, soon }: { item: ProfileReleaseItem; soon: boolean 
 /** The films put on My list from a release list, kept while the rows open, close and change their order. */
 export function useReleaseSaves() {
   const changes = useRowChanges();
-  const [listed, setListed] = useState<ReadonlyMap<string, boolean>>(new Map());
-  const isListed = (item: ProfileReleaseItem) => listed.get(item.id) ?? item.onList;
-  const toggle = (item: ProfileReleaseItem) => {
-    const { id } = item;
-    const show = (on: boolean) => () => setListed((all) => new Map(all).set(id, on));
-    const add = { save: () => sendReaction(id, 'watchlist'), show: show(true) };
-    const remove = { save: () => removeFromList(id, 'watchlist'), show: show(false) };
-    if (isListed(item)) void changes.change(id, t.actions.removedHere, remove, add);
-    else void changes.change(id, t.actions.onList, add);
-  };
+  const marks = useRatings({ say: changes.say });
+  const initialOf = (item: ProfileReleaseItem) => ({ rating: null, onList: item.onList });
+  const isListed = (item: ProfileReleaseItem) => marks.marksOf(item.id, initialOf(item)).onList;
+  const toggle = (item: ProfileReleaseItem) =>
+    void (isListed(item)
+      ? marks.mark(item, { list: 'watchlist' }, { initial: initialOf(item), text: t.actions.removedHere })
+      : marks.mark(item, { kind: 'watchlist' }, { initial: initialOf(item), text: t.actions.onList, undo: false }));
   return { isListed, toggle, messageOf: (id: string) => changes.row(id).message, status: changes.status };
 }
 export type ReleaseSaves = ReturnType<typeof useReleaseSaves>;

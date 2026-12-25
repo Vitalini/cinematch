@@ -2,7 +2,7 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import type { RatingLevel } from '../../server/rating.ts';
-import { ratingRequest } from '../feedback-client.ts';
+import { ratingMark } from '../film-taps.ts';
 import { nextLevel, RatingChoice } from '../RatingChoice.tsx';
 import { seriesRatingBody } from '../SeriesCard.tsx';
 import { levelOf, storedRating } from '../useRatings.ts';
@@ -44,10 +44,7 @@ describe('the rating control', () => {
   });
 
   it('saves a film level as its kind with no rating, and clears it by taking the film off the history', () => {
-    expect(ratingRequest('Q1', 'loved')).toEqual({ method: 'POST', body: { filmId: 'Q1', kind: 'love' } });
-    expect(ratingRequest('Q1', 'ok')).toEqual({ method: 'POST', body: { filmId: 'Q1', kind: 'seen' } });
-    expect(ratingRequest('Q1', 'not_for_me', { requestId: 'r' })).toEqual({ method: 'POST', body: { filmId: 'Q1', kind: 'dislike', requestId: 'r' } });
-    expect(ratingRequest('Q1', null)).toEqual({ method: 'DELETE', body: { filmId: 'Q1', list: 'history' } });
+    expect((['loved', 'ok', 'not_for_me', null] as const).map(ratingMark)).toEqual([{ kind: 'love' }, { kind: 'seen' }, { kind: 'dislike' }, { list: 'history' }]);
   });
 
   it('saves a series level as 9, 6 or 3, and clears it with null', () => {

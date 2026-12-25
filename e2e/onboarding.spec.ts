@@ -306,6 +306,18 @@ test('the same request after new ratings says how many of its picks they changed
   expect(compared).toBe(1);
 });
 
+test('"Show my picks" with no rating and no answer opens the moods, not the last request', async ({ page }) => {
+  await openTaste(page);
+  await page.getByRole('link', { name: t.nav.tonight, exact: true }).click();
+  await page.getByRole('button', { name: /^Cozy/ }).click();
+  await expect(page.getByTestId('film-card')).toHaveCount(5);
+  await page.getByRole('link', { name: t.nav.taste, exact: true }).click();
+  await page.getByTestId('onboarding-continue').click();
+  await expect(page).toHaveURL(/\/$/);
+  await expect(page.locator('[data-mood="cozy"]')).toBeVisible();
+  await expect(page.getByTestId('film-card')).toHaveCount(0);
+});
+
 const showMyPicks = async (page: Page) => {
   await page.getByTestId('onboarding-continue').click();
   await expect(page).toHaveURL(/\/$/);

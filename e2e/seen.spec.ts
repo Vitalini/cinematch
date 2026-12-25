@@ -175,10 +175,8 @@ test('undo of a cleared legacy love restores its kind without a numeric rating',
   await loved.click();
   await expect(loved).toHaveAttribute('aria-checked', 'false');
   await expect(message(page)).toContainText(t.rating.cleared('Memento'));
-  const restored = page.waitForResponse((r) => r.url().endsWith('/api/v1/reactions') && r.request().method() === 'POST');
+  const restored = page.waitForResponse((r) => r.url().endsWith('/api/v1/reactions') && r.request().method() === 'DELETE');
   await message(page).getByRole('button', { name: 'Undo' }).click();
-  const body = (await restored).request().postDataJSON();
-  expect(body).toMatchObject({ filmId: 'Q190525', kind: 'love' });
-  expect(body.rating).toBeUndefined();
+  expect((await (await restored).json()).state).toMatchObject({ seenKind: 'love', rating: null });
   await expect(loved).toHaveAttribute('aria-checked', 'true');
 });

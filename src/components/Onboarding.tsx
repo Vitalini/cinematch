@@ -22,7 +22,7 @@ import { packIds, packName, PackChips, PackProgressLine, type PackProgress } fro
 import { TasteRow } from './TasteRow.tsx';
 import { Theatre } from './Theatre.tsx';
 import { keepRequest, noteRating, tasteRequest } from './tonight-session.ts';
-import { storedRating, useRatings, type StoredRating } from './useRatings.ts';
+import { storedRating, useRatings, type FilmMarks } from './useRatings.ts';
 import { aboutAsked, showAboutStep } from './visitor.ts';
 
 type Taste = { films: FilmView[]; ratings: FilmRating[]; lovedAxes?: Axes; minMarks: number; birthYear: number | null; about: Answers | null; themes: ThemeOffer[] };
@@ -115,7 +115,7 @@ export function Onboarding({ editing = false }: { editing?: boolean }) {
       ),
     // A film from search was not asked about, so a wrong pick can be taken back.
     confirms: (id) => added.some((f) => f.id === id),
-    onChanged: noteRating,
+    onChanged: (id, from, to) => noteRating(id, from.rating, to.rating),
     onSaved: (summary) => {
       setLovedAxes(summary.lovedAxes);
       clearTimeout(badgeTimer.current);
@@ -162,7 +162,7 @@ export function Onboarding({ editing = false }: { editing?: boolean }) {
   }, [panel]);
 
   const taste = load.status === 'ready' ? load.taste : null;
-  const initial = useMemo(() => new Map<string, StoredRating | null>(taste?.ratings.map((r) => [r.filmId, storedRating(r.kind, r.rating)])), [taste]);
+  const initial = useMemo(() => new Map<string, FilmMarks>(taste?.ratings.map((r) => [r.filmId, { rating: storedRating(r.kind, r.rating), onList: false }])), [taste]);
 
   const head = editing ? (
     <>
@@ -288,17 +288,17 @@ export function Onboarding({ editing = false }: { editing?: boolean }) {
   const rate = (film: FilmView, level: RatingLevel | null) => {
     drop(film.id);
     setRecent((fs) => [film, ...fs.filter((f) => f.id !== film.id)]);
-    void ratings.rate(film, level, initial.get(film.id) ?? null);
+    void ratings.rate(film, level, initial.get(film.id));
   };
-  const levelOf = (id: string) => ratings.levelOf(id, initial.get(id) ?? null);
+  const levelOf = (id: string) => ratings.levelOf(id, initial.get(id));
   const showPicks = async () => {
     setLeaving('saving');
     // A rating that was not saved says so on this page: the page stays for it.
     const saved = await ratings.settled();
     setLeaving(saved ? 'going' : null);
     if (!saved) return;
-    // The button promises picks: with a rating or an answer Tonight opens with them, also after another request.
-    if (levels.length > 0 || data.about || data.birthYear != null) keepRequest(tasteRequest());
+    // The button promises picks: with a rating or an answer Tonight opens with them, also after another request. With neither it asks.
+    keepRequest(levels.length > 0 || data.about || data.birthYear != null ? tasteRequest() : null);
     router.push('/');
   };
 

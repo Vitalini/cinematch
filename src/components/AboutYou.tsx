@@ -10,7 +10,7 @@ import { GENRE_THEME_IDS } from '../server/theme-ids.ts';
 import { api, assertNotDeletedSince, mayBeStored, saveFailure } from './api-client.ts';
 import { birthYearError, type BirthYearError } from './birth-year.ts';
 import { ChoiceChips } from './ChoiceChips.tsx';
-import { rateFilm } from './feedback-client.ts';
+import { sendMark } from './feedback-client.ts';
 import { FilmSearch } from './FilmSearch.tsx';
 import { forgetNamedFilms } from './forget-visit.ts';
 import { loadAfresh } from './fresh-page.ts';
@@ -109,7 +109,7 @@ export function AboutYou({ initial, mode, note, onDone }: { initial: { birthYear
     for (const film of films) {
       try {
         assertNotDeletedSince(deletion);
-        rememberSummary(await rateFilm(film.id, 'loved'));
+        rememberSummary(await sendMark(film.id, { kind: 'love' }));
         setFilms((fs) => fs.filter((f) => f.id !== film.id));
       } catch (err) {
         const failure = saveFailure(err) === 'failed' ? 'filmsFailed' : 'cookieBlocked';
