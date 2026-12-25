@@ -307,7 +307,7 @@ describe('queryIndex speed', () => {
     };
     const pass = (q: string) => big.titles.filter((e) => e.spaced.includes(` ${q}`)).length + big.people.filter((p) => p.spaced.includes(` ${q}`)).length;
     const search = (q: string) => queryIndex(big, q, { limit: 20, people: true });
-    for (const q of queries.slice(0, 5)) [pass(q), search(q)];
+    queries.slice(0, 5).forEach((q) => (pass(q), search(q)));
     // Turn by turn, and the best of five: a run that another process interrupted counts for neither.
     const rows = queries.map((q) => {
       const turns = Array.from({ length: 5 }, () => [timed(() => pass(q)), timed(() => search(q))] as const);
