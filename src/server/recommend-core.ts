@@ -214,7 +214,7 @@ export async function recommendCore<F extends CoreFilm>(deps: CoreDeps<F>, { bod
   const unclear = outside || (!named && (await unclearText(deps, body, parsed, only)));
   const input = { request, profile, catalogVersion: deps.catalogVersion, today };
   const result: Omit<RecommendResult, 'inputHash'> =
-    named || unclear ? { items: [], engineVersion: ENGINE_VERSION, weights: DEFAULT_WEIGHTS, catalogVersion: deps.catalogVersion } : await recommend(input, { source: deps.source, freshPick: false });
+    named || unclear ? { items: [], engineVersion: ENGINE_VERSION, weights: DEFAULT_WEIGHTS, catalogVersion: deps.catalogVersion } : await recommend(input, { source: deps.source });
 
   const seedId = request.seed?.filmId;
   const close = named ? parsed?.didYouMean : undefined;

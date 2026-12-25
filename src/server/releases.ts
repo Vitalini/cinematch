@@ -48,7 +48,7 @@ async function byTaste(rt: Runtime, profile: RecommendProfile, company: Company,
   const onlyIds = [...films.keys()];
   if (onlyIds.length === 0) return new Map();
   const request = { company, onlyIds, includeDocumentaries: true, k: onlyIds.length };
-  const { items } = await recommend({ request, profile, catalogVersion: rt.catalogVersion, today }, { source: rt.source, freshPick: false });
+  const { items } = await recommend({ request, profile, catalogVersion: rt.catalogVersion, today }, { source: rt.source });
   const named = new Map((await filmViews(rt.db, reasonFilms(items), today)).map((v) => [v.id, v.title]));
   const ctx = { title: (id: string) => named.get(id) ?? id, modifiers: [], asked: {} };
   const lines = cardLines(items.map((i) => ({ film: films.get(i.filmId)!, facts: i.reasons })), ctx);

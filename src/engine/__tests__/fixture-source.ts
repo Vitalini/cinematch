@@ -56,8 +56,6 @@ function catalogFrom(moods: readonly Mood[]): { candidates: Candidate[]; centroi
     documentary: f.genre_buckets.includes('documentary'),
     qualityPct: signals[i]!.qualityPct,
     popPct: signals[i]!.popPct,
-    views30d: null,
-    quality: null,
     awardWins: 0,
     criticScore: null,
     mood: moods[i]!,

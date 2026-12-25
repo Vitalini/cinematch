@@ -2,7 +2,6 @@ import { createHash } from 'node:crypto';
 import { statedPrior } from './about.ts';
 import { childrenRule } from './age.ts';
 import { buildFilters, compareQids, familyFilm, passesFilters } from './filters.ts';
-import { chooseFresh, noFreshPick } from './fresh-pick.ts';
 import { byScore, CLOSE_MOODS, closeMoodFill, fitsMood, fullestOver, keepStatedEras, keepTastePick, KIDS_FILL_BELOW, moodFitSets, pastEraCap, requestCaps, selectDiverse, sharedMoodFirst, wellFitting, withoutEraCap } from './mmr.ts';
 import { closeToLiked, reasonFacts } from './reasons.ts';
 import { catalogScale, type Scales, type SimilarityScale } from './scale.ts';
@@ -42,19 +41,6 @@ export function inputHash(input: RecommendInput): string {
  * candidate set may not contain.
  */
 export function rank(candidates: readonly Candidate[], input: RecommendInput, weights: Weights = DEFAULT_WEIGHTS, refs: RankContext = {}): RecommendResult {
-  return ranking(candidates, input, weights, refs).result;
-}
-
-/** A ranking with what the fresh pick reads of it: its filters, the films it ranked, its picks and its scoring context. */
-interface Ranking {
-  result: RecommendResult;
-  filters: Filters;
-  eligible: readonly Candidate[];
-  picked: readonly Candidate[];
-  ctx: ScoringContext;
-}
-
-function ranking(candidates: readonly Candidate[], input: RecommendInput, weights: Weights, refs: RankContext): Ranking {
   const filters = buildFilters(input, refs.seed);
   const unique = new Map<string, Candidate>();
   for (const c of [...candidates].sort((a, b) => compareQids(a.id, b.id))) if (!unique.has(c.id)) unique.set(c.id, c);
@@ -71,7 +57,7 @@ function ranking(candidates: readonly Candidate[], input: RecommendInput, weight
   const withoutStatedEra = without(ctx.stated && ctx.stated.eras.length > 0 && ctx.stated.eraWeight > 0, { aboutEra: 0 });
   const withoutKids = without(ctx.stated && ctx.stated.kidsWeight > 0, { aboutKids: 0 });
   const missing = (set: Set<string> | null, id: string) => set != null && !set.has(id);
-  const result: RecommendResult = {
+  return {
     items: picked.map((s) => ({
       filmId: s.candidate.id,
       score: s.score,
@@ -89,7 +75,6 @@ function ranking(candidates: readonly Candidate[], input: RecommendInput, weight
     catalogVersion: input.catalogVersion,
     inputHash: inputHash(input),
   };
-  return { result, filters, eligible, picked: picked.map((s) => s.candidate), ctx };
 }
 
 type Known = RankContext & { liked: readonly Candidate[]; scales: Scales };
@@ -230,30 +215,8 @@ export async function candidateQuery(input: RecommendInput, weights: Weights, se
   };
 }
 
-export interface RecommendDeps {
-  source: CandidateSource;
-  weights?: Weights;
-  /** False: no fresh pick, so none of its reads runs and the result has no field of it. */
-  freshPick?: boolean;
-}
-
-/** Fetches candidates from `source` and ranks them, then adds the fresh pick beside the ranked picks. */
-export async function recommend(input: RecommendInput, deps: RecommendDeps): Promise<RecommendResult> {
-  const done = await rankFrom(input, deps);
-  // Without a day nothing is fresh, and the answer stays as it was before there was a fresh pick.
-  if (deps.freshPick === false || !input.today) return done.result;
-  return { ...done.result, ...(await freshPickOf(input, done, deps.source)) };
-}
-
-/** The fresh pick beside a finished ranking, or the reason why there is none. */
-async function freshPickOf(input: RecommendInput, { filters, eligible, picked, ctx }: Ranking, source: CandidateSource): Promise<Partial<RecommendResult>> {
-  const reason = noFreshPick(input, filters, picked);
-  if (reason) return { noFreshPick: reason };
-  const [fresh, cohort] = await Promise.all([source.freshCandidates(filters, input.today!), source.freshCohort(input.today!)]);
-  return chooseFresh({ input, filters, picked, scored: eligible.map((c) => scoreCandidate(c, ctx)), ctx, fresh, cohort });
-}
-
-async function rankFrom(input: RecommendInput, deps: Pick<RecommendDeps, 'source' | 'weights'>): Promise<Ranking> {
+/** Fetches candidates from `source` and ranks them. */
+export async function recommend(input: RecommendInput, deps: { source: CandidateSource; weights?: Weights }): Promise<RecommendResult> {
   const { source } = deps;
   const weights = deps.weights ?? DEFAULT_WEIGHTS;
   const { request, profile } = input;
@@ -266,9 +229,9 @@ async function rankFrom(input: RecommendInput, deps: Pick<RecommendDeps, 'source
   const candidates = [...(await source.candidates(query)), ...(kids ? await source.candidates({ ...query, filters: { ...query.filters, kids: true } }) : [])];
   const likedFilms = liked.filter((l) => profile.likedIds.has(l.id));
   const refs = { seed: seed ?? null, liked: likedFilms, scales: await fetchScales(source, input, seed ?? null, likedFilms) };
-  const first = ranking(candidates, input, weights, refs);
-  if (!first.result.kidsFill || !request.moodId) return first;
+  const result = rank(candidates, input, weights, refs);
+  if (!result.kidsFill || !request.moodId) return result;
   // The kids fill ranks films that fit the close moods: fetch the films nearest to each of them too.
   const close = await Promise.all(CLOSE_MOODS[request.moodId].map(async (moodId) => source.candidates(await candidateQuery({ ...input, request: { ...request, moodId } }, weights, null, source))));
-  return ranking([...candidates, ...close.flat()], input, weights, refs);
+  return rank([...candidates, ...close.flat()], input, weights, refs);
 }

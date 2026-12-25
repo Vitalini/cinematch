@@ -8,62 +8,47 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { EMBEDDING_DIM, type Embedder } from '../../data/embed/model.ts';
 import { openDb, type DbHandle } from '../../db/client.ts';
 import { loadFixtureCatalog } from '../../db/fixture-catalog.ts';
-import { fixtureTaggedCandidates, fixtureTaggedCentroids } from '../../engine/__tests__/fixture-source.ts';
-import { familyFilm } from '../../engine/filters.ts';
-import { createMemorySource } from '../../engine/memory-source.ts';
+import { fixtureTaggedCandidates } from '../../engine/__tests__/fixture-source.ts';
 import { inputHash } from '../../engine/recommend.ts';
 import type { Candidate, RecommendInput, RecommendItem } from '../../engine/types.ts';
 import { NO_NAMES } from '../../server/text-names.ts';
 import {
-  armPicks,
   armRequests,
   buildControls,
   checkControls,
-  checkPicks,
   compareItems,
   CONTRACT,
   CONTROLS_FILE,
   displayed,
   draw,
   drawProfile,
-  endOfRound,
-  failBeforeJudge,
   freshMoodsGate,
   frozenDifferences,
-  gatesBeforeJudge,
   JUDGE_WRAPPER,
   judgeGates,
   loadNewQueries,
   loadQuerySets,
-  lockDifferences,
-  LOCKED_CODE,
-  mayFollow,
   newQueries,
-  nextAttempt,
   olderProfileFilms,
-  partTexts,
-  poolKeyFile,
   poolRows,
   queriesText,
   rankedItems,
+  readArm,
   readBaseline,
+  readPoolKeyOf,
+  readResult,
   readRule,
-  recordAttempt,
-  roundState,
+  rescore,
   RULE_FILE,
   scoreArmG,
-  validReply,
   verdictRecord,
   type ArmEntry,
-  type ArmPicks,
   type ArmRequest,
-  type Attempt,
   type Control,
   type Controls,
   type LabelRow,
-  type Lock,
-  type PoolKey,
   type Result,
+  type ScoreInput,
 } from '../arm-g.ts';
 import { JUDGE_README, loadSets, readPoolKey, readPoolKeys, poolKeyPath } from '../arms.ts';
 import { GOLDEN_SETS } from '../golden.ts';
@@ -316,101 +301,6 @@ describe('the frozen requests', () => {
     expect(compareItems(frozen, frozen, some.slice(1)).ok).toBe(false);
   });
 
-  describe('with arm G', () => {
-    let fresh: Candidate[];
-    let withFresh: Pick<EvalCatalog, 'films' | 'byId' | 'source'>;
-    let picks: ArmPicks;
-    const adding = (added: readonly Candidate[]) => {
-      const films = [...catalog.films, ...added];
-      return { films, byId: new Map(films.map((f) => [f.id, f])), source: createMemorySource(films, fixtureTaggedCentroids) };
-    };
-
-    beforeAll(async () => {
-      const { queries } = await rankedItems(requests.filter((r) => r.block === 'new'), catalog.source);
-      // Two fresh copies of the best film of each mood, and one of its fifth film. The later copy is the better known one.
-      const like = Object.entries(queries).slice(0, 12).flatMap(([, items]) => [items[0]!, items[0]!, items[4]!]);
-      fresh = like.map(({ filmId }, i) => ({ ...catalog.byId.get(filmId)!, id: `Q${9_000_001 + i}`, releaseDate: '2026-03-13', year: 2026, seriesQid: null, popPct: 0, qualityPct: 0, views30d: i % 5 ? 100 * i : null, quality: i % 7 ? i / 100 : null }));
-      withFresh = adding(fresh);
-      picks = await armPicks(requests, withFresh);
-    });
-
-    it('freezes the card or the reason of every request, and the facts of the displayed films outside the items', () => {
-      expect([picks.queries.length, picks.children.length]).toEqual([116, 48]);
-      expect(new Set(picks.children.map((e) => 'reason' in e && e.reason))).toEqual(new Set(['kids', 'minor']));
-      const carded = picks.queries.filter((e) => 'freshPick' in e);
-      expect(carded.length).toBeGreaterThan(12);
-      expect(Object.keys(carded[0]!)).toEqual(['id', 'items', 'freshPick', 'left', 'winner', 'runnerUp']);
-      const [first] = carded;
-      expect(displayed(first!)).toHaveLength(6);
-      expect(picks.films[displayed(first!)[1]!]).toEqual({ releaseDate: '2026-03-13', tagged: true });
-      expect(new Set([...picks.queries, ...picks.children].flatMap(displayed))).toEqual(new Set(Object.keys(picks.films)));
-    });
-
-    it('leaves the ranked items as the baseline has them', async () => {
-      const items = (group: 'queries' | 'children') => Object.fromEntries(picks[group].map((e) => [e.id, e.items]));
-      expect(compareItems(await rankedItems(requests, withFresh.source), { queries: items('queries'), children: items('children') }, requests).ok).toBe(true);
-    });
-
-    it('records a changed score of a ranked item as a fail before the judge, with the later gates not run', async () => {
-      const arm = { arm: 'G' as const, day: DAY, lockCommit: 'a'.repeat(40), catalogVersion: '1', catalogChecksum: 'c'.repeat(64), ...picks };
-      const baseline = await rankedItems(requests, withFresh.source);
-      const gates = (before: typeof baseline) => gatesBeforeJudge(arm, before, requests, withFresh, { met: true, value: 1 });
-      expect(failBeforeJudge(await gates(baseline))).toBeNull();
-      for (const [group, id] of [['queries', 'n01'], ['children', Object.keys(baseline.children).find((id) => baseline.children[id]!.length === 5)!]] as const) {
-        const moved = structuredClone(baseline);
-        moved[group][id]![4]!.score += 1e-6;
-        expect(failBeforeJudge(await gates(moved))!.gates).toMatchObject({ '6': { met: false }, '7': { met: true }, '8a': { met: true }, '9': { met: true }, '1': 'not run', '2': 'not run', '3': 'not run', '4': 'not run', '5': 'not run', '8b': 'not run' });
-      }
-    });
-
-    it('agrees with the independent check on every request', async () => {
-      expect(await checkPicks(picks, requests, withFresh)).toEqual({ met: true, value: { queries: 116, children: 48, of: { queries: 116, children: 48 }, differ: [] } });
-    });
-
-    it('agrees with it in the wide set and without a film too', async () => {
-      const some = requests.filter((r) => r.block === 'new');
-      const seen = new Set<string | number>();
-      for (const like of catalog.films.filter((f, i) => i % 4 === 0 || familyFilm(f))) {
-        const one = adding([{ ...like, id: 'Q9000001', releaseDate: '2026-03-13', seriesQid: null, popPct: 0, qualityPct: 0 }]);
-        const found = await armPicks(some, one);
-        expect(await checkPicks(found, some, one)).toMatchObject({ met: true });
-        for (const e of found.queries) seen.add('reason' in e ? e.reason : e.freshPick.setSize);
-      }
-      expect(seen).toEqual(new Set([30, 90, 'no-film']));
-    });
-
-    it('is caught by the independent check on each planted error', async () => {
-      const at = picks.queries.findIndex((e) => 'freshPick' in e && e.freshPick.setSize === 30 && e.runnerUp != null);
-      const entry = picks.queries[at] as Extract<ArmEntry, { freshPick: unknown }>;
-      const refused = picks.queries.findIndex((e) => 'reason' in e && e.reason !== 'no-film');
-      const plant = async (index: number, over: object) => {
-        const queries = picks.queries.map((e, i) => (i === index ? ({ ...e, ...over } as ArmEntry) : e));
-        const { met, value } = await checkPicks({ ...picks, queries }, requests, withFresh);
-        expect((value as { differ: string[] }).differ).toHaveLength(1);
-        return met;
-      };
-      const card = (filmId: string, setSize = 30) => ({ freshPick: { filmId, setSize } });
-      // A fresh film of this request alone that only the wide set holds: its mood component is below the floor of 30.
-      const request = requests.filter((r) => r.id === entry.id);
-      let below: Candidate | undefined;
-      for (const f of fresh) {
-        const [alone] = (await armPicks(request, adding([f]))).queries;
-        if (alone && 'freshPick' in alone && alone.freshPick.setSize === 90) below ??= f;
-      }
-      expect(await plant(refused, { reason: 'no-film' })).toBe(false); // a wrong reason
-      expect(await plant(at, card(below!.id))).toBe(false); // a film below the floor
-      expect(await plant(at, card(entry.items[4]!.filmId))).toBe(false); // a film of the ranked five
-      expect(await plant(at, card(entry.freshPick.filmId, 90))).toBe(false); // the wide set when the narrow one has a film
-      expect(await plant(at, card(entry.runnerUp!.filmId))).toBe(false); // the second-best film
-    });
-
-    it('is refused with a missing, unknown or doubled request', async () => {
-      const [first, ...rest] = picks.queries;
-      await expect(checkPicks({ ...picks, queries: rest }, requests, withFresh)).rejects.toThrow('missing q01');
-      await expect(checkPicks({ ...picks, queries: [...picks.queries, first!] }, requests, withFresh)).rejects.toThrow('doubled q01');
-      await expect(checkPicks({ ...picks, queries: [...picks.queries, { ...first!, id: 'x1' }] }, requests, withFresh)).rejects.toThrow('unknown x1');
-    });
-  });
 });
 
 describe('the committed files', () => {
@@ -450,6 +340,20 @@ describe('the committed files', () => {
     expect(lists.flat().every((i) => typeof i.score === 'number' && Object.keys(i.components).length > 0 && Array.isArray(i.reasons))).toBe(true);
   });
 
+  it('give the pool key, the gates of the picks and the verdict again', () => {
+    const arm = readArm();
+    const baseline = readBaseline();
+    const key = readPoolKeyOf(1);
+    const { first } = JSON.parse(readFileSync(CONTROLS_FILE, 'utf8')) as Controls;
+    expect(poolRows(loadQuerySets(), baseline.queries, arm, first)).toEqual(key.rows.map(({ card: _, ...row }) => row));
+    const items = (group: 'queries' | 'children') => Object.fromEntries(arm[group].map((e) => [e.id, e.items]));
+    expect([items('queries'), items('children')]).toEqual([baseline.queries, baseline.children]);
+    expect(freshMoodsGate(arm, loadNewQueries())).toEqual(key.gates['8a']);
+    const result = readResult();
+    expect(result.verdict).toBe('fail');
+    expect(rescore(result)).toEqual(result);
+  });
+
   it('name every frozen item that differs', () => {
     const { catalogue, cohort, centroids, cards, requests } = rule;
     const facts = { catalogue, cohort, centroids, cards, requests };
@@ -460,24 +364,7 @@ describe('the committed files', () => {
   });
 });
 
-describe('the lock', () => {
-  const sha = (n: number) => String(n).repeat(64);
-  const files = Object.fromEntries(LOCKED_CODE.map((p) => [p, sha(3)]));
-  const lock: Lock = { preRegistration: { commit: 'a'.repeat(40), rule: sha(1) }, baseline: { commit: 'b'.repeat(40), items: sha(2) }, code: { commit: 'c'.repeat(40), files } };
-  const shas: Record<string, string> = { 'eval/arms/g-rule.json': sha(1), 'eval/arms/G0.json': sha(2), ...files };
-
-  it('compares each file in its commit and in the working tree', () => {
-    expect(lockDifferences(lock, (_, p) => shas[p]!, (p) => shas[p]!)).toEqual([]);
-    expect(lockDifferences(lock, (_, p) => (p === 'eval/arms/G0.json' ? null : shas[p]!), (p) => (p === 'src/engine/fresh-pick.ts' ? sha(9) : shas[p]!))).toEqual(['eval/arms/G0.json in commit bbbbbbb', 'src/engine/fresh-pick.ts']);
-  });
-
-  it('covers the rule, the two sources and the score, and none of the code frozen before', () => {
-    expect(LOCKED_CODE).toContain('src/eval/arm-g.ts');
-    expect(Object.keys(readRule().source.files).filter((p) => (LOCKED_CODE as readonly string[]).includes(p))).toEqual([]);
-  });
-});
-
-describe('the pool, the judge and the score, on invented labels', () => {
+describe('the pool and the score, on invented labels', () => {
   const sets = loadQuerySets();
   const all = [...sets.main, ...sets.relevance, ...sets.mood, ...sets.new];
   const newIds = sets.new.map((q) => q.id);
@@ -495,7 +382,7 @@ describe('the pool, the judge and the score, on invented labels', () => {
     unlabelled?: ReadonlyArray<readonly [id: string, film: string]>;
     controls?: readonly Control[];
     /** Changes the picks of G before the pool is made. */
-    edit?: (g: ArmPicks) => void;
+    edit?: (g: ScoreInput['g']) => void;
   }
   const make = ({ cards = newIds, miss = [], unlabelled = [], controls = [], edit }: Case = {}) => {
     const g0 = Object.fromEntries(all.map((q) => [q.id, items(q.id)]));
@@ -505,7 +392,7 @@ describe('the pool, the judge and the score, on invented labels', () => {
         : { id, items: items(id), reason: 'covered' },
     );
     const films = Object.fromEntries(queries.flatMap(displayed).map((id) => [id, { releaseDate: id.startsWith('Q9') && id.length === 5 ? '2026-12-01' : '2001-05-04', tagged: true }]));
-    const g = { day: DAY, queries, children: [], films };
+    const g = { day: DAY, queries, films };
     edit?.(g);
     const has = (list: Case['miss'], request: string, film: string) => list!.some(([id, f]) => text.get(id) === request && f === film);
     const rows = poolRows(sets, g0, g, controls).map((r) => ({ ...r, card: { title: `Film ${r.film_id}`, year: 2001, about: !r.film_id.startsWith('Q9') } }));
@@ -654,163 +541,52 @@ describe('the pool, the judge and the score, on invented labels', () => {
   });
 
   it('names an untagged fresh film among the ranked picks, but none of the old mood set, of which it gives only the number of cards', () => {
-    const edit = (g: ArmPicks) => {
+    const edit = (g: ScoreInput['g']) => {
       for (const id of ['n03', 'm03']) g.films[ranked(id, 4)] = { releaseDate: '2026-12-01', tagged: false };
     };
     expect(score({ cards: [...newIds, 'm05'], edit }).reported).toMatchObject({ rankedFreshWithoutTag: [{ query: 'n03', film: ranked('n03', 4) }], oldMoodQueriesWithCard: 1 });
   });
 
-  describe('the replies of a round', () => {
-    const input = withControls(0);
-    const { rows } = input.key;
-    const texts = partTexts(rows.map((r) => r.k));
-    const digest = (s: string) => createHash('sha256').update(s).digest('hex');
-    const key: PoolKey = { round: 1, lockCommit: 'a'.repeat(40), gates: {}, rows, parts: texts.map((t, i) => ({ part: i + 1, rows: 0, sha256: digest(t) })) };
-    const reply = (part: number) => input.labels.slice((part - 1) * 75, part * 75).map(({ k, label }) => JSON.stringify({ k, label }));
-    const good = (part: number) => reply(part).join('\n') + '\n';
-
-    it('go to the judge as the prompt, the wrapper with the number of the part, and 75 rows', () => {
-      expect(texts).toHaveLength(Math.ceil(rows.length / 75));
-      expect(texts[1]).toBe(`${JUDGE_README}The content of part-2.jsonl follows. Reply with the content of part-2.out.jsonl only.\n${rows.slice(75, 150).map((r) => r.k).join('\n')}\n`);
-    });
-
-    it('are valid only with the keys of the part, once each and in order, and nothing else', () => {
-      const keys = rows.slice(0, 75).map((r) => r.k);
-      const [a, b, ...rest] = reply(1) as [string, string, ...string[]];
-      expect(validReply(good(1), keys)).toHaveLength(75);
-      for (const bad of [[b, ...rest], [a, a, b, ...rest], [a, a, ...rest], [a.replace('j0001', 'j9999'), b, ...rest], [b, a, ...rest], [a.replace(/fit|miss/, 'maybe'), b, ...rest], ['Here are the labels:', a, b, ...rest], [a.replace('}', ',"why":"x"}'), b, ...rest]]) {
-        expect(validReply(bad.join('\n'), keys)).toBeNull();
-      }
-      expect(validReply('', keys)).toBeNull();
-    });
-
-    it('come part by part, with one retry on the same bytes', () => {
-      const one = nextAttempt(key, [], 1, texts[0]!, null);
-      expect(one).toEqual({ round: 1, part: 1, attempt: 1, input: digest(texts[0]!), reply: 'no reply', status: 'invalid' });
-      expect(() => nextAttempt(key, [one], 1, `${texts[0]} `, good(1))).toThrow('other bytes');
-      expect(() => nextAttempt(key, [one], 2, texts[1]!, good(2))).toThrow('part 1 of round 1 is next');
-      const two = nextAttempt(key, [one], 1, texts[0]!, good(1));
-      expect(two).toMatchObject({ attempt: 2, status: 'valid', reply: digest(good(1)) });
-      expect(() => nextAttempt(key, [one, two], 1, texts[0]!, good(1))).toThrow('part 2 of round 1 is next');
-      // The lines of the first round do not count in the second.
-      expect(nextAttempt({ ...key, round: 2 }, [one, two], 1, texts[0]!, good(1))).toMatchObject({ round: 2, attempt: 1 });
-    });
-
-    it('end the round at the second invalid attempt, with no gate and no agreement', () => {
-      const one = nextAttempt(key, [], 1, texts[0]!, good(1));
-      const two = nextAttempt(key, [one], 2, texts[1]!, 'no');
-      const three = nextAttempt(key, [one, two], 2, texts[1]!, null);
-      expect(roundState(key, [one, two, three])).toBe('void');
-      expect(() => nextAttempt(key, [one, two, three], 3, texts[2]!, good(3))).toThrow('no part of it runs again');
-      expect(endOfRound(key, [one, two, three], [good(1)], input)).toEqual({ gates: { '1': 'not run', '2': 'not run' }, labels: null });
-    });
-
-    it('give the labels of a complete round, and none when too few controls agree', () => {
-      const attempts = texts.reduce<Attempt[]>((done, t, i) => [...done, nextAttempt(key, done, i + 1, t, good(i + 1))], []);
-      expect(roundState(key, attempts)).toBe('complete');
-      const replies = texts.map((_, i) => good(i + 1));
-      expect(endOfRound(key, attempts, replies, input)).toMatchObject({ gates: { '2': { met: true, value: { agree: 60 } } }, labels: input.labels });
-      const fits = rows.map((r) => JSON.stringify({ k: r.k, label: 'fit' }));
-      const allFit = texts.map((_, i) => fits.slice(i * 75, (i + 1) * 75).join('\n'));
-      const { gates, labels } = endOfRound(key, attempts, allFit, input);
-      expect(labels).toBeNull();
-      expect(Object.keys(gates)).toEqual(['1', '2']);
-      expect(gates['2']).toMatchObject({ met: false });
-    });
-
-    /** Every part of a round with its reply, one attempt after the other, as the save step does it. */
-    const played = (replyOf: (part: number) => string, before = { attempts: [] as Attempt[], rounds: [] as Array<{ round: number; gates: { '1': 'not run'; '2': 'not run' } }> }, round: PoolKey = key) => {
-      const store = new Map<string, string>();
-      const at = (a: Attempt) => `${a.round}/${a.part}/${a.attempt}`;
-      let last: ReturnType<typeof recordAttempt> = { record: { stage: 'judging', ...before }, labels: null };
-      texts.forEach((t, i) => {
-        const line = nextAttempt(round, last.record.attempts, i + 1, t, replyOf(i + 1));
-        store.set(at(line), replyOf(i + 1));
-        last = recordAttempt(round, last.record, line, (a) => store.get(at(a))!, input);
-      });
-      return last;
-    };
-    const allFit = (part: number) => rows.slice((part - 1) * 75, part * 75).map((r) => JSON.stringify({ k: r.k, label: 'fit' })).join('\n');
-
-    it('are recorded as a void round with its gates and no label, and the second round keeps the lines of the first', () => {
-      const first = played(allFit);
-      expect(first).toMatchObject({ labels: null, record: { stage: 'void', rounds: [{ round: 1, gates: { '1': { met: true }, '2': { met: false } } }] } });
-      expect(Object.keys(first.record).sort()).toEqual(['attempts', 'rounds', 'stage']);
-      const second = played(good, first.record as never, { ...key, round: 2 });
-      expect(second.record).toMatchObject({ stage: 'judging', rounds: [{ round: 1 }, { round: 2, gates: { '2': { met: true } } }] });
-      expect(second.record.attempts).toHaveLength(2 * texts.length);
-      expect(second.labels!.every((l) => l.round === 2)).toBe(true);
-    });
-
-    it('count as they were saved: an earlier reply that changed since stops the round', () => {
-      const attempts = texts.slice(0, -1).reduce<Attempt[]>((done, t, i) => [...done, nextAttempt(key, done, i + 1, t, good(i + 1))], []);
-      const last = nextAttempt(key, attempts, texts.length, texts.at(-1)!, good(texts.length));
-      const flipped = good(1).replace('"fit"', '"miss"');
-      expect(flipped).not.toBe(good(1));
-      expect(() => recordAttempt(key, { attempts, rounds: [] }, last, (a) => (a.part === 1 ? flipped : good(a.part)), input)).toThrow('the reply of part 1, attempt 1 is not the saved one');
-    });
-
-    it('give one verdict with the lines of every attempt, and only for the labels of the recorded round', () => {
-      const { record, labels } = played(good);
-      const scored = { ...input, labels: labels! };
-      expect(verdictRecord(scored, { '6': { met: true, value: 1 } }, record)).toMatchObject({ stage: 'verdict', verdict: 'pass', attempts: record.attempts, gates: { '1': { met: true }, '2': { met: true }, '3': { met: true }, '6': { met: true }, '7': 'not run', '8b': { met: true } } });
-      const four = withControls(0, { miss: cardsMiss('n01', 'n02', 'n13', 'n14') });
-      expect(verdictRecord(four, {}, { ...record, rounds: [{ round: 1, gates: judgeGates(four) }] })).toMatchObject({ verdict: 'fail', gates: { '3': { met: false }, '4': { met: true }, '5': { met: true } } });
-      expect(() => verdictRecord({ ...scored, labels: labels!.slice(0, 60) }, {}, record)).toThrow('not those of the recorded round');
-    });
+  it('gives one verdict with the lines of every attempt, and only for the labels of the recorded round', () => {
+    const attempts: Result['attempts'] = [{ round: 1, part: 1, attempt: 1, input: 'a'.repeat(64), reply: 'no reply', status: 'invalid' }];
+    const record = (input: ScoreInput) => ({ attempts, rounds: [{ round: 1, gates: judgeGates(input) }] });
+    const good = withControls(0);
+    expect(verdictRecord(good, { '6': { met: true, value: 1 } }, record(good))).toMatchObject({ stage: 'verdict', verdict: 'pass', attempts, gates: { '1': { met: true }, '2': { met: true }, '3': { met: true }, '6': { met: true }, '7': 'not run', '8b': { met: true } } });
+    const four = withControls(0, { miss: cardsMiss('n01', 'n02', 'n13', 'n14') });
+    expect(verdictRecord(four, {}, record(four))).toMatchObject({ verdict: 'fail', gates: { '3': { met: false }, '4': { met: true }, '5': { met: true } } });
+    expect(() => verdictRecord({ ...good, labels: good.labels.slice(0, 60) }, {}, record(good))).toThrow('not those of the recorded round');
   });
+});
 
-  it('leaves only gate 9 with a result after a difference before the first run', () => {
-    expect(Object.values(failBeforeJudge({ '9': { met: false, value: 1 } })!.gates).filter((g) => g !== 'not run')).toHaveLength(1);
-  });
+describe('the command line after the rule is gone', () => {
+  const root = join(import.meta.dirname, '..', '..', '..');
+  const runIn = (cwd: string, ...args: string[]) => spawnSync(join(root, 'node_modules', '.bin', 'tsx'), ['src/eval/arm-g.ts', ...args], { cwd, encoding: 'utf8' });
 
-  it('never replaces a failed arm, a verdict or a second void round', () => {
-    const gates = failBeforeJudge({ '9': { met: false, value: 1 } })!.gates;
-    const round = (n: number) => ({ round: n, gates: { '1': 'not run' as const, '2': 'not run' as const } });
-    const failed: Result = { stage: 'fail before the judge', gates };
-    const judging: Result = { stage: 'judging', attempts: [], rounds: [] };
-    const once: Result = { stage: 'void', attempts: [], rounds: [round(1)] };
-    const twice: Result = { stage: 'void', attempts: [], rounds: [round(1), round(2)] };
-    const verdict: Result = { stage: 'verdict', verdict: 'pass', gates, attempts: [], rounds: [round(1)], reported: {}, notMeasured: [] };
-    const allowed = (old: Result | null) => [failed, judging, once, verdict].map((next) => mayFollow(old, next));
-    expect(allowed(null)).toEqual([true, true, true, false]);
-    expect(allowed(judging)).toEqual([false, true, true, true]);
-    expect(allowed(once)).toEqual([false, true, true, false]);
-    for (const last of [failed, twice, verdict]) expect(allowed(last)).toEqual([false, false, false, false]);
-    expect(poolKeyFile(1)).not.toBe(poolKeyFile(2));
-  });
+  it.each([['--guard', 'G'], ['--freeze', 'G'], ['--pool', '1'], ['--lock'], ['--save', '1', '--round', '1']])('refuses %s %s with one line', (...args) => {
+    const { status, stderr } = runIn(root, ...args, '--dir', 'data/none');
+    expect(stderr.trim()).toBe('arm G is a record of a rule that is not in the engine; it cannot be locked, frozen, guarded, pooled or judged again (--score scores the record)');
+    expect(status).toBe(1);
+  }, 30_000);
 
-  it('saves and scores only with the picks, the key and the labels that are committed as they stand', () => {
+  it('scores only the picks, the key and the labels that are committed as they stand', () => {
     const repo = mkdtempSync(join(tmpdir(), 'arm-g-'));
     try {
-      const root = join(import.meta.dirname, '..', '..', '..');
       for (const name of ['src', 'eval', 'package.json', 'tsconfig.json']) cpSync(join(root, name), join(repo, name), { recursive: true });
       symlinkSync(join(root, 'node_modules'), join(repo, 'node_modules'));
-      const arms = (name: string) => join(repo, 'eval', 'arms', name);
-      const gates = failBeforeJudge({ '9': { met: false, value: 1 } })!.gates;
-      const scored: Result = { stage: 'verdict', verdict: 'pass', gates, attempts: [], rounds: [{ round: 1, gates: { '1': 'not run', '2': 'not run' } }], reported: {}, notMeasured: [] };
-      rmSync(arms('g-lock.json'), { force: true });
-      writeFileSync(arms('g-result.json'), JSON.stringify(scored));
-      const inputs = ['G.json', 'g-pool-key-1.json', 'g-labels.jsonl'];
-      for (const name of inputs) writeFileSync(arms(name), '{}');
       const git = (...args: string[]) => execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=none', '-c', 'commit.gpgsign=false', '-c', 'core.hooksPath=/dev/null', ...args], { cwd: repo, stdio: 'ignore' });
       git('init');
       git('add', 'src', 'eval');
       git('commit', '-m', 'inputs');
-      const run = (...args: string[]) => spawnSync(join(root, 'node_modules', '.bin', 'tsx'), ['src/eval/arm-g.ts', ...args], { cwd: repo, encoding: 'utf8' });
-      const refuses = (name: string, ...args: string[]) => {
-        writeFileSync(arms(name), '{ }');
-        const { status, stderr } = run(...args);
+      expect(runIn(repo, '--score').stdout).toContain('verdict: fail');
+      for (const name of ['G.json', 'g-pool-key-1.json', 'g-labels.jsonl']) {
+        const file = join(repo, 'eval', 'arms', name);
+        const before = readFileSync(file);
+        writeFileSync(file, '{ }');
+        const { status, stderr } = runIn(repo, '--score');
         expect(stderr).toContain(`eval/arms/${name} is not committed as it stands`);
         expect(status).toBe(1);
-        writeFileSync(arms(name), '{}');
-      };
-      for (const name of inputs) refuses(name, '--score');
-      expect(run('--save', '1', '--round', '1').stderr).toContain('g-lock.json does not exist yet');
-      expect(run('--lock').stdout).toContain('lock: 6 files');
-      git('add', 'eval/arms/g-lock.json');
-      git('commit', '-m', 'lock');
-      for (const name of inputs.slice(0, 2)) refuses(name, '--save', '1', '--round', '1');
+        writeFileSync(file, before);
+      }
     } finally {
       rmSync(repo, { recursive: true, force: true });
     }

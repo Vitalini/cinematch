@@ -1,7 +1,11 @@
 /**
  * The pre-registered evaluation of arm G, a marked fresh film in second place: its query set, its
- * judge controls, the list of everything frozen before a pick, the baseline G0, the picks of G, the
- * judge pool and the score. The contract is `.docs/plans/2026-12-24-arm-g-plan.md`.
+ * judge controls, the list of everything frozen before a pick, the baseline G0, and the score of the
+ * frozen picks. The contract is `.docs/plans/2026-12-24-arm-g-plan.md`.
+ *
+ * Arm G failed and its rule is not in the engine. Its picks, pool key, labels and result are a
+ * record: they can be scored again, and no run can write them again. The code that wrote them is in
+ * the commit of `eval/arms/g-lock.json`.
  *
  *   npm run eval:arm-g -- --check-controls --dir <catalogue>          # builds both control lists, writes nothing
  *   npm run eval:arm-g -- --draw --day <YYYY-MM-DD> --dir <catalogue> # writes eval/golden/mood-new-queries.jsonl
@@ -11,38 +15,27 @@
  *   npm run eval:arm-g -- --freeze G0 --dir <catalogue>               # writes eval/arms/G0.json, after the commit of g-rule.json
  *   npm run eval:arm-g -- --guard G0 --dir <catalogue>                # frozen inputs unchanged, ranked items identical
  *
- *   npm run eval:arm-g -- --lock                                      # writes eval/arms/g-lock.json, after the commit of the reviewed rule
- *   npm run eval:arm-g -- --freeze G --dir <catalogue>                # gate 9, then writes eval/arms/G.json, once
- *   npm run eval:arm-g -- --guard G --dir <catalogue>                 # items, fresh picks and reasons as frozen
- *   npm run eval:arm-g -- --pool <1|2> --dir <catalogue>              # gates 6, 7, 8a and 9, then the key and the parts of a judge round
- *   npm run eval:arm-g -- --save <part> --round <1|2> [--reply <file>] # one attempt of the judge; without a reply file there was no reply
- *   npm run eval:arm-g -- --score                                     # every gate and the verdict, into eval/arms/g-result.json
+ *   npm run eval:arm-g -- --score                                     # scores the record again and compares it with eval/arms/g-result.json
  *
- * No command writes a frozen file that exists: there is no second draw, freeze or key. Only
- * `g-result.json` grows, from the first attempt of the judge to the verdict.
+ * No command writes a frozen file that exists: there is no second draw or freeze.
  */
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { relative, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import { sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { isMain, runCli } from '../cli.ts';
-import { percentiles } from '../data/axes/zero-shot.ts';
 import { getEmbedder } from '../data/embed/model.ts';
 import { openDb, type Db } from '../db/client.ts';
-import { requestCompany } from '../engine/about.ts';
-import { anyRule } from '../engine/age.ts';
-import { buildFilters, compareQids, familyFilm, passesFilters, seriesCapKey, tagged } from '../engine/filters.ts';
+import { compareQids, seriesCapKey, tagged } from '../engine/filters.ts';
 import { isFresh } from '../engine/fresh.ts';
-import { wellFitting } from '../engine/mmr.ts';
 import { MOOD_IDS, MOODS } from '../engine/moods.ts';
-import { candidateQuery, fetchScales, inputHash, recommend } from '../engine/recommend.ts';
-import { round6, scoreCandidate, scoringContext } from '../engine/score.ts';
-import type { Candidate, CandidateSource, Company, FreshScore, NoFreshPick, RecommendInput, RecommendItem, Viewer } from '../engine/types.ts';
+import { inputHash, recommend } from '../engine/recommend.ts';
+import { round6 } from '../engine/score.ts';
+import type { Candidate, CandidateSource, Company, RecommendInput, RecommendItem, Viewer } from '../engine/types.ts';
 import { dot } from '../engine/vector.ts';
-import { DEFAULT_WEIGHTS, requestFocus } from '../engine/weights.ts';
 import { fromRoot } from '../paths.ts';
 import { parseText, withReleaseBound, type ParseDeps } from '../server/parse-text.ts';
 import { buildProfile } from '../server/profile.ts';
@@ -62,7 +55,6 @@ import {
   JUDGE_README,
   judgedSchema,
   judgeFilm,
-  judgeRow,
   loadSets,
   pairedBootstrap,
   readPoolKeys,
@@ -414,10 +406,10 @@ export const readBaseline = (file: string = BASELINE_FILE): Baseline => baseline
 
 const groupOf = ({ block }: Pick<ArmRequest, 'block'>) => (block === 'children' ? 'children' : 'queries');
 
-/** The ranked items of every request, as JSON holds them. It never computes a fresh pick, not even to throw it away. */
+/** The ranked items of every request, as JSON holds them. */
 export async function rankedItems(requests: readonly ArmRequest[], source: CandidateSource): Promise<ArmItems> {
   const out: ArmItems = { queries: {}, children: {} };
-  for (const r of requests) out[groupOf(r)][r.id] = (await recommend(r.input, { source, freshPick: false })).items;
+  for (const r of requests) out[groupOf(r)][r.id] = (await recommend(r.input, { source })).items;
   return JSON.parse(JSON.stringify(out)) as ArmItems;
 }
 
@@ -479,12 +471,11 @@ async function itemsOnFrozenInputs(db: Db): Promise<Omit<Baseline, 'arm'> & { re
 // ---------- arm G: its picks ----------
 
 export const ARM_FILE = resolve(ARMS_DIR, 'G.json');
-export const LOCK_FILE = resolve(ARMS_DIR, 'g-lock.json');
 export const JUDGED_LABELS_FILE = resolve(ARMS_DIR, 'g-labels.jsonl');
 export const RESULT_FILE = resolve(ARMS_DIR, 'g-result.json');
 export const poolKeyFile = (round: number) => resolve(ARMS_DIR, `g-pool-key-${round}.json`);
 
-const REASONS = ['no-date', 'no-mood', 'seed', 'person', 'topic', 'years', 'kids', 'minor', 'eras', 'short-list', 'covered', 'no-film'] as const satisfies readonly NoFreshPick[];
+const REASONS = ['no-date', 'no-mood', 'seed', 'person', 'topic', 'years', 'kids', 'minor', 'eras', 'short-list', 'covered', 'no-film'] as const;
 /** The three terms of a score that a fresh pick is explained by, each with its weight. */
 const scoreParts = z.object({ filmId: z.string(), score: z.number(), mood: z.number(), quality: z.number(), popularity: z.number() }).strict();
 /** Fresh films left at the floor of the best 30 and of the best 90. */
@@ -510,7 +501,6 @@ const armSchema = z
   })
   .strict();
 export type Arm = z.infer<typeof armSchema>;
-export type ArmPicks = Pick<Arm, 'queries' | 'children' | 'films'>;
 export const readArm = (file: string = ARM_FILE): Arm => armSchema.parse(JSON.parse(readFileSync(file, 'utf8')));
 
 const cardOf = (entry: ArmEntry) => ('freshPick' in entry ? entry.freshPick : null);
@@ -520,30 +510,6 @@ export function displayed(entry: ArmEntry): string[] {
   const card = cardOf(entry);
   const [first, ...rest] = rankedIds(entry.items);
   return card && first ? [first, card.filmId, ...rest] : rankedIds(entry.items);
-}
-
-/** The picks of arm G for every request, with the facts of the displayed films. */
-export async function armPicks(requests: readonly ArmRequest[], { source, byId }: Pick<EvalCatalog, 'source' | 'byId'>): Promise<ArmPicks> {
-  const out: ArmPicks = { queries: [], children: [], films: {} };
-  for (const r of requests) {
-    const { items, freshPick, noFreshPick, freshLeft } = await recommend(r.input, { source });
-    if (!freshPick && !noFreshPick) throw new Error(`${r.id} has neither a fresh pick nor a reason`);
-    const { weights } = scoringContext(r.input, DEFAULT_WEIGHTS);
-    const parts = ({ filmId, score, components }: FreshScore) => ({
-      filmId,
-      score,
-      mood: round6(weights.mood * components.mood),
-      quality: round6(weights.quality * components.quality),
-      popularity: round6(weights.popularity * components.popularity),
-    });
-    const entry = freshPick
-      ? { id: r.id, items, freshPick: { filmId: freshPick.filmId, setSize: freshPick.setSize }, left: freshLeft, winner: parts(freshPick), runnerUp: freshPick.runnerUp && parts(freshPick.runnerUp) }
-      : { id: r.id, items, reason: noFreshPick, ...(freshLeft && { left: freshLeft }) };
-    out[groupOf(r)].push(entrySchema.parse(JSON.parse(JSON.stringify(entry))));
-  }
-  const shown = [...new Set([...out.queries, ...out.children].flatMap(displayed))].sort(compareQids);
-  out.films = Object.fromEntries(shown.map((id) => [id, { releaseDate: byId.get(id)!.releaseDate, tagged: tagged(byId.get(id)!) }]));
-  return out;
 }
 
 /** Stops on a missing, unknown or doubled id, before a map hides it. */
@@ -558,143 +524,7 @@ export function checkIds(what: string, expected: readonly string[], got: readonl
   if (bad.length) throw new Error(`${what}: ${bad.join('; ')}`);
 }
 
-/** One value per request of arm G by id, after the check of its ids. */
-function byRequest<T>(arm: Pick<Arm, 'queries' | 'children'>, requests: ReadonlyArray<Pick<ArmRequest, 'id' | 'block'>>, value: (e: ArmEntry) => T): { queries: Record<string, T>; children: Record<string, T> } {
-  const of = (group: 'queries' | 'children') => {
-    checkIds(`the ${group} of G`, requests.filter((r) => groupOf(r) === group).map((r) => r.id), arm[group].map((e) => e.id));
-    return Object.fromEntries(arm[group].map((e) => [e.id, value(e)]));
-  };
-  return { queries: of('queries'), children: of('children') };
-}
-
-// ---------- the independent check of the picks ----------
-
-export type ExpectedPick = { reason: NoFreshPick } | { filmId: string; setSize: number };
-
-/**
- * What the text of the plan gives for one request with the ranked picks `ranked`: the first test
- * of "Eligibility" that is not met, or the first set with a film left and the film that wins in it.
- * It is written a second time on purpose, from the text and with functions older than the rule, and
- * it reads the whole catalogue instead of the two reads of the source.
- */
-export async function expectedPick(input: RecommendInput, ranked: readonly string[], { films, byId, source }: Pick<EvalCatalog, 'films' | 'byId' | 'source'>): Promise<ExpectedPick> {
-  const { request, profile, today } = input;
-  const { stated } = profile;
-  const filters = buildFilters(input);
-  const fresh = (c: Candidate) => isFresh(c.releaseDate, today!);
-  const tests: Array<[NoFreshPick, () => boolean]> = [
-    ['no-date', () => today != null],
-    ['no-mood', () => request.moodId != null],
-    ['seed', () => request.seed == null],
-    ['person', () => request.onlyIds == null],
-    ['topic', () => request.namesTopic !== true && !request.genres?.length && !request.namedGenres?.length && requestFocus(request) === 'mood'],
-    ['years', () => request.years == null && request.released == null],
-    ['kids', () => requestCompany(request, stated) !== 'kids' && !(stated?.watchWith ?? []).includes('kids')],
-    ['minor', () => !anyRule(filters)],
-    ['eras', () => !stated?.eras.length || stated.eras.includes('2010s_now')],
-    ['short-list', () => ranked.length === REQUEST_K],
-    ['covered', () => !ranked.slice(0, 2).some((id) => fresh(byId.get(id)!))],
-  ];
-  const failed = tests.find(([, met]) => !met());
-  if (failed) return { reason: failed[0] };
-
-  const liked = await source.films([...profile.likedIds].sort(compareQids));
-  const ctx = scoringContext(input, DEFAULT_WEIGHTS, null, await fetchScales(source, input, null, liked));
-  const retrieved = await source.candidates(await candidateQuery(input, DEFAULT_WEIGHTS, null, source));
-  const scored = retrieved.filter((c) => passesFilters(c, filters)).map((c) => scoreCandidate(c, ctx));
-
-  const cohort = films.filter((c) => fresh(c) && tagged(c));
-  const ranks = (key: 'views30d' | 'quality') => {
-    const known = cohort.filter((c) => c[key] != null);
-    const values = percentiles(known.map((c) => c[key]!));
-    const byFilm = new Map(known.map((c, i) => [c.id, values[i]!]));
-    return (id: string) => byFilm.get(id) ?? (values.length ? Math.min(...values) : 0);
-  };
-  const popularity = ranks('views30d');
-  const quality = ranks('quality');
-  const rivals = cohort
-    .filter((c) => passesFilters(c, filters) && !familyFilm(c) && !ranked.includes(c.id))
-    .map((c) => scoreCandidate({ ...c, popPct: popularity(c.id), qualityPct: quality(c.id) }, ctx));
-  for (const setSize of [30, 90]) {
-    const floor = Math.min(...wellFitting(scored, setSize).map((s) => s.components.mood));
-    const inSet = rivals.filter((s) => s.components.mood >= floor);
-    if (!inSet.length) continue;
-    const top = Math.max(...inSet.map((s) => s.score));
-    const [winner] = inSet.filter((s) => s.score === top).map((s) => s.candidate.id).sort((a, b) => Number(a.slice(1)) - Number(b.slice(1)));
-    return { filmId: winner!, setSize };
-  }
-  return { reason: 'no-film' };
-}
-
-/** How many picks and reasons of arm G the independent check gives too, and each one it does not. */
-export async function checkPicks(arm: Pick<Arm, 'queries' | 'children'>, requests: readonly ArmRequest[], catalog: Pick<EvalCatalog, 'films' | 'byId' | 'source'>): Promise<Gate> {
-  const entries = byRequest(arm, requests, (e) => e);
-  const same = { queries: 0, children: 0 };
-  const differ: string[] = [];
-  for (const r of requests) {
-    const entry = entries[groupOf(r)][r.id]!;
-    const expected = JSON.stringify(await expectedPick(r.input, rankedIds(entry.items), catalog));
-    const got = JSON.stringify('reason' in entry ? { reason: entry.reason } : entry.freshPick);
-    if (got === expected) same[groupOf(r)]++;
-    else differ.push(`${r.id}: expected ${expected}, found ${got}`);
-  }
-  return { met: differ.length === 0, value: { ...same, of: { queries: arm.queries.length, children: arm.children.length }, differ } };
-}
-
-// ---------- the lock ----------
-
-/** The code of the rule and of its score, all of it written after the pre-registration. */
-export const LOCKED_CODE = ['src/engine/fresh-pick.ts', 'src/engine/memory-source.ts', 'src/engine/recommend.ts', 'src/engine/types.ts', 'src/server/candidates.ts', 'src/eval/arm-g.ts'] as const;
-const lockSchema = z
-  .object({
-    preRegistration: z.object({ commit: commitId, rule: sha256 }).strict(),
-    baseline: z.object({ commit: commitId, items: sha256 }).strict(),
-    code: z.object({ commit: commitId, files: z.record(z.string(), sha256) }).strict(),
-  })
-  .strict();
-export type Lock = z.infer<typeof lockSchema>;
-
-function buildLock(): Lock {
-  const dirty = git('status', '--porcelain', '--', ...LOCKED_CODE);
-  if (dirty) throw new Error(`the lock comes after the commit of the rule:\n${dirty}`);
-  return {
-    preRegistration: preRegistration(),
-    baseline: { commit: committed(BASELINE_FILE), items: hash(readFileSync(BASELINE_FILE)) },
-    code: { commit: git('rev-parse', 'HEAD'), files: hashFiles(LOCKED_CODE) },
-  };
-}
-
-/** The locked files that are not as the lock has them, in the commit it names or in the working tree. */
-export function lockDifferences(lock: Lock, shaAt: (commit: string, path: string) => string | null, sha: (path: string) => string | null): string[] {
-  const path = (file: string) => relative(fromRoot(), file);
-  const locked: Array<[commit: string, path: string, sha: string | undefined]> = [
-    [lock.preRegistration.commit, path(RULE_FILE), lock.preRegistration.rule],
-    [lock.baseline.commit, path(BASELINE_FILE), lock.baseline.items],
-    ...LOCKED_CODE.map((p): [string, string, string | undefined] => [lock.code.commit, p, lock.code.files[p]]),
-  ];
-  return locked.flatMap(([commit, p, h]) => [...(shaAt(commit, p) === h ? [] : [`${p} in commit ${commit.slice(0, 7)}`]), ...(sha(p) === h ? [] : [p])]);
-}
-
-function commitSha(commit: string, path: string): string | null {
-  try {
-    return hash(execFileSync('git', ['show', `${commit}:${path}`], { cwd: fromRoot(), maxBuffer: 1 << 28, stdio: ['ignore', 'pipe', 'ignore'] }));
-  } catch {
-    return null;
-  }
-}
-
-/** The lock in force and what differs from it. Without a committed lock nothing of arm G runs. */
-function readLock(): { commit: string; differ: string[] } {
-  const commit = committed(LOCK_FILE);
-  return { commit, differ: lockDifferences(lockSchema.parse(JSON.parse(readFileSync(LOCK_FILE, 'utf8'))), commitSha, workingSha) };
-}
-function requireLock(): string {
-  const { commit, differ } = readLock();
-  if (differ.length) throw new Error(`not as locked: ${differ.join(', ')}`);
-  return commit;
-}
-
-// ---------- gates and stage records ----------
+// ---------- gates and the record ----------
 
 const GATES = ['6', '7', '8a', '9', '1', '2', '3', '4', '5', '8b'] as const;
 export type GateId = (typeof GATES)[number];
@@ -703,7 +533,7 @@ export type Gate = z.infer<typeof gateSchema>;
 const gateState = z.union([z.literal('not run'), gateSchema]);
 type GateState = z.infer<typeof gateState>;
 const allGates = z.record(z.enum(GATES), gateState);
-const { limits: LIMITS, judging: JUDGING, bootstrap: BOOTSTRAP } = CONTRACT;
+const { limits: LIMITS, bootstrap: BOOTSTRAP } = CONTRACT;
 /** The limits are inclusive, before any rounding. */
 const reaches = (value: number, limit: number) => value >= limit - BOOTSTRAP.tolerance;
 const withGates = (known: Partial<Record<GateId, GateState>>) => Object.fromEntries(GATES.map((g) => [g, known[g] ?? 'not run'])) as Record<GateId, GateState>;
@@ -711,47 +541,21 @@ const withGates = (known: Partial<Record<GateId, GateState>>) => Object.fromEntr
 const attemptSchema = z
   .object({ round: count, part: count, attempt: count, input: sha256, reply: z.union([sha256, z.literal('no reply')]), status: z.enum(['valid', 'invalid']) })
   .strict();
-export type Attempt = z.infer<typeof attemptSchema>;
 /** Gates 1 and 2 of a round that ended. */
 const roundSchema = z.object({ round: count, gates: z.object({ '1': gateState, '2': gateState }).strict() }).strict();
 const judgedSoFar = { attempts: z.array(attemptSchema), rounds: z.array(roundSchema) };
-type JudgedSoFar = { attempts: Attempt[]; rounds: Array<z.infer<typeof roundSchema>> };
-const resultSchema = z.discriminatedUnion('stage', [
-  z.object({ stage: z.literal('fail before the judge'), gates: allGates }).strict(),
-  /** Between the first attempt of a round and the score; it holds no quality number. */
-  z.object({ stage: z.literal('judging'), ...judgedSoFar }).strict(),
-  z.object({ stage: z.literal('void'), ...judgedSoFar }).strict(),
-  z.object({ stage: z.literal('verdict'), verdict: z.enum(['pass', 'fail']), gates: allGates, ...judgedSoFar, reported: z.record(z.string(), z.unknown()), notMeasured: z.array(z.string()) }).strict(),
-]);
+/** The verdict form of the record: the round was complete, and arm G has no other one. */
+const resultSchema = z
+  .object({ stage: z.literal('verdict'), verdict: z.enum(['pass', 'fail']), gates: allGates, ...judgedSoFar, reported: z.record(z.string(), z.unknown()), notMeasured: z.array(z.string()) })
+  .strict();
 export type Result = z.infer<typeof resultSchema>;
-const readResult = (): Result | null => (existsSync(RESULT_FILE) ? resultSchema.parse(JSON.parse(readFileSync(RESULT_FILE, 'utf8'))) : null);
+export const readResult = (): Result => resultSchema.parse(JSON.parse(readFileSync(RESULT_FILE, 'utf8')));
 
-/** A failed arm and a verdict are final, and so is a second void round. */
-export const mayFollow = (old: Result | null, next: Result): boolean => {
-  if (!old) return next.stage !== 'verdict';
-  if (next.stage === 'fail before the judge') return false;
-  return old.stage === 'judging' || (old.stage === 'void' && old.rounds.length < JUDGING.rounds && next.stage !== 'verdict');
-};
-function writeResult(next: Result): void {
-  if (!mayFollow(readResult(), next)) throw new Error(`${RESULT_FILE} holds a final record`);
-  writeFileSync(RESULT_FILE, JSON.stringify(resultSchema.parse(next), null, 1) + '\n');
-}
-
-/** The record of an arm that missed a gate before the judge, or null when every gate is met. */
-export const failBeforeJudge = (gates: Partial<Record<GateId, Gate>>): Extract<Result, { stage: 'fail before the judge' }> | null =>
-  Object.values(gates).every((g) => g.met) ? null : { stage: 'fail before the judge', gates: withGates(gates) };
-
-const gateLines = (gates: Partial<Record<GateId, GateState>>) =>
-  GATES.flatMap((g) => {
+const gateLines = (gates: Record<GateId, GateState>) =>
+  GATES.map((g) => {
     const state = gates[g];
-    return state ? [`gate ${g}: ${state === 'not run' ? state : `${state.met ? 'met' : 'missed'} ${JSON.stringify(state.value)}`}`] : [];
+    return `gate ${g}: ${state === 'not run' ? state : `${state.met ? 'met' : 'missed'} ${JSON.stringify(state.value)}`}`;
   });
-
-/** Everything with a hash in the pre-registration commit and in the lock commit. */
-const frozenGate = (rule: Rule, facts: CatalogueFacts, differ: readonly string[]): Gate => {
-  const all = [...differ, ...frozenDifferences(rule, facts, workingSha)];
-  return { met: all.length === 0, value: { differ: all } };
-};
 
 type BareMood = { id: string; moodId: string };
 const bareMoods = (queries: readonly GoldenQuery[]): BareMood[] => queries.filter((q) => q.profile === 'none').map((q) => ({ id: q.id, moodId: q.request.moodId! }));
@@ -853,58 +657,14 @@ const poolKeySchema = z
   })
   .strict();
 export type PoolKey = z.infer<typeof poolKeySchema>;
-const readPoolKeyOf = (round: number): PoolKey => poolKeySchema.parse(JSON.parse(readFileSync(poolKeyFile(round), 'utf8')));
+export const readPoolKeyOf = (round: number): PoolKey => poolKeySchema.parse(JSON.parse(readFileSync(poolKeyFile(round), 'utf8')));
 
-/** The exact text of every part: the prompt, the wrapper with the number of the part, and its rows. */
-export function partTexts(judgeRows: readonly string[]): string[] {
-  const parts = Math.ceil(judgeRows.length / JUDGING.partSize);
-  return Array.from({ length: parts }, (_, i) => `${JUDGE_README}${JUDGE_WRAPPER.replaceAll('<n>', String(i + 1))}\n${judgeRows.slice(i * JUDGING.partSize, (i + 1) * JUDGING.partSize).join('\n')}\n`);
-}
-
-/** The judge files stay out of git: the parts and the unchanged replies. */
-const roundDir = (round: number) => fromRoot('data', 'arm-g-record', `round-${round}`);
-const partFile = (round: number, part: number) => resolve(roundDir(round), `part-${part}.txt`);
-const replyFile = ({ round, part, attempt }: Pick<Attempt, 'round' | 'part' | 'attempt'>) => resolve(roundDir(round), `part-${part}.attempt-${attempt}.out.jsonl`);
-
-// ---------- the replies of the judge ----------
+// ---------- the score ----------
 
 type Label = 'fit' | 'miss';
 
-/** The labels of a reply that holds exactly `keys`, once each and in this order, and nothing else; else null. */
-export function validReply(reply: string, keys: readonly string[]): Label[] | null {
-  try {
-    const rows = parseJsonl(reply, judgedSchema, 'reply');
-    return rows.length === keys.length && rows.every((r, i) => r.k === keys[i]) ? rows.map((r) => r.label) : null;
-  } catch {
-    return null;
-  }
-}
-
-/** Where a round stands: the attempt that is next, every part valid, or void after an invalid retry. */
-export function roundState({ round, parts }: Pick<PoolKey, 'round' | 'parts'>, attempts: readonly Attempt[]): { part: number; attempt: number } | 'complete' | 'void' {
-  for (const { part } of parts) {
-    const tries = attempts.filter((a) => a.round === round && a.part === part);
-    if (tries.some((a) => a.status === 'valid')) continue;
-    return tries.length > JUDGING.retriesPerPart ? 'void' : { part, attempt: tries.length + 1 };
-  }
-  return 'complete';
-}
-
-const partKeys = ({ rows }: { rows: ReadonlyArray<Pick<PoolRow, 'k'>> }, part: number) => rows.slice((part - 1) * JUDGING.partSize, part * JUDGING.partSize).map((r) => r.k);
-
-/** The line of the next attempt. The parts run in order, a valid part never runs again, and other input bytes than the committed ones are refused. */
-export function nextAttempt(key: PoolKey, attempts: readonly Attempt[], part: number, input: string | Uint8Array, reply: string | null): Attempt {
-  const next = roundState(key, attempts);
-  if (typeof next === 'string') throw new Error(`round ${key.round} is ${next}; no part of it runs again`);
-  if (next.part !== part) throw new Error(`part ${next.part} of round ${key.round} is next, not part ${part}`);
-  if (hash(input) !== key.parts[part - 1]!.sha256) throw new Error(`part ${part} of round ${key.round} has other bytes than its key says`);
-  return { round: key.round, ...next, input: hash(input), reply: reply == null ? 'no reply' : hash(reply), status: reply != null && validReply(reply, partKeys(key, part)) ? 'valid' : 'invalid' };
-}
-
 const labelRowSchema = z.object({ round: count, ...judgedSchema.shape }).strict();
 export type LabelRow = z.infer<typeof labelRowSchema>;
-
-// ---------- the score ----------
 
 export interface ScoreInput {
   sets: QuerySets;
@@ -1056,125 +816,8 @@ export function scoreArmG(input: ScoreInput): { gates: Record<'3' | '4' | '5' | 
   return { gates, reported };
 }
 
-// ---------- the steps of arm G ----------
-
-/** Writes a failed record and says so; true when the arm failed. */
-function stopOnFail(gates: Partial<Record<GateId, Gate>>): boolean {
-  const failed = failBeforeJudge(gates);
-  console.log(gateLines(failed?.gates ?? gates).join('\n'));
-  if (!failed) return false;
-  writeResult(failed);
-  console.log(`fail before the judge -> ${RESULT_FILE}`);
-  process.exitCode = 1;
-  return true;
-}
-
-async function freezeArm(db: Db): Promise<void> {
-  const { commit, differ } = readLock();
-  if (existsSync(ARM_FILE) || existsSync(RESULT_FILE)) throw new Error('arm G has already run; its picks are frozen once');
-  const { rule, catalog, requests, facts } = await frozenInputs(db);
-  if (stopOnFail({ '9': frozenGate(rule, facts, differ) })) return;
-  const { catalogVersion, catalogChecksum } = catalog;
-  writeOnce(ARM_FILE, armSchema.parse({ arm: 'G', day: rule.day, lockCommit: commit, catalogVersion, catalogChecksum, ...(await armPicks(requests, catalog)) }));
-  const { queries, children } = readArm();
-  console.log(`freeze G: ${queries.length} queries and ${children.length} requests of the children block -> ${ARM_FILE}`);
-}
-
-async function guardArm(db: Db): Promise<boolean> {
-  committed(LOCK_FILE);
-  const frozen = readArm();
-  const { rule, catalog, requests, facts } = await frozenInputs(db);
-  stopOnDifference(rule, facts);
-  const now = await armPicks(requests, catalog);
-  const whole = (arm: ArmPicks) => byRequest(arm, requests, (e) => e);
-  const { lines, ok } = compareItems(whole(frozen), whole(now), requests, 'guard G: identical items, fresh picks and reasons');
-  const films = JSON.stringify(frozen.films) === JSON.stringify(now.films);
-  console.log([...lines, ...(films ? [] : ['guard G: the dates or the tag state of the displayed films differ'])].join('\n'));
-  return ok && films;
-}
-
-/** Gates 6, 7 and 8a over the frozen picks, beside gate 9. */
-export async function gatesBeforeJudge(arm: Arm, baseline: ArmItems, requests: readonly ArmRequest[], catalog: Pick<EvalCatalog, 'films' | 'byId' | 'source'>, frozen: Gate): Promise<Record<'6' | '7' | '8a' | '9', Gate>> {
-  const { lines, ok } = compareItems(baseline, byRequest(arm, requests, (e) => e.items), requests, 'identical items');
-  return { '6': { met: ok, value: lines }, '7': await checkPicks(arm, requests, catalog), '8a': freshMoodsGate(arm, loadNewQueries()), '9': frozen };
-}
-
-async function pool(db: Db, round: 1 | 2): Promise<void> {
-  const { commit, differ } = readLock();
-  committed(ARM_FILE);
-  const result = readResult();
-  if (round === 1 ? result : result?.stage !== 'void' || result.rounds.length !== 1) throw new Error(round === 1 ? 'round 1 has a record already' : 'round 2 runs only after a void round 1');
-  if (round === 2) committed(RESULT_FILE);
-  const { rule, catalog, requests, facts } = await frozenInputs(db);
-  const arm = readArm();
-  const baseline = readBaseline();
-  const gates = await gatesBeforeJudge(arm, baseline, requests, catalog, frozenGate(rule, facts, [...differ, ...(arm.lockCommit === commit ? [] : ['the lock commit of G.json'])]));
-  if (round === 2 && failBeforeJudge(gates)) throw new Error(`a gate before the judge is missed in round 2:\n${gateLines(gates).join('\n')}`);
-  if (stopOnFail(gates)) return;
-  const { first, second } = JSON.parse(readFileSync(CONTROLS_FILE, 'utf8')) as Controls;
-  const rows = poolRows(loadQuerySets(), baseline.queries, arm, round === 1 ? first : second);
-  if (rows.filter((r) => r.control).length !== LIMITS.controls.of) throw new Error(`a round holds exactly ${LIMITS.controls.of} controls`);
-  const films = await cards(db, [...new Set(rows.map((r) => r.film_id))]);
-  const judged = rows.map((r) => ({ row: r, film: judgeFilm(films.get(r.film_id)!) }));
-  const texts = partTexts(judged.map(({ row, film }) => judgeRow(row.k, row.request, film)));
-  const key = poolKeySchema.parse({
-    round,
-    lockCommit: commit,
-    gates,
-    rows: judged.map(({ row, film }) => ({ ...row, card: { title: film.title, year: film.year, about: film.about !== '' } })),
-    parts: texts.map((text, i) => ({ part: i + 1, rows: partKeys({ rows }, i + 1).length, sha256: hash(text) })),
-  });
-  mkdirSync(roundDir(round), { recursive: true });
-  texts.forEach((text, i) => writeOnce(partFile(round, i + 1), text));
-  writeOnce(poolKeyFile(round), key);
-  console.log(`pool: round ${round}, ${rows.length} rows (${rows.filter((r) => r.control).length} controls) in ${texts.length} parts -> ${poolKeyFile(round)}, ${roundDir(round)}`);
-}
-
-/** What the end of a round gives: its labels when it is complete and not void, else a void record. */
-export function endOfRound(key: PoolKey, attempts: readonly Attempt[], replies: readonly string[], arms: Pick<ScoreInput, 'sets' | 'g0' | 'g'>): { gates: { '1': GateState; '2': GateState }; labels: LabelRow[] | null } {
-  if (roundState(key, attempts) === 'void') return { gates: { '1': 'not run', '2': 'not run' }, labels: null };
-  const labels = replies.flatMap((reply, i) => {
-    const keys = partKeys(key, i + 1);
-    return validReply(reply, keys)!.map((label, n) => ({ round: key.round, k: keys[n]!, label }));
-  });
-  const gates = judgeGates({ ...arms, key, labels });
-  return { gates, labels: gates['1'].met && gates['2'].met ? labels : null };
-}
-
-/** The record after one more attempt, and the labels when it completes a round that is not void. A reply counts only as its line has it. */
-export function recordAttempt(key: PoolKey, before: JudgedSoFar, line: Attempt, replyOf: (attempt: Attempt) => string, arms: Pick<ScoreInput, 'sets' | 'g0' | 'g'>): { record: Extract<Result, JudgedSoFar>; labels: LabelRow[] | null } {
-  const attempts = [...before.attempts, line];
-  if (typeof roundState(key, attempts) === 'object') return { record: { stage: 'judging', attempts, rounds: before.rounds }, labels: null };
-  const replies = attempts
-    .filter((a) => a.round === key.round && a.status === 'valid')
-    .map((a) => {
-      const reply = replyOf(a);
-      if (hash(reply) !== a.reply) throw new Error(`the reply of part ${a.part}, attempt ${a.attempt} is not the saved one`);
-      return reply;
-    });
-  const { gates, labels } = endOfRound(key, attempts, replies, arms);
-  return { record: { stage: labels ? 'judging' : 'void', attempts, rounds: [...before.rounds, { round: key.round, gates }] }, labels };
-}
-
-function save(round: 1 | 2, part: number, reply: string | null): void {
-  requireLock();
-  [ARM_FILE, poolKeyFile(round)].forEach(committed);
-  const key = readPoolKeyOf(round);
-  const old = readResult();
-  const before: JudgedSoFar = old && 'attempts' in old ? old : { attempts: [], rounds: [] };
-  if (before.rounds.some((r) => r.round === round)) throw new Error(`round ${round} has ended`);
-  const line = nextAttempt(key, before.attempts, part, readFileSync(partFile(round, part)), reply);
-  const { record, labels } = recordAttempt(key, before, line, (a) => (a === line ? reply! : readFileSync(replyFile(a), 'utf8')), { sets: loadQuerySets(), g0: readBaseline().queries, g: readArm() });
-  if (reply != null) writeOnce(replyFile(line), reply);
-  if (labels) writeOnce(JUDGED_LABELS_FILE, labels.map((l) => JSON.stringify(l)).join('\n') + '\n');
-  writeResult(record);
-  console.log(`save: round ${round}, part ${part} of ${key.parts.length}, attempt ${line.attempt}: ${line.status}`);
-  const ended = record.rounds.find((r) => r.round === round);
-  if (ended) console.log([...gateLines(ended.gates), labels ? `round ${round} is complete -> ${JUDGED_LABELS_FILE}` : `round ${round} is void`].join('\n'));
-}
-
 /** The verdict of a complete round: every gate, every reported number and the lines of all attempts. The labels must give gates 1 and 2 as the round recorded them, both met. */
-export function verdictRecord(input: ScoreInput, before: Partial<Record<GateId, Gate>>, { attempts, rounds }: JudgedSoFar): Extract<Result, { stage: 'verdict' }> {
+export function verdictRecord(input: ScoreInput, before: Partial<Record<GateId, Gate>>, { attempts, rounds }: Pick<Result, 'attempts' | 'rounds'>): Result {
   const judged = judgeGates(input);
   if (!judged['1'].met || !judged['2'].met || JSON.stringify(judged) !== JSON.stringify(rounds.at(-1)?.gates)) throw new Error('the labels, the key or the picks are not those of the recorded round');
   const { gates, reported } = scoreArmG(input);
@@ -1189,23 +832,21 @@ export function verdictRecord(input: ScoreInput, before: Partial<Record<GateId, 
   };
 }
 
-/** Scores the labelled round. A second run of a scored record prints it again and writes nothing. */
+/** The verdict of the committed picks, key and labels, computed again. */
+export function rescore(old: Result): Result {
+  const key = readPoolKeyOf(old.rounds.at(-1)!.round);
+  const labels = parseJsonl(readFileSync(JUDGED_LABELS_FILE, 'utf8'), labelRowSchema, 'g-labels.jsonl');
+  const next = verdictRecord({ sets: loadQuerySets(), g0: readBaseline().queries, g: readArm(), key, labels }, key.gates, old);
+  return resultSchema.parse(JSON.parse(JSON.stringify(next)));
+}
+
+/** Scores the committed record again and prints it. It writes nothing. */
 function scoreStep(): void {
   const old = readResult();
-  if (!old || (old.stage !== 'judging' && old.stage !== 'verdict')) throw new Error(`there is no complete round to score (${old?.stage ?? 'no record'})`);
-  const last = old.rounds.at(-1);
-  if (!last) throw new Error('no round has ended');
-  if (old.stage === 'judging') {
-    requireLock();
-    committed(RESULT_FILE);
-  }
-  [JUDGED_LABELS_FILE, ARM_FILE, poolKeyFile(last.round)].forEach(committed);
-  const key = readPoolKeyOf(last.round);
-  const input: ScoreInput = { sets: loadQuerySets(), g0: readBaseline().queries, g: readArm(), key, labels: parseJsonl(readFileSync(JUDGED_LABELS_FILE, 'utf8'), labelRowSchema, 'g-labels.jsonl') };
-  const next = verdictRecord(input, key.gates, old);
-  if (old.stage === 'judging') writeResult(next);
-  else if (JSON.stringify(old) !== JSON.stringify(resultSchema.parse(JSON.parse(JSON.stringify(next))))) throw new Error('the score differs from the frozen record');
-  console.log([...gateLines(next.gates), JSON.stringify(next.reported, null, 1), ...NOT_MEASURED, `verdict: ${next.verdict} -> ${RESULT_FILE}`].join('\n'));
+  [JUDGED_LABELS_FILE, ARM_FILE, poolKeyFile(old.rounds.at(-1)!.round)].forEach(committed);
+  const next = rescore(old);
+  if (JSON.stringify(old) !== JSON.stringify(next)) throw new Error('the score differs from the frozen record');
+  console.log([...gateLines(next.gates), JSON.stringify(next.reported, null, 1), ...next.notMeasured, `verdict: ${next.verdict}, as in ${RESULT_FILE}`].join('\n'));
 }
 
 // ---------- command line ----------
@@ -1219,17 +860,16 @@ const USAGE = `usage: arm-g with one of
   --check-controls | --controls                                        --dir <catalogue>
   --draw --day <YYYY-MM-DD>                                            --dir <catalogue>
   --rule --day <YYYY-MM-DD> --backup <version>:<checksum>              --dir <catalogue>
-  --freeze <G0|G> | --guard <G0|G> | --pool <1|2>                      --dir <catalogue>
-  --lock | --save <part> --round <1|2> [--reply <file>] | --score`;
+  --freeze G0 | --guard G0                                             --dir <catalogue>
+  --score`;
 
-const STEPS = ['draw', 'controls', 'check-controls', 'rule', 'freeze', 'guard', 'lock', 'pool', 'save', 'score'] as const;
-/** The steps that read only committed files and the replies of the judge. */
-const WITHOUT_CATALOGUE: readonly string[] = ['lock', 'save', 'score'] satisfies Array<(typeof STEPS)[number]>;
+const STEPS = ['draw', 'controls', 'check-controls', 'rule', 'freeze', 'guard', 'score'] as const;
+/** The steps that made the record of arm G. They need its rule. */
+const REMOVED_STEPS = ['lock', 'pool', 'save'] as const;
 
 function usage(problem?: string): never {
   throw new Error([...(problem ? [problem] : []), USAGE].join('\n'));
 }
-const roundOf = (text: string | undefined): 1 | 2 => (text === '1' ? 1 : text === '2' ? 2 : usage('the round is 1 or 2'));
 
 async function main(): Promise<void> {
   const { values } = parseArgs({
@@ -1253,14 +893,10 @@ async function main(): Promise<void> {
   });
   const day = dayOf(values.day);
   const arm = values.freeze ?? values.guard;
+  if (arm === 'G' || REMOVED_STEPS.some((s) => values[s])) throw new Error('arm G is a record of a rule that is not in the engine; it cannot be locked, frozen, guarded, pooled or judged again (--score scores the record)');
   const [step, ...others] = STEPS.filter((s) => values[s]);
-  if (!step || others.length || (!values.dir && !WITHOUT_CATALOGUE.includes(step)) || (arm && arm !== 'G0' && arm !== 'G')) usage();
+  if (!step || others.length || (!values.dir && step !== 'score') || (arm && arm !== 'G0')) usage();
   if ((step === 'draw' || step === 'rule') && !day) usage('--day <YYYY-MM-DD> is the day of the refresh');
-  if (step === 'lock') {
-    writeOnce(LOCK_FILE, lockSchema.parse(buildLock()));
-    return console.log(`lock: ${LOCKED_CODE.length} files -> ${LOCK_FILE}`);
-  }
-  if (step === 'save') return save(roundOf(values.round), Number(values.save), values.reply ? readFileSync(values.reply, 'utf8') : null);
   if (step === 'score') return scoreStep();
   const { db, close } = await openDb(`pglite:${values.dir}`);
   try {
@@ -1270,7 +906,7 @@ async function main(): Promise<void> {
   }
 }
 
-async function catalogueStep(db: Db, step: (typeof STEPS)[number], { day, arm, backup, pool: round }: { day?: string; arm?: string; backup?: string; pool?: string }): Promise<void> {
+async function catalogueStep(db: Db, step: (typeof STEPS)[number], { day, arm, backup }: { day?: string; arm?: string; backup?: string }): Promise<void> {
   if (step === 'draw') {
     writeOnce(NEW_QUERIES_FILE, queriesText(await draw(db, day!)));
     console.log(`draw: ${loadNewQueries().length} queries -> ${NEW_QUERIES_FILE}`);
@@ -1280,16 +916,12 @@ async function catalogueStep(db: Db, step: (typeof STEPS)[number], { day, arm, b
     writeOnce(RULE_FILE, await buildRule(db, day!, { catalogVersion, catalogChecksum }));
     const { catalogue, cohort, requests } = readRule();
     console.log(`rule: ${requests.length} requests, ${cohort.films} films in the cohort, catalogue ${catalogue.catalogVersion} (${catalogue.catalogChecksum}) -> ${RULE_FILE}`);
-  } else if (step === 'pool') {
-    await pool(db, roundOf(round));
-  } else if (step === 'freeze' && arm === 'G') {
-    await freezeArm(db);
   } else if (step === 'freeze') {
     const { requests, ...now } = await itemsOnFrozenInputs(db);
     writeOnce(BASELINE_FILE, { arm, ...now });
     console.log(`freeze G0: ${requests.length} requests -> ${BASELINE_FILE}`);
   } else if (step === 'guard') {
-    if (!(await (arm === 'G' ? guardArm(db) : guardBaseline(db)))) process.exitCode = 1;
+    if (!(await guardBaseline(db))) process.exitCode = 1;
   } else {
     const controls = await controlsOn(db);
     if (step === 'controls') writeOnce(CONTROLS_FILE, controls);
@@ -1298,7 +930,6 @@ async function catalogueStep(db: Db, step: (typeof STEPS)[number], { day, arm, b
   }
 }
 
-/** Never computes a pick of arm G. */
 async function guardBaseline(db: Db): Promise<boolean> {
   const { requests, ...now } = await itemsOnFrozenInputs(db);
   const frozen = readBaseline();
