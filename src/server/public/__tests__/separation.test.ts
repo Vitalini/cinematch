@@ -1,17 +1,19 @@
 import { existsSync, globSync, readFileSync } from 'node:fs';
 import { dirname, relative, resolve } from 'node:path';
-import { sql } from 'drizzle-orm';
+import { eq, getTableColumns, getTableName, isTable, sql } from 'drizzle-orm';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { POST } from '../../../app/api/public/v1/recommend/route.ts';
 import type { DbHandle } from '../../../db/client.ts';
-import { profile, profileTaste, reaction, recommendationLog, tvSeries, tvSeriesWatch } from '../../../db/schema.ts';
-import { byTitle, fixtureCandidates } from '../../../engine/__tests__/fixture-source.ts';
+import { EMBEDDING_DIM, type Embedder } from '../../../data/embed/model.ts';
+import * as schema from '../../../db/schema.ts';
+import { film, newRelease, profile, profileTaste, reaction, recommendationLog, titleOverride, tvSeries, tvSeriesWatch } from '../../../db/schema.ts';
+import { byTitle, fixtureCandidates, fixtureVector } from '../../../engine/__tests__/fixture-source.ts';
 import { fromRoot } from '../../../paths.ts';
 import { createMemoryBackedSource, createPgSource, vectorLiteral } from '../../candidates.ts';
 import { getRuntime, warmScales, type Runtime } from '../../runtime.ts';
 import { createScaleCache } from '../../scale-cache.ts';
 import { COOKIE_NAME, signProfileId } from '../../session.ts';
-import { answerOf, openCatalog, post, send, type Call, PROFILE_TABLES, profileContent, recordQueries, runtimeOn, SECRET, TODAY } from './helpers.ts';
+import { answerOf, only, openCatalog, post, send, type Call, PROFILE_TABLES, profileContent, recordQueries, runtimeOn, SECRET, stubEmbedder, TODAY } from './helpers.ts';
 
 /** No public answer may depend on a stored profile, and no public call may leave a trace of itself. */
 
@@ -34,6 +36,29 @@ const FOUND: Call[] = [
 ];
 /** No result, a bad request, an unknown film. */
 const CALLS: Call[] = [...FOUND, ['recommend', { mood: 'cozy', years: { from: 1801, to: 1802 } }], ['recommend', { mood: 'sleepy' }], ['films/Q1']];
+
+/** The films the planted profile hid, rated, saved or loved, asked for in every way an operation takes a film. */
+const AIMED: Call[] = ['Amélie', 'Chef', 'Paterson', 'Arrival'].flatMap((title): Call[] => {
+  const id = byTitle(title);
+  return [
+    [`films/${id}?ageBand=adult`],
+    [`films/${id}`],
+    [`films/search?q=${encodeURIComponent(title)}&ageBand=adult`],
+    [`films/search?q=${encodeURIComponent(title.slice(0, -1))}x&ageBand=adult`],
+    ['similar', { film: id, ageBand: 'adult' }],
+    ['similar', { film: title, ageBand: 'adult' }],
+    ['recommend', { mood: 'cozy', ageBand: 'adult', ...only(id) }],
+    ['recommend', { mood: 'cozy', ageBand: 'adult', taste: { loved: [id] } }],
+    ['recommend', { mood: 'cozy', ageBand: 'adult', taste: { seen: [id] } }],
+    ['recommend', { text: title, ageBand: 'adult' }],
+    ['recommend', { text: `films like ${title}`, ageBand: 'adult' }],
+    ['recommend', { text: `films like ${title}`, ageBand: '10_12' }],
+    ['recommend', { text: `films like ${title.slice(0, -1)}x`, ageBand: 'adult' }],
+    ['fresh', { ageBand: 'adult', taste: { disliked: [id] } }],
+  ];
+});
+/** What a text can name besides a film: a person, a genre the profile never wants, children, a year. */
+const TEXTS: Call[] = ['films by Denis Villeneuve', 'a drama', 'a film to watch with my kids', 'a film from 2016', 'xqzvbn'].map((text) => ['recommend', { text, ageBand: 'adult' }]);
 
 /** A profile that has used every part of the app. */
 async function plantProfile(h: DbHandle): Promise<string> {
@@ -73,6 +98,12 @@ afterAll(async () => {
 });
 
 describe('stored profiles and the public API', () => {
+  it('are checked on every table that holds a profile', () => {
+    const tables = Object.values(schema).filter((t) => isTable(t));
+    const personal = tables.filter((t) => getTableName(t) === 'profile' || Object.values(getTableColumns(t)).some((c) => c.name === 'profile_id'));
+    expect(personal.map((t) => getTableName(t)).sort()).toEqual([...PROFILE_TABLES].sort());
+  });
+
   it('leaves every profile table and the stored answers as they were after 100 calls', async () => {
     const rt = await runtimeOn(h);
     for (let i = 0; i < 20; i++) rt.answered.set(`request-${i}`, { profileId, request: { moodId: 'cozy' }, today: TODAY, filmIds: [LOVED[i % 3]!] });
@@ -97,7 +128,7 @@ describe('stored profiles and the public API', () => {
       const bodies = [];
       for (const refresh of [false, true]) {
         if (refresh) await rt.refreshCatalog();
-        for (const call of CALLS) {
+        for (const call of [...CALLS, ...AIMED, ...TEXTS]) {
           const res = await send(call);
           bodies.push(`${res.status} ${await res.text()}`);
         }
@@ -105,7 +136,9 @@ describe('stored profiles and the public API', () => {
       answers.push(bodies);
     }
     expect(answers[0]).toEqual(answers[1]);
-    expect(answers[0]!.map((a) => a.slice(0, 3))).toEqual([...Array(2)].flatMap(() => [...FOUND.map(() => '200'), '200', '400', '404']));
+    expect(answers[0]!.slice(0, CALLS.length).map((a) => a.slice(0, 3))).toEqual([...FOUND.map(() => '200'), '200', '400', '404']);
+    // The film the profile hid is a film like any other here.
+    expect(answers[0]!.filter((a) => a.startsWith('200') && a.includes('Amélie')).length).toBeGreaterThan(5);
     expect(JSON.parse(answers[0]![0]!.slice(4)).items).toHaveLength(5);
     expect(JSON.parse(answers[0]![FOUND.length]!.slice(4)).items).toEqual([]);
   });
@@ -143,6 +176,55 @@ describe('stored profiles and the public API', () => {
     } finally {
       await dropped.close();
     }
+  });
+});
+
+describe('a film hidden in the admin', () => {
+  it('answers like a film the catalogue never had, in every operation and for every input that takes a film', async () => {
+    const gone = byTitle('Hereditary');
+    const embedder: Embedder = { ...stubEmbedder, embed: async (texts) => texts.map((t) => (t.includes('xqzvbn') ? fixtureVector(gone) : new Float32Array(EMBEDDING_DIM).fill(1 / Math.sqrt(EMBEDDING_DIM)))) };
+    const adult = { ageBand: 'adult' };
+    const calls: Call[] = [
+      [`films/${gone}?ageBand=adult`],
+      ['films/search?q=hereditary&ageBand=adult'],
+      ['films/search?q=heredtary&ageBand=adult'],
+      ['films/search?q=eredità&ageBand=adult'],
+      ['similar', { film: gone, ...adult }],
+      ['similar', { film: 'Hereditary', ...adult }],
+      ['recommend', { mood: 'tense', ...adult, exclude: only(gone).exclude }],
+      ['recommend', { mood: 'cozy', ...adult, taste: { loved: [gone], seen: [byTitle('Chef')] } }],
+      ...['films like Hereditary', 'films like Heredtary', 'films like Eredità', 'films by Ari Aster', 'Hereditary', 'la mia eredità', 'xqzvbn'].map((text): Call => ['recommend', { text, ...adult }]),
+      ['fresh', { ...adult, taste: { disliked: [gone] } }],
+      ['fresh', { ...adult, cinemaRelease: true }],
+    ];
+    const answers = [];
+    for (const absent of [false, true]) {
+      const install = await openCatalog();
+      try {
+        // A new film in cinemas, so the release lists hold it too.
+        await install.db.update(film).set({ altKeys: ['la mia eredita', 'eredita'], releaseDate: '2024-05-20', lane: 'fresh' }).where(eq(film.id, gone));
+        const [release] = await install.db.select().from(newRelease).limit(1);
+        await install.db.insert(newRelease).values({ ...release!, id: gone, title: 'Hereditary', releaseDate: '2024-05-20' }).onConflictDoNothing();
+        serve(await runtimeOn(install, { loadEmbedder: async () => embedder }));
+        // Every way to reach the film works before it goes.
+        expect((await send(calls[0]!)).status).toBe(200);
+        expect(JSON.stringify(await (await send(calls.at(-1)!)).json())).toContain(gone);
+        if (absent) {
+          await install.db.delete(newRelease).where(eq(newRelease.id, gone));
+          await install.db.delete(film).where(eq(film.id, gone));
+        } else await install.db.insert(titleOverride).values({ kind: 'film', titleId: gone, hidden: true });
+        serve(await runtimeOn(install, { loadEmbedder: async () => embedder }));
+        const bodies = [];
+        for (const call of calls) {
+          const res = await send(call);
+          bodies.push([JSON.stringify(call), res.status, await res.json()]);
+        }
+        answers.push(bodies);
+      } finally {
+        await install.close();
+      }
+    }
+    expect(answers[0]).toEqual(answers[1]);
   });
 });
 
