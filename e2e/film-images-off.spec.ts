@@ -1,0 +1,76 @@
+import { expect, test, type Page } from '@playwright/test';
+import { t } from '../src/i18n/index.ts';
+import { filmImageAddress } from '../src/data/tmdb/image-address.ts';
+import { CONSUMER_ROUTES, fillProfile, openRoute } from './consumer-routes.ts';
+import { askMood } from './pick-helpers.ts';
+
+/**
+ * Two servers with one build and one catalogue: the first has no token, the second has a token, stored
+ * TMDB rows and this switch at `off`. `scripts/e2e.sh` runs this file once for each switch.
+ */
+const SWITCH = process.env.E2E_SWITCHED_OFF!;
+/** `TMDB_DISPLAY=off` hides the rating too; `FILM_IMAGES=off` leaves it, with its own credit. */
+const RATED = SWITCH === 'FILM_IMAGES';
+
+/** High enough for each list to draw all its pictures, and with no motion to wait for. */
+test.use({ viewport: { width: 390, height: 5000 }, deviceScaleFactor: 1, contextOptions: { reducedMotion: 'reduce' } });
+
+/** The words of the page, once every picture of it is drawn. The TMDB rating line is left out when it may show. */
+async function wordsOf(page: Page) {
+  if (RATED) await page.addStyleTag({ content: '[data-testid="tmdb-credit"] { display: none !important; }' });
+  await page.waitForLoadState('networkidle');
+  await expect.poll(() => page.evaluate(() => [...document.querySelectorAll('.film-art')].filter((el) => el.checkVisibility() && !el.querySelector('img')).length)).toBe(0);
+  await page.evaluate(async () => {
+    await document.fonts.ready;
+    await Promise.all([...document.images].filter((img) => img.checkVisibility()).map((img) => img.decode().catch(() => {})));
+    (document.activeElement as HTMLElement | null)?.blur();
+  });
+  return page.locator('body').innerText();
+}
+
+test(`with ${SWITCH}=off beside a token every screen is the one without a token`, async ({ browser, baseURL }) => {
+  test.setTimeout(300_000);
+  const withToken = new URL(baseURL!);
+  withToken.port = String(Number(withToken.port) + 1);
+  const [plain, off] = [await browser.newPage({ baseURL }), await browser.newPage({ baseURL: withToken.origin })];
+  const asked: string[] = [];
+  const answers: string[] = [];
+  off.on('request', (r) => {
+    if (/film-images/.test(r.url()) || (!RATED && /tmdb/.test(r.url()))) asked.push(r.url());
+    if (new URL(r.url()).protocol.startsWith('http') && new URL(r.url()).host !== withToken.host) asked.push(r.url());
+  });
+  off.on('response', async (r) => {
+    if (r.url().includes('/api/v1/') && r.request().method() !== 'OPTIONS') answers.push(await r.text().catch(() => ''));
+  });
+  const both = <T>(run: (page: Page) => Promise<T>) => Promise.all([plain, off].map(run));
+  const same = async (what: string) => {
+    const [a, b] = await both(wordsOf);
+    expect.soft(b, what).toBe(a);
+    // One screen can still be painting: a real difference stays.
+    await expect.soft.poll(async () => {
+      const [one, other] = await both((page) => page.screenshot());
+      return other!.equals(one!);
+    }, `${what}: the same pixels`).toBe(true);
+    await expect.soft(off.locator('.film-photo, .credited-page, .detail-poster, [data-testid="film-credit"]'), what).toHaveCount(0);
+  };
+
+  await both(fillProfile);
+  for (const route of CONSUMER_ROUTES) {
+    await both((page) => openRoute(page, route));
+    // About names TMDB while the rating may show.
+    if (RATED && route[0] === '/about') {
+      await expect(off.getByText(t.about.tmdb)).toBeVisible();
+      await expect(off.getByText(t.about.tmdbImages)).toHaveCount(0);
+    } else await same(route[0]);
+  }
+  await both((page) => askMood(page));
+  await expect(off.getByTestId('tmdb-credit').filter({ visible: true })).toHaveCount(RATED ? 1 : 0);
+  await same('the picks of a mood');
+
+  expect(asked).toEqual([]);
+  expect(answers.length).toBeGreaterThan(10);
+  expect(answers.filter((a) => a.includes('"images"') || (!RATED && a.includes('"tmdb"')))).toEqual([]);
+  // A stored row has an image, and the server still does not hand it out.
+  expect((await off.request.get(filmImageAddress('Q190908', 'backdrop', 'w780', '0123456789ab'))).status()).toBe(404);
+  await both((page) => page.close());
+});

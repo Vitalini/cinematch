@@ -3,7 +3,7 @@
  * fixture, the fixture series, zero-shot tags from the committed prompt vectors (no model), the
  * fixture films' rows of the committed tag file over them, and the derived signals. The e2e server
  * runs on it, so it runs the tagged path. The command also fills the release lists, as of today.
- * `--film-images` adds invented image paths, for the server with film images on.
+ * `--film-images` adds invented image paths and ratings, for the server with film images on.
  *
  *   npx tsx src/db/fixture-catalog.ts --dir data/pglite-e2e
  */
@@ -42,12 +42,12 @@ export async function loadFixtureCatalog(db: Db, opts: { tags?: boolean } = {}):
   return films.length;
 }
 
-/** Paths that no image host knows. */
+/** Paths that no image host knows, and a rating that nobody gave. */
 async function loadFixtureImages(db: Db): Promise<void> {
   await db.insert(tmdbDisplay).values(
     readFixture().map(({ id }, i) => {
       const { poster, backdrop } = fixtureImages(id);
-      return { filmId: id, tmdbId: i + 1, posterPath: poster ? `/poster${i}.jpg` : null, backdropPath: backdrop ? `/backdrop${i}.jpg` : null, backdropAsked: true };
+      return { filmId: id, tmdbId: i + 1, posterPath: poster ? `/poster${i}.jpg` : null, backdropPath: backdrop ? `/backdrop${i}.jpg` : null, backdropAsked: true, voteAverage: 7.4, voteCount: 1200 };
     }),
   );
 }

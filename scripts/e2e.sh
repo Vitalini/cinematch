@@ -9,7 +9,7 @@ bin="node_modules/.bin"
 export PW_PORT="${PW_PORT:-4317}"
 export NEXT_DIST_DIR=".next-e2e"
 # The specs prove the zero-key mode: no optional key reaches the server.
-unset TMDB_API_TOKEN TMDB_DISPLAY FILM_IMAGES ANTHROPIC_API_KEY LLM_ENABLED ADMIN_TOKEN ADMIN_LOCAL BACKUP_DIR ADMIN_TEST_JOBS CINEMATCH_HTTP_FIXTURES CINEMATCH_TODAY
+unset E2E_SWITCHED_OFF TMDB_API_TOKEN TMDB_DISPLAY FILM_IMAGES ANTHROPIC_API_KEY LLM_ENABLED ADMIN_TOKEN ADMIN_LOCAL BACKUP_DIR ADMIN_TEST_JOBS CINEMATCH_HTTP_FIXTURES CINEMATCH_TODAY
 
 for port in "$PW_PORT" "$((PW_PORT + 1))"; do
   if ! node -e 'require("net").createServer().once("error", () => process.exit(1)).listen(+process.argv[1], () => process.exit(0))' "$port"; then
@@ -24,9 +24,20 @@ if [[ ! -e public/tmdb-logo.svg ]]; then
   cp e2e/fixtures/tmdb-logo-stand-in.svg public/tmdb-logo.svg
 fi
 
-for dir in data/pglite-e2e data/pglite-e2e-token; do
-  rm -rf "$dir" "$dir-backups" "$dir".pre-restore-*
-  "$bin/tsx" src/db/fixture-catalog.ts --dir "$dir" $([[ "$dir" == *-token ]] && echo --film-images)
-done
+fresh_data() {
+  for dir in data/pglite-e2e data/pglite-e2e-token; do
+    rm -rf "$dir" "$dir-backups" "$dir".pre-restore-*
+    "$bin/tsx" src/db/fixture-catalog.ts --dir "$dir" $([[ "$dir" == *-token ]] && echo --film-images)
+  done
+}
+fresh_data
 "$bin/next" build
 "$bin/playwright" test --reporter=line "$@"
+
+# The same two servers again, with one TMDB switch off beside the token: its screens are those without a token.
+if [[ $# == 0 || "$*" == *film-images* ]]; then
+  for switch in TMDB_DISPLAY FILM_IMAGES; do
+    fresh_data
+    E2E_SWITCHED_OFF="$switch" "$bin/playwright" test --reporter=line --pass-with-no-tests "$@"
+  done
+fi

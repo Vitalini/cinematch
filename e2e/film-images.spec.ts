@@ -1,6 +1,7 @@
-import { expect, request, test, type Locator, type Page } from '@playwright/test';
+import { expect, request, test, type Browser, type Locator, type Page } from '@playwright/test';
 import { fixtureImages } from '../src/db/fixture-images.ts';
 import { t } from '../src/i18n/index.ts';
+import { EMPTY_ABOUT } from '../src/server/about-answers.ts';
 import { CONSUMER_ROUTES, fillProfile, openRoute } from './consumer-routes.ts';
 import { faint } from './contrast.ts';
 import { openRow, searchRow } from './lists.ts';
@@ -26,14 +27,15 @@ type Picture = keyof typeof PICTURES;
 const poster = (picture: Picture) => PICTURES[picture].replace('width="1280"', 'width="480" viewBox="440 0 480 720"');
 const TAG = '0123456789ab';
 
-/** Answers every image request, and counts them. */
-async function images(page: Page, { picture = 'face' as Picture, after = 0, status = 200 } = {}) {
+/** Answers every image request, and counts them. A broken file says it is a picture and is none. */
+async function images(page: Page, { picture = 'face' as Picture, after = 0, status = 200, broken = false } = {}) {
   const now = { picture, asked: [] as string[] };
   await page.route(IMAGES, async (route) => {
     const address = route.request().url();
     now.asked.push(address);
     if (after) await new Promise((done) => setTimeout(done, after));
-    await route.fulfill(status === 200 ? { contentType: 'image/svg+xml', headers: { 'cache-control': 'no-store' }, body: address.includes('/poster/') ? poster(now.picture) : PICTURES[now.picture] } : { status });
+    if (broken) await route.fulfill({ contentType: 'image/jpeg', body: 'not a picture' });
+    else await route.fulfill(status === 200 ? { contentType: 'image/svg+xml', headers: { 'cache-control': 'no-store' }, body: address.includes('/poster/') ? poster(now.picture) : PICTURES[now.picture] } : { status });
   });
   return now;
 }
@@ -91,8 +93,9 @@ test('the open film shows its backdrop, and its scene when it has none', async (
   }
 });
 
-test('the credit stands once on each page with film pictures, under the first screen, and on no other', async ({ page }) => {
+test('the credit stands once on each page with film pictures, under the first screen, and on no other', async ({ page, baseURL }) => {
   await images(page);
+  const away = outside(page, baseURL!);
   await fillProfile(page);
   const credit = page.getByTestId('film-credit');
   for (const route of CONSUMER_ROUTES) {
@@ -103,6 +106,7 @@ test('the credit stands once on each page with film pictures, under the first sc
     await expect(credit).toContainText('This product uses TMDB and the TMDB APIs but is not endorsed, certified, or otherwise approved by TMDB.');
     expect((await credit.boundingBox())!.y, route[0]).toBeGreaterThanOrEqual(page.viewportSize()!.height);
   }
+  expect(away).toEqual([]);
   await page.goto('/list');
   await expect(credit.getByRole('img', { name: 'TMDB' })).not.toHaveJSProperty('naturalWidth', 0);
   await credit.scrollIntoViewIfNeeded();
@@ -137,7 +141,10 @@ test('a phone starts six images before the first act, and the others after it', 
   expect(asked).toHaveLength(9);
 });
 
-for (const [name, answer] of [['at once', {}], ['after 3 s', { after: 3000 }], ['with 404', { status: 404 }]] as const) {
+/** The ways an image can fail: there is none, the image host fails, the budget is used up, the file is broken. */
+const FAILURES = [['with 404', { status: 404 }], ['with 500', { status: 500 }], ['with 503', { status: 503 }], ['with a broken file', { broken: true }]] as const;
+for (const [name, answer] of [['at once', {}], ['after 3 s', { after: 3000 }], ...FAILURES] as const) {
+  const fails = FAILURES.some(([failure]) => failure === name);
   test(`nothing moves and no box is empty when an image answers ${name}`, async ({ page }) => {
     const { asked } = await images(page, answer);
     await pictured(page, { posters: ALL });
@@ -148,14 +155,14 @@ for (const [name, answer] of [['at once', {}], ['after 3 s', { after: 3000 }], [
         await expect(scene(place)).toBeVisible();
         await expect(photo(place)).toHaveCount(0);
       }
-      if (name === 'with 404') await expect(place.locator('.film-photo')).toHaveCount(0);
+      if (fails) await expect(place.locator('.film-photo')).toHaveCount(0);
       else {
         await expect(photo(place)).toBeVisible();
         await expect(scene(place)).toHaveCount(0);
       }
     };
-    if (name === 'with 404') await expect.poll(() => asked.length).toBeGreaterThan(0);
-    await settledIn(name === 'with 404' ? page.locator('.scene-row').first() : row);
+    if (fails) await expect.poll(() => asked.length).toBeGreaterThan(0);
+    await settledIn(fails ? page.locator('.scene-row').first() : row);
     expect(await shiftInside(page, '.taste-rows')).toBe(0);
     await askMood(page);
     await Promise.all([page.locator('.card-scene').filter({ visible: true }), page.locator('.pick-thumb-art').first()].map(settledIn));
@@ -164,7 +171,11 @@ for (const [name, answer] of [['at once', {}], ['after 3 s', { after: 3000 }], [
     await detail.scrollIntoViewIfNeeded();
     await settledIn(detail);
     expect(await shiftInside(page, '.card-list')).toBe(0);
-    if (name === 'with 404') expect(new Set(asked).size, 'no second try').toBe(asked.length);
+    await expect(page.locator('main').getByRole('alert')).toHaveCount(0);
+    if (!fails) return;
+    // A second try would come soon after the answer.
+    await page.waitForTimeout(1000);
+    expect(new Set(asked).size, 'no second try').toBe(asked.length);
   });
 }
 
@@ -180,7 +191,7 @@ for (const theme of ['light', 'dark'] as const) {
         await pictured(page, { posters: ALL });
         await openTaste(page);
         await save(page, SAVED);
-        for (const picture of ['white', 'black', 'checker'] as const) {
+        for (const picture of ['white', 'black', 'checker', 'face'] as const) {
           now.picture = picture;
           await askMood(page);
           for (const n of [0, 1]) {
@@ -208,6 +219,51 @@ for (const theme of ['light', 'dark'] as const) {
         }
       });
 
+      test('with text at 200% every word over an image keeps 4.5:1, and no text is cut', async ({ page }) => {
+        test.setTimeout(120_000);
+        await page.addInitScript(() => document.addEventListener('DOMContentLoaded', () => (document.documentElement.style.fontSize = '200%')));
+        const now = await images(page);
+        await pictured(page, { posters: ALL });
+        for (const picture of ['white', 'black', 'checker', 'face'] as const) {
+          now.picture = picture;
+          await askMood(page);
+          const card = await showPick(page, 0);
+          await expect(photo(card.locator('.card-scene'))).toBeVisible();
+          await settled(page);
+          expect.soft(await faint(page), `the open film, ${picture}`).toEqual([]);
+          expect.soft(await cutText(page, '.card-film, .detail-about, .folded, .film-credit'), `cut text, ${picture}`).toEqual([]);
+          const about = page.locator('.detail-about').filter({ visible: true });
+          await about.evaluate((el) => el.scrollIntoView({ block: 'start', behavior: 'instant' }));
+          await expect(photo(about)).toBeVisible();
+          await settled(page);
+          expect.soft(await faint(page, '.detail-about'), `the detail beside its poster, ${picture}`).toEqual([]);
+        }
+      });
+
+      test('the credit: its logo as it is, on the night, and each word at 4.5:1', async ({ page }) => {
+        await images(page);
+        await fillProfile(page);
+        await page.goto('/list');
+        const credit = page.getByTestId('film-credit');
+        await credit.scrollIntoViewIfNeeded();
+        await settled(page);
+        expect(await faint(page, '.film-credit')).toEqual([]);
+        const field = credit.locator('.film-credit-logo');
+        const night = await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--night').trim());
+        await expect(field).toHaveCSS('background-color', await page.evaluate((c) => {
+          const probe = document.body.appendChild(document.createElement('i'));
+          probe.style.color = c;
+          const colour = getComputedStyle(probe).color;
+          probe.remove();
+          return colour;
+        }, night));
+        const logo = await field.locator('img').evaluate((img: HTMLImageElement) => ({ shown: img.width / img.height, file: img.naturalWidth / img.naturalHeight, width: img.width, filter: getComputedStyle(img).filter, opacity: getComputedStyle(img).opacity }));
+        expect(logo.shown).toBeCloseTo(logo.file, 1);
+        expect(logo).toMatchObject({ filter: 'none', opacity: '1' });
+        expect(logo.width).toBeLessThan((await page.locator('.wordmark').boundingBox())!.width);
+        await expect(credit.locator('p')).toHaveCSS('font-size', '14px');
+      });
+
       test('the open film with an image', async ({ page }) => {
         await images(page);
         await pictured(page);
@@ -223,6 +279,32 @@ for (const theme of ['light', 'dark'] as const) {
     });
   }
 }
+
+/** The texts of these parts that their own box or the screen cuts off. The three actions are left out: at 200% they were cut before images too. */
+const cutText = (page: Page, parts: string) =>
+  page.evaluate((parts) => {
+    const cut: string[] = [];
+    for (const el of document.querySelectorAll<HTMLElement>(parts.split(',').map((part) => `${part} *`).join())) {
+      const words = [...el.childNodes].some((n) => n.nodeType === Node.TEXT_NODE && n.textContent!.trim());
+      if (!words || !el.checkVisibility() || el.closest('.visually-hidden, .card-actions')) continue;
+      const range = document.createRange();
+      range.selectNodeContents(el);
+      const text = range.getBoundingClientRect();
+      // The area of a letter is higher than a close line; a cut line is out by far more.
+      const spare = parseFloat(getComputedStyle(el).fontSize) / 8;
+      for (let box: HTMLElement | null = el; box; box = box.parentElement) {
+        const frame = box.getBoundingClientRect();
+        // Text for a screen reader only stands in a box of one pixel.
+        if (frame.width <= 1) break;
+        const clipped = box !== document.documentElement && box !== document.body && getComputedStyle(box).overflow !== 'visible' && (text.right > frame.right + 1 || text.bottom > frame.bottom + spare);
+        if (clipped || text.right > document.documentElement.clientWidth + 1) {
+          cut.push(el.textContent!.trim().slice(0, 40));
+          break;
+        }
+      }
+    }
+    return cut;
+  }, parts);
 
 /** The sizes of these boxes in whole pixels, each size once. */
 const sizes = async (boxes: Locator) => {
@@ -282,6 +364,32 @@ test('of five choices the ones with a poster show it and the others their scene,
   await expect(scene(choices)).toHaveCount(2);
   for (const i of [0, 2, 4]) await expect(photo(choices.nth(i))).toHaveCSS('object-fit', 'contain');
   await expect(page.locator('.film-art > img:not([alt=""])')).toHaveCount(0);
+});
+
+test('on the shortest phone images push the choices no lower than they were', async ({ page, browser, baseURL }) => {
+  const plain = await plainPage(browser, baseURL!);
+  await images(page);
+  let answer: string | undefined;
+  const ends: number[] = [];
+  for (const p of [plain, page]) {
+    await p.route('**/api/v1/recommend', async (route) => {
+      // Both pages get the same five films.
+      if (!answer) {
+        const body = await (await route.fetch()).json();
+        for (const { film } of body.items) film.images = { backdrop: TAG, poster: TAG };
+        answer = JSON.stringify(body);
+      }
+      await route.fulfill({ contentType: 'application/json', body: answer });
+    });
+    await p.setViewportSize({ width: 320, height: 568 });
+    await askMood(p);
+    await settled(p);
+    const box = (await p.getByTestId('pick-thumbs').boundingBox())!;
+    ends.push(box.y + box.height);
+  }
+  await expect(photo(page.locator('.pick-thumb-art'))).toHaveCount(5);
+  expect(ends[1], ends.join(' and ')).toBeLessThanOrEqual(ends[0]!);
+  await plain.close();
 });
 
 test('with posters the open film, the choices and the way to the new releases stay on the first screen', async ({ page }) => {
@@ -366,11 +474,25 @@ test('the detail asks for its poster when it is open and on the screen, and has 
   await expect(pickCards(page).filter({ visible: true }).getByTestId('detail-poster')).toBeHidden();
 });
 
-/** The lists of new releases of the server without a token: its day is today, and the images server has a fixed one. Each catalogue film gets a poster. */
-async function releases(page: Page, baseURL: string, profile = {}) {
+/** The server without a token. */
+function plainAddress(baseURL: string) {
   const plain = new URL(baseURL);
   plain.port = String(Number(plain.port) - 1);
-  const other = await request.newContext({ baseURL: plain.origin });
+  return plain.origin;
+}
+/** A page of the server without a token. */
+const plainPage = (browser: Browser, baseURL: string) => browser.newPage({ baseURL: plainAddress(baseURL) });
+
+/** The requests of this page to any other address than its own. */
+function outside(page: Page, baseURL: string) {
+  const found: string[] = [];
+  page.on('request', (r) => /^(https?|wss?):/.test(r.url()) && new URL(r.url()).host !== new URL(baseURL).host && found.push(r.url()));
+  return found;
+}
+
+/** The lists of new releases of the server without a token: its day is today, and the images server has a fixed one. Each catalogue film gets a poster. */
+async function releases(page: Page, baseURL: string, profile = {}) {
+  const other = await request.newContext({ baseURL: plainAddress(baseURL) });
   if (Object.keys(profile).length) expect((await other.patch('/api/v1/profile', { data: profile })).ok()).toBe(true);
   await page.route('**/api/v1/profile/fresh?**', async (route) => {
     const list = await (await other.get(`/api/v1/profile/fresh${new URL(route.request().url()).search}`)).json();
@@ -378,9 +500,10 @@ async function releases(page: Page, baseURL: string, profile = {}) {
     await route.fulfill({ json: list });
   });
 }
-const filmsOf = (asked: string[]) => [...new Set(asked.map((a) => a.match(/film-images\/(Q\d+)\//)![1]))].sort();
+const filmsOf = (asked: string[]) => [...new Set(asked.map((a) => a.match(/film-images\/(Q\d+)\//)![1]!))].sort();
 /** The new releases of the fixtures that the catalogue has: Arrival, Perfect Days and Paddington 2. */
-const JOINED = ['Q117663112', 'Q20382729', 'Q27590871'];
+const TITLES: Record<string, string> = { Q117663112: 'Perfect Days', Q20382729: 'Arrival', Q27590871: 'Paddington 2' };
+const JOINED = Object.keys(TITLES);
 const release = (page: Page, title: string) => page.getByTestId('release-row').filter({ has: page.getByRole('heading', { level: 3, name: title, exact: true }) });
 
 test('a new release shows the poster of its catalogue film, and any other film its scene without a request', async ({ page, baseURL }) => {
@@ -423,12 +546,128 @@ test('a film that a young profile may not see sends no request for its image', a
   expect(asked).toEqual([]);
 });
 
+for (const [who, profile, seen, hidden] of [
+  ['a viewer of 12', { birthYear: new Date().getUTCFullYear() - 12 }, ['Paddington 2'], ['Arrival']],
+  ['the answer "Kids"', { about: { ...EMPTY_ABOUT, watchWith: ['kids'] } }, ['Paddington 2'], ['Arrival', 'Perfect Days']],
+  ['a viewer of 15 and a film for adults', { birthYear: new Date().getUTCFullYear() - 15 }, ['Arrival', 'Paddington 2', 'Perfect Days'], ['The Lantern Ferry']],
+] as const) {
+  test(`new releases for ${who}: a hidden film sends no request and leaves no gap`, async ({ page, baseURL }) => {
+    const { asked } = await images(page);
+    await releases(page, baseURL!, profile);
+    for (const path of ['/new-releases', '/']) {
+      asked.length = 0;
+      await page.goto(path);
+      const rows = page.getByTestId('release-row');
+      await expect(rows.first()).toBeAttached();
+      await rows.last().scrollIntoViewIfNeeded();
+      for (const title of seen) {
+        await release(page, title).scrollIntoViewIfNeeded();
+        await expect(photo(release(page, title).locator('.film-row-crop'))).toBeVisible();
+      }
+      for (const title of hidden) await expect(page.getByText(title, { exact: true })).toHaveCount(0);
+      await page.waitForLoadState('networkidle');
+      const shown = await rows.locator('h3').allTextContents();
+      const posters = filmsOf(asked.filter((a) => a.includes('/poster/')));
+      expect(posters, path).toEqual(JOINED.filter((id) => shown.includes(TITLES[id]!)));
+      expect(filmsOf(asked).filter((id) => !shown.includes(TITLES[id]!) && JOINED.includes(id)), path).toEqual([]);
+      // One place in the list for each film on it, each as far from the next.
+      const gaps = await rows.evaluateAll((all) => all.slice(1).map((el, i) => Math.round(el.getBoundingClientRect().top - all[i]!.getBoundingClientRect().bottom)));
+      expect(new Set(gaps).size, `${path}: ${gaps}`).toBeLessThanOrEqual(1);
+      expect(await rows.first().evaluate((el) => el.parentElement!.children.length), path).toBe(shown.length);
+    }
+  });
+}
+
+test('the last of three films keeps its own picture, and each box has one', async ({ page }) => {
+  await images(page, { after: 700 });
+  await pictured(page, { posters: ALL });
+  await askMood(page);
+  const thumbs = page.getByTestId('pick-thumbs').getByRole('button');
+  for (const n of [1, 2, 3]) await thumbs.nth(n).click();
+  const place = page.locator('.card-scene').filter({ visible: true });
+  await expect(photo(place)).toBeVisible();
+  await expect(photo(page.locator('.pick-thumb-art'))).toHaveCount(5);
+  await page.waitForLoadState('networkidle');
+  const own = filmsOf([(await photo(page.locator('.pick-thumb-art').nth(3)).getAttribute('src'))!]);
+  expect(filmsOf([(await photo(place).getAttribute('src'))!])).toEqual(own);
+  await expect.poll(() => page.locator('.film-art').evaluateAll((all) => all.filter((el) => el.querySelectorAll('img').length > 1).length)).toBe(0);
+  expect(await shiftInside(page, '.card-scene, .pick-thumbs')).toBe(0);
+  await expect(page.locator('main').getByRole('alert')).toHaveCount(0);
+});
+
+for (const reducedMotion of ['reduce', 'no-preference'] as const) {
+  test.describe(`motion: ${reducedMotion}`, () => {
+    test.use({ contextOptions: { reducedMotion } });
+    test('an image fades in only when motion is welcome', async ({ page }) => {
+      await images(page);
+      await pictured(page);
+      await askMood(page);
+      const image = photo(page.locator('.card-scene').filter({ visible: true }));
+      await expect(image).toBeVisible();
+      await expect(image).toHaveCSS('animation-name', reducedMotion === 'reduce' ? 'none' : 'photo-in');
+      await expect(image).toHaveCSS('opacity', '1');
+    });
+  });
+}
+
+test('another theme asks for no image again', async ({ page }) => {
+  const { asked } = await images(page);
+  await pictured(page, { posters: ALL });
+  await askMood(page);
+  await expect(photo(page.locator('.pick-thumb-art'))).toHaveCount(5);
+  await page.waitForLoadState('networkidle');
+  // The tap on the button is an act, which may start images that waited. They come first.
+  await page.keyboard.press('Shift');
+  await page.waitForLoadState('networkidle');
+  const before = asked.length;
+  const theme = await page.locator('html').getAttribute('data-theme');
+  await page.getByTestId('theme-button').click();
+  await expect(page.locator('html')).not.toHaveAttribute('data-theme', theme!);
+  await page.waitForLoadState('networkidle');
+  await expect(photo(page.locator('.card-scene').filter({ visible: true }))).toBeVisible();
+  expect(asked).toHaveLength(before);
+});
+
+test('pictures add no stop and no name, and the credit link has both', async ({ page }) => {
+  await images(page);
+  await pictured(page, { posters: ALL });
+  await askMood(page);
+  await expect(photo(page.locator('.pick-thumb-art'))).toHaveCount(5);
+  await expect(page.locator('.film-art :is(a, button, [tabindex]), .film-art[tabindex], .film-art [title], .film-art [aria-label]')).toHaveCount(0);
+  await expect(page.locator('main').getByRole('img', { name: /poster|backdrop/i })).toHaveCount(0);
+  const link = page.getByRole('link', { name: t.images.credit, exact: true });
+  await page.keyboard.press('Tab');
+  await link.focus();
+  await expect(link).toHaveCSS('outline-style', 'solid');
+  expect(await link.evaluate((el) => parseFloat(getComputedStyle(el).outlineWidth))).toBeGreaterThanOrEqual(2);
+});
+
+test('with the real route and an image host that fails, the pages keep their scenes and it asks once', async ({ page, baseURL }) => {
+  const away = outside(page, baseURL!);
+  const answers: Array<{ address: string; status: number }> = [];
+  page.on('response', (r) => r.url().includes('/film-images/') && answers.push({ address: r.url(), status: r.status() }));
+  await fillProfile(page);
+  await save(page, SAVED);
+  for (const path of ['/list', '/search?q=the']) {
+    answers.length = 0;
+    await page.goto(path);
+    await expect.poll(() => answers.length).toBeGreaterThan(0);
+    await page.waitForLoadState('networkidle');
+    await page.waitForTimeout(1000);
+    expect(answers.filter((a) => a.status < 400), path).toEqual([]);
+    expect(new Set(answers.map((a) => a.address)).size, path).toBe(answers.length);
+    await expect(page.locator('.film-photo')).toHaveCount(0);
+    await expect(scene(page.locator('main')).first()).toBeVisible();
+    await expect(page.locator('main').getByRole('alert')).toHaveCount(0);
+  }
+  expect(away).toEqual([]);
+});
+
 test('without a token no page asks for an image or shows the credit', async ({ browser, baseURL }) => {
   test.setTimeout(120_000);
-  const plain = new URL(baseURL!);
-  plain.port = String(Number(plain.port) - 1);
-  const page = await browser.newPage({ baseURL: plain.origin });
+  const page = await plainPage(browser, baseURL!);
   const { asked } = await images(page);
+  const away = outside(page, plainAddress(baseURL!));
   const logos: string[] = [];
   page.on('request', (r) => r.url().includes('tmdb-logo') && logos.push(r.url()));
   await fillProfile(page);
@@ -449,6 +688,6 @@ test('without a token no page asks for an image or shows the credit', async ({ b
   expect(await crops()).toEqual(['126x88']);
   await page.setViewportSize(PHONE);
   expect(await crops()).toEqual(['86x78']);
-  expect([...asked, ...logos]).toEqual([]);
+  expect([...asked, ...logos, ...away]).toEqual([]);
   await page.close();
 });
