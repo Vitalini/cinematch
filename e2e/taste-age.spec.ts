@@ -188,8 +188,7 @@ test('after a new year of birth, Back to a search does not take it up again', as
 
 test('when a loved film fails after a saved year, the film search of the form starts afresh', async ({ page }) => {
   await startProfile(page);
-  await tab(page, t.nav.you);
-  await page.getByTestId('you-about').click();
+  await page.goto('/onboarding?about=edit');
   const results = page.getByTestId('about-films').getByTestId('about-film-add');
   await page.getByTestId('about-film-search').fill('sicario');
   await results.first().click();
