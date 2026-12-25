@@ -59,7 +59,7 @@ import { DEFAULT_WEIGHTS, type Weights } from '../engine/weights.ts';
 import { fromRoot } from '../paths.ts';
 import { parseText } from '../server/parse-text.ts';
 import { loadTextNames, type TextNames } from '../server/text-names.ts';
-import { buildProfile } from '../server/profile.ts';
+import { buildProfile } from '../server/build-profile.ts';
 import { evalQuerySchema, firstDifference, medianOfMedians, REF_YEAR, tuned, verdict, type AgeQuery } from './age.ts';
 import { parseJsonl } from './golden.ts';
 import { loadEvalCatalog, REPORTS_DIR, writeReport, type EvalCatalog } from './run.ts';

@@ -2,7 +2,7 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { t } from '../../i18n/index.ts';
-import type { Understood } from '../../server/recommend-service.ts';
+import type { Understood } from '../../server/recommend-core.ts';
 import { SeedModifiers, toggleModifier } from '../SeedModifiers.tsx';
 import { UnderstoodChips } from '../UnderstoodChips.tsx';
 

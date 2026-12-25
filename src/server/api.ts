@@ -8,10 +8,11 @@ import { aboutSchema, loadAboutYou, normaliseAbout } from './about-store.ts';
 import { loadProfile, viewerOf } from './profile.ts';
 import { RATED_KINDS, ratingLevel, type RatedKind, type RatingLevel } from './rating.ts';
 import { addReaction, latestReactions, profileLists, reactionBody, rebuildTaste, removeBody, removeFromList, titleStates, type TitleState } from './reactions.ts';
-import { profileReleaseList, RELEASE_COMPANIES, RELEASE_ORDERS, RELEASE_WINDOWS, releaseList } from './releases.ts';
+import { RELEASE_WINDOWS, releaseList } from './release-list.ts';
+import { profileReleaseList, RELEASE_COMPANIES, RELEASE_ORDERS } from './releases.ts';
 import { requestDay } from './request-day.ts';
 import { changedBody, changedByRatings, recommendBody, recommendForProfile } from './recommend-service.ts';
-import { gated } from './gate.ts';
+import { routeWith } from './route.ts';
 import { forgetAnswers, getRuntime, type Runtime } from './runtime.ts';
 import { MAX_QUERY, onlyClosest, personFilms, queryIndex, queryPeople, type Hit, type PersonHit } from './search.ts';
 import { removeWatch, seriesStates, seriesViews, setWatch, UNSEEN_SERIES, unwatchBody, watchBody, watchedSeries, type SeriesState, type SeriesView } from './series.ts';
@@ -387,19 +388,9 @@ export async function handleProfileFresh(rt: Runtime, req: Request): Promise<Res
   return json(await profileReleaseList(rt, session.profileId, query.value), 200, session);
 }
 
-/**
- * Wraps a handler for a Next.js route: the process runtime, a JSON 500 on any failure, and the
- * maintenance gate (503 `maintenance` while a restore swaps the database).
- */
-export function route(handler: (rt: Runtime, req: Request) => Promise<Response>): (req: Request) => Promise<Response> {
-  return (req) =>
-    gated(async () => {
-      try {
-        return await handler(await getRuntime(), req);
-      } catch (err) {
-        console.error('[cinematch]', err);
-        return fail(500, 'server_error', 'The server could not answer this request.');
-      }
-    });
-}
+/** The wrapper of the app's own routes: the process runtime and the full error in the log. */
+export const route = routeWith(
+  () => getRuntime(),
+  (err) => console.error('[cinematch]', err),
+);
 

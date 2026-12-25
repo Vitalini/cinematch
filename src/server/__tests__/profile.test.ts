@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { buildProfile, withEarlierRatings, type EarlierRating, type Reaction } from '../profile.ts';
+import { buildProfile, type Reaction } from '../build-profile.ts';
+import { withEarlierRatings, type EarlierRating } from '../profile.ts';
 
 const vectors = new Map(['Q1', 'Q2', 'Q3'].map((id, i) => [id, Float32Array.from([1, i, i * i])]));
 const none = (filmId: string): EarlierRating => ({ filmId, kind: null, rating: null });

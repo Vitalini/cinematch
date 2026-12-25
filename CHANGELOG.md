@@ -39,6 +39,12 @@ no releases yet.
 
 ### Added
 
+- A public API at `/api/public/v1/` for other applications: picks for a mood or a typed wish, picks like
+  one film, a title search, film facts with the licence of each field, and an OpenAPI description. It reads
+  no profile and stores nothing. `PUBLIC_API` says who may call: this machine only by default.
+- Picks of new films in the public API: the last two years, or the cinema releases of the last 56 days.
+- An MCP server (`npm run --silent mcp`) with five tools, so an AI assistant can ask a running CineMatch
+  for films. The README has the setup.
 - "Films like this" on every film: five picks close to it, with Lighter, Darker, Shorter and Newer.
 - `POST /api/v1/recommend` takes `drop`, the parts of a request to leave out, and answers with the words it
   did not use and with the limits that keep every film out.

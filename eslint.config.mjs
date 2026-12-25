@@ -11,6 +11,22 @@ const TMDB_BAN = {
   ],
 };
 
+const PROFILE_MESSAGE = 'The public API must not reach a stored profile.';
+const PROFILE_MODULES = ['api', 'recommend-service', 'profile', 'themes', 'films', 'session', 'reactions', 'about-store', 'stats', 'series', 'releases'];
+
+/** Bans the server modules that read or write a stored profile, by the folder a file imports them from, and the profile tables. */
+const profileBan = (from, modules = PROFILE_MODULES) => ({
+  patterns: [
+    ...TMDB_BAN.patterns,
+    { regex: `^${from}(${modules.join('|')})(\\.ts)?$`, message: PROFILE_MESSAGE },
+    // The check of the caller's address is the one part of the admin that a public route needs.
+    { regex: '/admin/(?!(access|peer)(\\.ts)?$)', message: PROFILE_MESSAGE },
+    { group: ['**/db/schema*'], importNames: ['profile', 'reaction', 'profileTaste', 'recommendationLog', 'tvSeriesWatch'], message: PROFILE_MESSAGE },
+  ],
+});
+/** The folder `src/server/` as a file below it, or below `src/app/`, writes it. */
+const FROM_BELOW = '(\\./)?(\\.\\./)+(server/)?';
+
 export default tseslint.config(
   { ignores: ['node_modules/', 'data/', '.data/', '.cache/', '.next/', '.next-*/', '.playwright-mcp/', '.worktrees/', '.gate-logs/', 'coverage/', 'drizzle/', 'next-env.d.ts', 'playwright-report/', 'test-results/'] },
   ...tseslint.configs.recommended,
@@ -46,6 +62,39 @@ export default tseslint.config(
     files: ['src/server/candidates.ts', 'src/data/axes/**/*.ts', 'src/data/embed/**/*.ts', 'src/llm/**/*.ts'],
     ignores: ['**/__tests__/**'],
     rules: { 'no-restricted-imports': ['error', TMDB_BAN] },
+  },
+  {
+    // No public answer depends on a stored profile. Only the public runtime may open the shared one.
+    files: ['src/server/public/**/*.ts', 'src/app/api/public/**/*.{ts,tsx,js,jsx}'],
+    ignores: ['**/__tests__/**', 'src/server/public/runtime.ts'],
+    rules: { 'no-restricted-imports': ['error', profileBan(FROM_BELOW, [...PROFILE_MODULES, 'runtime'])] },
+  },
+  {
+    files: ['src/server/public/runtime.ts'],
+    rules: { 'no-restricted-imports': ['error', profileBan(FROM_BELOW)] },
+  },
+  {
+    files: ['src/server/recommend-core.ts'],
+    rules: { 'no-restricted-imports': ['error', profileBan('\\./', [...PROFILE_MODULES, 'runtime'])] },
+  },
+  {
+    // The MCP server is a client of the HTTP API: it opens no catalogue and no profile. Standard output is its protocol channel.
+    files: ['mcp/**/*.ts'],
+    ignores: ['**/__tests__/**'],
+    rules: {
+      'no-console': ['error', { allow: ['error'] }],
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            {
+              regex: '^(?!\\./[\\w-]+\\.ts$|\\.\\./src/server/public/schemas\\.ts$|@modelcontextprotocol/server(/stdio)?$|zod$|node:)',
+              message: 'The MCP server imports only the public schemas, its SDK, zod and node modules.',
+            },
+          ],
+        },
+      ],
+    },
   },
   {
     // Every visible UI string comes from the dictionary in src/i18n.

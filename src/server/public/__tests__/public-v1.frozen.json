@@ -1,0 +1,2702 @@
+{
+  "openapi": "3.1.1",
+  "info": {
+    "title": "CineMatch public API",
+    "version": "1",
+    "description": "Film picks for a mood, a wish or a film. A call stores nothing and needs no key.\n\nFacts are from Wikidata (CC0 1.0). Moods, axes, estimated ages and reasons are from CineMatch (CC0 1.0). Only `film.excerpt` is under another licence: CC BY-SA 4.0, with its credit in the answer.\n\nVersion 1 only grows. An answer may get new fields and an enum new values, so ignore what you do not know. An unknown field in a request is an error."
+  },
+  "servers": [
+    {
+      "url": "/api/public/v1"
+    }
+  ],
+  "paths": {
+    "/recommend": {
+      "post": {
+        "operationId": "recommend",
+        "summary": "Picks for a mood or for a wish in plain English",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RecommendRequest"
+              },
+              "examples": {
+                "mood": {
+                  "value": {
+                    "mood": "cozy",
+                    "maxRuntimeMin": 120
+                  }
+                },
+                "wishWithTaste": {
+                  "value": {
+                    "text": "a funny film under two hours",
+                    "ageBand": "adult",
+                    "taste": {
+                      "loved": [
+                        "Q484048"
+                      ],
+                      "seen": [
+                        "Q25043"
+                      ]
+                    },
+                    "k": 3
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The answer.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecommendAnswer"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`invalid_request`: A field or a parameter does not fit; `issues` names it. An unknown name counts too. `invalid_json`: The body is not valid JSON.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error",
+                  "properties": {
+                    "error": {
+                      "properties": {
+                        "code": {
+                          "enum": [
+                            "invalid_request",
+                            "invalid_json"
+                          ]
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`forbidden`: The `PUBLIC_API` setting of the server does not allow this caller.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error",
+                  "properties": {
+                    "error": {
+                      "properties": {
+                        "code": {
+                          "enum": [
+                            "forbidden"
+                          ]
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "408": {
+            "description": "`request_timeout`: The body did not arrive within 5 seconds.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error",
+                  "properties": {
+                    "error": {
+                      "properties": {
+                        "code": {
+                          "enum": [
+                            "request_timeout"
+                          ]
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "`body_too_large`: The body is larger than 16 KB.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error",
+                  "properties": {
+                    "error": {
+                      "properties": {
+                        "code": {
+                          "enum": [
+                            "body_too_large"
+                          ]
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "`unsupported_media_type`: The body is not sent as `application/json`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error",
+                  "properties": {
+                    "error": {
+                      "properties": {
+                        "code": {
+                          "enum": [
+                            "unsupported_media_type"
+                          ]
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "`rate_limited`: Too many calls of this caller in the last minute.",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait.",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error",
+                  "properties": {
+                    "error": {
+                      "properties": {
+                        "code": {
+                          "enum": [
+                            "rate_limited"
+                          ]
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`server_error`: The server failed. The message is always the same.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error",
+                  "properties": {
+                    "error": {
+                      "properties": {
+                        "code": {
+                          "enum": [
+                            "server_error"
+                          ]
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`busy`: Too much work at once, or too many calls of all callers together. `maintenance`: The database is being restored. `model_unavailable`: Typed text needs the language model, and it did not load. A mood works without it.",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait.",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error",
+                  "properties": {
+                    "error": {
+                      "properties": {
+                        "code": {
+                          "enum": [
+                            "busy",
+                            "maintenance",
+                            "model_unavailable"
+                          ]
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/similar": {
+      "post": {
+        "operationId": "similar",
+        "summary": "Picks like one film",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SimilarRequest"
+              },
+              "examples": {
+                "lighter": {
+                  "value": {
+                    "film": "Arrival",
+                    "modifiers": [
+                      "lighter"
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The answer.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SimilarAnswer"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`invalid_request`: A field or a parameter does not fit; `issues` names it. An unknown name counts too. `invalid_json`: The body is not valid JSON.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error",
+                  "properties": {
+                    "error": {
+                      "properties": {
+                        "code": {
+                          "enum": [
+                            "invalid_request",
+                            "invalid_json"
+                          ]
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`forbidden`: The `PUBLIC_API` setting of the server does not allow this caller.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error",
+                  "properties": {
+                    "error": {
+                      "properties": {
+                        "code": {
+                          "enum": [
+                            "forbidden"
+                          ]
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`unknown_film`: No such film, or not for this age band. The answer does not say which.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error",
+                  "properties": {
+                    "error": {
+                      "properties": {
+                        "code": {
+                          "enum": [
+                            "unknown_film"
+                          ]
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "408": {
+            "description": "`request_timeout`: The body did not arrive within 5 seconds.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error",
+                  "properties": {
+                    "error": {
+                      "properties": {
+                        "code": {
+                          "enum": [
+                            "request_timeout"
+                          ]
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "`body_too_large`: The body is larger than 16 KB.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error",
+                  "properties": {
+                    "error": {
+                      "properties": {
+                        "code": {
+                          "enum": [
+                            "body_too_large"
+                          ]
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "`unsupported_media_type`: The body is not sent as `application/json`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error",
+                  "properties": {
+                    "error": {
+                      "properties": {
+                        "code": {
+                          "enum": [
+                            "unsupported_media_type"
+                          ]
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "`rate_limited`: Too many calls of this caller in the last minute.",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait.",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error",
+                  "properties": {
+                    "error": {
+                      "properties": {
+                        "code": {
+                          "enum": [
+                            "rate_limited"
+                          ]
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`server_error`: The server failed. The message is always the same.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error",
+                  "properties": {
+                    "error": {
+                      "properties": {
+                        "code": {
+                          "enum": [
+                            "server_error"
+                          ]
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`busy`: Too much work at once, or too many calls of all callers together. `maintenance`: The database is being restored.",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait.",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error",
+                  "properties": {
+                    "error": {
+                      "properties": {
+                        "code": {
+                          "enum": [
+                            "busy",
+                            "maintenance"
+                          ]
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/films/search": {
+      "get": {
+        "operationId": "search",
+        "summary": "Films by title. There is no next page",
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "required": true,
+            "description": "A title or a part of it. One wrong letter is no problem.",
+            "schema": {
+              "type": "string",
+              "minLength": 2,
+              "maxLength": 100
+            },
+            "example": "arrival"
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "description": "How many films to return at most.",
+            "schema": {
+              "default": 20,
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 30
+            },
+            "example": 5
+          },
+          {
+            "name": "ageBand",
+            "in": "query",
+            "required": false,
+            "description": "The ages the answer must suit. Without it, the rule of 16_17 holds. The caller declares it, and some ages are estimates: this is no parental control.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "under_10",
+                "10_12",
+                "13_15",
+                "16_17",
+                "adult"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The answer.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SearchAnswer"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`invalid_request`: A field or a parameter does not fit; `issues` names it. An unknown name counts too.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error",
+                  "properties": {
+                    "error": {
+                      "properties": {
+                        "code": {
+                          "enum": [
+                            "invalid_request"
+                          ]
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`forbidden`: The `PUBLIC_API` setting of the server does not allow this caller.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error",
+                  "properties": {
+                    "error": {
+                      "properties": {
+                        "code": {
+                          "enum": [
+                            "forbidden"
+                          ]
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "`rate_limited`: Too many calls of this caller in the last minute.",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait.",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error",
+                  "properties": {
+                    "error": {
+                      "properties": {
+                        "code": {
+                          "enum": [
+                            "rate_limited"
+                          ]
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`server_error`: The server failed. The message is always the same.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error",
+                  "properties": {
+                    "error": {
+                      "properties": {
+                        "code": {
+                          "enum": [
+                            "server_error"
+                          ]
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`busy`: Too much work at once, or too many calls of all callers together. `maintenance`: The database is being restored.",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait.",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error",
+                  "properties": {
+                    "error": {
+                      "properties": {
+                        "code": {
+                          "enum": [
+                            "busy",
+                            "maintenance"
+                          ]
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/films/{id}": {
+      "get": {
+        "operationId": "facts",
+        "summary": "The facts of one film",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "The Wikidata id of the film.",
+            "schema": {
+              "type": "string",
+              "maxLength": 16,
+              "pattern": "^Q\\d+$"
+            },
+            "example": "Q20382729"
+          },
+          {
+            "name": "ageBand",
+            "in": "query",
+            "required": false,
+            "description": "The ages the answer must suit. Without it, the rule of 16_17 holds. The caller declares it, and some ages are estimates: this is no parental control.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "under_10",
+                "10_12",
+                "13_15",
+                "16_17",
+                "adult"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The answer.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FactsAnswer"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`invalid_request`: A field or a parameter does not fit; `issues` names it. An unknown name counts too.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error",
+                  "properties": {
+                    "error": {
+                      "properties": {
+                        "code": {
+                          "enum": [
+                            "invalid_request"
+                          ]
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`forbidden`: The `PUBLIC_API` setting of the server does not allow this caller.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error",
+                  "properties": {
+                    "error": {
+                      "properties": {
+                        "code": {
+                          "enum": [
+                            "forbidden"
+                          ]
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`unknown_film`: No such film, or not for this age band. The answer does not say which.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error",
+                  "properties": {
+                    "error": {
+                      "properties": {
+                        "code": {
+                          "enum": [
+                            "unknown_film"
+                          ]
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "`rate_limited`: Too many calls of this caller in the last minute.",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait.",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error",
+                  "properties": {
+                    "error": {
+                      "properties": {
+                        "code": {
+                          "enum": [
+                            "rate_limited"
+                          ]
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`server_error`: The server failed. The message is always the same.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error",
+                  "properties": {
+                    "error": {
+                      "properties": {
+                        "code": {
+                          "enum": [
+                            "server_error"
+                          ]
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`busy`: Too much work at once, or too many calls of all callers together. `maintenance`: The database is being restored.",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait.",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error",
+                  "properties": {
+                    "error": {
+                      "properties": {
+                        "code": {
+                          "enum": [
+                            "busy",
+                            "maintenance"
+                          ]
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/fresh": {
+      "post": {
+        "operationId": "fresh",
+        "summary": "Picks among the films of the last two years",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FreshRequest"
+              },
+              "examples": {
+                "cinema": {
+                  "value": {
+                    "cinemaRelease": true
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The answer.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FreshAnswer"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`invalid_request`: A field or a parameter does not fit; `issues` names it. An unknown name counts too. `invalid_json`: The body is not valid JSON.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error",
+                  "properties": {
+                    "error": {
+                      "properties": {
+                        "code": {
+                          "enum": [
+                            "invalid_request",
+                            "invalid_json"
+                          ]
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`forbidden`: The `PUBLIC_API` setting of the server does not allow this caller.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error",
+                  "properties": {
+                    "error": {
+                      "properties": {
+                        "code": {
+                          "enum": [
+                            "forbidden"
+                          ]
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "408": {
+            "description": "`request_timeout`: The body did not arrive within 5 seconds.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error",
+                  "properties": {
+                    "error": {
+                      "properties": {
+                        "code": {
+                          "enum": [
+                            "request_timeout"
+                          ]
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "`body_too_large`: The body is larger than 16 KB.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error",
+                  "properties": {
+                    "error": {
+                      "properties": {
+                        "code": {
+                          "enum": [
+                            "body_too_large"
+                          ]
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "`unsupported_media_type`: The body is not sent as `application/json`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error",
+                  "properties": {
+                    "error": {
+                      "properties": {
+                        "code": {
+                          "enum": [
+                            "unsupported_media_type"
+                          ]
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "`rate_limited`: Too many calls of this caller in the last minute.",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait.",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error",
+                  "properties": {
+                    "error": {
+                      "properties": {
+                        "code": {
+                          "enum": [
+                            "rate_limited"
+                          ]
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`server_error`: The server failed. The message is always the same.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error",
+                  "properties": {
+                    "error": {
+                      "properties": {
+                        "code": {
+                          "enum": [
+                            "server_error"
+                          ]
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`busy`: Too much work at once, or too many calls of all callers together. `maintenance`: The database is being restored.",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait.",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error",
+                  "properties": {
+                    "error": {
+                      "properties": {
+                        "code": {
+                          "enum": [
+                            "busy",
+                            "maintenance"
+                          ]
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/openapi.json": {
+      "get": {
+        "operationId": "openapi",
+        "summary": "This description",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "The answer.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OpenapiAnswer"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`invalid_request`: A field or a parameter does not fit; `issues` names it. An unknown name counts too.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error",
+                  "properties": {
+                    "error": {
+                      "properties": {
+                        "code": {
+                          "enum": [
+                            "invalid_request"
+                          ]
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`forbidden`: The `PUBLIC_API` setting of the server does not allow this caller.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error",
+                  "properties": {
+                    "error": {
+                      "properties": {
+                        "code": {
+                          "enum": [
+                            "forbidden"
+                          ]
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "`rate_limited`: Too many calls of this caller in the last minute.",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait.",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error",
+                  "properties": {
+                    "error": {
+                      "properties": {
+                        "code": {
+                          "enum": [
+                            "rate_limited"
+                          ]
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`server_error`: The server failed. The message is always the same.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error",
+                  "properties": {
+                    "error": {
+                      "properties": {
+                        "code": {
+                          "enum": [
+                            "server_error"
+                          ]
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`busy`: Too much work at once, or too many calls of all callers together. `maintenance`: The database is being restored.",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait.",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error",
+                  "properties": {
+                    "error": {
+                      "properties": {
+                        "code": {
+                          "enum": [
+                            "busy",
+                            "maintenance"
+                          ]
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "RecommendRequest": {
+        "type": "object",
+        "properties": {
+          "mood": {
+            "description": "The mood of the evening.",
+            "type": "string",
+            "enum": [
+              "cozy",
+              "funny",
+              "feel_good",
+              "romantic",
+              "adrenaline",
+              "tense",
+              "scary",
+              "mind_bending",
+              "moving",
+              "dark_gritty",
+              "epic",
+              "calm_beautiful"
+            ]
+          },
+          "text": {
+            "description": "A wish in plain English, such as \"a slow film like Arrival\".",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 300
+          },
+          "maxRuntimeMin": {
+            "description": "The longest film, in minutes. The smaller of this and the text wins.",
+            "type": "integer",
+            "minimum": 30,
+            "maximum": 400
+          },
+          "company": {
+            "description": "Who watches. With kids, here or in the text, only films made for children or families are picked.",
+            "type": "string",
+            "enum": [
+              "solo",
+              "couple",
+              "kids"
+            ]
+          },
+          "years": {
+            "description": "Release years, both included, `from` not after `to`. Wins over the text.",
+            "type": "object",
+            "properties": {
+              "from": {
+                "type": "integer",
+                "minimum": 1800,
+                "maximum": 2200
+              },
+              "to": {
+                "type": "integer",
+                "minimum": 1800,
+                "maximum": 2200
+              }
+            },
+            "required": [
+              "from",
+              "to"
+            ],
+            "additionalProperties": false
+          },
+          "released": {
+            "description": "Release days from 1800-01-01, both included, `from` not after `to`. Wins over the text. A film known only by its year is outside every range.",
+            "type": "object",
+            "properties": {
+              "from": {
+                "type": "string",
+                "format": "date"
+              },
+              "to": {
+                "type": "string",
+                "format": "date"
+              }
+            },
+            "required": [
+              "from",
+              "to"
+            ],
+            "additionalProperties": false
+          },
+          "ageBand": {
+            "type": "string",
+            "enum": [
+              "under_10",
+              "10_12",
+              "13_15",
+              "16_17",
+              "adult"
+            ],
+            "description": "The ages the answer must suit. Without it, the rule of 16_17 holds. The caller declares it, and some ages are estimates: this is no parental control."
+          },
+          "taste": {
+            "type": "object",
+            "properties": {
+              "loved": {
+                "default": [],
+                "description": "Films the person loved. They are not picked.",
+                "maxItems": 20,
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "maxLength": 16,
+                  "pattern": "^Q\\d+$",
+                  "description": "A Wikidata id, such as Q184843."
+                }
+              },
+              "disliked": {
+                "default": [],
+                "description": "Films the person disliked. They are not picked.",
+                "maxItems": 20,
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "maxLength": 16,
+                  "pattern": "^Q\\d+$",
+                  "description": "A Wikidata id, such as Q184843."
+                }
+              },
+              "seen": {
+                "default": [],
+                "description": "Films the person has seen. They are not picked.",
+                "maxItems": 200,
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "maxLength": 16,
+                  "pattern": "^Q\\d+$",
+                  "description": "A Wikidata id, such as Q184843."
+                }
+              }
+            },
+            "additionalProperties": false,
+            "description": "What the person thinks of some films. A film may stand in one list only. The server does not store it."
+          },
+          "exclude": {
+            "maxItems": 100,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "maxLength": 16,
+              "pattern": "^Q\\d+$",
+              "description": "A Wikidata id, such as Q184843."
+            },
+            "description": "Films that must not appear, for example the ones already shown."
+          },
+          "k": {
+            "default": 5,
+            "description": "How many films to pick.",
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 10
+          }
+        },
+        "additionalProperties": false
+      },
+      "SimilarRequest": {
+        "type": "object",
+        "properties": {
+          "film": {
+            "type": "string",
+            "minLength": 2,
+            "maxLength": 100,
+            "description": "The film to start from: its Wikidata id, or a title. A title takes the best match of the search."
+          },
+          "modifiers": {
+            "default": [],
+            "description": "How the picks should differ from that film.",
+            "maxItems": 4,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "lighter",
+                "darker",
+                "shorter",
+                "faster",
+                "newer"
+              ]
+            }
+          },
+          "ageBand": {
+            "type": "string",
+            "enum": [
+              "under_10",
+              "10_12",
+              "13_15",
+              "16_17",
+              "adult"
+            ],
+            "description": "The ages the answer must suit. Without it, the rule of 16_17 holds. The caller declares it, and some ages are estimates: this is no parental control."
+          },
+          "taste": {
+            "type": "object",
+            "properties": {
+              "loved": {
+                "default": [],
+                "description": "Films the person loved. They are not picked.",
+                "maxItems": 20,
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "maxLength": 16,
+                  "pattern": "^Q\\d+$",
+                  "description": "A Wikidata id, such as Q184843."
+                }
+              },
+              "disliked": {
+                "default": [],
+                "description": "Films the person disliked. They are not picked.",
+                "maxItems": 20,
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "maxLength": 16,
+                  "pattern": "^Q\\d+$",
+                  "description": "A Wikidata id, such as Q184843."
+                }
+              },
+              "seen": {
+                "default": [],
+                "description": "Films the person has seen. They are not picked.",
+                "maxItems": 200,
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "maxLength": 16,
+                  "pattern": "^Q\\d+$",
+                  "description": "A Wikidata id, such as Q184843."
+                }
+              }
+            },
+            "additionalProperties": false,
+            "description": "What the person thinks of some films. A film may stand in one list only. The server does not store it."
+          },
+          "exclude": {
+            "maxItems": 100,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "maxLength": 16,
+              "pattern": "^Q\\d+$",
+              "description": "A Wikidata id, such as Q184843."
+            },
+            "description": "Films that must not appear, for example the ones already shown."
+          },
+          "k": {
+            "default": 5,
+            "description": "How many films to pick.",
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 10
+          }
+        },
+        "required": [
+          "film"
+        ],
+        "additionalProperties": false
+      },
+      "FreshRequest": {
+        "type": "object",
+        "properties": {
+          "cinemaRelease": {
+            "description": "Pick only among films first released in the last 56 days that a source reports in cinemas in some country. It does not say that a cinema shows a film today. New films that the catalogue does not have yet are left out.",
+            "type": "boolean",
+            "const": true
+          },
+          "mood": {
+            "description": "The mood of the evening.",
+            "type": "string",
+            "enum": [
+              "cozy",
+              "funny",
+              "feel_good",
+              "romantic",
+              "adrenaline",
+              "tense",
+              "scary",
+              "mind_bending",
+              "moving",
+              "dark_gritty",
+              "epic",
+              "calm_beautiful"
+            ]
+          },
+          "ageBand": {
+            "type": "string",
+            "enum": [
+              "under_10",
+              "10_12",
+              "13_15",
+              "16_17",
+              "adult"
+            ],
+            "description": "The ages the answer must suit. Without it, the rule of 16_17 holds. The caller declares it, and some ages are estimates: this is no parental control."
+          },
+          "taste": {
+            "type": "object",
+            "properties": {
+              "loved": {
+                "default": [],
+                "description": "Films the person loved. They are not picked.",
+                "maxItems": 20,
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "maxLength": 16,
+                  "pattern": "^Q\\d+$",
+                  "description": "A Wikidata id, such as Q184843."
+                }
+              },
+              "disliked": {
+                "default": [],
+                "description": "Films the person disliked. They are not picked.",
+                "maxItems": 20,
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "maxLength": 16,
+                  "pattern": "^Q\\d+$",
+                  "description": "A Wikidata id, such as Q184843."
+                }
+              },
+              "seen": {
+                "default": [],
+                "description": "Films the person has seen. They are not picked.",
+                "maxItems": 200,
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "maxLength": 16,
+                  "pattern": "^Q\\d+$",
+                  "description": "A Wikidata id, such as Q184843."
+                }
+              }
+            },
+            "additionalProperties": false,
+            "description": "What the person thinks of some films. A film may stand in one list only. The server does not store it."
+          },
+          "exclude": {
+            "maxItems": 100,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "maxLength": 16,
+              "pattern": "^Q\\d+$",
+              "description": "A Wikidata id, such as Q184843."
+            },
+            "description": "Films that must not appear, for example the ones already shown."
+          },
+          "k": {
+            "default": 5,
+            "description": "How many films to pick.",
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 10
+          }
+        },
+        "additionalProperties": false
+      },
+      "Film": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "maxLength": 16,
+            "pattern": "^Q\\d+$",
+            "description": "A Wikidata id, such as Q184843."
+          },
+          "title": {
+            "type": "string",
+            "description": "The English title. From Wikidata."
+          },
+          "year": {
+            "description": "The release year. From Wikidata.",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "releaseDate": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The first release day. Null when only the year is known. From Wikidata."
+          },
+          "runtimeMin": {
+            "description": "The length in minutes. From Wikidata.",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "genres": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The main genre first. Groups of the genres in Wikidata."
+          },
+          "fresh": {
+            "type": "boolean",
+            "description": "Released in the last 24 months."
+          },
+          "minAge": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "value": {
+                    "type": "integer",
+                    "description": "In years."
+                  },
+                  "basis": {
+                    "type": "string",
+                    "enum": [
+                      "rating",
+                      "estimate"
+                    ],
+                    "description": "`rating`: from the age rating in Wikidata. `estimate`: a CineMatch tag that no person checked."
+                  }
+                },
+                "required": [
+                  "value",
+                  "basis"
+                ],
+                "additionalProperties": {}
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The lowest suitable age. Null means unknown: treat it as not checked."
+          },
+          "wikipediaUrl": {
+            "description": "The English Wikipedia article. The link is from Wikidata.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "year",
+          "releaseDate",
+          "runtimeMin",
+          "genres",
+          "fresh",
+          "minAge",
+          "wikipediaUrl"
+        ],
+        "additionalProperties": {}
+      },
+      "Pick": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "maxLength": 16,
+            "pattern": "^Q\\d+$",
+            "description": "A Wikidata id, such as Q184843."
+          },
+          "title": {
+            "type": "string",
+            "description": "The English title. From Wikidata."
+          },
+          "year": {
+            "description": "The release year. From Wikidata.",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "releaseDate": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The first release day. Null when only the year is known. From Wikidata."
+          },
+          "runtimeMin": {
+            "description": "The length in minutes. From Wikidata.",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "genres": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The main genre first. Groups of the genres in Wikidata."
+          },
+          "fresh": {
+            "type": "boolean",
+            "description": "Released in the last 24 months."
+          },
+          "minAge": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "value": {
+                    "type": "integer",
+                    "description": "In years."
+                  },
+                  "basis": {
+                    "type": "string",
+                    "enum": [
+                      "rating",
+                      "estimate"
+                    ],
+                    "description": "`rating`: from the age rating in Wikidata. `estimate`: a CineMatch tag that no person checked."
+                  }
+                },
+                "required": [
+                  "value",
+                  "basis"
+                ],
+                "additionalProperties": {}
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The lowest suitable age. Null means unknown: treat it as not checked."
+          },
+          "wikipediaUrl": {
+            "description": "The English Wikipedia article. The link is from Wikidata.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "reason": {
+            "type": "string",
+            "description": "One sentence that says why this film. Show it as it is. CineMatch writes it from the facts and tags of its films."
+          },
+          "reasons": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Every reason as a sentence."
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "year",
+          "releaseDate",
+          "runtimeMin",
+          "genres",
+          "fresh",
+          "minAge",
+          "wikipediaUrl",
+          "reason",
+          "reasons"
+        ],
+        "additionalProperties": {}
+      },
+      "FilmFacts": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "maxLength": 16,
+            "pattern": "^Q\\d+$",
+            "description": "A Wikidata id, such as Q184843."
+          },
+          "title": {
+            "type": "string",
+            "description": "The English title. From Wikidata."
+          },
+          "year": {
+            "description": "The release year. From Wikidata.",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "releaseDate": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The first release day. Null when only the year is known. From Wikidata."
+          },
+          "runtimeMin": {
+            "description": "The length in minutes. From Wikidata.",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "genres": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The main genre first. Groups of the genres in Wikidata."
+          },
+          "fresh": {
+            "type": "boolean",
+            "description": "Released in the last 24 months."
+          },
+          "minAge": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "value": {
+                    "type": "integer",
+                    "description": "In years."
+                  },
+                  "basis": {
+                    "type": "string",
+                    "enum": [
+                      "rating",
+                      "estimate"
+                    ],
+                    "description": "`rating`: from the age rating in Wikidata. `estimate`: a CineMatch tag that no person checked."
+                  }
+                },
+                "required": [
+                  "value",
+                  "basis"
+                ],
+                "additionalProperties": {}
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The lowest suitable age. Null means unknown: treat it as not checked."
+          },
+          "wikipediaUrl": {
+            "description": "The English Wikipedia article. The link is from Wikidata.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "directors": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "From Wikidata."
+          },
+          "cast": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "In the order of the credits, where it is known. From Wikidata."
+          },
+          "moods": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "cozy",
+                "funny",
+                "feel_good",
+                "romantic",
+                "adrenaline",
+                "tense",
+                "scary",
+                "mind_bending",
+                "moving",
+                "dark_gritty",
+                "epic",
+                "calm_beautiful"
+              ]
+            },
+            "description": "The moods the film fits best, the best first. CineMatch tags."
+          },
+          "axes": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "tone": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 5,
+                    "description": "1 is light, 5 is dark."
+                  },
+                  "pace": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 5,
+                    "description": "1 is slow, 5 is fast."
+                  },
+                  "intensity": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 5,
+                    "description": "1 is calm, 5 is intense."
+                  },
+                  "complexity": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 5,
+                    "description": "1 is simple, 5 is complex."
+                  }
+                },
+                "required": [
+                  "tone",
+                  "pace",
+                  "intensity",
+                  "complexity"
+                ],
+                "additionalProperties": {}
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "How the film feels, as CineMatch tags. Null when the film has none."
+          },
+          "excerpt": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "text": {
+                    "type": "string",
+                    "description": "Under CC BY-SA 4.0, not CC0."
+                  },
+                  "source": {
+                    "type": "string",
+                    "description": "Where the text comes from."
+                  },
+                  "credit": {
+                    "type": "string",
+                    "description": "Who wrote it. Show it with the text."
+                  },
+                  "licence": {
+                    "type": "string",
+                    "description": "The licence of the text. Show it with the text."
+                  },
+                  "licenceUrl": {
+                    "type": "string",
+                    "description": "The page of the licence. Link it."
+                  },
+                  "url": {
+                    "type": "string",
+                    "description": "The article. Link it."
+                  },
+                  "revisionUrl": {
+                    "description": "The version of the article the text comes from. Null when it is not known.",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "changes": {
+                    "type": "string",
+                    "description": "What CineMatch changed in the text. Show it with the text."
+                  }
+                },
+                "required": [
+                  "text",
+                  "source",
+                  "credit",
+                  "licence",
+                  "licenceUrl",
+                  "url",
+                  "revisionUrl",
+                  "changes"
+                ],
+                "additionalProperties": {}
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The start of the Wikipedia article, under CC BY-SA 4.0. Whoever shows it keeps the credit, the licence, the links and the note on changes. Null without an article text."
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "year",
+          "releaseDate",
+          "runtimeMin",
+          "genres",
+          "fresh",
+          "minAge",
+          "wikipediaUrl",
+          "directors",
+          "cast",
+          "moods",
+          "axes",
+          "excerpt"
+        ],
+        "additionalProperties": {}
+      },
+      "RecommendAnswer": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Pick"
+            },
+            "description": "The picks, the best first. The list can be shorter than `k`, or empty."
+          },
+          "understood": {
+            "type": "object",
+            "properties": {
+              "mood": {
+                "description": "The mood.",
+                "type": "string",
+                "enum": [
+                  "cozy",
+                  "funny",
+                  "feel_good",
+                  "romantic",
+                  "adrenaline",
+                  "tense",
+                  "scary",
+                  "mind_bending",
+                  "moving",
+                  "dark_gritty",
+                  "epic",
+                  "calm_beautiful"
+                ]
+              },
+              "company": {
+                "description": "Who watches.",
+                "type": "string",
+                "enum": [
+                  "solo",
+                  "couple",
+                  "kids"
+                ]
+              },
+              "maxRuntimeMin": {
+                "description": "The longest film, in minutes.",
+                "type": "number"
+              },
+              "genres": {
+                "description": "The genres the text asks for.",
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "withoutGenres": {
+                "description": "The genres the text refuses.",
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "years": {
+                "description": "Release years.",
+                "type": "object",
+                "properties": {
+                  "from": {
+                    "type": "number",
+                    "description": "The first one, included."
+                  },
+                  "to": {
+                    "type": "number",
+                    "description": "The last one, included."
+                  }
+                },
+                "required": [
+                  "from",
+                  "to"
+                ],
+                "additionalProperties": {}
+              },
+              "released": {
+                "description": "Release days.",
+                "type": "object",
+                "properties": {
+                  "from": {
+                    "type": "string",
+                    "description": "The first one, included."
+                  },
+                  "to": {
+                    "type": "string",
+                    "description": "The last one, included."
+                  }
+                },
+                "required": [
+                  "from",
+                  "to"
+                ],
+                "additionalProperties": {}
+              },
+              "person": {
+                "description": "The person the text names: the picks are their films.",
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "description": "The Wikidata id of the person."
+                  },
+                  "name": {
+                    "type": "string",
+                    "description": "From Wikidata."
+                  },
+                  "role": {
+                    "type": "string",
+                    "enum": [
+                      "director",
+                      "actor"
+                    ],
+                    "description": "What the person did in these films."
+                  }
+                },
+                "required": [
+                  "id",
+                  "name",
+                  "role"
+                ],
+                "additionalProperties": {}
+              },
+              "series": {
+                "description": "The text names a series: there are no picks.",
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "description": "The Wikidata id of the series."
+                  },
+                  "title": {
+                    "type": "string",
+                    "description": "From Wikidata."
+                  }
+                },
+                "required": [
+                  "id",
+                  "title"
+                ],
+                "additionalProperties": {}
+              },
+              "didYouMean": {
+                "description": "The text names a title close to this film: there are no picks.",
+                "type": "object",
+                "properties": {
+                  "phrase": {
+                    "type": "string",
+                    "description": "The words of the text."
+                  },
+                  "id": {
+                    "type": "string",
+                    "maxLength": 16,
+                    "pattern": "^Q\\d+$",
+                    "description": "A Wikidata id, such as Q184843."
+                  },
+                  "title": {
+                    "type": "string",
+                    "description": "The title of the film. From Wikidata."
+                  },
+                  "year": {
+                    "description": "The release year. From Wikidata.",
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  }
+                },
+                "required": [
+                  "phrase",
+                  "id",
+                  "title",
+                  "year"
+                ],
+                "additionalProperties": {}
+              },
+              "moodFill": {
+                "description": "Few films for children fit the mood: the first `fit` picks do, the rest fit these close moods.",
+                "type": "object",
+                "properties": {
+                  "fit": {
+                    "type": "number",
+                    "description": "How many picks fit the mood."
+                  },
+                  "moods": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "enum": [
+                        "cozy",
+                        "funny",
+                        "feel_good",
+                        "romantic",
+                        "adrenaline",
+                        "tense",
+                        "scary",
+                        "mind_bending",
+                        "moving",
+                        "dark_gritty",
+                        "epic",
+                        "calm_beautiful"
+                      ]
+                    },
+                    "description": "The close moods."
+                  }
+                },
+                "required": [
+                  "fit",
+                  "moods"
+                ],
+                "additionalProperties": {}
+              },
+              "dropped": {
+                "description": "Phrases of the text that changed nothing.",
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "unclear": {
+                "description": "The text could not be read, or names a film outside the age band: there are no picks.",
+                "type": "boolean",
+                "const": true
+              }
+            },
+            "additionalProperties": {},
+            "description": "How the request was read."
+          },
+          "engineVersion": {
+            "type": "string",
+            "description": "The version of the ranking rules. Another version may give other picks."
+          },
+          "catalogVersion": {
+            "type": "string",
+            "description": "The build of the film data. An edit of a title on the server does not change it."
+          },
+          "attribution": {
+            "type": "string",
+            "description": "The credit line for the data in this answer."
+          },
+          "audience": {
+            "type": "object",
+            "properties": {
+              "ageBand": {
+                "type": "string",
+                "enum": [
+                  "under_10",
+                  "10_12",
+                  "13_15",
+                  "16_17",
+                  "adult"
+                ],
+                "description": "The age band the films suit."
+              },
+              "assumed": {
+                "type": "boolean",
+                "description": "True when the request had no `ageBand`."
+              }
+            },
+            "required": [
+              "ageBand",
+              "assumed"
+            ],
+            "additionalProperties": {},
+            "description": "Who the answer is for."
+          },
+          "ignoredIds": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "maxLength": 16,
+              "pattern": "^Q\\d+$",
+              "description": "A Wikidata id, such as Q184843."
+            },
+            "description": "Taste ids the catalogue cannot use. They are no error."
+          }
+        },
+        "required": [
+          "items",
+          "understood",
+          "engineVersion",
+          "catalogVersion",
+          "attribution",
+          "audience",
+          "ignoredIds"
+        ],
+        "additionalProperties": {}
+      },
+      "SimilarAnswer": {
+        "type": "object",
+        "properties": {
+          "seed": {
+            "description": "The film the picks are like.",
+            "$ref": "#/components/schemas/Film"
+          },
+          "alternatives": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Film"
+            },
+            "description": "Other films the title may mean. Send the id of one to start from it."
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Pick"
+            },
+            "description": "The picks, the best first. The list can be shorter than `k`, or empty."
+          },
+          "engineVersion": {
+            "type": "string",
+            "description": "The version of the ranking rules. Another version may give other picks."
+          },
+          "catalogVersion": {
+            "type": "string",
+            "description": "The build of the film data. An edit of a title on the server does not change it."
+          },
+          "attribution": {
+            "type": "string",
+            "description": "The credit line for the data in this answer."
+          },
+          "audience": {
+            "type": "object",
+            "properties": {
+              "ageBand": {
+                "type": "string",
+                "enum": [
+                  "under_10",
+                  "10_12",
+                  "13_15",
+                  "16_17",
+                  "adult"
+                ],
+                "description": "The age band the films suit."
+              },
+              "assumed": {
+                "type": "boolean",
+                "description": "True when the request had no `ageBand`."
+              }
+            },
+            "required": [
+              "ageBand",
+              "assumed"
+            ],
+            "additionalProperties": {},
+            "description": "Who the answer is for."
+          },
+          "ignoredIds": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "maxLength": 16,
+              "pattern": "^Q\\d+$",
+              "description": "A Wikidata id, such as Q184843."
+            },
+            "description": "Taste ids the catalogue cannot use. They are no error."
+          }
+        },
+        "required": [
+          "seed",
+          "alternatives",
+          "items",
+          "engineVersion",
+          "catalogVersion",
+          "attribution",
+          "audience",
+          "ignoredIds"
+        ],
+        "additionalProperties": {}
+      },
+      "SearchAnswer": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Film"
+            },
+            "description": "The best match first."
+          },
+          "engineVersion": {
+            "type": "string",
+            "description": "The version of the ranking rules. Another version may give other picks."
+          },
+          "catalogVersion": {
+            "type": "string",
+            "description": "The build of the film data. An edit of a title on the server does not change it."
+          },
+          "attribution": {
+            "type": "string",
+            "description": "The credit line for the data in this answer."
+          },
+          "audience": {
+            "type": "object",
+            "properties": {
+              "ageBand": {
+                "type": "string",
+                "enum": [
+                  "under_10",
+                  "10_12",
+                  "13_15",
+                  "16_17",
+                  "adult"
+                ],
+                "description": "The age band the films suit."
+              },
+              "assumed": {
+                "type": "boolean",
+                "description": "True when the request had no `ageBand`."
+              }
+            },
+            "required": [
+              "ageBand",
+              "assumed"
+            ],
+            "additionalProperties": {},
+            "description": "Who the answer is for."
+          }
+        },
+        "required": [
+          "items",
+          "engineVersion",
+          "catalogVersion",
+          "attribution",
+          "audience"
+        ],
+        "additionalProperties": {}
+      },
+      "FactsAnswer": {
+        "type": "object",
+        "properties": {
+          "film": {
+            "description": "The facts of the film.",
+            "$ref": "#/components/schemas/FilmFacts"
+          },
+          "engineVersion": {
+            "type": "string",
+            "description": "The version of the ranking rules. Another version may give other picks."
+          },
+          "catalogVersion": {
+            "type": "string",
+            "description": "The build of the film data. An edit of a title on the server does not change it."
+          },
+          "attribution": {
+            "type": "string",
+            "description": "The credit line for the data in this answer."
+          },
+          "audience": {
+            "type": "object",
+            "properties": {
+              "ageBand": {
+                "type": "string",
+                "enum": [
+                  "under_10",
+                  "10_12",
+                  "13_15",
+                  "16_17",
+                  "adult"
+                ],
+                "description": "The age band the films suit."
+              },
+              "assumed": {
+                "type": "boolean",
+                "description": "True when the request had no `ageBand`."
+              }
+            },
+            "required": [
+              "ageBand",
+              "assumed"
+            ],
+            "additionalProperties": {},
+            "description": "Who the answer is for."
+          }
+        },
+        "required": [
+          "film",
+          "engineVersion",
+          "catalogVersion",
+          "attribution",
+          "audience"
+        ],
+        "additionalProperties": {}
+      },
+      "FreshAnswer": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Pick"
+            },
+            "description": "The picks, the best first. The list can be shorter than `k`, or empty."
+          },
+          "window": {
+            "type": "object",
+            "properties": {
+              "from": {
+                "type": "string",
+                "format": "date",
+                "description": "The first one, included."
+              },
+              "to": {
+                "type": "string",
+                "format": "date",
+                "description": "The last one, included."
+              }
+            },
+            "required": [
+              "from",
+              "to"
+            ],
+            "additionalProperties": {},
+            "description": "The release days the picks are from. With `cinemaRelease` the first reported release counts, which can differ from `releaseDate`."
+          },
+          "engineVersion": {
+            "type": "string",
+            "description": "The version of the ranking rules. Another version may give other picks."
+          },
+          "catalogVersion": {
+            "type": "string",
+            "description": "The build of the film data. An edit of a title on the server does not change it."
+          },
+          "attribution": {
+            "type": "string",
+            "description": "The credit line for the data in this answer."
+          },
+          "audience": {
+            "type": "object",
+            "properties": {
+              "ageBand": {
+                "type": "string",
+                "enum": [
+                  "under_10",
+                  "10_12",
+                  "13_15",
+                  "16_17",
+                  "adult"
+                ],
+                "description": "The age band the films suit."
+              },
+              "assumed": {
+                "type": "boolean",
+                "description": "True when the request had no `ageBand`."
+              }
+            },
+            "required": [
+              "ageBand",
+              "assumed"
+            ],
+            "additionalProperties": {},
+            "description": "Who the answer is for."
+          },
+          "ignoredIds": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "maxLength": 16,
+              "pattern": "^Q\\d+$",
+              "description": "A Wikidata id, such as Q184843."
+            },
+            "description": "Taste ids the catalogue cannot use. They are no error."
+          }
+        },
+        "required": [
+          "items",
+          "window",
+          "engineVersion",
+          "catalogVersion",
+          "attribution",
+          "audience",
+          "ignoredIds"
+        ],
+        "additionalProperties": {}
+      },
+      "OpenapiAnswer": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": {}
+      },
+      "Error": {
+        "type": "object",
+        "properties": {
+          "error": {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "enum": [
+                  "invalid_json",
+                  "invalid_request",
+                  "forbidden",
+                  "unknown_film",
+                  "request_timeout",
+                  "body_too_large",
+                  "unsupported_media_type",
+                  "rate_limited",
+                  "server_error",
+                  "busy",
+                  "maintenance",
+                  "model_unavailable"
+                ],
+                "description": "For the program."
+              },
+              "message": {
+                "type": "string",
+                "description": "For a person. The words may change."
+              },
+              "issues": {
+                "description": "Only with `invalid_request`.",
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "path": {
+                      "type": "string",
+                      "description": "The field, such as `taste.loved.0`."
+                    },
+                    "message": {
+                      "type": "string",
+                      "description": "What does not fit."
+                    }
+                  },
+                  "required": [
+                    "path",
+                    "message"
+                  ],
+                  "additionalProperties": {}
+                }
+              }
+            },
+            "required": [
+              "code",
+              "message"
+            ],
+            "additionalProperties": {},
+            "description": "What went wrong."
+          }
+        },
+        "required": [
+          "error"
+        ],
+        "additionalProperties": {}
+      }
+    }
+  }
+}

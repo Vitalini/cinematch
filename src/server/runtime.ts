@@ -37,6 +37,8 @@ export interface Runtime {
   handle: Pick<DbHandle, 'dataDir'> | null;
   /** Rebuilt by `refreshCatalog` when the source holds the catalog in memory. */
   readonly source: CandidateSource;
+  /** True when `source` holds the catalog in memory; false when it reads the database live. */
+  readonly sourceInMemory: boolean;
   /** Read at open and again by `refreshCatalog`. */
   readonly catalogVersion: string;
   cookieSecret: string;
@@ -49,6 +51,8 @@ export interface Runtime {
   searchIndex(): Promise<SearchIndex>;
   /** The titles per theme under a suitability rule, counted on first use and again after `invalidateIndex`. */
   themeCounts(rule: Suitability): Promise<ThemeCounts>;
+  /** Counts the calls of `invalidateIndex`, so a cache elsewhere can tell that the catalog changed. */
+  readonly revision: number;
   /** Marks the title index and the theme counts stale after a title was added, edited, hidden or deleted. */
   invalidateIndex(): void;
   /** Follows a catalog change: a new catalog version, a fresh index and, for the memory backend, a new source. */
@@ -117,7 +121,9 @@ export async function createRuntime(opts: {
     }
     return hit;
   };
+  let revision = 0;
   const invalidateIndex = () => {
+    revision++;
     index = null;
     counts.clear();
   };
@@ -127,8 +133,12 @@ export async function createRuntime(opts: {
     get source() {
       return source;
     },
+    sourceInMemory: opts.rebuildSource != null,
     get catalogVersion() {
       return version;
+    },
+    get revision() {
+      return revision;
     },
     cookieSecret: opts.cookieSecret,
     llm: opts.llm ?? null,

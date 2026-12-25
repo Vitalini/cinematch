@@ -1,5 +1,10 @@
 import type { ReleaseWindow } from '../../engine/types.ts';
 
+/** The setup step of the release lists: its row says when the last good refresh was. */
+export const STEP = 'new-releases';
+/** Films per list: about 60 films have 20,000 views a week, and a person does not read further than 100. */
+export const LIST_CAP = 100;
+
 /** "New releases" holds a film from its release day until this many days after it. */
 export const RECENT_DAYS = 56;
 

@@ -703,6 +703,7 @@ export const en = {
     tmdbLogoAlt: 'The Movie Database (TMDB)',
     codeTitle: 'Code',
     code: 'The source code is under the MIT License. The licence does not cover the data.',
+    api: 'Use CineMatch in your own application',
     newTab: ' (opens in a new tab)',
   },
   errors: {

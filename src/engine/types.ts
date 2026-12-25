@@ -1,3 +1,4 @@
+import type { Suitability } from './age.ts';
 import type { Scales, SimilarityScale } from './scale.ts';
 import type { Weights } from './weights.ts';
 
@@ -110,6 +111,11 @@ export interface RecommendProfile {
   viewer?: Viewer;
   /** Left undefined, never null, when the profile has no "About you" answers: the input and the picks stay as they were. */
   stated?: StatedTaste;
+  /**
+   * The suitability rule for a caller who names an age range and has no year of birth. It takes the
+   * place of the viewer's rule, and it only filters: no ranking term reads it. Left undefined, never null.
+   */
+  suitability?: Suitability;
 }
 
 export interface RecommendInput {
@@ -238,6 +244,11 @@ export interface Filters {
   childAge: number | null;
   /** The age floor of a viewer from 13 to 17 (the teen rule), else null. */
   teenAge: number | null;
+  /**
+   * Under any suitability rule a film without tags must be released before this day (`YYYY-MM-DD`),
+   * whatever lane it came in through. Left undefined, never null, for no such limit.
+   */
+  untaggedBefore?: string;
   /** Films that must not appear: the profile's exclusions, its liked films, the seed itself and the films the request excludes. */
   excludeIds: ReadonlySet<string>;
   /** The only films that may appear (a person's films), or null for any film. */

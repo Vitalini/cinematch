@@ -1,6 +1,6 @@
 import { activeNeverGenres, ceilingOf, implicitRequest, neverOk, requestCompany, withinCeiling } from './about.ts';
 import { anyRule, minorRule } from './age.ts';
-import { releasedIn } from './fresh.ts';
+import { releasedIn, yearOnly } from './fresh.ts';
 import type { Axes, Candidate, Filters, RecommendInput, SeedModifier } from './types.ts';
 
 /** The highest `min_age` of a film for children (PG). */
@@ -72,7 +72,7 @@ export function requestAxisBounds(input: RecommendInput, seed?: Candidate | null
  * (`shorter`), ask for films released after it (`newer`) or bound an axis (`lighter`, `darker`,
  * `faster`; see `requestAxisBounds`). The text may name a decade, a
  * year or new films, bound an axis and rule a genre
- * out. A viewer under 18 adds the rule for their age, whatever the request.
+ * out. A viewer under 18, or the suitability rule of the profile, adds its rule whatever the request.
  */
 export function buildFilters(input: RecommendInput, seed?: Candidate | null): Filters {
   const { request, profile } = input;
@@ -85,7 +85,7 @@ export function buildFilters(input: RecommendInput, seed?: Candidate | null): Fi
   const afterYear = request.years ? Math.max(request.years.from - 1, newerThan ?? -Infinity) : newerThan;
   const excludeIds = new Set([...profile.excludeIds, ...profile.likedIds, ...(request.excludeIds ?? [])]);
   if (request.seed) excludeIds.add(request.seed.filmId);
-  const rule = minorRule(profile.viewer);
+  const rule = profile.suitability ?? minorRule(profile.viewer);
   const never = new Set([...(profile.stated ? activeNeverGenres(profile.stated, request, seed?.genres ?? []) : []), ...(request.withoutGenres ?? [])]);
   return {
     maxRuntimeMin,
@@ -93,9 +93,10 @@ export function buildFilters(input: RecommendInput, seed?: Candidate | null): Fi
     beforeYear: request.years ? request.years.to + 1 : null,
     released: request.released ?? null,
     ...requestAxisBounds(input, seed),
-    kids: requestCompany(request, profile.stated) === 'kids',
+    kids: rule.kids || requestCompany(request, profile.stated) === 'kids',
     childAge: rule.childAge,
     teenAge: rule.teenAge,
+    ...(rule.untaggedBefore && { untaggedBefore: rule.untaggedBefore }),
     excludeIds,
     onlyIds: request.onlyIds ? new Set(request.onlyIds) : null,
     excludeDocumentaries: !request.includeDocumentaries && seed?.documentary !== true,
@@ -105,6 +106,26 @@ export function buildFilters(input: RecommendInput, seed?: Candidate | null): Fi
     ceiling: profile.stated && implicitRequest(request) ? ceilingOf(profile.stated.intensity) : null,
   };
 }
+
+/** The filters that every film passes. */
+export const NO_FILTERS: Filters = Object.freeze({
+  maxRuntimeMin: null,
+  afterYear: null,
+  beforeYear: null,
+  released: null,
+  axisMin: {},
+  axisMax: {},
+  kids: false,
+  childAge: null,
+  teenAge: null,
+  excludeIds: new Set<string>(),
+  onlyIds: null,
+  excludeDocumentaries: false,
+  requireMood: false,
+  genres: null,
+  neverGenres: null,
+  ceiling: null,
+});
 
 type Suitable = Pick<Candidate, 'minAge' | 'mood' | 'genres'>;
 
@@ -182,6 +203,17 @@ export function teenOk(c: Pick<Candidate, 'minAge' | 'mood' | 'genres'>, age: nu
  */
 const awaitsTags = (c: Suitable & Pick<Candidate, 'lane'>) => c.lane === 'fresh' && !tagged(c);
 
+/**
+ * A film without tags that may be released on or after `day`. A date known only to the year counts
+ * as the last day of that year; a film with no date at all may be new.
+ */
+function untaggedSince(c: Suitable & Pick<Candidate, 'releaseDate' | 'year'>, day: string): boolean {
+  if (tagged(c)) return false;
+  const known = c.releaseDate && !yearOnly(c.releaseDate) ? c.releaseDate : null;
+  const year = c.releaseDate?.slice(0, 4) ?? c.year;
+  return (known ?? (year == null ? day : `${year}-12-31`)) >= day;
+}
+
 /** A film with an unknown runtime fails any runtime limit. */
 export function passesFilters(c: Candidate, f: Filters): boolean {
   if (f.excludeIds.has(c.id)) return false;
@@ -190,7 +222,7 @@ export function passesFilters(c: Candidate, f: Filters): boolean {
   if (f.afterYear != null && (c.year == null || c.year <= f.afterYear)) return false;
   if (f.beforeYear != null && (c.year == null || c.year >= f.beforeYear)) return false;
   if (f.released && !releasedIn(c.releaseDate, f.released)) return false;
-  if (anyRule(f) && awaitsTags(c)) return false;
+  if (anyRule(f) && (awaitsTags(c) || (f.untaggedBefore && untaggedSince(c, f.untaggedBefore)))) return false;
   if (f.kids && !familyFilm(c)) return false;
   if (f.childAge != null && !childOk(c, f.childAge)) return false;
   if (f.teenAge != null && !teenOk(c, f.teenAge)) return false;

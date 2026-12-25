@@ -1,7 +1,6 @@
 import { eq, sql } from 'drizzle-orm';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { STEP } from '../../data/releases/refresh.ts';
-import { addDays } from '../../data/releases/window.ts';
+import { addDays, STEP } from '../../data/releases/window.ts';
 import { openDb, type DbHandle } from '../../db/client.ts';
 import { loadFixtureCatalog } from '../../db/fixture-catalog.ts';
 import { loadFixtureReleases } from '../../db/load-fixture.ts';
@@ -11,7 +10,8 @@ import { NO_RULE, TEEN_AGE } from '../../engine/age.ts';
 import { handleProfile, handleProfileFresh, handleProfilePatch, handleReactionPost } from '../api.ts';
 import { createPgSource } from '../candidates.ts';
 import { writeOverride } from '../overrides.ts';
-import { releaseList, type ProfileReleaseList, type ReleaseItem } from '../releases.ts';
+import { releaseList, type ReleaseItem } from '../release-list.ts';
+import type { ProfileReleaseList } from '../releases.ts';
 import { createRuntime, type Runtime } from '../runtime.ts';
 
 const TODAY = '2026-06-15';

@@ -9,7 +9,7 @@ import { isFresh } from '../engine/fresh.ts';
 import { MOOD_IDS } from '../engine/moods.ts';
 import { recommend } from '../engine/recommend.ts';
 import type { Candidate, MoodId, RecommendInput, Viewer } from '../engine/types.ts';
-import { buildProfile } from '../server/profile.ts';
+import { buildProfile } from '../server/build-profile.ts';
 import { BIRTH_YEARS, REF_YEAR } from './age.ts';
 import type { EvalCatalog, PreparedQuery } from './run.ts';
 

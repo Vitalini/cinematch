@@ -197,6 +197,8 @@ interface QueryOptions {
   people?: boolean;
   /** Also titles hidden in the admin (the admin search only). */
   includeHidden?: boolean;
+  /** Only these titles. The others stay out before the limit counts. */
+  only?: ReadonlySet<string>;
 }
 
 /** The query as the index reads it: normalised and cut to `MAX_QUERY` characters. */
@@ -271,9 +273,10 @@ export function queryIndex(index: SearchIndex, q: string, opts: QueryOptions): H
   const stripped = bareOf(qk);
   const qb = stripped.length < MIN_QUERY ? qk : stripped;
   const qGrams = trigrams(qb);
+  const wanted = (e: TitleEntry) => (!opts.embeddedOnly || e.embedded) && (!e.hidden || opts.includeHidden) && (!opts.only || opts.only.has(e.id));
   const found: Array<{ e: TitleEntry; tier: number; sim: number }> = [];
   for (const e of index.titles) {
-    if ((opts.embeddedOnly && !e.embedded) || (e.hidden && !opts.includeHidden)) continue;
+    if (!wanted(e)) continue;
     const { tier, sim } = tierOf(e, qk, qb, qGrams);
     if (tier >= 0) found.push({ e, tier, sim });
   }
@@ -286,7 +289,7 @@ export function queryIndex(index: SearchIndex, q: string, opts: QueryOptions): H
   const personHits: Hit[] = [];
   if (opts.people && qk.length >= MIN_PERSON && strong.length < opts.limit) {
     for (const p of matchingPeople(index, qk)) {
-      for (const { entry, role } of p.films.filter((f) => !opts.embeddedOnly || f.entry.embedded).filter((f) => opts.includeHidden || !f.entry.hidden).slice(0, FILMS_PER_PERSON)) {
+      for (const { entry, role } of p.films.filter((f) => wanted(f.entry)).slice(0, FILMS_PER_PERSON)) {
         personHits.push({ id: entry.id, kind: entry.kind, match: 'person', via: { personId: p.id, name: p.name, role } });
       }
     }

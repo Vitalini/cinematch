@@ -3,8 +3,9 @@ import { z } from 'zod';
 import type { Db } from '../db/client.ts';
 import { titleOverride, tvSeries, tvSeriesWatch } from '../db/schema.ts';
 import { ANIMATED_CLASSES, MINISERIES_CLASS } from '../data/wikidata/series-classes.ts';
-import { wikipediaUrl } from './films.ts';
+import { mainGenreFirst } from './genre-order.ts';
 import { applySeriesOverride, seriesOverrideJoin } from './overrides.ts';
+import { wikipediaUrl } from './wikipedia-url.ts';
 
 /** Episodes assumed per season when Wikidata has a season count but no episode count. */
 export const EPISODES_PER_SEASON = 10;
@@ -39,7 +40,7 @@ export function toSeriesView(r: SeriesRow): SeriesView {
   const seasons = r.seasons ?? (r.classes.includes(MINISERIES_CLASS) ? 1 : null);
   const episodes = r.episodes ?? (seasons != null ? seasons * EPISODES_PER_SEASON : null);
   const runtime = r.episodeRuntimeMin ?? (animated ? DEFAULT_RUNTIME.animation : r.genreBuckets.includes('comedy') ? DEFAULT_RUNTIME.comedy : DEFAULT_RUNTIME.other);
-  const genres = r.primaryGenre ? [r.primaryGenre, ...r.genreBuckets.filter((g) => g !== r.primaryGenre)] : r.genreBuckets;
+  const genres = mainGenreFirst(r.primaryGenre, r.genreBuckets);
   return {
     id: r.id,
     title: r.title,

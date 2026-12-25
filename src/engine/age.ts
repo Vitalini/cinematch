@@ -16,7 +16,7 @@ export function ageFloor(birthYear: number, refYear: number): number {
 }
 
 /** The suitability part of the hard filters: the With-kids rule, the child rule or the teen rule at an age floor, or none. */
-export type Suitability = Pick<Filters, 'kids' | 'childAge' | 'teenAge'>;
+export type Suitability = Pick<Filters, 'kids' | 'childAge' | 'teenAge' | 'untaggedBefore'>;
 export const NO_RULE: Suitability = Object.freeze({ kids: false, childAge: null, teenAge: null });
 
 /** The rule a viewer's age floor sets: the child rule under 13, teen from 13 to 17, none for an adult or an unknown year. */

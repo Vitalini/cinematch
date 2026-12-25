@@ -7,6 +7,7 @@ import { excludedSet } from '../../db/upsert.ts';
 import { fmt, noStep, progress, writeStep } from '../setup-state.ts';
 import { byQid } from '../wikidata/queries.ts';
 import { TITLES_PER_REQUEST, type WikipediaClient } from './client.ts';
+import { sentencesOf } from './sentences.ts';
 
 export const STEP = 'text';
 /** A lead with at least this many words makes the text `full`. */
@@ -36,22 +37,8 @@ export function cleanLead(extract: string): string {
     .join(' ');
 }
 
-const ABBREVIATION = /(?:^|\s)(?:[A-Z]|Mr|Mrs|Ms|Dr|St|Jr|Sr|vs|No|U\.S|U\.K)\.$/;
-
 /** The first `n` sentences of a cleaned lead, for display. */
-export function leadExcerpt(lead: string, n = 2): string {
-  const sentences: string[] = [];
-  let start = 0;
-  for (const m of lead.matchAll(/[.!?]["”')]?\s+(?=[A-Z0-9"“'(])/g)) {
-    const end = m.index + m[0].trimEnd().length;
-    if (ABBREVIATION.test(lead.slice(start, end))) continue;
-    sentences.push(lead.slice(start, end).trim());
-    start = m.index + m[0].length;
-    if (sentences.length === n) return sentences.join(' ');
-  }
-  sentences.push(lead.slice(start).trim());
-  return sentences.slice(0, n).join(' ');
-}
+export const leadExcerpt = (lead: string, n = 2): string => sentencesOf(lead).slice(0, n).join(' ');
 
 const sentence = (s: string) => (/[.!?]$/.test(s) ? s : `${s}.`);
 

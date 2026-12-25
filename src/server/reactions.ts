@@ -4,7 +4,8 @@ import type { Db } from '../db/client.ts';
 import { profileTaste, reaction, recommendationLog, type ReactionKind } from '../db/schema.ts';
 import { textArray, vectorLiteral } from './candidates.ts';
 import { filmViews, type FilmView } from './films.ts';
-import { LIKED_RATING, loadProfile } from './profile.ts';
+import { LIKED_RATING } from './build-profile.ts';
+import { loadProfile } from './profile.ts';
 import type { TitleMark } from './reason-line.ts';
 
 const qid = z.string().regex(/^Q\d+$/, 'expected a Wikidata QID');

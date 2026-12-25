@@ -54,6 +54,8 @@ baselines, and every step runs on your laptop from open data. No account, no API
 - **TV series**: mark a series seen in full or by seasons and rate it; watch time counts toward
   Stats.
 - **Admin**: curate titles, add from Wikidata, run maintenance jobs, manage profiles and restore backups.
+- **For other programs**: a [public API](#use-cinematch-in-your-own-application) with no key, and an
+  [MCP server](#use-cinematch-from-an-ai-assistant-mcp) for AI assistants.
 - **Light and dark themes**, a phone layout, installable as a PWA.
 - **No account, local data.** The profile is anonymous and bound to a signed cookie on your
   device. The fonts and icons ship with the app, so no page asks another host for anything.
@@ -474,6 +476,209 @@ curl -s -X POST localhost:4310/api/v1/recommend -H 'content-type: application/js
 
 </details>
 
+## Use CineMatch in your own application
+
+Another program can ask CineMatch for films at `/api/public/v1/`. The answer depends on the request
+alone: the API reads no profile, sets no cookie and stores nothing. It needs no key. Your program
+keeps the ratings of its users and sends them with each request.
+
+| Call | Gives |
+|---|---|
+| `POST recommend` | picks for a mood or for a wish in plain English |
+| `POST similar` | picks like one film, by title or id |
+| `POST fresh` | picks of the last two years, or among the last cinema releases |
+| `GET films/search` | films by title |
+| `GET films/{id}` | the facts of one film |
+| `GET openapi.json` | the OpenAPI description, also in [`docs/openapi/public-v1.json`](docs/openapi/public-v1.json) |
+
+Films have [Wikidata](https://www.wikidata.org/) ids, such as `Q20382729` for *Arrival*. Three
+examples against a server from the [Quick start](#quick-start):
+
+1. A mood:
+
+```bash
+curl -s localhost:4310/api/public/v1/recommend -H 'content-type: application/json' \
+  -d '{"mood":"cozy","maxRuntimeMin":120}'
+```
+
+2. A typed wish with a taste. `loved` and `disliked` steer the picks; no film of `taste` comes back:
+
+```bash
+curl -s localhost:4310/api/public/v1/recommend -H 'content-type: application/json' \
+  -d '{"text":"a funny film under two hours","ageBand":"adult","taste":{"loved":["Q484048"],"seen":["Q25043"]}}'
+```
+
+3. A search for the id, then the facts:
+
+```bash
+curl -s 'localhost:4310/api/public/v1/films/search?q=arrival'
+curl -s localhost:4310/api/public/v1/films/Q20382729
+```
+
+**New films.** `POST fresh` picks films released in the last two years; `mood` is optional. With
+`"cinemaRelease": true` it picks among films first released in the last 56 days that a source reports
+in cinemas in some country. That is no cinema programme: it does not say that a cinema shows a film
+today. New films that the catalogue does not have yet are left out, so the list is often short.
+`npm run releases:refresh` updates it.
+
+**More picks.** Send the ids you have shown in `exclude`. It takes 100 ids, and the paging ends
+there. A shorter or empty list means that no more films fit. A search has no next page.
+
+**Versions.** `v1` only grows: an answer may get new fields and an enum new values, so ignore what
+you do not know. An unknown field in a request is an error. `catalogVersion` names the build of the
+film data, and `engineVersion` the ranking rules: when one of them changes, the same request may
+give other picks. An edit of a title on the server changes no version.
+
+### Use CineMatch from an AI assistant (MCP)
+
+A host for the [Model Context Protocol](https://modelcontextprotocol.io/) can call the public API
+through a small server in this repository. The host starts it as a program and talks to it over
+standard input and output. It opens no catalogue: it sends each call to a running CineMatch.
+
+1. Get the code. You need Node.js 22.13 or newer:
+
+```bash
+git clone https://github.com/Vitalini/cinematch.git && cd cinematch
+npm ci
+```
+
+2. Build a catalogue and start the app. The quick way has 48 films, needs no key and no model, and
+   answers moods and titles. A typed wish needs the model: `npm run model:fetch`.
+
+```bash
+npm run setup:fixture
+npm run build
+DATABASE_URL=pglite:data/pglite-fixture npm run start
+```
+
+   The full way is `npm run setup`, `npm run build`, `npm run start`, as in the
+   [Quick start](#quick-start). One running app serves every host.
+
+3. Add the server to the configuration of your host. Many hosts read this form. Write the full path
+   of your clone:
+
+```json
+{
+  "mcpServers": {
+    "cinematch": {
+      "command": "npm",
+      "args": ["--prefix", "/absolute/path/to/cinematch", "run", "--silent", "mcp"],
+      "env": { "CINEMATCH_URL": "http://localhost:4310" }
+    }
+  }
+}
+```
+
+Keep `--silent`: without it npm prints a banner into the channel of the protocol. For an app on
+another port, change `CINEMATCH_URL`.
+
+| Tool | Takes | Gives |
+|---|---|---|
+| `recommend` | a mood or a typed wish, with an optional runtime, company, release range and taste | picks, each with a reason, and how the request was read |
+| `search_films` | a title or a part of it | films with the ids that the other tools take |
+| `similar_films` | a film by id or title, and how the picks should differ | the film that was used, other matches of the title, and picks |
+| `film_facts` | an id | the facts of one film, with an excerpt and its credit |
+| `fresh_films` | an optional mood, or `cinemaRelease` | picks of the last two years, or among the last cinema releases |
+
+Every tool takes `ageBand`, and the [age bands](#age-bands), the limits and the licences are those
+of the API.
+
+**Where it works.** `localhost` is the machine or the container in which the MCP server runs.
+
+- The app and the MCP server must share that machine. In a container they need the same network
+  namespace: an app outside it does not answer to `localhost`.
+- For an app on another machine, `CINEMATCH_URL` is the `https` address of an instance with
+  `PUBLIC_API=open` behind a proxy ([Who may call](#who-may-call)). The MCP server refuses plain
+  `http` to any other machine, so a taste or a text never leaves unencrypted.
+- A host that takes only remote MCP servers cannot start this one.
+
+### Who may call
+
+`PUBLIC_API` in `.env` sets it. Restart the server after a change.
+
+| Value | Who gets an answer |
+|---|---|
+| `local` (default) | programs and pages on the same machine |
+| `open` | every address that reaches the port, and every web page. There is no login. Needs `PUBLIC_API_TRUST_PROXY` |
+| `off` | nobody |
+
+`local` is no barrier behind a proxy or a tunnel on the same machine, because the requests they
+forward can look local. Before you start one, set `off`, or `open` on purpose.
+
+> [!WARNING]
+> `PUBLIC_API=open` opens the public path only, but the screens and `/api/v1/` use the same port and
+> have no login. Never expose the port itself. Put a proxy in front that passes `/api/public/v1/`
+> alone.
+
+To open the API to others:
+
+1. Give the service its own folder with film data only, not the one with your profile.
+2. Set `PUBLIC_API=open` and `PUBLIC_API_TRUST_PROXY=1`.
+3. Start the server for this machine only: `npm run build`, then `npm start -- -H 127.0.0.1`.
+4. Run a proxy with TLS on the same machine. It passes `/api/public/v1/` alone, writes the address
+   of the caller as the last `X-Forwarded-For` entry, and drops cookies. It also limits the
+   connections, the time for a body and the total rate.
+
+`PUBLIC_API_TRUST_PROXY=0` is for a server without a proxy. Behind one, all callers would share one
+limit.
+
+### Limits
+
+| Limit | Value | Over it |
+|---|---|---|
+| Calls of one address | 60 in a minute (`PUBLIC_API_RATE_PER_MIN`) | 429 `rate_limited` |
+| Calls of all addresses | 600 in a minute (`PUBLIC_API_TOTAL_PER_MIN`) | 503 `busy` |
+| `recommend`, `similar` and `fresh` | 1 runs, 4 wait up to 10 seconds | 503 `busy` |
+| `films` and `openapi.json` | 2 run, 20 wait up to 5 seconds | 503 `busy` |
+| Work on one call | 10 seconds | 503 `busy` |
+| Body | 16 KB, sent within 5 seconds | 413 `body_too_large`, 408 `request_timeout` |
+
+A 429, a `busy` and a `maintenance` answer have `Retry-After` in seconds. In `open` mode one address
+gets one running and one waiting call for each of the two groups. People behind one address share
+its limit, and an IPv6 network (`/64`) counts as one address. A restart clears the counts. The
+limits keep one caller from taking the server; they do not protect it from a flood, which is the
+work of the proxy.
+
+### Errors
+
+An error is `{ "error": { "code", "message", "issues"? } }`. Read `code`; `message` may change.
+
+| Status | `code` | When |
+|---|---|---|
+| 400 | `invalid_json` | The body is not valid JSON. |
+| 400 | `invalid_request` | A field or a parameter does not fit; `issues` names it. An unknown name counts too. |
+| 403 | `forbidden` | The `PUBLIC_API` setting of the server does not allow this caller. |
+| 404 | `unknown_film` | No such film, or not for this age band. The answer does not say which. |
+| 408 | `request_timeout` | The body did not arrive within 5 seconds. |
+| 413 | `body_too_large` | The body is larger than 16 KB. |
+| 415 | `unsupported_media_type` | The body is not sent as `application/json`. |
+| 429 | `rate_limited` | Too many calls of this caller in the last minute. |
+| 500 | `server_error` | The server failed. The message is always the same. |
+| 503 | `busy` | Too much work at once, or too many calls of all callers together. |
+| 503 | `maintenance` | The database is being restored. |
+| 503 | `model_unavailable` | Typed text needs the language model, and it did not load. A mood works without it. |
+
+### Age bands
+
+`ageBand` is `under_10`, `10_12`, `13_15`, `16_17` or `adult`. Without it the band is `16_17`,
+and `audience` in the answer says `{ "ageBand": "16_17", "assumed": true }`. Send `adult` for films
+for adults. Your program declares the band, and nobody checks it. Some ages are estimates
+(`minAge.basis` is `estimate`), and a film without a known age counts by its genres and tags.
+**This is no parental control.**
+
+### Licences of the answers
+
+| Fields | Source | Licence |
+|---|---|---|
+| `id`, `title`, `year`, `releaseDate`, `runtimeMin`, `genres`, `directors`, `cast`, `wikipediaUrl`, `minAge` with the basis `rating` | Wikidata | CC0 1.0 |
+| `moods`, `axes`, `fresh`, `reason`, `reasons`, `minAge` with the basis `estimate` | CineMatch | CC0 1.0 |
+| `excerpt` in `GET films/{id}` | English Wikipedia contributors | CC BY-SA 4.0 |
+
+CC0 asks for no credit; `attribution` has a line you can show. Whoever shows or stores an `excerpt`
+must keep its credit, the licence with its link, the link to the article, and the note that the text
+is cleaned and shortened. A changed excerpt stays under CC BY-SA 4.0. The API serves no TMDB value
+and no plot text. Titles that you add or edit in the admin show in public answers; hidden ones never do.
+
 ## Admin
 
 Open `/admin` on the machine running CineMatch. The admin changes the
@@ -597,7 +802,7 @@ ratings and badges.
 | `catalog/animated-films.json` | Wikidata ids for animated and anime films | CC0 1.0 | yes |
 | `catalog/film-tags.jsonl` | numbers and ids from the offline pass | CC0 1.0 | yes |
 | Wikimedia article views (English Wikipedia) | which new films enter the catalogue | CC0 1.0 | no |
-| [English Wikipedia](https://en.wikipedia.org/wiki/Wikipedia:Copyrights) | leads and plot sections for the model text; excerpts on cards, linked to the article | CC BY-SA 4.0 | no (built locally) |
+| [English Wikipedia](https://en.wikipedia.org/wiki/Wikipedia:Copyrights) | leads and plot sections for the model text; excerpts on cards, linked to the article, and in the public API with their credit | CC BY-SA 4.0 | no (built locally) |
 | [`BAAI/bge-base-en-v1.5`](https://huggingface.co/BAAI/bge-base-en-v1.5) | text embeddings | MIT | no (downloaded at setup) |
 | TMDB (optional) | a rating in the film details, display only | TMDB API terms, non-commercial | never |
 | MovieLens `ml-latest-small` (optional) | an extra offline check | GroupLens, research use | never |
@@ -632,7 +837,9 @@ src/
 eval/golden/   queries and labels of the three golden sets
 fixtures/      the 48-film fixture catalog
 e2e/           Playwright specs
+mcp/           the MCP server, a client of the public API
 scripts/       the gate, the scans, the CLI and helpers
+docs/openapi/  the description of the public API, made by npm run openapi
 .docs/         plans and solution notes
 ```
 

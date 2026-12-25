@@ -1,11 +1,12 @@
 import { sql } from 'drizzle-orm';
 import { QUERY_PREFIX, type Embedder } from '../data/embed/model.ts';
 import type { Db } from '../db/client.ts';
+import { NO_FILTERS } from '../engine/filters.ts';
 import { freshWindow } from '../engine/fresh.ts';
 import { MOOD_GENRES, MOODS } from '../engine/moods.ts';
 import type { Axes, CandidateSource, Company, MoodId, RecommendRequest, SeedModifier } from '../engine/types.ts';
 import { dot, meanUnit } from '../engine/vector.ts';
-import { normalizeTitle } from './search.ts';
+import { textArray } from './candidates.ts';
 import type { TextNames, TitleHit } from './text-names.ts';
 import { GENRE_THEME_IDS, type GenreTheme } from './theme-ids.ts';
 
@@ -50,6 +51,8 @@ export interface ParsedText {
   didYouMean?: { phrase: string; filmId: string; title: string };
   /** The whole text is this film's original or alternate title: it reads as the film's own title. */
   altTitle?: { filmId: string; title: string };
+  /** The films whose titles hold a year or a "new" of the text, so it is no date ("Death Race 2000"); absent when none. */
+  datedTitles?: string[];
 }
 
 export interface ParseDeps {
@@ -305,11 +308,12 @@ export const UNKNOWN_TEXT_MIN_LEAD = 0.25;
  */
 export const nothingRead = (request: ParsedText['request']) => Object.keys(request).every((k) => k === 'queryVector' || k === 'moodId' || k === 'namesTopic' || k === 'namedGenres');
 
-/** True when one of `words` occurs in a film's title or model text. */
-export async function catalogKnowsAWord(db: Db, words: readonly string[]): Promise<boolean> {
+/** True when one of `words` occurs in the title or model text of a film; `only` leaves the other films out. */
+export async function catalogKnowsAWord(db: Db, words: readonly string[], only?: ReadonlySet<string>): Promise<boolean> {
   const safe = words.map((w) => w.replace(/[^\p{L}\p{N}']/gu, '')).filter((w) => w !== '');
   if (safe.length === 0) return false;
-  const res = await db.execute<{ known: boolean }>(sql`select exists(select 1 from film_text where text_en ~* ${`\\m(${safe.join('|')})\\M`}) as known`);
+  const kept = only ? sql`and t.film_id = any(${textArray(only)})` : sql``;
+  const res = await db.execute<{ known: boolean }>(sql`select exists(select 1 from film_text t where t.text_en ~* ${`\\m(${safe.join('|')})\\M`} ${kept}) as known`);
   return res.rows[0]?.known === true;
 }
 
@@ -317,13 +321,18 @@ export async function catalogKnowsAWord(db: Db, words: readonly string[]): Promi
  * True when the app cannot read a typed text: the parser found no word it knows, the best film
  * stands less than `UNKNOWN_TEXT_MIN_LEAD` above the catalog median, and no word of the text
  * occurs in any film's text. Random letters land here; a rare but real topic has a known word or a
- * clear match and still gets films.
+ * clear match and still gets films. With `only`, no other film can make a text known: the answer
+ * would tell that such a film exists.
  */
-export async function unreadText(deps: { source: CandidateSource; db: Db }, text: string, parsed: ParsedText['request']): Promise<boolean> {
+export async function unreadText(deps: { source: CandidateSource; knowsWord: (words: readonly string[], only?: ReadonlySet<string>) => Promise<boolean> }, text: string, parsed: ParsedText['request'], only?: ReadonlySet<string>): Promise<boolean> {
   if (!parsed.queryVector || !nothingRead(parsed)) return false;
   const [scale] = await deps.source.similarityScales([{ vector: parsed.queryVector, film: false }]);
-  if (scale && scale.max - scale.p50 >= UNKNOWN_TEXT_MIN_LEAD) return false;
-  return !(await catalogKnowsAWord(deps.db, contentWords(text)));
+  if (scale && scale.max - scale.p50 >= UNKNOWN_TEXT_MIN_LEAD) {
+    if (!only) return false;
+    const [nearest] = await deps.source.candidates({ vector: parsed.queryVector, target: null, moodId: null, filters: { ...NO_FILTERS, onlyIds: only }, limit: 1 });
+    if (nearest && dot(nearest.embedding, parsed.queryVector) - scale.p50 >= UNKNOWN_TEXT_MIN_LEAD) return false;
+  }
+  return !(await deps.knowsWord(contentWords(text), only));
 }
 
 const moodVectorCache = new WeakMap<Embedder, Promise<Array<{ id: MoodId; v: Float32Array }>>>();
@@ -591,12 +600,6 @@ const DATE_RE = new RegExp(
   'gi',
 );
 
-/** True when the phrase is the title of a catalogue title, not only the start of one. */
-function isTitle(phrase: string, names: TextNames): boolean {
-  const hit = names.title(phrase);
-  return (hit != null && normalizeTitle(hit.title) === normalizeTitle(phrase)) || names.altTitle(phrase) != null;
-}
-
 /** Where the text writes a title: its seed phrase, or the whole text when it is only a catalogue title. */
 function titleSpans(text: string, names: TextNames): { seed: [number, number] | null; whole: [number, number] | null } {
   const spanOf = (phrase: string): [number, number] | null => {
@@ -606,7 +609,7 @@ function titleSpans(text: string, names: TextNames): { seed: [number, number] | 
   // A capitalised seed phrase or a bare number is a title also when the catalogue lacks it ("like 1984").
   const unknown = parseSeed(text)?.titles.at(-1);
   const seed = titleSpan(text, names) ?? (unknown && /\p{Lu}|^\d+$/u.test(unknown) ? spanOf(unknown) : null);
-  const alone = [text.trim(), text.replace(MODIFIER_RE, ' ').replace(CLAUSE_RE, '').trim()].find((p) => p !== '' && isTitle(p, names));
+  const alone = [text.trim(), text.replace(MODIFIER_RE, ' ').replace(CLAUSE_RE, '').trim()].find((p) => p !== '' && names.wholeTitle(p));
   return { seed, whole: alone ? spanOf(alone) : null };
 }
 
@@ -617,7 +620,7 @@ function titleSpans(text: string, names: TextNames): { seed: [number, number] | 
  * 2049"). Two different years, an open range and an unwanted year are dropped, not guessed. A decade wins over
  * the others, and a year over "new". The words read leave the text; a typed year stays, as a decade does.
  */
-export function readRecency(text: string, names: TextNames): { text: string } & Pick<ParsedText, 'recency' | 'dropped'> {
+export function readRecency(text: string, names: TextNames): { text: string } & Pick<ParsedText, 'recency' | 'dropped' | 'datedTitles'> {
   const asked = [...text.matchAll(ASKED_NEW_RE)];
   // "something new, new comedy" has two words; in "something new comedy" both rules read the same one.
   const found = [...text.matchAll(NEW_FILM_RE)].filter((m) => !asked.some((a) => m.index >= a.index && m.index < a.index + a[0].length));
@@ -628,14 +631,22 @@ export function readRecency(text: string, names: TextNames): { text: string } & 
   const outside = (span: [number, number] | null) => (m: RegExpExecArray) => !span || m.index + m[0].length <= span[0] || m.index >= span[1];
   // "Something New" is also a film; typed alone it asks for new films.
   // "The New Mutants film" names a film: the word between is the end of its title.
-  const inTitle = ({ groups: g }: RegExpExecArray) => g!.kind != null && ['', 'the '].some((the) => isTitle(`${the}${g!.new} ${g!.kind}`, names));
+  const holding = new Set<string>();
+  const holds = (phrase: string) => {
+    const title = names.wholeTitle(phrase);
+    if (title?.kind === 'film') holding.add(title.id);
+    return title != null;
+  };
+  const inTitle = ({ groups: g }: RegExpExecArray) => g!.kind != null && ['', 'the '].some((the) => holds(`${the}${g!.new} ${g!.kind}`));
   const news = [...asked, ...found.filter(outside(whole)).filter((m) => !inTitle(m))].filter(outside(seed));
   // "Death Race 2000 tonight": the year is the end of a title the text holds.
   const endsTitle = (m: RegExpExecArray) => {
     const before = words(text.slice(0, m.index + m[0].length));
-    return m.groups!.year != null && [2, 3, 4, 5].some((n) => before.length >= n && isTitle(before.slice(-n).join(' '), names));
+    return m.groups!.year != null && [2, 3, 4, 5].some((n) => before.length >= n && holds(before.slice(-n).join(' ')));
   };
   const dates = dated.filter(outside(whole)).filter((m) => outside(seed)(m) && !endsTitle(m));
+
+  if (whole && [...found, ...dated].some((m) => !outside(whole)(m))) holds(text.slice(...whole));
 
   const era = text.match(ERA_RE)?.[0];
   const years = [...new Set(dates.map(({ groups: g }): Recency => (g!.year ? Number(g!.year) : g!.word!.toLowerCase() === 'this' ? 'this_year' : 'last_year')))];
@@ -651,7 +662,7 @@ export function readRecency(text: string, names: TextNames): { text: string } & 
 
   const recency = rival ? undefined : (years[0] ?? (news.length ? 'new' : undefined));
   const read = [...news, ...(rival ? [] : dates.filter((m) => m.groups!.word))].sort((a, b) => b.index - a.index);
-  return { text: read.reduce(cut, text), ...(recency != null && { recency }), ...(dropped.length && { dropped }) };
+  return { text: read.reduce(cut, text), ...(recency != null && { recency }), ...(dropped.length && { dropped }), ...(holding.size && { datedTitles: [...holding] }) };
 }
 
 /** The parse with its recency word turned into dates from the request day. A year after the next one is no release year. */
@@ -705,8 +716,8 @@ function readsStructure(text: string, parsed: ParsedText): boolean {
 /** The rules and the embedded rest of one text, as `parseText` describes them. */
 async function readText(text: string, deps: ParseDeps): Promise<ParsedText> {
   const negations = readNegations(text);
-  const { text: undated, dropped: undatable = [], recency } = readRecency(negations.text, deps.names);
-  const out: ParsedText = { ...parseRules(undated, deps.names), ...(recency != null && { recency }) };
+  const { text: undated, dropped: undatable = [], recency, datedTitles } = readRecency(negations.text, deps.names);
+  const out: ParsedText = { ...parseRules(undated, deps.names), ...(recency != null && { recency }), ...(datedTitles && { datedTitles }) };
   readTopic(undated, out.request);
   if (!out.series && !out.didYouMean) readPerson(out, deps.names);
   // A genre word inside the seed's title or the person's name ("like Space Jam") names no genre: it lifts no never genre.

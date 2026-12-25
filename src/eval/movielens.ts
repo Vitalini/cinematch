@@ -15,7 +15,7 @@ import { isMain, runCli } from '../cli.ts';
 import { openDb } from '../db/client.ts';
 import { recommend } from '../engine/recommend.ts';
 import type { RecommendInput } from '../engine/types.ts';
-import { buildProfile, type Reaction } from '../server/profile.ts';
+import { buildProfile, type Reaction } from '../server/build-profile.ts';
 import { mostPopular } from './baselines.ts';
 import { bootstrap, ndcgAtK, recallAtK } from './metrics.ts';
 import { shuffle } from './prng.ts';

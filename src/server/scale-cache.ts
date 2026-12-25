@@ -55,7 +55,8 @@ export interface ScaleCache {
   readonly size: number;
 }
 
-export function createScaleCache(maxEntries = SCALE_CACHE_MAX_ENTRIES): ScaleCache {
+/** With `filmsOnly` the vector of a text or a taste is measured on every call and never kept. */
+export function createScaleCache(maxEntries = SCALE_CACHE_MAX_ENTRIES, { filmsOnly = false } = {}): ScaleCache {
   // A Map iterates in insertion order: a hit is moved to the end, so the first key is the least recently used.
   const entries = new Map<string, SimilarityScale>();
   let stamp: string | null = null;
@@ -85,9 +86,9 @@ export function createScaleCache(maxEntries = SCALE_CACHE_MAX_ENTRIES): ScaleCac
         const measured = await measure([...missing.values()]);
         // Kept only when no lookup has seen a newer table since this one started.
         const keep = stamp === now;
-        [...missing.keys()].forEach((key, n) => {
+        [...missing].forEach(([key, ref], n) => {
           found.set(key, measured[n]!);
-          if (keep) entries.set(key, measured[n]!);
+          if (keep && (ref.film || !filmsOnly)) entries.set(key, measured[n]!);
         });
         for (const oldest of entries.keys()) {
           if (entries.size <= maxEntries) break;

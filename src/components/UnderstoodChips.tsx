@@ -2,7 +2,7 @@ import { X } from 'lucide-react';
 import type { ReactNode } from 'react';
 import type { SeedModifier } from '../engine/types.ts';
 import { axisWords, genreLabel, joinWords, t } from '../i18n/index.ts';
-import type { Understood } from '../server/recommend-service.ts';
+import type { Understood } from '../server/recommend-core.ts';
 import type { RequestPart } from '../server/request-parts.ts';
 
 /** One chip: its text, the part of the request it takes back when it has a remove mark, and what a test picks it out by. */

@@ -3,7 +3,8 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { t } from '../../i18n/index.ts';
 import { COUNT_LIMIT } from '../../server/limit-counts.ts';
-import type { Pick, Understood } from '../../server/recommend-service.ts';
+import type { Understood } from '../../server/recommend-core.ts';
+import type { Pick } from '../../server/recommend-service.ts';
 import { outOfPicks, PickList } from '../PickList.tsx';
 import type { RecommendRequestBody } from '../usePicks.ts';
 

@@ -43,7 +43,7 @@ import { MOOD_IDS } from '../engine/moods.ts';
 import { recommend } from '../engine/recommend.ts';
 import { DEFAULT_WEIGHTS } from '../engine/weights.ts';
 import { fromRoot } from '../paths.ts';
-import { buildProfile } from '../server/profile.ts';
+import { buildProfile } from '../server/build-profile.ts';
 import { checkUntagged, childLists, datedDifferences, FIRST_CARDS, freshMoods, untaggedPicks, type FreshMood } from './fresh.ts';
 import { GOLDEN_DIR, GOLDEN_SETS, LABELS_FILE, indexLabels, labelSchema, loadGolden, parseJsonl, type GoldenLabel, type GoldenSet, type LabelIndex } from './golden.ts';
 import { bootstrap, mean } from './metrics.ts';

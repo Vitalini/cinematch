@@ -21,7 +21,8 @@ import { createCandidateSource, textArray, type VectorBackend } from '../src/ser
 import { parseText, withReleaseBound } from '../src/server/parse-text.ts';
 import { requestDay } from '../src/server/request-day.ts';
 import { loadTextNames } from '../src/server/text-names.ts';
-import { buildProfile, filmVectors, viewerOf, type Reaction } from '../src/server/profile.ts';
+import { buildProfile, type Reaction } from '../src/server/build-profile.ts';
+import { filmVectors, viewerOf } from '../src/server/profile.ts';
 
 const COMPANIES: Company[] = ['solo', 'couple', 'kids'];
 const MODIFIERS: SeedModifier[] = ['lighter', 'darker', 'shorter', 'faster', 'newer'];

@@ -110,7 +110,9 @@ export function toCandidate(r: FilmRow): Candidate {
 
 const CHILD_SAFE_GENRES = sql`not (f.genre_buckets && ${textArray(NOT_FOR_CHILDREN_GENRES)})`;
 /** A film from the tag file: its mood row carries the family flag and the estimated minimum age (it mirrors `tagged`). */
-const TAGGED = sql`m.family is not null and m.tag_min_age is not null`;
+export const TAGGED = sql`m.family is not null and m.tag_min_age is not null`;
+/** The last day a film can have been released: a date known only to the year ends that year; null with no date. */
+const LATEST_RELEASE = sql`(case when to_char(f.release_date, 'MM-DD') <> '01-01' then f.release_date else make_date(coalesce(extract(year from f.release_date)::int, f.year::int), 12, 31) end)`;
 /** A second sign that a tagged film is made for children (it mirrors `secondSignal`). */
 const SECOND_SIGNAL = sql`(${FAMILY_GENRE} = any(f.genre_buckets) or f.min_age = ${G_MIN_AGE} or f.min_age = ${KIDS_MAX_AGE})`;
 const MILD_FOR_CHILDREN = sql`(m.intensity - 1) / 4.0 < ${CHILD_INTENSITY_BELOW}`;
@@ -139,12 +141,14 @@ function childSql(age: number): SQL {
 /**
  * The With-kids, child and teen rules as SQL over `f` (the effective film) and `m` (its effective
  * mood row), as `familyFilm`, `childOk` and `teenOk` read them. Under any of them a fresh-lane film
- * needs committed tags (it mirrors `awaitsTags`). The candidate query, the Taste grid
+ * needs committed tags (it mirrors `awaitsTags`), and with `untaggedBefore` so does any film that may
+ * be newer than that day (it mirrors `untaggedSince`). The candidate query, the Taste grid
  * and the theme packs share it.
  */
 export function suitabilitySql(rule: Suitability): SQL {
   const parts: SQL[] = [sql`true`];
   if (anyRule(rule)) parts.push(sql`(f.lane is distinct from 'fresh' or (${TAGGED}))`);
+  if (anyRule(rule) && rule.untaggedBefore) parts.push(sql`(${LATEST_RELEASE} < ${rule.untaggedBefore}::date or (${TAGGED}))`);
   if (rule.kids) parts.push(sql`(${FAMILY_FILM_SQL})`);
   if (rule.childAge != null) parts.push(tagAgeSql(rule.childAge), childSql(rule.childAge));
   if (rule.teenAge != null) {
@@ -208,6 +212,12 @@ function releasedSql({ from, to }: ReleaseWindow): SQL {
   return sql`f.release_date between ${from}::date and ${to}::date and to_char(f.release_date, 'MM-DD') <> '01-01'`;
 }
 
+/** The films a rule admits: not hidden, with an embedding, and suitable. */
+export async function admittedIds(db: Db, rule: Suitability): Promise<Set<string>> {
+  const res = await db.execute<{ id: string }>(sql`select f.id from ${FROM} where ${suitabilitySql(rule)} and not f.hidden`);
+  return new Set(res.rows.map((r) => r.id));
+}
+
 async function selectRows(db: Db, where: SQL): Promise<Candidate[]> {
   const res = await db.execute<FilmRow>(sql`select ${COLUMNS} from ${FROM} where ${where} order by ${BY_QID}`);
   return res.rows.map(toCandidate);
@@ -217,7 +227,7 @@ async function selectRows(db: Db, where: SQL): Promise<Candidate[]> {
  * Exact cosine scan in pgvector for the nearest half and SQL axis distance for the mood half. With
  * a `cache` the similarity scales of reference vectors are measured once and then read from memory.
  */
-export function createPgSource(db: Db, cache?: ScaleCache): CandidateSource {
+export function createPgSource(db: Db, cache?: Pick<ScaleCache, 'scales'>): CandidateSource {
   return {
     async candidates(q: CandidateQuery) {
       // Hidden films are never picked; `films(ids)` still resolves them for seeds and marks.

@@ -18,7 +18,7 @@ import { axisMatch } from '../engine/score.ts';
 import type { Candidate, MoodId } from '../engine/types.ts';
 import { DEFAULT_WEIGHTS } from '../engine/weights.ts';
 import { loadEvalCatalog } from '../eval/run.ts';
-import { buildProfile } from '../server/profile.ts';
+import { buildProfile } from '../server/build-profile.ts';
 import { NAMED_TITLES } from './axes/tagfile/lists.ts';
 
 /** A film "fits" a mood for the kids pool at this continuous fit. */
