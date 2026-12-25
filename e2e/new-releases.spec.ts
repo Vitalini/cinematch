@@ -1,4 +1,4 @@
-import { expect, test, type Page, type Route } from '@playwright/test';
+import { expect, test, type Locator, type Page, type Route } from '@playwright/test';
 import { EMPTY_ABOUT } from '../src/server/about-answers.ts';
 import { t } from '../src/i18n/index.ts';
 import type { ProfileReleaseList } from '../src/server/releases.ts';
@@ -12,10 +12,16 @@ const DAY = 86_400_000;
 const PHONE = { width: 390, height: 844 };
 const LAPTOP = { width: 1440, height: 900 };
 
+/** The first screens on which the way to the new releases must stand. At 1000 px the line lies on the foot of the picture. */
+const SCREENS = [{ width: 320, height: 568 }, PHONE, { width: 768, height: 1024 }, { width: 1000, height: 700 }, LAPTOP, { width: 1680, height: 1050 }];
+
 const shelf = (page: Page) => page.getByTestId('release-shelf');
 const rows = (page: Page) => shelf(page).getByTestId('release-row');
 const row = (page: Page, title: string) => rows(page).filter({ has: page.getByRole('heading', { level: 3, name: title, exact: true }) });
 const strip = (page: Page) => page.getByTestId('release-strip');
+/** The ways to the shelf: one line over the moods, and the button at the open pick. */
+const line = (page: Page) => page.getByTestId('release-line');
+const entry = (page: Page) => page.getByTestId('release-entry');
 const titles = (page: Page) => rows(page).locator('h3').allTextContents();
 
 /** Opens Tonight and waits for the rows. */
@@ -65,6 +71,38 @@ const joined = (page: Page, n: number, later = 0) =>
   });
 
 const settled = (page: Page) => page.evaluate(() => document.fonts.ready.then(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))));
+
+/** The whole box of `part` stands on the screen, above the dock below 1000 px, and nothing lies over it. */
+async function expectWhollyOnScreen(page: Page, part: Locator, at: string) {
+  await settled(page);
+  const seen = await part.evaluate((el) => {
+    const { top, right, bottom, left, height } = el.getBoundingClientRect();
+    const dock = innerWidth < 1000 ? document.querySelector('.site-nav')!.getBoundingClientRect().top : innerHeight;
+    const [x, y] = [(left + right) / 2, (top + bottom) / 2];
+    // The middle of each side and the centre: a round end leaves its corners free.
+    const points = [[x, top + 1], [right - 1, y], [x, y], [x, bottom - 1], [left + 1, y]] as const;
+    const covered = points.filter(([x, y]) => !el.contains(document.elementFromPoint(x, y))).map((p) => p.map(Math.round).join());
+    return { top, right, bottom, left, height, floor: Math.min(dock, innerHeight), width: innerWidth, covered };
+  });
+  const box = `${at}: y ${seen.top.toFixed(1)} to ${seen.bottom.toFixed(1)}, free down to ${seen.floor}`;
+  test.info().annotations.push({ type: 'box', description: box });
+  expect.soft(seen.top, box).toBeGreaterThanOrEqual(0);
+  expect.soft(seen.bottom, box).toBeLessThanOrEqual(seen.floor);
+  expect.soft(seen.left, box).toBeGreaterThanOrEqual(0);
+  expect.soft(seen.right, box).toBeLessThanOrEqual(seen.width);
+  expect.soft(seen.covered, `${box}: points under something else`).toEqual([]);
+  return seen;
+}
+
+/** The way to the shelf is wholly on the first screen, with no scroll, and takes a thumb. */
+async function expectEntry(page: Page, part: Locator, at: string) {
+  await expect(part).toBeVisible({ timeout: 5_000 });
+  expect(await page.evaluate(() => scrollY)).toBe(0);
+  expect.soft((await expectWhollyOnScreen(page, part, at)).height, at).toBeGreaterThanOrEqual(44);
+}
+
+/** The words of the way to the shelf that read badly on what is behind them. */
+const faintWay = async (page: Page, scene?: string) => (await faint(page, scene)).filter((word) => [t.releases.title, t.releases.entry].some((own) => word.includes(`"${own}"`)));
 
 /** The sum of the layout shifts that moved something inside these elements. */
 const shiftInside = (page: Page, selector: string) =>
@@ -145,7 +183,7 @@ test('the strip counts the films since the visit before, and after Close only a 
   expect(await shiftInside(page, '.hero, .ask-notes, .mood, .release-shelf')).toBe(0);
   await strip(page).getByRole('button', { name: t.releases.show }).click();
   await expect(shelf(page).getByRole('heading', { level: 2 })).toBeFocused();
-  await expect(shelf(page).getByRole('heading', { level: 2 })).toBeInViewport();
+  await expectWhollyOnScreen(page, shelf(page).getByRole('heading', { level: 2 }), 'the heading after "Show them"');
 
   await page.reload();
   await expect(strip(page)).toContainText(t.releases.newFilms(3, before));
@@ -305,16 +343,11 @@ for (const theme of ['light', 'dark'] as const) {
 
     test('the way to the shelf stands in the first screen of a mood answer and moves no pick', async ({ page }) => {
       await askMood(page);
-      const entry = page.getByTestId('release-entry');
       await expect(rows(page)).toHaveCount(3);
       await settled(page);
-      const bar = (await page.getByRole('navigation').last().boundingBox())!.y;
-      const box = (await entry.boundingBox())!;
-      expect(await page.evaluate(() => scrollY)).toBe(0);
-      expect(box.height).toBeGreaterThanOrEqual(44);
-      expect(box.y + box.height).toBeLessThanOrEqual(bar);
+      await expectEntry(page, entry(page), 'picks');
       // The words name the list, and say nothing of the mood.
-      await expect(entry).toHaveText(`${t.releases.title}${t.releases.entry}`);
+      await expect(entry(page)).toHaveText(`${t.releases.title}${t.releases.entry}`);
       const bounds = async () => {
         const card = pickCards(page).first();
         return Promise.all([card.locator('h3'), card.locator('[data-action="watchlist"]'), page.getByTestId('pick-thumbs').first()].map((part) => part.boundingBox()));
@@ -323,13 +356,48 @@ for (const theme of ['light', 'dark'] as const) {
       const [title, add] = withEntry;
       expect(title!.y).toBeLessThanOrEqual(260);
       expect(add!.y + add!.height).toBeLessThanOrEqual(480);
-      await entry.evaluate((el) => (el.style.display = 'none'));
+      await entry(page).evaluate((el) => (el.style.display = 'none'));
       expect(await bounds()).toEqual(withEntry);
-      await entry.evaluate((el) => (el.style.display = ''));
-      await entry.click();
+      await entry(page).evaluate((el) => (el.style.display = ''));
+      await entry(page).click();
       await expect(shelf(page).getByRole('heading', { level: 2 })).toBeFocused();
-      await expect(shelf(page).getByRole('heading', { level: 2 })).toBeInViewport();
+      await expectWhollyOnScreen(page, shelf(page).getByRole('heading', { level: 2 }), 'the heading after the entry');
     });
+
+    for (const viewport of SCREENS) {
+      test(`the way to the shelf is wholly on the first screen at ${viewport.width}x${viewport.height}, before a request and after`, async ({ page }) => {
+        await page.setViewportSize(viewport);
+        await openTonight(page);
+        await expect(page.getByTestId('first-run')).toBeVisible();
+        await expectEntry(page, line(page), 'first visit');
+        await expect(line(page)).toHaveText(`${t.releases.title}${t.releases.entry}`);
+        expect(await faintWay(page, '.ask')).toEqual([]);
+        await line(page).click();
+        await expect(shelf(page).getByRole('heading', { level: 2 })).toBeFocused();
+
+        await page.evaluate(() => scrollTo(0, 0));
+        await page.getByTestId('first-run').getByRole('button', { name: t.tonight.firstRunLater }).click();
+        await openTonight(page);
+        await expect(page.getByTestId('first-run')).toBeHidden();
+        await expectEntry(page, line(page), 'returning');
+        expect(await faintWay(page, '.ask')).toEqual([]);
+
+        await page.getByRole('button', { name: /^Cozy/ }).click();
+        await expect(pickCards(page)).toHaveCount(5);
+        await expect(line(page)).toBeHidden();
+        await expectEntry(page, entry(page), 'picks');
+        expect(await faintWay(page)).toEqual([]);
+
+        // A typed request puts its chips under the row of films.
+        await page.getByTestId('request-change').click();
+        await expectEntry(page, line(page), 'chooser open again');
+        await page.getByLabel(t.tonight.textLabel).fill('like Arrival, but newer, under 2 hours');
+        await page.getByRole('button', { name: t.tonight.textSubmit, exact: true }).click();
+        await expect(page.locator('.results-notes')).toBeVisible();
+        await expectEntry(page, entry(page), 'picks of a typed request');
+        expect(await faintWay(page)).toEqual([]);
+      });
+    }
 
     for (const viewport of [{ width: 390, height: 844 }, LAPTOP]) {
       test(`the strip and the shelf read well at ${viewport.width} px`, async ({ page }) => {
@@ -376,6 +444,45 @@ for (const viewport of [{ width: 390, height: 844 }, LAPTOP]) {
     await expect(rows(page)).toHaveCount(3);
     await page.waitForLoadState('networkidle');
     expect(await page.evaluate(() => [...document.images].filter((img) => img.complete && img.naturalWidth > 0).length)).toBeLessThanOrEqual(6);
+  });
+}
+
+for (const viewport of [{ width: 320, height: 568 }, PHONE, LAPTOP]) {
+  test(`the line over the moods keeps its place at ${viewport.width} px when the list is late, fails or is empty`, async ({ page }) => {
+    await page.setViewportSize(viewport);
+    const day = new Date(Date.now() - 9 * DAY).toISOString().slice(0, 10);
+    const answers: Array<[words: string, change: object | null]> = [
+      [`${t.releases.title}${t.releases.entry}`, {}],
+      [t.releases.failed, null],
+      [t.releases.noMatch, { items: [], empty: 'no-match' }],
+      [t.releases.stale(day), { asOf: day, stale: true, items: [], empty: 'stale' }],
+      ['', { asOf: null, items: [], empty: 'never-filled' }],
+    ];
+    const places = () => page.evaluate(() => ['.release-line', '.moods'].map((s) => { const { y, height } = document.querySelector(s)!.getBoundingClientRect(); return [y, height]; }));
+    for (const [words, change] of answers) {
+      let release!: () => void;
+      const held = new Promise<void>((resolve) => (release = resolve));
+      await page.unroute(PERSONAL);
+      await page.route(PERSONAL, async (route) => {
+        await held;
+        if (!change) return route.fulfill({ status: 500, json: { error: { code: 'internal', message: 'x' } } });
+        const response = await route.fetch();
+        await route.fulfill({ response, json: { ...(await response.json()), ...change } });
+      });
+      const asked = page.waitForRequest(PERSONAL);
+      await page.goto('/');
+      await asked;
+      await settled(page);
+      const before = await places();
+      release();
+      await expect(shelf(page).and(page.locator('[aria-busy="true"]'))).toHaveCount(0);
+      await expect(line(page)).toHaveText(words);
+      // Only a list with films has a way to them.
+      await expect(line(page).and(page.locator('button'))).toHaveCount(change && !('items' in change) ? 1 : 0);
+      await settled(page);
+      expect(await places(), words).toEqual(before);
+      expect(await shiftInside(page, '.hero, .ask-notes, .release-line, .moods'), words).toBe(0);
+    }
   });
 }
 

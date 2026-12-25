@@ -19,8 +19,6 @@
   align-items: center;
   justify-content: center;
   column-gap: var(--space-3);
-  /* Its targets reach past the words, which leaves the moods where a first visit needs them. */
-  margin-bottom: calc(-1 * var(--space-2));
 }
 
 .first-run .link-button {
@@ -1893,7 +1891,44 @@ html:has(.about-bar) {
   min-height: 44px;
 }
 
-/* New releases on Tonight: the way to them from the open pick, the strip over the question, the shelf. */
+/* New releases on Tonight: the way to them from the chooser and from the open pick, the strip over the question, the shelf. */
+.release-line {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  width: 100%;
+  min-height: var(--tap);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ink-muted);
+  font-size: var(--text-control);
+  line-height: 1.2;
+  text-align: left;
+}
+
+button.release-line {
+  color: var(--ink);
+  cursor: pointer;
+}
+
+.release-line > .link-row-value {
+  font-size: var(--text-2xs);
+}
+
+.release-line > .icon {
+  width: 18px;
+  height: 18px;
+  color: var(--ink-muted);
+}
+
+/* The free part of its target is the space over the moods, so more of them stay on the first screen. The
+   line lies over their box and keeps its whole height for a thumb. */
+.release-line + .moods {
+  margin-top: calc(-1 * var(--space-1));
+}
+
 .release-entry {
   display: flex;
   align-items: center;
@@ -2044,7 +2079,114 @@ html:has(.about-bar) {
   }
 }
 
+/* Under the row of films the dock can cover the way to the shelf: on a short phone, and under the chips of
+   a typed request or of a film. There it is one line on the free part of the picture. It takes its height
+   from the space over the title, so no pick moves. */
+@media (max-width: 999px) {
+  .card-film:has(> .release-entry) {
+    --head: calc(171px - var(--tap) - var(--space-2));
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .card-film > .release-entry {
+    order: -1;
+    justify-self: start;
+    gap: var(--space-2);
+    width: auto;
+    min-height: var(--tap);
+    margin: 0 0 var(--space-2);
+    padding: 0 10px;
+    border: 0;
+    border-radius: var(--radius-pill);
+    background: color-mix(in srgb, var(--night) 78%, transparent);
+    color: var(--night-ink);
+    font-size: var(--text-control);
+    white-space: nowrap;
+
+    > .release-covers {
+      display: none;
+    }
+
+    > .link-row-text {
+      display: flex;
+      align-items: baseline;
+      gap: var(--space-2);
+    }
+
+    .link-row-value {
+      color: inherit;
+      font-size: var(--text-2xs);
+    }
+
+    > .icon {
+      width: 18px;
+      height: 18px;
+      color: inherit;
+    }
+  }
+}
+
+/* The answer to a mood has no chips: on a tall phone the way stands under the row of films, with its covers. */
+@media (max-width: 999px) and (min-height: 801px) {
+  [data-request='mood'] .card-film:has(> .release-entry) {
+    --head: 171px;
+  }
+
+  [data-request='mood'] .card-film > .release-entry {
+    order: 0;
+    justify-self: stretch;
+    gap: var(--space-3);
+    min-height: 68px;
+    margin: var(--space-3) 0 0;
+    padding: var(--space-2) 0;
+    border-top: 1px solid var(--rule);
+    border-radius: 0;
+    background: none;
+    color: var(--ink);
+    font-size: inherit;
+    white-space: normal;
+
+    > .release-covers {
+      display: flex;
+    }
+
+    > .link-row-text {
+      display: grid;
+      gap: 0;
+    }
+
+    .link-row-value {
+      color: var(--ink-muted);
+      font-size: var(--text-s);
+    }
+
+    > .icon {
+      width: 20px;
+      height: 20px;
+      color: var(--ink-muted);
+    }
+  }
+}
+
 @media (min-width: 1000px) {
+  /* The foot of the picture fades behind it, so the line has a ground of its own. */
+  .release-line {
+    justify-self: start;
+    width: auto;
+    padding: 0 var(--space-4);
+    border-radius: var(--radius-pill);
+    background: var(--surface);
+  }
+
+  .release-line:empty {
+    background: none;
+  }
+
+  .release-line + .moods {
+    margin-top: 14px;
+  }
+
   .release-entry {
     min-height: 82px;
     margin-top: var(--space-4);

@@ -19,6 +19,27 @@ export function showReleases() {
   focusReleases();
 }
 
+/**
+ * The way from the chooser to the shelf, in one line over the moods. The place is held from the first
+ * paint: with no film to go to the line says why, and it is empty when the lists were never filled.
+ */
+export function ReleaseLine({ releases }: { releases: Releases }) {
+  const list = releases.status === 'done' ? releases.list : null;
+  if (releases.status === 'loading' || list?.items.length)
+    return (
+      <button type="button" className="release-line" onClick={showReleases} data-testid="release-line">
+        <span className="link-row-name">{t.releases.title}</span>
+        <span className="link-row-value">{t.releases.entry}</span>
+        <ChevronDown className="icon" aria-hidden="true" />
+      </button>
+    );
+  return (
+    <p className="release-line" data-testid="release-line">
+      {releases.status === 'error' ? t.releases.failed : list && (list.empty === 'stale' ? t.releases.stale(list.asOf!) : t.releases.noMatch)}
+    </p>
+  );
+}
+
 /** The way from the open pick to the shelf. Its covers are the grounds of the pictures, so it decodes none. */
 export function ReleaseEntry({ releases }: { releases: Releases }) {
   if (releases.status === 'none') return null;
