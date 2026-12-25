@@ -2,6 +2,7 @@ import { t } from '../src/i18n/index.ts';
 import { expect, test, type Page } from '@playwright/test';
 import { settled, shiftInside } from './paint.ts';
 import { openDetail } from './pick-helpers.ts';
+import { startProfile } from './profile-helpers.ts';
 import { openTaste } from './taste.ts';
 
 /** The sum of layout shifts inside Tonight's title and the visitor's line from navigation start until the profile answered. */
@@ -26,10 +27,7 @@ test('the first-visit banner is in the first paint and nothing below it moves', 
 });
 
 test('the "tuned by" line is in the first paint for a visitor with a profile', async ({ page }) => {
-  // The page's first answer sets the device cookie; a mark sent before it would start a second profile.
-  const profile = page.waitForResponse((r) => r.url().endsWith('/api/v1/profile'));
-  await page.goto('/');
-  await profile;
+  await startProfile(page);
   for (const filmId of ['Q190525', 'Q20382729']) await page.request.post('/api/v1/reactions', { data: { filmId, kind: 'love' } });
   // The first load after the marks stores the new summary; the next one paints from it.
   await heroShift(page);
@@ -45,6 +43,7 @@ for (const width of [390, 1440]) {
     await page.reload();
     await rowsPainted(page, '.taste-rows');
     expect(await shiftInside(page, '.taste-rows')).toBe(0);
+    await startProfile(page);
     for (const filmId of ['Q190525', 'Q20382729']) expect((await page.request.post('/api/v1/reactions', { data: { filmId, kind: 'watchlist' } })).ok()).toBe(true);
     await page.goto('/list');
     await rowsPainted(page, '.film-rows-scenes');

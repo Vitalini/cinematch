@@ -2,6 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { readFixture } from '../src/db/load-fixture.ts';
 import { t } from '../src/i18n/index.ts';
 import { openRow, searchRow } from './lists.ts';
+import { startProfile } from './profile-helpers.ts';
 
 const field = (page: Page) => page.getByRole('searchbox', { name: t.search.fieldLabel });
 const group = (page: Page, name: string) => page.getByRole('region', { name, exact: true });
@@ -31,6 +32,7 @@ test('a new profile starts with the field alone; a title typed without its accen
 test('the start offers the recent searches and the films this profile loved', async ({ page }) => {
   await page.goto('/search?q=memento');
   await expect(searchRow(page, 'Memento')).toBeVisible();
+  await startProfile(page);
   expect((await page.request.post('/api/v1/reactions', { data: { filmId: 'Q190525', kind: 'love' } })).ok()).toBe(true);
   await page.goto('/search');
   await expect(group(page, t.search.loved).getByRole('link', { name: t.search.filmsLike('Memento', 2000) })).toHaveAttribute('href', '/?like=Q190525');

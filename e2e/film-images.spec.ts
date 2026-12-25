@@ -7,6 +7,7 @@ import { faint } from './contrast.ts';
 import { openRow, searchRow } from './lists.ts';
 import { settled, shiftInside } from './paint.ts';
 import { askMood, pickCards, showPick } from './pick-helpers.ts';
+import { startProfile } from './profile-helpers.ts';
 import { openTaste } from './taste.ts';
 import { inTheme } from './theme.ts';
 
@@ -60,6 +61,7 @@ const scene = (place: Locator) => place.locator('.film-art > img:not(.film-photo
 const picturedRow = (page: Page) => page.locator('.scene-row:has(.film-photo)').first();
 
 const save = async (page: Page, ids: string[]) => {
+  await startProfile(page);
   for (const filmId of ids) expect((await page.request.post('/api/v1/reactions', { data: { filmId, kind: 'watchlist' } })).ok()).toBe(true);
 };
 /** Arrival and three others: each kind of film is there. */

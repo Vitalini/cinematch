@@ -2,6 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { t } from '../src/i18n/index.ts';
 import { EMPTY_ABOUT } from '../src/server/about-answers.ts';
 import { pickCards as cards, pickTitles, titlesOf } from './pick-helpers.ts';
+import { startProfile } from './profile-helpers.ts';
 
 const rows = (page: Page) => page.getByTestId('search-film');
 const familyTitles = ['Paddington 2', 'My Neighbor Totoro', "Kiki's Delivery Service"];
@@ -68,6 +69,7 @@ test('an original title typed alone on Tonight reads as the film, as its English
 test('a 2010-on About-you profile gets at least three recent Cozy picks', async ({ page }) => {
   await page.goto('/onboarding');
   await expect(page.getByTestId('about-step')).toBeVisible();
+  await startProfile(page);
   const saved = await page.request.patch('/api/v1/profile', { data: { about: { ...EMPTY_ABOUT, eras: ['2010s_now'] } } });
   expect(saved.ok()).toBe(true);
   await page.goto('/');

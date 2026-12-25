@@ -1,4 +1,5 @@
 import { expect, type Page } from '@playwright/test';
+import { startProfile } from './profile-helpers.ts';
 
 /** Every consumer screen, with the element that shows it has loaded; the last address has no page. */
 export const CONSUMER_ROUTES: ReadonlyArray<readonly [path: string, ready: string]> = [
@@ -24,6 +25,7 @@ export async function fillProfile(page: Page) {
   await page.goto('/onboarding');
   await page.getByTestId('about-skip').click();
   await expect(page.getByTestId('onboarding-film').first()).toBeVisible();
+  await startProfile(page);
   for (const [filmId, data] of [
     ['Q39571', { kind: 'seen', rating: 9 }],
     ['Q196602', { kind: 'seen', rating: 8 }],
