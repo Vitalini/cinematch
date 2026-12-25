@@ -6,6 +6,7 @@ import { sql } from 'drizzle-orm';
 import { loadEnv } from '../../config/env.ts';
 import { openDb } from '../../db/client.ts';
 import { adminJob } from '../../db/schema.ts';
+import { trySweepFilmImages } from '../film-images/sweep.ts';
 import { behindGate } from '../gate.ts';
 import { getRuntime, swapDatabase, type Runtime } from '../runtime.ts';
 import { folderBytes } from './overview.ts';
@@ -190,6 +191,8 @@ export async function restoreBackup(name: string, ctx?: Pick<JobContext, 'log'>)
       throw err;
     }
   });
+  // The backup may hold other rows, or rows past their age limit.
+  await trySweepFilmImages(runtime.db);
   try {
     ctx?.log(`restore: ${name} is live; the replaced folder is ${basename(kept)}`);
   } catch {

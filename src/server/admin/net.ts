@@ -2,7 +2,7 @@ import { join } from 'node:path';
 import { cacheRoot } from '../../data/cache-root.ts';
 import { fixtureFetchFromEnv } from '../../data/fixture-fetch.ts';
 import { createTmdbClient, type TmdbClient } from '../../data/tmdb/client.ts';
-import { TMDB_LOGO } from '../../data/tmdb/enrich.ts';
+import { TMDB_LOGO } from '../../data/tmdb/logo.ts';
 import { createWikidataClient, type WikidataClient } from '../../data/wikidata/client.ts';
 import { createWikidataSearch, type WikidataSearch } from '../../data/wikidata/search.ts';
 import { createWikipediaClient, type WikipediaClient } from '../../data/wikipedia/client.ts';

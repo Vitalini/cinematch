@@ -25,7 +25,9 @@ Data (downloaded and built locally into data/, not committed)
 - Release lists ("New releases", "Coming soon"): release days, countries, channels, gross facts and article
   links from English Wikipedia (CC BY-SA 4.0) and Wikidata (CC0 1.0). Each film links to its article.
 - TMDB (optional, off by default): "This product uses TMDB and the TMDB APIs but is not endorsed,
-  certified, or otherwise approved by TMDB." TMDB data is display-only and never committed.
+  certified, or otherwise approved by TMDB." Each person uses their own token under their own
+  agreement with TMDB (https://www.themoviedb.org/api-terms-of-use). TMDB data and images are
+  display-only: they never reach a model, the ranking or the public API, and are never committed.
 - MovieLens ml-latest-small (optional evaluation): GroupLens, research use, not redistributed.
 
 Committed data

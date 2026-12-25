@@ -330,4 +330,18 @@ describe('sweep', () => {
     expect(await image).toMatchObject({ type: 'image/jpeg' });
     expect(existsSync(dir)).toBe(false);
   });
+
+  it('does not store a download that still waited for its turn', async () => {
+    const answers: Array<(r: Response) => void> = [];
+    const store = storeWith(imageHost(() => new Promise((r) => answers.push(r))));
+    const images = Array.from({ length: MAX_DOWNLOADS + 1 }, (_, n) => store.image(want(n + 1)));
+    while (answers.length < MAX_DOWNLOADS) await new Promise((r) => setImmediate(r));
+    await store.sweep(new Set());
+    for (let n = 0; n <= MAX_DOWNLOADS; n++) {
+      while (!answers[n]) await new Promise((r) => setImmediate(r));
+      answers[n]!(imageAnswer());
+    }
+    expect(await Promise.all(images)).toHaveLength(MAX_DOWNLOADS + 1);
+    expect(existsSync(dir)).toBe(false);
+  });
 });

@@ -109,6 +109,8 @@ no releases yet.
   Taste, About; three-level ratings; search by title, director or actor; a Stats page;
   TV series with seasons seen and watch time; light and dark themes; installable as a PWA.
 - HTTP API under `/api/v1` and a command-line `npm run recommend`.
+- `TMDB_DISPLAY=off` hides all TMDB data while the token stays set. The server can fetch and keep film
+  images (`FILM_IMAGES=on`); no page shows them yet. Without a token, stored TMDB data is hidden.
 - Optional layers, off by default: a TMDB rating (display only), LLM parsing and
   reason wording, and an LLM batch tagger.
 - Quiet gate (`npm run gate`): secret scan over the tree and history, personal-data scan, type

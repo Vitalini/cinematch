@@ -1,6 +1,6 @@
 import { desc, sql } from 'drizzle-orm';
 import * as fc from 'fast-check';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { EMBEDDING_DIM, type Embedder } from '../../data/embed/model.ts';
 import { openDb, type DbHandle } from '../../db/client.ts';
 import { loadFixtureCatalog } from '../../db/fixture-catalog.ts';
@@ -18,6 +18,9 @@ import { createLlm, DEFAULT_MODEL, llmFromEnv, type Llm } from '../client.ts';
 import { llmParseText, PARSE_TOOL } from '../parse-query.ts';
 import { WHY_TOOL } from '../explain.ts';
 import { blockNetwork, mockAnthropic, toolReply, type Answer } from './mock-anthropic.ts';
+
+// Any file that exists stands in for the logo, so film images can be on.
+vi.mock('../../data/tmdb/logo.ts', () => ({ TMDB_LOGO: 'package.json' }));
 
 const embedder: Embedder = {
   model: 'stub',
@@ -146,7 +149,9 @@ describe('recommend with the optional LLM', () => {
         }),
       ),
     ]);
+    for (const [name, value] of [['TMDB_API_TOKEN', 'test-token'], ['FILM_IMAGES', 'on']] as const) vi.stubEnv(name, value);
     const got = await recommendForProfile(await withLlm(llm), profileId, request);
+    vi.unstubAllEnvs();
     await h.db.execute(sql`delete from tmdb_display`);
     await h.db.update(film).set({ criticScores: [], awardWins: 0 });
 
@@ -160,7 +165,10 @@ describe('recommend with the optional LLM', () => {
     const sent = JSON.stringify(calls);
     expect(got.items[0]!.film).toMatchObject({ criticScore: 0.93, awardWins: 7 });
     expect(got.items[0]!.film.tmdb).toBeDefined();
-    expect(sent).not.toMatch(/tmdb|poster|vote|\/[pb]0\.jpg|critic|93|award win/i);
+    const tags = Object.values(got.items[0]!.film.images!);
+    expect(tags).toHaveLength(2);
+    for (const tag of tags) expect(sent).not.toContain(tag);
+    expect(sent).not.toMatch(/tmdb|poster|backdrop|images|vote|\/[pb]0\.jpg|critic|93|award win/i);
     const facts = (JSON.parse(calls[0]!.messages[0]!.content) as Array<{ facts: string[] }>).map((p) => p.facts.at(-1));
     expect(facts).toEqual(expected.items.map((i) => i.why));
     const [log] = await h.db.select().from(recommendationLog).orderBy(desc(recommendationLog.createdAt)).limit(1);

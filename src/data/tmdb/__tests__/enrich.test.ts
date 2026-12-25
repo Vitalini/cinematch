@@ -124,10 +124,12 @@ describe('TMDB enrichment', () => {
     h = await openDb('memory:');
     await loadFixtureCatalog(h.db);
     // The fixture has no TMDB links; give three films made-up ids.
+    vi.stubEnv('TMDB_API_TOKEN', 'test-token');
     ['Arrival', 'Paddington 2', 'Seven'].forEach((title, i) => tmdbIds.set(byTitle(title), 1000 + i));
     for (const [id, tmdbId] of tmdbIds) await h.db.execute(sql`update film set tmdb_id = ${tmdbId} where id = ${id}`);
   }, 60_000);
   afterAll(async () => {
+    vi.unstubAllEnvs();
     await h.close();
   });
   beforeEach(async () => {
@@ -357,16 +359,16 @@ describe('the commands', () => {
 });
 
 describe('TMDB stays display-only', () => {
-  const RANKING_CODE = ['src/engine', 'src/server/candidates.ts', 'src/data/axes', 'src/data/embed', 'src/llm'];
+  const RANKING_CODE = ['src/engine', 'src/server/candidates.ts', 'src/server/recommend-core.ts', 'src/server/reason-line.ts', 'src/server/reason-templates.ts', 'src/eval', 'src/data/axes', 'src/data/embed', 'src/llm', 'src/server/public', 'src/app/api/public'];
   const files = (path: string): string[] => {
     const full = fromRoot(path);
     if (statSync(full).isFile()) return [path];
     return readdirSync(full).flatMap((n) => (n === '__tests__' ? [] : files(join(path, n))));
   };
 
-  it('ranking, tagging and LLM code never names the TMDB table or module', () => {
+  it('ranking, reason, evaluation, tagging, LLM and public API code never names the TMDB table, a TMDB field or a module', () => {
     for (const file of RANKING_CODE.flatMap(files)) {
-      expect(readFileSync(fromRoot(file), 'utf8'), file).not.toMatch(/tmdb_display|tmdbDisplay|data\/tmdb|poster_path|backdrop_path|backdrop_asked|backdropPath|vote_average|film-images|filmImage/);
+      expect(readFileSync(fromRoot(file), 'utf8'), file).not.toMatch(/tmdb_display|tmdbDisplay|data\/tmdb|poster_path|backdrop_path|backdrop_asked|backdropPath|vote_average|film-images|filmImage|TMDB_DISPLAY|FILM_IMAGES|\btmdb\b|\bimages\b/);
     }
   });
 
@@ -384,6 +386,10 @@ describe('TMDB stays display-only', () => {
       ['src/data/axes/x.ts', '../../server/film-images/route.ts'],
       ['src/data/embed/x.ts', '../tmdb/images.ts'],
       ['src/llm/x.ts', '../server/film-images/store.ts'],
+      ['src/eval/x.ts', '../server/film-images/layer.ts'],
+      ['src/eval/x.ts', '../data/tmdb/logo.ts'],
+      ['src/server/reason-line.ts', './film-images/layer.ts'],
+      ['src/server/reason-templates.ts', './film-images/sweep.ts'],
       ['src/server/public/x.ts', '../film-images/store.ts'],
       ['src/server/public/runtime.ts', '../film-images/store.ts'],
       ['src/app/api/public/v1/x/route.ts', '../../../../../data/tmdb/image-address.ts'],

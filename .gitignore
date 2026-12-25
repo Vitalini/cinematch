@@ -16,6 +16,9 @@ test-results/
 /.data/
 /data/
 
+# The TMDB logo: each install adds its own copy
+/public/tmdb-logo.svg
+
 # Working notes
 .docs/journal.md
 .docs/todo.md

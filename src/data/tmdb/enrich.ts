@@ -15,13 +15,11 @@ import { loadEnv } from '../../config/env.ts';
 import { DEFAULT_DATABASE_URL, openDb, type Db } from '../../db/client.ts';
 import { tmdbDisplay } from '../../db/schema.ts';
 import { excludedSet } from '../../db/upsert.ts';
-import { fromRoot } from '../../paths.ts';
+import { trySweepFilmImages } from '../../server/film-images/sweep.ts';
 import { fixtureFetchFromEnv } from '../fixture-fetch.ts';
 import { runOnLiveServer, type CommandIo } from '../server-job.ts';
 import { createTmdbClient, TMDB_MAX_AGE_DAYS, TMDB_REFRESH_DAYS, type TmdbClient } from './client.ts';
-
-/** The approved TMDB logo. It must be in place before any TMDB data is stored. */
-export const TMDB_LOGO = fromRoot('public', 'tmdb-logo.svg');
+import { TMDB_LOGO } from './logo.ts';
 
 export interface EnrichResult {
   fetched: number;
@@ -42,7 +40,8 @@ export interface EnrichOptions {
  * Drops rows past the six-month limit and rows whose film lost or changed its TMDB id (P4947).
  * Then asks for every film with no row, with a row older than `TMDB_REFRESH_DAYS` or with a row
  * from before the backdrops: the better-known films first. A row is written over in place, so its
- * rating stays visible during the run. An id TMDB does not know has no row.
+ * rating stays visible during the run. An id TMDB does not know has no row. At the end the image
+ * files that no row names any more are deleted.
  */
 export async function enrichTmdb(db: Db, client: TmdbClient, opts: EnrichOptions = {}): Promise<EnrichResult> {
   const { now = new Date(), log = () => {}, afterFilm = async () => {} } = opts;
@@ -76,6 +75,7 @@ export async function enrichTmdb(db: Db, client: TmdbClient, opts: EnrichOptions
     if (result.fetched % 500 === 0) log(`tmdb: ${result.fetched}/${todo.rows.length} fetched`);
     await afterFilm(result.fetched, todo.rows.length);
   }
+  await trySweepFilmImages(db, log, { now: now.getTime() });
   log(`tmdb: ${result.stored} rows stored, ${result.unknown} ids unknown to TMDB, ${result.dropped} old rows dropped, ${client.stats.requests} requests`);
   return result;
 }

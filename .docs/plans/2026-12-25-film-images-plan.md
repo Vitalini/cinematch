@@ -496,3 +496,11 @@ Consequences for the units:
 | U2 | A download that failed (network, time, 429, 5xx) is not tried again for 10 minutes; one that was refused, for a day, like a missing file | KTD5 names only the missing file; without a wait, each view would ask a broken host again |
 | U2 | The route checks `TMDB_API_TOKEN` itself, before the switch | no token can never lead to a request, whatever the switch of U3 says |
 | U2 | An image is served by film id to every profile; the age rule does not apply | Search shows every film to every profile, and the route may read no session. The answer is the same for everybody |
+| U3 | The switch for all TMDB display is `TMDB_DISPLAY=off\|on`, on when empty and a token is set | the plan asks for the switch and gives no name |
+| U3 | Stored rows without a token show nothing; before, the rating stayed visible | "off without a token" now holds for all TMDB data |
+| U3 | `FILM_IMAGES` is off when empty; KTD7 says on | no screen shows an image yet. U4 turns the default |
+| U3 | The answer "is the layer on" is not kept for 60 seconds: `filmImagesOn()` reads no database, `filmImagesShown(db)` reads one row | nothing can be out of date after enrich, purge or restore |
+| U3 | No sweep at the first image request of a new day; the job `new-releases-refresh` sweeps in its place | a request must not delete files. The repository has no daily job of its own, and this is the one run most often. A file over 150 days is never served in any case |
+| U3 | The sweep is `src/server/film-images/sweep.ts`, the age rule `rows.ts`, the logo path `src/data/tmdb/logo.ts` | the page bundle does not pull in the commands |
+| U3 | A sweep also stops the storing of a download that still waited for its turn (a defect of U2) | after a purge such a file would stay without a row |
+| U3 | The unit tests use their own cache folder (`vitest.config.ts`) | a purge in a test would empty the image folder of the install |

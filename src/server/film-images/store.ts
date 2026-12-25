@@ -45,7 +45,7 @@ export interface ImageStore {
   image(request: ImageRequest): Promise<StoredImage>;
   /**
    * Deletes every file that is too old or not of a picture in `wanted` (`pictureKey`), and all that
-   * is no image file of ours. A download that runs meanwhile is not stored. Resolves the number of
+   * is no image file of ours. A download that runs or waits meanwhile is not stored. Resolves the number of
    * deleted files.
    */
   sweep(wanted: ReadonlySet<string>): Promise<number>;
@@ -217,6 +217,8 @@ export function createImageStore(opts: ImageStoreOptions): ImageStore {
   }
 
   async function load(key: string, { filmId, kind, size, path }: ImageRequest): Promise<StoredImage> {
+    // Taken before the first wait: a sweep also stops a download that has not started yet.
+    const sweepsBefore = sweeps;
     await scan();
     const stored = await read(key);
     if (stored) return stored;
@@ -226,7 +228,6 @@ export function createImageStore(opts: ImageStoreOptions): ImageStore {
     if (before && before.until > now()) return { failure: before.failure };
     if (!admit()) return { failure: 'busy' };
     return inTurn(async () => {
-      const sweepsBefore = sweeps;
       const result = await fetchImage(url, opts.fetch);
       if ('failure' in result) remember(key, result.failure);
       else await alone(async () => void (sweeps === sweepsBefore && (await save(key, pictureKey(filmId, kind, path), result.bytes))));

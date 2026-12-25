@@ -1,4 +1,4 @@
-import { cpSync, existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { PGlite } from '@electric-sql/pglite';
@@ -20,6 +20,7 @@ const live = join(root, 'pglite');
 beforeAll(async () => {
   process.env.DATABASE_URL = `pglite:${live}`;
   process.env.COOKIE_SECRET = 'test-secret-test-secret-test-secret';
+  process.env.CINEMATCH_CACHE_ROOT = join(root, 'cache');
   delete process.env.BACKUP_DIR;
 }, 60_000);
 afterAll(async () => {
@@ -39,9 +40,14 @@ describe('backups and restore on a PGlite folder', () => {
     console.log(`backup of ${mb(b.bytes)} MB; rss grew by ${mb(process.memoryUsage().rss - rssBefore)} MB`);
     expect(listBackups(r).backups.map((x) => x.name)).toEqual([b.name]);
     await r.db.update(profile).set({ label: 'after' });
+    // The restored rows name no image, so the files of the replaced data go.
+    const images = join(root, 'cache', 'tmdb-images');
+    mkdirSync(images, { recursive: true });
+    writeFileSync(join(images, 'Q1-poster-0123456789ab-w154-20000'), 'x');
 
     const { runtime, kept } = await restoreBackup(b.name);
     expect(await label(runtime)).toBe('before');
+    expect(readdirSync(images)).toEqual([]);
     expect(await rt()).toBe(runtime);
     const old = await openDb(`pglite:${join(root, kept)}`);
     expect((await old.db.select({ label: profile.label }).from(profile))[0]!.label).toBe('after');

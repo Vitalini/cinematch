@@ -19,6 +19,7 @@ import { fetchPlots, plotTitles, STEP as PLOT_STEP } from '../../data/wikipedia/
 import { buildText } from '../../data/wikipedia/text.ts';
 import type { Db } from '../../db/client.ts';
 import { film } from '../../db/schema.ts';
+import { trySweepFilmImages } from '../film-images/sweep.ts';
 import { requestDay } from '../request-day.ts';
 import { registerJobKind, type JobContext } from './jobs.ts';
 import { articleViews, cachedWikidata, jobDeps, tmdb, wikidata, wikipedia } from './net.ts';
@@ -178,6 +179,8 @@ export function registerCatalogJobs(): void {
         between: () => ctx.yieldToLoop(),
       });
       ctx.log(releasesSummary(day, r));
+      // The job that runs most often also keeps the age limits on a server that never restarts.
+      await trySweepFilmImages(ctx.rt.db, (l) => ctx.log(l));
       return r;
     },
   });

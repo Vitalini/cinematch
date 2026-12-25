@@ -1,4 +1,4 @@
-import { mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { eq, getTableColumns, sql } from 'drizzle-orm';
@@ -24,6 +24,15 @@ let rt: Runtime;
 let embedder: Embedder;
 const PRISONERS = 'Q3404003';
 
+const cache = mkdtempSync(join(tmpdir(), 'cm-job-cache-'));
+process.env.CINEMATCH_CACHE_ROOT = cache;
+/** Puts a file into the folder of film images that no TMDB row names. */
+const strayImage = () => {
+  mkdirSync(join(cache, 'tmdb-images'), { recursive: true });
+  writeFileSync(join(cache, 'tmdb-images', 'Q1-poster-0123456789ab-w154-20000'), 'x');
+};
+const images = () => readdirSync(join(cache, 'tmdb-images'));
+
 /** A unit vector per text, from its characters, so the axes differ between films. */
 const vectorOf = (text: string) => {
   const v = new Float32Array(EMBEDDING_DIM);
@@ -43,6 +52,7 @@ beforeAll(async () => {
 }, 60_000);
 afterAll(async () => {
   await h.close();
+  rmSync(cache, { recursive: true, force: true });
 });
 
 const checksum = async (table: string) =>
@@ -135,9 +145,11 @@ describe('catalog job kinds', () => {
     const bare = await createRuntime({ db: h.db, source: createPgSource(h.db), cookieSecret: 'test-secret-test-secret-test-secret', loadEmbedder: () => Promise.reject(new Error('no model')) });
     const version = bare.catalogVersion;
     Object.assign(jobDeps, { cacheRoot: dir, fetch: sources(goodRun()).fetch });
+    strayImage();
     try {
       const job = await startJob(bare, 'new-releases-refresh', { day: DAY });
       await settled();
+      expect(images()).toEqual([]);
       expect(currentJob()).toMatchObject({ id: job.id, status: 'done', result: { skipped: false, recent: 110, soon: 70, viewsThrough: '2026-12-23' } });
       // Only a kind that changes the catalogue makes a backup first.
       expect(jobKinds().get('new-releases-refresh')!.changesCatalog).toBe(false);
@@ -185,7 +197,9 @@ describe('catalog job kinds', () => {
       expect(await run('tmdb-enrich', { limit: 1 })).toMatchObject({ status: 'done', result: { stored: 1 } });
       expect(await run('tmdb-enrich')).toMatchObject({ status: 'done', result: { stored: 2 }, progress: { phase: 'films', done: 2, total: 2 } });
       expect(asked).toHaveLength(5);
+      strayImage();
       const last = await run('tmdb-enrich');
+      expect(images()).toEqual([]);
       expect(last).toMatchObject({ status: 'done', result: { fetched: 0 } });
       expect(asked).toHaveLength(5);
       expect(JSON.stringify(last)).not.toContain('test-token');
@@ -194,7 +208,9 @@ describe('catalog job kinds', () => {
 
     it('purges every row with its backdrop', async () => {
       expect(await h.db.$count(tmdbDisplay, sql`backdrop_path is not null`)).toBe(5);
+      strayImage();
       expect(await run('tmdb-purge')).toMatchObject({ status: 'done', result: { deleted: 5 } });
+      expect(images()).toEqual([]);
       expect(await h.db.$count(tmdbDisplay)).toBe(0);
     });
 

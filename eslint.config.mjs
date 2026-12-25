@@ -1,7 +1,7 @@
 import tseslint from 'typescript-eslint';
 
 /**
- * TMDB data is display-only: it never reaches embeddings, mood axes, ranking or an LLM prompt
+ * TMDB data is display-only: it never reaches embeddings, mood axes, ranking, reasons, the evaluation or an LLM prompt
  * (the TMDB terms bar its use with ML and AI systems).
  */
 const TMDB_BAN = {
@@ -60,7 +60,7 @@ export default tseslint.config(
     },
   },
   {
-    files: ['src/server/candidates.ts', 'src/data/axes/**/*.ts', 'src/data/embed/**/*.ts', 'src/llm/**/*.ts'],
+    files: ['src/server/candidates.ts', 'src/server/reason-line.ts', 'src/server/reason-templates.ts', 'src/eval/**/*.ts', 'src/data/axes/**/*.ts', 'src/data/embed/**/*.ts', 'src/llm/**/*.ts'],
     ignores: ['**/__tests__/**'],
     rules: { 'no-restricted-imports': ['error', TMDB_BAN] },
   },

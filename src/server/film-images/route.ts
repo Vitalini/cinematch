@@ -1,10 +1,10 @@
-import { and, eq, gt } from 'drizzle-orm';
-import { TMDB_MAX_AGE_DAYS } from '../../data/tmdb/client.ts';
+import { eq } from 'drizzle-orm';
 import { isImageKind, isSizeOf } from '../../data/tmdb/image-address.ts';
 import type { Db } from '../../db/client.ts';
 import { tmdbDisplay } from '../../db/schema.ts';
 import { gated } from '../gate.ts';
 import { getRuntime } from '../runtime.ts';
+import { freshAfter, freshRows } from './rows.ts';
 import { DAY_MS, filmImageStore, type ImageStore, type StoredImage } from './store.ts';
 
 const FILM_ID = /^Q[1-9]\d{0,14}$/;
@@ -45,13 +45,13 @@ export function filmImageRoute({ on = () => false, db = async () => (await getRu
     const { filmId, kind, size } = await params;
     if (!FILM_ID.test(filmId) || !isImageKind(kind) || !isSizeOf(kind, size)) return none(400);
 
-    const freshAfter = new Date(now() - TMDB_MAX_AGE_DAYS * DAY_MS);
+    const at = now();
     // Only the read counts as a request in flight: a slow image host must not hold up a restore.
     const rows = await gated(async () =>
       (await db())
         .select({ poster: tmdbDisplay.posterPath, backdrop: tmdbDisplay.backdropPath, fetchedAt: tmdbDisplay.fetchedAt })
         .from(tmdbDisplay)
-        .where(and(eq(tmdbDisplay.filmId, filmId), gt(tmdbDisplay.fetchedAt, freshAfter))),
+        .where(freshRows(at, eq(tmdbDisplay.filmId, filmId))),
     );
     if (rows instanceof Response) return none(503);
     const row = rows[0];
@@ -60,7 +60,7 @@ export function filmImageRoute({ on = () => false, db = async () => (await getRu
 
     const image = await store().image({ filmId, kind, size, path });
     if ('failure' in image) return none(STATUS[image.failure]);
-    const rowLifeS = Math.floor((row.fetchedAt.getTime() - freshAfter.getTime()) / 1000);
+    const rowLifeS = Math.floor((row.fetchedAt.getTime() - freshAfter(at).getTime()) / 1000);
     return new Response(image.bytes, {
       headers: { ...GUARDS, 'content-type': image.type, 'content-length': String(image.bytes.length), 'cache-control': `private, max-age=${Math.min(BROWSER_MAX_AGE_S, rowLifeS)}` },
     });

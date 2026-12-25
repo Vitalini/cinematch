@@ -8,6 +8,7 @@ const WIKIDATA = 'https://www.wikidata.org/';
 const CC0 = 'https://creativecommons.org/publicdomain/zero/1.0/';
 const API_DOCS = 'https://github.com/Vitalini/cinematch#use-cinematch-in-your-own-application';
 const TMDB = 'https://www.themoviedb.org/';
+const TMDB_TERMS = 'https://www.themoviedb.org/api-terms-of-use';
 /** Links to other sites open in a new tab, which gets no handle on this page and no referrer. */
 const EXTERNAL = { target: '_blank', rel: 'noopener noreferrer' } as const;
 
@@ -80,7 +81,12 @@ export function AboutContent({ showTmdb }: { showTmdb: boolean }) {
                 </a>
               </h3>
               <img src="/tmdb-logo.svg" alt={a.tmdbLogoAlt} className="tmdb-logo" />
+              <a className="licence" href={TMDB_TERMS} {...EXTERNAL}>
+                {a.tmdbTerms}
+                <span className="visually-hidden">{a.newTab}</span>
+              </a>
               <p>{a.tmdbUse}</p>
+              <p>{a.tmdbToken}</p>
               <p>{a.tmdb}</p>
             </div>
           )}
