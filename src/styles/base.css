@@ -131,8 +131,7 @@ main:focus,
 .num,
 .card-facts,
 .film-row-meta,
-.progress-text,
-.rating-step {
+.progress-text {
   font-variant-numeric: tabular-nums lining-nums;
 }
 

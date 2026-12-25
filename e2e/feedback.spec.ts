@@ -247,7 +247,7 @@ test('"Films like this" from a detail: the film in the bar, four toggles, and pi
   await expect(cards(page).first()).toBeVisible();
   await expect.poll(async () => {
     const facts = await page.locator('.card-head .card-facts').allTextContents();
-    return facts.length > 0 && facts.every((line) => Number(line.match(/(\d+) min/)![1]) <= 106);
+    return facts.length > 0 && facts.every((line) => Number(line.match(/(\d+)\s+min/)![1]) <= 106);
   }).toBe(true);
 
   // Another film starts without the toggles of the last one.

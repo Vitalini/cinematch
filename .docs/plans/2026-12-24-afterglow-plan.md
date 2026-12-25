@@ -115,6 +115,39 @@ The restyle carries the Afterglow direction into every consumer screen. Function
 | U6 | (not in the plan) | On My list the detail and the messages stand under the scene | Text on the picture needs the night shade |
 | U6 | File list | Also `tokens.css` (`--text-row`, `--radius-crop`), `SeriesCard.tsx`, `playwright.shots.config.ts`, `search-honesty.test.ts`, `tokens.test.ts` | The size and the corner of the crop rows; a series is a row of Search |
 | U6 | File list | Also `first-paint.spec.ts` | Its layout shift helper read a list that is always empty, so it could not fail. It is repaired, and the rows of Taste and My list are measured too: 0 |
+| U7 | About you head no taller than the Taste head | Taller on a phone by its picture, 112 px, and at most one line of title | The first visit now opens on the street, as Tonight does |
+| U7 | A row of Search cuts its title after two lines | Every title is whole, at 20 px with a tight line | One fixture title was cut. The picture, the title and the button still stand side by side at 390 px |
+| U7 | Phone sign of the theatre | The night starts at 118 px and is full at 138 px | The first words of the question had 3.13:1 over the sign |
+| U7 | Weights 400, 540, 550, 620, 700, 720, 760 | The labels of moods and facts take the nearest of these | No new weight for a difference of 10 to 20 units |
+| U7 | Ink of facts over a scene | It stays `--night-ink` | A second white for the same place is no gain |
+| U7 | The order of a list is quiet text | So it is, but the chosen view keeps a line of 1 px | Without it the chosen half has less than 3:1 against the other |
+| U7 | File list | Also `en.ts`, `film-label.ts`, `not-found.tsx` and the pages of Search, My list and Taste | One line of facts and one width for all three lists |
+| U7 | `npm run shots` runs every capture file | It runs the 98 pictures. `-- readme` runs only the README pictures | The README pictures are files of the repository and must not change with each run |
+
+### Result of the visual acceptance
+
+One round. Every line has its result.
+
+| # | Defect | Result |
+|---|---|---|
+| 1 | The tuning note under open limits is unreadable in the light theme | Fixed. It stands on the page under the moods. `lighter.spec.ts` measures it in both themes |
+| 2 | The words of a button that is off are too faint | Fixed with the fill `--cta-off`. The contrast check no longer skips such buttons |
+| 3 | The folded request is cut under 360 px | Fixed. A short count, and the whole text for a screen reader |
+| 4 | The question crosses the lit sign on a phone | Fixed with a straight shade |
+| 5 | Titles in Search and Hidden films are cut | Fixed. `search.spec.ts` checks all fixture titles |
+| 6 | The first visit, About, About you have no picture | Fixed with a strip of the theatre |
+| 7 | The heading of the picks says five when fewer come | Fixed. It has the real number |
+| 8 | The text fields are plain | Fixed. A taller field with its mark and an arrow inside |
+| 9 | Weights of labels | Fixed with the nearest tokens |
+| 10 | Choices look like text fields | Fixed. A filled chip; the chosen one has the accent line |
+| 11 | Lists are too wide on a laptop | Fixed. 1200 px |
+| 12 | A long title leaves little of the scene on a row | Fixed. A clear band over the text; the row grows |
+| 13 | Facts of a film differ from screen to screen | Fixed. One function writes them |
+| 14 | The order of My list is as loud as the views | Fixed in part: the line around the chosen view stays, see above |
+| 15 | Long lines and scattered links in the detail | Fixed. 62 letters, one row of links |
+| 16 | Empty, failed and loading states are bare | Fixed. A dusk band and one block of 640 px |
+| 17 | The text of About is loose | Fixed |
+| 18 | Stats has one wide section among narrow ones | Fixed. One grid |
 
 ---
 
