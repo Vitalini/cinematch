@@ -6,8 +6,8 @@ import { flushSync } from 'react-dom';
 import type { Company } from '../engine/types.ts';
 import { t } from '../i18n/index.ts';
 import type { SeedFilm } from '../server/api.ts';
-import { KIDS_RE } from '../server/kids-words.ts';
-import type { RequestPart } from '../server/request-parts.ts';
+import { kidsPhrase } from '../server/kids-words.ts';
+import type { Removal } from '../server/request-parts.ts';
 import { api } from './api-client.ts';
 import { FoldedRequest, subjectOf } from './FoldedRequest.tsx';
 import { FreeTextInput } from './FreeTextInput.tsx';
@@ -48,7 +48,7 @@ export function Tonight({ like = null, unknown = false }: { like?: SeedFilm | nu
   /** Null until the preset arrives or a company is chosen. */
   const [company, setCompany] = useState<Company | null>(kept?.company ?? null);
   const [preset, setPreset] = useState<Preset | null>(kept?.preset ?? null);
-  const [drop, setDrop] = useState<readonly RequestPart[]>(kept?.drop ?? []);
+  const [drop, setDrop] = useState<readonly Removal[]>(kept?.drop ?? []);
   const [text, setText] = useState(kept?.query.kind === 'text' ? kept.query.text : '');
   const [limitsOpen, setLimitsOpen] = useState(false);
   const [query, setQuery] = useState<Query | null>(kept?.query ?? null);
@@ -117,7 +117,7 @@ export function Tonight({ like = null, unknown = false }: { like?: SeedFilm | nu
   const compared = changed && view.status === 'done' && view.items.every((i) => i.requestId === changed.requestId);
   const changedLine = compared ? t.tonight.changedByRatings(changed.count, view.items.length) : '';
 
-  const run = async (q: Query, rt: Runtime, co: Company | null, without: readonly RequestPart[]) => {
+  const run = async (q: Query, rt: Runtime, co: Company | null, without: readonly Removal[]) => {
     setDrop(without);
     const asked: TonightRequest = { query: q, runtime: rt, company: co, preset, drop: without };
     keepRequest(asked);
@@ -127,7 +127,7 @@ export function Tonight({ like = null, unknown = false }: { like?: SeedFilm | nu
   };
 
   /** `without`: the parts taken back; a new request has them all again. */
-  const ask = async (q: Query, rt = runtime, co = company, without: readonly RequestPart[] = []) => {
+  const ask = async (q: Query, rt = runtime, co = company, without: readonly Removal[] = []) => {
     const from = document.activeElement;
     // The address names a film only while its picks show.
     if (q.kind !== 'like' && window.location.search) window.history.replaceState(null, '', '/');
@@ -201,7 +201,7 @@ export function Tonight({ like = null, unknown = false }: { like?: SeedFilm | nu
     if (query) void run(query, runtime, v, drop);
   };
   /** The same request without one part: a chip's remove mark, or a row of a request no film fits. */
-  const dropPart = (part: RequestPart) => {
+  const dropPart = (part: Removal) => {
     if (!query) return;
     // The limits panel holds a length and a company of its own, and a film request its modifiers.
     const rt = part === 'runtime' ? 'any' : runtime;
@@ -236,7 +236,7 @@ export function Tonight({ like = null, unknown = false }: { like?: SeedFilm | nu
   // "Something for the kids" sets With kids for its films, so for the new releases too, also while the same request loads again.
   // Until its first answer the words decide; the answer then corrects a title like "The Addams Family".
   const shown = view.status === 'done' ? view : view.status === 'loading' ? view.kept : undefined;
-  const saysKids = query?.kind === 'text' && (shown?.request.text === query.text ? shown.data.understood?.company === 'kids' : KIDS_RE.test(query.text));
+  const saysKids = query?.kind === 'text' && (shown?.request.text === query.text ? shown.data.understood?.company === 'kids' : kidsPhrase(query.text) != null);
   const typedKids = saysKids && !drop.includes('company');
   const chosen = companyField(typedKids ? 'kids' : company, preset?.company ?? null, drop.includes('company')).company;
   const releases = useReleases(settled, { window: 'now', order: 'views', company: chosen });

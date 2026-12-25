@@ -59,16 +59,12 @@ const stable = (r: RecommendResponse) => ({ ...r, requestId: undefined });
 const failed = () => Response.json({ type: 'error', error: { type: 'api_error', message: 'test' } }, { status: 500 });
 
 describe('LLM text parser', () => {
-  it('returns the request shape of the rule-based parser', async () => {
-    const { llm } = llmWith([
-      Response.json(
-        toolReply(PARSE_TOOL.name, { maxRuntimeMin: 110, company: 'couple', seedTitle: 'Arrival', modifiers: ['lighter'], descriptive: 'warm and slow' }),
-      ),
-    ]);
+  it('reads the seed, the company and the feel', async () => {
+    const { llm } = llmWith([Response.json(toolReply(PARSE_TOOL.name, { company: 'couple', seedTitle: 'Arrival', modifiers: ['lighter'], descriptive: 'warm and slow' }))]);
     const parsed = await llmParseText('something like arrival but lighter for a date, under 110 minutes, warm and slow', llm, await deps());
     expect(parsed).not.toBeNull();
     expect(parsed!.rest).toBe('warm and slow');
-    expect(parsed!.request).toMatchObject({ maxRuntimeMin: 110, company: 'couple', seed: { filmId: byTitle('Arrival'), modifiers: ['lighter'] } });
+    expect(parsed!.request).toMatchObject({ company: 'couple', seed: { filmId: byTitle('Arrival'), modifiers: ['lighter'] } });
     expect(parsed!.request.queryVector).toBeInstanceOf(Float32Array);
   });
 
@@ -77,22 +73,6 @@ describe('LLM text parser', () => {
     const parsed = await llmParseText('something cozy', llm, await deps());
     expect(parsed!.request.seed).toBeUndefined();
     expect(parsed!.request.moodId).toBe('cozy');
-  });
-
-  it('reads a negated genre as the rules do: it lifts no never genre, filters nothing and leaves the genre out', async () => {
-    const { llm } = llmWith([Response.json(toolReply(PARSE_TOOL.name, { genres: ['thriller', 'crime'], descriptive: 'a crime story, not a thriller' }))]);
-    const parsed = await llmParseText('a crime story, not a thriller, no horror please', llm, await deps());
-    expect(parsed!.request.namedGenres).toEqual(['crime']);
-    expect(parsed!.request.genres).toEqual(['crime']);
-    expect(parsed!.request.withoutGenres).toEqual(['horror', 'thriller']);
-    const romcom = llmWith([Response.json(toolReply(PARSE_TOOL.name, { genres: ['comedy', 'romance'], descriptive: 'something funny' }))]);
-    const funny = await llmParseText('something funny, not a romcom', romcom.llm, await deps());
-    expect(funny!.request).toMatchObject({ namedGenres: ['comedy'], genres: ['comedy'], withoutGenres: ['romance'] });
-  });
-
-  it('reads a recency word by the rules, next to what the model returns', async () => {
-    const { llm } = llmWith([Response.json(toolReply(PARSE_TOOL.name, { genres: ['comedy'], descriptive: 'new comedy' }))]);
-    expect(await llmParseText('new comedy', llm, await deps())).toMatchObject({ recency: 'new', request: { genres: ['comedy'] } });
   });
 
   it('returns null on a malformed answer', async () => {
@@ -107,6 +87,15 @@ describe('recommend with the optional LLM', () => {
   it('is off without a key, even with the flag on, and makes no call', async () => {
     expect(llmFromEnv({ LLM_ENABLED: true, LLM_DAILY_CALL_CAP: 10 })).toBeNull();
     expect(plain.llm).toBeNull();
+  });
+
+  it('leaves every limit to the rules: a genre asked for or left out, the dates, the length and the kids', async () => {
+    const text = 'a new crime story, not a thriller, no horror please, under two hours, with the kids';
+    const { llm } = llmWith([Response.json(toolReply(PARSE_TOOL.name, { company: 'solo', genres: ['thriller', 'comedy'], descriptive: 'a crime story' })), failed()]);
+    const read = async (rt: Runtime) => (await recommendForProfile(rt, profileId, { text, k: 5 })).understood;
+    const [plainly, first] = [await read(plain), await read(await withLlm(llm))];
+    expect(plainly).toMatchObject({ company: 'kids', genres: ['crime'], maxRuntimeMin: 119 });
+    for (const key of ['company', 'genres', 'without', 'conditions', 'releasedSince', 'maxRuntimeMin', 'applied'] as const) expect(first[key], key).toEqual(plainly[key]);
   });
 
   it('falls back to the rules and templates when every call fails, with the same answer as without an LLM', async () => {

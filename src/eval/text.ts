@@ -162,10 +162,11 @@ export function parseSummary(parsed: ParsedText): ParseSummary {
 
 /**
  * The changes to a frozen parse that the word list makes on purpose: a pace bound on the texts
- * with "slow" or "slow-burn"; "noir" sets no tone target and, being no mood cue, keeps no mood.
+ * with "slow" or "slow-burn"; "under 100 minutes" is 99 in q28; "noir" sets no tone target and, being no mood cue, keeps no mood.
  */
 export const X7_ALLOWED: ReadonlyArray<{ id: string; field: string }> = [
   ...['main/q25', 'main/q26', 'main/q33', 'relevance/r02', 'about/paranoia'].map((id) => ({ id, field: 'axisBounds' })),
+  { id: 'main/q28', field: 'maxRuntimeMin' },
   ...['about/noir', 'age/noir'].flatMap((id) => [
     { id, field: 'axisTarget.tone' },
     { id, field: 'moodId' },

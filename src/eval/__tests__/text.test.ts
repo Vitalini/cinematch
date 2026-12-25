@@ -1,7 +1,14 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { fixtureCandidates } from '../../engine/__tests__/fixture-source.ts';
 import type { Candidate } from '../../engine/types.ts';
-import { compareParses, keepsBounds, labelBounds, loadTextLabels, parseTextLabels, phraseHolds, type Reading } from '../text.ts';
+import { EMBEDDING_DIM } from '../../data/embed/model.ts';
+import { fromRoot } from '../../paths.ts';
+import { parseText } from '../../server/parse-text.ts';
+import { buildIndex } from '../../server/search.ts';
+import { textNames } from '../../server/text-names.ts';
+import { loadGolden } from '../golden.ts';
+import { compareParses, keepsBounds, labelBounds, loadTextLabels, parseTextLabels, phraseHolds, type ParseSummary, type Reading } from '../text.ts';
 
 const film = (over: Partial<Candidate>): Candidate => ({ ...fixtureCandidates[0]!, ...over });
 const reading = (over: Partial<Reading> = {}): Reading => ({ applied: [], dropped: [], genres: [], without: [], ...over });
@@ -69,6 +76,16 @@ describe('the frozen parses', () => {
       { id: 'main/q2', field: 'missing' },
       { id: 'main/q3', field: 'new' },
     ]);
+  });
+
+  it('lets the strict limit of q28 read one minute less than the frozen parse, and nothing else of it', async () => {
+    const q28 = loadGolden(undefined, 'main').queries.find((q) => q.id === 'q28')!;
+    const was = (JSON.parse(readFileSync(fromRoot('eval/text/golden-parse.json'), 'utf8')) as Record<string, ParseSummary>)['main/q28']!;
+    const embedder = { model: 'stub', dim: EMBEDDING_DIM, embed: async (texts: string[]) => texts.map(() => new Float32Array(EMBEDDING_DIM)) };
+    const { request } = await parseText(q28.text, { embedder, names: textNames(buildIndex([], [])) });
+    expect([was.maxRuntimeMin, request.maxRuntimeMin]).toEqual([100, 99]);
+    expect(compareParses({ 'main/q28': was }, { 'main/q28': { ...was, maxRuntimeMin: 99 } })).toEqual([]);
+    expect(compareParses({ 'main/q28': was }, { 'main/q28': { ...was, maxRuntimeMin: 99, rest: 'x' } })).toEqual([{ id: 'main/q28', field: 'rest' }]);
   });
 
   it('lets only the allowed field of the allowed text change', () => {

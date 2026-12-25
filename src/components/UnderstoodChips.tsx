@@ -1,14 +1,14 @@
 import { X } from 'lucide-react';
 import type { ReactNode } from 'react';
 import type { SeedModifier } from '../engine/types.ts';
-import { axisWords, genreLabel, joinWords, t } from '../i18n/index.ts';
+import { axisWords, eitherOf, genreLabel, joinWords, t } from '../i18n/index.ts';
 import type { Understood } from '../server/recommend-core.ts';
-import type { RequestPart } from '../server/request-parts.ts';
+import type { Removal } from '../server/request-parts.ts';
 
 /** One chip: its text, the part of the request it takes back when it has a remove mark, and what a test picks it out by. */
 interface Chip {
   text: string;
-  part?: RequestPart;
+  part?: Removal;
   testId?: string;
   value?: string;
 }
@@ -51,7 +51,8 @@ function understoodChips(u: Understood, named: boolean): Chip[] {
   if (u.suitability) add(t.understood.suitability[u.suitability], { testId: 'understood-suitability' });
   // The genres the text rules out can come back; the never genres of the profile cannot.
   const never = u.without?.filter((g) => !u.leftOut?.includes(g));
-  if (u.leftOut) add(t.understood.without(joinWords(u.leftOut.map(withoutLabel))), { part: 'without', testId: 'understood-left-out' });
+  for (const genre of u.leftOut ?? []) add(t.understood.without(withoutLabel(genre)), { part: `genre_out:${genre}`, testId: 'understood-left-out', value: genre });
+  for (const c of u.conditions ?? []) if ('codes' in c) add(t.understood.origin[c.kind](eitherOf(c.names)), { part: c.id, testId: 'understood-origin', value: c.id });
   if (never?.length) add(t.understood.without(joinWords(never.map(withoutLabel))), { testId: 'understood-without' });
   if (u.ceiling) add(t.understood.ceiling[u.ceiling], { testId: 'understood-ceiling' });
   return chips;
@@ -72,7 +73,7 @@ export function UnderstoodChips({
 }: {
   understood?: Understood;
   named?: boolean;
-  onDrop(part: RequestPart): void;
+  onDrop(part: Removal): void;
   children?: ReactNode;
 }) {
   const chips = understood ? understoodChips(understood, named) : [];

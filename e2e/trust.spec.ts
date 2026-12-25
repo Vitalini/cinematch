@@ -184,13 +184,13 @@ test('each part of a sentence is a chip, and a tap takes back that part only', a
   await page.goto('/');
   await ask(page, 'like Arrival but newer, under two hours');
   const marks = understood(page).getByRole('button', { name: /^Remove/ });
-  await expect(marks).toHaveText(['Close to Arrival', 'Released 2017 or later', 'Up to 120 min']);
+  await expect(marks).toHaveText(['Close to Arrival', 'Released 2017 or later', 'Up to 119 min']);
   await expect(page.getByTestId('understood-company')).toHaveText('Solo');
-  await expect(page.getByTestId('folded-request')).toContainText('Solo · up to 120 min');
+  await expect(page.getByTestId('folded-request')).toContainText('Solo · up to 119 min');
   await phone(page, ...(await marks.all()));
 
   const sent = page.waitForRequest((r) => r.url().endsWith('/api/v1/recommend'));
-  await marks.filter({ hasText: 'Up to 120 min' }).click();
+  await marks.filter({ hasText: 'Up to 119 min' }).click();
   expect((await sent).postDataJSON()).toMatchObject({ text: 'like Arrival but newer, under two hours', drop: ['runtime'] });
   await expect(marks).toHaveText(['Close to Arrival', 'Released 2017 or later']);
   await expect(page.getByTestId('folded-name')).toHaveText('“like Arrival but newer, under two hours”');

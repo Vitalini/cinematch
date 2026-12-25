@@ -1,5 +1,5 @@
 import type { ReleaseChannel } from '../db/schema.ts';
-import type { Ceiling, Company, EraId, Intensity, MoodId, SeedModifier, WatchWith } from '../engine/types.ts';
+import type { Ceiling, Company, EraId, Intensity, MoodId, OriginLimit, SeedModifier, WatchWith } from '../engine/types.ts';
 import type { ListOrder } from '../components/list-view.ts';
 import type { AppliedWord, DropReason } from '../server/parse-text.ts';
 import type { RatingLevel } from '../server/rating.ts';
@@ -428,6 +428,13 @@ export const en = {
     axes: (words: string) => `Feel: ${words}`,
     suitability: { family: 'Family-safe', child: 'Child-safe', teen: 'Teen-safe' },
     without: (labels: string) => `Without ${labels}`,
+    /** A country or a language the text asks for or rules out. */
+    origin: {
+      country_in: (names: string) => `From ${names}`,
+      country_out: (names: string) => `Not from ${names}`,
+      language_in: (names: string) => `In ${names}`,
+      language_out: (names: string) => `Not in ${names}`,
+    } satisfies Record<OriginLimit['kind'], (names: string) => string>,
     ceiling: { gentle: 'Gentle only', some_tension: 'Some tension at most' } satisfies Record<Ceiling, string>,
     /** Words that ask for something the catalog has no fact about. */
     notUsed: (words: readonly string[]) => `Not used: ${words.map((w) => `“${w}”`).join(', ')} as a limit. CineMatch does not know this about its films.`,
@@ -454,6 +461,8 @@ export const en = {
     years: 'Any year',
     genres: 'Any genre',
     company: 'Without kids',
+    lesserKnown: 'Better-known films too',
+    origin: { country_in: 'Any country', language_in: 'Any language' },
     director: 'Any director',
     actor: 'Any actor',
     applied: { slow: 'Any pace', fast: 'Any pace', not_dark: 'Dark films too', not_scary: 'Scary films too' } satisfies Record<AppliedWord, string>,

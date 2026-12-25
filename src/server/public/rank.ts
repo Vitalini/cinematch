@@ -57,6 +57,7 @@ export async function rankPublic(rt: PublicRuntime, { body, explicit, taste, ban
       searchIndex: rt.searchIndex,
       films: (ids) => rt.films(ids, today),
       knowsWord: rt.knowsWord,
+      originReady: rt.originReady,
     },
     // An empty `taken` leaves out the count of the limits to take away: no field of the answer shows it.
     { body: { ...body, taken: [] }, profile: async () => profile, today, explicit, allowed },

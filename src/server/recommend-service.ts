@@ -8,6 +8,8 @@ import type { RecommendProfile } from '../engine/types.ts';
 import { genreLabel } from '../i18n/index.ts';
 import { leadAt, llmExplain, type PickFacts } from '../llm/explain.ts';
 import { llmParseText } from '../llm/parse-query.ts';
+import { originReady } from '../data/wikidata/origin.ts';
+import { isConditionId } from './conditions.ts';
 import { filmViews, type FilmView } from './films.ts';
 import { catalogKnowsAWord } from './parse-text.ts';
 import { loadAboutYou, statedOf } from './about-store.ts';
@@ -18,12 +20,17 @@ import { profileMarks, type LoggedLines } from './reactions.ts';
 import { KEY_RE, opening, type TitleMark } from './reason-line.ts';
 import { recommendCore, type Understood } from './recommend-core.ts';
 import { requestDay } from './request-day.ts';
-import { REQUEST_PARTS } from './request-parts.ts';
+import { REQUEST_PARTS, type Removal } from './request-parts.ts';
 import type { Runtime } from './runtime.ts';
 import { withProfile } from './session.ts';
 
 /** A Wikidata QID; the length cap keeps a long digit string out of the regex and the query. */
 const qid = z.string().max(16).regex(/^Q\d+$/, 'expected a Wikidata QID');
+
+/** A part of the request, or one of its conditions by the id that `understood.conditions` gives. */
+const removal = z.union([z.enum(REQUEST_PARTS), z.string().max(320).refine(isConditionId)]) as z.ZodType<Removal>;
+/** Every part, and more conditions than a text of 300 characters can hold. */
+const MAX_DROP = REQUEST_PARTS.length + 60;
 
 /** The most film ids one request may exclude: twenty pages of five. */
 export const MAX_EXCLUDE = 100;
@@ -33,7 +40,7 @@ export const MAX_EXCLUDE = 100;
  * form's. Without a company (in the body or the text) the "About you" answers preset it. `exclude`
  * lists the films the client has shown in this chain of pages ("Five more"); the server keeps no
  * chain, so the next page is the same request with every shown film excluded. `drop` lists the
- * parts of the request the person took back: the text is read as before, then those parts are left
+ * parts and the conditions of the request the person took back: the text is read as before, then those are left
  * out; a length or a company the form names stays. `taken` names the cards that stay on the page,
  * and those an Undo can bring back, by the keys of their lines, so a new card says something else.
  * It never reaches the engine or the log.
@@ -47,7 +54,7 @@ export const recommendBody = z
     seed: z.object({ filmId: qid, modifiers: z.array(z.enum(MODIFIERS)).max(4).default([]) }).strict().optional(),
     k: z.number().int().min(1).max(10).default(DEFAULT_K),
     exclude: z.array(qid).max(MAX_EXCLUDE).optional(),
-    drop: z.array(z.enum(REQUEST_PARTS)).max(REQUEST_PARTS.length).optional(),
+    drop: z.array(removal).max(MAX_DROP).optional(),
     taken: z.array(z.object({ filmId: qid, key: z.string().max(64).regex(KEY_RE, 'expected the key of a reason line') }).strict()).max(10).optional(),
   })
   .strict();
@@ -151,6 +158,7 @@ export async function recommendForProfile(rt: Runtime, profileId: string, body: 
       searchIndex: rt.searchIndex,
       films: (ids) => filmViews(rt.db, ids, today),
       knowsWord: (words, only) => catalogKnowsAWord(rt.db, words, only),
+      originReady: () => originReady(rt.db),
       ...(llm && { parseFirst: (text, deps) => llmParseText(text, llm, deps) }),
     },
     {

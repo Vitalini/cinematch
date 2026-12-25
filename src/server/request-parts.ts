@@ -1,5 +1,6 @@
 import { MODIFIERS } from '../engine/modifiers.ts';
 import type { RecommendRequest } from '../engine/types.ts';
+import { conditionFields, type Condition, type ConditionId } from './conditions.ts';
 import { APPLIED_BOUNDS, APPLIED_WORDS, type AppliedWord, type ParsedText } from './parse-text.ts';
 
 /**
@@ -16,12 +17,23 @@ export const REQUEST_PARTS = [
   'genres',
   'axes',
   ...APPLIED_WORDS,
+  // No part any more: each genre left out has an id of its own. An older page can still send it, and it changes nothing.
   'without',
   'company',
   'documentaries',
   'lesser_known',
 ] as const;
 export type RequestPart = (typeof REQUEST_PARTS)[number];
+/** What one removal names: a part, or one condition of the text by its id. */
+export type Removal = RequestPart | ConditionId;
+
+/** What the text and the form say beside the request itself: a removal needs to know where a limit came from. */
+export interface Asked {
+  applied?: readonly AppliedWord[];
+  conditions?: readonly Condition[];
+  /** The form's own time limit, which holds beside the typed ones. */
+  formMinutes?: number;
+}
 
 const isOneOf = <T extends string>(list: readonly T[], part: string): part is T => (list as readonly string[]).includes(part);
 /** `o` without `key`; undefined when nothing else is left. */
@@ -32,7 +44,7 @@ function omit<T extends object>(o: T | undefined, key: keyof T): T | undefined {
 }
 
 /** The request without one part. The embedded text stays: the sentence still ranks by its meaning. */
-function withoutPart(request: RecommendRequest, part: RequestPart, applied: readonly AppliedWord[]): RecommendRequest {
+function withoutPart(request: RecommendRequest, part: Removal, applied: readonly AppliedWord[]): RecommendRequest {
   const next = { ...request };
   if (isOneOf(MODIFIERS, part)) {
     if (next.seed) next.seed = { ...next.seed, modifiers: next.seed.modifiers.filter((m) => m !== part) };
@@ -41,10 +53,7 @@ function withoutPart(request: RecommendRequest, part: RequestPart, applied: read
   if (isOneOf(APPLIED_WORDS, part)) {
     if (!applied.includes(part)) return next;
     const axis = APPLIED_BOUNDS[part]?.[0];
-    if (!axis) {
-      next.withoutGenres = next.withoutGenres?.filter((g) => g !== 'horror');
-      return next;
-    }
+    if (!axis) return next;
     next.axisBounds = omit(next.axisBounds, axis);
     // "Slow" and "fast" also aim at a pace; "not dark" aims at nothing.
     if (part !== 'not_dark') next.axisTarget = omit(next.axisTarget, axis);
@@ -74,10 +83,6 @@ function withoutPart(request: RecommendRequest, part: RequestPart, applied: read
     case 'axes':
       delete next.axisTarget;
       break;
-    case 'without':
-      // "Not scary" is a part of its own.
-      next.withoutGenres = applied.includes('not_scary') ? next.withoutGenres?.filter((g) => g === 'horror') : undefined;
-      break;
     case 'company':
       // Named, not absent: an absent company would bring the preset of the profile back.
       next.company = 'solo';
@@ -85,40 +90,50 @@ function withoutPart(request: RecommendRequest, part: RequestPart, applied: read
     case 'documentaries':
       delete next.includeDocumentaries;
       break;
-    case 'lesser_known':
-      delete next.lesserKnown;
-      break;
   }
   return next;
 }
 
-/** The request without `parts`; a part it does not have changes nothing. */
-export const withoutParts = (request: RecommendRequest, parts: readonly RequestPart[], applied: readonly AppliedWord[] = []): RecommendRequest =>
-  parts.reduce((r, part) => withoutPart(r, part, applied), request);
+/** The conditions left once `parts` are taken back; "runtime" takes every time limit of the text. */
+const conditionsWithout = (conditions: readonly Condition[], parts: readonly Removal[]) => conditions.filter((c) => !parts.includes(c.id) && !(c.kind === 'minutes' && parts.includes('runtime')));
+
+/** The request without `parts`; a part it does not have changes nothing. The conditions left are enforced again, so the next time limit holds once the lowest is gone. */
+export function withoutParts(request: RecommendRequest, parts: readonly Removal[], { applied = [], conditions = [], formMinutes }: Asked = {}): RecommendRequest {
+  const next = parts.reduce((r, part) => withoutPart(r, part, applied), request);
+  const left = conditionsWithout(conditions, parts);
+  if (left.length === conditions.length) return next;
+  const { maxRuntimeMin: _minutes, withoutGenres: _genres, lesserKnown: _known, origins: _origins, ...rest } = next;
+  const fields = conditionFields(left);
+  const maxRuntimeMin = minDefined(parts.includes('runtime') ? undefined : formMinutes, fields.maxRuntimeMin);
+  return { ...rest, ...fields, ...(maxRuntimeMin != null && { maxRuntimeMin }) };
+}
+
+export const minDefined = (a?: number, b?: number) => (a == null ? b : b == null ? a : Math.min(a, b));
 
 /**
- * The request without the parts taken back. A length or a company the form names stays: it was
- * chosen after the text's own was taken back.
+ * The request without the parts taken back. A length or a company the form names stays: the form
+ * takes away its own.
  */
-export function takenBack(request: RecommendRequest, form: Pick<RecommendRequest, 'maxRuntimeMin' | 'company'>, drop: readonly RequestPart[], applied?: readonly AppliedWord[]): RecommendRequest {
-  const next = withoutParts(request, drop, applied);
+export function takenBack(request: RecommendRequest, form: Pick<RecommendRequest, 'maxRuntimeMin' | 'company'>, drop: readonly Removal[], asked?: Asked): RecommendRequest {
+  const next = withoutParts(request, drop, asked);
   if (drop.includes('runtime') && form.maxRuntimeMin != null) next.maxRuntimeMin = form.maxRuntimeMin;
   if (drop.includes('company') && form.company) next.company = form.company;
   return next;
 }
 
 /** What the text said, without `parts`, for the chips. */
-export function readingWithout(parsed: ParsedText, parts: readonly RequestPart[]): ParsedText {
+export function readingWithout(parsed: ParsedText, parts: readonly Removal[]): ParsedText {
   const applied = parsed.applied?.filter((w) => !parts.includes(w));
-  return { ...parsed, applied: applied?.length ? applied : undefined, person: parts.includes('person') ? undefined : parsed.person };
+  const conditions = conditionsWithout(parsed.conditions ?? [], parts);
+  return { ...parsed, applied: applied?.length ? applied : undefined, conditions: conditions.length ? conditions : undefined, person: parts.includes('person') ? undefined : parsed.person };
 }
 
 /**
- * The parts that keep films out, in the order the chips name them. A seed, a feel and a wish for
- * documentaries or lesser-known films keep none out, so taking them away frees none. `leftOut`: the
- * genres only the text rules out; a never genre stays out without it.
+ * The parts and conditions that keep films out, in the order the chips name them. A seed, a feel and
+ * a wish for documentaries keep none out, so taking them away frees none. `never`: the genres the
+ * profile keeps out anyway, so a removal of the typed one frees none either.
  */
-export function limitsOf(request: RecommendRequest, { kids, applied = [], leftOut }: { kids: boolean; applied?: readonly AppliedWord[]; leftOut: readonly string[] }): RequestPart[] {
+export function limitsOf(request: RecommendRequest, { kids, never, applied = [], conditions = [] }: Asked & { kids: boolean; never: readonly string[] }): Removal[] {
   return [
     ...(request.seed?.modifiers ?? []),
     ...(request.onlyIds ? (['person'] as const) : []),
@@ -128,6 +143,7 @@ export function limitsOf(request: RecommendRequest, { kids, applied = [], leftOu
     ...applied,
     ...(request.maxRuntimeMin != null ? (['runtime'] as const) : []),
     ...(kids ? (['company'] as const) : []),
-    ...(leftOut.length ? (['without'] as const) : []),
+    // The time limits stand as one row, and "Not scary" among the rule words.
+    ...conditions.flatMap((c) => (c.kind === 'minutes' || c.id === 'not_scary' || (c.kind === 'genre_out' && never.includes(c.genre)) ? [] : [c.id])),
   ];
 }

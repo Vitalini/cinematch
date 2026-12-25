@@ -53,6 +53,13 @@ no releases yet.
 - A typed request shows each part it read as a chip, and a tap on a chip takes that part back. Words for
   facts the catalog does not hold, such as "silent", are named.
 - When no film fits, Tonight names each limit with the number of films that fit without it.
+- A typed country, language, left-out genre, time limit and "less widely known" are hard conditions: no
+  pick breaks one. Each is one item of `understood.conditions` with an id, and `drop` with that id takes
+  back that one only. "Under 90 minutes" now means 89 at most.
+- Until the countries and languages are loaded (`npm run setup -- --only origin`), a request that needs them
+  gives no picks, and `understood.notReady` names those conditions.
+- The optional LLM parser reads the feel, the seed and the company of a text. It no longer sets a limit.
+- The public API answers with `understood.conditions`, `understood.unused` and `understood.notReady`.
 - About says where a profile is kept: on the server, opened by an anonymous cookie.
 - Pages fit phones down to 320 px, and an unknown address shows a page in the style of the app.
 - A profile starts with the first mark or answer, not with a visit. `POST /api/v1/session` is the only

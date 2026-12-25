@@ -7,9 +7,9 @@ import type { RecommendRequest } from '../../engine/types.ts';
 import { handleProfilePatch, handleRecommend } from '../api.ts';
 import { createPgSource } from '../candidates.ts';
 import { COUNT_LIMIT, countWithout } from '../limit-counts.ts';
-import { parseText, unknownTraits } from '../parse-text.ts';
+import { parseText } from '../parse-text.ts';
 import type { RecommendResponse } from '../recommend-service.ts';
-import { REQUEST_PARTS, withoutParts, type RequestPart } from '../request-parts.ts';
+import { REQUEST_PARTS, withoutParts, type Removal } from '../request-parts.ts';
 import { createRuntime, type Runtime } from '../runtime.ts';
 import { newProfile } from './profiles.ts';
 import { loadIndex } from '../search.ts';
@@ -53,7 +53,7 @@ const LIKE = 'like Arrival but newer, under two hours';
 describe('a part of the request taken back', () => {
   it('reads a sentence into parts, with the numbers the seed gives', async () => {
     const { understood } = await ask({ text: `${LIKE} and shorter` });
-    expect(understood).toMatchObject({ company: 'solo', maxRuntimeMin: 120, seed: { title: 'Arrival', modifiers: ['newer', 'shorter'] }, seedLimits: { fromYear: 2017, maxRuntimeMin: 106 } });
+    expect(understood).toMatchObject({ company: 'solo', maxRuntimeMin: 119, seed: { title: 'Arrival', modifiers: ['newer', 'shorter'] }, seedLimits: { fromYear: 2017, maxRuntimeMin: 106 } });
   });
 
   it('leaves the rest of the sentence in force', async () => {
@@ -88,14 +88,16 @@ describe('a part of the request taken back', () => {
     const cookie = await profileWith(about({ neverGenres: ['horror'] }));
     const { understood } = await ask({ text: 'a comedy, not a western' }, cookie);
     expect(understood).toMatchObject({ without: ['horror', 'western'], leftOut: ['western'] });
-    expect((await ask({ text: 'a comedy, not a western', drop: ['without'] }, cookie)).understood).toMatchObject({ without: ['horror'] });
+    expect((await ask({ text: 'a comedy, not a western', drop: ['genre_out:western'] }, cookie)).understood).toMatchObject({ without: ['horror'] });
+    // An older page can still name them together; that changes nothing.
+    expect((await ask({ text: 'a comedy, not a western', drop: ['without'] }, cookie)).understood).toMatchObject({ leftOut: ['western'] });
   });
 
   it('answers a request with every part taken back, without an error or an "unclear"', async () => {
-    const { items, understood } = await ask({ text: 'a 1980s western with kids under 100 minutes, not scary', drop: [...REQUEST_PARTS] });
+    const { items, understood } = await ask({ text: 'a 1980s western with kids under 100 minutes, not scary, no musicals, not American', drop: [...REQUEST_PARTS, 'genre_out:music', 'country_out:US'] });
     expect(items).toHaveLength(5);
     expect(understood).toMatchObject({ company: 'solo' });
-    for (const key of ['era', 'genres', 'maxRuntimeMin', 'applied', 'without', 'blocking', 'unclear']) expect(understood, key).not.toHaveProperty(key);
+    for (const key of ['era', 'genres', 'maxRuntimeMin', 'applied', 'without', 'conditions', 'blocking', 'unclear']) expect(understood, key).not.toHaveProperty(key);
   });
 
   it('offers no row for a never genre the text rules out again', async () => {
@@ -108,7 +110,7 @@ describe('a part of the request taken back', () => {
     expect((await handleRecommend(rt, send('/recommend', 'POST', { moodId: 'cozy', drop: ['age'] }))).status).toBe(400);
   });
 
-  const fields: Array<[RequestPart, string, string]> = [
+  const fields: Array<[Removal, string, string]> = [
     ['person', 'Villeneuve under two hours', 'onlyIds'],
     ['runtime', 'a thriller under two hours', 'maxRuntimeMin'],
     ['era', 'a 1980s thriller', 'years'],
@@ -118,14 +120,17 @@ describe('a part of the request taken back', () => {
     ['fast', 'a fast-paced thriller', 'axisBounds'],
     ['not_dark', 'a thriller, not depressing', 'axisBounds'],
     ['not_scary', 'a thriller, not scary', 'withoutGenres'],
-    ['without', 'a thriller, not a western', 'withoutGenres'],
+    ['genre_out:western', 'a thriller, not a western', 'withoutGenres'],
+    ['country_in:JP', 'a Japanese thriller', 'origins'],
+    ['language_out:fr', 'a thriller, not in French', 'origins'],
+    ['minutes:119', 'a thriller under two hours', 'maxRuntimeMin'],
     ['documentaries', 'a documentary under two hours', 'includeDocumentaries'],
     ['lesser_known', 'an obscure thriller', 'lesserKnown'],
   ];
   it.each(fields)('%s leaves "%s" as it was but for its own field', async (part, text, field) => {
-    const { request, applied } = await parseText(text, { embedder: stubEmbedder, names });
+    const { request, ...asked } = await parseText(text, { embedder: stubEmbedder, names });
     const full = request as unknown as Record<string, unknown>;
-    const left = withoutParts(request as RecommendRequest, [part], applied) as unknown as Record<string, unknown>;
+    const left = withoutParts(request as RecommendRequest, [part], asked) as unknown as Record<string, unknown>;
     expect(full[field]).toBeDefined();
     expect(left[field] ?? []).toHaveLength(0);
     const own = [field, ...(part === 'genres' ? ['namedGenres'] : part === 'slow' || part === 'fast' ? ['axisTarget'] : [])];
@@ -159,7 +164,7 @@ describe('a request no film fits', () => {
   it('names each limit with the films its removal frees, and drops none by itself', async () => {
     const { items, understood } = await ask({ text: IMPOSSIBLE });
     expect(items).toEqual([]);
-    expect(understood).toMatchObject({ genres: ['western'], era: { from: 1930 }, maxRuntimeMin: 60, company: 'kids' });
+    expect(understood).toMatchObject({ genres: ['western'], era: { from: 1930 }, maxRuntimeMin: 59, company: 'kids' });
     expect(understood.blocking?.map((b) => b.part)).toEqual(['genres', 'era', 'runtime', 'company']);
     for (const { films } of understood.blocking!) expect(films).toBeTypeOf('number');
   });
@@ -207,8 +212,8 @@ describe('words the catalogue does not know', () => {
     ['like Silent Running', []],
     ['a film about a peacock', []],
     ['a funny film for two', []],
-  ])('names them in "%s"', (text, unknown) => {
-    expect(unknownTraits(text, names)).toEqual(unknown);
+  ])('names them in "%s"', async (text, unknown) => {
+    expect((await parseText(text, { embedder: stubEmbedder, names })).unused ?? []).toEqual(unknown);
   });
 
   it('only names them: the request keeps its year, its genre and its text', async () => {

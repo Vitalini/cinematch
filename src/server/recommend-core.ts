@@ -5,10 +5,11 @@ import type { Axes, CandidateSource, Ceiling, Company, MoodId, RecommendProfile,
 import { DEFAULT_WEIGHTS, ENGINE_VERSION } from '../engine/weights.ts';
 import type { Embedder } from '../data/embed/model.ts';
 import { countWithout, type BlockingLimit } from './limit-counts.ts';
-import { parseText, unknownTraits, unreadText, withReleaseBound, type AppliedWord, type DroppedPhrase, type ParseDeps, type ParsedText } from './parse-text.ts';
+import type { Condition } from './conditions.ts';
+import { parseText, unreadText, withFirstReading, withReleaseBound, type AppliedWord, type DroppedPhrase, type FirstReading, type ParseDeps, type ParsedText } from './parse-text.ts';
 import { cardLines, type CardLine, type CardPick, type TakenLine } from './reason-line.ts';
 import { askedLevels, renderReasons } from './reason-templates.ts';
-import { limitsOf, readingWithout, takenBack, type RequestPart } from './request-parts.ts';
+import { limitsOf, minDefined, readingWithout, takenBack, type Asked, type Removal } from './request-parts.ts';
 import type { SearchIndex } from './search.ts';
 import { suitabilityOf } from './suitability.ts';
 import { textNames } from './text-names.ts';
@@ -21,8 +22,8 @@ export interface CoreBody extends Pick<RecommendRequest, 'moodId' | 'maxRuntimeM
   text?: string;
   /** Films that must not appear. */
   exclude?: string[];
-  /** The parts of the request the person took back. */
-  drop?: RequestPart[];
+  /** The parts and the conditions of the request the person took back. */
+  drop?: Removal[];
   /** The card lines that stay on the page, so a new card says something else. */
   taken?: TakenLine[];
 }
@@ -37,8 +38,10 @@ export interface CoreDeps<F extends CoreFilm> {
   films(ids: readonly string[]): Promise<F[]>;
   /** True when one of `words` occurs in the title or model text of a film; `only` leaves the other films out. */
   knowsWord(words: readonly string[], only?: ReadonlySet<string>): Promise<boolean>;
-  /** Reads the text before the rules do; null leaves it to the rules. */
-  parseFirst?(text: string, deps: ParseDeps): Promise<ParsedText | null>;
+  /** Reads the feel and the seed of the text beside the rules, which read every condition (`withFirstReading`); null leaves all of it to the rules. */
+  parseFirst?(text: string, deps: ParseDeps): Promise<FirstReading | null>;
+  /** False until every stored film was asked for its countries and languages. Absent: they are there. */
+  originReady?(): Promise<boolean>;
 }
 
 export interface CoreInput {
@@ -89,7 +92,11 @@ export interface Understood {
   semantic?: true;
   /** The phrases the text has that were understood but set nothing, with the reason. */
   dropped?: DroppedPhrase[];
-  /** Words that ask for something the catalogue does not know ("silent"), as typed. */
+  /** The hard conditions of the text that hold, each under the id that `drop` takes back. */
+  conditions?: Condition[];
+  /** The ids of the country and language conditions that nothing can check yet: the picks are empty. */
+  notReady?: string[];
+  /** Words that set nothing, as typed: something the catalogue does not know ("silent"), a country or a language no rule can place, "about 2 hours". */
   unknown?: string[];
   includeDocumentaries?: boolean;
   lesserKnown?: boolean;
@@ -127,13 +134,10 @@ export interface CoreAnswer<F extends CoreFilm> {
   parsedFirst: boolean;
 }
 
-const minDefined = (a?: number, b?: number) => (a == null ? b : b == null ? a : Math.min(a, b));
-
 interface EngineRequest {
   request: RecommendRequest;
   parsed: ParsedText | null;
   reading: ParsedText | null;
-  unknown: string[];
   parsedFirst: boolean;
 }
 
@@ -151,15 +155,15 @@ const formRequest = (body: CoreBody): EngineRequest => ({
   request: { company: body.company, moodId: body.moodId, maxRuntimeMin: body.maxRuntimeMin, seed: body.seed, k: body.k, ...(body.exclude?.length && { excludeIds: body.exclude }) },
   parsed: null,
   reading: null,
-  unknown: [],
   parsedFirst: false,
 });
 
 /**
- * The engine request: the form's fields, then whatever the free text adds. `parseFirst` parses the
- * text when it is given; on any failure the rules parse it. A recency word becomes
- * dates here, counted from the request day. The parts in `drop` leave last, so `parsed` still says
- * all the text holds and `reading` what is left of it.
+ * The engine request: the form's fields, then whatever the free text adds. The rules read the text,
+ * and `parseFirst` adds its feel and its seed when it is given. "With kids" holds when the form or
+ * the text says it; otherwise a typed company replaces the form's. A recency word becomes dates
+ * here, counted from the request day. The parts in `drop` leave last, so `parsed` still says all the
+ * text holds and `reading` what is left of it.
  */
 async function engineRequest(deps: Pick<CoreDeps<CoreFilm>, 'embedder' | 'searchIndex' | 'parseFirst'>, body: CoreBody, today: string): Promise<EngineRequest> {
   const form = formRequest(body);
@@ -169,13 +173,19 @@ async function engineRequest(deps: Pick<CoreDeps<CoreFilm>, 'embedder' | 'search
   const names = textNames(await deps.searchIndex());
   const parseDeps = { embedder: await deps.embedder(), names };
   const first = (await deps.parseFirst?.(body.text, parseDeps)) ?? null;
-  const parsed = withReleaseBound(first ?? (await parseText(body.text, parseDeps)), today);
-  const request = { ...base, ...parsed.request, maxRuntimeMin: minDefined(body.maxRuntimeMin, parsed.request.maxRuntimeMin), k: body.k };
+  const rules = await parseText(body.text, parseDeps);
+  const parsed = withReleaseBound(first ? withFirstReading(rules, first) : rules, today);
+  const request = {
+    ...base,
+    ...parsed.request,
+    company: body.company === 'kids' ? body.company : (parsed.request.company ?? body.company),
+    maxRuntimeMin: minDefined(body.maxRuntimeMin, parsed.request.maxRuntimeMin),
+    k: body.k,
+  };
   return {
-    request: takenBack(request, base, drop, parsed.applied),
+    request: takenBack(request, base, drop, { ...parsed, formMinutes: body.maxRuntimeMin }),
     parsed,
     reading: readingWithout(parsed, drop),
-    unknown: unknownTraits(body.text, names),
     parsedFirst: first != null,
   };
 }
@@ -214,14 +224,17 @@ export async function recommendCore<F extends CoreFilm>(deps: CoreDeps<F>, { bod
     asked = formRequest({ ...body, seed: undefined });
     asked.request = withExplicit(asked.request, explicit ?? {});
   }
-  const { parsed, reading, unknown, parsedFirst } = asked;
+  const { parsed, reading, parsedFirst } = asked;
   const request = only && asked.request.onlyIds ? { ...asked.request, onlyIds: asked.request.onlyIds.filter((id) => only.has(id)) } : asked.request;
   // A series, a "Did you mean" or unread text gets no picks: default picks would look like an answer.
   const named = !outside && !body.seed && (parsed?.series != null || parsed?.didYouMean != null);
   const unclear = outside || (!named && (await unclearText(deps, body, parsed, only)));
+  // Without the facts every film would fail, and "nothing fits" would be false.
+  const origins = reading?.conditions?.filter((c) => 'codes' in c) ?? [];
+  const notReady = origins.length > 0 && !named && !unclear && (await deps.originReady?.()) === false;
   const input = { request, profile, catalogVersion: deps.catalogVersion, today };
   const result: Omit<RecommendResult, 'inputHash'> =
-    named || unclear ? { items: [], engineVersion: ENGINE_VERSION, weights: DEFAULT_WEIGHTS, catalogVersion: deps.catalogVersion } : await recommend(input, { source: deps.source });
+    named || unclear || notReady ? { items: [], engineVersion: ENGINE_VERSION, weights: DEFAULT_WEIGHTS, catalogVersion: deps.catalogVersion } : await recommend(input, { source: deps.source });
   result.items = admittedReasons(result.items, only);
 
   const seedId = request.seed?.filmId;
@@ -258,9 +271,11 @@ export async function recommendCore<F extends CoreFilm>(deps: CoreDeps<F>, { bod
   if (request.released) understood.releasedSince = request.released.from;
   if (reading?.applied) understood.applied = reading.applied;
   // Only ranked picks can be matched by meaning: a series, a "Did you mean" or unread text has none.
-  if (parsed?.semantic && !named && !unclear) understood.semantic = true;
+  if (parsed?.semantic && !named && !unclear && !notReady) understood.semantic = true;
   if (parsed?.dropped) understood.dropped = parsed.dropped;
-  if (unknown.length) understood.unknown = unknown;
+  if (reading?.conditions) understood.conditions = reading.conditions;
+  if (notReady) understood.notReady = origins.map((c) => c.id);
+  if (parsed?.unused) understood.unknown = parsed.unused;
   if (request.includeDocumentaries) understood.includeDocumentaries = true;
   if (request.lesserKnown) understood.lesserKnown = true;
   if (unclear) understood.unclear = true;
@@ -279,9 +294,10 @@ export async function recommendCore<F extends CoreFilm>(deps: CoreDeps<F>, { bod
     if (ceiling) understood.ceiling = ceiling;
   }
   // A card that asks for a replacement (`taken`) has no room for the rows, so nothing is counted.
-  if (!result.items.length && !named && !unclear && !body.taken) {
-    const limits = limitsOf(request, { kids: understood.company === 'kids', applied: reading?.applied, leftOut: onlyText });
-    if (limits.length) understood.blocking = await countWithout(deps.source, input, limits, reading?.applied);
+  if (!result.items.length && !named && !unclear && !notReady && !body.taken) {
+    const left: Asked = { applied: reading?.applied, conditions: reading?.conditions, formMinutes: body.maxRuntimeMin };
+    const limits = limitsOf(request, { ...left, kids: understood.company === 'kids', never });
+    if (limits.length) understood.blocking = await countWithout(deps.source, input, limits, left);
   }
 
   return { request, result, picks, understood, parsedFirst };

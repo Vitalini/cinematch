@@ -1,6 +1,8 @@
 import { globSync, readFileSync } from 'node:fs';
 import { eq } from 'drizzle-orm';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { writeStep } from '../../../data/setup-state.ts';
+import { STEP as ORIGIN_STEP } from '../../../data/wikidata/origin.ts';
 import type { DbHandle } from '../../../db/client.ts';
 import { film, filmText, person, tvSeries } from '../../../db/schema.ts';
 import { fromRoot } from '../../../paths.ts';
@@ -92,6 +94,7 @@ describe('real answers', () => {
       ['recommend', { text: 'films like Hereditarry', ageBand: 'adult' }],
       ['recommend', { text: 'films like Hereditary' }],
       ['recommend', { text: 'a crime series' }],
+      ['recommend', { text: 'a silent French comedy under two hours, not a western' }],
     ],
     'POST /similar': [['similar', { film: 'the', ageBand: 'adult' }]],
     'POST /fresh': [['fresh', { taste: { loved: ['Q1'] } }]],
@@ -104,7 +107,9 @@ describe('real answers', () => {
     await h.db.insert(person).values({ id: 'Q90000001', name: 'Quentin Fixture' });
     await h.db.update(film).set({ directorQids: ['Q90000001'] }).where(eq(film.id, 'Q20382729'));
     await h.db.insert(tvSeries).values({ id: 'Q90000002', title: 'Fixture Harbour' });
+    await writeStep(h.db, ORIGIN_STEP, 'running');
   });
+  afterAll(() => writeStep(h.db, ORIGIN_STEP, 'done'));
 
   it.each(ROWS)('%s gives the fields the description names, and no other', async (key, row) => {
     const schema = jsonSchema(documented[key]!.responses[200]);

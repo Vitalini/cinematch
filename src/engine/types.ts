@@ -27,6 +27,12 @@ export interface ReleaseWindow {
   to: string;
 }
 
+/** A country or language limit of the text: the film has one of `codes`, or none of them. A film with no stated code fails either way. */
+export interface OriginLimit {
+  kind: 'country_in' | 'country_out' | 'language_in' | 'language_out';
+  codes: readonly string[];
+}
+
 export interface RecommendRequest {
   moodId?: MoodId;
   /** Free text, embedded by the server. */
@@ -57,8 +63,10 @@ export interface RecommendRequest {
   seed?: { filmId: string; modifiers: SeedModifier[] };
   /** Number of picks, default 5. */
   k?: number;
-  /** Asks for lesser-known films: popularity and novelty swap their weights. */
+  /** Asks for less widely known films: none is over `LESS_KNOWN_MAX_POP`, and popularity and novelty swap their weights. */
   lesserKnown?: boolean;
+  /** The countries and languages the free text asks for or refuses. Every limit holds. */
+  origins?: readonly OriginLimit[];
   /** Documentaries are left out unless the request asks for them (or the seed is one). */
   includeDocumentaries?: boolean;
   /**
@@ -151,6 +159,9 @@ export interface Candidate {
   /** Genre buckets of the film. */
   genres: readonly string[];
   documentary: boolean;
+  /** Its countries of origin and original languages; empty when the source states none, null or absent before they are known. */
+  countryCodes?: readonly string[] | null;
+  languageCodes?: readonly string[] | null;
   qualityPct: number | null;
   popPct: number | null;
   awardWins: number;
@@ -263,6 +274,10 @@ export interface Filters {
   neverGenres: ReadonlySet<string> | null;
   /** The viewer's intensity ceiling, on a request that names no topic; else null. */
   ceiling: Ceiling | null;
+  /** Country and language limits, all of which hold. */
+  origins: readonly OriginLimit[];
+  /** The highest `popPct` a film may have, or null for any. A film of the fresh lane fails it: its links are still growing. */
+  maxPopPct: number | null;
 }
 
 /** What the engine asks a candidate source for. */

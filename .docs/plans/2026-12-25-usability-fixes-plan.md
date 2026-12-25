@@ -694,3 +694,11 @@ An independent review of PR B gave 11 more findings, before any run. Each has it
 | U3 | With 0 changed picks the comparison line is empty, but its held space stays. | The space is held before the count is known. Taking it back would move the cards. |
 | U3 | "Show my picks" with no rating and no answer opens the moods. | There is no taste to pick by. |
 | U3 | `FoldedRequest.tsx`, `screens.css` and seven more browser specs change; `PickList.tsx` does not. | The folded request names the taste list. The specs open the new row or the folded request first. |
+| U5a | Kids words still set "with kids" inside the subject of a film when they name the viewers ("for the kids", "with my children"). | The rule that a subject sets nothing (c38) would otherwise turn off a request for children, which is the unsafe side. |
+| U5a | The grammar also reads "something from Japan", "in French" alone in its clause, "no westerns or musicals" and "no longer than". | The same conditions in common words. All rows of N still set nothing. |
+| U5a | Each left-out genre has its own chip, and a country or a language has a chip, on the present screen. | A condition with an id of its own needs a control of its own; the full screen is U5b. The bulk part `without` is still accepted and does nothing. |
+| U5a | A year inside a known title sets no release window. | c01 and c27 need it. The rule is the one of the older branch for usability defects. |
+| U5a | The rules' person, series and "did you mean" now also hold when the optional parser is on. | There is one reader for both paths. |
+| U5a | The snapshot rows with "lesser known" are checked by property: every pick is at or under the bound. | The ask became a limit, so the frozen order of those rows has no meaning. The frozen file does not change. |
+| U5a | The relaxed caps for fewer than five picks, the end of `limit-counts.ts` and the body field `familiarity` are left to U5b. | They belong to the short list and the form. |
+| U5a | A whole text such as "a Serbian film", with the film word in lower case, asks for the country although a film has that title. "A Serbian Film" and "like A Serbian Film" still name the film. | Check 1d has the row "in Serbian". The first full run gave 8 broken picks there, because the title protected the word. |

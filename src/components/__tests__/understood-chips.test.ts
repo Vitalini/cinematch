@@ -23,8 +23,20 @@ describe('understood chips', () => {
     expect(html).toContain(`data-testid="understood-without">${t.understood.without(`${t.themes.horror.label} and ${t.genres.western}`)}<`);
     // The words of the request can be taken back, the profile's genres cannot.
     const both = render({ company: 'solo', without: ['horror', 'western'], leftOut: ['western'] });
-    expect(both).toContain(removable('understood-left-out', t.understood.without(t.genres.western!)));
+    expect(both).toContain(removable('understood-left-out', t.understood.without(t.genres.western!), 'western'));
     expect(both).toContain(`data-testid="understood-without">${t.understood.without(t.themes.horror.label)}<`);
+  });
+
+  it('names a country and a language the text limits, each with its own remove mark', () => {
+    const html = render({
+      company: 'solo',
+      conditions: [
+        { id: 'country_in:RU-SU', kind: 'country_in', codes: ['RU', 'SU'], names: ['Russia', 'the Soviet Union'] },
+        { id: 'language_out:en', kind: 'language_out', codes: ['en'], names: ['English'] },
+      ],
+    });
+    expect(html).toContain(removable('understood-origin', 'From Russia or the Soviet Union', 'country_in:RU-SU'));
+    expect(html).toContain(removable('understood-origin', 'Not in English', 'language_out:en'));
   });
 
   it('shows neither without answers that apply', () => {

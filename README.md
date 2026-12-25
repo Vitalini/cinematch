@@ -187,6 +187,12 @@ picks. Text that was not understood gets a search link; a near title offers a co
 silently choosing a film. Other words can match by meaning. A negated genre ("not a western", "no
 romcoms") leaves that genre out of the picks; its chip says Without.
 
+**A typed condition holds.** A country ("from Japan", "nothing American"), a language ("in French"), a
+genre left out, a time limit and "less widely known" are read by one fixed grammar, and no pick breaks
+one. Each is an item of its own that can be taken back alone. "Under 90 minutes" means 89 at most. A film
+without a stored country or language passes no condition on it. "Russian" includes the Soviet Union,
+and the chip says so.
+
 **When no film fits, the page says why.** It names each limit of the request with the films that fit
 without it ("Any year · 9 films"). A tap on a row asks again without that limit. No limit leaves
 without a tap, and the age rules and never genres of a profile are never offered.
@@ -345,7 +351,8 @@ A refused year ("no films from 2025") and an open range ("up to 2000") are named
 The word lists are fixed: "a new Lisbon thriller" sets no limit.
 
 A request goes again with `drop`, the parts to leave out: the server reads the same text, then
-takes those parts away (`src/server/request-parts.ts`). A length or a company sent in its own field stays. The embedded text does not change. When no film
+takes those parts away (`src/server/request-parts.ts`). An id of `understood.conditions`, such as
+`country_in:JP`, takes away that one condition (`src/server/conditions.ts`). A length or a company sent in its own field stays. The embedded text does not change. When no film
 passes, `src/server/limit-counts.ts` counts the films without each limit, 100 at most; a count over one
 second is left out. The words the catalog knows nothing about are a fixed list in `parse-text.ts`: they
 are only named and change no pick.
@@ -416,7 +423,7 @@ behaves exactly as with no keys, and each command prints `SKIP: <reason>` and ex
 |---|---|---|
 | TMDB ratings | `TMDB_API_TOKEN`, an approved TMDB logo saved as `public/tmdb-logo.svg`, then `npm run tmdb:enrich` | a TMDB rating in the film details, with the TMDB credit |
 | Film images | on with the TMDB layer; `FILM_IMAGES=off` turns them off | TMDB backdrops in the wide places and posters in the small ones, with the TMDB credit on each page with film pictures. A film without an image keeps its drawn scene. See [below](#film-images-from-tmdb) |
-| LLM wording | `ANTHROPIC_API_KEY` and `LLM_ENABLED=true` (`LLM_MODEL`, default `claude-haiku-5-5`; `LLM_DAILY_CALL_CAP`, default 300) | the server parses free text with the LLM and rewords the first reason line of each pick |
+| LLM wording | `ANTHROPIC_API_KEY` and `LLM_ENABLED=true` (`LLM_MODEL`, default `claude-haiku-5-5`; `LLM_DAILY_CALL_CAP`, default 300) | the server reads the feel, the seed and the company of a text with the LLM (never a limit) and rewords the first reason line of each pick |
 | LLM tagging | `ANTHROPIC_API_KEY` and `LLM_ENABLED=true` (`TAG_COST_CAP_USD`, default 10), then `npm run tag:haiku` | mood axes and mood fits from the Message Batches API instead of the zero-shot tagger |
 
 - **TMDB data** is display-only: it never reaches the embeddings, the mood axes, the ranking, the

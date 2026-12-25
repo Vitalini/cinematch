@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { expect } from 'vitest';
 import { childrenRule, minorRule } from '../age.ts';
-import { childOk, familyFilm } from '../filters.ts';
+import { childOk, familyFilm, LESS_KNOWN_MAX_POP } from '../filters.ts';
 import type { Candidate, RecommendInput, RecommendResult } from '../types.ts';
 import { fixtureCandidates } from './fixture-source.ts';
 
@@ -15,7 +15,8 @@ const kidsRule = (i: RecommendInput) => i.request.company === 'kids' || children
  * Compares each row with the frozen snapshot file, which is read and never written. A row the kids
  * rule acts on changed by design when "kids" became the family signal, so it is checked by
  * property instead: at most five picks, no film twice, every pick of `candidates` passes the
- * With-kids rule (company "kids") and the child rule (a viewer under 13).
+ * With-kids rule (company "kids") and the child rule (a viewer under 13). The rows that ask for less
+ * widely known films changed by design too, when the ask became a limit: every pick is under its bound.
  */
 export function expectSnapshotRows(
   file: URL,
@@ -26,7 +27,7 @@ export function expectSnapshotRows(
   const snapshot = JSON.parse(readFileSync(file, 'utf8')) as Record<string, unknown>;
   expect(rows.map((r) => r.name).sort()).toEqual(Object.keys(snapshot).sort());
   for (const { name, input, result } of rows) {
-    if (!kidsRule(input)) {
+    if (!kidsRule(input) && !input.request.lesserKnown) {
       expect(JSON.stringify(comparable(result), null, 1), name).toBe(JSON.stringify(snapshot[name], null, 1));
       continue;
     }
@@ -35,6 +36,7 @@ export function expectSnapshotRows(
     expect(new Set(ids).size, name).toBe(ids.length);
     const { childAge } = minorRule(input.profile.viewer);
     for (const id of ids) {
+      if (input.request.lesserKnown) expect(byId.get(id)!.popPct, `${name}: ${id}`).toBeLessThanOrEqual(LESS_KNOWN_MAX_POP);
       if (input.request.company === 'kids') expect(familyFilm(byId.get(id)!), `${name}: ${id}`).toBe(true);
       if (childAge != null) expect(childOk(byId.get(id)!, childAge), `${name}: ${id}`).toBe(true);
     }

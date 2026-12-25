@@ -1,0 +1,208 @@
+import { describe, expect, it } from 'vitest';
+import { EMBEDDING_DIM, type Embedder } from '../../data/embed/model.ts';
+import { parseTable } from '../../eval/usability.ts';
+import { fixtureCentroids, fixtureTaggedCandidates, input } from '../../engine/__tests__/fixture-source.ts';
+import { familyFilm } from '../../engine/filters.ts';
+import { createMemorySource } from '../../engine/memory-source.ts';
+import type { Candidate, RecommendProfile } from '../../engine/types.ts';
+import type { FirstReading } from '../parse-text.ts';
+import { recommendCore, type CoreDeps, type CoreFilm, type CoreInput } from '../recommend-core.ts';
+import type { Removal } from '../request-parts.ts';
+import { buildIndex } from '../search.ts';
+
+/** The shared core on small catalogues made for one rule each, as the app and the public API call it. */
+
+const TODAY = '2026-06-01';
+const embedder: Embedder = { model: 'stub', dim: EMBEDDING_DIM, embed: async (texts) => texts.map(() => new Float32Array(EMBEDDING_DIM).fill(EMBEDDING_DIM ** -0.5)) };
+const family = fixtureTaggedCandidates.find((c) => familyFilm(c) && c.minAge != null)!;
+const VARIED = ['drama', 'comedy', 'crime', 'romance', 'fantasy', 'war', 'history', 'mystery', 'action', 'family', 'animation'];
+let last = 0;
+/** An ordinary film: 80 minutes, not widely known, French, with facts of its own. */
+const film = (over: Partial<Candidate> = {}): Candidate => {
+  const n = last++;
+  return { ...family, id: `Q${9_000_000 + n}`, embedding: fixtureTaggedCandidates[n % fixtureTaggedCandidates.length]!.embedding, primaryGenre: VARIED[n % VARIED.length]!, seriesQid: null, franchiseQid: null, year: 1960 + ((n * 7) % 60), releaseDate: null, runtimeMin: 80, popPct: 0.5, countryCodes: ['FR'], languageCodes: ['fr'], ...over };
+};
+const films = (n: number, over: Partial<Candidate> = {}) => Array.from({ length: n }, () => film(over));
+
+interface Setting extends Partial<Pick<CoreInput, 'explicit' | 'allowed' | 'refuseSeries'>>, Partial<Pick<CoreDeps<CoreFilm>, 'originReady'>> {
+  first?: FirstReading;
+  profile?: Partial<RecommendProfile>;
+}
+type Asked = CoreInput['body'];
+
+/** Asks the core about `catalogue`. `named`: films a text can name by title. */
+function core(catalogue: readonly Candidate[], { first, profile = {}, originReady, ...rest }: Setting = {}, named: ReadonlyArray<{ id: string; title: string; year: number }> = []) {
+  const byId = new Map(catalogue.map((c) => [c.id, c]));
+  const titles = new Map(named.map((n) => [n.id, n.title]));
+  const index = buildIndex(named.map((n) => ({ ...n, kind: 'film' as const, sitelinks: 100, embedded: true, hidden: false })), []);
+  return async (body: Asked) => {
+    const answer = await recommendCore(
+      {
+        source: createMemorySource(catalogue, fixtureCentroids),
+        catalogVersion: 'test',
+        embedder: async () => embedder,
+        searchIndex: async () => index,
+        films: async (ids) => ids.flatMap((id) => (byId.has(id) ? [{ id, title: titles.get(id) ?? id, year: byId.get(id)!.year, runtimeMin: byId.get(id)!.runtimeMin, genres: byId.get(id)!.genres }] : [])) as never,
+        knowsWord: async () => true,
+        ...(first && { parseFirst: async () => first }),
+        ...(originReady && { originReady }),
+      },
+      { body, today: TODAY, profile: async () => ({ ...input().profile, ...profile }), ...rest },
+    );
+    return { ...answer, ids: answer.picks.map((p) => p.film.id), conditions: (answer.understood.conditions ?? []).map((c) => c.id) };
+  };
+}
+const sorted = (list: readonly Candidate[]) => list.map((c) => c.id).sort();
+const rowOf = (id: string) => parseTable().find((r) => r.id === id)!;
+const bodyOf = (id: string): Asked => ({ text: rowOf(id).text, ...rowOf(id).form }) as Asked;
+
+describe('one condition taken back by its id', () => {
+  it('h2: brings only the films of that condition back, on the next page too', async () => {
+    const thriller = { genres: ['thriller'] };
+    const nordic = films(6, { ...thriller, countryCodes: ['SE'] });
+    const shared = film({ ...thriller, countryCodes: ['DK', 'US'] });
+    const ask = core([...nordic, shared, ...films(4, { ...thriller, countryCodes: ['US'] }), ...films(4, { ...thriller, countryCodes: ['FR'] })]);
+    const pages = async (drop: Removal[]) => {
+      const one = await ask({ ...bodyOf('c10'), drop });
+      return [...one.ids, ...(await ask({ ...bodyOf('c10'), drop, exclude: one.ids })).ids].sort();
+    };
+    expect(await pages([])).toEqual(sorted(nordic));
+    expect(await pages(['country_out:US'])).toEqual(sorted([...nordic, shared]));
+    expect((await ask({ ...bodyOf('c10'), drop: ['country_out:US'] })).conditions).toEqual(['country_in:DK-FI-IS-NO-SE']);
+  });
+
+  it('h3: takes one of two genres back, and the other still holds', async () => {
+    const adventure = ['adventure'];
+    const ordinary = films(9, { genres: adventure });
+    const western = film({ genres: [...adventure, 'western'] });
+    const musical = film({ genres: [...adventure, 'music'] });
+    const ask = core([...ordinary, western, musical]);
+    const one = await ask({ ...bodyOf('c32'), drop: ['genre_out:western'] });
+    const two = await ask({ ...bodyOf('c32'), drop: ['genre_out:western'], exclude: one.ids });
+    expect([one.ids.length, two.ids.length]).toEqual([5, 5]);
+    expect([...one.ids, ...two.ids].sort()).toEqual(sorted([...ordinary, western]));
+    // The bulk control of an older page changes nothing.
+    expect((await ask({ ...bodyOf('c32'), drop: ['without'] })).conditions.sort()).toEqual(['genre_out:music', 'genre_out:western']);
+  });
+
+  it('h4: the next time limit of the text holds once the lowest is gone', async () => {
+    const ask = core(films(5, { genres: ['comedy'] }));
+    const limit = async (drop: Removal[]) => (await ask({ ...bodyOf('c29'), drop })).understood.maxRuntimeMin;
+    expect([await limit([]), await limit(['minutes:89']), await limit(['minutes:89', 'minutes:119'])]).toEqual([89, 119, undefined]);
+  });
+
+  it('h6: a typed limit leaves, and the limit of the form still holds', async () => {
+    const ask = core(films(5));
+    const text = 'a comedy under 100 minutes';
+    const limit = async (body: Partial<Asked>) => (await ask({ text, ...body })).understood.maxRuntimeMin;
+    expect([await limit({ maxRuntimeMin: 120 }), await limit({ maxRuntimeMin: 120, drop: ['minutes:99'] }), await limit({ drop: ['minutes:99'] })]).toEqual([99, 120, undefined]);
+  });
+});
+
+describe('with kids', () => {
+  const kidsFilms = films(3, { countryCodes: ['JP'] });
+  const adult = films(6, { countryCodes: ['JP'], genres: ['horror'], minAge: 17 });
+  const pool = [...kidsFilms, ...adult];
+
+  it('h7: no typed company replaces the choice of the form, in the app and in the public API', async () => {
+    const { text, company } = bodyOf('c33');
+    for (const { ids, understood } of [await core(pool)({ text, company }), await core(pool, { explicit: { company } })({ text })]) {
+      expect(understood.company).toBe('kids');
+      expect(ids.sort()).toEqual(sorted(kidsFilms));
+    }
+  });
+
+  it('holds when only the text says it, whatever the form says', async () => {
+    const text = 'a Japanese film with the kids';
+    expect((await core(pool)({ text, company: 'couple' })).understood.company).toBe('kids');
+    expect((await core(pool, { explicit: { company: 'couple' } })({ text })).understood.company).toBe('kids');
+  });
+
+  it('is only a default when it comes from "About you": a typed company replaces it', async () => {
+    const stated = { watchWith: ['kids' as const], lovedGenres: [], neverGenres: [], eras: [], intensity: null };
+    const ask = core(pool, { profile: { stated } });
+    expect((await ask({ text: 'a Japanese film' })).understood.company).toBe('kids');
+    expect((await ask({ text: 'a Japanese film for date night' })).understood.company).toBe('couple');
+  });
+
+  it('c38: a subject asks neither for kids nor for less widely known films', async () => {
+    const { understood, conditions } = await core(pool)(bodyOf('c38'));
+    expect(understood.company).toBe('couple');
+    expect(understood).not.toHaveProperty('lesserKnown');
+    expect(conditions).toEqual([]);
+  });
+});
+
+describe('h8: the optional parser of the app decides no condition', () => {
+  const firsts: Array<[string, FirstReading['request'] & Record<string, unknown>]> = [
+    ['misses everything', {}],
+    ['adds conditions of its own', { company: 'kids', lesserKnown: true, maxRuntimeMin: 200, genres: ['comedy'], withoutGenres: [], origins: [{ kind: 'country_in', codes: ['US'] }] }],
+  ];
+  const KEYS = ['company', 'conditions', 'genres', 'era', 'releasedSince', 'maxRuntimeMin', 'lesserKnown', 'unknown'] as const;
+  const comedy = film({ countryCodes: ['JP'], genres: ['comedy'] });
+  const thriller = film({ countryCodes: ['JP'], genres: ['thriller'] });
+  const pool = [comedy, thriller, film({ genres: ['horror'], countryCodes: ['IT'], year: 1975 }), ...films(3, { popPct: 0.9 })];
+
+  it.each(firsts)('%s', async (_, request) => {
+    for (const id of ['c02', 'c04', 'c07', 'c10', 'c20', 'c33']) {
+      const rules = await core(pool)(bodyOf(id));
+      const both = await core(pool, { first: { request, rest: '' } })(bodyOf(id));
+      for (const key of KEYS) expect(both.understood[key], `${id} ${key}`).toEqual(rules.understood[key]);
+      if (id === 'c02') expect(both.ids).toEqual([thriller.id]);
+    }
+  });
+});
+
+describe('the facts behind a condition', () => {
+  it('h9: gives no picks until the countries are there, as long as one such condition is left', async () => {
+    const ask = core(films(5, { genres: ['thriller'] }), { originReady: async () => false });
+    const read = async (drop: Removal[]) => {
+      const { ids, understood } = await ask({ ...bodyOf('c10'), drop });
+      expect(understood).not.toHaveProperty('blocking');
+      return [ids.length, understood.notReady];
+    };
+    expect(await read([])).toEqual([0, ['country_in:DK-FI-IS-NO-SE', 'country_out:US']]);
+    expect(await read(['country_out:US'])).toEqual([0, ['country_in:DK-FI-IS-NO-SE']]);
+    expect(await read(['country_out:US', 'country_in:DK-FI-IS-NO-SE'])).toEqual([5, undefined]);
+    expect((await ask({ text: 'a thriller' })).ids).toHaveLength(5);
+  });
+
+  it('h10: a film of two countries is French, and is not "not American"', async () => {
+    const both = film({ countryCodes: ['US', 'FR'] });
+    expect((await core([both])({ text: 'a French film' })).ids).toEqual([both.id]);
+    expect((await core([both])({ text: 'a film, not American' })).ids).toEqual([]);
+  });
+
+  it('h11: a film without the fact fails the condition, in and out', async () => {
+    const bare = [film({ countryCodes: [], languageCodes: [], popPct: null, runtimeMin: null }), film({ countryCodes: null, languageCodes: null, popPct: null, runtimeMin: null })];
+    for (const text of ['a French film', 'a film, not French', 'a film in French', 'a film, not in French', 'a hidden gem', 'a film under two hours']) expect((await core(bare)({ text })).ids, text).toEqual([]);
+  });
+
+  it('f1: less widely known holds at its bound, and leaves out the fresh lane', async () => {
+    const at = film({ popPct: 0.75 });
+    const { ids, understood } = await core([at, film({ popPct: 0.7501 }), film({ popPct: 0.1, lane: 'fresh' })])({ text: 'a hidden gem' });
+    expect(ids).toEqual([at.id]);
+    expect(understood.lesserKnown).toBe(true);
+  });
+
+  it('c36, c37: every pick meets a negated country that stands apart from its adjective', async () => {
+    const french = film({ genres: ['drama', 'music'] });
+    const pool = [french, film({ genres: ['drama', 'music'], countryCodes: ['JP'] }), film({ genres: ['drama', 'music'], countryCodes: ['US'] })];
+    expect((await core(pool)(bodyOf('c36'))).ids).not.toContain(pool[1]!.id);
+    expect((await core(pool)(bodyOf('c37'))).ids).not.toContain(pool[2]!.id);
+  });
+});
+
+describe('d2: a named film that the age of the viewer refuses', () => {
+  it('leaves no trace in the answer', async () => {
+    const { filmId: id, title, year } = rowOf('c27').expect.seed!;
+    const refused = film({ id, year, minAge: 17, countryCodes: ['KR'] });
+    const ask = core([refused], { profile: { viewer: { birthYear: 2014, refYear: 2026 } }, allowed: async () => new Set<string>(), refuseSeries: true }, [{ id, title, year }]);
+    const answer = await ask(bodyOf('c27'));
+    expect(answer.picks).toEqual([]);
+    expect(answer.understood.unclear).toBe(true);
+    const whole = JSON.stringify(answer, (key, value: unknown) => (key === 'queryVector' ? undefined : value));
+    expect(whole).not.toContain(title);
+    expect(whole).not.toContain(id);
+  });
+});

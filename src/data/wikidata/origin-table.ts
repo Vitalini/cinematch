@@ -358,6 +358,9 @@ export function countryName(code: string): string {
   return PLACES.find((p) => p.code === code)?.name ?? new Intl.DisplayNames(['en'], { type: 'region' }).of(code) ?? code;
 }
 
+/** The English name of a stored language code. */
+export const languageName = (code: string): string => LANGUAGES.find((l) => l.code === code)?.names[0] ?? code;
+
 /** The codes that one word stands for: those of every row that has it, former states included. */
 export const codesOf = (rows: ReadonlyArray<{ code: string; also?: readonly string[] }>): string[] => [...new Set(rows.flatMap((r) => [r.code, ...(r.also ?? [])]))].sort();
 

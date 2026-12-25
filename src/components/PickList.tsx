@@ -6,7 +6,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } fro
 import type { Axes } from '../engine/types.ts';
 import { t } from '../i18n/index.ts';
 import type { Understood } from '../server/recommend-core.ts';
-import type { RequestPart } from '../server/request-parts.ts';
+import type { Removal } from '../server/request-parts.ts';
 import { listShots } from './film-art.ts';
 import { NO_MARKS, type FilmMarks, type FilmTap } from './film-taps.ts';
 import { FilmCard, FilmCardSkeleton } from './FilmCard.tsx';
@@ -81,7 +81,7 @@ export function PickList({
   onChangeLimits?(): void;
   onDidYouMean?(d: DidYouMean): void;
   /** Asks again without one limit of a request that no film fits. */
-  onDrop?(part: RequestPart): void;
+  onDrop?(part: Removal): void;
   /** Which pick is open: "Pick 2 of 5", or nothing without a choice of films. */
   onPosition?(position: string): void;
   pageMarks?: PageMarks;
@@ -317,7 +317,7 @@ function Picks({
   onChangeLimits?(): void;
   onDidYouMean?(d: DidYouMean): void;
   /** Asks again without one limit of a request that no film fits. */
-  onDrop?(part: RequestPart): void;
+  onDrop?(part: Removal): void;
   open: number;
   before?: ReactNode;
   notes?: ReactNode;
@@ -453,7 +453,7 @@ const Dusk = () => <div className="card-scene dusk" aria-hidden="true" />;
  * Why a request has no picks. A series, a close title and unread text are answered with no picks on
  * purpose, so default picks never pass for an answer; anything else fits no film.
  */
-function NoPicks({ understood, text, onDidYouMean, onDrop }: { understood: Understood; text?: string; onDidYouMean?(d: DidYouMean): void; onDrop?(part: RequestPart): void }) {
+function NoPicks({ understood, text, onDidYouMean, onDrop }: { understood: Understood; text?: string; onDidYouMean?(d: DidYouMean): void; onDrop?(part: Removal): void }) {
   const { series, didYouMean } = understood;
   const unclear = understood.unclear && text;
   if (!series && !didYouMean && !unclear) return <NothingFits understood={understood} onDrop={onDrop} />;
