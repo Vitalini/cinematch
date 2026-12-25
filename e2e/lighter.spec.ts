@@ -126,6 +126,24 @@ for (const colorScheme of ['light', 'dark'] as const) {
   }
 }
 
+test.describe('an answer of one film on a laptop, light', () => {
+  inTheme('light');
+  test.use({ viewport: { width: 1000, height: 700 }, deviceScaleFactor: 1, contextOptions: { reducedMotion: 'reduce' } });
+
+  test('the line that offers the limits has a contrast of 4.5:1 on the pixels behind it', async ({ page }) => {
+    await page.route('**/api/v1/recommend', async (route) => {
+      const response = await route.fetch();
+      const body = await response.json() as { items: unknown[] };
+      await route.fulfill({ response, json: { ...body, items: body.items.slice(0, 1) } });
+    });
+    await page.goto('/');
+    await page.getByRole('button', { name: /^Cozy/ }).click();
+    await expect(page.getByTestId('short-set')).toBeVisible();
+    await expect(cards(page).locator('.card-scene img').first()).toHaveJSProperty('complete', true);
+    expect(await faint(page, 'body')).toEqual([]);
+  });
+});
+
 for (const colorScheme of ['light', 'dark'] as const) {
   for (const viewport of [{ width: 390, height: 844 }, { width: 1440, height: 900 }, { width: 1680, height: 1050 }, { width: 1920, height: 1080 }, { width: 2560, height: 1440 }]) {
     test.describe(`the start, ${colorScheme}, ${viewport.width} px`, () => {

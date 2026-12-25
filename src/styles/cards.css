@@ -426,6 +426,11 @@
     margin-top: 310px;
   }
 
+  /* Without this the link in the line still lies on the scene. */
+  .card-under > .short-set:first-child {
+    margin-top: var(--space-4);
+  }
+
   .card-film > .release-entry {
     grid-row: 2;
     grid-column: 1;
