@@ -26,3 +26,5 @@ Keep the country in “United States (limited)”. Accept a public day without a
 Freeze the list and seed before drawing films. Check dates and marks against independent sources and compare outside charts for omissions. The first draw contradicted one streaming mark. Fix the rule, not the limits. With a new seed fixed before the change, the second draw supported all 33 marks on 39 films.
 
 Two gaps remain. A festival in the previous year can put the article outside the years searched. A festival day recorded with a country can pass as a public opening and move the film out of the window. Changing either rule needs another draw.
+
+2026-12-25: A film can be out on streaming and still await its cinema opening. Label each day by what it proves, not by the list the film is on. In `ReleaseRow.tsx`, days after today in UTC go under “Expected release days”, not “Release days”. Coming soon treats all dates as expected. In `release-row.test.ts`, render both dates in one panel and check that each follows the right heading.

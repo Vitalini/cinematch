@@ -32,3 +32,5 @@ Give every parser of outside text a worst-case input and a generous time bound. 
 
 ## Detect it again
 If the only failures under load are timing checks in untouched files, run each affected file alone with the same inputs and bound. A pass alone points to contention. Record both results. A repeat failure alone needs investigation. Never widen the bound to make the run pass.
+
+2026-12-25: Check which steps ran before blaming load. A check that stops on the first failure says nothing about later steps. In `scripts/e2e.sh` a failed build stops the browser tests. The outer `scripts/gate.sh --full` records failures and continues. Read each step’s log. Run the steps separately with the same inputs and prerequisites. Rerun each timed-out file alone once with the original limit. Record both results. A pass alone suggests contention, not a clean full run.
