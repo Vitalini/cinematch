@@ -374,12 +374,13 @@ test('a failed load says so and leaves the picks alone; no answer comes from the
   await page.getByRole('button', { name: /^Cozy/ }).click();
   await expect(pickCards(page)).toHaveCount(5);
   await page.unroute(PERSONAL);
-  const wordsAt = () => entry(page).locator('.link-row-name').boundingBox();
+  // The focus scrolls the page, so only the place across counts.
+  const wordsAt = async () => (await entry(page).locator('.link-row-name').boundingBox())!.x;
   const failedAt = await wordsAt();
   await page.getByTestId('releases-error').getByRole('button', { name: t.tonight.retry }).click();
   await expect(page.getByRole('heading', { level: 2, name: t.releases.title })).toBeFocused();
   await expect(rows(page)).toHaveCount(3);
-  expect(await wordsAt()).toEqual(failedAt);
+  expect(await wordsAt()).toBe(failedAt);
   expect(open).toEqual([]);
 });
 

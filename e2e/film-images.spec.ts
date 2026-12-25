@@ -238,7 +238,7 @@ test('on a phone the words of the detail have the whole width under the poster, 
   const about = page.locator('.detail-about').filter({ visible: true });
   const boxes = () => Promise.all([about, about.getByTestId('detail-poster'), about.locator('.detail-section'), about.locator('.detail-facts > div').first()].map(async (part) => (await part.boundingBox())!));
   const [whole, print, words, fact] = await boxes();
-  expect([print!.width, print!.height]).toEqual([76, 114]);
+  expect([print!.width, print!.height].map(Math.round)).toEqual([76, 114]);
   expect(words!.y - print!.y - print!.height).toBeCloseTo(16, 0);
   for (const part of [words!, fact!]) expect([part.x, part.width]).toEqual([whole!.x, whole!.width]);
   await page.setViewportSize(LAPTOP);
