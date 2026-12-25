@@ -143,6 +143,16 @@ test.describe('keyboard focus', () => {
       expect(faults).toEqual([]);
     });
   }
+
+  test('an arrow key shows the ring on the rating it moves to', async ({ page }) => {
+    await page.goto('/?like=Q20382729');
+    const ratings = page.getByTestId('rating-choice').filter({ visible: true }).getByRole('radio');
+    await ratings.first().focus();
+    await page.keyboard.press('ArrowRight');
+    await expect(ratings.nth(1)).toBeFocused();
+    await expect(ratings.nth(1)).toHaveCSS('outline-style', 'solid');
+    await expect(ratings.nth(1)).toHaveCSS('outline-width', '3px');
+  });
 });
 
 test('Admin keeps its own type sizes', async ({ page }) => {

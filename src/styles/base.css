@@ -121,8 +121,9 @@ a {
   box-shadow: var(--focus-halo);
 }
 
+/* Places that only a script focuses. A rating is one too until an arrow key reaches it, and it keeps its ring. */
 main:focus,
-[tabindex='-1']:focus {
+[tabindex='-1']:not([role='radio']):focus {
   outline: none;
   box-shadow: none;
 }
