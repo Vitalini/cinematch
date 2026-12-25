@@ -88,9 +88,20 @@ describe('the choice of the fresh film', () => {
     expect((await run([fresh(20), fresh(3), fresh(100)])).freshPick).toMatchObject({ filmId: 'Q9000003', runnerUp: { filmId: 'Q9000020' } });
   });
 
-  it('takes a film at the floor of the best 30 before a better known one below it, and widens once', async () => {
+  it('takes a film at the floor of the best 30 before a better scored one below it, and widens once', async () => {
+    const i = dated({ moodId: MOOD });
+    const scored = byMood(i);
+    const floor = Math.min(...wellFitting(scored, 30).map((s) => s.components.mood));
+    const at = scored.find((s) => s.components.mood === floor)!.candidate;
+    const below = scored.find((s) => s.components.mood < floor && !familyFilm(s.candidate))!.candidate;
+    const cohort = [fresh(1, at, { views30d: 1, quality: 0 }), fresh(2, below, { views30d: 9000, quality: 1 })];
+    const pool = { input: i, filters: buildFilters(i), picked: [], scored, ctx: ctxOf(i), cohort };
+    const [narrow, wide] = cohort.map((film) => chooseFresh({ ...pool, fresh: [film] }).freshPick!);
+    expect([narrow!.setSize, wide!.setSize]).toEqual([30, 90]);
+    expect(wide!.score).toBeGreaterThan(narrow!.score);
+    expect(chooseFresh({ ...pool, fresh: cohort })).toMatchObject({ freshPick: { filmId: 'Q9000001', setSize: 30, runnerUp: null }, freshLeft: [1, 2] });
+
     const low = fresh(2, worst, { views30d: 9000, quality: 1 });
-    expect((await run([fresh(1, best, { views30d: 1, quality: 0 }), low])).freshPick).toMatchObject({ filmId: 'Q9000001', setSize: 30 });
     // The guards run before the widening: a seen film at 30 does not hold the set there.
     const seen = await run([fresh(1), low], dated({ moodId: MOOD }, { excludeIds: new Set(['Q9000001']) }));
     expect(seen).toMatchObject({ freshPick: { filmId: low.id, setSize: 90, runnerUp: null }, freshLeft: [0, 1] });
@@ -148,7 +159,7 @@ describe('the choice of the fresh film', () => {
     expect(scoreCandidate(film, ctxOf(i)).score).not.toBe(ordinary.score);
   });
 
-  it('never takes a family film, a film without tags, a hidden, seen or excluded one, one over the runtime limit, a ranked pick or a date known only to the year', async () => {
+  it('never takes a family film, a film without tags, a seen or excluded one, one over the runtime limit, a ranked pick or a date known only to the year', async () => {
     const i = dated({ moodId: MOOD, maxRuntimeMin: 125, excludeIds: ['Q9000005'] }, { excludeIds: new Set(['Q9000004']) });
     const family = fresh(1, best, { minAge: 8, genres: ['family'], mood: { ...best.mood!, axes: { ...best.mood!.axes, intensity: 0.5 }, family: true, ageMin: 6, known: true } });
     const untagged = fresh(2, best, { mood: { ...best.mood!, family: null, ageMin: null } });
