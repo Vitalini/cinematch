@@ -79,6 +79,25 @@ test('a mark made again while its un-mark is still being saved is kept by "Show 
   await expect(row.getByRole('radio', { name: t.rating.loved, exact: true })).toHaveAttribute('aria-checked', 'true');
 });
 
+test('"Show my picks" stays on the page when the rating it waits for is not saved', async ({ page }) => {
+  await startProfile(page);
+  const rows = await openTaste(page);
+  let release!: () => void;
+  const held = new Promise<void>((r) => (release = r));
+  await page.route('**/api/v1/reactions', async (route) => {
+    await held;
+    await route.abort();
+  });
+  await ratingOf(rows.nth(0), t.rating.loved).click();
+  await page.getByTestId('onboarding-continue').click();
+  release();
+  await expect(rows.nth(0).getByTestId('inline-message')).toContainText(t.actions.failed);
+  await expect(page.getByTestId('onboarding-continue')).toBeEnabled();
+  await expect(page).toHaveURL(/\/onboarding$/);
+  await page.getByTestId('onboarding-continue').click();
+  await expect(page).toHaveURL(/\/$/);
+});
+
 test('ratings of a row count at once, and the chosen part takes its rating back', async ({ page }) => {
   const rows = await openTaste(page);
   for (let i = 0; i < 6; i++) await ratingOf(rows.nth(i), i < 3 ? t.rating.loved : t.rating.ok).click();

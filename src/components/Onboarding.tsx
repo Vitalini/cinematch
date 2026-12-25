@@ -284,8 +284,9 @@ export function Onboarding({ editing = false }: { editing?: boolean }) {
   const levelOf = (id: string) => ratings.levelOf(id, initial.get(id) ?? null);
   const showPicks = async () => {
     setLeaving(true);
-    await ratings.settled();
-    router.push('/');
+    // A rating that was not saved says so in its row: the page stays for it.
+    if (await ratings.settled()) router.push('/');
+    else setLeaving(false);
   };
 
   const toggle = (name: Panel) => setPanel((open) => (open === name ? null : name));

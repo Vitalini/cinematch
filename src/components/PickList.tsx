@@ -14,7 +14,7 @@ import { FilmCard, FilmCardSkeleton } from './FilmCard.tsx';
 import { messageOf, type CardMessage } from './InlineMessage.tsx';
 import { LoadError, SlowNote, useSlow } from './LoadState.tsx';
 import { NothingFits } from './NothingFits.tsx';
-import { PICKS_K } from './pick-chain.ts';
+import { PICKS_K, requestOfCard } from './pick-chain.ts';
 import { PickThumbs } from './PickThumbs.tsx';
 import type { PicksView, Replaced, ReplaceKind, ShownItem, Swap } from './usePicks.ts';
 import { useRatings } from './useRatings.ts';
@@ -133,8 +133,7 @@ export function PickList({
     setOpen(index);
     setFocusTo({ filmId: items![index]!.film.id, reveal: true });
   };
-  // A rating is saved with the request that brought its card: a replaced card came from a later one.
-  const requestIdOf = (id: string) => items?.find((i) => i.film.id === id)?.requestId ?? data?.requestId ?? undefined;
+  const requestIdOf = (id: string) => requestOfCard(items, data, id);
   const ratings = useRatings({ say, onSaved: onRated, requestIdOf, savedText: t.rating.savedNext });
   useEffect(() => {
     const focus = paged.current;

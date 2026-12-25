@@ -9,7 +9,7 @@ import { LOAD_LIMIT_MS } from './LoadState.tsx';
 import { forgetSearches } from './recent-searches.ts';
 import { forget } from './session-picks.ts';
 import { forgetRequest } from './tonight-session.ts';
-import { forgetAboutAsked } from './visitor.ts';
+import { forgetAboutAsked, noteDeletion } from './visitor.ts';
 import { forgetVisits } from './visits.ts';
 
 type Step = 'idle' | 'confirm' | 'working' | 'done' | 'failed';
@@ -51,6 +51,8 @@ export function ResetProfile() {
 
   const remove = async () => {
     go('working');
+    // Before the request: a save made earlier, here or in another tab, then starts no new profile.
+    noteDeletion();
     try {
       await api('/api/v1/profile', { method: 'DELETE' });
       forgetAboutAsked();

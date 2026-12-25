@@ -66,6 +66,11 @@ export function removeKey(key: string): void {
   } catch {}
 }
 
+/** A new value each time a page of this browser asks to delete the profile. */
+const DELETION_KEY = 'cinematch.deletion';
+export const lastDeletion = (): string | null => readKey(DELETION_KEY);
+export const noteDeletion = (): void => writeKey(DELETION_KEY, Math.random().toString(36).slice(2));
+
 /** Keeps the summary for the next visit and switches the block on this page. */
 export function rememberSummary(s: Summary): void {
   const stored = `${s.marked},${s.tasteFilms}`;

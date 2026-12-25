@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { MAX_EXCLUDE as API_MAX_EXCLUDE } from '../../server/recommend-service.ts';
-import { canAskMore, capExclude, excludeFor, heldLines, MAX_EXCLUDE, newChain, replacementOf, requestKey, restoredItems, retryChain, withPage, withRejected, type Chain } from '../pick-chain.ts';
+import { canAskMore, capExclude, excludeFor, heldLines, MAX_EXCLUDE, newChain, replacementOf, requestKey, requestOfCard, restoredItems, retryChain, withPage, withRejected, type Chain } from '../pick-chain.ts';
 
 const ids = (from: number, to: number) => Array.from({ length: to - from + 1 }, (_, i) => `Q${from + i}`);
 /** A chain with `n` full pages shown: Q1-Q5, Q6-Q10 and so on. */
@@ -126,4 +126,10 @@ describe('a card replaced in place', () => {
     expect(capExclude(['Q1'], ['Q1', 'Q2', 'Q2', 'Q3'])).toEqual(['Q1', 'Q2', 'Q3']);
     expect(capExclude(ids(1, 99), ['Q200', 'Q201'])).toEqual([...ids(1, 99), 'Q200']);
   });
+});
+
+it('a rating names the request of its own card, and none when that answer was not stored', () => {
+  const items = [{ film: { id: 'Q1' }, requestId: 'later' }, { film: { id: 'Q2' }, requestId: null }];
+  const page = { requestId: 'first' };
+  expect(['Q1', 'Q2', 'Q3'].map((id) => requestOfCard(items, page, id))).toEqual(['later', undefined, 'first']);
 });

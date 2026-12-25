@@ -142,6 +142,46 @@ test('after a delete two saves at once start one profile, also from a tab left o
   expect(await profileCount(page)).toBe(before);
 });
 
+test('a save still on its way when the profile is deleted fails and starts no profile; "Try again" does', async ({ page, context }) => {
+  const other = await context.newPage();
+  await openSearch(page, 'Memento');
+  await addButton(page, 'Memento').click();
+  await expect.poll(() => savedTitles(page)).toEqual(['Memento']);
+  const before = await profileCount(page);
+  await openSearch(other, 'Amélie');
+  let release!: () => void;
+  const held = new Promise<void>((r) => (release = r));
+  await other.route('**/api/v1/reactions', async (route) => {
+    await held;
+    await route.continue();
+  });
+  const sent = other.waitForRequest('**/api/v1/reactions');
+  await addButton(other, 'Amélie').click();
+  await sent;
+
+  await page.goto('/you/data');
+  const reset = page.getByTestId('reset');
+  await reset.getByRole('button', { name: t.reset.action }).click();
+  await reset.getByRole('alertdialog').getByRole('button', { name: t.reset.action }).click();
+  await expect(reset.getByText(t.reset.done)).toBeVisible();
+  release();
+  await expect(message(other)).toContainText(t.actions.failed);
+  expect(await profileCount(page)).toBe(before - 1);
+
+  await message(other).getByRole('button', { name: t.actions.tryAgain }).click();
+  await expect.poll(() => savedTitles(page)).toEqual(['Amélie']);
+  expect(await profileCount(page)).toBe(before);
+});
+
+test('a form of answers sent empty starts no profile', async ({ page, context }) => {
+  const before = await profileCount(page);
+  await page.goto('/onboarding');
+  await page.getByTestId('about-continue').click();
+  await expect(tasteRows(page).first()).toBeVisible();
+  expect(await deviceCookie(context)).toBeUndefined();
+  expect(await profileCount(page)).toBe(before);
+});
+
 test('a link to films like one film shows its picks and starts no profile; a mark there does', async ({ page, context }) => {
   const before = await profileCount(page);
   await page.goto(`/?like=${MEMENTO}`);
@@ -203,6 +243,7 @@ test.describe('a blocked cookie', () => {
     await expect(pickCards(page).first()).toContainText(reason);
 
     await page.goto('/onboarding');
+    await page.getByTestId('about-year-input').fill('1990');
     await page.getByTestId('about-continue').click();
     await expect(page.getByTestId('about-status')).toHaveText(reason);
     await openTaste(page);

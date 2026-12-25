@@ -31,25 +31,28 @@ function browser({ cookies = true, locks = true } = {}) {
     return mine;
   };
   vi.stubGlobal('navigator', locks ? { locks: { request } } : {});
+  const store = new Map<string, string>();
+  vi.stubGlobal('localStorage', { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => store.set(k, v) });
   return { jar: () => jar, allowCookies: () => (cookies = true), restore: (persisted: boolean) => listeners.get('pageshow')!({ persisted }) };
 }
 
-/** A server with one device cookie; a test replaces `answer` to break one route. */
+/** A server with one device cookie, which a request carries as it was when it left; a test replaces `answer` to break one route. */
 function server() {
   const state = { calls: [] as string[], profile: false, profiles: 0, saved: [] as string[], answer: undefined as ((path: string) => Response | Promise<Response> | undefined) | undefined };
   vi.stubGlobal('fetch', async (path: string, init?: RequestInit) => {
     state.calls.push(path);
+    const sentWith = state.profile;
     await new Promise((r) => setTimeout(r, 1));
     init?.signal?.throwIfAborted();
     const own = state.answer?.(path);
     if (own) return own;
     if (path === START) {
-      const started = !state.profile;
+      const started = !sentWith;
       state.profile = true;
       if (started) state.profiles += 1;
       return Response.json({ started });
     }
-    if (!state.profile) return refused(false);
+    if (!sentWith) return refused(false);
     state.saved.push((JSON.parse(String(init?.body)) as { filmId: string }).filmId);
     return Response.json({ marked: state.saved.length });
   });
@@ -110,6 +113,33 @@ describe('the first save of a browser', () => {
     await Promise.all([save(client, 'Q2'), save(client, 'Q3')]);
     expect(srv.state.profiles).toBe(2);
     expect(srv.count(START)).toBe(2);
+  });
+
+  it('starts no other profile for a save that was on its way while the first start ended', async () => {
+    const srv = server();
+    let answer!: (r: Response) => void;
+    srv.state.answer = (path) => (path === SAVE && srv.count(SAVE) === 1 ? new Promise<Response>((r) => (answer = r)) : undefined);
+    const client = await page();
+    const late = outcome(save(client, 'Q1'));
+    await vi.waitFor(() => expect(answer).toBeDefined());
+    expect(await outcome(save(client, 'Q2'))).toBe('saved');
+    answer(refused(false));
+    expect(await late).toBe('saved');
+    expect(srv.count(START)).toBe(1);
+  });
+
+  it('starts no profile for a save that was on its way when the profile was deleted; a tap after it does', async () => {
+    const srv = server();
+    srv.state.answer = (path) => (path === SAVE ? refused(true) : undefined);
+    const client = await page();
+    const { noteDeletion } = await import('../visitor.ts');
+    const early = save(client, 'Q1').catch((e: unknown) => e);
+    noteDeletion();
+    expect(client.saveFailure(await early)).toBe('failed');
+    expect(srv.state.calls).toEqual([SAVE]);
+    srv.state.answer = undefined;
+    expect(await outcome(save(client, 'Q2'))).toBe('saved');
+    expect(srv.state.profiles).toBe(1);
   });
 });
 

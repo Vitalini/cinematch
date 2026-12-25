@@ -1,4 +1,5 @@
 import { t } from '../i18n/index.ts';
+import { lastDeletion } from './visitor.ts';
 
 export class ApiError extends Error {
   constructor(
@@ -94,6 +95,8 @@ async function within<T>(signal: AbortSignal | undefined, ms: number | undefined
 const START_LIMIT_MS = 10_000;
 /** The start that runs now: every refused save of this page waits for the same one. */
 let starting: Promise<unknown> | null = null;
+/** How many starts have ended well on this page. */
+let started = 0;
 /** The server answered a start, and the cookie did not come back: until a reload no save asks for another profile. */
 let blocked = false;
 
@@ -142,25 +145,31 @@ function waitFor(promise: Promise<unknown>, signal: AbortSignal | undefined): Pr
 /** Starts the profile of this browser, once for all saves that wait for it. The server keeps a profile that exists. */
 async function ensureProfile(signal: AbortSignal | undefined): Promise<void> {
   if (blocked || !keepsCookies()) throw cookieBlocked();
-  starting ??= within(undefined, START_LIMIT_MS, (limit) => inProfileLock(() => send('/api/v1/session', { method: 'POST', body: {} }, limit), limit)).finally(() => {
-    starting = null;
-  });
+  starting ??= within(undefined, START_LIMIT_MS, (limit) => inProfileLock(() => send('/api/v1/session', { method: 'POST', body: {} }, limit), limit))
+    .then(() => void started++)
+    .finally(() => {
+      starting = null;
+    });
   await waitFor(starting, signal);
 }
 
 /**
  * Calls the CineMatch API and throws an `ApiError` with a dictionary message on failure. A write that
- * the server refuses because this browser has no profile starts one and is sent once more. Nothing
- * else is repeated: after a lost answer the write may have been saved.
+ * the server refuses because this browser has no profile starts one and is sent once more. A write made
+ * before the person deleted the profile fails instead: it must not bring a profile back. Nothing else is
+ * repeated: after a lost answer the write may have been saved.
  */
 export function api<T>(path: string, init: ApiInit = {}): Promise<T> {
+  const deletion = lastDeletion();
+  const before = started;
   return within(init.signal, init.timeoutMs, async (signal) => {
     try {
       return await send<T>(path, init, signal);
     } catch (err) {
-      if (!refusedForNoProfile(err)) throw err;
+      if (!refusedForNoProfile(err) || lastDeletion() !== deletion) throw err;
     }
-    await ensureProfile(signal);
+    // A start that ended while this write was on its way serves it too.
+    if (started === before) await ensureProfile(signal);
     try {
       return await send<T>(path, init, signal);
     } catch (err) {

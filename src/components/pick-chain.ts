@@ -84,3 +84,10 @@ export function heldLines<T extends { film: { id: string }; whyKey: string }>(it
 
 /** A next page can be asked for: the last one was full, and the films to leave out fit the API's limit. */
 export const canAskMore = (chain: Chain, shown: number): boolean => shown >= PICKS_K && unique([...chain.pages.flat(), ...chain.rejected]).length <= MAX_EXCLUDE;
+
+/**
+ * The request a rating of a card is saved with: the one that brought the card. A replaced card came from a
+ * later one, which is none when its answer was not stored. A card that is gone counts to the page.
+ */
+export const requestOfCard = (items: readonly { film: { id: string }; requestId: string | null }[] | null, page: { requestId: string | null } | null | undefined, id: string): string | undefined =>
+  (items?.find((i) => i.film.id === id) ?? page)?.requestId ?? undefined;

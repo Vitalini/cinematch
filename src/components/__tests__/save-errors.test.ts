@@ -7,3 +7,9 @@ it('no component names the failed-save line itself', () => {
   expect(files.length).toBeGreaterThan(50);
   expect(files.filter((f) => readFileSync(f, 'utf8').includes('t.actions.failed'))).toEqual([]);
 });
+
+it('the About you step passes each failure through its reason', () => {
+  const source = readFileSync('src/components/AboutYou.tsx', 'utf8');
+  expect(source.match(/catch \(err\) \{\s*setStatus\(saveFailure\(err\)/g)).toHaveLength(2);
+  expect(source.match(/catch \(err\)/g)).toHaveLength(2);
+});
