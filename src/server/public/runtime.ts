@@ -5,6 +5,7 @@ import type { SimilarityScale } from '../../engine/scale.ts';
 import type { CandidateSource } from '../../engine/types.ts';
 import { admittedIds, createPgSource } from '../candidates.ts';
 import { catalogKnowsAWord } from '../parse-text.ts';
+import { releaseList } from '../release-list.ts';
 import { getRuntime, type Runtime } from '../runtime.ts';
 import { createScaleCache, scaleKey, type ScaleCache } from '../scale-cache.ts';
 import type { SearchIndex } from '../search.ts';
@@ -29,6 +30,8 @@ export interface PublicRuntime {
   knowsWord(words: readonly string[]): Promise<boolean>;
   /** The films an answer for `band` may name on `today`: visible, with an embedding, and suitable. */
   admitted(band: AgeBand, today: string): Promise<ReadonlySet<string>>;
+  /** The catalogue films of "New releases" that a source reports in cinemas somewhere. `admitted` still decides. */
+  cinemaReleases(band: AgeBand, today: string): Promise<string[]>;
 }
 
 /** The embedding model did not load. The loader's message can hold a file path, so it is not kept. */
@@ -107,6 +110,12 @@ async function admittedOf(catalog: PublicCatalog, band: AgeBand, today: string):
   return set;
 }
 
+async function cinemaReleasesOf(rt: Runtime, band: AgeBand, today: string): Promise<string[]> {
+  // With the rule of the band, the films it leaves out take no place of the capped list.
+  const { items } = await releaseList(rt.db, { window: 'now', today, rule: bandRule(band, today) });
+  return items.filter((i) => i.inCatalogue && i.cinemaRelease).map((i) => i.id);
+}
+
 async function embedderOf(catalog: PublicCatalog): Promise<Embedder> {
   const { rt, modelFailedAt } = catalog;
   // The app may have loaded the model since.
@@ -137,6 +146,7 @@ export function publicRuntime(catalog: PublicCatalog, work: Work): PublicRuntime
     details: (id) => work.step(() => publicDetails(rt.db, id)),
     knowsWord: (words) => work.step(() => catalogKnowsAWord(rt.db, words)),
     admitted: (band, today) => work.step(() => admittedOf(catalog, band, today)),
+    cinemaReleases: (band, today) => work.step(() => cinemaReleasesOf(rt, band, today)),
   };
 }
 

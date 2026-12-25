@@ -26,6 +26,8 @@ const FOUND: Call[] = [
   ['recommend', { text: TEXT }],
   ['recommend', { mood: 'tense', ageBand: 'adult', taste: { loved: LOVED, disliked: [byTitle('Airplane!')] } }],
   ['similar', { film: 'Paddington', modifiers: ['lighter'], taste: { loved: LOVED } }],
+  ['fresh', { taste: { loved: LOVED } }],
+  ['fresh', { cinemaRelease: true, ageBand: 'adult' }],
   ['films/search?q=paddington'],
   [`films/${byTitle('Chef')}?ageBand=adult`],
   ['openapi.json'],
@@ -208,11 +210,11 @@ describe('the console', () => {
     const res = await POST(post({ ...body, mood: 'cozy' }));
     expect(res.status).toBe(500);
     expect(await res.text()).not.toContain('quokkaword');
-    expect((await send(['similar', { film: LOVED[0], exclude: ['Q777000111'] }])).status).toBe(500);
+    for (const call of [['similar', { film: LOVED[0], exclude: ['Q777000111'] }], ['fresh', { exclude: ['Q777000111'] }]] satisfies Call[]) expect((await send(call)).status).toBe(500);
     vi.spyOn(h.db, 'execute').mockRejectedValue(new RangeError('failed for quokkaword'));
     expect((await send(['films/search?q=paddington'])).status).toBe(500);
     expect((await send([`films/${LOVED[0]}`])).status).toBe(500);
-    expect(lines).toEqual(['recommend', 'similar', 'search', 'facts'].map((operation) => `[cinematch] public ${operation} 500 RangeError`));
+    expect(lines).toEqual(['recommend', 'similar', 'fresh', 'search', 'facts'].map((operation) => `[cinematch] public ${operation} 500 RangeError`));
   });
 
   it('gives a failed model load no line of its own', async () => {
@@ -236,7 +238,7 @@ describe('the modules behind a public route', () => {
     const door = 'src/server/public/runtime.ts';
     const seen = new Map<string, string[]>();
     const queue = globSync('src/app/api/public/v1/**/route.ts', { cwd: fromRoot() }).map((f) => fromRoot(f));
-    expect(queue).toHaveLength(5);
+    expect(queue).toHaveLength(6);
     for (let file = queue.pop(); file; file = queue.pop()) {
       const name = relative(fromRoot(), file);
       if (seen.has(name)) continue;
@@ -247,7 +249,7 @@ describe('the modules behind a public route', () => {
     }
     expect(seen.size).toBeGreaterThan(20);
     const modules = [...seen.keys()];
-    const banned = ['api', 'recommend-service', 'profile', 'themes', 'films', 'session', 'reactions', 'about-store', 'stats', 'series'].map((m) => `src/server/${m}.ts`);
+    const banned = ['api', 'recommend-service', 'profile', 'themes', 'films', 'session', 'reactions', 'about-store', 'stats', 'series', 'releases'].map((m) => `src/server/${m}.ts`);
     for (const file of banned) expect(existsSync(fromRoot(file)), file).toBe(true);
     expect(modules.filter((m) => banned.includes(m))).toEqual([]);
     expect(modules.filter((m) => m.startsWith('src/server/admin/')).sort()).toEqual(['src/server/admin/access.ts', 'src/server/admin/peer.ts']);

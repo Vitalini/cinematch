@@ -223,6 +223,8 @@ it('treats a call with no band as one that says 16_17, in every operation', asyn
     ['similar', { film: 'paddington', k: 10 }],
     ['similar', { film: r }],
     ['similar', { film: 'Chef' }],
+    ['fresh', { k: 10 }],
+    ['fresh', { cinemaRelease: true, k: 10 }],
   ];
   const gets = ['films/search?q=paddington', 'films/search?q=chef', 'films/search?q=the&limit=30', `films/${PADDINGTON}?`, `films/${r}?`];
   const pairs: Array<[Call, Call]> = [
@@ -252,6 +254,8 @@ it('puts no TMDB value, no plot and no embedding text into any answer', async ()
     ['recommend', { mood: 'cozy', k: 10, ageBand: 'adult' }],
     ['recommend', { text: 'films like Arrival', k: 10 }],
     ['similar', { film: 'Arrival', k: 10, taste: { loved: [TOTORO] } }],
+    ['fresh', { ageBand: 'adult' }],
+    ['fresh', { cinemaRelease: true, ageBand: 'adult' }],
     ['films/search?q=the&limit=30&ageBand=adult'],
     ...[PADDINGTON, TOTORO, CHEF].map((id): Call => [`films/${id}?ageBand=adult`]),
   ];

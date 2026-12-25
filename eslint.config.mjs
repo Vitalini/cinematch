@@ -12,7 +12,7 @@ const TMDB_BAN = {
 };
 
 const PROFILE_MESSAGE = 'The public API must not reach a stored profile.';
-const PROFILE_MODULES = ['api', 'recommend-service', 'profile', 'themes', 'films', 'session', 'reactions', 'about-store', 'stats', 'series'];
+const PROFILE_MODULES = ['api', 'recommend-service', 'profile', 'themes', 'films', 'session', 'reactions', 'about-store', 'stats', 'series', 'releases'];
 
 /** Bans the server modules that read or write a stored profile, by the folder a file imports them from, and the profile tables. */
 const profileBan = (from, modules = PROFILE_MODULES) => ({

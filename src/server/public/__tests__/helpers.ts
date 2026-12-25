@@ -2,6 +2,7 @@ import type { PGlite } from '@electric-sql/pglite';
 import { sql } from 'drizzle-orm';
 import { vi } from 'vitest';
 import { GET as facts } from '../../../app/api/public/v1/films/[id]/route.ts';
+import { POST as fresh } from '../../../app/api/public/v1/fresh/route.ts';
 import { GET as search } from '../../../app/api/public/v1/films/search/route.ts';
 import { GET as openapi } from '../../../app/api/public/v1/openapi.json/route.ts';
 import { POST as recommend } from '../../../app/api/public/v1/recommend/route.ts';
@@ -9,6 +10,7 @@ import { POST as similar } from '../../../app/api/public/v1/similar/route.ts';
 import { EMBEDDING_DIM, type Embedder } from '../../../data/embed/model.ts';
 import { openDb, type DbHandle } from '../../../db/client.ts';
 import { loadFixtureCatalog } from '../../../db/fixture-catalog.ts';
+import { loadFixtureReleases } from '../../../db/load-fixture.ts';
 import { fixtureCandidates } from '../../../engine/__tests__/fixture-source.ts';
 import { peerStamp } from '../../admin/peer.ts';
 import { createPgSource } from '../../candidates.ts';
@@ -35,6 +37,7 @@ export const stubEmbedder: Embedder = {
 export async function openCatalog(): Promise<DbHandle> {
   const h = await openDb('memory:');
   await loadFixtureCatalog(h.db);
+  await loadFixtureReleases(h.db, TODAY);
   return h;
 }
 
@@ -54,9 +57,11 @@ export const post = (body: unknown, headers: Record<string, string> = {}, path =
 /** One public request: a path with its query, and the body of a POST. */
 export type Call = readonly [path: string, body?: object];
 
+const POSTS: Record<string, typeof recommend> = { recommend, similar, fresh };
+
 /** Sends a request to the route file that serves its path. */
 export function send([path, body]: Call, headers: Record<string, string> = {}): Promise<Response> {
-  if (body) return (path === 'similar' ? similar : recommend)(post(body, headers, path));
+  if (body) return POSTS[path]!(post(body, headers, path));
   const req = new Request(`${URL_BASE}${path}`, { headers: fromHere(headers) });
   if (path === 'openapi.json') return openapi(req);
   const id = new URL(req.url).pathname.split('/').at(-1)!;

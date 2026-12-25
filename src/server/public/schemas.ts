@@ -82,6 +82,22 @@ export const similarRequest = z
   })
   .strict();
 
+export const freshRequest = z
+  .object({
+    cinemaRelease: z
+      .literal(true)
+      .optional()
+      .describe(
+        'Pick only among films first released in the last 56 days that a source reports in cinemas in some country. It does not say that a cinema shows a film today. New films that the catalogue does not have yet are left out.',
+      ),
+    mood: z.enum(MOOD_IDS).optional().describe('The mood of the evening.'),
+    ageBand: ageBand.optional(),
+    taste: taste.optional(),
+    exclude: exclude.optional(),
+    k,
+  })
+  .strict();
+
 /** The parameters of a query string arrive as texts. */
 export const searchRequest = z
   .object({
@@ -207,6 +223,14 @@ export const similarResponse = z.looseObject({
   ignoredIds,
 });
 export type SimilarAnswer = z.infer<typeof similarResponse>;
+
+export const freshResponse = z.looseObject({
+  items: picks,
+  window: range(z.iso.date()).describe('The release days the picks are from. With `cinemaRelease` the first reported release counts, which can differ from `releaseDate`.'),
+  ...common,
+  ignoredIds,
+});
+export type FreshAnswer = z.infer<typeof freshResponse>;
 
 export const searchResponse = z.looseObject({ items: z.array(film).describe('The best match first.'), ...common });
 export type SearchAnswer = z.infer<typeof searchResponse>;

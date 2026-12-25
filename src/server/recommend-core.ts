@@ -53,7 +53,7 @@ export interface CoreInput {
 }
 
 /** `years` and `released` replace both date limits of the text; a company gives way only to a text that names children. */
-export type ExplicitFields = Pick<RecommendRequest, 'years' | 'released' | 'company'>;
+export type ExplicitFields = Pick<RecommendRequest, 'years' | 'released' | 'company' | 'onlyIds'>;
 
 /** What the server took from the request, so the UI can show it back. */
 export interface Understood {
@@ -130,10 +130,11 @@ interface EngineRequest {
   parsedFirst: boolean;
 }
 
-function withExplicit(request: RecommendRequest, { years, released, company }: ExplicitFields): RecommendRequest {
+function withExplicit(request: RecommendRequest, { years, released, company, onlyIds }: ExplicitFields): RecommendRequest {
   return {
     ...request,
     ...((years || released) && { years, released }),
+    ...(onlyIds && { onlyIds }),
     company: request.company === 'kids' ? 'kids' : (company ?? request.company),
   };
 }

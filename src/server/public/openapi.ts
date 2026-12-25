@@ -1,10 +1,11 @@
 import { z } from 'zod';
 import { errorResponse, ERRORS, type PublicErrorCode } from './errors.ts';
 import { facts } from './facts.ts';
+import { fresh } from './fresh.ts';
 import { recommend } from './recommend.ts';
 import { json } from './respond.ts';
 import type { Method, Operation } from './route.ts';
-import { factsResponse, film, filmFacts, pick, recommendResponse, searchResponse, similarResponse } from './schemas.ts';
+import { factsResponse, film, filmFacts, freshResponse, pick, recommendResponse, searchResponse, similarResponse } from './schemas.ts';
 import { search } from './search.ts';
 import { similar } from './similar.ts';
 
@@ -74,6 +75,16 @@ export const OPERATIONS: Row[] = [
     response: factsResponse,
     errors: [...GET_ERRORS, 'unknown_film'],
     examples: { film: { id: 'Q20382729' } },
+  },
+  {
+    op: fresh,
+    method: 'POST',
+    path: '/fresh',
+    summary: 'Picks among the films of the last two years',
+    response: freshResponse,
+    errors: POST_ERRORS,
+    // The fixture films are old, but its release list is from the day of its build.
+    examples: { cinema: { cinemaRelease: true } },
   },
   {
     op: openapi,

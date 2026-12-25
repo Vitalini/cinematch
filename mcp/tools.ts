@@ -1,5 +1,5 @@
 import type { z } from 'zod';
-import { factsRequest, factsResponse, recommendRequest, recommendResponse, searchRequest, searchResponse, similarRequest, similarResponse } from '../src/server/public/schemas.ts';
+import { factsRequest, factsResponse, freshRequest, freshResponse, recommendRequest, recommendResponse, searchRequest, searchResponse, similarRequest, similarResponse } from '../src/server/public/schemas.ts';
 import type { ApiCall } from './api-client.ts';
 
 export interface Tool extends Pick<ApiCall, 'method' | 'path'> {
@@ -52,5 +52,15 @@ export const TOOLS: readonly Tool[] = [
     path: '/films/{id}',
     input: factsRequest,
     output: factsResponse,
+  },
+  {
+    name: 'fresh_films',
+    title: 'Pick new films',
+    description:
+      'Pick films released in the last two years, optionally for a mood. Use it when the person asks for something new. `cinemaRelease: true` picks only among cinema releases of the last 56 days; never say that a film is in cinemas now, because the answer does not know. An empty list means that the catalogue has no such film. `ageBand` works as in `recommend`.',
+    method: 'POST',
+    path: '/fresh',
+    input: freshRequest,
+    output: freshResponse,
   },
 ];

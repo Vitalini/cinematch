@@ -54,6 +54,8 @@ baselines, and every step runs on your laptop from open data. No account, no API
 - **TV series**: mark a series seen in full or by seasons and rate it; watch time counts toward
   Stats.
 - **Admin**: curate titles, add from Wikidata, run maintenance jobs, manage profiles and restore backups.
+- **For other programs**: a [public API](#use-cinematch-in-your-own-application) with no key, and an
+  [MCP server](#use-cinematch-from-an-ai-assistant-mcp) for AI assistants.
 - **Light and dark themes**, a phone layout, installable as a PWA.
 - **No account, local data.** The profile is anonymous and bound to a signed cookie on your
   device. The fonts and icons ship with the app, so no page asks another host for anything.
@@ -484,6 +486,7 @@ keeps the ratings of its users and sends them with each request.
 |---|---|
 | `POST recommend` | picks for a mood or for a wish in plain English |
 | `POST similar` | picks like one film, by title or id |
+| `POST fresh` | picks of the last two years, or among the last cinema releases |
 | `GET films/search` | films by title |
 | `GET films/{id}` | the facts of one film |
 | `GET openapi.json` | the OpenAPI description, also in [`docs/openapi/public-v1.json`](docs/openapi/public-v1.json) |
@@ -512,6 +515,12 @@ curl -s 'localhost:4310/api/public/v1/films/search?q=arrival'
 curl -s localhost:4310/api/public/v1/films/Q20382729
 ```
 
+**New films.** `POST fresh` picks films released in the last two years; `mood` is optional. With
+`"cinemaRelease": true` it picks among films first released in the last 56 days that a source reports
+in cinemas in some country. That is no cinema programme: it does not say that a cinema shows a film
+today. New films that the catalogue does not have yet are left out, so the list is often short.
+`npm run releases:refresh` updates it.
+
 **More picks.** Send the ids you have shown in `exclude`. It takes 100 ids, and the paging ends
 there. A shorter or empty list means that no more films fit. A search has no next page.
 
@@ -519,6 +528,69 @@ there. A shorter or empty list means that no more films fit. A search has no nex
 you do not know. An unknown field in a request is an error. `catalogVersion` names the build of the
 film data, and `engineVersion` the ranking rules: when one of them changes, the same request may
 give other picks. An edit of a title on the server changes no version.
+
+### Use CineMatch from an AI assistant (MCP)
+
+A host for the [Model Context Protocol](https://modelcontextprotocol.io/) can call the public API
+through a small server in this repository. The host starts it as a program and talks to it over
+standard input and output. It opens no catalogue: it sends each call to a running CineMatch.
+
+1. Get the code. You need Node.js 22.13 or newer:
+
+```bash
+git clone https://github.com/Vitalini/cinematch.git && cd cinematch
+npm ci
+```
+
+2. Build a catalogue and start the app. The quick way has 48 films, needs no key and no model, and
+   answers moods and titles. A typed wish needs the model: `npm run model:fetch`.
+
+```bash
+npm run setup:fixture
+npm run build
+DATABASE_URL=pglite:data/pglite-fixture npm run start
+```
+
+   The full way is `npm run setup`, `npm run build`, `npm run start`, as in the
+   [Quick start](#quick-start). One running app serves every host.
+
+3. Add the server to the configuration of your host. Many hosts read this form. Write the full path
+   of your clone:
+
+```json
+{
+  "mcpServers": {
+    "cinematch": {
+      "command": "npm",
+      "args": ["--prefix", "/absolute/path/to/cinematch", "run", "--silent", "mcp"],
+      "env": { "CINEMATCH_URL": "http://localhost:4310" }
+    }
+  }
+}
+```
+
+Keep `--silent`: without it npm prints a banner into the channel of the protocol. For an app on
+another port, change `CINEMATCH_URL`.
+
+| Tool | Takes | Gives |
+|---|---|---|
+| `recommend` | a mood or a typed wish, with an optional runtime, company, release range and taste | picks, each with a reason, and how the request was read |
+| `search_films` | a title or a part of it | films with the ids that the other tools take |
+| `similar_films` | a film by id or title, and how the picks should differ | the film that was used, other matches of the title, and picks |
+| `film_facts` | an id | the facts of one film, with an excerpt and its credit |
+| `fresh_films` | an optional mood, or `cinemaRelease` | picks of the last two years, or among the last cinema releases |
+
+Every tool takes `ageBand`, and the [age bands](#age-bands), the limits and the licences are those
+of the API.
+
+**Where it works.** `localhost` is the machine or the container in which the MCP server runs.
+
+- The app and the MCP server must share that machine. In a container they need the same network
+  namespace: an app outside it does not answer to `localhost`.
+- For an app on another machine, `CINEMATCH_URL` is the `https` address of an instance with
+  `PUBLIC_API=open` behind a proxy ([Who may call](#who-may-call)). The MCP server refuses plain
+  `http` to any other machine, so a taste or a text never leaves unencrypted.
+- A host that takes only remote MCP servers cannot start this one.
 
 ### Who may call
 
@@ -556,7 +628,7 @@ limit.
 |---|---|---|
 | Calls of one address | 60 in a minute (`PUBLIC_API_RATE_PER_MIN`) | 429 `rate_limited` |
 | Calls of all addresses | 600 in a minute (`PUBLIC_API_TOTAL_PER_MIN`) | 503 `busy` |
-| `recommend` and `similar` | 1 runs, 4 wait up to 10 seconds | 503 `busy` |
+| `recommend`, `similar` and `fresh` | 1 runs, 4 wait up to 10 seconds | 503 `busy` |
 | `films` and `openapi.json` | 2 run, 20 wait up to 5 seconds | 503 `busy` |
 | Work on one call | 10 seconds | 503 `busy` |
 | Body | 16 KB, sent within 5 seconds | 413 `body_too_large`, 408 `request_timeout` |
@@ -765,6 +837,7 @@ src/
 eval/golden/   queries and labels of the three golden sets
 fixtures/      the 48-film fixture catalog
 e2e/           Playwright specs
+mcp/           the MCP server, a client of the public API
 scripts/       the gate, the scans, the CLI and helpers
 docs/openapi/  the description of the public API, made by npm run openapi
 .docs/         plans and solution notes

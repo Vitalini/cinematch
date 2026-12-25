@@ -94,6 +94,7 @@ describe('real answers', () => {
       ['recommend', { text: 'a crime series' }],
     ],
     'POST /similar': [['similar', { film: 'the', ageBand: 'adult' }]],
+    'POST /fresh': [['fresh', { taste: { loved: ['Q1'] } }]],
     'GET /films/search': [['films/search?q=paddington']],
     'GET /films/{id}': [['films/Q20382729']],
     'GET /openapi.json': [['openapi.json']],

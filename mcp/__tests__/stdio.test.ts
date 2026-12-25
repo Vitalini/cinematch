@@ -1,4 +1,5 @@
 import { spawn } from 'node:child_process';
+import { readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import type { ServerResponse } from 'node:http';
 import { Client } from '@modelcontextprotocol/client';
@@ -15,8 +16,9 @@ import { fixtureApp, listen, type TestApp } from './fixture-app.ts';
 
 vi.mock('../../src/server/runtime.ts', async (original) => ({ ...(await original<typeof import('../../src/server/runtime.ts')>()), getRuntime: vi.fn() }));
 
-/** The command of the README. */
-const COMMAND = { command: 'npm', args: ['--prefix', fromRoot(), 'run', '--silent', 'mcp'], cwd: tmpdir() };
+/** The configuration the README shows, with the folder of this checkout. */
+const { cinematch } = (JSON.parse(/```json\n([^`]*mcpServers[^`]*)```/.exec(readFileSync(fromRoot('README.md'), 'utf8'))![1]!) as { mcpServers: Record<string, { command: string; args: string[]; env: Record<string, string> }> }).mcpServers;
+const COMMAND = { command: cinematch!.command, args: cinematch!.args.map((arg) => arg.replace('/absolute/path/to/cinematch', fromRoot())), cwd: tmpdir() };
 const ERAS = { modern: { pin: '2026-07-28' }, legacy: 'legacy' } as const;
 
 let h: DbHandle;
@@ -64,20 +66,21 @@ const CALLS: Array<[tool: string, args: Record<string, unknown>, path: string, b
   ['search_films', { q: 'arival', limit: 5 }, 'films/search?q=arival&limit=5'],
   ['similar_films', { film: 'Arrival', modifiers: ['lighter'] }, 'similar', { film: 'Arrival', modifiers: ['lighter'] }],
   ['film_facts', { id: 'Q20382729', ageBand: 'adult' }, 'films/Q20382729?ageBand=adult'],
+  ['fresh_films', { cinemaRelease: true, mood: 'feel_good', k: 2 }, 'fresh', { cinemaRelease: true, mood: 'feel_good', k: 2 }],
 ];
 
 describe('the tools', () => {
   it('match the operations of the API', () => {
     const rows = OPERATIONS.filter(({ op }) => op.name !== 'openapi');
     const known = TOOLS.map(({ method, path, input, output }) => rows.find((r) => r.method === method && r.path === path && r.op.request === input && r.response === output)?.op.name);
-    expect(known).toEqual(['recommend', 'search', 'similar', 'facts']);
+    expect(known).toEqual(['recommend', 'search', 'similar', 'facts', 'fresh']);
     expect(rows).toHaveLength(TOOLS.length);
   });
 
   it.each(['modern', 'legacy'] as const)('answer as the API does, %s protocol', async (era) => {
     const client = await connect(app.url, era);
     const { tools } = await client.listTools();
-    expect(tools.map((t) => t.name)).toEqual(['recommend', 'search_films', 'similar_films', 'film_facts']);
+    expect(tools.map((t) => t.name)).toEqual(['recommend', 'search_films', 'similar_films', 'film_facts', 'fresh_films']);
     for (const tool of tools) {
       expect(tool.description).toBeTruthy();
       expect(tool.inputSchema).toMatchObject({ type: 'object', properties: { ageBand: { enum: expect.arrayContaining(['adult']) } } });
