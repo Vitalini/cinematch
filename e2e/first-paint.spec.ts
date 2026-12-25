@@ -105,6 +105,26 @@ for (const width of [390, 1440]) {
   }
 }
 
+for (const width of [320, 1440]) {
+  test(`the order of New releases stays when the profile answers at ${width} px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await startProfile(page);
+    const box = async () => (await page.locator('.release-tools > .lists-order').boundingBox())!;
+    const order = page.getByRole('combobox', { name: t.releases.orderLabel });
+    const [line, sameLine] = await aroundTheProfile(page, '/new-releases', box, () => expect(page.getByTestId('release-list')).toHaveAttribute('aria-busy', 'false'));
+    expect(sameLine).toEqual(line);
+    await expect(order).toBeHidden();
+    expect((await page.request.post('/api/v1/reactions', { data: { filmId: 'Q190525', kind: 'love' } })).ok()).toBe(true);
+    // One visit lets the browser remember that there is a taste.
+    await page.goto('/new-releases');
+    await expect(order).toBeVisible();
+    const [choice, sameChoice] = await aroundTheProfile(page, '/new-releases', box, () => expect(page.getByTestId('release-list')).toHaveAttribute('aria-busy', 'false'));
+    expect(sameChoice).toEqual(choice);
+    expect(choice.width).not.toBe(line.width);
+    await expect(order).toBeVisible();
+  });
+}
+
 test.describe('on a 1440 px desktop', () => {
   test.use({ viewport: { width: 1440, height: 1000 }, deviceScaleFactor: 1, isMobile: false, hasTouch: false });
 
