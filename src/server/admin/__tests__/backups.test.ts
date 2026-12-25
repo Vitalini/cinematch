@@ -12,7 +12,7 @@ import { openDb } from '../../../db/client.ts';
 import { profile } from '../../../db/schema.ts';
 import { fromRoot } from '../../../paths.ts';
 import { getRuntime, type Runtime } from '../../runtime.ts';
-import { backupDir, createBackup, deleteBackup, listBackups, requireBackup, restoreBackup } from '../backups.ts';
+import { backupDir, createBackup, deleteBackup, listBackups, requireBackup, restoreBackup, type BackupKind } from '../backups.ts';
 
 const root = mkdtempSync(join(tmpdir(), 'cm-backup-'));
 const live = join(root, 'pglite');
@@ -29,9 +29,18 @@ afterAll(async () => {
 
 const rt = () => getRuntime();
 const label = async (r: Runtime) => (await r.db.select({ label: profile.label }).from(profile))[0]?.label ?? null;
+/** A backup record with a folder of one small file, for a test that never opens it: a real copy of the data folder is 39 MB. */
+function placeBackup(name: string, kind: BackupKind, createdAt: string): void {
+  const dir = backupDir(live);
+  mkdirSync(join(dir, name), { recursive: true });
+  writeFileSync(join(dir, name, 'PG_VERSION'), '18');
+  writeFileSync(join(dir, `${name}.json`), JSON.stringify({ name, kind, createdAt, catalogVersion: 'x', counts: {}, bytes: 0 }));
+}
 const mb = (n: number) => Math.round(n / 1048576);
 
-describe('backups and restore on a PGlite folder', () => {
+// Every step here copies or opens a whole data folder, so the disk of a busy machine sets the time. No test checks the
+// speed: the limit only ends a copy or a restore that never comes back.
+describe('backups and restore on a PGlite folder', { timeout: 120_000 }, () => {
   it('backs up, restores the old data and keeps the replaced folder', async () => {
     const r = await rt();
     await r.db.insert(profile).values({ label: 'before' });
@@ -94,29 +103,30 @@ describe('backups and restore on a PGlite folder', () => {
   it('refuses a partial copy, a record file and a folder without its record', async () => {
     const r = await rt();
     const dir = backupDir(live);
-    const info = await createBackup(r, 'manual');
-    cpSync(join(dir, info.name), join(dir, `${info.name}.partial`), { recursive: true });
-    cpSync(join(dir, info.name), join(dir, 'cinematch-no-record'), { recursive: true });
-    for (const bad of [`${info.name}.partial`, `${info.name}.json`]) {
+    const name = 'cinematch-whole-manual';
+    placeBackup(name, 'manual', '2026-01-02T00:00:00.000Z');
+    for (const other of [`${name}.partial`, 'cinematch-no-record']) cpSync(join(dir, name), join(dir, other), { recursive: true });
+    for (const bad of [`${name}.partial`, `${name}.json`]) {
       expect(() => deleteBackup(r, bad), bad).toThrow(/Not a backup name/);
       await expect(restoreBackup(bad), bad).rejects.toThrow(/Not a backup name/);
       expect(() => requireBackup(r, bad), bad).toThrow(/Not a backup name/);
     }
     expect(() => requireBackup(r, 'cinematch-no-record')).toThrow(/No such backup/);
-    expect(() => requireBackup(r, info.name)).not.toThrow();
+    expect(() => requireBackup(r, name)).not.toThrow();
     expect(() => deleteBackup(r, 'cinematch-no-record')).toThrow(/No such backup/);
     await expect(restoreBackup('cinematch-no-record')).rejects.toThrow(/No such backup/);
-    expect(existsSync(join(dir, `${info.name}.json`))).toBe(true);
-    deleteBackup(r, info.name);
-    rmSync(join(dir, `${info.name}.partial`), { recursive: true, force: true });
+    expect(existsSync(join(dir, `${name}.json`))).toBe(true);
+    deleteBackup(r, name);
+    rmSync(join(dir, `${name}.partial`), { recursive: true, force: true });
     rmSync(join(dir, 'cinematch-no-record'), { recursive: true, force: true });
   });
 
   it('keeps the five newest automatic backups', async () => {
     const r = await rt();
-    for (let i = 0; i < 7; i++) await createBackup(r, 'auto');
-    const autos = listBackups(r).backups.filter((b) => b.kind === 'auto');
-    expect(autos).toHaveLength(5);
+    for (let i = 1; i <= 6; i++) placeBackup(`cinematch-day-${i}-auto`, 'auto', `2026-01-0${i}T00:00:00.000Z`);
+    const newest = await createBackup(r, 'auto');
+    const autos = listBackups(r).backups.filter((b) => b.kind === 'auto').map((b) => b.name);
+    expect(autos).toEqual([newest.name, ...[6, 5, 4, 3].map((i) => `cinematch-day-${i}-auto`)]);
     expect(readdirSync(backupDir(live)).filter((f) => f.includes('-auto') && !f.endsWith('.json'))).toHaveLength(5);
   });
 
