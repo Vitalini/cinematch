@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { choosePack, openTaste, packProgress, ratingOf, showAllFilms, tasteRows } from './taste.ts';
+import { choosePack, openPacks, openTaste, packProgress, ratingOf, showAllFilms, tasteRows } from './taste.ts';
 import { t } from '../src/i18n/index.ts';
 import { readFixture } from '../src/db/load-fixture.ts';
 import { titlesOf } from './pick-helpers.ts';
@@ -127,6 +127,8 @@ for (const colorScheme of ['light', 'dark'] as const) {
     const { themes } = (await (await page.request.get('/api/v1/onboarding')).json()) as { themes: { id: string; pack: boolean }[] };
     const packs = themes.filter((th) => th.pack).map((th) => th.id);
     expect(packs.length).toBeGreaterThan(3);
+    await openPacks(page);
+    await expect(page.getByRole('group', { name: `${t.onboarding.packLabel} ${t.onboarding.wellKnown}`, exact: true })).toBeVisible();
     const chips = page.getByTestId('theme-chip');
     const expectWrapped = async () => {
       expect(await page.getByTestId('pack-chips').evaluate((el) => el.scrollWidth - el.clientWidth)).toBe(0);
@@ -143,5 +145,7 @@ for (const colorScheme of ['light', 'dark'] as const) {
     await page.getByTestId('all-packs').click();
     await expect(chips).toHaveCount(4);
     await expect(chips.last()).toHaveAttribute('aria-pressed', 'true');
+    // The button over the films says which pack they are from.
+    await expect(page.getByTestId('packs-toggle')).toContainText((await chips.last().locator('span').first().textContent())!);
   });
 }

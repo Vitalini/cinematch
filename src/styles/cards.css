@@ -799,8 +799,9 @@
   }
 }
 
-/* The rating: three equal parts with a word each, one under the other where a word would not fit.
-   The chosen part fills with the accent. */
+/* The rating: one bar with three equal parts, an icon and a word each. The chosen part has the fill of
+   the main button. A narrow bar has the words alone, and a very narrow one puts them one under the
+   other: a word is never cut. */
 .rating-choice {
   container-type: inline-size;
   display: grid;
@@ -818,42 +819,153 @@
 .rating-choice-options {
   display: grid;
   grid-template-columns: repeat(3, minmax(var(--tap), 1fr));
-  border: 1px solid var(--rule-strong);
-  border-radius: var(--radius-m);
+  gap: 2px;
+  padding: 3px;
+  border-radius: var(--radius-l);
+  background: var(--surface-2);
 }
 
 .rating-choice-option {
   display: flex;
   align-items: center;
   justify-content: center;
+  gap: 3px;
   min-width: 0;
   min-height: var(--tap);
-  padding: 0 var(--space-1);
+  padding: 0;
   border: 0;
-  border-radius: var(--radius-s);
+  border-radius: var(--radius-pill);
   background: transparent;
   color: var(--ink);
-  font-size: var(--text-s);
-  font-weight: var(--weight-medium);
-  text-align: center;
+  font-size: var(--text-2xs);
+  font-weight: var(--weight-control);
+  white-space: nowrap;
   transition: background-color var(--dur-fast) var(--ease), color var(--dur-fast) var(--ease);
+}
+
+.rating-choice-option .icon {
+  width: 15px;
+  height: 15px;
+}
+
+.rating-choice-option:first-child .icon {
+  color: var(--accent);
 }
 
 @media (hover: hover) {
   .rating-choice-option:hover {
-    background: var(--surface-2);
+    background: color-mix(in srgb, var(--ink) 12%, transparent);
   }
 }
 
 .rating-choice-option[aria-checked='true'] {
-  background: var(--accent);
-  color: var(--accent-ink);
+  background: var(--cta);
+  color: var(--cta-ink);
   font-weight: var(--weight-semibold);
 }
 
-@container (max-width: 299px) {
+.rating-choice-option[aria-checked='true'] .icon {
+  color: inherit;
+}
+
+@container (min-width: 22rem) {
+  .rating-choice-option {
+    gap: 5px;
+    font-size: var(--text-xs);
+  }
+
+  .rating-choice-option .icon {
+    width: 17px;
+    height: 17px;
+  }
+}
+
+@container (max-width: 19.5rem) {
+  .rating-choice-option .icon {
+    display: none;
+  }
+}
+
+@container (max-width: 14.5rem) {
   .rating-choice > .rating-choice-options {
     grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* A film as a row on its own scene: the title and the facts over the picture, and the controls on dark
+   glass under them. The picture is behind everything, so a long title grows the row. */
+.scene-row {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  gap: 15px;
+  overflow: clip;
+  min-height: 207px;
+  padding: 17px;
+  border-radius: var(--radius-l);
+  background: var(--night);
+}
+
+.scene-row-art {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+}
+
+.scene-row-art::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(0deg, color-mix(in srgb, var(--night) 90%, transparent) 3%, color-mix(in srgb, var(--night) 45%, transparent) 46%, transparent 95%),
+    linear-gradient(60deg, color-mix(in srgb, var(--night) 40%, transparent), transparent);
+}
+
+/* The shade of the text is whole up to 16 px past it, as everywhere; above that it fades slowly, so the
+   picture has no edge across it. */
+.scene-row .scene-text::before {
+  top: -88px;
+  mask-image:
+    linear-gradient(to right, transparent, #000 16px calc(100% - 16px), transparent),
+    linear-gradient(to bottom, transparent, #000 72px calc(100% - 16px), transparent);
+}
+
+.scene-row-title {
+  font-size: var(--text-xl);
+  overflow-wrap: break-word;
+}
+
+.scene-row-facts {
+  margin-top: 5px;
+  font-size: var(--text-2xs);
+}
+
+.scene-row .rating-choice-options {
+  background: color-mix(in srgb, color-mix(in srgb, var(--night-ink) 9%, var(--night)) 85%, transparent);
+  backdrop-filter: blur(15px);
+}
+
+@media (min-width: 1000px) {
+  .scene-row {
+    min-height: 265px;
+  }
+
+  .scene-row-art::after {
+    background:
+      linear-gradient(0deg, color-mix(in srgb, var(--night) 90%, transparent) 2%, color-mix(in srgb, var(--night) 45%, transparent) 48%, transparent 99%),
+      linear-gradient(60deg, color-mix(in srgb, var(--night) 50%, transparent), transparent);
+  }
+}
+
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .scene-row-art img {
+    transition: transform 650ms var(--ease);
+  }
+
+  .scene-row:hover .scene-row-art img {
+    transform: scale(1.06);
   }
 }
 

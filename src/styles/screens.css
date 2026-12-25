@@ -240,13 +240,84 @@
   transform: rotate(180deg);
 }
 
-/* The Taste screen: what is rated, a search, the packs, and the films of the chosen pack, one per
-   row, with "Show my picks" pinned at the bottom. A laptop has three columns: the packs, the films,
-   and the search over the scales and the last ratings. */
-.onboarding {
+/* The Taste screen: the title with "Show my picks", two buttons that open the packs and the film
+   search in place, the films to rate, and under them what is rated. */
+.taste-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  min-height: var(--tap-main);
+}
+
+.taste-head > .button {
+  flex: none;
+}
+
+.taste-tools {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.taste-tools > .link-button {
+  gap: var(--space-2);
+  font-size: var(--text-control);
+  text-decoration: none;
+}
+
+.taste-tools-chevron {
+  transition: transform var(--dur-fast) var(--ease);
+}
+
+[aria-expanded='true'] > .taste-tools-chevron {
+  transform: rotate(180deg);
+}
+
+.taste-panel {
+  margin-top: var(--space-3);
+}
+
+.taste-rows {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: var(--space-5);
+  align-items: start;
+  gap: 14px;
+  margin-top: 14px;
+}
+
+@media (min-width: 640px) {
+  .taste-rows {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 1000px) {
+  .taste-tools {
+    justify-content: flex-start;
+    gap: var(--space-5);
+  }
+
+  .taste-rows {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 23px;
+    margin-top: var(--space-5);
+  }
+}
+
+.taste-films > .button {
+  margin-top: var(--space-5);
+}
+
+.taste-tally {
+  display: grid;
+  gap: var(--space-3);
+  margin-top: var(--space-5);
+}
+
+.taste-tally > [role='status']:empty {
+  display: none;
 }
 
 .taste-total {
@@ -257,16 +328,8 @@
   font-weight: var(--weight-semibold);
 }
 
-.taste-films {
-  display: grid;
-  gap: var(--space-4);
-}
-
-.taste-films > [role='status']:empty {
-  display: none;
-}
-
 .taste-failure {
+  margin-top: var(--space-3);
   color: var(--danger);
 }
 
@@ -274,37 +337,13 @@
   display: none;
 }
 
-@media (min-width: 1180px) {
-  .onboarding {
-    grid-template:
-      'total total total'
-      'packs films search'
-      'packs films side' 1fr / 190px minmax(0, 1fr) 260px;
-    gap: var(--space-6) var(--space-7);
-  }
-
-  .taste-total {
-    grid-area: total;
-  }
-
-  .onboarding > .search {
-    grid-area: search;
-  }
-
-  .theme-packs {
-    grid-area: packs;
-  }
-
-  .taste-films {
-    grid-area: films;
-    align-content: start;
-  }
-
+@media (min-width: 1000px) {
   .taste-side {
-    grid-area: side;
     display: grid;
-    align-content: start;
-    gap: var(--space-6);
+    grid-template-columns: repeat(2, minmax(0, 24rem));
+    align-items: start;
+    gap: var(--space-7);
+    margin-top: var(--space-7);
   }
 }
 
@@ -418,29 +457,20 @@
   margin-top: var(--space-2);
 }
 
-/* One film per row: the title, the year and genre, then the rating; side by side from a tablet. */
-.taste-row,
-.taste-row-skeleton {
-  border-top: 1px solid var(--rule);
-}
-
-.taste-row {
-  display: grid;
-  gap: var(--space-3);
-  padding: var(--space-4) 0;
+/* A film to rate stands on its scene (.scene-row in cards.css); what its save said stands under it. */
+.taste-row-message {
+  padding: var(--space-1) 17px 0;
 }
 
 .taste-row-skeleton {
-  height: 128px;
-  margin-bottom: var(--space-2);
+  height: 207px;
+  border-radius: var(--radius-l);
 }
 
-.taste-row-title {
-  font-family: var(--font-sans);
-  font-size: var(--text-m);
-  font-weight: var(--weight-semibold);
-  line-height: var(--leading-m);
-  overflow-wrap: break-word;
+@media (min-width: 1000px) {
+  .taste-row-skeleton {
+    height: 265px;
+  }
 }
 
 /* A pack on its way: the rows it replaces dim. */
@@ -449,30 +479,13 @@
   transition: opacity var(--dur-fast) var(--ease);
 }
 
-@media (min-width: 640px) {
-  .taste-row {
-    grid-template-columns: minmax(0, 1fr) 340px;
-    align-items: center;
-  }
-
-  .taste-row-message {
-    grid-column: 1 / -1;
-  }
-
-  .taste-row-skeleton {
-    height: 80px;
-  }
-}
-
-/* A focused control is never scrolled in behind the Taste or About you bar and the tab bar. */
-html:has(.taste-bar),
+/* A focused control is never scrolled in behind the About you bar and the tab bar. */
 html:has(.about-bar) {
   scroll-padding-bottom: calc(var(--tabbar) + 112px + env(safe-area-inset-bottom));
 }
 
 @media (min-width: 1000px) {
-  html:has(.taste-bar),
-  html:has(.about-bar) {
+    html:has(.about-bar) {
     scroll-padding-bottom: 112px;
   }
 }
@@ -500,18 +513,7 @@ html:has(.about-bar) {
   }
 }
 
-/* The Taste bar holds "Show my picks" alone. */
-.taste-bar .button {
-  flex: 1;
-}
-
-@media (min-width: 640px) {
-  .taste-bar .button {
-    flex: none;
-  }
-}
-
-/* The packs: chips that wrap, on every width below the laptop; there a ruled list with counts. */
+/* The packs: chips that wrap; a laptop also shows the rated films of each. */
 .theme-chips {
   display: flex;
   flex-wrap: wrap;
@@ -554,28 +556,7 @@ html:has(.about-bar) {
   font-variant-numeric: tabular-nums;
 }
 
-@media (min-width: 1180px) {
-  .theme-chips {
-    display: grid;
-    gap: 0;
-  }
-
-  .theme-chips > li {
-    border-top: 1px solid var(--rule);
-  }
-
-  .theme-chip {
-    display: grid;
-    gap: 0;
-    align-content: center;
-    width: 100%;
-    min-height: 56px;
-    padding: var(--space-1) var(--space-3);
-    border-color: transparent;
-    background: transparent;
-    text-align: left;
-  }
-
+@media (min-width: 1000px) {
   .theme-chip-count {
     display: block;
   }

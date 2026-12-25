@@ -1,6 +1,6 @@
 'use client';
 
-import { useId, useState } from 'react';
+import { useState } from 'react';
 import { t } from '../i18n/index.ts';
 import type { ThemeId, ThemeOffer } from '../server/themes.ts';
 
@@ -14,6 +14,12 @@ export interface PackProgress {
   goal: number;
 }
 
+/** The themes that have a pack, in the profile's order. */
+export const packIds = (themes: readonly ThemeOffer[]): ThemeId[] => themes.filter((th) => th.pack).map((th) => th.id);
+
+/** The name of a pack; null is the starting pack. */
+export const packName = (pack: ThemeId | null) => (pack ? t.themes[pack].label : t.onboarding.wellKnown);
+
 /** The first packs in the profile's order, with the chosen one kept in sight; all of them once asked. */
 export function shownPacks(packs: readonly ThemeId[], active: ThemeId | null, all: boolean): ThemeId[] {
   return packs.filter((id, i) => all || i < PACKS_SHOWN || id === active);
@@ -21,41 +27,34 @@ export function shownPacks(packs: readonly ThemeId[], active: ThemeId | null, al
 
 /**
  * The packs as chips that wrap, never sideways: the starting pack (null), three theme packs, then
- * "All packs", which opens the rest in place. A laptop shows them as a list with the rated films
- * of each.
+ * "All packs", which opens the rest in place. A laptop also shows the rated films of each.
  */
 export function PackChips({ themes, progressOf, active, onChoose }: { themes: readonly ThemeOffer[]; progressOf(id: ThemeId | null): PackProgress | null; active: ThemeId | null; onChoose(id: ThemeId | null): void }) {
-  const id = useId();
   const [all, setAll] = useState(false);
-  const packs = themes.filter((th) => th.pack).map((th) => th.id);
+  const packs = packIds(themes);
   if (packs.length === 0) return null;
   const chip = (pack: ThemeId | null) => {
     const progress = progressOf(pack);
     return (
       <li key={pack ?? 'default'}>
         <button type="button" className="theme-chip" aria-pressed={active === pack} onClick={() => onChoose(pack)} data-testid={pack ? 'theme-chip' : 'pack-default'} data-theme={pack ?? undefined}>
-          <span>{pack ? t.themes[pack].label : t.onboarding.wellKnown}</span>
+          <span>{packName(pack)}</span>
           {progress && <span className="theme-chip-count">{t.onboarding.packRated(progress.rated, progress.goal)}</span>}
         </button>
       </li>
     );
   };
   return (
-    <section className="theme-packs" aria-labelledby={`${id}-title`}>
-      <h2 className="visually-hidden" id={`${id}-title`}>
-        {t.onboarding.themesTitle}
-      </h2>
-      <ul className="theme-chips" data-testid="pack-chips">
-        {[null, ...shownPacks(packs, active, all)].map(chip)}
-        {packs.length > PACKS_SHOWN && (
-          <li>
-            <button type="button" className="theme-chip" aria-expanded={all} onClick={() => setAll((a) => !a)} data-testid="all-packs">
-              {all ? t.onboarding.fewerPacks : t.onboarding.allPacks}
-            </button>
-          </li>
-        )}
-      </ul>
-    </section>
+    <ul className="theme-chips" data-testid="pack-chips">
+      {[null, ...shownPacks(packs, active, all)].map(chip)}
+      {packs.length > PACKS_SHOWN && (
+        <li>
+          <button type="button" className="theme-chip" aria-expanded={all} onClick={() => setAll((a) => !a)} data-testid="all-packs">
+            {all ? t.onboarding.fewerPacks : t.onboarding.allPacks}
+          </button>
+        </li>
+      )}
+    </ul>
   );
 }
 

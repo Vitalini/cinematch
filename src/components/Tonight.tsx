@@ -224,7 +224,8 @@ export function Tonight({ like = null, unknown = false }: { like?: SeedFilm | nu
   return (
     <>
       <section className="hero hero-tonight" aria-labelledby="tonight-title" data-folded={folded || undefined}>
-        <Theatre />
+        {/* Under a folded request nobody sees the street, so its picture goes. */}
+        {!folded && <Theatre />}
         <h1 className="question on-night" id="tonight-title">
           {t.tonight.title} <span>{t.tonight.titleEnd}</span>
         </h1>
@@ -234,7 +235,7 @@ export function Tonight({ like = null, unknown = false }: { like?: SeedFilm | nu
         {query && folded && <FoldedRequest query={query} limits={limits} position={position} onChange={openChooser} />}
         <div className="ask-request">
           <FreeTextInput ref={textRef} text={text} onChange={setText} onSubmit={(typed) => void ask({ kind: 'text', text: typed })} />
-          <TonightFilters open={limitsOpen} onOpen={setLimitsOpen} onDone={closeLimits} runtime={runtime} onRuntime={changeRuntime} company={company} onCompany={changeCompany} />
+          <TonightFilters open={limitsOpen} onOpen={setLimitsOpen} onDone={closeLimits} runtime={runtime} onRuntime={changeRuntime} company={company} onCompany={changeCompany} preset={presetShown} />
           <div className="ask-notes">
             {unknown && !query && (
               <p className="note" data-testid="like-unknown">
@@ -260,11 +261,6 @@ export function Tonight({ like = null, unknown = false }: { like?: SeedFilm | nu
                 </Link>
               </p>
             </div>
-            {presetShown && (
-              <p className="help" data-testid="company-preset">
-                {t.company.preset}
-              </p>
-            )}
           </div>
         </div>
         <MoodPicker ref={moodsRef} value={query?.kind === 'mood' ? query.moodId : null} onPick={(moodId) => void ask({ kind: 'mood', moodId })} />

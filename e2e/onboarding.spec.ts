@@ -1,7 +1,7 @@
 import { readFixture } from '../src/db/load-fixture.ts';
 import { t } from '../src/i18n/index.ts';
 import { expect, test } from '@playwright/test';
-import { openTaste, packProgress, ratingOf, showAllFilms, tasteRows } from './taste.ts';
+import { choosePack, openSearch, openTaste, packProgress, ratingOf, showAllFilms, tasteRows } from './taste.ts';
 
 test('an un-mark made through "Edit" is kept at once, even under ten marks', async ({ page }) => {
   const errors: string[] = [];
@@ -87,6 +87,25 @@ test('ratings of a row count at once, and the chosen part takes its rating back'
   await expect(packProgress(page)).toHaveText([t.onboarding.rated(5, 10), t.onboarding.loved(2, 10)]);
 });
 
+test('ten ratings in a row, with a badge at the tenth, move no row', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const rows = await openTaste(page);
+  await choosePack(page, 'drama');
+  await expect(page.locator('.taste-rows')).toHaveAttribute('aria-busy', 'false');
+  await page.getByTestId('show-more').click();
+  await page.evaluate(() => document.fonts.ready);
+  const places = () => rows.evaluateAll((els) => els.map((el) => { const b = el.getBoundingClientRect(); return [b.top + scrollY, b.height]; }));
+  const before = await places();
+  expect(before.length).toBeGreaterThanOrEqual(10);
+  const drift = async () => Math.max(...(await places()).flatMap((now, i) => now.map((v, k) => Math.abs(v - before[i]![k]!))));
+  for (let i = 0; i < 10; i++) {
+    await ratingOf(rows.nth(i), i % 2 ? t.rating.not_for_me : t.rating.loved).click();
+    expect(await drift(), `after rating ${i + 1}`).toBeLessThanOrEqual(1);
+  }
+  await expect(page.getByTestId('badge-won')).toBeVisible();
+  expect(await drift(), 'after the badge').toBeLessThanOrEqual(1);
+});
+
 test('a failed save shows its message in the row and leaves the other rows alone', async ({ page }) => {
   const rows = await openTaste(page);
   await ratingOf(rows.nth(1), t.rating.ok).click();
@@ -107,7 +126,11 @@ test('a failed save shows its message in the row and leaves the other rows alone
 
 test('a film found by search is the first row with its rating in focus, and Undo takes the rating back', async ({ page }) => {
   const rows = await openTaste(page);
-  await page.getByRole('searchbox', { name: t.onboarding.searchLabel, exact: true }).fill('Memento');
+  await openSearch(page);
+  const panel = page.getByRole('group', { name: t.onboarding.searchOpen, exact: true });
+  const field = panel.getByRole('searchbox', { name: t.onboarding.searchLabel, exact: true });
+  await expect(field).toBeFocused();
+  await field.fill('Memento');
   await page.getByRole('button', { name: t.onboarding.searchFind, exact: true }).click();
   await page.getByRole('button', { name: t.onboarding.searchAddLabel('Memento'), exact: true }).click();
   await expect(rows.first().getByRole('heading')).toHaveText('Memento');

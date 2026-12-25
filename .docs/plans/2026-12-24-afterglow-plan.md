@@ -100,6 +100,13 @@ The restyle carries the Afterglow direction into every consumer screen. Function
 | U4 | A laptop tile has a tint colour beside the icon colour | The tint is the icon colour at 7% | One colour set for each mood |
 | U4 | The note under the taste line stays there | It stands under the moods | It would push the last moods under the dock |
 | U4 | File list | Also `layout.css`, `admin.css`, new `Theatre.tsx` and `e2e/contrast.ts`, `design-rules.spec.ts`, `narrow.spec.ts` | Theatre and header; Admin keeps its lines and corners; the contrast check is shared; a focus ring over a picture has the night accent |
+| U5 | The two sticky bars go | The Taste bar goes. The bar of About you stays | Continue must stay in reach of a form that is longer than the screen, and two specs hold it there |
+| U5 | Row shade of the scene | The text has the shared 75% shade, which fades over 72 px above it. The gradient of the picture is 90% at the bottom and 45% in the middle | The gradient alone is too light behind the title; both at full strength hide the picture |
+| U5 | Dark glass bar | Night with 9% of white, at 85% | Plain night cannot be told from the row |
+| U5 | Two columns or one below the laptop | Two from 640 px | A row of 900 px has its words far apart on a tablet |
+| U5 | (not in the plan) | The progress, the badge and the count stand under the rows | Above them a rating would move the rows |
+| U5 | (not in the plan) | "Set from your About you answers" stands under Company in the limits panel | Over the moods it pushed two of them under the dock |
+| U5 | File list | Also `cards.css`, `Tonight.tsx`, `TonightFilters.tsx`, `en.ts`, `about-you.spec.ts`, `taste.test.ts`, `tokens.test.ts` | The row and the rating are shared; the street picture leaves the page under a folded request, so the first screen of picks again decodes at most six pictures |
 
 ---
 

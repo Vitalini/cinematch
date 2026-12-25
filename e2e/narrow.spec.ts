@@ -1,8 +1,9 @@
 import { expect, test, type Locator } from '@playwright/test';
 import { t } from '../src/i18n/index.ts';
+import { faint } from './contrast.ts';
 import { CONSUMER_ROUTES, fillProfile, openRoute } from './consumer-routes.ts';
 import { openDetail, showPick } from './pick-helpers.ts';
-import { openTaste, ratingOf } from './taste.ts';
+import { openPacks, openTaste, ratingOf } from './taste.ts';
 
 /** Every control is a full target, inside its card, and holds its whole label. */
 async function expectWhole(controls: Locator, card: Locator) {
@@ -82,15 +83,38 @@ for (const width of [360, 320]) {
       await expect(row.getByRole('radio')).toHaveText([t.rating.loved, t.rating.ok, t.rating.not_for_me]);
       await ratingOf(row, t.rating.not_for_me).click();
       await expectWhole(row.getByRole('radio'), row);
-      // Side by side from 300 px of control width, stacked under it.
-      const [first, second] = (await Promise.all([0, 1].map((i) => row.getByRole('radio').nth(i).boundingBox()))) as { y: number }[];
-      const control = (await row.getByTestId('rating-choice').boundingBox())!;
-      expect(first!.y === second!.y).toBe(control.width >= 300);
+      // One bar at every width: without the icons the words fit side by side.
+      const tops = await row.getByRole('radio').evaluateAll((els) => els.map((el) => el.getBoundingClientRect().top));
+      expect(new Set(tops).size).toBe(1);
+      await openPacks(page);
       await page.getByTestId('all-packs').click();
       const chips = page.getByTestId('pack-chips');
       await expectWhole(chips.getByRole('button'), chips);
       expect(await chips.evaluate((el) => el.scrollWidth - el.clientWidth)).toBe(0);
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+    });
+
+    test('a Taste row grows with a long title, and its text stays on the shade', async ({ page }) => {
+      // The contrast is read without the text; a colour that fades out would still be there.
+      await page.emulateMedia({ reducedMotion: 'reduce' });
+      const title = 'The Assassination of Jesse James by the Coward Robert Ford and Other Stories';
+      await page.route('**/api/v1/onboarding', async (route) => {
+        const response = await route.fetch();
+        const body = await response.json();
+        body.films[0].title = title;
+        await route.fulfill({ response, json: body });
+      });
+      const rows = await openTaste(page);
+      await page.evaluate(() => document.fonts.ready);
+      const scene = rows.first().locator('.scene-row');
+      await expect(scene.getByRole('heading')).toHaveText(title);
+      await expect(scene.locator('img')).toHaveJSProperty('complete', true);
+      const box = (await scene.boundingBox())!;
+      expect(box.height).toBeGreaterThan(207);
+      const words = (await scene.locator('.scene-text').boundingBox())!;
+      expect(words.y).toBeGreaterThanOrEqual(box.y + 16);
+      expect(await scene.getByRole('heading').evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0);
+      expect(await faint(page, '.scene-row')).toEqual([]);
     });
 
     test('the card actions, the rating words and the detail are whole', async ({ page }) => {

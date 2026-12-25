@@ -5,7 +5,7 @@ import type { KeyboardEvent } from 'react';
 import { t } from '../i18n/index.ts';
 import { RATING_LEVELS, type RatingLevel } from '../server/rating.ts';
 
-/** The icon of each level, drawn beside its word in History and its share on Stats. */
+/** The icon of each level, drawn beside its word and its share on Stats. */
 export const LEVEL_ICONS: Record<RatingLevel, LucideIcon> = { loved: Heart, ok: CircleMinus, not_for_me: X };
 const ARROW_STEP: Record<string, number> = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 };
 
@@ -38,20 +38,24 @@ export function RatingChoice({ title, value, onChange, prompt }: { title: string
         </p>
       )}
       <div className="rating-choice-options">
-        {RATING_LEVELS.map((level) => (
-          <button
-            key={level}
-            type="button"
-            role="radio"
-            className="rating-choice-option"
-            aria-checked={value === level}
-            tabIndex={level === focusable ? 0 : -1}
-            data-level={level}
-            onClick={() => onChange(nextLevel(value, level))}
-          >
-            {t.rating[level]}
-          </button>
-        ))}
+        {RATING_LEVELS.map((level) => {
+          const Icon = LEVEL_ICONS[level];
+          return (
+            <button
+              key={level}
+              type="button"
+              role="radio"
+              className="rating-choice-option"
+              aria-checked={value === level}
+              tabIndex={level === focusable ? 0 : -1}
+              data-level={level}
+              onClick={() => onChange(nextLevel(value, level))}
+            >
+              <Icon className="icon" aria-hidden="true" />
+              {t.rating[level]}
+            </button>
+          );
+        })}
       </div>
     </div>
   );

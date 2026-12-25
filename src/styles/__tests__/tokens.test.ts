@@ -155,23 +155,20 @@ describe('two chosen states and little accent', () => {
     expect(style('.segment input:checked + span')).toMatchObject({ background: 'var(--surface)', 'border-color': 'var(--rule-strong)', 'font-weight': 'var(--weight-semibold)' });
   });
 
-  it('fills the main button with its own colour', () => {
+  it('fills the main button and a chosen rating with their own colour', () => {
     expect(style('.button')).toMatchObject({ background: 'var(--cta) border-box', color: 'var(--cta-ink)', 'border-radius': 'var(--radius-pill)' });
+    expect(style(".rating-choice-option[aria-checked='true']")).toMatchObject({ background: 'var(--cta)', color: 'var(--cta-ink)', 'font-weight': 'var(--weight-semibold)' });
   });
 
   it('shows a chosen value in the accent', () => {
     expect(style(".mood-grid .mood[aria-pressed='true']")).toMatchObject({ background: 'var(--accent-soft)', 'border-color': 'var(--accent)' });
     expect(style(".chip-toggle[aria-pressed='true']")).toMatchObject({ background: 'var(--accent-soft)', 'border-color': 'var(--accent)', 'font-weight': 'var(--weight-semibold)' });
-    expect(style(".rating-choice-option[aria-checked='true']")).toMatchObject({ background: 'var(--accent)', color: 'var(--accent-ink)', 'font-weight': 'var(--weight-semibold)' });
     for (const s of [".action-primary[aria-pressed='true']", ".action-seen[aria-pressed='true']"])
       expect(style(s)).toMatchObject({ background: 'var(--accent-soft)', 'border-color': 'var(--accent)', 'font-weight': 'var(--weight-semibold)' });
   });
 
-  /** The only fills in the accent: a chosen rating and the Taste progress. */
-  const ACCENT_FILLS = new Set([
-    ".rating-choice-option[aria-checked='true']",
-    '.progress-bar span',
-  ]);
+  /** The only fill in the accent: the Taste progress. */
+  const ACCENT_FILLS = new Set(['.progress-bar span']);
 
   it('fills nothing else with the accent', () => {
     const fills = all.filter((d) => /^background(-color)?$/.test(d.property) && /var\(--accent\)/.test(d.value));

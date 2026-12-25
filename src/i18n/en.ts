@@ -558,7 +558,8 @@ export const en = {
     rated: (n: number, goal: number) => `Rated ${Math.min(n, goal)} of ${goal}`,
     loved: (n: number, goal: number) => `Loved ${Math.min(n, goal)} of ${goal}`,
     packRated: (n: number, goal: number) => `${Math.min(n, goal)} of ${goal} rated`,
-    themesTitle: 'Packs',
+    /** Before the name of the chosen pack, for a screen reader. */
+    packLabel: 'Films to rate:',
     allPacks: 'All packs',
     fewerPacks: 'Fewer packs',
     showMore: 'Show more',
@@ -566,6 +567,7 @@ export const en = {
     lastRated: 'Last rated',
     wellKnown: 'Well-known',
     packError: 'That pack did not load. Try again.',
+    searchOpen: 'Find a film',
     searchLabel: 'Add a film you know',
     searchPlaceholder: 'Film title',
     searchFind: 'Find',

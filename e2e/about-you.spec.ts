@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { showAllFilms } from './taste.ts';
+import { openPacks, showAllFilms } from './taste.ts';
 import { t } from '../src/i18n/index.ts';
 import { aboutShort } from '../src/components/about-sentence.ts';
 import { EMPTY_ABOUT, type AboutYou } from '../src/server/about-answers.ts';
@@ -225,6 +225,7 @@ test('edit pre-fills all answers, saves changes and orders the Taste themes', as
   await expect(themes.nth(0)).toHaveAttribute('data-testid', 'pack-default');
   await expect(themes.nth(1)).toHaveAttribute('data-theme', 'comedy');
   await expect(themes.nth(2)).toHaveAttribute('data-theme', 'drama');
+  await openPacks(page);
   await page.getByTestId('all-packs').click();
   await expect(page.getByTestId('theme-chip').and(page.locator('[data-theme="crime"]'))).toHaveCount(0);
 });

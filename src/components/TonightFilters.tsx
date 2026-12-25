@@ -35,6 +35,7 @@ export function TonightFilters({
   onRuntime,
   company,
   onCompany,
+  preset,
 }: {
   open: boolean;
   onOpen(open: boolean): void;
@@ -43,6 +44,8 @@ export function TonightFilters({
   onRuntime(r: Runtime): void;
   company: Company | null;
   onCompany(c: Company): void;
+  /** The company comes from the About you answers. */
+  preset: boolean;
 }) {
   return (
     <div className="limits">
@@ -56,7 +59,14 @@ export function TonightFilters({
         </button>
       </div>
       <div className="limits-panel panel" id="tonight-filters" role="group" aria-label={t.tonight.limitsGroup} hidden={!open} data-testid="filters-panel">
-        <RadioGroup legend={t.company.legend} value={company} onChange={onCompany} options={COMPANIES.map((c) => ({ value: c, label: t.company[c] }))} />
+        <div>
+          <RadioGroup legend={t.company.legend} value={company} onChange={onCompany} options={COMPANIES.map((c) => ({ value: c, label: t.company[c] }))} />
+          {preset && (
+            <p className="help" data-testid="company-preset">
+              {t.company.preset}
+            </p>
+          )}
+        </div>
         <RadioGroup legend={t.runtime.legend} value={runtime} onChange={onRuntime} options={RUNTIMES.map((r) => ({ value: r, label: runtimeLabel(r) }))} />
         <button type="button" className="button button-ghost" onClick={onDone} data-testid="limits-done">
           {t.tonight.limitsDone}

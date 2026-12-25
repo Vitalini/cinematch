@@ -4,6 +4,7 @@ import { genreLabel, t } from '../src/i18n/index.ts';
 import type { FilmView } from '../src/server/films.ts';
 import { faint } from './contrast.ts';
 import { openDetail, pickCards as cards, pickTitles, showPick, titlesOf as titles } from './pick-helpers.ts';
+import { openTaste } from './taste.ts';
 
 const change = (page: Page) => page.getByTestId('request-change');
 
@@ -66,6 +67,63 @@ test('with a rated profile all twelve moods stand above the tab bar of a phone',
   await expect(page.getByText(/^Tuned by 2 films/)).toBeVisible();
   expect(await moodsAboveTheBar(page)).toBe(12);
 });
+
+for (const viewport of [{ width: 390, height: 844 }, { width: 320, height: 740 }]) {
+  test(`a company from the About you answers takes no room from the moods at ${viewport.width} px`, async ({ page }) => {
+    await page.setViewportSize(viewport);
+    const start = async () => {
+      const profile = page.waitForResponse((r) => r.url().endsWith('/api/v1/profile'));
+      await page.goto('/');
+      await profile;
+    };
+    await start();
+    for (const filmId of ['Q190525', 'Q20382729']) await page.request.post('/api/v1/reactions', { data: { filmId, kind: 'love' } });
+    await start();
+    await expect(page.getByText(/^Tuned by 2 films/)).toBeVisible();
+    const without = await moodsAboveTheBar(page);
+    if (viewport.width === 390) expect(without).toBe(12);
+    expect((await page.request.patch('/api/v1/profile', { data: { about: { watchWith: ['kids'], lovedGenres: [], neverGenres: [], eras: [], intensity: null } } })).ok()).toBe(true);
+    await start();
+    await expect(page.getByTestId('limits-line')).toHaveText(`${t.company.kids} · ${t.runtime.any}`);
+    expect(await moodsAboveTheBar(page)).toBe(without);
+    // The line that says where the company comes from stands under the company.
+    await expect(page.getByTestId('company-preset')).toBeHidden();
+    await page.getByTestId('filters-toggle').click();
+    await expect(page.getByTestId('company-preset')).toBeVisible();
+  });
+}
+
+test('on a phone the ratings of the first film are above the dock, and no bar covers a row', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const rows = await openTaste(page);
+  await page.evaluate(() => document.fonts.ready);
+  const dock = (await page.getByRole('navigation').last().boundingBox())!.y;
+  expect(await page.evaluate(() => scrollY)).toBe(0);
+  expect(await bottom(rows.first().getByTestId('rating-choice'))).toBeLessThanOrEqual(dock);
+  await expect(page.getByTestId('onboarding-continue')).toBeInViewport({ ratio: 1 });
+  // Only the header and the dock stay in place, so a row brought into view stands free of any other bar.
+  await expect(page.locator('.sticky-actions')).toHaveCount(0);
+  for (const row of await rows.all()) {
+    await row.getByRole('radio').first().focus();
+    expect(await bottom(row.getByTestId('rating-choice'))).toBeLessThanOrEqual(dock);
+  }
+});
+
+for (const colorScheme of ['light', 'dark'] as const) {
+  for (const [viewport, row] of [[{ width: 390, height: 844 }, 2], [{ width: 1440, height: 900 }, 3]] as const) {
+    test.describe(`Taste, ${colorScheme}, ${viewport.width} px`, () => {
+      test.use({ colorScheme, viewport, deviceScaleFactor: 1, contextOptions: { reducedMotion: 'reduce' } });
+
+      test('every word on a scene has a contrast of 4.5:1 on the pixels behind it', async ({ page }) => {
+        const rows = await openTaste(page);
+        await rows.first().getByRole('radio', { name: t.rating.loved, exact: true }).click();
+        await page.evaluate(() => document.fonts.ready);
+        await expect(rows.nth(row - 1).locator('img')).toHaveJSProperty('complete', true);
+        expect(await faint(page, `.taste-rows > li:nth-child(${row}) .scene-row`)).toEqual([]);
+      });
+    });
+  }
+}
 
 for (const colorScheme of ['light', 'dark'] as const) {
   for (const viewport of [{ width: 390, height: 844 }, { width: 1440, height: 900 }]) {

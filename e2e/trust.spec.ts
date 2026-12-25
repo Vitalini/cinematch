@@ -3,6 +3,7 @@ import { t } from '../src/i18n/index.ts';
 import { EMPTY_ABOUT, type AboutYou } from '../src/server/about-answers.ts';
 import { searchRow } from './lists.ts';
 import { pickCards as cards, pickTitles, titlesOf as titles } from './pick-helpers.ts';
+import { openSearch } from './taste.ts';
 
 const familyTitles = ['Paddington 2', 'My Neighbor Totoro', "Kiki's Delivery Service"];
 const understood = (page: Page) => page.getByRole('list', { name: t.tonight.understood });
@@ -245,6 +246,7 @@ test('About you and Taste label close film search results', async ({ page }) => 
   await phone(page);
   await page.getByTestId('about-skip').click();
   await expect(page.getByTestId('onboarding-film')).toHaveCount(6);
+  await openSearch(page);
   await page.getByRole('searchbox', { name: 'Add a film you know', exact: true }).fill('Arival');
   await expect(page.getByTestId('film-search-closest')).toHaveText('No film called “Arival”. Closest titles:');
   await phone(page);
