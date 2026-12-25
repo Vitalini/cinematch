@@ -71,6 +71,13 @@
       "when": 1798154229906,
       "tag": "0009_new_releases",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1798173035394,
+      "tag": "0010_film_images",
+      "breakpoints": true
     }
   ]
 }

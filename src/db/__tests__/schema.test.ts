@@ -1,11 +1,20 @@
+import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { PGlite } from '@electric-sql/pglite';
+import { pg_trgm } from '@electric-sql/pglite/contrib/pg_trgm';
+import { vector } from '@electric-sql/pglite-pgvector';
+import { drizzle } from 'drizzle-orm/pglite';
+import { migrate } from 'drizzle-orm/pglite/migrator';
 import { FORMAT_BUCKETS, type GenreBucket } from '../../data/wikidata/genres.ts';
 import { asc, cosineDistance, sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { EMBEDDING_DIM } from '../../data/embed/model.ts';
 import { openDb, type DbHandle } from '../client.ts';
+import { fromRoot } from '../../paths.ts';
 import { countRows } from '../count.ts';
 import { loadFixture, readFixture } from '../load-fixture.ts';
-import { film, filmEmbedding, profile, reaction, tvSeries, tvSeriesWatch } from '../schema.ts';
+import { film, filmEmbedding, profile, reaction, tmdbDisplay, tvSeries, tvSeriesWatch } from '../schema.ts';
 
 let h: DbHandle;
 
@@ -104,6 +113,32 @@ describe('fixture catalog', () => {
   it('takes the first bucket that is not a format flag as the primary genre, or the flag when it is alone', () => {
     for (const f of films) expect(f.primary_genre, f.title).toBe(f.genre_buckets.find((b) => !FORMAT_BUCKETS.includes(b as GenreBucket)) ?? f.genre_buckets[0]);
   });
+});
+
+describe('the backdrop columns (0010)', () => {
+  it('a database at 0009 opens with its TMDB ratings, and no row was asked for a backdrop', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'cm-migrate-'));
+    try {
+      const old = join(dir, 'drizzle');
+      cpSync(fromRoot('drizzle'), old, { recursive: true });
+      const file = join(old, 'meta', '_journal.json');
+      const journal = JSON.parse(readFileSync(file, 'utf8')) as { entries: Array<{ idx: number }> };
+      writeFileSync(file, JSON.stringify({ ...journal, entries: journal.entries.filter((e) => e.idx <= 9) }));
+      const client = new PGlite({ dataDir: join(dir, 'pglite'), extensions: { vector, pg_trgm } });
+      await migrate(drizzle(client), { migrationsFolder: old });
+      await client.exec(`
+        insert into film (id, title) values ('Q1', 'One'), ('Q2', 'Two'), ('Q3', 'Three');
+        insert into tmdb_display (film_id, tmdb_id, poster_path, vote_average, vote_count) values ('Q1', 1, '/a.jpg', 7.5, 10), ('Q2', 2, null, 6.5, 20), ('Q3', 3, '/c.jpg', 5.5, 30);`);
+      await expect(client.query('select backdrop_path from tmdb_display')).rejects.toThrow();
+      await client.close();
+      const now = await openDb(`pglite:${join(dir, 'pglite')}`);
+      const rows = await now.db.select().from(tmdbDisplay).orderBy(tmdbDisplay.filmId);
+      await now.close();
+      expect(rows.map((r) => [r.voteAverage, r.posterPath, r.backdropPath, r.backdropAsked])).toEqual([[7.5, '/a.jpg', null, false], [6.5, null, null, false], [5.5, '/c.jpg', null, false]]);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  }, 60_000);
 });
 
 describe('series tables', () => {

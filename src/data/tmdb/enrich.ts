@@ -1,13 +1,24 @@
+/**
+ * Display-only enrichment: the rating and the image paths of every film with a TMDB id.
+ *
+ *   npm run tmdb:enrich                    # network: about 20 films a second at most
+ *   npm run tmdb:enrich -- --limit 100     # the 100 best-known films that need it
+ *
+ * While a server holds the data folder, the command runs as an admin job there and prints its log.
+ */
 import { existsSync } from 'node:fs';
 import { parseArgs } from 'node:util';
-import { sql } from 'drizzle-orm';
+import { eq, sql } from 'drizzle-orm';
+import { z } from 'zod';
 import { isMain, runCli } from '../../cli.ts';
 import { loadEnv } from '../../config/env.ts';
-import { openDb, urlFromArgs, type Db } from '../../db/client.ts';
+import { DEFAULT_DATABASE_URL, openDb, type Db } from '../../db/client.ts';
 import { tmdbDisplay } from '../../db/schema.ts';
 import { excludedSet } from '../../db/upsert.ts';
 import { fromRoot } from '../../paths.ts';
-import { createTmdbClient, TMDB_REFRESH_DAYS, type TmdbClient } from './client.ts';
+import { fixtureFetchFromEnv } from '../fixture-fetch.ts';
+import { runOnLiveServer, type CommandIo } from '../server-job.ts';
+import { createTmdbClient, TMDB_MAX_AGE_DAYS, TMDB_REFRESH_DAYS, type TmdbClient } from './client.ts';
 
 /** The approved TMDB logo. It must be in place before any TMDB data is stored. */
 export const TMDB_LOGO = fromRoot('public', 'tmdb-logo.svg');
@@ -19,46 +30,53 @@ export interface EnrichResult {
   dropped: number;
 }
 
+export interface EnrichOptions {
+  limit?: number;
+  now?: Date;
+  log?: (line: string) => void;
+  /** Runs after each film; a throw stops the run there, and the next run goes on from that film. */
+  afterFilm?: (done: number, total: number) => Promise<void>;
+}
+
 /**
- * Display-only enrichment. Drops rows older than `TMDB_REFRESH_DAYS` and rows whose film lost
- * or changed its TMDB id (P4947), then fetches every film with a TMDB id and no row: the
- * better-known films first. Ids TMDB does not know get no row.
+ * Drops rows past the six-month limit and rows whose film lost or changed its TMDB id (P4947).
+ * Then asks for every film with no row, with a row older than `TMDB_REFRESH_DAYS` or with a row
+ * from before the backdrops: the better-known films first. A row is written over in place, so its
+ * rating stays visible during the run. An id TMDB does not know has no row.
  */
-export async function enrichTmdb(
-  db: Db,
-  client: TmdbClient,
-  opts: { limit?: number; now?: Date; log?: (line: string) => void } = {},
-): Promise<EnrichResult> {
-  const now = opts.now ?? new Date();
-  const log = opts.log ?? (() => {});
-  const cutoff = new Date(now.getTime() - TMDB_REFRESH_DAYS * 86_400_000);
+export async function enrichTmdb(db: Db, client: TmdbClient, opts: EnrichOptions = {}): Promise<EnrichResult> {
+  const { now = new Date(), log = () => {}, afterFilm = async () => {} } = opts;
+  const daysAgo = (days: number) => new Date(now.getTime() - days * 86_400_000).toISOString();
   const dropped = await db.execute<{ film_id: string }>(sql`
     delete from tmdb_display d using film f
-    where f.id = d.film_id and (d.fetched_at < ${cutoff.toISOString()} or f.tmdb_id is distinct from d.tmdb_id)
+    where f.id = d.film_id and (d.fetched_at < ${daysAgo(TMDB_MAX_AGE_DAYS)} or f.tmdb_id is distinct from d.tmdb_id)
     returning d.film_id`);
 
   const todo = await db.execute<{ id: string; tmdb_id: number }>(sql`
     select f.id, f.tmdb_id from film f
-    where f.tmdb_id is not null and not exists (select 1 from tmdb_display d where d.film_id = f.id)
+    where f.tmdb_id is not null and not exists (
+      select 1 from tmdb_display d where d.film_id = f.id and d.backdrop_asked and d.fetched_at >= ${daysAgo(TMDB_REFRESH_DAYS)})
     order by f.pop_pct desc nulls last, f.sitelinks desc, substring(f.id from 2)::bigint
     limit ${opts.limit ?? 1_000_000}`);
 
   const result: EnrichResult = { fetched: 0, stored: 0, unknown: 0, dropped: dropped.rows.length };
-  for (const row of todo.rows) {
-    const movie = await client.movie(row.tmdb_id);
+  for (const { id: filmId, tmdb_id: tmdbId } of todo.rows) {
+    const movie = await client.movie(tmdbId);
     result.fetched++;
-    if (!movie) {
+    if (movie) {
+      await db
+        .insert(tmdbDisplay)
+        .values({ filmId, tmdbId, ...movie, backdropAsked: true, fetchedAt: now })
+        .onConflictDoUpdate({ target: tmdbDisplay.filmId, set: excludedSet(tmdbDisplay, ['tmdbId', 'posterPath', 'backdropPath', 'backdropAsked', 'voteAverage', 'voteCount', 'fetchedAt']) });
+      result.stored++;
+    } else {
+      await db.delete(tmdbDisplay).where(eq(tmdbDisplay.filmId, filmId));
       result.unknown++;
-      continue;
     }
-    const values = { filmId: row.id, tmdbId: row.tmdb_id, posterPath: movie.posterPath, voteAverage: movie.voteAverage, voteCount: movie.voteCount, fetchedAt: now };
-    await db
-      .insert(tmdbDisplay)
-      .values(values)
-      .onConflictDoUpdate({ target: tmdbDisplay.filmId, set: excludedSet(tmdbDisplay, ['tmdbId', 'posterPath', 'voteAverage', 'voteCount', 'fetchedAt']) });
-    result.stored++;
     if (result.fetched % 500 === 0) log(`tmdb: ${result.fetched}/${todo.rows.length} fetched`);
+    await afterFilm(result.fetched, todo.rows.length);
   }
+  log(`tmdb: ${result.stored} rows stored, ${result.unknown} ids unknown to TMDB, ${result.dropped} old rows dropped, ${client.stats.requests} requests`);
   return result;
 }
 
@@ -69,22 +87,23 @@ export function skipReason(env: { TMDB_API_TOKEN?: string }, logo = TMDB_LOGO): 
   return null;
 }
 
-if (isMain(import.meta.url)) {
-  runCli(async () => {
-    const env = loadEnv();
-    const skip = skipReason(env);
-    if (skip) {
-      console.log(`SKIP: ${skip}`);
-      return;
-    }
-    const { values } = parseArgs({ options: { dir: { type: 'string' }, limit: { type: 'string' } } });
-    const { db, close } = await openDb(urlFromArgs(process.argv));
-    try {
-      const client = createTmdbClient({ token: env.TMDB_API_TOKEN! });
-      const r = await enrichTmdb(db, client, { limit: values.limit ? Number(values.limit) : undefined, log: console.log });
-      console.log(`tmdb: ${r.stored} rows stored, ${r.unknown} ids unknown to TMDB, ${r.dropped} old rows dropped, ${client.stats.requests} requests`);
-    } finally {
-      await close();
-    }
-  });
+export async function enrichCommand(args: string[], io: CommandIo & { fetch?: typeof fetch; logo?: string } = {}): Promise<void> {
+  const { values } = parseArgs({ args, options: { dir: { type: 'string' }, limit: { type: 'string' } } });
+  const limit = z.coerce.number().int().min(1).optional().safeParse(values.limit);
+  if (!limit.success) throw new Error('--limit takes a whole number from 1');
+  const log = io.log ?? console.log;
+  const env = loadEnv();
+  const url = values.dir ? `pglite:${values.dir}` : env.DATABASE_URL ?? DEFAULT_DATABASE_URL;
+  // The token and the logo of the server count there, not those of this shell.
+  if (await runOnLiveServer(url, 'tmdb-enrich', { limit: limit.data }, io)) return;
+  const skip = skipReason(env, io.logo);
+  if (skip) return log(`SKIP: ${skip}`);
+  const { db, close } = await openDb(url);
+  try {
+    await enrichTmdb(db, createTmdbClient({ token: env.TMDB_API_TOKEN!, fetch: io.fetch, sleep: io.sleep }), { limit: limit.data, log });
+  } finally {
+    await close();
+  }
 }
+
+if (isMain(import.meta.url)) runCli(() => enrichCommand(process.argv.slice(2), { fetch: fixtureFetchFromEnv() }));

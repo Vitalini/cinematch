@@ -8,6 +8,7 @@ export const TMDB_REQUESTS_PER_SECOND = 20;
 /** The display fields of one TMDB movie. */
 export interface TmdbMovie {
   posterPath: string | null;
+  backdropPath: string | null;
   voteAverage: number | null;
   voteCount: number | null;
 }
@@ -31,6 +32,9 @@ export interface TmdbClient {
 }
 
 const num = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? v : null);
+
+/** An image path as TMDB sends it, or null for anything else: no host, folder or SVG gets into an image address. */
+export const tmdbImagePath = (v: unknown): string | null => (typeof v === 'string' && /^\/[A-Za-z0-9_-]+\.(jpg|png)$/.test(v) ? v : null);
 
 /**
  * A serial TMDB client: at most `requestsPerSecond` request starts per second, Retry-After on
@@ -78,7 +82,7 @@ export function createTmdbClient(opts: TmdbClientOptions): TmdbClient {
       if (res.status === 404) return null;
       if (res.ok) {
         const body = (await res.json()) as Record<string, unknown>;
-        return { posterPath: typeof body.poster_path === 'string' ? body.poster_path : null, voteAverage: num(body.vote_average), voteCount: num(body.vote_count) };
+        return { posterPath: tmdbImagePath(body.poster_path), backdropPath: tmdbImagePath(body.backdrop_path), voteAverage: num(body.vote_average), voteCount: num(body.vote_count) };
       }
       if (res.status < 500 || ++failures > maxRetries) throw new Error(`TMDB HTTP ${res.status} for movie ${tmdbId}`);
       await sleep(2 ** failures * 1000);

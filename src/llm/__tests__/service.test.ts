@@ -131,7 +131,7 @@ describe('recommend with the optional LLM', () => {
       const [axis, level] = w.split('-') as [Axis, AxisLevel];
       return t.axes[axis][level];
     });
-    await h.db.insert(tmdbDisplay).values(expected.items.map((i, n) => ({ filmId: i.film.id, tmdbId: 500 + n, posterPath: `/p${n}.jpg`, voteAverage: 7.1, voteCount: 50 })));
+    await h.db.insert(tmdbDisplay).values(expected.items.map((i, n) => ({ filmId: i.film.id, tmdbId: 500 + n, posterPath: `/p${n}.jpg`, backdropPath: `/b${n}.jpg`, backdropAsked: true, voteAverage: 7.1, voteCount: 50 })));
     const ids = expected.items.map((i) => i.film.id);
     const { api, llm } = llmWith([
       Response.json(
@@ -160,7 +160,7 @@ describe('recommend with the optional LLM', () => {
     const sent = JSON.stringify(calls);
     expect(got.items[0]!.film).toMatchObject({ criticScore: 0.93, awardWins: 7 });
     expect(got.items[0]!.film.tmdb).toBeDefined();
-    expect(sent).not.toMatch(/tmdb|poster|vote|\/p0\.jpg|critic|93|award win/i);
+    expect(sent).not.toMatch(/tmdb|poster|vote|\/[pb]0\.jpg|critic|93|award win/i);
     const facts = (JSON.parse(calls[0]!.messages[0]!.content) as Array<{ facts: string[] }>).map((p) => p.facts.at(-1));
     expect(facts).toEqual(expected.items.map((i) => i.why));
     const [log] = await h.db.select().from(recommendationLog).orderBy(desc(recommendationLog.createdAt)).limit(1);

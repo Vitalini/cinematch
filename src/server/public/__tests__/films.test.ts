@@ -47,7 +47,7 @@ beforeAll(async () => {
   await h.db.update(filmText).set({ textEn: 'quokkatext' });
   const films = await h.db.select({ id: film.id }).from(film);
   await h.db.delete(tmdbDisplay);
-  await h.db.insert(tmdbDisplay).values(films.map(({ id }, i) => ({ filmId: id, tmdbId: 772000000 + i, posterPath: '/quokkaposter.jpg', voteAverage: 7.7125, voteCount: 773001 })));
+  await h.db.insert(tmdbDisplay).values(films.map(({ id }, i) => ({ filmId: id, tmdbId: 772000000 + i, posterPath: '/quokkaposter.jpg', backdropPath: '/quokkabackdrop.jpg', backdropAsked: true, voteAverage: 7.7125, voteCount: 773001 })));
 }, 120_000);
 beforeEach(async () => void vi.mocked(getRuntime).mockResolvedValue(await runtimeOn(h)));
 afterAll(async () => {

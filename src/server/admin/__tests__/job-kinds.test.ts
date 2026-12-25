@@ -1,8 +1,8 @@
-import { mkdtempSync, readdirSync, rmSync } from 'node:fs';
+import { mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { eq, getTableColumns, sql } from 'drizzle-orm';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { tagCatalog } from '../../../data/axes/zero-shot.ts';
 import { DAY, goodRun, sources } from '../../../data/releases/__tests__/sources.ts';
 import { EMBEDDING_DIM, type Embedder } from '../../../data/embed/model.ts';
@@ -10,13 +10,13 @@ import type { Row, WikidataClient } from '../../../data/wikidata/client.ts';
 import { refreshFacts } from '../../../data/wikidata/refresh.ts';
 import { openDb, type DbHandle } from '../../../db/client.ts';
 import { loadFixtureCatalog } from '../../../db/fixture-catalog.ts';
-import { film, filmMood, filmText, newRelease } from '../../../db/schema.ts';
+import { film, filmMood, filmText, newRelease, tmdbDisplay } from '../../../db/schema.ts';
 import { createPgSource } from '../../candidates.ts';
 import { filmViews } from '../../films.ts';
 import { writeOverride } from '../../overrides.ts';
 import { createRuntime, type Runtime } from '../../runtime.ts';
 import { registerCatalogJobs } from '../job-kinds.ts';
-import { currentJob, jobKinds, settled, startJob } from '../jobs.ts';
+import { cancelJob, currentJob, jobKinds, settled, startJob } from '../jobs.ts';
 import { jobDeps } from '../net.ts';
 
 let h: DbHandle;
@@ -150,4 +150,59 @@ describe('catalog job kinds', () => {
     expect(bare.catalogVersion).toBe(version);
     expect(await Promise.all(['film', 'film_mood'].map(checksum))).toEqual(before.catalog);
   }, 60_000);
+
+  describe('the TMDB display data', () => {
+    const deps = { ...jobDeps };
+    const asked: string[] = [];
+    let onAsk = () => {};
+    let dir: string;
+    beforeAll(async () => {
+      dir = mkdtempSync(join(tmpdir(), 'cm-tmdb-job-'));
+      writeFileSync(join(dir, 'logo.svg'), '<svg xmlns="http://www.w3.org/2000/svg"/>');
+      await h.db.execute(sql`update film set tmdb_id = null`);
+      await h.db.execute(sql`update film set tmdb_id = substring(id from 2)::bigint % 1000000 where id in (select id from film order by id limit 5)`);
+      Object.assign(jobDeps, {
+        tmdbLogo: join(dir, 'logo.svg'),
+        fetch: (async (url: string) => {
+          asked.push(String(url));
+          onAsk();
+          return Response.json({ poster_path: '/p.jpg', backdrop_path: '/b.jpg', vote_average: 7, vote_count: 9 });
+        }) as typeof fetch,
+      });
+      vi.stubEnv('TMDB_API_TOKEN', 'test-token');
+    });
+    afterAll(() => {
+      Object.assign(jobDeps, deps);
+      vi.unstubAllEnvs();
+      rmSync(dir, { recursive: true, force: true });
+    });
+
+    it('fetches as a job with progress in films, goes on after a cancel, and a further run asks nothing', async () => {
+      onAsk = () => void (asked.length === 2 && cancelJob(currentJob()!.id));
+      expect(await run('tmdb-enrich')).toMatchObject({ status: 'cancelled' });
+      expect(await h.db.$count(tmdbDisplay)).toBe(2);
+      onAsk = () => {};
+      expect(await run('tmdb-enrich', { limit: 1 })).toMatchObject({ status: 'done', result: { stored: 1 } });
+      expect(await run('tmdb-enrich')).toMatchObject({ status: 'done', result: { stored: 2 }, progress: { phase: 'films', done: 2, total: 2 } });
+      expect(asked).toHaveLength(5);
+      const last = await run('tmdb-enrich');
+      expect(last).toMatchObject({ status: 'done', result: { fetched: 0 } });
+      expect(asked).toHaveLength(5);
+      expect(JSON.stringify(last)).not.toContain('test-token');
+      expect(jobKinds().get('tmdb-enrich')).toMatchObject({ needsModel: false, changesCatalog: false });
+    });
+
+    it('purges every row with its backdrop', async () => {
+      expect(await h.db.$count(tmdbDisplay, sql`backdrop_path is not null`)).toBe(5);
+      expect(await run('tmdb-purge')).toMatchObject({ status: 'done', result: { deleted: 5 } });
+      expect(await h.db.$count(tmdbDisplay)).toBe(0);
+    });
+
+    it('ends with SKIP and no request without a token', async () => {
+      vi.stubEnv('TMDB_API_TOKEN', '');
+      const before = asked.length;
+      expect(await run('tmdb-enrich')).toMatchObject({ status: 'done', log: ['SKIP: TMDB_API_TOKEN not set'] });
+      expect(asked).toHaveLength(before);
+    });
+  });
 });

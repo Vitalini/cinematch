@@ -482,3 +482,12 @@ Consequences for the units:
 - README and the About page state: the layer is optional and off by default; each person uses their own token under their own agreement with TMDB; TMDB data is display only and never reaches a model; the links to the terms and to the staff statements.
 - U3 adds one switch that turns every TMDB display off, the rating included, without removing the token.
 - Stop condition added: a change of the terms page date, or a staff statement to the contrary, stops the work and turns the layer off by default.
+
+## Deviations
+
+| Unit | Deviation | Reason |
+|---|---|---|
+| U1 | `src/data/server-job.ts` gets `runOnLiveServer` and `src/server/admin/net.ts` gets the TMDB client and the logo path; neither file is in the unit's list | both commands hand their work to the server in the same way, and a test needs its own logo file |
+| U1 | A film that TMDB answers with 404 loses its old row | before, the delete at 150 days removed such a row; without this, it would stay visible and be asked for in each run |
+| U1 | A film with an id that TMDB does not know has no row, so each run asks for it again, as before this plan | "a second run asks nothing" holds for every film that TMDB knows |
+| U1 | The Jobs page of Admin has no card for the two jobs | the unit's list has no screen, and a purge needs a confirmation first. Step 5 of the rollout uses the command; the Jobs page shows the run and can cancel it |
