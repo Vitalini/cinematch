@@ -512,3 +512,5 @@ Consequences for the units:
 | U4 | The open film of New releases stays a scene (`drawn` on `FilmArt`) | the scope leaves those screens as they are, and no contrast was measured there |
 | U4 | An image that waits for the first act draws its scene, and starts at that act | KTD8 says scene; without the later start such a box would stay a scene for the whole visit |
 | U4 | The page state and the credit read the switches first and open no database while images are off | a page without the layer costs nothing more |
+| U5 | `PickThumbs.tsx`, `FilmRow.tsx`, `HiddenFilms.tsx`, `ReleaseRow.tsx` and `SeriesCard.tsx` are not changed | `FilmArt` chooses the poster for each small picture, and the style sheet gives the portrait boxes under `.credited-page`, the mark of a page with film images on. Loading places get the same size that way |
+| U5 | The poster of the details is asked for only when it is on the screen, with no look-ahead | the details of a pick are open from the start. On a phone the open film and five choices use the six starts, so a poster under the fold would take one or add a seventh picture |
