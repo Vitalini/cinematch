@@ -56,7 +56,7 @@ describe('the views of the lists', () => {
     expect((await refresh(late, { day: NEXT, log: (l) => lines.push(l) })).viewsThrough).toBeNull();
     expect(await row('Q1001')).toMatchObject({ releaseDate: '2026-12-05', views7d: 6993, viewsThrough: '2026-12-23' });
     expect(lines.join('\n')).toContain('the earlier views stay');
-    expect(await readStep(h.db, STEP)).toMatchObject({ status: 'pending', counts: { day: NEXT } });
+    expect(await readStep(h.db, STEP)).toMatchObject({ status: 'pending', counts: { day: NEXT, views_through: '2026-12-23' } });
 
     expect(await refresh(countedTo('2026-12-24'), { day: NEXT })).toMatchObject({ skipped: false, viewsThrough: '2026-12-24' });
     expect((await readStep(h.db, STEP))!.status).toBe('done');
@@ -67,6 +67,13 @@ describe('the views of the lists', () => {
     const rows = (await h.db.select().from(newRelease)).sort(byViews);
     expect(rows.at(-1)).toMatchObject({ id: 'Q1000', views7d: null });
     expect(rows[0]!.id).toBe('Q1001');
+  });
+
+  it('keeps the earlier views of one film without a count, so it stays among the first 100', async () => {
+    await refresh(goodRun());
+    await refresh(edited('Q1000', { views: {} }, countedTo('2026-12-24')), { day: NEXT });
+    expect(await row('Q1000')).toMatchObject({ views7d: 7000, viewsThrough: '2026-12-23' });
+    expect(await row('Q1001')).toMatchObject({ views7d: 6993, viewsThrough: '2026-12-24' });
   });
 
   it('breaks a tie by the numeric id', () => {
@@ -132,6 +139,11 @@ describe('a run with too little', () => {
     const before = await state();
     await expect(refresh(films)).rejects.toThrow(message);
     expect(await state()).toBe(before);
+  });
+
+  it('asks the sources again after a refused run', async () => {
+    await expect(refresh(goodRun().map(undated))).rejects.toThrow('Only 0 films dated by Wikidata');
+    expect(await refresh(goodRun())).toMatchObject({ recent: 110, soon: 70 });
   });
 
   it('stops when under 90% of the release fields give a date', async () => {

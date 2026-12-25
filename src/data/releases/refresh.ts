@@ -123,7 +123,13 @@ export async function refreshReleases(db: Db, opts: RefreshOptions): Promise<Ref
 
   const { films, counts } = await releaseCandidates({ day, wikipedia, wikidata, log, between });
   const found = { recent: counts.recent, soon: counts.soon, ...counts.dated };
-  checkCounts(counts, found, last);
+  try {
+    checkCounts(counts, found, last);
+  } catch (err) {
+    // A source answered only in part: kept, its answers would refuse every other run of the day.
+    rmSync(opts.cacheDir, { recursive: true, force: true });
+    throw err;
+  }
 
   const byDay = new Map<string, Record<string, number>>();
   for (const batch of chunks(films, 50)) {
@@ -138,7 +144,9 @@ export async function refreshReleases(db: Db, opts: RefreshOptions): Promise<Ref
     const stored = new Map((await tx.select({ id: newRelease.id, views7d: newRelease.views7d, viewsThrough: newRelease.viewsThrough, firstListedAt: newRelease.firstListedAt }).from(newRelease)).map((r) => [r.id, r]));
     const rows = films.map((film): NewRow => {
       const before = stored.get(film.id);
-      const week = viewsThrough ? { views7d: weekViews(byDay.get(film.article)!, viewsThrough), viewsThrough } : { views7d: before?.views7d ?? null, viewsThrough: before?.viewsThrough ?? null };
+      const counted = viewsThrough && weekViews(byDay.get(film.article)!, viewsThrough);
+      // A film without new views keeps the earlier ones with their day, so late counts never move it out of the first 100.
+      const week = typeof counted === 'number' ? { views7d: counted, viewsThrough } : { views7d: before?.views7d ?? null, viewsThrough: before?.viewsThrough ?? null };
       return { ...film, ...week, firstListedAt: film.releaseDate > day ? null : (before?.firstListedAt ?? null), refreshedAt };
     });
     for (const row of rows.filter((r) => r.releaseDate <= day).sort(byViews).slice(0, LIST_CAP)) row.firstListedAt ??= refreshedAt;
@@ -147,7 +155,8 @@ export async function refreshReleases(db: Db, opts: RefreshOptions): Promise<Ref
     await tx.insert(newRelease).values(rows).onConflictDoUpdate({ target: id, set });
     await tx.delete(newRelease).where(or(lt(newRelease.releaseDate, recentWindow(day).from), gt(newRelease.releaseDate, soonWindow(day).to)));
     // `done` closes the day; a run without new views leaves it open.
-    await writeStep(tx as unknown as Db, STEP, viewsThrough ? 'done' : 'pending', { counts: { day, ...found, ...(viewsThrough && { views_through: viewsThrough }) } });
+    const views_through = viewsThrough ?? last.views_through;
+    await writeStep(tx as unknown as Db, STEP, viewsThrough ? 'done' : 'pending', { counts: { day, ...found, ...(views_through && { views_through }) } });
   });
   rmSync(opts.cacheDir, { recursive: true, force: true });
   return { skipped: false, recent: found.recent, soon: found.soon, viewsThrough, requests: wikipedia.stats.requests + wikidata.stats.requests + views.stats.requests };
