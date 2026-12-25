@@ -1,9 +1,11 @@
 import { t } from '../src/i18n/index.ts';
 import { expect, test, type Page } from '@playwright/test';
+import { THEME_SCRIPT } from '../src/app/theme.ts';
 import { settled, shiftInside } from './paint.ts';
 import { openDetail } from './pick-helpers.ts';
 import { startProfile } from './profile-helpers.ts';
 import { openTaste } from './taste.ts';
+import { openIn } from './theme.ts';
 
 /** The sum of layout shifts inside Tonight's title and the visitor's line from navigation start until the profile answered. */
 async function heroShift(page: Page): Promise<number> {
@@ -182,6 +184,33 @@ test('the fresh About you step takes the place of the Taste head and the loading
     await page.unrouteAll({ behavior: 'wait' });
   }
 });
+
+// The second row serves the page with the theme script after its content: the check must see the wrong theme there.
+for (const [place, seen] of [['head', 'light'], ['end of the body', 'dark']] as const) {
+  test(`with the theme script in the ${place}, the first element of the page comes in the ${seen} theme`, async ({ page }) => {
+    await openIn(page, 'light');
+    await page.addInitScript(() => {
+      const watch = new MutationObserver(() => {
+        if (!document.body?.firstElementChild) return;
+        (window as unknown as { firstTheme?: string }).firstTheme = document.documentElement.dataset.theme;
+        watch.disconnect();
+      });
+      watch.observe(document, { childList: true, subtree: true });
+    });
+    if (seen === 'dark') {
+      await page.route((url) => url.pathname === '/', async (route) => {
+        const response = await route.fetch();
+        const script = `<script>${THEME_SCRIPT}</script>`;
+        const [before, after, ...more] = (await response.text()).split(script);
+        expect(after, 'the theme script is in the page').toBeDefined();
+        expect(more).toEqual([]);
+        await route.fulfill({ response, body: (before! + after!).replace('</body>', () => `${script}</body>`) });
+      });
+    }
+    await page.goto('/');
+    expect(await page.evaluate(() => (window as unknown as { firstTheme?: string }).firstTheme)).toBe(seen);
+  });
+}
 
 test('the one font file is small and asked for before the first paint, and text shows without it', async ({ page }) => {
   await page.goto('/');
