@@ -396,10 +396,10 @@ export const readBaseline = (file: string = BASELINE_FILE): Baseline => baseline
 
 const groupOf = ({ block }: Pick<ArmRequest, 'block'>) => (block === 'children' ? 'children' : 'queries');
 
-/** The ranked items of every request, as JSON holds them. */
+/** The ranked items of every request, as JSON holds them. It never computes a fresh pick, not even to throw it away. */
 export async function rankedItems(requests: readonly ArmRequest[], source: CandidateSource): Promise<ArmItems> {
   const out: ArmItems = { queries: {}, children: {} };
-  for (const r of requests) out[groupOf(r)][r.id] = (await recommend(r.input, { source })).items;
+  for (const r of requests) out[groupOf(r)][r.id] = (await recommend(r.input, { source, freshPick: false })).items;
   return JSON.parse(JSON.stringify(out)) as ArmItems;
 }
 

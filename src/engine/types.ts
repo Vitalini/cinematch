@@ -153,6 +153,9 @@ export interface Candidate {
   documentary: boolean;
   qualityPct: number | null;
   popPct: number | null;
+  /** Wikipedia page views of the last 30 days, and the stored quality before its percentile: only the fresh pick reads them. */
+  views30d: number | null;
+  quality: number | null;
   awardWins: number;
   /** Mean critic score in [0, 1], when the film has any. */
   criticScore: number | null;
@@ -215,8 +218,26 @@ export interface RecommendItem {
   reasons: ReasonFact[];
 }
 
+/** The first of the tests of a fresh pick that a request does not meet, in the order of the tests. */
+export type NoFreshPick = 'no-date' | 'no-mood' | 'seed' | 'person' | 'topic' | 'years' | 'kids' | 'minor' | 'eras' | 'short-list' | 'covered' | 'no-film';
+
+/** A film as the fresh pick scores it: popularity and quality are its ranks among the fresh films. */
+export type FreshScore = Omit<RecommendItem, 'reasons'>;
+
+/** One recent film beside the ranked picks; it is never one of them. */
+export interface FreshPick extends FreshScore {
+  /** The well-fitting set whose mood floor the film reaches: the best 30 candidates, or the best 90. */
+  setSize: number;
+  runnerUp: FreshScore | null;
+}
+
 export interface RecommendResult {
   items: RecommendItem[];
+  /** The marked extra card of a bare mood request by an adult, or why there is none. Both are absent when the caller skips the fresh pick and on a request without a day. */
+  freshPick?: FreshPick;
+  noFreshPick?: NoFreshPick;
+  /** Fresh films left at the floor of the best 30 and of the best 90, when the request may have a fresh pick. */
+  freshLeft?: readonly number[];
   /** Under a kids rule fewer than five films fit the requested mood: how many picks fit it, and the close moods the others fit. */
   kidsFill?: { fit: number; moods: MoodId[] };
   engineVersion: string;
@@ -277,9 +298,16 @@ export interface CandidateQuery {
   limit: number;
 }
 
+/** The two figures of a fresh film that the fresh pick ranks among its peers. */
+export type FreshFigures = Pick<Candidate, 'id' | 'views30d' | 'quality'>;
+
 export interface CandidateSource {
   /** The union of both halves, deduplicated, with the filters applied. */
   candidates(query: CandidateQuery): Promise<Candidate[]>;
+  /** Every film that is fresh on `today` and passes the filters: a full scan, without a limit. */
+  freshCandidates(filters: Filters, today: string): Promise<Candidate[]>;
+  /** The figures of every fresh film with committed tags, also of a hidden one: no person and no request changes them. */
+  freshCohort(today: string): Promise<FreshFigures[]>;
   /** Films by id, unfiltered (seed and liked films). Unknown ids are skipped. */
   films(ids: readonly string[]): Promise<Candidate[]>;
   moodCentroid(moodId: MoodId): Promise<Float32Array | null>;

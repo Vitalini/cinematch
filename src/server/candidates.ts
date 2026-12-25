@@ -15,6 +15,7 @@ import {
   NOT_FOR_CHILDREN_GENRES,
   TEEN_MAX_INTENSITY,
 } from '../engine/filters.ts';
+import { freshWindow } from '../engine/fresh.ts';
 import { createMemorySource } from '../engine/memory-source.ts';
 import { AXES, normalisePoint, targetAxes } from '../engine/moods.ts';
 import { SCALE_QUANTILES, scaleFrom, SELF_COS, type SimilarityScale } from '../engine/scale.ts';
@@ -40,6 +41,8 @@ type FilmRow = {
   documentary: boolean;
   quality_pct: number | null;
   pop_pct: number | null;
+  views_30d: number | null;
+  quality: number | null;
   award_wins: number;
   critic_scores: CriticScore[];
   has_mood: boolean;
@@ -58,7 +61,7 @@ type FilmRow = {
 
 /** Columns of one candidate. Reads only `film`, `film_embedding`, `film_mood` and the overrides, never the TMDB display table. */
 const COLUMNS = sql.raw(`f.id, e.embedding::text as v, f.runtime_min, f.year, f.release_date::text as release_date, f.lane, f.min_age, f.series_qid, f.franchise_qid, f.primary_genre, f.genre_buckets,
-  'documentary' = any(f.genre_buckets) as documentary, f.quality_pct, f.pop_pct, f.award_wins, f.critic_scores, m.film_id is not null as has_mood,
+  'documentary' = any(f.genre_buckets) as documentary, f.quality_pct, f.pop_pct, f.views_30d, f.quality, f.award_wins, f.critic_scores, m.film_id is not null as has_mood,
   m.tone, m.pace, m.intensity, m.complexity, m.moods, m.mood_fits, m.family_ok, m.family, m.tag_min_age, m.known`);
 const RAW_FROM = sql.raw('film f join film_embedding e on e.film_id = f.id left join film_mood m on m.film_id = f.id');
 /** The same join with the admin edits applied; `f.hidden` marks a hidden film. */
@@ -92,6 +95,8 @@ export function toCandidate(r: FilmRow): Candidate {
     documentary: r.documentary,
     qualityPct: r.quality_pct,
     popPct: r.pop_pct,
+    views30d: r.views_30d,
+    quality: r.quality,
     awardWins: r.award_wins,
     criticScore: meanCriticScore(r.critic_scores),
     mood: r.has_mood
@@ -242,6 +247,15 @@ export function createPgSource(db: Db, cache?: Pick<ScaleCache, 'scales'>): Cand
       }
       return selectRows(db, sql`f.id in (${sql.join(halves, sql` union `)})`);
     },
+    async freshCandidates(filters, today) {
+      return selectRows(db, sql`${filterSql(filters)} and not f.hidden and ${releasedSql(freshWindow(today))}`);
+    },
+    async freshCohort(today) {
+      const res = await db.execute<{ id: string; views_30d: number | null; quality: number | null }>(
+        sql`select f.id, f.views_30d, f.quality from ${FROM} where ${TAGGED} and ${releasedSql(freshWindow(today))} order by ${BY_QID}`,
+      );
+      return res.rows.map((r) => ({ id: r.id, views30d: r.views_30d, quality: r.quality }));
+    },
     async films(ids) {
       return ids.length ? selectRows(db, sql`f.id = any(${textArray(ids)})`) : [];
     },
@@ -306,10 +320,12 @@ export async function createMemoryBackedSource(db: Db): Promise<CandidateSource>
   const { films, centroids, hidden } = await loadCatalog(db, { effective: true });
   const source = createMemorySource(films, centroids);
   if (hidden.size === 0) return source;
-  // Hidden films stay in the scales and in `films(ids)`, as in the pg source; they are never picked.
+  // Hidden films stay in the scales, in the fresh cohort and in `films(ids)`, as in the pg source; they are never picked.
+  const shown = (filters: Filters): Filters => ({ ...filters, excludeIds: new Set([...filters.excludeIds, ...hidden]) });
   return {
     ...source,
-    candidates: (q) => source.candidates({ ...q, filters: { ...q.filters, excludeIds: new Set([...q.filters.excludeIds, ...hidden]) } }),
+    candidates: (q) => source.candidates({ ...q, filters: shown(q.filters) }),
+    freshCandidates: (filters, today) => source.freshCandidates(shown(filters), today),
   };
 }
 

@@ -16,6 +16,7 @@ import type { CandidateQuery, CandidateSource, Filters, RecommendInput, StatedTa
 import { moodTarget } from '../../engine/score.ts';
 import { MOOD_GENRES } from '../../engine/moods.ts';
 import { createMemoryBackedSource, createPgSource, vectorLiteral } from '../candidates.ts';
+import { writeOverride } from '../overrides.ts';
 import { createScaleCache, SCALE_CACHE_MAX_ENTRIES, scaleKey, type ScaleRef } from '../scale-cache.ts';
 import { catalogKnowsAWord, contentWords, namedGenres, namesTopic, nothingRead, parseText, wordAxes } from '../parse-text.ts';
 import { loadTextNames, type TextNames } from '../text-names.ts';
@@ -238,6 +239,46 @@ describe('a release bound', () => {
           expect((await recommend(req, { source })).items.map((i) => i.filmId).sort()).toEqual(want);
         }
       }
+    } finally {
+      await own.close();
+    }
+  }, 60_000);
+});
+
+describe('the fresh films', () => {
+  it('give the same fresh pick from SQL and from memory, with a hidden peer that still counts in the cohort', async () => {
+    const today = '2026-12-25';
+    const own = await openDb('memory:');
+    try {
+      await loadFixtureCatalog(own.db);
+      // Prisoners and Sicario share their figures; Seven is hidden, and Speed has a date known only to the year.
+      const rows: Array<[title: string, views: number | null, quality: number | null, date?: string]> = [
+        ['Prisoners', 500, 0.4],
+        ['Sicario', 500, 0.4],
+        ['Seven', 9000, 0.9],
+        ['Coco', null, 0.2],
+        ['Speed', 100, 0.1, '2025-01-01'],
+      ];
+      for (const [title, views30d, quality, releaseDate = '2026-03-13'] of rows) {
+        await own.db.update(film).set({ releaseDate, views30d, quality, popPct: 0, qualityPct: 0 }).where(eq(film.id, byTitle(title)));
+      }
+      await writeOverride(own.db, 'film', byTitle('Seven'), { hidden: true });
+      const sources = [createPgSource(own.db), await createMemoryBackedSource(own.db)];
+      const req: RecommendInput = { ...input({ moodId: 'tense' }), today };
+      const numeric = (a: string, b: string) => Number(a.slice(1)) - Number(b.slice(1));
+      const picks = [];
+      for (const source of sources) {
+        expect((await source.freshCohort(today)).map((f) => [f.id, f.views30d, f.quality])).toEqual(
+          ['Prisoners', 'Sicario', 'Seven', 'Coco'].map((t) => [byTitle(t), ...rows.find(([title]) => title === t)!.slice(1, 3)]).sort((a, b) => numeric(a[0] as string, b[0] as string)),
+        );
+        expect(ids(await source.freshCandidates(buildFilters(req), today))).toEqual(['Prisoners', 'Sicario', 'Coco'].map(byTitle).sort(numeric));
+        expect(ids(await source.freshCandidates(buildFilters({ ...req, request: { moodId: 'tense', maxRuntimeMin: 110 } }), today))).toEqual([byTitle('Coco')]);
+        const { items, freshPick, noFreshPick, freshLeft } = await recommend(req, { source });
+        picks.push({ items, freshPick, noFreshPick, freshLeft });
+      }
+      expect(picks[1]).toEqual(picks[0]);
+      // The hidden film holds the highest rank, so equal figures share the ranks below it.
+      expect(picks[0]!.freshPick?.components).toMatchObject({ popularity: 0.25 });
     } finally {
       await own.close();
     }
