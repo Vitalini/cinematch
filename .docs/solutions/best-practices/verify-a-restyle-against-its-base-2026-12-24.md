@@ -21,9 +21,9 @@ Afterglow used 98 pictures: 23 states at two sizes in both themes, plus six narr
 Rank concrete defects. Name the picture, element, expected value and actual value. Change nothing during this pass. Check each finding against the picture and the code before fixing it. Capture the affected states again and record a result for every line. Of the 18 findings, the quieter list order kept a 1 px line because the selected view lost contrast without it. Carry remaining differences into review, not another round.
 
 ## Check the first screens with real images
-White and black stand-ins in `e2e/film-images.spec.ts` test contrast. Neither tells you whether a control covers a face. The first designer check with real posters and backdrops raised 14 findings that the suite missed. One poster appeared twice on the same screen. A shade on My list looked like a grey band.
+White and black stand-ins in `e2e/film-images.spec.ts` test contrast. Neither tells you whether a control covers a face. The first look at real posters and backdrops raised 14 findings that the suite missed. One poster appeared twice on the same screen. A shade on My list looked like a grey band.
 
-After rollout, take screenshots with real data on a phone and a laptop. Check that each screenshot shows the requested state, not the screen before it. Ask for a designer check. Repeat each affected view with the same film after the fix.
+After rollout, take screenshots with real data on a phone and a laptop. Check that each screenshot shows the requested state, not the screen before it. Repeat each affected view with the same film after the fix.
 
 ## Record the scroll position
 Give the viewport size and scroll position in the screenshot brief. Use `scrollY = 0` for the first screen. Before changing a crop, check a second screenshot of the same picture at the same size. On a 390 px phone, a face looked cut off. The picture pixels matched when shifted by 88 px. The page had scrolled. The crop was right.
