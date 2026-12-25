@@ -24,7 +24,7 @@ describe('what a deletion takes', () => {
   const none: ProfileListsData = { watchlist: [], history: [], hidden: [], not_this: [], series: [] };
 
   it('names the counts that are not zero; a seen film counts as rated, a series only when it is', () => {
-    expect(deletionText({ ...none, history: [entry('love'), entry('seen')], series: [{ rating: null }] as ProfileListsData['series'], watchlist: [entry('watchlist')] })).toBe(
+    expect(deletionText({ ...none, history: [entry('love'), entry('seen'), entry('watched')], series: [{ rating: null }] as ProfileListsData['series'], watchlist: [entry('watchlist')] })).toBe(
       'This deletes 2 ratings, 1 saved film and everything else in your profile. It cannot be undone.',
     );
   });

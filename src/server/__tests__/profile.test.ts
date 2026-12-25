@@ -16,6 +16,7 @@ describe('the profile with earlier ratings', () => {
     ['a cleared rating', before, [love('Q2')], [{ filmId: 'Q1', kind: 'love', rating: null }]],
     ['an old 1-10 rating', [{ filmId: 'Q1', kind: 'seen', rating: 9 }], [{ filmId: 'Q1', kind: 'seen', rating: 9 }, love('Q1')], [{ filmId: 'Q1', kind: 'seen', rating: 9 }]],
     ['a rating of a film on the list', [{ filmId: 'Q3', kind: 'watchlist' }], [{ filmId: 'Q3', kind: 'watchlist' }, love('Q3')], [none('Q3')]],
+    ['a rating of a film marked as seen', [{ filmId: 'Q3', kind: 'watched' }], [{ filmId: 'Q3', kind: 'watched' }, love('Q3')], [{ filmId: 'Q3', kind: 'watched', rating: null }]],
     ['a rating of a hidden film', [{ filmId: 'Q3', kind: 'hide' }], [{ filmId: 'Q3', kind: 'hide' }, love('Q3')], [none('Q3')]],
   ])('undoes %s', (_, earlier, now, record) => {
     expect(profileOf(now)).not.toEqual(profileOf(earlier));

@@ -2,9 +2,12 @@ import { expect, type Locator, type Page } from '@playwright/test';
 
 const HISTORY = '/list?view=history';
 
+/** The heading of a row in the lists: the title, and in History the year after it. */
+const heading = (title: string) => new RegExp(`^${title.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}( · \\d{4})?$`);
+
 /** A film row of one of the lists, by its title. */
 export const listRow = (page: Page, list: 'watchlist' | 'history' | 'not-this', title: string): Locator =>
-  page.getByTestId(list).getByTestId(/^list-(film|series)$/).filter({ has: page.getByRole('heading', { level: 3, name: title, exact: true, includeHidden: true }) });
+  page.getByTestId(list).getByTestId(/^list-(film|series)$/).filter({ has: page.getByRole('heading', { level: 3, name: heading(title), includeHidden: true }) });
 
 /** A film row on Search, by its title. */
 export const searchRow = (page: Page, title: string): Locator => page.getByTestId('search-film').filter({ has: page.getByRole('heading', { level: 3, name: title, exact: true, includeHidden: true }) });

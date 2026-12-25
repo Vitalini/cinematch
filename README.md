@@ -42,6 +42,7 @@ baselines, and every step runs on your laptop from open data. No account, no API
 - **Search** every title by name, or a director or an actor. It ignores case and accents and
   tolerates a typo or two.
 - **Three one-tap ratings** on cards, list rows and Taste rows: Loved it, It was OK, Not for me.
+  "Seen it" alone keeps a film out of the picks, with no opinion.
   Tap the checked level to clear it. Rated films count as seen and leave the next picks.
 - **Taste**: about 30 well-known films, title search and theme packs of up to 24 films. Every tap
   saves at once; Show my picks works at any count. Each theme has badges for 10 rated and 10 loved.
@@ -523,7 +524,7 @@ per data folder.
 | `GET /api/v1/fresh?window=now\|soon&audience=family\|teen` | films by first reported public release: `now` holds the last 56 days, `soon` the next 90, at most 100 each, with days, countries, channels, article views and an age tag. `now` does not mean that a cinema shows the film today. The same for everybody: no cookie, an `ETag`, cached for 5 minutes |
 | `GET /api/v1/profile/fresh?window=&company=&order=views\|taste` | the same lists for the profile, with its age rule, its lists and its never genres; `company` takes `any` too, and without it the server applies the "About you" preset; `taste` orders the catalogue films of `now` |
 | `GET /api/v1/badges` | rated and loved progress for each visible theme |
-| `POST /api/v1/reactions` | `{ filmId, kind, rating?, requestId?, keepList? }` with kind `watchlist`, `seen`, `not_this`, `hide`, `love` or `dislike`; the latest reaction per film wins, and a rating still counts under a later `watchlist`. `keepList` puts a rating under the list mark instead of ending it. The answer holds `reactionId` |
+| `POST /api/v1/reactions` | `{ filmId, kind, rating?, requestId?, keepList? }` with kind `watchlist`, `seen`, `watched`, `not_this`, `hide`, `love` or `dislike`; the latest reaction per film wins, and a rating still counts under a later `watchlist`. `keepList` puts a rating under the list mark instead of ending it. `watched` marks a film as seen without a rating; on a film already seen it writes nothing. The answer holds `reactionId`, or `kept`, the mark that stays |
 | `DELETE /api/v1/reactions` | `{ filmId, list }` takes a film off `watchlist`, `history`, `hidden` or `not_this`; `{ reactionId }` takes back that one reaction |
 | `PUT`/`DELETE /api/v1/series/watch` | marks a series seen in full or by seasons and rates it, or un-marks it |
 | `GET /api/v1/profile/lists` | watchlist, history, hidden and "not this" films, and watched series |

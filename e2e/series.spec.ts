@@ -38,7 +38,7 @@ test('a series from search: two of five seasons, then the stats split and the hi
   await openRow(row);
   await row.getByRole('radio', { name: t.rating.loved, exact: true }).click();
   await expect(row.getByTestId('row-rating')).toHaveText(t.rating.loved);
-  await row.getByRole('button', { name: t.lists.removeSeries, exact: true }).click();
+  await row.getByRole('button', { name: t.lists.removeSeen, exact: true }).click();
   await expect(row.getByTestId('inline-message')).toContainText(t.lists.removed);
   // Undo brings back the seasons and the rating.
   await row.getByRole('button', { name: t.actions.undo, exact: true }).click();

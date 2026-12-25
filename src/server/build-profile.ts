@@ -28,7 +28,7 @@ export function tasteWeight(r: Reaction): number {
   }
 }
 
-const EXCLUDING: ReadonlySet<ReactionKind> = new Set(['seen', 'hide', 'dislike']);
+const EXCLUDING: ReadonlySet<ReactionKind> = new Set(['seen', 'watched', 'hide', 'dislike']);
 
 /**
  * Builds the engine profile from reactions in time order; the latest reaction per film wins,

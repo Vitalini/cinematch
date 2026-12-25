@@ -664,3 +664,9 @@ A second check of this plan gave 20 findings. Each was checked against the plan 
 | --- | --- | --- |
 | U1 | `POST /api/v1/reactions` also takes `keepList`. | A cleared rating has no row left to restore. Its Undo writes the rating again, and a rating ends the list mark. With `keepList` one request stores it under the list mark, which keeps its date. Before, the Undo sent two requests. |
 | U1 | The browser test of a profile deletion between those two requests is gone. | There is only one request now. |
+| U2 | `POST /api/v1/reactions` with `watched` on a film already marked as seen answers `kept`, the present mark, in place of `reactionId`. | The write rule lives on the server. A screen that did not know the mark shows it then, and offers no Undo for a row that does not exist. |
+| U2 | Undo of a rating made after "Seen it" offers the Undo of "Seen it" again. | "Seen it" ends the list mark at once. Without a second Undo a film saved before could not go back to the list from its row. |
+| U2 | A row of Saved stays open for the ratings after "Seen it", and moves to History when they close. | The mark is saved before the rating is asked for, so the row cannot leave at the save. |
+| U2 | Search says "You have seen it" and has "Not seen yet"; History has "Remove from History" for a film without a rating. | A mark without a rating has no checked level to tap away. |
+| U2 | `src/components/ResetProfile.tsx`, not named in the unit: its count of ratings leaves the new marks out. | They are not ratings. |
+| U2 | `RatingChoice.tsx` does not change; the client logic is in `useRatings.ts`. | The three ratings are the same control. |

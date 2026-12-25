@@ -249,6 +249,7 @@ function Answer({ answer, person }: { answer: SearchAnswer; person?: PersonHit }
         film={film}
         reason={person ? undefined : reasonOf(hit)}
         level={level}
+        seen={ratings.seen(film.id, stored)}
         onList={onList}
         changes={changes}
         onToggleList={() => (onList ? changes.change(film.id, t.actions.removed(film.title), take, add) : changes.change(film.id, t.actions.added(film.title), add, undoAdd))}
@@ -298,6 +299,7 @@ function SearchFilmRow({
   film,
   reason,
   level,
+  seen,
   onList,
   changes,
   onToggleList,
@@ -306,6 +308,8 @@ function SearchFilmRow({
   film: FilmHit['film'];
   reason?: string;
   level: RatingLevel | null;
+  /** Marked as seen, rated or not. */
+  seen: boolean;
   onList: boolean;
   changes: RowChanges;
   onToggleList(): void;
@@ -327,7 +331,7 @@ function SearchFilmRow({
       title={film.title}
       art={film}
       facts={filmFacts(film)}
-      line={[level && t.search.rated[level], onList && t.search.onList, reason].filter(Boolean).join(' · ')}
+      line={[level ? t.search.rated[level] : seen && t.search.seen, onList && t.search.onList, reason].filter(Boolean).join(' · ')}
       action={
         <button type="button" className="button button-ghost button-small film-row-action" aria-pressed={onList} aria-label={t.search.actionLabel(listAction, film.title)} onClick={onToggleList} data-action="watchlist">
           {onList ? <Check className="icon" aria-hidden="true" /> : <Plus className="icon" aria-hidden="true" />}
@@ -342,6 +346,12 @@ function SearchFilmRow({
         <FilmDetail film={film}>
           <DetailSection title={t.detail.seen}>
             <RatingChoice title={film.title} value={level} onChange={onRate} />
+            {/* A tap on the checked level takes a rated film off History; a film with no rating has no such level. */}
+            {seen && !level && (
+              <button type="button" className="link-button" onClick={() => onRate(null)} data-action="not_seen">
+                {t.actions.notSeen}
+              </button>
+            )}
           </DetailSection>
           <button type="button" className="link-button film-row-remove" onClick={hide} data-action="hide">
             {t.actions.hide}

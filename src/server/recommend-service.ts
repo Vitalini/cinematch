@@ -13,7 +13,7 @@ import { catalogKnowsAWord } from './parse-text.ts';
 import { loadAboutYou, statedOf } from './about-store.ts';
 import { admittedFor } from './lookup-rule.ts';
 import { loadProfile, viewerOf, type EarlierRating } from './profile.ts';
-import { RATED_KINDS } from './rating.ts';
+import { SEEN_KINDS } from './rating.ts';
 import { profileMarks, type LoggedLines } from './reactions.ts';
 import { KEY_RE, opening, type TitleMark } from './reason-line.ts';
 import { recommendCore, type Understood } from './recommend-core.ts';
@@ -61,7 +61,7 @@ export const changedBody = z
   .object({
     requestId: z.uuid(),
     ratingsBefore: z
-      .array(z.object({ filmId: qid, kind: z.enum(RATED_KINDS).nullable(), rating: z.number().int().min(1).max(10).nullable() }).strict())
+      .array(z.object({ filmId: qid, kind: z.enum(SEEN_KINDS).nullable(), rating: z.number().int().min(1).max(10).nullable() }).strict())
       .min(1)
       .max(100),
   })

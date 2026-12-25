@@ -179,7 +179,7 @@ describe('computeStats', () => {
   });
 
   it('keeps its sums whole on any reaction log', async () => {
-    const kinds: ReactionKind[] = ['love', 'dislike', 'not_seen', 'watchlist', 'watch_now', 'seen', 'not_this', 'hide'];
+    const kinds: ReactionKind[] = ['love', 'dislike', 'not_seen', 'watchlist', 'watch_now', 'seen', 'watched', 'not_this', 'hide'];
     const anyRow = fc.record({
       kind: fc.constantFrom(...kinds),
       rating: fc.option(fc.integer({ min: 1, max: 10 })),
@@ -192,10 +192,12 @@ describe('computeStats', () => {
       fc.property(fc.array(anyRow, { maxLength: 40 }), fc.nat(), (parts, drop) => {
         const rows = parts.map((p) => row({ ...p, rating: p.kind === 'seen' || p.kind === 'love' ? p.rating : null }));
         const s = stats(rows);
-        const seen = rows.filter((r) => ['seen', 'love', 'dislike'].includes(r.kind));
+        const rated = rows.filter((r) => ['seen', 'love', 'dislike'].includes(r.kind));
+        const seen = rows.filter((r) => rated.includes(r) || r.kind === 'watched');
         const { loved, ok, notForMe } = s.levels.films;
         expect(loved + ok + notForMe).toBe(s.rated);
-        expect(s.rated).toBe(seen.length);
+        expect(s.rated).toBe(rated.length);
+        expect(s.seen.films).toBe(seen.length);
         expect(s.time.filmMinutes).toBe(seen.reduce((a, r) => a + (r.runtimeMin ?? 0), 0));
         for (const g of s.mostLoved) expect(g.rated >= MIN_RATED && g.loved > 0 && g.loved <= g.rated).toBe(true);
         if (rows.length === 0) return;

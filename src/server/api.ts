@@ -8,7 +8,7 @@ import { minorRule, NO_RULE, TEEN_AGE, type Suitability } from '../engine/age.ts
 import { aboutSchema, loadAboutYou, normaliseAbout } from './about-store.ts';
 import { lookupRule, profileViewer } from './lookup-rule.ts';
 import { loadProfile, viewerOf } from './profile.ts';
-import { RATED_KINDS, ratingLevel, type RatedKind, type RatingLevel } from './rating.ts';
+import { RATED_KINDS, ratingLevel, SEEN_KINDS, type RatedKind, type RatingLevel } from './rating.ts';
 import { addReaction, profileLists, profileMarks, reactionBody, rebuildTaste, removeBody, removeFromList, titleStates, undoReaction, type TitleState } from './reactions.ts';
 import { RELEASE_WINDOWS, releaseList } from './release-list.ts';
 import { profileReleaseList, RELEASE_COMPANIES, RELEASE_ORDERS } from './releases.ts';
@@ -276,7 +276,7 @@ export async function handleOnboardingPost(rt: Runtime, req: Request): Promise<R
   const marked = new Set(ids);
   const cleared = body.value.cleared.filter((id) => !marked.has(id));
   const store = async (tx: Db, profileId: string) => {
-    if (cleared.length) await tx.delete(reaction).where(and(eq(reaction.profileId, profileId), inArray(reaction.filmId, cleared), inArray(reaction.kind, [...RATED_KINDS])));
+    if (cleared.length) await tx.delete(reaction).where(and(eq(reaction.profileId, profileId), inArray(reaction.filmId, cleared), inArray(reaction.kind, [...SEEN_KINDS])));
     if (marks.length) await tx.insert(reaction).values(marks.map((m) => ({ profileId, filmId: m.filmId, kind: m.kind })));
     await rebuildTaste(tx, profileId);
   };
@@ -287,13 +287,13 @@ async function knownFilm(rt: Runtime, filmId: string): Promise<boolean> {
   return (await rt.db.select({ id: film.id }).from(film).where(eq(film.id, filmId))).length > 0;
 }
 
-/** `POST /api/v1/reactions`: one reaction to a film (`film-marks.ts` tells which ones count). It answers the summary and the id of the row. */
+/** `POST /api/v1/reactions`: one reaction to a film (`film-marks.ts` tells which ones count). It answers the summary and the id of the row, or the mark it kept. */
 export async function handleReactionPost(rt: Runtime, req: Request): Promise<Response> {
   const body = await readBody(req, reactionBody);
   if (!body.ok) return body.res;
   if (!(await knownFilm(rt, body.value.filmId))) return fail(400, 'unknown_film', `Unknown film: ${body.value.filmId}`);
   const written = await writeProfile(rt, req, (tx, profileId) => addReaction(tx, profileId, body.value));
-  return written.ok ? json({ ...(await profileSummary(rt, written.profileId)), reactionId: written.value }) : noProfile(written);
+  return written.ok ? json({ ...(await profileSummary(rt, written.profileId)), ...written.value }) : noProfile(written);
 }
 
 /** `DELETE /api/v1/reactions`: takes a film off one list (watchlist, history, hidden, not this), or takes back one reaction by its id. */

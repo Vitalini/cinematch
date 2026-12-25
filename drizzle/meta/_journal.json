@@ -78,6 +78,13 @@
       "when": 1798173035394,
       "tag": "0010_film_images",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1798232890621,
+      "tag": "0011_watched_kind",
+      "breakpoints": true
     }
   ]
 }

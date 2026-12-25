@@ -38,7 +38,7 @@ export type ReleaseStatement = {
 /** The source statements behind each channel mark. */
 export type ChannelEvidence = Partial<Record<ReleaseChannel, Array<{ kind: 'p437' | 'gross' | 'platform' | 'category'; value: string }>>>;
 export type TagMethod = 'zero_shot' | 'haiku' | 'tags';
-export const REACTION_KINDS = ['love', 'dislike', 'not_seen', 'watchlist', 'watch_now', 'seen', 'not_this', 'hide'] as const;
+export const REACTION_KINDS = ['love', 'dislike', 'not_seen', 'watchlist', 'watch_now', 'seen', 'watched', 'not_this', 'hide'] as const;
 export type ReactionKind = (typeof REACTION_KINDS)[number];
 
 const embedding = (name: string) => vector(name, { dimensions: EMBEDDING_DIM });

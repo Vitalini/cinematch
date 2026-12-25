@@ -1,14 +1,14 @@
 import { sql, type SQL } from 'drizzle-orm';
 import type { ReactionKind } from '../db/schema.ts';
 import { textArray } from './candidates.ts';
-import { RATED_KINDS } from './rating.ts';
+import { SEEN_KINDS } from './rating.ts';
 
 /**
- * A film has two marks: the list mark and the one that says what the viewer thinks of it. The log
+ * A film has two marks: the list mark and the one that says the viewer has seen it, rated or not. The log
  * keeps both. The latest row decides, and under a latest `watchlist` row the latest row of another
  * kind still counts when it is one of these. A mark made after the list mark ends the list mark.
  */
-export const KEPT_UNDER_LIST: readonly ReactionKind[] = RATED_KINDS;
+export const KEPT_UNDER_LIST: readonly ReactionKind[] = SEEN_KINDS;
 
 export interface FilmMarks<T> {
   /** The row that gives the taste weight and the exclusion: the kept one, else the latest. */

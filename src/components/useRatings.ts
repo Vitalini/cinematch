@@ -3,33 +3,37 @@
 import { useRef, useState } from 'react';
 import type { ReactionKind } from '../db/schema.ts';
 import { t } from '../i18n/index.ts';
-import { levelKind, RATED_KINDS, ratingLevel, type RatedKind, type RatingLevel } from '../server/rating.ts';
-import { rateFilm, sendReaction, undoReaction } from './feedback-client.ts';
+import { levelKind, ratingLevel, SEEN_KINDS, type RatingLevel, type SeenKind, type StoredRating } from '../server/rating.ts';
+import { markSeen, rateFilm, sendReaction, undoReaction, type MarkAnswer } from './feedback-client.ts';
 import { createSaveQueue } from './save-queue.ts';
 import { messageOf, type CardMessage } from './InlineMessage.tsx';
 import { rememberSummary, type Summary } from './visitor.ts';
 
-/** What the row of a rating stores: the kind, and a 1-10 rating in old rows. */
-export interface StoredRating {
-  kind: RatedKind;
-  rating: number | null;
-}
+export type { StoredRating } from '../server/rating.ts';
 
-const isRated = (kind: ReactionKind): kind is RatedKind => (RATED_KINDS as readonly ReactionKind[]).includes(kind);
+const isSeen = (kind: ReactionKind): kind is SeenKind => (SEEN_KINDS as readonly ReactionKind[]).includes(kind);
+/** The mark of a film seen and not rated. */
+const SEEN: StoredRating = { kind: 'watched', rating: null };
 
-/** The stored rating of a film from its latest kind, or null when that kind rates nothing (a watchlist mark). */
-export const storedRating = (kind: ReactionKind | null, rating: number | null): StoredRating | null => (kind && isRated(kind) ? { kind, rating } : null);
+/** The stored rating of a film from its latest kind, or null when that kind does not mark it as seen (a watchlist mark). */
+export const storedRating = (kind: ReactionKind | null, rating: number | null): StoredRating | null => (kind && isSeen(kind) ? { kind, rating } : null);
 
-/** The level a stored rating shows: an old 1-10 rating shows as its band. */
+/** The level a stored rating shows: an old 1-10 rating shows as its band, and a film seen without a rating has none. */
 export const levelOf = (s: StoredRating | null): RatingLevel | null => (s ? ratingLevel(s.kind, s.rating) : null);
 
 /** The stored form of a level chosen now: its kind with no rating. */
 export const storedLevel = (level: RatingLevel | null): StoredRating | null => (level ? { kind: levelKind(level), rating: null } : null);
 
+/** Saves a mark as it was stored, or clears it with null. An old 1-10 rating goes as a rated "seen", which the server stores by its band. */
+const store = (filmId: string, s: StoredRating | null, extra: { requestId?: string; keepList?: boolean }): Promise<MarkAnswer> => {
+  if (s?.kind === 'watched') return markSeen(filmId, extra);
+  return s?.rating != null ? sendReaction(filmId, 'seen', { rating: s.rating, ...extra }) : rateFilm(filmId, levelOf(s), extra);
+};
+
 /** What a film shows after a change made here. */
 interface Shown {
   rating: StoredRating | null;
-  /** A rating made here ended the list mark, which is still stored under it. */
+  /** A rating or a "Seen it" made here ended the list mark, which is still stored under it. */
   listEnded: boolean;
 }
 
@@ -40,7 +44,8 @@ type Titled = { id: string; title: string };
  * through one queue, so saves run in tap order; a failed save puts the level back and shows an
  * error that can send it again. Where `confirms` allows it, a save says so (`savedText`, else the film and
  * its level) with an undo: it takes back the one row the tap wrote, or puts a cleared rating back as it was, any old
- * 1-10 rating included, under a list mark that stays. Every save keeps the profile summary for the next
+ * 1-10 rating included, under a list mark that stays. "Seen it" goes the same way; when the server finds the film
+ * marked already, the film shows that mark and nothing is said. Every save keeps the profile summary for the next
  * first paint and passes it to `onSaved`.
  */
 export function useRatings({
@@ -68,57 +73,66 @@ export function useRatings({
   const [queue] = useState(() => createSaveQueue<Shown>((id, v) => setShown((m) => new Map(m).set(id, v))));
   /** The taps on each film: an Undo works only for the last one. */
   const taps = useRef(new Map<string, number>());
+  /** The "Seen it" of each film, whose Undo is offered again once a rating over it is taken back. */
+  const marks = useRef(new Map<string, { tap: number; offer(): void }>());
 
   const shownOf = (id: string, rating: StoredRating | null): Shown => shown.get(id) ?? { rating, listEnded: false };
 
-  /** Shows `next` and runs `send`, answering the message of a failure. */
-  const save = async (film: Titled, next: Shown, before: Shown, send: () => Promise<Summary>) => {
+  /** Shows `next` and runs `send`: the message of a failure, or what the server wrote or kept. */
+  const save = async (film: Titled, next: Shown, before: Shown, send: () => Promise<MarkAnswer>) => {
+    let done: Pick<MarkAnswer, 'reactionId' | 'kept'> = {};
     const failure = await queue.set(film.id, next, before, async (from) => {
-      const summary = await send();
-      onChanged?.(film.id, from.rating, next.rating, next.listEnded);
+      const { reactionId, kept, ...summary } = await send();
+      done = { reactionId, kept };
+      if (!kept) onChanged?.(film.id, from.rating, next.rating, next.listEnded);
       rememberSummary(summary);
       onSaved?.(summary);
     });
-    return failure ? messageOf({ text: t.actions[failure], tone: 'error' }) : null;
+    if (done.kept) queue.amend(film.id, () => ({ rating: done.kept!, listEnded: before.listEnded }));
+    return { ...done, failed: failure ? messageOf({ text: t.actions[failure], tone: 'error' }) : null };
   };
 
-  /** `listed` tells that the film stood on the list, which a rating ends and a cleared rating does not. */
-  const rate = async (film: Titled, level: RatingLevel | null, initial: StoredRating | null = null, listed = false): Promise<void> => {
+  /** `listed` tells that the film stood on the list, which a mark ends and a cleared one does not. */
+  const change = async (film: Titled, to: StoredRating | null, text: string, initial: StoredRating | null, listed: boolean): Promise<void> => {
     const tap = (taps.current.get(film.id) ?? 0) + 1;
     taps.current.set(film.id, tap);
     const before = shownOf(film.id, initial);
-    const next: Shown = { rating: storedLevel(level), listEnded: level != null };
+    const next: Shown = { rating: to, listEnded: to != null };
     const requestId = requestIdOf?.(film.id);
-    let row: number | undefined;
-    const failed = await save(film, next, before, async () => {
-      const { reactionId, ...summary } = await rateFilm(film.id, level, { requestId });
-      row = reactionId;
-      return summary;
-    });
-    if (failed) return say({ ...failed, onRetry: () => void rate(film, level, initial, listed) }, film.id);
-    if (!confirms(film.id)) return;
-    const takeBack = () => {
-      if (row != null) return undoReaction(row);
-      const extra = { requestId, ...(listed && !before.listEnded && { keepList: true }) };
-      // An old 1-10 rating goes back as a rated "seen", which the server stores by its band.
-      return before.rating?.rating != null ? sendReaction(film.id, 'seen', { rating: before.rating.rating, ...extra }) : rateFilm(film.id, levelOf(before.rating), extra);
-    };
+    const { failed, reactionId, kept } = await save(film, next, before, () => store(film.id, to, { requestId }));
+    if (failed) return say({ ...failed, onRetry: () => void change(film, to, text, initial, listed) }, film.id);
+    if (kept || !confirms(film.id)) return;
+    const takeBack = () => (reactionId != null ? undoReaction(reactionId) : store(film.id, before.rating, { requestId, ...(listed && !before.listEnded && { keepList: true }) }));
     const undo = async () => {
       if (taps.current.get(film.id) !== tap) return;
-      const kept = await save(film, before, next, takeBack);
-      say(kept ? { ...kept, onRetry: () => void undo() } : messageOf({ text: t.actions.undoneOnly }), film.id);
+      const { failed } = await save(film, before, next, takeBack);
+      if (failed) return say({ ...failed, onRetry: () => void undo() }, film.id);
+      const mark = marks.current.get(film.id);
+      if (!mark || before.rating?.kind !== 'watched') return say(messageOf({ text: t.actions.undoneOnly }), film.id);
+      taps.current.set(film.id, mark.tap);
+      mark.offer();
     };
-    say(messageOf({ text: level ? (savedText ?? t.rating.saved(film.title, t.rating[level])) : (clearedText ?? t.rating.cleared(film.title)), onUndo: () => void undo() }), film.id);
+    const offer = () => say(messageOf({ text, onUndo: () => void undo() }), film.id);
+    if (to?.kind === 'watched') marks.current.set(film.id, { tap, offer });
+    else if (!to) marks.current.delete(film.id);
+    offer();
   };
+  const rate = (film: Titled, level: RatingLevel | null, initial: StoredRating | null = null, listed = false): Promise<void> =>
+    change(film, storedLevel(level), level ? (savedText ?? t.rating.saved(film.title, t.rating[level])) : (clearedText ?? t.rating.cleared(film.title)), initial, listed);
+  /** "Seen it" on a film with no such mark: it is saved at once, and a rating can follow. */
+  const see = (film: Titled, initial: StoredRating | null = null, listed = false): Promise<void> => change(film, SEEN, t.rating.seen, initial, listed);
 
   return {
     /** The level a film shows: the last change made here, else `initial`, what the server sent. */
     levelOf: (id: string, initial: StoredRating | null = null) => levelOf(shownOf(id, initial).rating),
-    /** A rating made here took the film off the list. */
+    /** The film is marked as seen, rated or not. */
+    seen: (id: string, initial: StoredRating | null = null): boolean => shownOf(id, initial).rating != null,
+    /** A rating or a "Seen it" made here took the film off the list. */
     listEnded: (id: string): boolean => shownOf(id, null).listEnded,
     /** The list mark of a film was saved or taken back elsewhere: a new one stands over the rating. */
     setListEnded: (id: string, listEnded: boolean) => queue.amend(id, (v) => ({ ...v, listEnded })),
     rate,
+    see,
     /** The levels shown now: of the films changed here, and of those in `initial` that were not. */
     levels: (initial: ReadonlyMap<string, StoredRating | null>): RatingLevel[] =>
       [...new Set([...initial.keys(), ...shown.keys()])].flatMap((id) => levelOf(shownOf(id, initial.get(id) ?? null).rating) ?? []),

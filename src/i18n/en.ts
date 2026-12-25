@@ -108,6 +108,7 @@ export const en = {
     /** The name of a row's button: what it says, then the title. */
     actionLabel: (action: string, title: string) => `${action}: ${title}`,
     onList: 'On your list',
+    seen: 'You have seen it',
     rated: { loved: 'You loved it', ok: 'You said it was OK', not_for_me: 'Not for you' } satisfies Record<RatingLevel, string>,
     count: (n: number, q: string) => `${n} ${n === 1 ? 'result' : 'results'} for “${q}”`,
     directedBy: (name: string) => `Directed by ${name}`,
@@ -192,6 +193,10 @@ export const en = {
     prompt: 'Seen it? Rate it',
     /** Under the rating of a pick on Tonight; the next request asks with it. */
     savedNext: 'Saved. Your next five will lean this way.',
+    /** After "Seen it", over the three ratings. */
+    seen: 'Marked as seen. Rate it if you like.',
+    /** In place of the rating of a film that is seen and not rated. */
+    unrated: 'Seen',
     saved: (title: string, level: string) => `Rated ${title}: ${level}.`,
     cleared: (title: string) => `Took ${title} off your history.`,
     seriesCleared: (title: string) => `Cleared your rating of ${title}.`,
@@ -360,8 +365,8 @@ export const en = {
     historyEmpty: 'No ratings here. Rate a film on Taste.',
     historyHint: 'Tap a film to change its rating or remove it.',
     removeRating: 'Remove this rating',
-    /** A series leaves with its seasons, so the words name more than the rating. */
-    removeSeries: 'Remove from History',
+    /** For a film without a rating, and for a series, which leaves with its seasons: the words name more than the rating. */
+    removeSeen: 'Remove from History',
     notThisTitle: 'Films you sent away with Not this',
     notThisLead: 'They still appear in your picks, lower down.',
     showAgain: 'Show as usual',

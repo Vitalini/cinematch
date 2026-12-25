@@ -294,10 +294,12 @@ export function PickList({
               after={index === open && after}
               controls={{
                 listed: isListed(film.id),
+                seen: ratings.seen(film.id),
                 level: ratings.levelOf(film.id),
                 busy: busy === film.id || replacing,
                 locked,
                 onList: () => void setOnList(item, !isListed(film.id)),
+                onSeen: () => void ratings.see(film, null, isListed(film.id)),
                 onNotThis: () => void reject(item, 'not_this'),
                 onRate: (level) => void ratings.rate(film, level, null, isListed(film.id)),
                 onHide: () => void reject(item, 'hide'),

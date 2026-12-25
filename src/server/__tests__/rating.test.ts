@@ -17,7 +17,7 @@ describe('rating levels', () => {
   });
 
   it('gives no level to a kind that rates nothing', () => {
-    for (const kind of ['watchlist', 'watch_now', 'not_this', 'hide', 'not_seen'] as const) expect(ratingLevel(kind, null)).toBeNull();
+    for (const kind of ['watched', 'watchlist', 'watch_now', 'not_this', 'hide', 'not_seen'] as const) expect(ratingLevel(kind, null)).toBeNull();
   });
 
   it('stores series levels as 9, 6 and 3 and reads series ratings in bands, null as seen and not rated', () => {

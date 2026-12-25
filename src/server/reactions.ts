@@ -7,23 +7,23 @@ import { filmViews, type FilmView } from './films.ts';
 import { LIKED_RATING } from './build-profile.ts';
 import { filmMarkRows } from './film-marks.ts';
 import { loadProfile } from './profile.ts';
-import { RATED_KINDS } from './rating.ts';
+import { SEEN_KINDS, type SeenKind, type StoredRating } from './rating.ts';
 import type { TitleMark } from './reason-line.ts';
 
 const qid = z.string().regex(/^Q\d+$/, 'expected a Wikidata QID');
 
 /** Reactions a card or a list can send. Onboarding marks go through `/api/v1/onboarding`. */
-export const CARD_REACTIONS = ['watchlist', 'seen', 'not_this', 'hide', 'love', 'dislike'] as const satisfies readonly ReactionKind[];
+export const CARD_REACTIONS = ['watchlist', 'seen', 'watched', 'not_this', 'hide', 'love', 'dislike'] as const satisfies readonly ReactionKind[];
 export type CardReaction = (typeof CARD_REACTIONS)[number];
 
-/** The lists a profile keeps. `history` holds every film the profile has seen, loved or disliked. */
+/** The lists a profile keeps. `history` holds every film the profile has seen, rated or not. */
 export const LISTS = ['watchlist', 'history', 'hidden', 'not_this'] as const;
 export type ListName = (typeof LISTS)[number];
 
 /** The kinds that put a film on each list, from the marks that count now. */
 const LIST_KINDS: Record<ListName, readonly ReactionKind[]> = {
   watchlist: ['watchlist'],
-  history: RATED_KINDS,
+  history: SEEN_KINDS,
   hidden: ['hide'],
   not_this: ['not_this'],
 };
@@ -36,11 +36,11 @@ export const reactionBody = z
     rating: z.number().int().min(1).max(10).optional(),
     /** The recommendation the card came from, when it came from one. */
     requestId: z.uuid().optional(),
-    /** The Undo of a cleared rating: true puts it under the list mark, which stays. Without it a rating ends the list mark. */
+    /** The Undo of a cleared rating or `watched` mark: true puts it under the list mark, which stays. Without it a rating ends the list mark. */
     keepList: z.boolean().optional(),
   })
   .strict()
-  .refine((b) => b.keepList == null || LIST_KINDS.history.includes(b.kind), { message: 'only a rating can keep the list mark', path: ['keepList'] })
+  .refine((b) => b.keepList == null || LIST_KINDS.history.includes(b.kind), { message: 'only a rating or "watched" can keep the list mark', path: ['keepList'] })
   .refine((b) => b.rating == null || b.kind === 'seen', { message: 'only "seen" takes a rating', path: ['rating'] });
 export type ReactionBody = z.infer<typeof reactionBody>;
 
@@ -72,15 +72,26 @@ async function beforeListMark(db: Db, profileId: string, filmId: string): Promis
   return last?.kind === 'watchlist' ? new Date(last.at.getTime() - 1) : undefined;
 }
 
-/** Stores one reaction, rebuilds the taste vector and gives the id of the row, for its Undo. */
-export async function addReaction(db: Db, profileId: string, body: ReactionBody): Promise<number> {
+/** The row a reaction wrote, for its Undo, or the mark that was there and stays. */
+export type AddedReaction = { reactionId: number } | { kept: StoredRating };
+
+/**
+ * Stores one reaction and rebuilds the taste vector. `watched` says less than a rating, so it writes
+ * nothing on a film that is already marked as seen: it would hide the rating and end the list mark.
+ * Run it in the transaction that locks the profile, so the check and the write are one step.
+ */
+export async function addReaction(db: Db, profileId: string, body: ReactionBody): Promise<AddedReaction> {
+  if (body.kind === 'watched') {
+    const state = (await titleStates(db, profileId, [body.filmId])).get(body.filmId);
+    if (state?.seenKind) return { kept: { kind: state.seenKind, rating: state.rating } };
+  }
   const createdAt = body.keepList ? await beforeListMark(db, profileId, body.filmId) : undefined;
   const [row] = await db
     .insert(reaction)
     .values({ profileId, filmId: body.filmId, kind: storedKind(body), rating: body.rating ?? null, requestId: body.requestId ?? null, createdAt })
     .returning({ id: reaction.id });
   await rebuildTaste(db, profileId);
-  return row!.id;
+  return { reactionId: row!.id };
 }
 
 /** Takes back one saved reaction of this profile; the row of another profile stays. */
@@ -126,9 +137,6 @@ export async function profileMarks(db: Db, profileId: string, filmIds?: readonly
     order by created_at desc, id desc`);
   return res.rows;
 }
-
-/** The reaction kinds that mark a film as seen. */
-export type SeenKind = Extract<CardReaction, 'seen' | 'love' | 'dislike'>;
 
 export interface TitleState {
   seen: boolean;

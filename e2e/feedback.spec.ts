@@ -230,6 +230,10 @@ test('watchlist add and remove, and a seen film with its rating in the history',
   const undo = row.getByRole('button', { name: t.actions.undo, exact: true });
   await expect(undo).toBeFocused();
   await undo.click();
+  // The rating is taken back first: the film is still marked as seen, and its own Undo is there again.
+  await expect(row.getByTestId('inline-message')).toContainText(t.rating.seen);
+  await expect(row.getByRole('radio', { checked: true })).toHaveCount(0);
+  await undo.click();
   await expect(row.getByTestId('row-line')).toHaveText(why);
   await page.reload();
   await expect(row.getByTestId('row-line')).toHaveText(why);

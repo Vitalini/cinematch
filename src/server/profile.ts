@@ -4,7 +4,7 @@ import { filmEmbedding, reaction, type ReactionKind } from '../db/schema.ts';
 import type { RecommendProfile, Viewer } from '../engine/types.ts';
 import { buildProfile, LIKED_RATING, type Reaction } from './build-profile.ts';
 import { filmMarkRows } from './film-marks.ts';
-import { RATED_KINDS, type RatedKind } from './rating.ts';
+import { SEEN_KINDS, type SeenKind } from './rating.ts';
 import { parseVector } from './candidates.ts';
 
 /** Film vectors by id, from `film_embedding`. */
@@ -32,7 +32,7 @@ export async function likedFilmIds(db: Db): Promise<string[]> {
 /** What a film's rating was at an earlier time; a null `kind` means it had none. */
 export interface EarlierRating {
   filmId: string;
-  kind: RatedKind | null;
+  kind: SeenKind | null;
   rating: number | null;
 }
 
@@ -43,7 +43,7 @@ export interface EarlierRating {
  */
 export function withEarlierRatings(reactions: readonly Reaction[], earlier: readonly EarlierRating[]): Reaction[] {
   const back = new Map(earlier.map((e) => [e.filmId, e]));
-  const isRating = (r: Reaction) => (RATED_KINDS as readonly ReactionKind[]).includes(r.kind);
+  const isRating = (r: Reaction) => (SEEN_KINDS as readonly ReactionKind[]).includes(r.kind);
   const last = new Map(reactions.flatMap((r, i) => (back.has(r.filmId) && isRating(r) ? [[r.filmId, i] as const] : [])));
   const before = ({ filmId, kind, rating }: EarlierRating): Reaction[] => (kind ? [{ filmId, kind, rating }] : []);
   return [

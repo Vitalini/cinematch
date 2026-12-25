@@ -7,7 +7,7 @@ import { t } from '../i18n/index.ts';
 import { seriesLevel, type RatingLevel } from '../server/rating.ts';
 import { api, isAbort } from './api-client.ts';
 import { fetchLists, removeFromList, sendReaction, type ListEntry, type ProfileListsData } from './feedback-client.ts';
-import { filmFacts } from './film-label.ts';
+import { filmFacts, titleAndYear } from './film-label.ts';
 import { FilmDetail } from './FilmDetail.tsx';
 import { FilmRow } from './FilmRow.tsx';
 import { Marked, type CardMessage } from './InlineMessage.tsx';
@@ -119,7 +119,8 @@ function Saved({ lists: { watchlist: films, history } }: { lists: ProfileListsDa
     requestIdOf: (id) => requests.get(id),
     onChanged: (id, from, to, listEnded) => {
       noteRating(id, from, to);
-      changes.mark(id, listEnded);
+      // A film marked as seen keeps its row while its ratings are open.
+      changes.mark(id, listEnded && to?.kind !== 'watched');
     },
     savedText: t.lists.moved,
   });
@@ -134,7 +135,7 @@ function Saved({ lists: { watchlist: films, history } }: { lists: ProfileListsDa
       ) : (
         <>
           <div className="lists-head">
-            <p data-testid="saved-count">{t.lists.count(films.filter((e) => !changes.gone.has(e.film.id)).length)}</p>
+            <p data-testid="saved-count">{t.lists.count(films.filter((e) => !changes.gone.has(e.film.id) && !ratings.listEnded(e.film.id)).length)}</p>
             <span className="lists-order">
               <ArrowDownUp className="icon" aria-hidden="true" />
               <select className="select" aria-label={t.lists.orderLabel} value={order} onChange={(e) => setOrder(e.target.value as ListOrder)}>
@@ -152,6 +153,9 @@ function Saved({ lists: { watchlist: films, history } }: { lists: ProfileListsDa
                 key={e.film.id}
                 entry={e}
                 level={ratings.levelOf(e.film.id, stored.get(e.film.id))}
+                seen={ratings.seen(e.film.id, stored.get(e.film.id))}
+                ended={ratings.listEnded(e.film.id)}
+                onSeen={() => void ratings.see(e.film, null, true)}
                 onRate={(level) => void ratings.rate(e.film, level, stored.get(e.film.id), true)}
                 onRemove={() =>
                   changes.leave(
@@ -175,19 +179,40 @@ function Saved({ lists: { watchlist: films, history } }: { lists: ProfileListsDa
 
 type RowState = { message?: CardMessage; gone: boolean };
 
-function SavedRow({ entry, level, onRate, onRemove, message, gone }: RowState & { entry: ListEntry; level: RatingLevel | null; onRate(level: RatingLevel | null): void; onRemove(): void }) {
+/**
+ * A saved film. "Seen it" opens the ratings and marks a film that has no such mark, which ends its
+ * list mark (`ended`): the row stays while the ratings are open, and leaves when they close.
+ */
+function SavedRow({
+  entry,
+  level,
+  seen,
+  ended,
+  onSeen,
+  onRate,
+  onRemove,
+  message,
+  gone,
+}: RowState & { entry: ListEntry; level: RatingLevel | null; seen: boolean; ended: boolean; onSeen(): void; onRate(level: RatingLevel | null): void; onRemove(): void }) {
   const { film, why, whyTitle } = entry;
   const [panel, setPanel] = useState<'detail' | 'rating' | null>(null);
   const rating = useRef<HTMLDivElement>(null);
   const toggle = (to: 'detail' | 'rating') => setPanel((now) => (now === to ? null : to));
+  const see = () => {
+    toggle('rating');
+    if (!seen) onSeen();
+  };
   // The rating control opens for the next key, not only for the next tap.
   useEffect(() => {
     if (panel === 'rating') rating.current?.querySelector<HTMLElement>('[role="radio"]')?.focus();
   }, [panel]);
-  // A film brought back shows its reason again, not the control that moved it.
+  // A film brought back shows its reason again, not the control that moved it; one that is seen and not rated shows the ratings.
   useEffect(() => {
-    if (gone) setPanel(null);
-  }, [gone]);
+    if (seen && ended && !gone) setPanel('rating');
+    else if (gone || !seen) setPanel(null);
+    // Only a change of the marks moves the panel: a tap closes it.
+  }, [seen, gone]);
+  const closed = ended && !level && panel !== 'rating';
   return (
     <FilmRow
       id={film.id}
@@ -198,15 +223,15 @@ function SavedRow({ entry, level, onRate, onRemove, message, gone }: RowState & 
       facts={filmFacts(film)}
       line={why && panel !== 'rating' && <Marked text={why} mark={whyTitle} />}
       action={
-        <button type="button" className="button button-small film-row-seen" aria-label={t.lists.seenLabel(film.title)} aria-expanded={panel === 'rating'} onClick={() => toggle('rating')}>
+        <button type="button" className="button button-small film-row-seen" aria-label={t.lists.seenLabel(film.title)} aria-expanded={panel === 'rating'} onClick={see}>
           <Eye className="icon" aria-hidden="true" />
           {t.actions.seen}
         </button>
       }
       open={panel === 'detail'}
       onOpen={() => toggle('detail')}
-      message={message}
-      gone={gone}
+      message={closed && message?.tone !== 'error' ? { id: 0, ...message, text: t.lists.moved } : message}
+      gone={gone || closed}
     >
       {panel === 'rating' ? (
         <div ref={rating}>
@@ -260,11 +285,12 @@ function HistoryView({ lists }: { lists: ProfileListsData }) {
                       key={e.film.id}
                       id={e.film.id}
                       testId="list-film"
-                      title={e.film.title}
+                      title={titleAndYear(e.film)}
                       facts={t.lists.day(e.at)}
                       level={ratings.levelOf(e.film.id, stored)}
+                      seen={ratings.seen(e.film.id, stored)}
                       onRate={rate}
-                      removeText={t.lists.removeRating}
+                      removeText={ratings.levelOf(e.film.id, stored) ? t.lists.removeRating : t.lists.removeSeen}
                       onRemove={() => rate(null)}
                       {...changes.row(e.film.id)}
                     />
@@ -282,9 +308,9 @@ function HistoryView({ lists }: { lists: ProfileListsData }) {
   );
 }
 
-function HistoryRow({ level, onRate, onRemove, removeText, ...row }: RowState & { id: string; testId: string; title: string; facts: string; level: RatingLevel | null; onRate(level: RatingLevel | null): void; onRemove(): void; removeText: string }) {
+function HistoryRow({ level, seen = false, onRate, onRemove, removeText, ...row }: RowState & { id: string; testId: string; title: string; facts: string; level: RatingLevel | null; seen?: boolean; onRate(level: RatingLevel | null): void; onRemove(): void; removeText: string }) {
   const [open, setOpen] = useState(false);
-  const Icon = level && LEVEL_ICONS[level];
+  const Icon = level ? LEVEL_ICONS[level] : seen && Eye;
   return (
     <FilmRow
       {...row}
@@ -293,7 +319,7 @@ function HistoryRow({ level, onRate, onRemove, removeText, ...row }: RowState & 
           {Icon && (
             <span className="film-row-rating" data-testid="row-rating">
               <Icon className="icon" aria-hidden="true" />
-              {t.rating[level]}
+              {level ? t.rating[level] : t.rating.unrated}
             </span>
           )}
           <ChevronDown className="icon film-row-chevron" aria-hidden="true" />
@@ -331,7 +357,7 @@ function SeriesHistoryRow({ entry, changes }: { entry: SeriesEntryData; changes:
       facts={`${t.lists.day(entry.at)} · ${progress}`}
       level={seriesLevel(rating)}
       onRate={rate}
-      removeText={t.lists.removeSeries}
+      removeText={t.lists.removeSeen}
       onRemove={() =>
         changes.leave(
           s.id,

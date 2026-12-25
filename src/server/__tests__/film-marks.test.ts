@@ -1,3 +1,4 @@
+import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { openDb, type DbHandle } from '../../db/client.ts';
 import { loadFixtureCatalog } from '../../db/fixture-catalog.ts';
@@ -41,6 +42,10 @@ async function viewer() {
     id,
     cookie,
     lists,
+    /** Sends a mark and gives the whole answer. */
+    send: async (filmId: string, kind: ReactionKind, extra: object = {}) => read(await handleReactionPost(rt, request('POST', '/reactions', cookie, { filmId, kind, ...extra }))),
+    /** The number of rows the log holds of this viewer. */
+    rows: async () => h.db.$count(reaction, eq(reaction.profileId, id)),
     /** Saves a mark and gives the id of its row. */
     mark: async (filmId: string, kind: ReactionKind, extra: object = {}): Promise<number> => (await read(await handleReactionPost(rt, request('POST', '/reactions', cookie, { filmId, kind, ...extra })))).reactionId,
     undo: async (reactionId: number) => read(await handleReactionDelete(rt, request('DELETE', '/reactions', cookie, { reactionId }))),
@@ -146,15 +151,95 @@ describe('Undo of one row', () => {
   });
 });
 
+describe('a film marked as seen without a rating', () => {
+  it('is in History and out of the picks, and is no rated film', async () => {
+    const v = await viewer();
+    const before = await v.profile();
+    const answer = await v.send(PRIMER, 'watched');
+    expect(answer.marked).toBe(0);
+    expect(await v.state(PRIMER)).toEqual({ onList: false, rated: 'watched', excluded: true, liked: false });
+    expect(await v.profile()).toEqual(before);
+    const stats = await loadStats(rt.db, v.id);
+    expect([stats.seen.films, stats.rated]).toEqual([1, 0]);
+    expect((await v.search('Primer')).results[0].state).toEqual({ seen: true, rating: null, seenKind: 'watched', onList: false });
+  });
+
+  it('takes a rating with its weight, and Undo of the rating returns to the mark', async () => {
+    const v = await viewer();
+    await v.mark(PRIMER, 'watched');
+    const rating = await v.mark(PRIMER, 'love');
+    const rated = await loadProfile(rt.db, v.id);
+    expect([rated.ratedCount, rated.likedIds.has(PRIMER), rated.taste != null]).toEqual([1, true, true]);
+    await v.undo(rating);
+    expect(await v.state(PRIMER)).toMatchObject({ rated: 'watched', excluded: true });
+    expect((await loadProfile(rt.db, v.id)).taste).toBeNull();
+  });
+
+  it('leaves History and is in the picks again after "Not seen", also with a rating over the mark', async () => {
+    const v = await viewer();
+    await v.mark(PRIMER, 'watched');
+    await v.mark(SICARIO, 'watched');
+    await v.mark(SICARIO, 'dislike');
+    for (const id of [PRIMER, SICARIO]) {
+      await v.remove(id, 'history');
+      expect(await v.state(id)).toEqual({ onList: false, rated: null, excluded: false, liked: false });
+    }
+    expect(await v.rows()).toBe(0);
+  });
+
+  it('stays out of the picks when it is saved, and the mark ends an older list mark', async () => {
+    const v = await viewer();
+    await v.mark(PRIMER, 'watched');
+    await v.mark(PRIMER, 'watchlist');
+    expect(await v.state(PRIMER)).toMatchObject({ onList: true, rated: 'watched', excluded: true });
+    await v.mark(SICARIO, 'watchlist');
+    await v.mark(SICARIO, 'watched');
+    expect(await v.state(SICARIO)).toMatchObject({ onList: false, rated: 'watched' });
+  });
+
+  it.each<[ReactionKind, ReactionKind | null]>([
+    ['dislike', 'watchlist'],
+    ['dislike', null],
+    ['watched', 'watchlist'],
+    ['watched', null],
+  ])('is not written over the mark %s (then %s); the answer names the present one', async (kind, then) => {
+    const v = await viewer();
+    await v.mark(PRIMER, kind);
+    if (then) await v.mark(PRIMER, then);
+    const [state, rows, { taste }] = [await v.state(PRIMER), await v.rows(), await loadProfile(rt.db, v.id)];
+    const answer = await v.send(PRIMER, 'watched');
+    expect(answer.kept).toEqual({ kind, rating: null });
+    expect(answer.reactionId).toBeUndefined();
+    expect(await v.rows()).toBe(rows);
+    expect(await v.state(PRIMER)).toEqual(state);
+    expect((await loadProfile(rt.db, v.id)).taste).toEqual(taste);
+  });
+
+  it('is written once by requests sent at the same time', async () => {
+    const v = await viewer();
+    await Promise.all([1, 2, 3].map(() => v.send(PRIMER, 'watched')));
+    expect(await v.rows()).toBe(1);
+  });
+
+  it('goes back under the list mark on Undo of "Not seen"', async () => {
+    const v = await viewer();
+    await v.mark(PRIMER, 'watched');
+    await v.mark(PRIMER, 'watchlist');
+    await v.remove(PRIMER, 'history');
+    await v.mark(PRIMER, 'watched', { keepList: true });
+    expect(await v.state(PRIMER)).toMatchObject({ onList: true, rated: 'watched' });
+  });
+});
+
 describe('the SQL and the helper', () => {
   it('give the same marks for every short sequence of reactions', async () => {
-    const kinds: ReactionKind[] = ['love', 'watchlist', 'hide'];
+    const kinds: ReactionKind[] = ['love', 'watchlist', 'hide', 'watched'];
     const sequences = [1, 2, 3].flatMap((n) => Array.from({ length: kinds.length ** n }, (_, i) => Array.from({ length: n }, (_, d) => kinds[Math.floor(i / kinds.length ** d) % kinds.length]!)));
     const v = await viewer();
     // The same time for all rows of a film: the id breaks the tie.
     const createdAt = new Date();
-    const films = (await h.db.select({ id: film.id }).from(film).limit(sequences.length)).map((f) => f.id);
-    expect(films).toHaveLength(sequences.length);
+    const films = sequences.map((_, i) => `Q9900${i}`);
+    await h.db.insert(film).values(films.map((id) => ({ id, title: id })));
     const rows = await h.db
       .insert(reaction)
       .values(sequences.flatMap((s, i) => s.map((kind) => ({ profileId: v.id, filmId: films[i]!, kind, createdAt }))))
