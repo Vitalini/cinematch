@@ -682,6 +682,11 @@ LIVE is the checkout that serves port 4310. Start only on an explicit instructio
 | U3 | a run that keeps the earlier views does not mark the day as finished | its `setup_step` row has the status `pending` and the day of the lists; `done` closes the day. "As of" reads the day with either status |
 | U3 | a streaming statement or a platform day gives its mark, whatever its date | it gives no mark before its own day. The first draw of V6 failed on part b, with 1 contradicted mark: "Ink" had `streaming` from a statement dated 2027-01-08, while it ran in cinemas. A channel statement says nothing about the present before its own date, as a gross says nothing before the release. The limits of V6 did not change. 1 of 382 films lost a mark; no other film changed its marks |
 | U3 | V6 draws by `new-releases:<asOf>:<id>` | the second draw uses `new-releases:2026-12-24-b:<id>`, because the day is the same and would draw the same films. The seed was fixed before the rule change |
+| U4 | `company` takes the values of the picks | it also takes `any`, which AE8 and U6 use: no With-kids rule, whatever the preset. The age rule of the profile stays. The picks do not take `any` |
+| U4 | the item has the fields `id` to `listedAt` | it also has `cinemaRelease`, true when `channels` holds `cinema`, so a later public API needs no other name. False means "not stated", never "not in cinemas" |
+| U4 | `soon` has no taste order | `window=soon&order=taste` is a 400, not an order that is ignored |
+| U4 | the fixture loader fills the lists | the two fixture commands fill them, as of the day they run. `loadFixtureCatalog()` does not, so other tests keep an empty table; a test calls `loadFixtureReleases(db, day)` |
+| U4 | no README change in this unit | two rows in the route table, with the meaning of `now` (R18) |
 
 ---
 

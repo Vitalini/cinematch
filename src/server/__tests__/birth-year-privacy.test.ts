@@ -4,11 +4,13 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { EMBEDDING_DIM, type Embedder } from '../../data/embed/model.ts';
 import { openDb, type DbHandle } from '../../db/client.ts';
 import { loadFixtureCatalog } from '../../db/fixture-catalog.ts';
+import { loadFixtureReleases } from '../../db/load-fixture.ts';
 import { recommendationLog } from '../../db/schema.ts';
 import { byTitle } from '../../engine/__tests__/fixture-source.ts';
 import { exportMarks } from '../admin/marks-io.ts';
-import { handleOnboardingGet, handleProfile, handleProfilePatch, handleReactionPost, handleRecommend } from '../api.ts';
+import { handleOnboardingGet, handleProfile, handleProfileFresh, handleProfilePatch, handleReactionPost, handleRecommend } from '../api.ts';
 import { createPgSource } from '../candidates.ts';
+import { requestDay } from '../request-day.ts';
 import { createRuntime, type Runtime } from '../runtime.ts';
 
 const stubEmbedder: Embedder = { model: 'stub', dim: EMBEDDING_DIM, embed: async (texts) => texts.map(() => new Float32Array(EMBEDDING_DIM).fill(1 / Math.sqrt(EMBEDDING_DIM))) };
@@ -26,6 +28,7 @@ const send = (method: string, path: string, body?: unknown) =>
 beforeAll(async () => {
   h = await openDb('memory:');
   await loadFixtureCatalog(h.db);
+  await loadFixtureReleases(h.db, requestDay());
   rt = await createRuntime({ db: h.db, source: createPgSource(h.db), cookieSecret: 'test-secret-test-secret-test-secret', loadEmbedder: async () => stubEmbedder });
   cookie = (await handleProfile(rt, new Request(`${BASE}/profile`))).headers.get('set-cookie')!.split(';')[0]!;
   profileId = decodeURIComponent(cookie.split('=')[1]!).split('.')[0]!;
@@ -58,10 +61,19 @@ describe('the year of birth stays in the profile row', () => {
     expect(file).not.toMatch(YEAR_VALUE);
   });
 
+  it('leaves it out of the release lists', async () => {
+    const res = await handleProfileFresh(rt, send('GET', '/profile/fresh?window=now&order=taste'));
+    const body = await res.text();
+    expect(JSON.parse(body).items.length).toBeGreaterThan(0);
+    expect(body).not.toMatch(/birth/i);
+    expect(body).not.toMatch(YEAR_VALUE);
+  });
+
   it('answers every route that reads it with no-store', async () => {
     for (const res of [
       await handleProfile(rt, send('GET', '/profile')),
       await handleOnboardingGet(rt, send('GET', '/onboarding')),
+      await handleProfileFresh(rt, send('GET', '/profile/fresh?window=now')),
       await handleRecommend(rt, send('POST', '/recommend', { moodId: 'cozy' })),
     ]) {
       expect(res.headers.get('cache-control')).toBe('no-store');
@@ -78,7 +90,7 @@ describe('the year of birth stays in the profile row', () => {
     }) as never);
     const err = await handleProfilePatch(rt, send('PATCH', '/profile', { birthYear: YEAR })).catch((e: unknown) => e);
     update.mockRestore();
-    const year = new RegExp(`\\b${YEAR}\\b`); console.log("DEBUG", String(err).slice(0, 200));
+    const year = new RegExp(`\\b${YEAR}\\b`);
     expect(inspect(failed)).toMatch(year);
     expect(err).toBeInstanceOf(Error);
     expect(inspect(err)).not.toMatch(year);
