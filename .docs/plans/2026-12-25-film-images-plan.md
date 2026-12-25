@@ -507,3 +507,8 @@ Consequences for the units:
 | U1-U3 (review) | An image folder that cannot be read fails the purge; before, the command said "0 files" and ended well. A file is served for less than 150 days, and not at all when its day is still to come | a purge must not pass for done; "at most 150 days" |
 | U1-U3 (review) | The lint ban and the source test also cover the profile, search, theme and text modules of `src/server` and the Wikidata and Wikipedia readers | they feed or word a pick too |
 | U1-U3 (review) | About links the terms only. The links to the staff statements and the hint of taste are in README; both come to About in U4 | no screen shows an image yet, so the server fetches none for a person who only uses the pages |
+| U4 | On a laptop the backdrop of the open film takes the right 68% of the whole 675 px scene, with a soft left edge; the design says 979×540 | the present shades end at 675 px. At 540 px the picture would end in a line above the page colour. The file is the same, `w1280` |
+| U4 | A file may be 6% narrower than its target | the size table gives `w780` for a target of 800 and 826 |
+| U4 | The open film of New releases stays a scene (`drawn` on `FilmArt`) | the scope leaves those screens as they are, and no contrast was measured there |
+| U4 | An image that waits for the first act draws its scene, and starts at that act | KTD8 says scene; without the later start such a box would stay a scene for the whole visit |
+| U4 | The page state and the credit read the switches first and open no database while images are off | a page without the layer costs nothing more |
