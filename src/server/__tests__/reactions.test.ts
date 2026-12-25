@@ -10,6 +10,7 @@ import { handleLists, handleOnboardingPost, handleProfile, handleProfileDelete, 
 import { createPgSource, parseVector } from '../candidates.ts';
 import { titleStates } from '../reactions.ts';
 import { createRuntime, type Runtime } from '../runtime.ts';
+import { newProfile, profileIdOf } from './profiles.ts';
 
 const stubEmbedder: Embedder = {
   model: 'stub',
@@ -41,13 +42,11 @@ const send = (method: string, path: string, body: unknown, cookie?: string) =>
 const get = (path: string, cookie: string) => new Request(`${BASE}${path}`, { headers: { cookie } });
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const read = (res: Response): Promise<any> => res.json();
-const cookieOf = (res: Response) => res.headers.get('set-cookie')!.split(';')[0]!;
-const profileIdOf = (cookie: string) => decodeURIComponent(cookie.split('=')[1]!).split('.')[0]!;
 
 /** A fresh profile with its cookie, and the first pick list for `body`. */
 async function start(body: object = { moodId: 'tense' }) {
-  const res = await handleRecommend(rt, send('POST', '/recommend', body));
-  return { cookie: cookieOf(res), picks: await read(res) };
+  const cookie = await newProfile(rt);
+  return { cookie, picks: await read(await handleRecommend(rt, send('POST', '/recommend', body, cookie))) };
 }
 const ids = (picks: { items: Array<{ film: { id: string } }> }) => picks.items.map((i) => i.film.id);
 const react = (cookie: string, body: object) => handleReactionPost(rt, send('POST', '/reactions', body, cookie));
@@ -184,7 +183,7 @@ describe('reactions', () => {
     }
   });
 
-  it('resets the profile: reactions and taste are gone and the cookie is cleared', async () => {
+  it('resets the profile: reactions and taste are gone, and the old cookie opens nothing', async () => {
     const { cookie } = await start();
     const pid = profileIdOf(cookie);
     await react(cookie, { filmId: byTitle('Arrival'), kind: 'love' });
@@ -192,13 +191,11 @@ describe('reactions', () => {
     expect((await h.db.select().from(recommendationLog).where(eq(recommendationLog.profileId, pid))).length).toBeGreaterThan(0);
     const res = await handleProfileDelete(rt, new Request(`${BASE}/profile`, { method: 'DELETE', headers: { cookie } }));
     expect(await read(res)).toEqual({ reset: true });
-    expect(res.headers.get('set-cookie')).toMatch(/Max-Age=0/);
+    expect(res.headers.get('set-cookie')).toBeNull();
     expect(await h.db.select().from(profile).where(eq(profile.id, pid))).toEqual([]);
     expect(await h.db.select().from(reaction).where(eq(reaction.profileId, pid))).toEqual([]);
     expect(await h.db.select().from(profileTaste).where(eq(profileTaste.profileId, pid))).toEqual([]);
     expect(await h.db.select().from(recommendationLog).where(sql`${recommendationLog.request}->>'text' = 'a tense night in'`)).toEqual([]);
-    // The old cookie no longer names a profile: the next call starts a new one.
-    const next = await handleLists(rt, get('/profile/lists', cookie));
-    expect(profileIdOf(cookieOf(next))).not.toBe(pid);
+    expect(await read(await handleLists(rt, get('/profile/lists', cookie)))).toMatchObject({ history: [], watchlist: [], hidden: [], series: [] });
   });
 });

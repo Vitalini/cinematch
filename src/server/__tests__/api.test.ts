@@ -17,6 +17,7 @@ import { createRuntime, type Runtime } from '../runtime.ts';
 import type { Llm } from '../../llm/client.ts';
 import { t } from '../../i18n/index.ts';
 import { COOKIE_NAME, signProfileId } from '../session.ts';
+import { newProfile, profileIdOf } from './profiles.ts';
 
 /** Every text embeds to the first film's direction: enough for the parser and the engine. */
 const stubEmbedder: Embedder = {
@@ -51,47 +52,42 @@ const get = (path: string, cookie?: string) => new Request(`${BASE}${path}`, { h
 /** A JSON response body; the tests check its shape. */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const read = (res: Response): Promise<any> => res.json();
-/** The `name=value` pair of a response's Set-Cookie header. */
-const cookieOf = (res: Response) => res.headers.get('set-cookie')?.split(';')[0];
 
 describe('API v1', () => {
-  it('sets a device cookie on the first call and keeps the profile on the next', async () => {
+  it('picks without a profile, and logs the picks of a stored one', async () => {
     const first = await handleRecommend(rt, post('/recommend', { moodId: 'cozy', company: 'solo' }));
     expect(first.status).toBe(200);
-    const cookie = cookieOf(first)!;
-    expect(cookie).toMatch(new RegExp(`^${COOKIE_NAME}=`));
-    expect(first.headers.get('set-cookie')).toContain('HttpOnly');
+    expect(first.headers.get('set-cookie')).toBeNull();
     const body = await read(first);
+    expect(body.requestId).toBeNull();
     expect(body.items).toHaveLength(5);
     for (const item of body.items) {
       expect(item.film.title).toEqual(expect.any(String));
       expect(item.reasons.length).toBeGreaterThan(0);
     }
 
+    const cookie = await newProfile(rt);
     const second = await handleRecommend(rt, post('/recommend', { moodId: 'tense' }, cookie));
     expect(second.headers.get('set-cookie')).toBeNull();
     const logs = await h.db.select().from(recommendationLog).where(eq(recommendationLog.id, (await read(second)).requestId));
     expect(logs).toHaveLength(1);
-    const id = decodeURIComponent(cookie.split('=')[1]!).split('.')[0];
-    expect(logs[0]!.profileId).toBe(id);
+    expect(logs[0]!.profileId).toBe(profileIdOf(cookie));
   });
 
-  it('starts a new profile when the cookie is tampered with', async () => {
-    const [{ id }] = (await h.db.insert(profile).values({}).returning({ id: profile.id })) as [{ id: string }];
-    const good = `${COOKIE_NAME}=${encodeURIComponent(signProfileId(id, SECRET))}`;
-    expect((await handleProfile(rt, get('/profile', good))).headers.get('set-cookie')).toBeNull();
+  it('reads no profile through a cookie that is tampered with', async () => {
+    const good = await newProfile(rt);
+    const id = profileIdOf(good);
+    await handleProfilePatch(rt, patch({ birthYear: 1990 }, good));
     const forged = `${COOKIE_NAME}=${encodeURIComponent(signProfileId(id, 'another-secret-another-secret-0000'))}`;
     const res = await handleProfile(rt, get('/profile', forged));
-    const fresh = cookieOf(res)!;
-    expect(fresh).toBeDefined();
-    expect(decodeURIComponent(fresh.split('=')[1]!).split('.')[0]).not.toBe(id);
-    expect(await read(res)).toMatchObject({ marked: 0, liked: 0 });
+    expect(res.headers.get('set-cookie')).toBeNull();
+    expect(await read(res)).toMatchObject({ marked: 0, liked: 0, birthYear: null });
   });
 
-  it('starts a new profile when the cookie value is not valid URI encoding', async () => {
+  it('reads no profile when the cookie value is not valid URI encoding', async () => {
     const res = await handleProfile(rt, get('/profile', `${COOKIE_NAME}=%`));
     expect(res.status).toBe(200);
-    expect(cookieOf(res)).toBeDefined();
+    expect(res.headers.get('set-cookie')).toBeNull();
   });
 
   it('answers 400 to an invalid body', async () => {
@@ -214,7 +210,7 @@ describe('API v1', () => {
   it('keeps a mark that is saved while the text is read', async () => {
     const text = 'a quiet film about the sea';
     const first = await handleRecommend(rt, post('/recommend', { text }));
-    const cookie = cookieOf(first)!;
+    const cookie = await newProfile(rt);
     const filmId = (await read(first)).items[0].film.id as string;
     let marked = false;
     const embedder: Embedder = {
@@ -245,9 +241,8 @@ describe('API v1', () => {
   });
 
   it('runs onboarding: 30 films to rate, ratings stored, loved films shape and leave the picks', async () => {
-    const start = await handleOnboardingGet(rt, get('/onboarding'));
-    const cookie = cookieOf(start)!;
-    const { films, ratings, minMarks } = await read(start);
+    const cookie = await newProfile(rt);
+    const { films, ratings, minMarks } = await read(await handleOnboardingGet(rt, get('/onboarding', cookie)));
     expect(films).toHaveLength(30);
     expect(new Set(films.map((f: { id: string }) => f.id)).size).toBe(30);
     expect(ratings).toEqual([]);
@@ -287,9 +282,9 @@ describe('API v1', () => {
 
 describe('title search', () => {
   it('returns films with the profile state, and person hits with their role', async () => {
-    const start = await handleTitleSearch(rt, get('/search?q=memento'));
+    const cookie = await newProfile(rt);
+    const start = await handleTitleSearch(rt, get('/search?q=memento', cookie));
     expect(start.status).toBe(200);
-    const cookie = cookieOf(start)!;
     const first = await read(start);
     expect(first.query).toBe('memento');
     expect(first.results[0]).toMatchObject({ kind: 'film', match: 'exact', film: { title: 'Memento' }, state: { seen: false, rating: null, onList: false } });
@@ -309,11 +304,10 @@ describe('title search', () => {
   });
 
   it('gives the films of a person, and the loved films that can start a request', async () => {
-    const start = await handleTitleSearch(rt, get('/search?q=villeneuve'));
-    const cookie = cookieOf(start)!;
-    const { people, results } = await read(start);
+    const cookie = await newProfile(rt);
+    const { people, results } = await read(await handleTitleSearch(rt, get('/search?q=villeneuve', cookie)));
     expect(people).toEqual([expect.objectContaining({ name: 'Denis Villeneuve', role: 'director', films: 4 })]);
-    const profileId = decodeURIComponent(cookie.split('=')[1]!).split('.')[0]!;
+    const profileId = profileIdOf(cookie);
     expect((await searchPerson(rt, profileId, people[0].id))!.results).toEqual(results);
     expect(await searchPerson(rt, profileId, 'Q1')).toBeNull();
 
@@ -357,8 +351,7 @@ describe('title search', () => {
 
 describe('taste count', () => {
   it('counts films rated on any screen; a hidden or watchlisted film is not rated', async () => {
-    const start = await handleOnboardingGet(rt, get('/onboarding'));
-    const cookie = cookieOf(start)!;
+    const cookie = await newProfile(rt);
     await handleOnboardingPost(rt, post('/onboarding', { marks: [{ filmId: byTitle('Arrival'), kind: 'love' }, { filmId: byTitle('Primer'), kind: 'seen' }] }, cookie));
     expect(await read(await handleProfile(rt, get('/profile', cookie)))).toMatchObject({ marked: 2, tasteFilms: 1 });
     await handleReactionPost(rt, post('/reactions', { filmId: byTitle('Memento'), kind: 'seen', rating: 9 }, cookie));
@@ -370,7 +363,7 @@ describe('taste count', () => {
 
 describe('onboarding marks', () => {
   it('clears a film the user un-marked on a later visit', async () => {
-    const cookie = cookieOf(await handleOnboardingGet(rt, get('/onboarding')))!;
+    const cookie = await newProfile(rt);
     const [a, b, c] = ['Arrival', 'Primer', 'Memento'].map(byTitle);
     await handleOnboardingPost(rt, post('/onboarding', { marks: [{ filmId: a, kind: 'love' }, { filmId: b, kind: 'dislike' }] }, cookie));
     const saved = await read(await handleOnboardingPost(rt, post('/onboarding', { marks: [{ filmId: a, kind: 'love' }, { filmId: c, kind: 'seen' }], cleared: [b] }, cookie)));
@@ -380,7 +373,7 @@ describe('onboarding marks', () => {
   });
 
   it('counts a "seen" mark toward the minimum without changing the taste', async () => {
-    const cookie = cookieOf(await handleOnboardingGet(rt, get('/onboarding')))!;
+    const cookie = await newProfile(rt);
     const [a, b] = ['Arrival', 'Primer'].map(byTitle);
     expect(await read(await handleOnboardingPost(rt, post('/onboarding', { marks: [{ filmId: a, kind: 'love' }] }, cookie)))).toMatchObject({ marked: 1, tasteFilms: 1 });
     expect(await read(await handleOnboardingPost(rt, post('/onboarding', { marks: [{ filmId: b, kind: 'seen' }] }, cookie)))).toMatchObject({ marked: 2, tasteFilms: 1, liked: 1 });
@@ -389,7 +382,7 @@ describe('onboarding marks', () => {
   });
 
   it('clears one un-marked film on its own, with no other mark sent', async () => {
-    const cookie = cookieOf(await handleOnboardingGet(rt, get('/onboarding')))!;
+    const cookie = await newProfile(rt);
     const [a, b] = ['Arrival', 'Primer'].map(byTitle);
     await handleOnboardingPost(rt, post('/onboarding', { marks: [{ filmId: a, kind: 'love' }, { filmId: b, kind: 'love' }] }, cookie));
     expect(await read(await handleOnboardingPost(rt, post('/onboarding', { marks: [], cleared: [b] }, cookie)))).toMatchObject({ marked: 1, tasteFilms: 1 });
@@ -398,14 +391,14 @@ describe('onboarding marks', () => {
   });
 
   it('refuses "not seen", which is no longer a mark', async () => {
-    const cookie = cookieOf(await handleOnboardingGet(rt, get('/onboarding')))!;
+    const cookie = await newProfile(rt);
     const res = await handleOnboardingPost(rt, post('/onboarding', { marks: [{ filmId: byTitle('Arrival'), kind: 'not_seen' }] }, cookie));
     expect(res.status).toBe(400);
     expect((await read(res)).error.code).toBe('invalid_request');
   });
 
   it('returns the level of films rated from a card, old 1-10 ratings in bands', async () => {
-    const cookie = cookieOf(await handleOnboardingGet(rt, get('/onboarding')))!;
+    const cookie = await newProfile(rt);
     const [a, b, c] = ['Arrival', 'Primer', 'Memento'].map(byTitle);
     await handleReactionPost(rt, post('/reactions', { filmId: a, kind: 'seen', rating: 9 }, cookie));
     await handleReactionPost(rt, post('/reactions', { filmId: b, kind: 'seen', rating: 6 }, cookie));
@@ -418,7 +411,7 @@ describe('onboarding marks', () => {
 
 describe('theme packs and badges', () => {
   it('lists the visible themes with a pack flag, and loads a pack with the ratings of its films', async () => {
-    const cookie = cookieOf(await handleOnboardingGet(rt, get('/onboarding')))!;
+    const cookie = await newProfile(rt);
     const { themes } = await read(await handleOnboardingGet(rt, get('/onboarding', cookie)));
     expect(themes).toEqual(['comedy', 'drama', 'thriller', 'crime', '2000s', '2010s'].map((id) => ({ id, pack: true })));
     const first = (await read(await handleOnboardingGet(rt, get('/onboarding?pack=drama', cookie)))).films[0].id;
@@ -457,7 +450,7 @@ const patch = (body: unknown, cookie: string) => new Request(`${BASE}/profile`, 
 
 describe('year of birth', () => {
   it('sets, changes and removes the year, and shows it on the profile and onboarding', async () => {
-    const cookie = cookieOf(await handleProfile(rt, get('/profile')))!;
+    const cookie = await newProfile(rt);
     expect(await read(await handleProfile(rt, get('/profile', cookie)))).toMatchObject({ birthYear: null });
     const saved = await handleProfilePatch(rt, patch({ birthYear: 1990 }, cookie));
     expect(saved.status).toBe(200);
@@ -471,7 +464,7 @@ describe('year of birth', () => {
   });
 
   it('refuses a year before 1900 or after this year, a fraction, a string and extra fields', async () => {
-    const cookie = cookieOf(await handleProfile(rt, get('/profile')))!;
+    const cookie = await newProfile(rt);
     for (const body of [{ birthYear: 1899 }, { birthYear: new Date().getUTCFullYear() + 1 }, { birthYear: 1990.5 }, { birthYear: '1990' }, {}, { birthYear: 1990, extra: 1 }, '{']) {
       const res = await handleProfilePatch(rt, patch(body, cookie));
       expect(res.status).toBe(400);
@@ -481,7 +474,7 @@ describe('year of birth', () => {
   });
 
   it('offers a viewer under 13 only films that pass the child rule at their age', async () => {
-    const cookie = cookieOf(await handleProfile(rt, get('/profile')))!;
+    const cookie = await newProfile(rt);
     const year = new Date().getUTCFullYear();
     await handleProfilePatch(rt, patch({ birthYear: year - 9 }, cookie));
     const { films } = await read(await handleOnboardingGet(rt, get('/onboarding', cookie)));
@@ -492,7 +485,7 @@ describe('year of birth', () => {
   it('says when an age rule filters the picks: child-safe under 13, teen-safe from 13 to 17, nothing for an adult', async () => {
     const thisYear = new Date().getUTCFullYear();
     for (const [birthYear, suitability] of [[thisYear - 10, 'child'], [thisYear - 16, 'teen'], [thisYear - 40, undefined]] as const) {
-      const cookie = cookieOf(await handleProfile(rt, get('/profile')))!;
+      const cookie = await newProfile(rt);
       await handleProfilePatch(rt, patch({ birthYear }, cookie));
       const { understood } = await read(await handleRecommend(rt, post('/recommend', { moodId: 'cozy', company: 'solo' }, cookie)));
       expect(understood.suitability).toBe(suitability);
@@ -503,8 +496,8 @@ describe('year of birth', () => {
 
   it('adds the average of the loved films on the four axes from five loved films on', async () => {
     const loved = fixtureTaggedCandidates.filter((c) => c.mood).slice(0, 5);
-    const start = await handleOnboardingPost(rt, post('/onboarding', { marks: loved.slice(0, 4).map((c) => ({ filmId: c.id, kind: 'love' })) }));
-    const cookie = cookieOf(start)!;
+    const cookie = await newProfile(rt);
+    const start = await handleOnboardingPost(rt, post('/onboarding', { marks: loved.slice(0, 4).map((c) => ({ filmId: c.id, kind: 'love' })) }, cookie));
     expect(await read(start)).not.toHaveProperty('lovedAxes');
     const { liked, lovedAxes } = await read(await handleOnboardingPost(rt, post('/onboarding', { marks: [{ filmId: loved[4]!.id, kind: 'love' }] }, cookie)));
     expect(liked).toBe(5);
@@ -523,10 +516,11 @@ describe('year of birth', () => {
   });
 
   it('gives a new card a line none of the staying cards has, and refuses an unknown key', async () => {
-    const first = await read(await handleRecommend(rt, post('/recommend', { moodId: 'cozy' })));
+    const cookie = await newProfile(rt);
+    const first = await read(await handleRecommend(rt, post('/recommend', { moodId: 'cozy' }, cookie)));
     const taken = first.items.slice(1).map((i: { film: { id: string }; whyKey: string }) => ({ filmId: i.film.id, key: i.whyKey }));
     const exclude = first.items.map((i: { film: { id: string } }) => i.film.id);
-    const res = await read(await handleRecommend(rt, post('/recommend', { moodId: 'cozy', k: 1, exclude, taken })));
+    const res = await read(await handleRecommend(rt, post('/recommend', { moodId: 'cozy', k: 1, exclude, taken }, cookie)));
     expect(res.items).toHaveLength(1);
     expect(taken.map((l: { key: string }) => l.key)).not.toContain(res.items[0].whyKey);
     const [log] = await h.db.select().from(recommendationLog).where(eq(recommendationLog.id, res.requestId));
@@ -554,7 +548,7 @@ describe('year of birth', () => {
     let seen = 0;
     let led = 0;
     for (const birthYear of [1950, 1960, 1975, 1990, 2010]) {
-      const cookie = cookieOf(await handleProfile(withLlm, get('/profile')))!;
+      const cookie = await newProfile(withLlm);
       await handleProfilePatch(withLlm, patch({ birthYear }, cookie));
       for (const moodId of ['cozy', 'moving', 'epic', 'funny', 'tense', 'calm_beautiful']) {
         const before = calls.length;
@@ -572,9 +566,9 @@ describe('year of birth', () => {
   });
 
   it('deletes the year with the profile', async () => {
-    const cookie = cookieOf(await handleProfile(rt, get('/profile')))!;
+    const cookie = await newProfile(rt);
     await handleProfilePatch(rt, patch({ birthYear: 1990 }, cookie));
-    const id = decodeURIComponent(cookie.split('=')[1]!).split('.')[0]!;
+    const id = profileIdOf(cookie);
     await handleProfileDelete(rt, new Request(`${BASE}/profile`, { method: 'DELETE', headers: { cookie } }));
     expect(await h.db.select().from(profile).where(eq(profile.id, id))).toEqual([]);
   });
@@ -582,7 +576,7 @@ describe('year of birth', () => {
 
 describe('"About you" answers', () => {
   const answers = { watchWith: ['kids'], lovedGenres: ['animation', 'comedy'], neverGenres: ['horror'], eras: ['2010s_now'], intensity: 'gentle' };
-  const fresh = async () => cookieOf(await handleProfile(rt, get('/profile')))!;
+  const fresh = () => newProfile(rt);
   const aboutOf = async (cookie: string) => (await read(await handleProfile(rt, get('/profile', cookie)))).about;
 
   it('stores the answers normalised, shows them on the profile and onboarding, and answers only the summary', async () => {
@@ -607,7 +601,7 @@ describe('"About you" answers', () => {
     expect(await read(await handleProfile(rt, get('/profile', cookie)))).toMatchObject({ birthYear: null, about: answers });
     await handleProfilePatch(rt, patch({ about: { watchWith: [], lovedGenres: [], neverGenres: [], eras: [], intensity: null } }, cookie));
     expect(await aboutOf(cookie)).toBeNull();
-    const id = decodeURIComponent(cookie.split('=')[1]!).split('.')[0]!;
+    const id = profileIdOf(cookie);
     expect((await h.db.select({ about: profile.about }).from(profile).where(eq(profile.id, id)))[0]!.about).toBeNull();
   });
 
@@ -615,7 +609,7 @@ describe('"About you" answers', () => {
     const calls: string[] = [];
     const llm: Llm = { model: 'stub', stats: { calls: 0, fallbacks: 0 }, callTool: async (call) => (calls.push(call.user), null) };
     const withLlm = await createRuntime({ db: h.db, source: rt.source, cookieSecret: SECRET, loadEmbedder: async () => stubEmbedder, llm });
-    const cookie = cookieOf(await handleProfile(withLlm, get('/profile')))!;
+    const cookie = await newProfile(withLlm);
     await handleProfilePatch(withLlm, patch({ about: { watchWith: ['alone', 'kids'], lovedGenres: [], neverGenres: [], eras: [], intensity: null } }, cookie));
     let seen = 0;
     for (const moodId of MOOD_IDS) {
@@ -785,7 +779,7 @@ const del = (body: unknown, cookie?: string) => new Request(`${BASE}/series/watc
 
 describe('series', () => {
   it('marks a series in full or by seasons, keeps the progress on a rating, and un-marks it', async () => {
-    const cookie = cookieOf(await handleProfile(rt, get('/profile')))!;
+    const cookie = await newProfile(rt);
     const bb = seriesId('Breaking Bad');
     // Breaking Bad: 5 seasons, 62 episodes, no runtime in Wikidata (45 min by default).
     expect(await read(await handleSeriesWatchPut(rt, put({ seriesId: bb, seasonsSeen: 2 }, cookie)))).toEqual({ seriesId: bb, seasonsSeen: 2, full: false, rating: null, episodesSeen: 25, minutes: 25 * 45, estimated: true });
@@ -803,7 +797,7 @@ describe('series', () => {
   });
 
   it('marks a series seen in full when a rating comes first', async () => {
-    const cookie = cookieOf(await handleProfile(rt, get('/profile')))!;
+    const cookie = await newProfile(rt);
     const id = seriesId('Friends');
     expect(await read(await handleSeriesWatchPut(rt, put({ seriesId: id, rating: 7 }, cookie)))).toMatchObject({ seasonsSeen: null, full: true, rating: 7 });
     const lists = await read(await handleLists(rt, get('/profile/lists', cookie)));
@@ -811,7 +805,7 @@ describe('series', () => {
   });
 
   it('refuses a number of seasons when the season count is unknown, an unknown series and a bad body', async () => {
-    const cookie = cookieOf(await handleProfile(rt, get('/profile')))!;
+    const cookie = await newProfile(rt);
     const unknownSeasons = readFixtureSeries().find((s) => s.seasons == null && !s.classes.includes('Q1259759'))!;
     const noSeasons = await handleSeriesWatchPut(rt, put({ seriesId: unknownSeasons.id, seasonsSeen: 2 }, cookie));
     expect(noSeasons.status).toBe(400);
@@ -826,7 +820,7 @@ describe('series', () => {
   });
 
   it('deletes the watch rows with the profile', async () => {
-    const cookie = cookieOf(await handleProfile(rt, get('/profile')))!;
+    const cookie = await newProfile(rt);
     await handleSeriesWatchPut(rt, put({ seriesId: seriesId('Friends'), seasonsSeen: 'full' }, cookie));
     const count = async () => (await h.db.execute<{ n: number }>(sql`select count(*)::int as n from tv_series_watch`)).rows[0]!.n;
     const before = await count();
@@ -835,7 +829,7 @@ describe('series', () => {
   });
 
   it('splits the stats time into films and series', async () => {
-    const cookie = cookieOf(await handleProfile(rt, get('/profile')))!;
+    const cookie = await newProfile(rt);
     await handleReactionPost(rt, post('/reactions', { filmId: byTitle('Memento'), kind: 'seen' }, cookie));
     await handleSeriesWatchPut(rt, put({ seriesId: seriesId('Breaking Bad'), seasonsSeen: 'full', rating: 9 }, cookie));
     const stats = await read(await handleStats(rt, get('/stats', cookie)));
@@ -863,7 +857,7 @@ describe('the release lists', () => {
   });
 
   it('answers everybody the same, without a cookie, a profile or TMDB data', async () => {
-    const cookie = cookieOf(await handleProfile(rt, get('/profile')))!;
+    const cookie = await newProfile(rt);
     const profiles = () => h.db.select({ id: profile.id, lastSeenAt: profile.lastSeenAt }).from(profile).orderBy(profile.id);
     const before = await profiles();
     for (const window of ['now', 'soon']) {

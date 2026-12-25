@@ -16,7 +16,7 @@ import { BackLink } from './BackLink.tsx';
 import { badgeName, newlyEarned, type Badge } from './Badges.tsx';
 import { FeelScales } from './FeelScales.tsx';
 import { FilmSearch } from './FilmSearch.tsx';
-import type { CardMessage } from './InlineMessage.tsx';
+import { InlineMessage, type CardMessage } from './InlineMessage.tsx';
 import { packIds, packName, PackChips, PackProgressLine, type PackProgress } from './PackChips.tsx';
 import { TasteRow } from './TasteRow.tsx';
 import { Theatre } from './Theatre.tsx';
@@ -78,7 +78,8 @@ export function Onboarding({ editing = false }: { editing?: boolean }) {
   /** What the last save of a film said, in its row. */
   const [messages, setMessages] = useState<ReadonlyMap<string, CardMessage>>(new Map());
   const [loadFailure, setLoadFailure] = useState<string | null>(null);
-  const [leaving, setLeaving] = useState(false);
+  /** "Show my picks" waits for the saves, then goes: from there on no rating can be made that nobody would see fail. */
+  const [leaving, setLeaving] = useState<'saving' | 'going' | null>(null);
   const [panel, setPanel] = useState<Panel | null>(null);
   const searchPanel = useRef<HTMLDivElement>(null);
   /** The form just closed: the Taste head takes the focus once the films are back. */
@@ -283,9 +284,11 @@ export function Onboarding({ editing = false }: { editing?: boolean }) {
   };
   const levelOf = (id: string) => ratings.levelOf(id, initial.get(id) ?? null);
   const showPicks = async () => {
-    setLeaving(true);
-    await ratings.settled();
-    router.push('/');
+    setLeaving('saving');
+    // A rating that was not saved says so on this page: the page stays for it.
+    const saved = await ratings.settled();
+    setLeaving(saved ? 'going' : null);
+    if (saved) router.push('/');
   };
 
   const toggle = (name: Panel) => setPanel((open) => (open === name ? null : name));
@@ -300,6 +303,11 @@ export function Onboarding({ editing = false }: { editing?: boolean }) {
   const progress = progressOf(pack);
   const rows = [...added, ...films.filter((f) => !added.some((a) => a.id === f.id))];
   const shownRows = allRows ? rows : rows.slice(0, added.length + ROWS_SHOWN);
+  /** Rated films whose save failed and whose row is not on the page, for example after a change of the pack. */
+  const unsaved = recent.flatMap((film) => {
+    const message = messages.get(film.id);
+    return message?.tone === 'error' && !shownRows.some((f) => f.id === film.id) ? [{ film, message }] : [];
+  });
   const known = new Map(data.films.map((f) => [f.id, f]));
   const before = data.ratings.flatMap((r) => (recent.some((f) => f.id === r.filmId) ? [] : (known.get(r.filmId) ?? [])));
   const lastRated = [...recent, ...before].filter((f) => levelOf(f.id)).slice(0, LAST_RATED_SHOWN);
@@ -312,7 +320,7 @@ export function Onboarding({ editing = false }: { editing?: boolean }) {
           <ArrowRight className="icon" aria-hidden="true" />
         </button>
       </TasteHero>
-      <div className="onboarding">
+      <div className="onboarding" inert={leaving === 'going'}>
         <div className="taste-tools">
           {packIds(data.themes).length > 0 && (
             <button type="button" className="button button-ghost" id="taste-packs-toggle" aria-expanded={panel === 'packs'} aria-controls="taste-packs" onClick={() => toggle('packs')} data-testid="packs-toggle">
@@ -357,6 +365,9 @@ export function Onboarding({ editing = false }: { editing?: boolean }) {
               {loadFailure}
             </p>
           )}
+          {unsaved.map(({ film, message }) => (
+            <InlineMessage key={film.id} message={unsavedFilm(film.title, message)} />
+          ))}
           <ul className={packLoading ? 'taste-rows is-loading' : 'taste-rows'} aria-busy={packLoading}>
             {shownRows.map((f) => (
               <TasteRow key={f.id} film={f} level={levelOf(f.id)} message={messages.get(f.id)} onRate={(next) => rate(f, next)} />
@@ -416,6 +427,19 @@ export function Onboarding({ editing = false }: { editing?: boolean }) {
       </div>
     </>
   );
+}
+
+/** The failure of a film without a row here: it names the film, and its "Try again" gives the focus to the Taste head. */
+function unsavedFilm(title: string, message: CardMessage): CardMessage {
+  return {
+    ...message,
+    text: t.onboarding.unsaved(title, message.text),
+    mark: { start: 0, length: title.length },
+    onRetry: () => {
+      document.getElementById(TASTE_TITLE_ID)?.focus({ preventScroll: true });
+      message.onRetry?.();
+    },
+  };
 }
 
 /**

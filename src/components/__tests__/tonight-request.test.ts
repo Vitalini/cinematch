@@ -91,6 +91,22 @@ describe('the profile Tonight reads', () => {
   });
 });
 
+describe('the profile read of a browser without a profile', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('is an answer: no company, no age rule, and one GET that starts nothing', async () => {
+    const calls: Array<[string, string | undefined]> = [];
+    vi.stubGlobal('localStorage', { getItem: () => null, setItem() {}, removeItem() {} });
+    vi.stubGlobal('document', { documentElement: { dataset: {} } });
+    vi.stubGlobal('fetch', async (url: string, init?: RequestInit) => {
+      calls.push([url, init?.method]);
+      return Response.json({ marked: 0, tasteFilms: 0, birthYear: null, about: null });
+    });
+    expect(await tonightProfile()).toEqual({ summary: { marked: 0, tasteFilms: 0 }, preset: presetOf(null), minor: false });
+    expect(calls).toEqual([['/api/v1/profile', 'GET']]);
+  });
+});
+
 describe('"Did you mean"', () => {
   it('puts the title in place of the phrase and keeps the rest of the request', () => {
     expect(withTitle('like Arival', 'Arival', 'Arrival')).toBe('like Arrival');

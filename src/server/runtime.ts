@@ -1,5 +1,5 @@
 import { randomBytes } from 'node:crypto';
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { linkSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { sql } from 'drizzle-orm';
 import { loadEnv } from '../config/env.ts';
@@ -160,14 +160,46 @@ export async function createRuntime(opts: {
 
 export const SECRET_FILE = fromRoot('data', 'secret');
 
-/** COOKIE_SECRET, else a random per-install secret kept in `data/secret` (git-ignored). */
+/** The shortest secret, the same as for COOKIE_SECRET in `config/env.ts`. */
+const MIN_SECRET_LENGTH = 32;
+
+/**
+ * COOKIE_SECRET, else a random per-install secret kept in `data/secret` (git-ignored). The file gets
+ * its name only when it is complete, and the first writer wins, so every process reads one secret.
+ * A damaged file is an error and stays as it is: a new secret would cut every browser off from its profile.
+ */
 export function cookieSecret(fromEnv: string | undefined, file = SECRET_FILE): string {
   if (fromEnv) return fromEnv;
-  if (existsSync(file)) return readFileSync(file, 'utf8').trim();
-  const secret = randomBytes(32).toString('hex');
-  mkdirSync(dirname(file), { recursive: true });
-  writeFileSync(file, `${secret}\n`, { mode: 0o600 });
+  const secret = readSecret(file) ?? publishSecret(file);
+  if (secret.length < MIN_SECRET_LENGTH) {
+    throw new Error(`The cookie secret in ${file} has fewer than ${MIN_SECRET_LENGTH} characters. Put the file back from a copy. Without a copy, delete it: a new one is made, and no browser can open its earlier profile.`);
+  }
   return secret;
+}
+
+function readSecret(file: string): string | null {
+  try {
+    return readFileSync(file, 'utf8').trim();
+  } catch (err) {
+    if ((err as NodeJS.ErrnoException).code === 'ENOENT') return null;
+    throw err;
+  }
+}
+
+/** Gives a new secret its file, or the one of the process that was first. */
+function publishSecret(file: string): string {
+  mkdirSync(dirname(file), { recursive: true });
+  const draft = `${file}.${randomBytes(8).toString('hex')}.tmp`;
+  try {
+    writeFileSync(draft, `${randomBytes(32).toString('hex')}\n`, { mode: 0o600, flag: 'wx' });
+    // A link never replaces a file that is there.
+    linkSync(draft, file);
+  } catch (err) {
+    if ((err as NodeJS.ErrnoException).code !== 'EEXIST') throw err;
+  } finally {
+    rmSync(draft, { force: true });
+  }
+  return readFileSync(file, 'utf8').trim();
 }
 
 interface Shared {
@@ -193,6 +225,8 @@ let signalsHooked = false;
 
 async function openRuntime(): Promise<Runtime> {
   const env = loadEnv();
+  // Before the database: a damaged file must not leave an open one behind at every request.
+  const secret = cookieSecret(env.COOKIE_SECRET);
   const dataDir = pgliteDir(env.DATABASE_URL ?? DEFAULT_DATABASE_URL);
   // Next.js sets PORT to the port it listens on. Written before the folder opens, so no command opens it meanwhile.
   if (dataDir && process.env.PORT) writeServerMarker(dataDir, Number(process.env.PORT));
@@ -219,7 +253,7 @@ async function openRuntime(): Promise<Runtime> {
     source: await createCandidateSource(handle.db, backend, scaleCache ?? undefined),
     scaleCache,
     ...(backend === 'memory' ? { rebuildSource: () => createCandidateSource(handle.db, backend) } : {}),
-    cookieSecret: cookieSecret(env.COOKIE_SECRET),
+    cookieSecret: secret,
     llm: llmFromEnv(env),
     loadEmbedder: async () => {
       if (!modelCached()) throw new Error('The embedding model is not cached: run npm run model:fetch');

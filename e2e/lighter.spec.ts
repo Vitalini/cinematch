@@ -4,6 +4,7 @@ import { genreLabel, t } from '../src/i18n/index.ts';
 import type { FilmView } from '../src/server/films.ts';
 import { faint } from './contrast.ts';
 import { openDetail, pickCards as cards, pickTitles, showPick, titlesOf as titles } from './pick-helpers.ts';
+import { startProfile } from './profile-helpers.ts';
 import { openTaste } from './taste.ts';
 import { inTheme } from './theme.ts';
 
@@ -60,9 +61,7 @@ test('the first phone screen of a new visitor holds the field, the limits, the i
 
 test('with a rated profile all twelve moods stand above the tab bar of a phone', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
-  const profile = page.waitForResponse((r) => r.url().endsWith('/api/v1/profile'));
-  await page.goto('/');
-  await profile;
+  await startProfile(page);
   for (const filmId of ['Q190525', 'Q20382729']) await page.request.post('/api/v1/reactions', { data: { filmId, kind: 'love' } });
   await page.goto('/');
   await expect(page.getByText(/^Tuned by 2 films/)).toBeVisible();
@@ -77,7 +76,7 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 320, height: 740 }
       await page.goto('/');
       await profile;
     };
-    await start();
+    await startProfile(page);
     for (const filmId of ['Q190525', 'Q20382729']) await page.request.post('/api/v1/reactions', { data: { filmId, kind: 'love' } });
     await start();
     await expect(page.getByText(/^Tuned by 2 films/)).toBeVisible();
@@ -506,6 +505,7 @@ test('More questions hides never genres and eras until opened and a saved era re
 test('film-only stats omit the series split and count Not for me in time watched', async ({ page }) => {
   await page.goto('/stats');
   await expect(page.getByTestId('stats-empty')).toBeVisible();
+  await startProfile(page);
   for (const [filmId, kind] of [['Q20382729', 'seen'], ['Q60834962', 'dislike']] as const) {
     expect((await page.request.post('/api/v1/reactions', { data: { filmId, kind } })).ok()).toBe(true);
   }
@@ -535,6 +535,7 @@ test('favourite search results end above the sticky About you bar', async ({ pag
 test('History times out a silent lists request and Try again loads the lists', async ({ page }) => {
   await page.goto('/stats');
   await expect(page.getByTestId('stats-empty')).toBeVisible();
+  await startProfile(page);
   expect((await page.request.post('/api/v1/reactions', { data: { filmId: 'Q20382729', kind: 'seen' } })).ok()).toBe(true);
   await page.route('**/api/v1/profile/lists', () => {});
   await page.goto('/list?view=history');

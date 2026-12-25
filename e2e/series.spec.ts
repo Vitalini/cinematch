@@ -1,6 +1,7 @@
 import { t } from '../src/i18n/index.ts';
 import { expect, test } from '@playwright/test';
 import { listRow, openRow } from './lists.ts';
+import { startProfile } from './profile-helpers.ts';
 
 test('a series from search: two of five seasons, then the stats split and the history', async ({ page }) => {
   await page.goto('/search?q=breaking%20bad');
@@ -48,6 +49,7 @@ test('a series from search: two of five seasons, then the stats split and the hi
 });
 
 test('seen in full with a rating, a second tap takes it off', async ({ page }) => {
+  await startProfile(page);
   await page.goto('/search?q=friends');
   const card = page.getByTestId('search-series').filter({ hasText: 'Friends' });
   // The row's own button marks the series and opens its rating.

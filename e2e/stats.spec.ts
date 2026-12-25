@@ -2,6 +2,7 @@ import { aboutSentence } from '../src/components/about-sentence.ts';
 import { EMPTY_ABOUT, type AboutYou } from '../src/server/about-answers.ts';
 import { t } from '../src/i18n/index.ts';
 import { expect, test } from '@playwright/test';
+import { startProfile } from './profile-helpers.ts';
 
 /** Fixture films with their runtimes; four with legacy numeric ratings. */
 const MARKS = [
@@ -18,6 +19,7 @@ test('a new profile sees the empty state, and six seen films fill the numbers', 
   await expect(page.getByTestId('stats-empty')).toContainText(t.stats.emptyTitle);
   await expect(page.getByTestId('stats-empty').getByRole('link', { name: t.stats.toTaste })).toBeVisible();
 
+  await startProfile(page);
   for (const m of MARKS) {
     const res = await page.request.post('/api/v1/reactions', { data: { filmId: m.id, kind: 'seen', ...(m.rating ? { rating: m.rating } : {}) } });
     expect(res.status()).toBe(200);
@@ -48,6 +50,7 @@ test('a new profile sees the empty state, and six seen films fill the numbers', 
 test('under five seen films the favourites wait for more marks', async ({ page }) => {
   await page.goto('/stats');
   await expect(page.getByTestId('stats-empty')).toBeVisible();
+  await startProfile(page);
   await page.request.post('/api/v1/reactions', { data: { filmId: MARKS[0]!.id, kind: 'seen' } });
   await page.reload();
   await expect(page.getByTestId('stats-low-data')).toHaveText(t.stats.lowData(4));
@@ -61,6 +64,7 @@ test('the starting point invites answers, then shows the sentence and links to e
   await expect(block.getByTestId('about-summary-text')).toHaveText(t.aboutYou.inviteLead);
   await expect(block.getByRole('link', { name: t.aboutYou.invite })).toHaveAttribute('href', '/onboarding?about=edit');
   const about: AboutYou = { ...EMPTY_ABOUT, lovedGenres: ['comedy'], intensity: 'gentle' };
+  await startProfile(page);
   expect((await page.request.patch('/api/v1/profile', { data: { birthYear: 1990, about } })).ok()).toBe(true);
   await page.reload();
   await expect(page.getByTestId('stats-empty')).toBeVisible();

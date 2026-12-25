@@ -4,6 +4,7 @@ import { Users } from 'lucide-react';
 import { useState } from 'react';
 import { t } from '../../i18n/index.ts';
 import type { AgeBand } from '../../server/admin/profiles.ts';
+import { inProfileLock } from '../api-client.ts';
 import { admin, errorMessage } from './admin-client.ts';
 import { ConfirmDialog } from './ConfirmDialog.tsx';
 import { DataTable, type Column } from './DataTable.tsx';
@@ -74,7 +75,7 @@ export function ProfilesTable() {
     { key: 'actions', label: p.actions, render: (row) => <div className="admin-actions">
       <button className="button button-ghost button-small" disabled={busy} onClick={() => { setEditing(row.id); setLabel(row.label ?? ''); }}>{p.rename}</button>
       <a className="button button-ghost button-small" href={`/api/admin${pathOf(row.id)}/marks`} download>{p.export}</a>
-      <button className="button button-ghost button-small" disabled={busy} onClick={() => void mutate(() => admin.post(`${pathOf(row.id)}/device`), p.deviceDone)}>{p.device}</button>
+      <button className="button button-ghost button-small" disabled={busy} onClick={() => void mutate(() => inProfileLock(() => admin.post(`${pathOf(row.id)}/device`)), p.deviceDone)}>{p.device}</button>
       {(['reset', 'delete'] as const).map((action) => <button key={action} className="button button-ghost button-small" disabled={busy} onClick={() => { setDialogError(null); setConfirm({ profile: row, action }); }}>{p[action]}</button>)}
     </div> },
   ];

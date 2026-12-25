@@ -35,7 +35,7 @@ function byMonth(items: readonly ProfileReleaseItem[]): Group[] {
   return [...months].map(([title, films]) => ({ title, items: films }));
 }
 
-/** The profile first, then the list: both at once would start two profiles on a first visit. */
+/** The profile first, then the list: its age rule decides what the page may show. */
 function useProfile() {
   const [profile, setProfile] = useState<Profile | 'failed' | null>(null);
   const [attempt, setAttempt] = useState(0);

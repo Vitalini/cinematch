@@ -7,6 +7,7 @@ import { faint } from './contrast.ts';
 import { openRow, searchRow } from './lists.ts';
 import { settled, shiftInside } from './paint.ts';
 import { askMood, pickCards, showPick } from './pick-helpers.ts';
+import { startProfile } from './profile-helpers.ts';
 import { openTaste } from './taste.ts';
 import { inTheme } from './theme.ts';
 
@@ -60,6 +61,7 @@ const scene = (place: Locator) => place.locator('.film-art > img:not(.film-photo
 const picturedRow = (page: Page) => page.locator('.scene-row:has(.film-photo)').first();
 
 const save = async (page: Page, ids: string[]) => {
+  await startProfile(page);
   for (const filmId of ids) expect((await page.request.post('/api/v1/reactions', { data: { filmId, kind: 'watchlist' } })).ok()).toBe(true);
 };
 /** Arrival and three others: each kind of film is there. */
@@ -745,7 +747,10 @@ function outside(page: Page, baseURL: string) {
 /** The lists of new releases of the server without a token: its day is today, and the images server has a fixed one. Each catalogue film gets a poster. */
 async function releases(page: Page, baseURL: string, profile = {}) {
   const other = await request.newContext({ baseURL: plainAddress(baseURL) });
-  if (Object.keys(profile).length) expect((await other.patch('/api/v1/profile', { data: profile })).ok()).toBe(true);
+  if (Object.keys(profile).length) {
+    await startProfile({ request: other });
+    expect((await other.patch('/api/v1/profile', { data: profile })).ok()).toBe(true);
+  }
   await page.route('**/api/v1/profile/fresh?**', async (route) => {
     const list = await (await other.get(`/api/v1/profile/fresh${new URL(route.request().url()).search}`)).json();
     for (const { film } of list.items) if (film) film.images = { poster: TAG, backdrop: TAG };

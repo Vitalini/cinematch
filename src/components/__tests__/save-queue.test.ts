@@ -1,5 +1,7 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { ApiError } from '../api-client.ts';
 import { createSaveQueue } from '../save-queue.ts';
+import { noteDeletion } from '../visitor.ts';
 
 /** A save that waits until the test settles it, and records when it started. */
 function controlled(log: string[], name: string) {
@@ -24,7 +26,47 @@ function setup() {
 
 const tick = () => new Promise((r) => setTimeout(r, 0));
 
+afterEach(() => vi.unstubAllGlobals());
+
 describe('the rating save queue', () => {
+  it('tells who waits for the saves when a title went back, and not when an earlier failure was already shown', async () => {
+    const { queue } = setup();
+    expect(await queue.settled()).toBe(true);
+    const fail = () => Promise.reject(new Error('offline'));
+    queue.set('Q1', 'loved', null, fail);
+    queue.set('Q2', 'ok', null, async () => {});
+    expect(await queue.settled()).toBe(false);
+    expect(await queue.settled()).toBe(true);
+    // The later tap on the same title is saved, so nothing is lost.
+    queue.set('Q1', 'loved', null, fail);
+    queue.set('Q1', 'ok', 'loved', async () => {});
+    expect(await queue.settled()).toBe(true);
+  });
+
+  it('waits also for a save made while it waits, and tells when that one is lost', async () => {
+    const { queue } = setup();
+    const log: string[] = [];
+    const a = controlled(log, 'Q1');
+    queue.set('Q1', 'loved', null, a.save);
+    const settled = queue.settled();
+    queue.set('Q2', 'ok', null, () => Promise.reject(new Error('offline')));
+    a.settle(true);
+    expect(await settled).toBe(false);
+  });
+
+  it('does not send a save that still waits when the profile is deleted, and sends one made after', async () => {
+    const store = new Map<string, string>();
+    vi.stubGlobal('localStorage', { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => store.set(k, v) });
+    const { shown, queue } = setup();
+    const save = vi.fn(async () => {});
+    const waiting = queue.set('Q1', 'loved', null, save);
+    noteDeletion();
+    expect(await waiting).toBe('failed');
+    expect(shown.get('Q1')).toBeNull();
+    expect(save).not.toHaveBeenCalled();
+    expect(await queue.set('Q1', 'loved', null, save)).toBeNull();
+  });
+
   it('sends two taps on one film in tap order and shows the last one', async () => {
     const { shown, queue } = setup();
     const log: string[] = [];
@@ -52,6 +94,12 @@ describe('the rating save queue', () => {
     expect(shown.get('Q1')).toBe('not_for_me');
     expect(await failed).toBe('failed');
     expect(shown.get('Q1')).toBe('loved');
+  });
+
+  it('names a blocked cookie as the reason of the failure', async () => {
+    const { shown, queue } = setup();
+    expect(await queue.set('Q1', 'loved', null, () => Promise.reject(new ApiError('cookie_blocked', 'x')))).toBe('cookieBlocked');
+    expect(shown.get('Q1')).toBeNull();
   });
 
   it('goes back to what the film showed before its first tap when that save fails', async () => {

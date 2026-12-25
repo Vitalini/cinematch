@@ -7,11 +7,12 @@ import { readFixture } from '../../db/load-fixture.ts';
 import { tvSeries, tvSeriesWatch } from '../../db/schema.ts';
 import { minorRule, NO_RULE } from '../../engine/age.ts';
 import { childOk, familyFilm } from '../../engine/filters.ts';
-import { handleProfile, handleReactionDelete, handleReactionPost } from '../api.ts';
+import { handleReactionDelete, handleReactionPost } from '../api.ts';
 import { createPgSource, loadCatalog } from '../candidates.ts';
 import { onboardingFilms } from '../films.ts';
 import { writeOverride } from '../overrides.ts';
 import { createRuntime, type Runtime } from '../runtime.ts';
+import { newProfile, profileIdOf } from './profiles.ts';
 import { EMPTY_ABOUT, type AboutYou } from '../about-answers.ts';
 import { badgeProgress, MIN_THEME_TITLES, orderThemes, PACK_SIZE, THEME_IDS, themeOffers, themePack, visibleThemes, type ThemeId } from '../themes.ts';
 import { GENRE_THEME_IDS } from '../theme-ids.ts';
@@ -30,9 +31,9 @@ afterAll(async () => {
 });
 
 /** A new device profile: its cookie and its id. */
-const newProfile = async () => {
-  const cookie = (await handleProfile(rt, new Request('http://localhost/api/v1/profile'))).headers.get('set-cookie')!.split(';')[0]!;
-  return { cookie, id: decodeURIComponent(cookie.split('=')[1]!).split('.')[0]! };
+const person = async () => {
+  const cookie = await newProfile(rt);
+  return { cookie, id: profileIdOf(cookie) };
 };
 const send = (method: string, p: { cookie: string }, body: unknown) =>
   new Request('http://localhost/api/v1/reactions', { method, headers: { 'content-type': 'application/json', cookie: p.cookie }, body: JSON.stringify(body) });
@@ -211,7 +212,7 @@ describe('themes from the "About you" answers', () => {
 
 describe('badges', () => {
   it('counts rated and loved films of a theme from the latest rating, and follows a change and a clear', async () => {
-    const p = await newProfile();
+    const p = await person();
     const ten = (await dramaIds()).slice(0, 10);
     expect(ten).toHaveLength(10);
     for (const [i, filmId] of ten.entries()) await handleReactionPost(rt, send('POST', p, { filmId, kind: i < 7 ? 'love' : 'seen' }));
@@ -228,7 +229,7 @@ describe('badges', () => {
   });
 
   it('counts an old 1-10 rating on a "seen" row as rated and never as loved', async () => {
-    const p = await newProfile();
+    const p = await person();
     const [a, b] = await dramaIds();
     // A "seen" rating of 8 or more is stored as "love", so the old rows that stay "seen" are rated 1-7.
     await handleReactionPost(rt, send('POST', p, { filmId: a, kind: 'seen', rating: 3 }));
@@ -237,7 +238,7 @@ describe('badges', () => {
   });
 
   it('counts only rated series, and loved from a rating of 8', async () => {
-    const p = await newProfile();
+    const p = await person();
     const series = (await h.db.select({ id: tvSeries.id }).from(tvSeries)).map((s) => s.id);
     await h.db.insert(tvSeriesWatch).values([null, 3, 7, 8, 10].map((rating, i) => ({ profileId: p.id, seriesId: series[i]!, rating })));
     expect(await progress(p, 'series')).toMatchObject({ rated: { count: 4 }, loved: { count: 2 } });

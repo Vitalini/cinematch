@@ -3,6 +3,7 @@ import { t } from '../src/i18n/index.ts';
 import { EMPTY_ABOUT, type AboutYou } from '../src/server/about-answers.ts';
 import { searchRow } from './lists.ts';
 import { pickCards as cards, pickTitles, titlesOf as titles } from './pick-helpers.ts';
+import { startProfile } from './profile-helpers.ts';
 import { openSearch } from './taste.ts';
 
 const familyTitles = ['Paddington 2', 'My Neighbor Totoro', "Kiki's Delivery Service"];
@@ -11,6 +12,7 @@ const understood = (page: Page) => page.getByRole('list', { name: t.tonight.unde
 async function seed(page: Page, about: AboutYou) {
   await page.goto('/onboarding');
   await expect(page.getByTestId('about-step')).toHaveAttribute('data-mode', 'first');
+  await startProfile(page);
   expect((await page.request.patch('/api/v1/profile', { data: { about } })).ok()).toBe(true);
 }
 

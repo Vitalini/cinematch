@@ -2,6 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { t } from '../src/i18n/index.ts';
 import { expectInHistory, listRow, openRow, searchRow } from './lists.ts';
 import { pickCards as cards, pickTitles, showPick } from './pick-helpers.ts';
+import { startProfile } from './profile-helpers.ts';
 import { openTaste } from './taste.ts';
 
 /** The message in a row of Search, and what is read out. */
@@ -10,6 +11,7 @@ const said = (page: Page) => page.getByTestId('lists-status');
 const card = (page: Page, title: string) => cards(page).filter({ has: page.locator(`h3:text-is(${JSON.stringify(title)})`) });
 
 test('one OK tap saves a pick to History and excludes it from the next picks', async ({ page }) => {
+  await startProfile(page);
   await page.goto('/');
   await page.getByRole('button', { name: /^Cozy/ }).click();
   await expect(cards(page)).toHaveCount(5);
@@ -83,6 +85,7 @@ test('rating a watchlisted film moves it to History; clearing restores My list',
 });
 
 test('an OK rating on Taste counts in the saved profile summary', async ({ page }) => {
+  await startProfile(page);
   const rows = await openTaste(page);
   const saved = page.waitForResponse((r) => r.url().endsWith('/api/v1/reactions') && r.request().method() === 'POST');
   await rows.first().getByRole('radio', { name: t.rating.ok, exact: true }).click();
@@ -109,6 +112,7 @@ test('undo of the first rating leaves all three levels unchecked', async ({ page
 test('undo of a cleared legacy love restores its kind without a numeric rating', async ({ page }) => {
   await page.goto('/search?q=memento');
   await expect(searchRow(page, 'Memento')).toBeVisible();
+  await startProfile(page);
   await page.request.post('/api/v1/reactions', { data: { filmId: 'Q190525', kind: 'love' } });
   await page.reload();
   await openRow(searchRow(page, 'Memento'));

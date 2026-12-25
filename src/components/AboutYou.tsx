@@ -7,17 +7,17 @@ import { t } from '../i18n/index.ts';
 import { EMPTY_ABOUT, MAX_LOVED_FILMS, MAX_LOVED_GENRES, type AboutYou as Answers, type GenreTheme } from '../server/about-answers.ts';
 import type { FilmView } from '../server/films.ts';
 import { GENRE_THEME_IDS } from '../server/theme-ids.ts';
-import { api } from './api-client.ts';
+import { api, assertNotDeletedSince, saveFailure } from './api-client.ts';
 import { birthYearError, type BirthYearError } from './birth-year.ts';
 import { ChoiceChips } from './ChoiceChips.tsx';
 import { rateFilm } from './feedback-client.ts';
 import { FilmSearch } from './FilmSearch.tsx';
 import { RadioGroup } from './RadioGroup.tsx';
 import { Theatre } from './Theatre.tsx';
-import { markAboutAsked, rememberSummary, type Summary } from './visitor.ts';
+import { lastDeletion, markAboutAsked, rememberSummary, type Summary } from './visitor.ts';
 
 export type AboutYouResult = 'saved' | 'skipped' | 'cancelled';
-type Status = 'idle' | 'saving' | 'failed' | 'filmsFailed';
+type Status = 'idle' | 'saving' | 'failed' | 'filmsFailed' | 'cookieBlocked';
 
 const GENRES = GENRE_THEME_IDS.map((g) => ({ value: g, label: t.themes[g].label }));
 const WATCH = WATCH_WITH.map((w) => ({ value: w, label: t.aboutYou.watchWith[w] }));
@@ -89,19 +89,22 @@ export function AboutYou({ initial, mode, onDone }: { initial: { birthYear: numb
     }
     const typed = year.trim();
     setStatus('saving');
+    // One tap saves the answers and then the films: a deletion between them ends the rest.
+    const deletion = lastDeletion();
     try {
       rememberSummary(await api<Summary>('/api/v1/profile', { method: 'PATCH', body: { birthYear: typed ? Number(typed) : null, about: answers } }));
       patched.current = true;
-    } catch {
-      setStatus('failed');
+    } catch (err) {
+      setStatus(saveFailure(err));
       return;
     }
     for (const film of films) {
       try {
+        assertNotDeletedSince(deletion);
         rememberSummary(await rateFilm(film.id, 'loved'));
         setFilms((fs) => fs.filter((f) => f.id !== film.id));
-      } catch {
-        setStatus('filmsFailed');
+      } catch (err) {
+        setStatus(saveFailure(err) === 'failed' ? 'filmsFailed' : 'cookieBlocked');
         return;
       }
     }
@@ -230,7 +233,7 @@ export function AboutYou({ initial, mode, onDone }: { initial: { birthYear: numb
         </div>
         <div className="sticky-actions about-bar" data-testid="about-bar">
           <p className="note note-error about-status" role="alert" data-testid="about-status">
-            {status === 'failed' || status === 'filmsFailed' ? t.aboutYou[status] : ''}
+            {status === 'cookieBlocked' ? t.actions.cookieBlocked : status === 'failed' || status === 'filmsFailed' ? t.aboutYou[status] : ''}
           </p>
           <button type="button" className="button button-ghost" disabled={saving} onClick={skip} data-testid="about-skip">
             {mode === 'first' ? t.aboutYou.skip : t.aboutYou.cancel}

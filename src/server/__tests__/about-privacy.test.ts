@@ -14,6 +14,7 @@ import { exportMarks, importMarks } from '../admin/marks-io.ts';
 import { handleLists, handleOnboardingGet, handleProfile, handleProfilePatch, handleReactionPost, handleRecommend, route } from '../api.ts';
 import { createPgSource } from '../candidates.ts';
 import { createRuntime, getRuntime, type Runtime } from '../runtime.ts';
+import { failUpdate, newProfile, profileIdOf } from './profiles.ts';
 
 vi.mock('../runtime.ts', async (original) => ({ ...(await original<typeof import('../runtime.ts')>()), getRuntime: vi.fn() }));
 
@@ -45,8 +46,8 @@ beforeAll(async () => {
   await loadFixtureCatalog(h.db);
   rt = await createRuntime({ db: h.db, source: createPgSource(h.db), cookieSecret: 'test-secret-test-secret-test-secret', loadEmbedder: async () => stubEmbedder });
   vi.mocked(getRuntime).mockResolvedValue(rt);
-  cookie = (await handleProfile(rt, new Request(`${BASE}/profile`))).headers.get('set-cookie')!.split(';')[0]!;
-  profileId = decodeURIComponent(cookie.split('=')[1]!).split('.')[0]!;
+  cookie = await newProfile(rt);
+  profileId = profileIdOf(cookie);
   await handleReactionPost(rt, send('POST', '/reactions', { filmId: byTitle('Arrival'), kind: 'love' }));
 }, 60_000);
 afterAll(async () => {
@@ -127,14 +128,10 @@ describe('the "About you" answers stay in the profile row', () => {
   it('keeps them out of the 500 answer and the server log when the save fails', async () => {
     const failed = new DrizzleQueryError('update "profile" set "about" = $1 where "profile"."id" = $2', [JSON.stringify(ANSWERS), profileId], new Error('connection lost'));
     // Only the answers' update fails; the session's own update runs as usual.
-    const real = rt.db.update.bind(rt.db);
-    const update = vi.spyOn(rt.db, 'update').mockImplementation(((table: Parameters<typeof real>[0]) => {
-      const query = real(table);
-      return { set: (values: Record<string, unknown>) => ('about' in values ? { where: () => Promise.reject(failed) } : query.set(values)) };
-    }) as never);
+    const save = failUpdate(rt.db, 'about', failed);
     const logged = vi.spyOn(console, 'error').mockImplementation(() => {});
     const res = await route(handleProfilePatch)(send('PATCH', '/profile', { about: ANSWERS }));
-    update.mockRestore();
+    save.mockRestore();
     const lines = logged.mock.calls.map((args) => args.map((a) => (typeof a === 'string' ? a : inspect(a))).join(' '));
     logged.mockRestore();
     expect(inspect(failed)).toMatch(VALUES);

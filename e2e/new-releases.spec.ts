@@ -6,6 +6,7 @@ import { faint } from './contrast.ts';
 import { listRow, openRow } from './lists.ts';
 import { settled, shiftInside } from './paint.ts';
 import { askMood, pickCards } from './pick-helpers.ts';
+import { startProfile } from './profile-helpers.ts';
 import { inTheme, openIn, type Theme } from './theme.ts';
 
 const PERSONAL = '**/api/v1/profile/fresh?**';
@@ -35,6 +36,7 @@ async function openTonight(page: Page) {
 
 /** Answers for the profile of this browser, before a page of it opens. */
 async function answerProfile(page: Page, data: object) {
+  await startProfile(page);
   expect((await page.request.patch('/api/v1/profile', { data })).ok()).toBe(true);
 }
 
@@ -229,6 +231,7 @@ test('a film whose sources state no channel has no mark in its row, and its pane
 });
 
 test('"Add to list" saves a catalogue film on My list', async ({ page }) => {
+  await startProfile(page);
   await openTonight(page);
   await openRow(row(page, 'Arrival'));
   const saved = page.waitForResponse((r) => r.url().endsWith('/api/v1/reactions') && r.request().method() === 'POST');
@@ -572,7 +575,10 @@ const pane = (page: Page) => page.getByTestId('release-pane');
 const factsOf = (page: Page, title?: string) => (title ? listedRow(page, title) : listed(page)).locator('.film-row-meta');
 const today = () => new Date().toISOString().slice(0, 10);
 /** Gives the profile a taste, with a loved film that is on no release list. */
-const loveFilm = async (page: Page) => expect((await page.request.post('/api/v1/reactions', { data: { filmId: 'Q108006', kind: 'seen', rating: 9 } })).ok()).toBe(true);
+const loveFilm = async (page: Page) => {
+  await startProfile(page);
+  expect((await page.request.post('/api/v1/reactions', { data: { filmId: 'Q108006', kind: 'seen', rating: 9 } })).ok()).toBe(true);
+};
 
 test.describe('the whole lists', () => {
   test.use({ viewport: PHONE });

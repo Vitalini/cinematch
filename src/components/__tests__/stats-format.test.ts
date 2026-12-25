@@ -60,7 +60,7 @@ describe('Stats formatting and screen', () => {
     const s = stats(); s.rated = 0; s.seen.films = 0;
     const html = ready(s);
     expect(html).toContain('data-testid="stats-empty"');
-    expect(html).toContain('No ratings yet');
+    expect(html).toContain(t.stats.emptyTitle);
     expect(html).toContain('href="/onboarding"');
     expect(html).toContain('Rate films you know');
     expect(html).not.toContain('data-testid="stats"');
@@ -78,7 +78,7 @@ describe('Stats formatting and screen', () => {
   it('keeps series-only ratings visible, with no empty-split line', () => {
     const s = stats(); s.seen.films = 0; s.levels.films = { loved: 0, ok: 0, notForMe: 0 }; s.rated = 1;
     expect(ready(s)).toContain('data-testid="stats-series-ratings"');
-    expect(ready(s)).not.toContain('No ratings yet');
+    expect(ready(s)).not.toContain(t.stats.emptyTitle);
   });
   it('shows no series split when no series is rated, and no empty-split line', () => {
     const s = stats(); s.seen.series = 0; s.levels.series = { loved: 0, ok: 0, notForMe: 0 };
@@ -86,7 +86,7 @@ describe('Stats formatting and screen', () => {
     expect(html).toContain('data-testid="stats-film-ratings"');
     expect(html).not.toContain('stats-series-ratings');
     expect(html).not.toContain('Series ratings');
-    expect(html).not.toContain('No ratings yet');
+    expect(html).not.toContain(t.stats.emptyTitle);
   });
   it('hides most loved below five ratings, regardless of seen titles', () => {
     const s = stats(); s.rated = 4;

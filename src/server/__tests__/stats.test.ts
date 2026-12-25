@@ -9,6 +9,7 @@ import { formatDuration } from '../../i18n/index.ts';
 import { handleReactionDelete, handleReactionPost, handleStats } from '../api.ts';
 import { createPgSource } from '../candidates.ts';
 import { createRuntime, type Runtime } from '../runtime.ts';
+import { newProfile } from './profiles.ts';
 import { computeStats, MIN_RATED, type SeriesStatsRow, type StatsRow } from '../stats.ts';
 
 const NOW = new Date('2026-11-25T12:00:00Z');
@@ -234,9 +235,8 @@ describe('GET /api/v1/stats', () => {
   const read = (res: Response): Promise<any> => res.json();
 
   it('follows a rating, a re-rating and a cleared rating', async () => {
-    const first = await handleStats(rt, call('GET', '/stats'));
-    const cookie = first.headers.get('set-cookie')!.split(';')[0]!;
-    expect((await read(first)).seen.films).toBe(0);
+    const cookie = await newProfile(rt);
+    expect((await read(await handleStats(rt, call('GET', '/stats', undefined, cookie)))).seen.films).toBe(0);
 
     const memento = byTitle('Memento');
     await handleReactionPost(rt, call('POST', '/reactions', { filmId: memento, kind: 'seen' }, cookie));

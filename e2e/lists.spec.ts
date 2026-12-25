@@ -2,6 +2,7 @@ import { expect, test } from '@playwright/test';
 import { t } from '../src/i18n/index.ts';
 import { faint } from './contrast.ts';
 import { expectInHistory, listRow, openRow } from './lists.ts';
+import { startProfile } from './profile-helpers.ts';
 import { inTheme } from './theme.ts';
 
 const ARRIVAL = { filmId: 'Q20382729', kind: 'watchlist' };
@@ -22,6 +23,7 @@ test('the address holds the view, and /history opens History', async ({ page }) 
 });
 
 test('each empty view says so and offers one way on', async ({ page }) => {
+  await startProfile(page);
   expect((await page.request.post('/api/v1/reactions', { data: { ...ARRIVAL, kind: 'not_this' } })).ok()).toBe(true);
   await page.goto('/list');
   await expect(page.getByTestId('watchlist')).toContainText(t.lists.savedEmpty);
@@ -39,6 +41,7 @@ test('each empty view says so and offers one way on', async ({ page }) => {
 });
 
 test('the detail ends with "Remove from list", and Undo puts the film back', async ({ page }) => {
+  await startProfile(page);
   expect((await page.request.post('/api/v1/reactions', { data: ARRIVAL })).ok()).toBe(true);
   await page.goto('/list');
   const row = listRow(page, 'watchlist', 'Arrival');
@@ -65,6 +68,7 @@ test('the detail ends with "Remove from list", and Undo puts the film back', asy
 });
 
 test('the saved films sort by the chosen order', async ({ page }) => {
+  await startProfile(page);
   for (const filmId of ['Q20382729', 'Q190525', 'Q190908']) expect((await page.request.post('/api/v1/reactions', { data: { filmId, kind: 'watchlist' } })).ok()).toBe(true);
   await page.goto('/list');
   const titles = page.getByTestId('watchlist').getByRole('heading', { level: 3 });
@@ -83,6 +87,7 @@ for (const width of [390, 320]) {
     // A long title keeps two lines.
     const long = 'The Lord of the Rings: The Fellowship of the Ring';
     const marks = { Arrival: t.rating.loved, Memento: t.rating.not_for_me };
+    await startProfile(page);
     await page.request.post('/api/v1/reactions', { data: { filmId: 'Q20382729', kind: 'love' } });
     await page.request.post('/api/v1/reactions', { data: { filmId: 'Q190525', kind: 'dislike' } });
     expect((await page.request.put('/api/v1/series/watch', { data: { seriesId: 'Q1079', seasonsSeen: 2, rating: 9 } })).ok()).toBe(true);
@@ -112,6 +117,7 @@ for (const width of [390, 320]) {
 }
 
 test('a saved film stands on its scene, and the scene has its height before its picture', async ({ page }) => {
+  await startProfile(page);
   expect((await page.request.post('/api/v1/reactions', { data: ARRIVAL })).ok()).toBe(true);
   for (const [width, height] of [[390, 216], [1440, 275]] as const) {
     await page.setViewportSize({ width, height: 844 });
@@ -135,6 +141,7 @@ for (const width of [390, 360, 320]) {
         await page.setViewportSize({ width, height: 844 });
         // The contrast is read without the text; a colour that fades out would still be there.
         await page.emulateMedia({ reducedMotion: 'reduce' });
+        await startProfile(page);
         expect((await page.request.post('/api/v1/reactions', { data: ARRIVAL })).ok()).toBe(true);
         const title = 'The Assassination of Jesse James by the Coward Robert Ford';
         await page.route('**/api/v1/profile/lists', async (route) => {

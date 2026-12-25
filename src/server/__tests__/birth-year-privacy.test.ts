@@ -1,6 +1,6 @@
 import { inspect } from 'node:util';
 import { DrizzleQueryError, eq } from 'drizzle-orm';
-import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { EMBEDDING_DIM, type Embedder } from '../../data/embed/model.ts';
 import { openDb, type DbHandle } from '../../db/client.ts';
 import { loadFixtureCatalog } from '../../db/fixture-catalog.ts';
@@ -12,6 +12,7 @@ import { handleOnboardingGet, handleProfile, handleProfileFresh, handleProfilePa
 import { createPgSource } from '../candidates.ts';
 import { requestDay } from '../request-day.ts';
 import { createRuntime, type Runtime } from '../runtime.ts';
+import { failUpdate, newProfile, profileIdOf } from './profiles.ts';
 
 const stubEmbedder: Embedder = { model: 'stub', dim: EMBEDDING_DIM, embed: async (texts) => texts.map(() => new Float32Array(EMBEDDING_DIM).fill(1 / Math.sqrt(EMBEDDING_DIM))) };
 const BASE = 'http://localhost/api/v1';
@@ -30,8 +31,8 @@ beforeAll(async () => {
   await loadFixtureCatalog(h.db);
   await loadFixtureReleases(h.db, requestDay());
   rt = await createRuntime({ db: h.db, source: createPgSource(h.db), cookieSecret: 'test-secret-test-secret-test-secret', loadEmbedder: async () => stubEmbedder });
-  cookie = (await handleProfile(rt, new Request(`${BASE}/profile`))).headers.get('set-cookie')!.split(';')[0]!;
-  profileId = decodeURIComponent(cookie.split('=')[1]!).split('.')[0]!;
+  cookie = await newProfile(rt);
+  profileId = profileIdOf(cookie);
 }, 60_000);
 afterAll(async () => {
   await h.close();
@@ -83,13 +84,9 @@ describe('the year of birth stays in the profile row', () => {
   it('keeps it out of the error a failed save throws, which the server logs', async () => {
     const failed = new DrizzleQueryError('update "profile" set "birth_year" = $1 where "profile"."id" = $2', [YEAR, profileId], new Error('connection lost'));
     // Only the year's update fails; the session's own update runs as usual.
-    const real = rt.db.update.bind(rt.db);
-    const update = vi.spyOn(rt.db, 'update').mockImplementation(((table: Parameters<typeof real>[0]) => {
-      const query = real(table);
-      return { set: (values: Record<string, unknown>) => ('birthYear' in values ? { where: () => Promise.reject(failed) } : query.set(values)) };
-    }) as never);
+    const save = failUpdate(rt.db, 'birthYear', failed);
     const err = await handleProfilePatch(rt, send('PATCH', '/profile', { birthYear: YEAR })).catch((e: unknown) => e);
-    update.mockRestore();
+    save.mockRestore();
     const year = new RegExp(`\\b${YEAR}\\b`);
     expect(inspect(failed)).toMatch(year);
     expect(err).toBeInstanceOf(Error);

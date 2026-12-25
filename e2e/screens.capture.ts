@@ -3,6 +3,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { t } from '../src/i18n/index.ts';
 import { fillProfile } from './consumer-routes.ts';
 import { askMood, openDetail, pickCards } from './pick-helpers.ts';
+import { startProfile } from './profile-helpers.ts';
 import { openTaste, ratingOf } from './taste.ts';
 
 /**
@@ -137,6 +138,7 @@ const STATES: readonly State[] = [
     name: 'list-saved',
     whole: true,
     open: async (page) => {
+      await startProfile(page);
       for (const [filmId] of SAVED) expect((await page.request.post('/api/v1/reactions', { data: { filmId, kind: 'watchlist' } })).ok()).toBe(true);
       const reasons = new Map<string, string | undefined>(SAVED);
       await page.route('**/api/v1/profile/lists', async (route) => {

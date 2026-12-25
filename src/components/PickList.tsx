@@ -7,13 +7,14 @@ import type { Axes } from '../engine/types.ts';
 import { t } from '../i18n/index.ts';
 import type { Understood } from '../server/recommend-core.ts';
 import type { RequestPart } from '../server/request-parts.ts';
+import { saveFailure } from './api-client.ts';
 import { LIST_OF, removeFromList, sendReaction } from './feedback-client.ts';
 import { listShots } from './film-art.ts';
 import { FilmCard, FilmCardSkeleton } from './FilmCard.tsx';
 import { messageOf, type CardMessage } from './InlineMessage.tsx';
 import { LoadError, SlowNote, useSlow } from './LoadState.tsx';
 import { NothingFits } from './NothingFits.tsx';
-import { PICKS_K } from './pick-chain.ts';
+import { PICKS_K, requestOfCard } from './pick-chain.ts';
 import { PickThumbs } from './PickThumbs.tsx';
 import type { PicksView, Replaced, ReplaceKind, ShownItem, Swap } from './usePicks.ts';
 import { useRatings } from './useRatings.ts';
@@ -132,8 +133,7 @@ export function PickList({
     setOpen(index);
     setFocusTo({ filmId: items![index]!.film.id, reveal: true });
   };
-  // A rating is saved with the request that brought its card: a replaced card came from a later one.
-  const requestIdOf = (id: string) => items?.find((i) => i.film.id === id)?.requestId ?? data?.requestId;
+  const requestIdOf = (id: string) => requestOfCard(items, data, id);
   const ratings = useRatings({ say, onSaved: onRated, requestIdOf, savedText: t.rating.savedNext });
   useEffect(() => {
     const focus = paged.current;
@@ -184,12 +184,12 @@ export function PickList({
     setBusy(id);
     mark(id, on);
     try {
-      await (on ? sendReaction(id, 'watchlist', { requestId: item.requestId }) : removeFromList(id, 'watchlist'));
+      await (on ? sendReaction(id, 'watchlist', { requestId: item.requestId ?? undefined }) : removeFromList(id, 'watchlist'));
       if (undo) say(messageOf({ text: t.actions.undoneOnly }), id);
       else if (!on) say(messageOf({ text: t.actions.removedHere, onUndo: () => void setOnList(item, true, true) }), id);
-    } catch {
+    } catch (err) {
       mark(id, !on);
-      say(messageOf({ text: t.actions.failed, tone: 'error', onRetry: () => void setOnList(item, on, undo) }), id);
+      say(messageOf({ text: t.actions[saveFailure(err)], tone: 'error', onRetry: () => void setOnList(item, on, undo) }), id);
     } finally {
       setBusy(null);
     }
@@ -200,8 +200,8 @@ export function PickList({
     const { id } = r.old.film;
     try {
       await removeFromList(id, LIST_OF[r.kind]);
-    } catch {
-      return say(messageOf({ text: t.actions.failed, tone: 'error', onRetry: () => void undoSwap(r) }), r.next.film.id);
+    } catch (err) {
+      return say(messageOf({ text: t.actions[saveFailure(err)], tone: 'error', onRetry: () => void undoSwap(r) }), r.next.film.id);
     }
     if (onRestore(r)) setFocusTo({ filmId: id, reveal: false });
     quiet(r.next.film.id);
@@ -223,9 +223,9 @@ export function PickList({
       if (!saved) {
         setBusy(film.id);
         try {
-          await sendReaction(film.id, kind, { requestId: item.requestId });
-        } catch {
-          return say(messageOf({ text: t.actions.failed, tone: 'error', onRetry: () => void reject(item, kind) }), film.id);
+          await sendReaction(film.id, kind, { requestId: item.requestId ?? undefined });
+        } catch (err) {
+          return say(messageOf({ text: t.actions[saveFailure(err)], tone: 'error', onRetry: () => void reject(item, kind) }), film.id);
         } finally {
           setBusy(null);
         }

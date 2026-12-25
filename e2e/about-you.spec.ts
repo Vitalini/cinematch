@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { startProfile } from './profile-helpers.ts';
 import { openPacks, showAllFilms } from './taste.ts';
 import { t } from '../src/i18n/index.ts';
 import { aboutShort } from '../src/components/about-sentence.ts';
@@ -50,6 +51,7 @@ async function saveEdit(page: Page) {
 async function seed(page: Page, about: AboutYou) {
   await page.goto('/onboarding');
   await expect(page.getByTestId('about-step')).toHaveAttribute('data-mode', 'first');
+  await startProfile(page);
   expect((await page.request.patch('/api/v1/profile', { data: { about } })).ok()).toBe(true);
 }
 
@@ -287,6 +289,7 @@ test('Gentle is reported by the API and by the Tonight ceiling chip', async ({ p
 test('an existing profile sees the films rather than a forced form', async ({ page }) => {
   await page.goto('/you');
   await expect(page.getByTestId('you-about')).toContainText(t.you.aboutEmpty);
+  await startProfile(page);
   expect((await page.request.patch('/api/v1/profile', { data: { birthYear: 1990 } })).ok()).toBe(true);
   await page.goto('/onboarding');
   await expect(page.getByTestId('onboarding-film').first()).toBeVisible();

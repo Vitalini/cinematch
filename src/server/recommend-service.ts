@@ -19,6 +19,7 @@ import { recommendCore, type Understood } from './recommend-core.ts';
 import { requestDay } from './request-day.ts';
 import { REQUEST_PARTS } from './request-parts.ts';
 import type { Runtime } from './runtime.ts';
+import { withProfile } from './session.ts';
 
 /** A Wikidata QID; the length cap keeps a long digit string out of the regex and the query. */
 const qid = z.string().max(16).regex(/^Q\d+$/, 'expected a Wikidata QID');
@@ -81,7 +82,8 @@ export interface Pick {
 }
 
 export interface RecommendResponse {
-  requestId: string;
+  /** The logged request, or null when no profile keeps it. */
+  requestId: string | null;
   items: Pick[];
   understood: Understood;
   engineVersion: string;
@@ -127,7 +129,8 @@ export async function changedByRatings(rt: Runtime, profileId: string, requestId
 /**
  * Runs the engine for one profile, renders the reasons and logs the call. The year of birth and
  * the "About you" answers are read here for each call and reach only the engine and the
- * response's reason lines and chips: never the log or the LLM.
+ * response's reason lines and chips: never the log or the LLM. For `NO_PROFILE`, and for a profile
+ * deleted in the meantime, the picks are answered and nothing is kept.
  */
 export async function recommendForProfile(rt: Runtime, profileId: string, body: RecommendBody): Promise<RecommendResponse> {
   const today = requestDay();
@@ -170,24 +173,22 @@ export async function recommendForProfile(rt: Runtime, profileId: string, body: 
   // that says one of the viewer's own answers is left out.
   const saved: LoggedLines = Object.fromEntries(items.flatMap(({ film, why, whyTitle }, n) => (picks[n]!.line.private ? [] : [[film.id, { why, ...(whyTitle && { whyTitle }) }]])));
   const logged = { ...request, queryVector: undefined, text: body.text, lines: saved };
-  const [log] = await rt.db
-    .insert(recommendationLog)
-    .values({
-      profileId,
-      request: logged,
-      engineVersion: result.engineVersion,
-      weights: result.weights,
-      filmIds: result.items.map((i) => i.filmId),
-      llmUsed: parsedFirst || anyReworded,
-    })
-    .returning({ id: recommendationLog.id });
-  if (result.items.length) {
-    rt.answered.set(log!.id, { profileId, request, today, filmIds: result.items.map((i) => i.filmId) });
-    if (rt.answered.size > ANSWERED_KEPT) rt.answered.delete(rt.answered.keys().next().value!);
-  }
+  const filmIds = result.items.map((i) => i.filmId);
+  const kept = await withProfile(rt.db, profileId, async (tx) => {
+    const [log] = await tx
+      .insert(recommendationLog)
+      .values({ profileId, request: logged, engineVersion: result.engineVersion, weights: result.weights, filmIds, llmUsed: parsedFirst || anyReworded })
+      .returning({ id: recommendationLog.id });
+    // Set under the lock, so a delete that waits for it also forgets this answer.
+    if (filmIds.length) {
+      rt.answered.set(log!.id, { profileId, request, today, filmIds });
+      if (rt.answered.size > ANSWERED_KEPT) rt.answered.delete(rt.answered.keys().next().value!);
+    }
+    return log!.id;
+  });
 
   return {
-    requestId: log!.id,
+    requestId: kept?.value ?? null,
     items,
     understood,
     engineVersion: result.engineVersion,

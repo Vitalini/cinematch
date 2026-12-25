@@ -3,7 +3,7 @@
 import { EyeOff } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { t } from '../i18n/index.ts';
-import { isAbort } from './api-client.ts';
+import { isAbort, saveFailure } from './api-client.ts';
 import { fetchLists, removeFromList, sendReaction, type ListEntry } from './feedback-client.ts';
 import { filmFacts } from './film-label.ts';
 import { FilmArt } from './FilmArt.tsx';
@@ -85,8 +85,8 @@ function HiddenRow({ film, say }: { film: ListEntry['film']; say(text: string): 
       setHidden(next);
       setFailed(null);
       say(next ? t.actions.hidden(film.title) : t.hidden.shown(film.title));
-    } catch {
-      setFailed(messageOf({ text: t.actions.failed, tone: 'error' as const, onRetry: () => void setTo(next) }));
+    } catch (err) {
+      setFailed(messageOf({ text: t.actions[saveFailure(err)], tone: 'error' as const, onRetry: () => void setTo(next) }));
     } finally {
       changed.current = true;
       busy.current = false;
