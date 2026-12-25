@@ -1,5 +1,6 @@
 import { t } from '../src/i18n/index.ts';
 import { expect, test, type Page } from '@playwright/test';
+import { settled, shiftInside } from './paint.ts';
 import { openDetail } from './pick-helpers.ts';
 import { openTaste } from './taste.ts';
 
@@ -13,26 +14,10 @@ async function heroShift(page: Page): Promise<number> {
   return shiftInside(page, '.hero, .ask-notes');
 }
 
-/**
- * The sum of the page's layout shifts so far that moved something inside these elements. Only a buffered
- * observer gives them: `performance.getEntriesByType` has no layout shifts and would always sum to 0.
- */
-const shiftInside = (page: Page, selector: string) =>
-  page.evaluate(async (selector) => {
-    type Shift = PerformanceEntry & { value: number; sources?: Array<{ node?: Node | null }> };
-    const entries: Shift[] = [];
-    const observer = new PerformanceObserver((list) => entries.push(...(list.getEntries() as Shift[])));
-    observer.observe({ type: 'layout-shift', buffered: true });
-    await new Promise((r) => setTimeout(r, 100));
-    observer.disconnect();
-    const parts = [...document.querySelectorAll(selector)];
-    return entries.filter((e) => e.sources?.some((s) => s.node && parts.some((p) => p.contains(s.node!)))).reduce((sum, e) => sum + e.value, 0);
-  }, selector);
-
 /** Waits until the pictures in view and the font are there, and one more frame. */
 async function rowsPainted(page: Page, rows: string) {
   await expect.poll(() => page.locator(`${rows} img`).first().evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0);
-  await page.evaluate(() => document.fonts.ready.then(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))));
+  await settled(page);
 }
 
 test('the first-visit banner is in the first paint and nothing below it moves', async ({ page }) => {

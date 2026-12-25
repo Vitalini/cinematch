@@ -206,7 +206,7 @@ One rule, by the size that `FilmArt` already has:
 3. The image is decoded off the page and then shown, if the box still belongs to the same film. It fades in over 180 ms. With reduced motion it appears at once.
 4. After 400 ms without an image the scene is drawn. A later image replaces it and the scene leaves the page.
 5. A failure draws the scene. There is no second try in this visit of the page.
-6. On a screen below 640 px, at most six images start before the first scroll, key or tap. Other boxes draw scenes. After that the present look-ahead of 600 px applies.
+6. On a screen below 640 px, at most six images start before the first scroll, key or tap. Other boxes draw scenes. After that the present look-ahead of 600 px applies. On every screen at most four images load at one time.
 7. A theme change does not fetch an image again.
 8. The grain over a large scene is not put over an image (E4, and the design asks for no tint).
 9. `alt` stays empty: the title stands beside every picture, and a poster's alt text would say it twice. The details poster follows the same rule.
@@ -507,3 +507,16 @@ Consequences for the units:
 | U1-U3 (review) | An image folder that cannot be read fails the purge; before, the command said "0 files" and ended well. A file is served for less than 150 days, and not at all when its day is still to come | a purge must not pass for done; "at most 150 days" |
 | U1-U3 (review) | The lint ban and the source test also cover the profile, search, theme and text modules of `src/server` and the Wikidata and Wikipedia readers | they feed or word a pick too |
 | U1-U3 (review) | About links the terms only. The links to the staff statements and the hint of taste are in README; both come to About in U4 | no screen shows an image yet, so the server fetches none for a person who only uses the pages |
+| U4 | On a laptop the backdrop of the open film takes the right 68% of the whole 675 px scene, with a soft left edge; the planned size is 979×540 | the present shades end at 675 px. At 540 px the picture would end in a line above the page colour. The file is the same, `w1280` |
+| U4 | A file may be 6% narrower than its target | the size table gives `w780` for a target of 800 and 826 |
+| U4 | The open film of New releases stays a scene (`drawn` on `FilmArt`) | the scope leaves those screens as they are, and no contrast was measured there |
+| U4 | An image that waits for the first act draws its scene, and starts at that act | KTD8 says scene; without the later start such a box would stay a scene for the whole visit |
+| U4 | The page state and the credit read the switches first and open no database while images are off | a page without the layer costs nothing more |
+| U5 | `PickThumbs.tsx`, `FilmRow.tsx`, `HiddenFilms.tsx`, `ReleaseRow.tsx` and `SeriesCard.tsx` are not changed | `FilmArt` chooses the poster for each small picture, and the style sheet gives the portrait boxes under `.credited-page`, the mark of a page with film images on. Loading places get the same size that way |
+| U5 | The poster of the details is asked for only when it is on the screen, with no look-ahead | the details of a pick are open from the start. On a phone the open film and five choices use the six starts, so a poster under the fold would take one or add a seventh picture |
+| U6 | `scripts/e2e.sh` starts its two servers two more times, once with `TMDB_DISPLAY=off` and once with `FILM_IMAGES=off` beside the token, and runs `e2e/film-images-off.spec.ts` against each | only a browser with a token present proves that the switch, and not the missing token, turns the layer off. It runs for the whole suite and for `film-images` |
+| U6 | The fixture rows with images also have a TMDB rating | without a rating, "no rating with the layer off" would prove nothing |
+| U6 | On a phone narrower than 379 px and no higher than 600 px the gap over the choices is 9 px, not 22 px | the portrait choices ended 13 px lower than before images. They now end no lower. They ended under the top of the dock before images too; that is left for a later fix |
+| U6 | With text at 200%, the pill over the open film shows only the way back and "1/5", and a fact of the details stands under its name | "Change" left its pill and stood on the picture; the details beside the poster were wider than the phone. The words of the three actions are cut at 200% with and without images; that is left for a later fix |
+| U4-U6 (review) | At most four images load at one time; the others stand in line, with their scene after 400 ms | a browser opens six connections to one server. With an image host that hung for 8 s, six images held them all: a tap was answered after 6.5 s, and no scene could come |
+| U4-U6 (review) | In the lists of new releases a message under a row starts where the text of the row starts, also without a token | the place came from the wider pictures of the other lists, so the message stood 23 px (phone) or 54 px (laptop) too far to the right |

@@ -52,7 +52,8 @@ change touches the engine, the data build or the UI. The e2e specs need a Chromi
   it. The personal-data scan rejects absolute home paths and email addresses other than GitHub
   noreply addresses.
 - Never commit downloaded or derived data: the catalog, Wikipedia text, model weights, TMDB data or
-  MovieLens data. They stay in the git-ignored `data/` and `.cache/` folders.
+  MovieLens data. That includes film images, the TMDB logo and screenshots with film images. They stay in the git-ignored `data/` and `.cache/` folders, and
+  the logo in the git-ignored `public/tmdb-logo.svg`. Tests use drawn stand-ins and never call TMDB.
 - Add a line to `CHANGELOG.md` under "Unreleased" when the change is visible to users.
 - Fill in the pull request template, including the measured result for an engine change.
 

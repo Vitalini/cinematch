@@ -109,8 +109,12 @@ no releases yet.
   Taste, About; three-level ratings; search by title, director or actor; a Stats page;
   TV series with seasons seen and watch time; light and dark themes; installable as a PWA.
 - HTTP API under `/api/v1` and a command-line `npm run recommend`.
-- `TMDB_DISPLAY=off` hides all TMDB data while the token stays set. The server can fetch and keep film
-  images (`FILM_IMAGES=on`); no page shows them yet. Without a token, stored TMDB data is hidden.
+- Film images, optional: with a TMDB token, an approved TMDB logo and `npm run tmdb:enrich`, films show
+  TMDB backdrops in the wide places and posters in the small ones, and each such page has the TMDB credit.
+  A film without an image, or whose image cannot be fetched, keeps its drawn scene. The server
+  fetches an image once and uses its copy for at most 150 days; the browser never asks TMDB. The picks do not change.
+- `FILM_IMAGES=off` turns the film images off, and `TMDB_DISPLAY=off` hides all TMDB data, while the token
+  stays set. Without a token, stored TMDB data is hidden.
   `/api/v1` answers no longer hold the address of a TMDB poster (`tmdb.posterUrl`).
 - Optional layers, off by default: a TMDB rating (display only), LLM parsing and
   reason wording, and an LLM batch tagger.

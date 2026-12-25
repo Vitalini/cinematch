@@ -3,6 +3,7 @@
  * fixture, the fixture series, zero-shot tags from the committed prompt vectors (no model), the
  * fixture films' rows of the committed tag file over them, and the derived signals. The e2e server
  * runs on it, so it runs the tagged path. The command also fills the release lists, as of today.
+ * `--film-images` adds invented image paths and ratings, for the server with film images on.
  *
  *   npx tsx src/db/fixture-catalog.ts --dir data/pglite-e2e
  */
@@ -13,7 +14,8 @@ import { derive } from '../data/derive.ts';
 import { openDb, urlFromArgs, type Db } from './client.ts';
 import { decodeVector, loadFixture, loadFixtureReleases, loadFixtureSeries, readFixture, readFixtureEmbeddings } from './load-fixture.ts';
 import { requestDay } from '../server/request-day.ts';
-import { filmMood } from './schema.ts';
+import { fixtureImages } from './fixture-images.ts';
+import { filmMood, tmdbDisplay } from './schema.ts';
 
 /** With `tags: false` the fixture keeps its zero-shot tags, as a build without the tag file does. */
 export async function loadFixtureCatalog(db: Db, opts: { tags?: boolean } = {}): Promise<number> {
@@ -40,13 +42,24 @@ export async function loadFixtureCatalog(db: Db, opts: { tags?: boolean } = {}):
   return films.length;
 }
 
+/** Paths that no image host knows, and a rating that nobody gave. */
+async function loadFixtureImages(db: Db): Promise<void> {
+  await db.insert(tmdbDisplay).values(
+    readFixture().map(({ id }, i) => {
+      const { poster, backdrop } = fixtureImages(id);
+      return { filmId: id, tmdbId: i + 1, posterPath: poster ? `/poster${i}.jpg` : null, backdropPath: backdrop ? `/backdrop${i}.jpg` : null, backdropAsked: true, voteAverage: 7.4, voteCount: 1200 };
+    }),
+  );
+}
+
 if (isMain(import.meta.url)) {
   runCli(async () => {
     const url = urlFromArgs(process.argv);
-    if (!url) throw new Error('usage: fixture-catalog --dir <folder>');
+    if (!url) throw new Error('usage: fixture-catalog --dir <folder> [--film-images]');
     const { db, close } = await openDb(url);
     try {
       console.log(`fixture catalog: ${await loadFixtureCatalog(db)} films, ${await loadFixtureReleases(db, requestDay())} releases`);
+      if (process.argv.includes('--film-images')) await loadFixtureImages(db);
     } finally {
       await close();
     }

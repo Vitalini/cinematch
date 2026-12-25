@@ -6,6 +6,9 @@ const DATED = /@dated/;
 /** The e2e server's port; scripts/e2e.sh checks that it is free. Port 3000 is left alone. */
 const port = Number(process.env.PW_PORT ?? 4317);
 const baseURL = `http://127.0.0.1:${port}`;
+const tokenURL = `http://127.0.0.1:${port + 1}`;
+/** Set for the second and third run of `scripts/e2e.sh`: the switch that is `off` on the server with a token. */
+const switchedOff = process.env.E2E_SWITCHED_OFF;
 
 export default defineConfig({
   testDir: 'e2e',
@@ -21,10 +24,11 @@ export default defineConfig({
     isMobile: true,
     hasTouch: true,
   },
-  projects: [
-    { name: 'local', testIgnore: '**/admin-token.spec.ts', grepInvert: DATED },
-    { name: 'dated', testMatch: '**/picks.spec.ts', grep: DATED, use: { baseURL: `http://127.0.0.1:${port + 1}` } },
-    { name: 'token', testMatch: '**/admin-token.spec.ts', use: { baseURL: `http://127.0.0.1:${port + 1}` } },
+  projects: switchedOff ? [{ name: 'off', testMatch: '**/film-images-off.spec.ts' }] : [
+    { name: 'local', testIgnore: ['**/admin-token.spec.ts', '**/film-images*.spec.ts'], grepInvert: DATED },
+    { name: 'dated', testMatch: '**/picks.spec.ts', grep: DATED, use: { baseURL: tokenURL } },
+    { name: 'images', testMatch: '**/film-images.spec.ts', use: { baseURL: tokenURL } },
+    { name: 'token', testMatch: '**/admin-token.spec.ts', use: { baseURL: tokenURL } },
   ],
   webServer: [false, true].map((token) => ({
     // Both servers share the build, never the database or backup folders.
@@ -40,12 +44,15 @@ export default defineConfig({
       NODE_ENV: 'production',
       ANTHROPIC_API_KEY: '',
       LLM_ENABLED: '',
-      TMDB_API_TOKEN: '',
+      // Film images are on there. Its requests to other hosts meet the recorded answers, which hold no image.
+      TMDB_API_TOKEN: token ? 'e2e-token-of-nobody' : '',
       ADMIN_TOKEN: token ? ADMIN_TEST_TOKEN : '',
       ADMIN_LOCAL: token ? '' : '1',
-      CINEMATCH_TODAY: token ? '2024-06-01' : '',
+      // One day on both servers when their screens are compared.
+      CINEMATCH_TODAY: token && !switchedOff ? '2024-06-01' : '',
       ADMIN_TEST_JOBS: '1',
       CINEMATCH_HTTP_FIXTURES: 'e2e/fixtures/admin-http.json',
+      ...(token && switchedOff && { [switchedOff]: 'off' }),
     },
   })),
 });

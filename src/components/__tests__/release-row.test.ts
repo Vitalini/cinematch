@@ -5,11 +5,20 @@ import { describe, expect, it } from 'vitest';
 import type { ReleaseChannel } from '../../db/schema.ts';
 import { t } from '../../i18n/index.ts';
 import type { ProfileReleaseItem } from '../../server/releases.ts';
-import { ReleaseDetail, releaseDays, releaseFacts, type ReleaseSaves } from '../ReleaseRow.tsx';
+import { releaseArt, ReleaseDetail, releaseDays, releaseFacts, type ReleaseSaves } from '../ReleaseRow.tsx';
 
 type Fixture = { title: string; days: number; channels: ReleaseChannel[]; genre_buckets: string[] };
 const fixture = readFileSync('fixtures/catalog/new-releases.jsonl', 'utf8').trim().split('\n').map((line) => JSON.parse(line) as Fixture);
 const factsOf = (f: Fixture) => releaseFacts({ releaseDate: '2026-12-04', channels: f.channels, genres: f.genre_buckets }).replaceAll('\u00a0', ' ');
+
+describe('the picture of a new release', () => {
+  it('has the images of its catalogue film, and none without one', () => {
+    const item = { id: 'Q1', genres: ['drama'], film: null } as unknown as ProfileReleaseItem;
+    expect(releaseArt(item)).toEqual({ id: 'Q1', genres: ['drama'], primaryGenre: 'drama' });
+    const film = { id: 'Q1', genres: ['drama'], primaryGenre: 'drama', images: { poster: 'aa' } } as unknown as ProfileReleaseItem['film'];
+    expect(releaseArt({ ...item, film }).images).toEqual({ poster: 'aa' });
+  });
+});
 
 describe('the facts of a new release', () => {
   it('name the day, each stated channel and the genre', () => {
