@@ -16,7 +16,7 @@ no releases yet.
 - The line on a card is one full sentence: the loved film it is close to, or two words for how it
   feels. The five lines never repeat each other, and critic scores and awards are no longer in them.
 - One of the five picks is open at a time, over its scene: title, facts, the reason and three actions: Add
-  to list, Not this, Seen it. The others stand in a row of pictures, and a tap opens one. "More about this
+  to list, Seen it, Not this. The others stand in a row of pictures, and a tap opens one. "More about this
   film" holds the other reasons, the credits, how the film feels on four scales next to the films you loved,
   the facts and your rating.
 - Undo, Try again and other messages about a pick show on its card. When no other film fits, the card
@@ -27,7 +27,7 @@ no releases yet.
 - A new limit asks again at once. A failed request says so in place, with Try again, and keeps the last
   films. A slow one says so after eight seconds. A short set says how many films fit.
 - Tonight keeps the last request while you visit other screens. A reload clears it.
-- Five tabs with words: Tonight, Search, Taste, My list and You. You holds the profile's answers, the
+- Five tabs with words: Tonight, Taste, My list, Search and You. You holds the profile's answers, the
   stats, the hidden films, the theme and Reset profile.
 - Taste shows each film as a scene with its three ratings on it. The theme packs and the title search open
   from two buttons. The first set after it says how many picks the new ratings changed.
