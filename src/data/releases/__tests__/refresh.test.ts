@@ -9,7 +9,8 @@ import { readStep, writeStep } from '../../setup-state.ts';
 import { DEFAULT_TARGET, setup, STEPS } from '../../setup.ts';
 import { fileHash, readTagFile } from '../../axes/tagfile.ts';
 import { listHash } from '../../wikidata/extra.ts';
-import { byViews, refreshReleases, releasesCommand, STEP, type RefreshOptions } from '../refresh.ts';
+import { byViews, refreshReleases, releasesCommand, type RefreshOptions } from '../refresh.ts';
+import { STEP } from '../window.ts';
 import { DAY, daily, goodRun, sources, type Made } from './sources.ts';
 
 const NEXT = '2026-12-25';

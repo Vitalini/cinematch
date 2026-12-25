@@ -1,21 +1,17 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { z } from 'zod';
-import { isMain, runCli } from '../cli.ts';
 import { minAgeFor } from '../data/film-facts.ts';
-import { STEP } from '../data/releases/refresh.ts';
-import { addDays } from '../data/releases/window.ts';
+import { addDays, STEP } from '../data/releases/window.ts';
 import { writeStep } from '../data/setup-state.ts';
 import { modelText, textHash, wordCount } from '../data/wikipedia/text.ts';
-import { openDb, urlFromArgs, type Db } from './client.ts';
+import type { Db } from './client.ts';
 import { film, filmEmbedding, filmText, newRelease, person, tvSeries } from './schema.ts';
 import { fromRoot } from '../paths.ts';
-import { requestDay } from '../server/request-day.ts';
 
 export const FIXTURE_PATH = fromRoot('fixtures', 'catalog', 'films.jsonl');
 export const FIXTURE_SERIES_PATH = fromRoot('fixtures', 'catalog', 'series.jsonl');
 export const FIXTURE_RELEASES_PATH = fromRoot('fixtures', 'catalog', 'new-releases.jsonl');
 export const FIXTURE_EMBEDDINGS_PATH = fromRoot('fixtures', 'catalog', 'embeddings.json');
-export const FIXTURE_DIR = 'data/pglite-fixture';
 export const FIXTURE_CATALOG_VERSION = 'fixture-1';
 
 const axis = z.number().int().min(1).max(5);
@@ -212,15 +208,4 @@ export async function loadFixture(db: Db, films: FixtureFilm[] = readFixture()):
     }
   });
   return films.length;
-}
-
-if (isMain(import.meta.url)) {
-  runCli(async () => {
-    const { db, close } = await openDb(urlFromArgs(process.argv) ?? `pglite:${FIXTURE_DIR}`);
-    try {
-      console.log(`fixture loaded: ${await loadFixture(db)} films, ${await loadFixtureSeries(db)} series, ${await loadFixtureReleases(db, requestDay())} releases`);
-    } finally {
-      await close();
-    }
-  });
 }

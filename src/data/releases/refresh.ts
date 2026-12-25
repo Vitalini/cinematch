@@ -32,11 +32,8 @@ import { byQid } from '../wikidata/queries.ts';
 import { createWikipediaClient, type ApiOptions } from '../wikipedia/client.ts';
 import { createViewsClient } from '../wikipedia/views.ts';
 import { releaseCandidates, type Candidates } from './candidates.ts';
-import { addDays, recentWindow, soonWindow } from './window.ts';
+import { addDays, LIST_CAP, recentWindow, soonWindow, STEP } from './window.ts';
 
-export const STEP = 'new-releases';
-/** Films per list: about 60 films have 20,000 views a week, and a person does not read further than 100. */
-export const LIST_CAP = 100;
 /** A whole week, so no film gains or loses by its weekday. */
 export const VIEW_DAYS = 7;
 /** Days asked for: the week, and a reserve for the last days, which the source counts late. */

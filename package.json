@@ -44,7 +44,7 @@
     "db:generate": "drizzle-kit generate",
     "db:count": "tsx src/db/count.ts",
     "setup": "tsx src/data/setup.ts",
-    "setup:fixture": "tsx src/db/load-fixture.ts",
+    "setup:fixture": "tsx src/db/fixture-catalog.ts --dir data/pglite-fixture",
     "catalog:reconcile": "tsx src/data/wikidata/reconcile.ts",
     "catalog:list": "tsx src/data/wikidata/extra.ts list",
     "catalog:add": "tsx src/data/wikidata/extra.ts add",
