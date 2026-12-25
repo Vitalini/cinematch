@@ -4,10 +4,11 @@ import { useState } from 'react';
 import type { ReactionKind } from '../db/schema.ts';
 import { t } from '../i18n/index.ts';
 import { levelKind, RATED_KINDS, ratingLevel, type RatedKind, type RatingLevel } from '../server/rating.ts';
+import { assertNotDeletedSince } from './api-client.ts';
 import { rateFilm, sendReaction } from './feedback-client.ts';
 import { createSaveQueue } from './save-queue.ts';
 import { messageOf, type CardMessage } from './InlineMessage.tsx';
-import { rememberSummary, type Summary } from './visitor.ts';
+import { lastDeletion, rememberSummary, type Summary } from './visitor.ts';
 
 /** What the latest row of a rated film stores: the kind, and a 1-10 rating in old rows. */
 export interface StoredRating {
@@ -65,9 +66,14 @@ export function useRatings({
   /** Shows `next` and saves it, answering the message of a failure; an old 1-10 rating goes back as a rated "seen", which the server stores by its band. */
   const save = async (film: Titled, next: StoredRating | null, before: StoredRating | null, requestId = requestIdOf?.(film.id), relist?: () => void) => {
     const extra = requestId ? { requestId } : {};
+    const deletion = lastDeletion();
     const failure = await queue.set(film.id, next, before, async (from) => {
       let summary = await (next?.rating != null ? sendReaction(film.id, 'seen', { rating: next.rating, ...extra }) : rateFilm(film.id, levelOf(next), extra));
-      if (relist) summary = await sendReaction(film.id, 'watchlist', extra);
+      if (relist) {
+        // One tap saves twice: a deletion between the two must not start a new profile.
+        assertNotDeletedSince(deletion);
+        summary = await sendReaction(film.id, 'watchlist', extra);
+      }
       onChanged?.(film.id, from, next);
       relist?.();
       rememberSummary(summary);
