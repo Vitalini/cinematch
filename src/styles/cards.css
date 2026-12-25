@@ -890,6 +890,27 @@
   }
 }
 
+/* Large text: the main action takes a row of its own, and the words keep their buttons. */
+.card-row {
+  container: card-row / inline-size;
+}
+
+@container card-row (max-width: 14.5rem) {
+  .card-actions {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .card-actions > .action-primary {
+    grid-column: 1 / -1;
+  }
+}
+
+@container card-row (max-width: 10.5rem) {
+  .card-actions {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
 @media (max-width: 380px) {
   .card-actions > .action {
     gap: 3px;

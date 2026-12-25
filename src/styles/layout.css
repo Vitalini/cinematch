@@ -127,6 +127,7 @@ main {
   bottom: max(var(--dock-gap), env(safe-area-inset-bottom));
   left: var(--dock-gap);
   z-index: 30;
+  container-type: inline-size;
   max-width: 640px;
   margin: 0 auto;
   padding: 6px;
@@ -150,7 +151,8 @@ main {
   min-height: 54px;
   border-radius: var(--radius-l);
   color: var(--ink-muted);
-  font-size: var(--text-tab);
+  /* Large text grows until the longest word fills its fifth of the dock. */
+  font-size: min(var(--text-tab), 5cqi);
   font-weight: var(--weight-medium);
   line-height: 1;
   white-space: nowrap;
@@ -210,6 +212,7 @@ main {
   }
 
   .site-nav {
+    container-type: normal;
     position: static;
     margin: 0;
     padding: 5px;
@@ -226,6 +229,7 @@ main {
 
   .site-nav a {
     min-height: var(--tap);
+    font-size: var(--text-tab);
     padding: 0 18px;
     border-radius: var(--radius-pill);
   }

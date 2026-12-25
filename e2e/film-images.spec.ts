@@ -479,7 +479,7 @@ for (const theme of ['light', 'dark'] as const) {
           await expect(photo(card.locator('.card-scene'))).toBeVisible();
           await settled(page);
           expect.soft(await faint(page), `the open film, ${picture}`).toEqual([]);
-          expect.soft(await cutText(page, '.card-film, .detail-about, .folded, .film-credit'), `cut text, ${picture}`).toEqual([]);
+          expect.soft(await cutText(page, '.card-film, .detail-about, .folded, .film-credit, .site-nav'), `cut text, ${picture}`).toEqual([]);
           const about = page.locator('.detail-about').filter({ visible: true });
           await about.evaluate((el) => el.scrollIntoView({ block: 'start', behavior: 'instant' }));
           await expect(photo(about)).toBeVisible();
@@ -561,13 +561,13 @@ for (const theme of ['light', 'dark'] as const) {
   });
 }
 
-/** The texts of these parts that their own box or the screen cuts off. The three actions are left out: at 200% they were cut before images too. */
+/** The texts of these parts that their own box or the screen cuts off. */
 const cutText = (page: Page, parts: string) =>
   page.evaluate((parts) => {
     const cut: string[] = [];
     for (const el of document.querySelectorAll<HTMLElement>(parts.split(',').map((part) => `${part} *`).join())) {
       const words = [...el.childNodes].some((n) => n.nodeType === Node.TEXT_NODE && n.textContent!.trim());
-      if (!words || !el.checkVisibility() || el.closest('.visually-hidden, .card-actions')) continue;
+      if (!words || !el.checkVisibility() || el.closest('.visually-hidden')) continue;
       const range = document.createRange();
       range.selectNodeContents(el);
       const text = range.getBoundingClientRect();
