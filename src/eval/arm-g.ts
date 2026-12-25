@@ -37,8 +37,8 @@ import { round6 } from '../engine/score.ts';
 import type { Candidate, CandidateSource, Company, RecommendInput, RecommendItem, Viewer } from '../engine/types.ts';
 import { dot } from '../engine/vector.ts';
 import { fromRoot } from '../paths.ts';
+import { buildProfile } from '../server/build-profile.ts';
 import { parseText, withReleaseBound, type ParseDeps } from '../server/parse-text.ts';
-import { buildProfile } from '../server/profile.ts';
 import { loadTextNames } from '../server/text-names.ts';
 import {
   ARMS_DIR,
