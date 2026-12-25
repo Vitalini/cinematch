@@ -29,6 +29,13 @@ Hidden controls check agreement with old labels. Round 3 passed at 52/60 against
 
 For the next comparison, pool **all** top-five pairs from both arms, including previously labelled pairs. Remove duplicates and hide the arm. Have one judge label every pair. Check that both scores use that same label set, not just that each pair has some label.
 
+## Follow the tags back to their source
+A different model id is not enough. Choose a judge from a different model line than the tagger whose tags select films. A shared bias need not work against a new rule. The same tags helped choose both the ranked films and the fresh card, so a judge that repeats the bias can reward the rule too.
+
+Arm G's judge shared a line with a second tagger that checked samples and ages but supplied no selection tags. It could still share a line with earlier labels. Agreement on 51 of 60 controls is not proof of correctness. Record that limit beside the frozen settings in `g-rule.json`.
+
+Before freezing settings, check availability with only “Reply with OK”. Record the probe as a deviation if it was not in the plan. Do not send a film or a request as the probe.
+
 ## Detect it again
 Check frozen files, hidden control agreement and coverage before reading score changes as quality changes.
 

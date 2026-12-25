@@ -30,6 +30,13 @@ Before seeing picks, the fresh-film plan fixed the mood P@5 limit, a paired 95% 
 
 Check both G4 results in `.docs/plans/2026-12-22-fresh-films-plan.md`. Guard E with and without `--day 2026-12-23`: none of the 92 queries changed with the date.
 
+## A separate test of second place
+Arm G kept all five ranked films and inserted a marked fresh film second. That made six cards, not six places in the test. The fifth ranked film moved out of the first five. The ranked items themselves matched G0 on all 116 requests and all 48 checks for children and teenagers.
+
+On the new mood set, precision of the first five fell from 0.908 to 0.842. The lower bound of the paired difference was -0.108 against -0.050. All 12 bare moods had a fresh film in the first two places. Only 8 had one that fit, against 10 required.
+
+Both the kept place and the marked second place failed. Keep fresh films on the New releases shelf. Do not reserve a place in the five. The verdict and both missed gates are in `eval/arms/g-result.json`.
+
 ## Detect it again
 Require the scope, input comparison and output hashes before the verdict. Keep the unchanged-input sensitivity result report-only.
 

@@ -28,5 +28,16 @@ Before measuring the admission floor or seeing any new pick, the plan recorded w
 
 Run `npm run eval:arms -- --guard D --checksum-apart --dir data/fresh/cat-d`. Require identical picks and top 20 with scores. Only the checksum is reported separately. Never use this result as proof of identical data.
 
+## Lock the method before the first experimental pick
+Wait for review and merge of the code that runs a one-time catalogue refresh. Arm G needed the New releases changes first. A second refresh would change the input, not just repeat a command.
+
+1. Commit the conditions, inputs and failure rules (`d7e171f`), then the unchanged G0 answers (`def92e7`). The baseline guard must skip the new chooser, not compute its answer and discard it.
+2. Review the rule and score against the frozen text. Commit the lock alone (`301f25a`). It names the conditions, baseline and reviewed code with their hashes.
+3. Check the lock before the first real pick (`ed61831`). Keep shared refactors out until the score exists.
+4. On failure remove the rule and its reads. Keep the frozen files. `--score` compares a replay with the record. Lock, freeze G, guard G, pool and save refuse with one line, not a new run.
+
+## Keep the commits the record names
+Use a merge commit without rebasing the recorded branch. After the score a rebase left the files intact but changed the ids. The plan needed a translation: registration `bd0cd10` → `d7e171f`, baseline `1ec5014` → `def92e7`, reviewed code `24ae4b6` → `f466493`. Only four of six code hashes still matched. The base had changed `types.ts` and `candidates.ts`. An id table explains the difference. It does not restore the locked bytes.
+
 ## Detect it again
 Run both identity tests without regenerating their fixtures. The merged changes also left the empty-answer golden scores unchanged: main 0.642, relevance 0.560 and mood 0.433.
