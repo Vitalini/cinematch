@@ -55,6 +55,19 @@ describe('the picks that new ratings changed', () => {
     expect(await changedOf(before.cookie, now.requestId, NEW.map(none))).toEqual(missing(now, before));
   });
 
+  it('come, like the picks themselves, without the reads of the fresh pick, which the answer does not hold yet', async () => {
+    const closed = (): never => {
+      throw new Error('read');
+    };
+    const source = { ...rt.source, freshCandidates: vi.fn(closed), freshCohort: vi.fn(closed) };
+    const without: Runtime = { ...rt, source };
+    const res = await handleRecommend(without, send('POST', '/recommend', { moodId: 'tense' }));
+    const body = (await res.json()) as { requestId: string; items: unknown[] };
+    expect([res.status, body.items.length]).toEqual([200, 5]);
+    expect((await handleChanged(without, send('POST', '/recommend/changed', { requestId: body.requestId, ratingsBefore: [none('Arrival')] }, res.headers.get('set-cookie')!.split(';')[0]!))).status).toBe(200);
+    expect([source.freshCandidates, source.freshCohort].map((read) => read.mock.calls.length)).toEqual([0, 0]);
+  });
+
   it('are found for a changed and a cleared rating too', async () => {
     const { cookie } = await ask({ moodId: 'tense' });
     for (const title of NEW) await rate(cookie, title, 'love');
