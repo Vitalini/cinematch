@@ -57,7 +57,9 @@ function countryCodes(): Map<string, string> {
 let codes: Map<string, string> | undefined;
 /** The kind of release after a country: "United States (limited)". */
 const RELEASE_KIND = /[\s,(]+(limited|wide|theatrical)( release)?\s*\)?$/i;
-const countryOf = (name: string): string | undefined => (codes ??= countryCodes()).get(key(name.replace(RELEASE_KIND, '')));
+/** The code of a present country by one of its English names. */
+export const countryCode = (name: string): string | undefined => (codes ??= countryCodes()).get(key(name));
+const countryOf = (name: string): string | undefined => countryCode(name.replace(RELEASE_KIND, ''));
 
 /** What articles write in the slot of the place for a public release, without a country. */
 const PUBLIC = /^((limited|wide|theatrical|worldwide|international|global)( release)?|theat(er|re)s|north america)$/;

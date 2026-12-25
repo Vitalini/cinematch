@@ -46,6 +46,7 @@ function fakeClient(opts: { timeoutOnWideWindows?: boolean; timeoutOnLabelsOver?
       }
       if (q.includes('BIND("genre"')) return pick(recorded.relations!, q, 'film');
       if (q.includes('p:P166')) return pick(recorded.awards!, q, 'film');
+      if (q.includes('p:P495')) return pick(recorded.origins!, q, 'film');
       if (q.includes('p:P444')) return pick(recorded.reviews!, q, 'film');
       if (q.includes('?firstDate')) {
         const rows = pick(recorded.core!, q, 'film');
@@ -103,6 +104,12 @@ describe('ingest', () => {
     expect(dieHard.wdRevid).toBeGreaterThan(0);
     expect(dieHard.fetchedAt).toBeInstanceOf(Date);
     expect(rows.find((r) => r.id === 'Q17738')!.franchiseQid).toBe('Q462');
+    expect(rows.map((r) => [r.id, r.countryCodes, r.languageCodes])).toEqual([
+      ['Q105598', ['US'], ['de', 'en']],
+      ['Q127367', ['NZ', 'US'], ['en']],
+      ['Q17738', ['US'], ['en']],
+      ['Q20382729', ['US'], ['en']],
+    ]);
 
     expect((await h.db.select().from(person)).length).toBeGreaterThan(5);
     expect((await h.db.select().from(genre)).length).toBeGreaterThan(0);

@@ -36,6 +36,8 @@ interface Article {
   runtime?: number;
   label?: string;
   views?: number;
+  /** Wikidata items of the original languages, in the order of the answer. */
+  languages?: string[];
 }
 
 const made = (n: number, over: Partial<Article> = {}): Article => ({ id: `Q${8_000_000 + n}`, title: `Made Film ${n}`, dates: [['2023-08-10', 11]], runtime: 100, label: `Made Film ${n}`, views: FLOOR + n, ...over });
@@ -59,6 +61,7 @@ function network(films: Article[], refuse: (q: string) => boolean = () => false)
     if (q.includes('SELECT DISTINCT ?film ?date ?precision')) return named.flatMap(dated);
     if (q.includes('VALUES ?root')) return Array.from({ length: 200 }, (_, i) => ({ genre: `Q${7_000_000 + i}`, root: GENRE_ROOTS.action[0]! }));
     if (q.includes('wikibase:sitelinks ?sl')) return named.map((f) => ({ film: f.id, sl: '5', title: f.title, dur: String(f.runtime) }));
+    if (q.includes('p:P495')) return named.flatMap((f) => (f.languages ?? []).map((value) => ({ film: f.id, kind: 'language', value })));
     if (q.includes('?firstDate')) return named.map((f) => ({ film: f.id, labelEn: f.label!, firstDate: `${f.dates.map(([d]) => d).sort()[0]}T00:00:00Z` }));
     return [];
   };
@@ -131,6 +134,12 @@ describe('the refresh', () => {
     expect(await refresh(net)).toMatchObject({ added: 1, candidates: 3, aboveFloor: 1, derived: true });
     expect(await ids()).toEqual([enters.id]);
     expect(await stored(enters.id)).toMatchObject({ lane: 'fresh', views30d: FLOOR, viewsDay: LAST_DAY, addedAt: new Date('2024-06-01T00:00:00Z'), releaseDate: '2023-08-10' });
+  });
+
+  it('stores both original languages of an added film, whichever comes first', async () => {
+    const [english, french] = ['Q1860', 'Q150'];
+    await refresh(network([made(1, { languages: [english!, french!] }), made(2, { languages: [french!, english!] })]));
+    for (const n of [1, 2]) expect(await stored(made(n).id)).toMatchObject({ countryCodes: [], languageCodes: ['en', 'fr'] });
   });
 
   it('uses the measured floor when none is given', async () => {

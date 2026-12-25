@@ -95,6 +95,7 @@ describe('add a title', () => {
     expect(job).toMatchObject({ status: 'done', result: { kind: 'film', id: FILM, title: 'Die Hard', embedded: true } });
     expect(queryIndex(await rt.searchIndex(), 'die hard', { limit: 5 }).map((x) => x.id)).toContain(FILM);
     expect(await h.db.$count(filmText, eq(filmText.filmId, FILM))).toBe(1);
+    expect((await h.db.select({ c: film.countryCodes, l: film.languageCodes }).from(film).where(eq(film.id, FILM)))[0]).toEqual({ c: ['US'], l: ['de', 'en'] });
     expect(await h.db.$count(filmEmbedding, eq(filmEmbedding.filmId, FILM))).toBe(1);
     const [mood] = await h.db.select().from(filmMood).where(eq(filmMood.filmId, FILM));
     expect(mood?.moodFits).not.toBeNull();
