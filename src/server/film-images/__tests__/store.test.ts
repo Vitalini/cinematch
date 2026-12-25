@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, utimesSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, utimesSync, writeFileSync } from 'node:fs';
 import { writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -51,12 +51,12 @@ describe('one image', () => {
     expect(host).toHaveBeenCalledTimes(1);
   });
 
-  it('is fetched again after 150 days, and the old file goes', async () => {
+  it('is served for less than 150 days, then fetched again, and the old file goes', async () => {
     const host = imageHost();
     const store = storeWith(host);
     await store.image(want(1));
     const [first] = stored();
-    t += 150 * DAY_MS;
+    t += 149 * DAY_MS;
     await store.image(want(1));
     expect(host).toHaveBeenCalledTimes(1);
     t += DAY_MS;
@@ -64,6 +64,17 @@ describe('one image', () => {
     expect(host).toHaveBeenCalledTimes(2);
     expect(stored()).toHaveLength(1);
     expect(stored()[0]).not.toBe(first);
+  });
+
+  it('stored while the clock was ahead is fetched again when the clock is right', async () => {
+    const host = imageHost();
+    const store = storeWith(host);
+    t += 400 * DAY_MS;
+    await store.image(want(1));
+    t = START;
+    await store.image(want(1));
+    expect(host).toHaveBeenCalledTimes(2);
+    expect(stored()).toHaveLength(1);
   });
 
   it('of another path is never served', async () => {
@@ -167,6 +178,14 @@ describe('the limits on downloads', () => {
     expect(host).toHaveBeenCalledTimes(DOWNLOADS_PER_DAY);
     t += DAY_MS;
     expect(await ask(1)).toEqual(['image']);
+  });
+
+  it('does not count downloads from a time that the corrected clock has not reached', async () => {
+    const store = storeWith(imageHost());
+    t += DAY_MS;
+    for (let n = 1; n <= DOWNLOADS_PER_10_MIN; n++) await store.image(want(n));
+    t = START;
+    expect(await store.image(want(999))).toMatchObject({ type: 'image/jpeg' });
   });
 
   it('serves a stored file also when the budget is used up', async () => {
@@ -343,5 +362,23 @@ describe('sweep', () => {
     }
     expect(await Promise.all(images)).toHaveLength(MAX_DOWNLOADS + 1);
     expect(existsSync(dir)).toBe(false);
+  });
+
+  // Nothing is unreadable for root.
+  it.skipIf(process.getuid?.() === 0)('fails when it cannot read the folder, and works again when it can', async () => {
+    await storeWith(imageHost()).image(want(1));
+    const host = imageHost();
+    const store = storeWith(host);
+    chmodSync(dir, 0o300);
+    try {
+      await expect(store.sweep(new Set())).rejects.toMatchObject({ code: 'EACCES' });
+      expect(await store.image(want(2))).toMatchObject({ type: 'image/jpeg' });
+      expect(lines).toEqual([expect.stringMatching(/not stored: EACCES/)]);
+    } finally {
+      chmodSync(dir, 0o700);
+    }
+    expect(stored()).toHaveLength(1);
+    expect(await store.sweep(new Set())).toBe(1);
+    expect(stored()).toEqual([]);
   });
 });

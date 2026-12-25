@@ -438,8 +438,9 @@ behaves exactly as with no keys, and each command prints `SKIP: <reason>` and ex
 - **How long it stays**: a TMDB row is deleted after 180 days, and an image file after 150. Images take
   at most 512 MB in `data/cache/tmdb-images`. The clean-up runs at the start of the server, after
   `npm run tmdb:enrich`, after a restore and with each refresh of the new releases.
-  `npm run tmdb:purge` deletes all rows and image files at once. A browser can keep an image for one
-  more day, and a backup made earlier still holds the rows: delete those backups too.
+  `npm run tmdb:purge` deletes all rows and image files at once; with a Postgres database, stop the
+  server first. A browser can keep an image for one more day, and a backup made earlier still holds
+  the rows: delete those backups too.
 - **LLM wording** has a 4-second timeout, no retry and a daily call cap. On any error the request
   falls back to the rules and templates. A reworded line that mentions a film, person or figure
   outside the pick's own facts is dropped.

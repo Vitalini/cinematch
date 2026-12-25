@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { mkdir, readdir, readFile, rename, rm, stat, statfs, utimes, writeFile } from 'node:fs/promises';
+import { lstat, mkdir, readdir, readFile, rename, rm, statfs, utimes, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { cacheDir } from '../../data/cache-root.ts';
 import { fixtureFetchFromEnv } from '../../data/fixture-fetch.ts';
@@ -94,7 +94,8 @@ export function createImageStore(opts: ImageStoreOptions): ImageStore {
   let lastChange: Promise<unknown> = Promise.resolve();
 
   const today = () => Math.floor(now() / DAY_MS);
-  const tooOld = (file: StoredFile) => today() - file.day > TMDB_REFRESH_DAYS;
+  /** A day still to come means that the clock was wrong, so the age is unknown. */
+  const tooOld = (file: StoredFile) => file.day > today() || today() - file.day >= TMDB_REFRESH_DAYS;
 
   function logHourly(line: string): void {
     if (now() - (logged.get(line) ?? -Infinity) < HOUR_MS) return;
@@ -123,14 +124,21 @@ export function createImageStore(opts: ImageStoreOptions): ImageStore {
     forget(key, file);
   }
 
-  /** Reads the folder once; from then on `files` follows it. */
+  /** The names in the folder, none when it does not exist. A folder that cannot be read is an error: a sweep must not pass for done. */
+  const names = () =>
+    readdir(dir).catch((err: NodeJS.ErrnoException) => {
+      if (err.code === 'ENOENT') return [];
+      throw err;
+    });
+
+  /** Reads the folder once; from then on `files` follows it. After a failure the next call tries again. */
   const scan = () =>
     (scanned ??= (async () => {
-      for (const name of await readdir(dir).catch(() => [])) {
+      for (const name of await names()) {
         if (name.endsWith(TEMPORARY)) await rm(join(dir, name), { force: true }).catch(() => undefined);
         const match = FILE_NAME.exec(name);
-        const info = match && (await stat(join(dir, name)).catch(() => null));
-        if (!match || !info) continue;
+        const info = match && (await lstat(join(dir, name)).catch(() => null));
+        if (!match || !info?.isFile()) continue;
         const [, key, picture, day] = match as unknown as [string, string, string, string];
         const file = { name, picture, day: Number(day), size: info.size, usedAt: info.mtimeMs };
         const twin = files.get(key);
@@ -139,7 +147,10 @@ export function createImageStore(opts: ImageStoreOptions): ImageStore {
         if (twin) forget(key, twin);
         add(key, file);
       }
-    })());
+    })().catch((err: unknown) => {
+      scanned = null;
+      throw err;
+    }));
 
   async function read(key: string): Promise<Download | null> {
     const file = files.get(key);
@@ -173,6 +184,7 @@ export function createImageStore(opts: ImageStoreOptions): ImageStore {
     const temporary = join(dir, file.name + TEMPORARY);
     try {
       await mkdir(dir, { recursive: true });
+      await scan();
       if ((await freeBytes(dir)) < MIN_FREE_BYTES) return logHourly('film images are not stored: less than 1 GB is free on the disk');
       const old = files.get(key);
       if (old) await remove(key, old);
@@ -190,7 +202,7 @@ export function createImageStore(opts: ImageStoreOptions): ImageStore {
   function admit(): boolean {
     if (active >= MAX_DOWNLOADS && waiting.length >= MAX_WAITING) return false;
     const t = now();
-    started = started.filter((at) => t - at < DAY_MS);
+    started = started.filter((at) => at <= t && t - at < DAY_MS);
     if (started.length >= DOWNLOADS_PER_DAY || started.filter((at) => t - at < 10 * MINUTE_MS).length >= DOWNLOADS_PER_10_MIN) return false;
     started.push(t);
     return true;
@@ -219,7 +231,8 @@ export function createImageStore(opts: ImageStoreOptions): ImageStore {
   async function load(key: string, { filmId, kind, size, path }: ImageRequest): Promise<StoredImage> {
     // Taken before the first wait: a sweep also stops a download that has not started yet.
     const sweepsBefore = sweeps;
-    await scan();
+    // A folder that cannot be read stores nothing (`save`); the image still shows.
+    await scan().catch(() => undefined);
     const stored = await read(key);
     if (stored) return stored;
     const url = imageUrl(size, path);
@@ -254,7 +267,7 @@ export function createImageStore(opts: ImageStoreOptions): ImageStore {
           if (wanted.has(file.picture) && !tooOld(file)) keep.add(file.name);
           else forget(key, file);
         }
-        const leaving = (await readdir(dir).catch(() => [])).filter((name) => !keep.has(name));
+        const leaving = (await names()).filter((name) => !keep.has(name));
         for (const name of leaving) await rm(join(dir, name), { recursive: true, force: true });
         return leaving.length;
       });
