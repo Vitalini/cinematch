@@ -13,7 +13,7 @@ const PICKS_LIMIT_MS = 30_000;
 const MODEL_LIMIT_MS = 90_000;
 
 /** A card on the page, with the request that brought it: a replaced card comes from a later answer. */
-export type ShownItem = Pick & { requestId: string };
+export type ShownItem = Pick & { requestId: string | null };
 
 export type PicksView =
   | { status: 'idle' }

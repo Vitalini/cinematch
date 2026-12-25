@@ -9,6 +9,7 @@ import { handleChanged, handleProfileDelete, handleReactionDelete, handleReactio
 import { createPgSource } from '../candidates.ts';
 import type { EarlierRating } from '../profile.ts';
 import { createRuntime, type Runtime } from '../runtime.ts';
+import { newProfile } from './profiles.ts';
 
 const embed = vi.fn(async (texts: string[]) => texts.map((s) => Float32Array.from({ length: EMBEDDING_DIM }, (_, i) => Math.sin(s.length * (i + 1)) / Math.sqrt(EMBEDDING_DIM / 2))));
 const stubEmbedder: Embedder = { model: 'stub', dim: EMBEDDING_DIM, embed };
@@ -30,9 +31,10 @@ interface Set {
 }
 const send = (method: string, path: string, body: unknown, cookie = '') => new Request(`http://localhost/api/v1${path}`, { method, headers: { 'content-type': 'application/json', cookie }, body: JSON.stringify(body) });
 async function ask(body: object, cookie?: string): Promise<Set & { cookie: string }> {
+  cookie ??= await newProfile(rt);
   const res = await handleRecommend(rt, send('POST', '/recommend', body, cookie));
   const { requestId, items } = (await res.json()) as { requestId: string; items: Array<{ film: { id: string } }> };
-  return { requestId, ids: items.map((i) => i.film.id), cookie: cookie ?? res.headers.get('set-cookie')!.split(';')[0]! };
+  return { requestId, ids: items.map((i) => i.film.id), cookie };
 }
 const rate = (cookie: string, title: string, kind: string) => handleReactionPost(rt, send('POST', '/reactions', { filmId: byTitle(title), kind }, cookie));
 const compare = (cookie: string, requestId: string, ratingsBefore: EarlierRating[]) => handleChanged(rt, send('POST', '/recommend/changed', { requestId, ratingsBefore }, cookie));

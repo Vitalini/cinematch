@@ -1,7 +1,8 @@
 import { createHash } from 'node:crypto';
 import { and, eq, inArray, sql } from 'drizzle-orm';
 import { z } from 'zod';
-import { film, profile, reaction, recommendationLog, tvSeries } from '../db/schema.ts';
+import type { Db } from '../db/client.ts';
+import { film, profile, reaction, tvSeries } from '../db/schema.ts';
 import { filmViews, lovedAverage, onboardingFilms, type FilmView } from './films.ts';
 import { minorRule, NO_RULE, TEEN_AGE, type Suitability } from '../engine/age.ts';
 import { aboutSchema, loadAboutYou, normaliseAbout } from './about-store.ts';
@@ -15,23 +16,24 @@ import { changedBody, changedByRatings, recommendBody, recommendForProfile } fro
 import { routeWith } from './route.ts';
 import { forgetAnswers, getRuntime, type Runtime } from './runtime.ts';
 import { MAX_QUERY, onlyClosest, personFilms, queryIndex, queryPeople, type Hit, type PersonHit } from './search.ts';
-import { removeWatch, seriesStates, seriesViews, setWatch, UNSEEN_SERIES, unwatchBody, watchBody, watchedSeries, type SeriesState, type SeriesView } from './series.ts';
+import { removeWatch, seriesStates, seriesViews, setWatch, UNSEEN_SERIES, unwatchBody, watchBody, watchedSeries, watchedView, type SeriesState, type SeriesView } from './series.ts';
 import { loadStats } from './stats.ts';
 import { badgeProgress, isThemeId, orderThemes, themeOffers, themePack, visibleThemes } from './themes.ts';
-import { clearCookieHeader, COOKIE_NAME, readCookie, resolveSession, verifyProfileId, type Session } from './session.ts';
+import { fromOtherOrigin, NO_PROFILE, readSession, removeProfile, signedProfileId, startSession, writeProfile, type Written } from './session.ts';
 
 /** Rated films a profile needs before onboarding counts as done. */
 export const ONBOARDING_MIN_MARKS = 10;
 
-export type ErrorCode = 'invalid_json' | 'invalid_request' | 'unknown_film' | 'unknown_series' | 'unknown_theme' | 'unknown_request' | 'no_pack' | 'model_unavailable' | 'maintenance' | 'server_error';
+export type ErrorCode = 'invalid_json' | 'invalid_request' | 'unknown_film' | 'unknown_series' | 'unknown_theme' | 'unknown_request' | 'no_pack' | 'model_unavailable' | 'no_profile' | 'cross_origin' | 'unsupported_media_type' | 'maintenance' | 'server_error';
 
-function json(body: unknown, status = 200, session?: Pick<Session, 'setCookie'>): Response {
-  const headers = new Headers({ 'content-type': 'application/json', 'cache-control': 'no-store' });
-  if (session?.setCookie) headers.set('set-cookie', session.setCookie);
-  return new Response(JSON.stringify(body), { status, headers });
-}
+const json = (body: unknown, status = 200, headers: Record<string, string> = {}) =>
+  new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json', 'cache-control': 'no-store', ...headers } });
 
-const fail = (status: number, code: ErrorCode, message: string, session?: Session, issues?: unknown) => json({ error: { code, message, ...(issues ? { issues } : {}) } }, status, session);
+const fail = (status: number, code: ErrorCode, message: string, extra: Record<string, unknown> = {}) => json({ error: { code, message, ...extra } }, status);
+
+/** The answer to a write without a stored profile. Nothing was written, so the client may start a profile and repeat it. */
+const noProfile = ({ cookie }: { cookie: boolean }) =>
+  fail(409, 'no_profile', 'There is no profile to save this in. Start one with POST /api/v1/session, then send the request again with its cookie.', { cookie });
 
 const issuesOf = (error: z.ZodError) => error.issues.map((i) => ({ path: i.path.join('.'), message: i.message }));
 
@@ -43,7 +45,7 @@ async function readBody<T>(req: Request, schema: z.ZodType<T>): Promise<{ ok: tr
     return { ok: false, res: fail(400, 'invalid_json', 'The body is not valid JSON.') };
   }
   const parsed = schema.safeParse(raw);
-  if (!parsed.success) return { ok: false, res: fail(400, 'invalid_request', 'The body does not match the schema.', undefined, issuesOf(parsed.error)) };
+  if (!parsed.success) return { ok: false, res: fail(400, 'invalid_request', 'The body does not match the schema.', { issues: issuesOf(parsed.error) }) };
   return { ok: true, value: parsed.data };
 }
 
@@ -64,6 +66,24 @@ async function profileSummary(rt: Runtime, profileId: string) {
   return { marked: ratings.length, tasteFilms: profile.ratedCount, liked: profile.likedIds.size, minMarks: ONBOARDING_MIN_MARKS, ...(lovedAxes && { lovedAxes }) };
 }
 
+/** Answers a write with the summary, or with the 409 when there is no profile. */
+const saved = async (rt: Runtime, written: Written<unknown>) => (written.ok ? json(await profileSummary(rt, written.profileId)) : noProfile(written));
+
+/** Runs a removal and gives the id to answer for: without a profile there is nothing to remove. */
+async function removeFrom(rt: Runtime, req: Request, run: (tx: Db, profileId: string) => Promise<void>): Promise<string> {
+  const written = await writeProfile(rt, req, run);
+  return written.ok ? written.profileId : NO_PROFILE;
+}
+
+/** `POST /api/v1/session`: keeps the stored profile of the cookie, or starts one. No other request of the app starts a profile. */
+export async function handleSession(rt: Runtime, req: Request): Promise<Response> {
+  if (fromOtherOrigin(req)) return fail(403, 'cross_origin', 'This request must come from a page of this server.');
+  const type = req.headers.get('content-type')?.split(';')[0]?.trim().toLowerCase();
+  if (type !== 'application/json') return fail(415, 'unsupported_media_type', 'Send the request as application/json.');
+  const setCookie = await startSession(rt, req);
+  return json({ started: setCookie !== null }, 200, setCookie ? { 'set-cookie': setCookie } : {});
+}
+
 /** `GET /api/v1/health`: catalog size and model state. Starts loading the model when it is idle. */
 export async function handleHealth(rt: Runtime): Promise<Response> {
   if (rt.modelState() === 'idle') rt.embedder().catch(() => {});
@@ -76,24 +96,24 @@ export async function handleHealth(rt: Runtime): Promise<Response> {
 export async function handleRecommend(rt: Runtime, req: Request): Promise<Response> {
   const body = await readBody(req, recommendBody);
   if (!body.ok) return body.res;
-  const session = await resolveSession(rt.db, req, rt.cookieSecret);
+  const profileId = await readSession(rt, req);
   if (body.value.text) {
     try {
       await rt.embedder();
     } catch (err) {
-      return fail(503, 'model_unavailable', err instanceof Error ? err.message : 'The language model is not available.', session);
+      return fail(503, 'model_unavailable', err instanceof Error ? err.message : 'The language model is not available.');
     }
   }
-  return json(await recommendForProfile(rt, session.profileId, body.value), 200, session);
+  return json(await recommendForProfile(rt, profileId, body.value));
 }
 
 /** `POST /api/v1/recommend/changed`: the shown films of an answered request that the earlier ratings would not give. */
 export async function handleChanged(rt: Runtime, req: Request): Promise<Response> {
   const body = await readBody(req, changedBody);
   if (!body.ok) return body.res;
-  const session = await resolveSession(rt.db, req, rt.cookieSecret);
-  const changed = await changedByRatings(rt, session.profileId, body.value.requestId, body.value.ratingsBefore);
-  return changed ? json({ changedByRatings: changed }, 200, session) : fail(404, 'unknown_request', 'This request is not known.', session);
+  const profileId = await readSession(rt, req);
+  const changed = await changedByRatings(rt, profileId, body.value.requestId, body.value.ratingsBefore);
+  return changed ? json({ changedByRatings: changed }) : fail(404, 'unknown_request', 'This request is not known.');
 }
 
 /** The search text of a request, trimmed and cut to the longest query the index reads. */
@@ -186,8 +206,8 @@ export async function handleTitleSearch(rt: Runtime, req: Request): Promise<Resp
   const limit = searchLimit.safeParse(url.searchParams.get('limit') ?? undefined);
   if (!limit.success) return fail(400, 'invalid_request', 'limit must be an integer from 1 to 30.');
   const query = queryOf(url);
-  const session = await resolveSession(rt.db, req, rt.cookieSecret);
-  return json(await searchTitles(rt, session.profileId, query, limit.data), 200, session);
+  const profileId = await readSession(rt, req);
+  return json(await searchTitles(rt, profileId, query, limit.data));
 }
 
 /**
@@ -197,28 +217,28 @@ export async function handleTitleSearch(rt: Runtime, req: Request): Promise<Resp
 export async function handleOnboardingGet(rt: Runtime, req: Request): Promise<Response> {
   const pack = new URL(req.url).searchParams.get('pack');
   if (pack != null && !isThemeId(pack)) return fail(400, 'unknown_theme', `Unknown theme: ${pack}`);
-  const session = await resolveSession(rt.db, req, rt.cookieSecret);
-  const [ratings, { birthYear, about }] = await Promise.all([ratingsOf(rt, session.profileId), loadAboutYou(rt.db, session.profileId)]);
+  const profileId = await readSession(rt, req);
+  const [ratings, { birthYear, about }] = await Promise.all([ratingsOf(rt, profileId), loadAboutYou(rt.db, profileId)]);
   const rule = minorRule(viewerOf(birthYear));
   const [catalog, forViewer] = await Promise.all([rt.themeCounts(NO_RULE), rt.themeCounts(rule)]);
   const themes = orderThemes(themeOffers(catalog, forViewer), about);
   if (pack != null) {
-    if (!themes.some((th) => th.id === pack && th.pack)) return fail(404, 'no_pack', `The theme ${pack} has no pack for this profile.`, session);
+    if (!themes.some((th) => th.id === pack && th.pack)) return fail(404, 'no_pack', `The theme ${pack} has no pack for this profile.`);
     const ids = await themePack(rt.db, pack, rule, about ?? {});
     const inPack = new Set(ids);
-    return json({ films: await filmViews(rt.db, ids), ratings: ratings.filter((r) => inPack.has(r.filmId)) }, 200, session);
+    return json({ films: await filmViews(rt.db, ids), ratings: ratings.filter((r) => inPack.has(r.filmId)) });
   }
   const films = await onboardingFilms(rt.db, rule, about);
   const shown = new Set(films.map((f) => f.id));
-  const [extra, { lovedAxes }] = await Promise.all([filmViews(rt.db, ratings.map((m) => m.filmId).filter((id) => !shown.has(id))), profileSummary(rt, session.profileId)]);
-  return json({ films: [...films, ...extra], ratings, lovedAxes, minMarks: ONBOARDING_MIN_MARKS, birthYear, about, themes }, 200, session);
+  const [extra, { lovedAxes }] = await Promise.all([filmViews(rt.db, ratings.map((m) => m.filmId).filter((id) => !shown.has(id))), profileSummary(rt, profileId)]);
+  return json({ films: [...films, ...extra], ratings, lovedAxes, minMarks: ONBOARDING_MIN_MARKS, birthYear, about, themes });
 }
 
 /** `GET /api/v1/badges`: two badges per visible theme, counted from the profile's ratings. */
 export async function handleBadges(rt: Runtime, req: Request): Promise<Response> {
-  const session = await resolveSession(rt.db, req, rt.cookieSecret);
+  const profileId = await readSession(rt, req);
   const themes = visibleThemes(await rt.themeCounts(NO_RULE));
-  return json(await badgeProgress(rt.db, session.profileId, themes), 200, session);
+  return json(await badgeProgress(rt.db, profileId, themes));
 }
 
 const onboardingBody = z
@@ -234,19 +254,19 @@ const onboardingBody = z
 export async function handleOnboardingPost(rt: Runtime, req: Request): Promise<Response> {
   const body = await readBody(req, onboardingBody);
   if (!body.ok) return body.res;
-  const session = await resolveSession(rt.db, req, rt.cookieSecret);
-  const ids = [...new Set(body.value.marks.map((m) => m.filmId))];
+  const { marks } = body.value;
+  const ids = [...new Set(marks.map((m) => m.filmId))];
   const known = await rt.db.select({ id: film.id }).from(film).where(inArray(film.id, ids));
   const missing = ids.filter((id) => !known.some((k) => k.id === id));
-  if (missing.length) return fail(400, 'unknown_film', `Unknown film: ${missing.join(', ')}`, session);
+  if (missing.length) return fail(400, 'unknown_film', `Unknown film: ${missing.join(', ')}`);
   const marked = new Set(ids);
   const cleared = body.value.cleared.filter((id) => !marked.has(id));
-  if (cleared.length) {
-    await rt.db.delete(reaction).where(and(eq(reaction.profileId, session.profileId), inArray(reaction.filmId, cleared), inArray(reaction.kind, [...RATED_KINDS])));
-  }
-  if (body.value.marks.length) await rt.db.insert(reaction).values(body.value.marks.map((m) => ({ profileId: session.profileId, filmId: m.filmId, kind: m.kind })));
-  await rebuildTaste(rt.db, session.profileId);
-  return json(await profileSummary(rt, session.profileId), 200, session);
+  const store = async (tx: Db, profileId: string) => {
+    if (cleared.length) await tx.delete(reaction).where(and(eq(reaction.profileId, profileId), inArray(reaction.filmId, cleared), inArray(reaction.kind, [...RATED_KINDS])));
+    if (marks.length) await tx.insert(reaction).values(marks.map((m) => ({ profileId, filmId: m.filmId, kind: m.kind })));
+    await rebuildTaste(tx, profileId);
+  };
+  return marks.length ? saved(rt, await writeProfile(rt, req, store)) : json(await profileSummary(rt, await removeFrom(rt, req, store)));
 }
 
 async function knownFilm(rt: Runtime, filmId: string): Promise<boolean> {
@@ -257,72 +277,66 @@ async function knownFilm(rt: Runtime, filmId: string): Promise<boolean> {
 export async function handleReactionPost(rt: Runtime, req: Request): Promise<Response> {
   const body = await readBody(req, reactionBody);
   if (!body.ok) return body.res;
-  const session = await resolveSession(rt.db, req, rt.cookieSecret);
-  if (!(await knownFilm(rt, body.value.filmId))) return fail(400, 'unknown_film', `Unknown film: ${body.value.filmId}`, session);
-  await addReaction(rt.db, session.profileId, body.value);
-  return json(await profileSummary(rt, session.profileId), 200, session);
+  if (!(await knownFilm(rt, body.value.filmId))) return fail(400, 'unknown_film', `Unknown film: ${body.value.filmId}`);
+  return saved(rt, await writeProfile(rt, req, (tx, profileId) => addReaction(tx, profileId, body.value)));
 }
 
 /** `DELETE /api/v1/reactions`: takes a film off one list (watchlist, history, hidden, not this). */
 export async function handleReactionDelete(rt: Runtime, req: Request): Promise<Response> {
   const body = await readBody(req, removeBody);
   if (!body.ok) return body.res;
-  const session = await resolveSession(rt.db, req, rt.cookieSecret);
-  await removeFromList(rt.db, session.profileId, body.value);
-  return json(await profileSummary(rt, session.profileId), 200, session);
+  return json(await profileSummary(rt, await removeFrom(rt, req, (tx, profileId) => removeFromList(tx, profileId, body.value))));
 }
 
 /** `GET /api/v1/profile/lists`: watchlist, history, hidden and "not this" films, and the watched series, the newest first. */
 export async function handleLists(rt: Runtime, req: Request): Promise<Response> {
-  const session = await resolveSession(rt.db, req, rt.cookieSecret);
-  const [lists, series] = await Promise.all([profileLists(rt.db, session.profileId), watchedSeries(rt.db, session.profileId)]);
-  return json({ ...lists, series }, 200, session);
+  const profileId = await readSession(rt, req);
+  const [lists, series] = await Promise.all([profileLists(rt.db, profileId), watchedSeries(rt.db, profileId)]);
+  return json({ ...lists, series });
 }
 
 /** `PUT /api/v1/series/watch`: marks a series seen in full or by seasons, and rates it. */
 export async function handleSeriesWatchPut(rt: Runtime, req: Request): Promise<Response> {
   const body = await readBody(req, watchBody);
   if (!body.ok) return body.res;
-  const session = await resolveSession(rt.db, req, rt.cookieSecret);
-  const result = await setWatch(rt.db, session.profileId, body.value);
-  if (result.ok) return json(result.state, 200, session);
-  return result.error === 'unknown_series'
-    ? fail(400, 'unknown_series', `Unknown series: ${body.value.seriesId}`, session)
-    : fail(400, 'invalid_request', 'The season count of this series is unknown: only "full" can be set.', session);
+  const view = await watchedView(rt.db, body.value);
+  if (view === 'unknown_series') return fail(400, 'unknown_series', `Unknown series: ${body.value.seriesId}`);
+  if (view === 'unknown_seasons') return fail(400, 'invalid_request', 'The season count of this series is unknown: only "full" can be set.');
+  const written = await writeProfile(rt, req, (tx, profileId) => setWatch(tx, profileId, body.value, view));
+  return written.ok ? json(written.value) : noProfile(written);
 }
 
 /** `DELETE /api/v1/series/watch`: un-marks a series. */
 export async function handleSeriesWatchDelete(rt: Runtime, req: Request): Promise<Response> {
   const body = await readBody(req, unwatchBody);
   if (!body.ok) return body.res;
-  const session = await resolveSession(rt.db, req, rt.cookieSecret);
-  return json({ removed: await removeWatch(rt.db, session.profileId, body.value.seriesId) }, 200, session);
+  const written = await writeProfile(rt, req, (tx, profileId) => removeWatch(tx, profileId, body.value.seriesId));
+  return json({ removed: written.ok && written.value });
 }
 
 /** `GET /api/v1/stats`: what the device profile has seen, computed from its own reactions. */
 export async function handleStats(rt: Runtime, req: Request): Promise<Response> {
-  const session = await resolveSession(rt.db, req, rt.cookieSecret);
-  return json(await loadStats(rt.db, session.profileId), 200, session);
+  const profileId = await readSession(rt, req);
+  return json(await loadStats(rt.db, profileId));
 }
 
 /**
- * `DELETE /api/v1/profile`: deletes the device profile with its reactions, taste and request log, and clears
- * the cookie. The next request starts a new, empty profile.
+ * `DELETE /api/v1/profile`: deletes the device profile with its reactions, taste and request log. The
+ * cookie stays: a late answer that clears it could take the cookie of a newer profile. Its id opens
+ * nothing any more, and the next start replaces it.
  */
 export async function handleProfileDelete(rt: Runtime, req: Request): Promise<Response> {
-  const id = verifyProfileId(readCookie(req.headers.get('cookie'), COOKIE_NAME), rt.cookieSecret);
-  // The request log keeps the typed text; it goes with the profile rather than being orphaned.
-  if (id) await rt.db.delete(recommendationLog).where(eq(recommendationLog.profileId, id));
+  const id = signedProfileId(rt, req);
+  const reset = id !== null && (await removeProfile(rt.db, id));
   if (id) forgetAnswers(rt, id);
-  const deleted = id ? await rt.db.delete(profile).where(eq(profile.id, id)).returning({ id: profile.id }) : [];
-  return json({ reset: deleted.length > 0 }, 200, { setCookie: clearCookieHeader() });
+  return json({ reset });
 }
 
 /** `GET /api/v1/profile`: how many films the device profile has rated, its year of birth and its "About you" answers. */
 export async function handleProfile(rt: Runtime, req: Request): Promise<Response> {
-  const session = await resolveSession(rt.db, req, rt.cookieSecret);
-  const [summary, aboutYou] = await Promise.all([profileSummary(rt, session.profileId), loadAboutYou(rt.db, session.profileId)]);
-  return json({ ...summary, ...aboutYou }, 200, session);
+  const profileId = await readSession(rt, req);
+  const [summary, aboutYou] = await Promise.all([profileSummary(rt, profileId), loadAboutYou(rt.db, profileId)]);
+  return json({ ...summary, ...aboutYou });
 }
 
 /** A year of birth from 1900 to the current UTC year (never a date), and the "About you" answers; null removes either. */
@@ -336,14 +350,15 @@ const profilePatchBody = (thisYear: number) =>
 export async function handleProfilePatch(rt: Runtime, req: Request): Promise<Response> {
   const body = await readBody(req, profilePatchBody(new Date().getUTCFullYear()));
   if (!body.ok) return body.res;
-  const session = await resolveSession(rt.db, req, rt.cookieSecret);
   const { birthYear, about } = body.value;
   const values = { ...(birthYear !== undefined && { birthYear }), ...(about !== undefined && { about: about && normaliseAbout(about) }) };
   // A failed query's error lists its parameters, the year and the answers among them, and route() logs the error.
-  await rt.db.update(profile).set(values).where(eq(profile.id, session.profileId)).catch(() => {
-    throw new Error('The profile could not be saved.');
-  });
-  return json(await profileSummary(rt, session.profileId), 200, session);
+  const written = await writeProfile(rt, req, (tx, profileId) =>
+    tx.update(profile).set(values).where(eq(profile.id, profileId)).catch(() => {
+      throw new Error('The profile could not be saved.');
+    }),
+  );
+  return saved(rt, written);
 }
 
 const AUDIENCE_RULES: Readonly<Record<'family' | 'teen', Suitability>> = { family: { ...NO_RULE, kids: true }, teen: { ...NO_RULE, teenAge: TEEN_AGE } };
@@ -355,7 +370,7 @@ const profileFreshQuery = z
 
 function readQuery<T>(req: Request, schema: z.ZodType<T>): { ok: true; value: T } | { ok: false; res: Response } {
   const parsed = schema.safeParse(Object.fromEntries(new URL(req.url).searchParams));
-  return parsed.success ? { ok: true, value: parsed.data } : { ok: false, res: fail(400, 'invalid_request', 'The query does not match the schema.', undefined, issuesOf(parsed.error)) };
+  return parsed.success ? { ok: true, value: parsed.data } : { ok: false, res: fail(400, 'invalid_request', 'The query does not match the schema.', { issues: issuesOf(parsed.error) }) };
 }
 
 /** True when an `If-None-Match` header holds `etag`. */
@@ -384,8 +399,8 @@ export async function handleFresh(rt: Runtime, req: Request): Promise<Response> 
 export async function handleProfileFresh(rt: Runtime, req: Request): Promise<Response> {
   const query = readQuery(req, profileFreshQuery);
   if (!query.ok) return query.res;
-  const session = await resolveSession(rt.db, req, rt.cookieSecret);
-  return json(await profileReleaseList(rt, session.profileId, query.value), 200, session);
+  const profileId = await readSession(rt, req);
+  return json(await profileReleaseList(rt, profileId, query.value));
 }
 
 /** The wrapper of the app's own routes: the process runtime and the full error in the log. */

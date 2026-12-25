@@ -105,30 +105,32 @@ export interface WatchState {
   estimated: boolean;
 }
 
-export type SetWatchResult = { ok: true; state: WatchState } | { ok: false; error: 'unknown_series' | 'unknown_seasons' };
+/** The series a mark is for, or what is wrong with the mark: a number of seasons needs a known season count. */
+export async function watchedView(db: Db, body: WatchBody): Promise<SeriesView | 'unknown_series' | 'unknown_seasons'> {
+  const [view] = await seriesViews(db, [body.seriesId]);
+  if (!view) return 'unknown_series';
+  return typeof body.seasonsSeen === 'number' && view.seasons == null ? 'unknown_seasons' : view;
+}
 
 /**
- * Stores what a profile has watched of a series. A number of seasons at or above the season
- * count is stored as seen in full; a number needs a known season count.
+ * Stores what a profile has watched of the series `view` (see `watchedView`). A number of seasons
+ * at or above the season count is stored as seen in full.
  */
-export async function setWatch(db: Db, profileId: string, body: WatchBody): Promise<SetWatchResult> {
-  const [view] = await seriesViews(db, [body.seriesId]);
-  if (!view) return { ok: false, error: 'unknown_series' };
+export async function setWatch(db: Db, profileId: string, body: WatchBody, view: SeriesView): Promise<WatchState> {
   const key = and(eq(tvSeriesWatch.profileId, profileId), eq(tvSeriesWatch.seriesId, body.seriesId));
   const [current] = await db.select().from(tvSeriesWatch).where(key);
 
   let seasonsSeen: number | null;
   if (body.seasonsSeen === undefined) seasonsSeen = current ? current.seasonsSeen : null;
   else if (body.seasonsSeen === 'full') seasonsSeen = null;
-  else if (view.seasons == null) return { ok: false, error: 'unknown_seasons' };
-  else seasonsSeen = body.seasonsSeen >= view.seasons ? null : body.seasonsSeen;
+  else seasonsSeen = view.seasons != null && body.seasonsSeen >= view.seasons ? null : body.seasonsSeen;
   const rating = body.rating === undefined ? (current?.rating ?? null) : body.rating;
 
   await db
     .insert(tvSeriesWatch)
     .values({ profileId, seriesId: body.seriesId, seasonsSeen, rating })
     .onConflictDoUpdate({ target: [tvSeriesWatch.profileId, tvSeriesWatch.seriesId], set: { seasonsSeen, rating, updatedAt: sql`now()` } });
-  return { ok: true, state: { seriesId: body.seriesId, seasonsSeen, full: seasonsSeen == null, rating, ...seriesTime(view, seasonsSeen) } };
+  return { seriesId: body.seriesId, seasonsSeen, full: seasonsSeen == null, rating, ...seriesTime(view, seasonsSeen) };
 }
 
 export async function removeWatch(db: Db, profileId: string, seriesId: string): Promise<boolean> {

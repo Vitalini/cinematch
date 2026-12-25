@@ -5,15 +5,17 @@ import { profile, profileTaste, reaction, recommendationLog, tvSeriesWatch } fro
 import { minorRule } from '../../engine/age.ts';
 import { textArray } from '../candidates.ts';
 import { RATED_KINDS } from '../rating.ts';
-import { cookieHeader, signProfileId } from '../session.ts';
+import { cookieHeader, removeProfile, signProfileId } from '../session.ts';
 import { AdminError, parseOr400 } from './http.ts';
 
 export const profileKey = z.object({ id: z.uuid() });
 export const renameBody = z.object({ label: z.string().trim().min(1).max(60).refine((s) => !s.includes('\0'), 'No NUL characters.') }).strict();
 
+const noProfile = () => new AdminError(404, 'not_found', 'No such profile.');
+
 export async function requireProfile(db: Pick<Db, 'select'>, id: string) {
   const [row] = await db.select().from(profile).where(eq(profile.id, id));
-  if (!row) throw new AdminError(404, 'not_found', 'No such profile.');
+  if (!row) throw noProfile();
   return row;
 }
 
@@ -56,30 +58,27 @@ export async function listProfiles(db: Db, refYear = new Date().getUTCFullYear()
 export async function renameProfile(db: Db, id: string, raw: unknown) {
   const body = parseOr400(renameBody, raw);
   const [row] = await db.update(profile).set(body).where(eq(profile.id, id)).returning({ id: profile.id, label: profile.label, createdAt: profile.createdAt, lastSeenAt: profile.lastSeenAt });
-  if (!row) throw new AdminError(404, 'not_found', 'No such profile.');
+  if (!row) throw noProfile();
   return row;
 }
 
 export async function resetMarks(db: Db, id: string) {
   return db.transaction(async (tx) => {
     await requireProfile(tx, id);
+    // The profile comes first, as in every write: two orders could lock each other out.
+    await tx.update(profile).set({ birthYear: null, about: null }).where(eq(profile.id, id));
     await tx.delete(reaction).where(eq(reaction.profileId, id));
     await tx.delete(tvSeriesWatch).where(eq(tvSeriesWatch.profileId, id));
     await tx.delete(profileTaste).where(eq(profileTaste.profileId, id));
     // The log holds the lines of the cards, and a line may name a film that was loved.
     await tx.delete(recommendationLog).where(eq(recommendationLog.profileId, id));
-    await tx.update(profile).set({ birthYear: null, about: null }).where(eq(profile.id, id));
     return { reset: true };
   });
 }
 
 export async function deleteProfile(db: Db, id: string) {
-  return db.transaction(async (tx) => {
-    await requireProfile(tx, id);
-    await tx.delete(recommendationLog).where(eq(recommendationLog.profileId, id));
-    await tx.delete(profile).where(eq(profile.id, id));
-    return { deleted: true };
-  });
+  if (!(await removeProfile(db, id))) throw noProfile();
+  return { deleted: true };
 }
 
 export async function useProfile(db: Db, id: string, secret: string): Promise<string> {

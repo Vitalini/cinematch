@@ -11,6 +11,7 @@ import { parseText, unknownTraits } from '../parse-text.ts';
 import type { RecommendResponse } from '../recommend-service.ts';
 import { REQUEST_PARTS, withoutParts, type RequestPart } from '../request-parts.ts';
 import { createRuntime, type Runtime } from '../runtime.ts';
+import { newProfile } from './profiles.ts';
 import { loadIndex } from '../search.ts';
 import { textNames, type TextNames } from '../text-names.ts';
 
@@ -42,9 +43,9 @@ async function ask(body: object, cookie?: string): Promise<RecommendResponse & {
 }
 /** A new profile with these fields. */
 async function profileWith(fields: object): Promise<string> {
-  const res = await handleProfilePatch(rt, send('/profile', 'PATCH', fields));
-  expect(res.ok).toBe(true);
-  return res.headers.get('set-cookie')!.split(';')[0]!;
+  const cookie = await newProfile(rt);
+  expect((await handleProfilePatch(rt, send('/profile', 'PATCH', fields, cookie))).ok).toBe(true);
+  return cookie;
 }
 const about = (answers: object) => ({ about: { watchWith: [], lovedGenres: [], neverGenres: [], eras: [], intensity: null, ...answers } });
 const LIKE = 'like Arrival but newer, under two hours';

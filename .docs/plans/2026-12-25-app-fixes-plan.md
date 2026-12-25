@@ -545,3 +545,11 @@ An independent recheck of KTD1 and KTD2 returned: KTD1 redesign, KTD2 start afte
 | 3.18 | Safari, the Back cache, Web Locks timing: not known | Not answered by the source | Open | Browser tests in U2 for the browser of the project. The rest is in the risks |
 
 **Decision.** KTD1 is replaced, not repaired. The recheck's own proposal guards only the client, so the server rule was added and the first request on each page was dropped. The second round changed three things in it: picks no longer start a profile, each write locks its profile, and the delete leaves the cookie alone. KTD2 stands with the edits above. Still unknown until U4 and U5 run: the time of the first search with a rule on the full catalogue, and whether `router.refresh()` drops every kept page. Both have a test and a fallback.
+
+## Deviations
+
+| Unit | The plan says | What was built | Reason |
+| --- | --- | --- | --- |
+| U1 | `recommend-service.ts` takes `profileId` or `null` | It takes the nil id `NO_PROFILE` | One code path. The lock finds no row, so nothing is logged and `requestId` is `null` |
+| U1 | `POST /session` gives the id of the profile | It answers `{ started: true }` or `{ started: false }` | The cookie is `HttpOnly` and no page needs the id |
+| U1 | The list of files | Also `series.ts` (the check of the title runs before the transaction), `admin/http.ts` (one rule for the own host), the lock order of "Reset marks" in `admin/profiles.ts`, and the type of `requestId` in `usePicks.ts` and `PickList.tsx` | A query outside the transaction would wait for ever; a second lock order could end in a deadlock on Postgres |

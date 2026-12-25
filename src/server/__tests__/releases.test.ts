@@ -7,12 +7,13 @@ import { loadFixtureReleases } from '../../db/load-fixture.ts';
 import { film, filmMood, newRelease, recommendationLog, setupStep } from '../../db/schema.ts';
 import { byTitle } from '../../engine/__tests__/fixture-source.ts';
 import { NO_RULE, TEEN_AGE } from '../../engine/age.ts';
-import { handleProfile, handleProfileFresh, handleProfilePatch, handleReactionPost } from '../api.ts';
+import { handleProfileFresh, handleProfilePatch, handleReactionPost } from '../api.ts';
 import { createPgSource } from '../candidates.ts';
 import { writeOverride } from '../overrides.ts';
 import { releaseList, type ReleaseItem } from '../release-list.ts';
 import type { ProfileReleaseList } from '../releases.ts';
 import { createRuntime, type Runtime } from '../runtime.ts';
+import { newProfile } from './profiles.ts';
 
 const TODAY = '2026-06-15';
 const BASE = 'http://localhost/api/v1';
@@ -51,7 +52,7 @@ async function fill(rows: Row[]) {
 
 /** A device profile and the calls it makes. */
 async function person(patch: Record<string, unknown> = {}) {
-  const cookie = (await handleProfile(rt, new Request(`${BASE}/profile`))).headers.get('set-cookie')!.split(';')[0]!;
+  const cookie = await newProfile(rt);
   const send = (method: string, path: string, body?: unknown) =>
     new Request(`${BASE}${path}`, { method, headers: { 'content-type': 'application/json', cookie }, ...(body !== undefined && { body: JSON.stringify(body) }) });
   if (Object.keys(patch).length) expect((await handleProfilePatch(rt, send('PATCH', '/profile', patch))).status).toBe(200);

@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { adminAccess, loadEnv } from '../../config/env.ts';
 import { gated } from '../gate.ts';
 import { cookieSecret, getRuntime, type Runtime } from '../runtime.ts';
-import { readCookie } from '../session.ts';
+import { ownHost, readCookie } from '../session.ts';
 import { accessOf, ADMIN_COOKIE, type Access, type AccessConfig } from './access.ts';
 
 export type AdminErrorCode =
@@ -67,10 +67,8 @@ const MUTATIONS = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
 
 /** The server's own origin as the browser sees it; a proxy reports it in the forwarding headers. */
 export function ownOrigin(req: Request): string {
-  const url = new URL(req.url);
-  const proto = req.headers.get('x-forwarded-proto')?.split(',')[0]?.trim() || url.protocol.replace(':', '');
-  const host = req.headers.get('x-forwarded-host')?.split(',')[0]?.trim() || req.headers.get('host') || url.host;
-  return `${proto}://${host}`;
+  const proto = req.headers.get('x-forwarded-proto')?.split(',')[0]?.trim() || new URL(req.url).protocol.replace(':', '');
+  return `${proto}://${ownHost(req)}`;
 }
 
 export const isHttps = (req: Request) => ownOrigin(req).startsWith('https:');

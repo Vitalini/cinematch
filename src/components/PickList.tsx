@@ -133,7 +133,7 @@ export function PickList({
     setFocusTo({ filmId: items![index]!.film.id, reveal: true });
   };
   // A rating is saved with the request that brought its card: a replaced card came from a later one.
-  const requestIdOf = (id: string) => items?.find((i) => i.film.id === id)?.requestId ?? data?.requestId;
+  const requestIdOf = (id: string) => items?.find((i) => i.film.id === id)?.requestId ?? data?.requestId ?? undefined;
   const ratings = useRatings({ say, onSaved: onRated, requestIdOf, savedText: t.rating.savedNext });
   useEffect(() => {
     const focus = paged.current;
@@ -184,7 +184,7 @@ export function PickList({
     setBusy(id);
     mark(id, on);
     try {
-      await (on ? sendReaction(id, 'watchlist', { requestId: item.requestId }) : removeFromList(id, 'watchlist'));
+      await (on ? sendReaction(id, 'watchlist', { requestId: item.requestId ?? undefined }) : removeFromList(id, 'watchlist'));
       if (undo) say(messageOf({ text: t.actions.undoneOnly }), id);
       else if (!on) say(messageOf({ text: t.actions.removedHere, onUndo: () => void setOnList(item, true, true) }), id);
     } catch {
@@ -223,7 +223,7 @@ export function PickList({
       if (!saved) {
         setBusy(film.id);
         try {
-          await sendReaction(film.id, kind, { requestId: item.requestId });
+          await sendReaction(film.id, kind, { requestId: item.requestId ?? undefined });
         } catch {
           return say(messageOf({ text: t.actions.failed, tone: 'error', onRetry: () => void reject(item, kind) }), film.id);
         } finally {
