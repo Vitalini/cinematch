@@ -4,7 +4,7 @@ import { addDays, STEP } from '../../data/releases/window.ts';
 import { openDb, type DbHandle } from '../../db/client.ts';
 import { loadFixtureCatalog } from '../../db/fixture-catalog.ts';
 import { loadFixtureReleases } from '../../db/load-fixture.ts';
-import { film, filmMood, newRelease, recommendationLog, setupStep } from '../../db/schema.ts';
+import { film, filmMood, newRelease, profile, recommendationLog, setupStep } from '../../db/schema.ts';
 import { byTitle } from '../../engine/__tests__/fixture-source.ts';
 import { NO_RULE, TEEN_AGE } from '../../engine/age.ts';
 import { handleProfileFresh, handleProfilePatch, handleReactionPost } from '../api.ts';
@@ -224,6 +224,20 @@ describe('the age rule needs both tags in every lane', () => {
 });
 
 describe('profileReleaseList', () => {
+  it('answers a browser without a profile as an adult with no answers, and starts no profile', async () => {
+    const before = await h.db.$count(profile);
+    const adult = await person();
+    for (const query of ['window=now', 'window=soon', 'window=now&order=taste', 'window=now&company=kids']) {
+      const res = await handleProfileFresh(rt, new Request(`${BASE}/profile/fresh?${query}`));
+      expect(res.status).toBe(200);
+      expect(res.headers.get('set-cookie')).toBeNull();
+      const body = (await res.json()) as ProfileReleaseList;
+      expect(body.items.length).toBeGreaterThan(0);
+      expect(body).toEqual(await adult.fresh(query));
+    }
+    expect(await h.db.$count(profile)).toBe(before + 1);
+  });
+
   it('applies the kids preset on the server, and a named company sets it aside', async () => {
     const parent = await person(about({ watchWith: ['kids'] }));
     const adult = await person();

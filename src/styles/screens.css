@@ -727,9 +727,9 @@ html:has(.about-bar) {
     min-width: 10rem;
   }
 
+  /* A long text wraps in the room that the buttons leave. */
   .about-status {
-    flex-basis: auto;
-    margin-right: auto;
+    flex: 1;
   }
 }
 

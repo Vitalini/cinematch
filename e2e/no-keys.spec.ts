@@ -23,7 +23,13 @@ const CARD_LINES = [
 test('with no keys set, the whole flow runs on templates, shows no TMDB notice and logs no errors', async ({ page, baseURL }) => {
   const errors: string[] = [];
   const outside: string[] = [];
-  page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
+  // The browser logs the one refused save after which the profile starts.
+  let firstSaves = 0;
+  page.on('console', (m) => {
+    if (m.type() !== 'error') return;
+    if (m.text().includes('409') && m.location().url.endsWith('/api/v1/reactions')) firstSaves++;
+    else errors.push(m.text());
+  });
   page.on('pageerror', (e) => errors.push(e.message));
   page.on('request', (r) => {
     if (!r.url().startsWith(baseURL!) && !r.url().startsWith('data:')) outside.push(r.url());
@@ -53,9 +59,10 @@ test('with no keys set, the whole flow runs on templates, shows no TMDB notice a
   await expect(page.getByRole('list', { name: t.tonight.understood })).toContainText('Close to Arrival');
   await expect(page.getByText('Close to what you described')).toHaveCount(0);
 
-  const saved = page.waitForResponse((r) => r.url().endsWith('/api/v1/reactions') && r.request().method() === 'POST');
+  const saved = page.waitForResponse((r) => r.url().endsWith('/api/v1/reactions') && r.request().method() === 'POST' && r.ok());
   await cards.first().getByRole('button', { name: t.actions.watchlist }).click();
-  expect((await saved).ok()).toBe(true);
+  await saved;
+  expect(firstSaves).toBe(1);
 
   for (const path of ['/search?q=the', '/list', '/history', '/onboarding', '/about']) {
     await page.goto(path);

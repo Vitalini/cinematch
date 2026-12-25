@@ -2,8 +2,10 @@ import { readFixture } from '../src/db/load-fixture.ts';
 import { t } from '../src/i18n/index.ts';
 import { expect, test } from '@playwright/test';
 import { choosePack, openSearch, openTaste, packProgress, ratingOf, showAllFilms, tasteRows } from './taste.ts';
+import { startProfile } from './profile-helpers.ts';
 
 test('an un-mark made through "Edit" is kept at once, even under ten marks', async ({ page }) => {
+  await startProfile(page);
   const errors: string[] = [];
   page.on('console', (m) => void (m.type() === 'error' && errors.push(m.text())));
   page.on('pageerror', (e) => errors.push(e.message));
@@ -107,6 +109,7 @@ test('ten ratings in a row, with a badge at the tenth, move no row', async ({ pa
 });
 
 test('a failed save shows its message in the row and leaves the other rows alone', async ({ page }) => {
+  await startProfile(page);
   const rows = await openTaste(page);
   await ratingOf(rows.nth(1), t.rating.ok).click();
   await expect(page.getByTestId('progress')).toHaveText(`1 ${t.onboarding.total(1)}`);
@@ -149,6 +152,7 @@ test('a film found by search is the first row with its rating in focus, and Undo
 });
 
 test('with a mood chosen before, Tonight asks again only after the last save', async ({ page }) => {
+  await startProfile(page);
   await openTaste(page);
   await page.getByRole('link', { name: t.nav.tonight, exact: true }).click();
   await page.getByRole('button', { name: /^Cozy/ }).click();
@@ -170,7 +174,7 @@ test('with a mood chosen before, Tonight asks again only after the last save', a
 });
 
 test('the first set after new ratings says how many of its picks they changed, and the next set does not', async ({ page }) => {
-  const answers: Array<{ requestId: string; ids: string[] }> = [];
+  const answers: Array<{ requestId: string | null; ids: string[] }> = [];
   let compared = 0;
   page.on('response', async (r) => {
     if (r.url().endsWith('/api/v1/recommend/changed')) compared++;

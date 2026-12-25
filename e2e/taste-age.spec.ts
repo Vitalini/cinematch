@@ -3,6 +3,7 @@ import { choosePack, openPacks, openTaste, packProgress, ratingOf, showAllFilms,
 import { t } from '../src/i18n/index.ts';
 import { readFixture } from '../src/db/load-fixture.ts';
 import { titlesOf } from './pick-helpers.ts';
+import { startProfile } from './profile-helpers.ts';
 import { openIn } from './theme.ts';
 
 /** Sets the year in About you, opened from You; an empty value removes it. */
@@ -73,6 +74,7 @@ test('a child’s year gives child-safe cozy picks until it is changed or remove
 });
 
 test('Drama loads its pack and ten ratings earn Drama Explorer on Taste and Stats', async ({ page }) => {
+  await startProfile(page);
   await page.goto('/onboarding');
   await page.getByTestId('about-step').getByTestId('about-skip').click();
   const loaded = page.waitForResponse((r) => r.url().endsWith('/api/v1/onboarding?pack=drama'));

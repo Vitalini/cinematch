@@ -2,6 +2,7 @@ import { t } from '../src/i18n/index.ts';
 import { expect, test, type Page } from '@playwright/test';
 import { expectInHistory, listRow, openRow, searchRow } from './lists.ts';
 import { askMood as cozyPicks, openDetail, pickCards as cards, pickTitles, showPick, titlesOf as titles } from './pick-helpers.ts';
+import { startProfile } from './profile-helpers.ts';
 
 /** The message on a pick card. */
 const message = (page: Page) => page.getByTestId('inline-message');
@@ -111,6 +112,7 @@ test('when the other film does not load, "Try again" asks for it alone', async (
 });
 
 test('when the choice does not save, "Try again" saves it and then asks for another film', async ({ page }) => {
+  await startProfile(page);
   await cozyPicks(page);
   const before = await titles(page);
   const calls = countCalls(page);
@@ -164,6 +166,8 @@ test('the detail stands open in the card, and its button closes it on the same a
 });
 
 test('watchlist add and remove, and a seen film with its rating in the history', async ({ page }) => {
+  // The line of a card is kept with the picks of a profile.
+  await startProfile(page);
   await cozyPicks(page);
   const [listed, seen] = await titles(page);
   const why = (await cards(page).nth(0).getByTestId('film-why').textContent())!.replace(t.card.whyIntro, '').trim();
@@ -267,6 +271,7 @@ test('an unknown film opens the chooser with a note, and the old address goes to
 });
 
 test('deleting the profile asks first, names what goes and leaves nothing', async ({ page }) => {
+  await startProfile(page);
   await cozyPicks(page);
   const saved = page.waitForResponse((r) => r.url().endsWith('/api/v1/reactions') && r.request().method() === 'POST');
   await cards(page).first().getByRole('button', { name: t.actions.watchlist }).click();

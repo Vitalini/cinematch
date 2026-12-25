@@ -2,6 +2,7 @@
 
 import { useRef, useState } from 'react';
 import { t } from '../i18n/index.ts';
+import { saveFailure } from './api-client.ts';
 import { messageOf, type CardMessage } from './InlineMessage.tsx';
 
 type Step = { save(): Promise<unknown>; show(): void };
@@ -40,8 +41,8 @@ export function useRowChanges() {
       await to.save();
       to.show();
       say(messageOf({ text, onUndo: back && (() => void change(id, t.actions.undoneOnly, back)) }), id);
-    } catch {
-      say(messageOf({ text: t.actions.failed, tone: 'error', onRetry: () => void change(id, text, to, back) }), id);
+    } catch (err) {
+      say(messageOf({ text: t.actions[saveFailure(err)], tone: 'error', onRetry: () => void change(id, text, to, back) }), id);
     } finally {
       busy.current.delete(id);
     }

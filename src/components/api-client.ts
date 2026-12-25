@@ -4,6 +4,8 @@ export class ApiError extends Error {
   constructor(
     readonly code: string,
     message: string,
+    /** With the code `no_profile`: whether the refused write carried the device cookie. */
+    readonly cookie?: boolean,
   ) {
     super(message);
   }
@@ -51,32 +53,124 @@ function deadline(signal: AbortSignal | undefined, ms: number | undefined) {
   };
 }
 
-/** Calls the CineMatch API and throws an `ApiError` with a dictionary message on failure. */
-export async function api<T>(path: string, init: ApiInit = {}): Promise<T> {
-  const limit = deadline(init.signal, init.timeoutMs);
+/** One request, with no repeat. An `ApiError` carries a dictionary message. */
+async function send<T>(path: string, { method = 'GET', body: sent }: ApiInit, signal: AbortSignal | undefined): Promise<T> {
+  let res: Response;
+  try {
+    res = await fetch(path, {
+      method,
+      headers: sent !== undefined ? { 'content-type': 'application/json' } : undefined,
+      body: sent !== undefined ? JSON.stringify(sent) : undefined,
+      signal,
+    });
+  } catch (err) {
+    if (isAbort(err)) throw err;
+    throw new ApiError('network', t.errors.network);
+  }
+  const body = (await res.json().catch(() => null)) as { error?: { code?: string; cookie?: boolean } } | null;
+  if (!res.ok) {
+    const code = body?.error?.code ?? 'server_error';
+    throw new ApiError(code, MESSAGES[code] ?? t.errors.generic, body?.error?.cookie);
+  }
+  return body as T;
+}
+
+/** Runs `run` on the caller's signal and the time limit; at the limit it throws the code `timeout`, whatever `run` did. */
+async function within<T>(signal: AbortSignal | undefined, ms: number | undefined, run: (signal: AbortSignal | undefined) => Promise<T>): Promise<T> {
+  const limit = deadline(signal, ms);
   const timeout = () => new ApiError('timeout', t.errors.timeout);
   try {
-    let res: Response;
-    try {
-      res = await fetch(path, {
-        method: init.method ?? 'GET',
-        headers: init.body !== undefined ? { 'content-type': 'application/json' } : undefined,
-        body: init.body !== undefined ? JSON.stringify(init.body) : undefined,
-        signal: limit.signal,
-      });
-    } catch (err) {
-      if (limit.timedOut()) throw timeout();
-      if (isAbort(err)) throw err;
-      throw new ApiError('network', t.errors.network);
-    }
-    const body = (await res.json().catch(() => null)) as { error?: { code?: string } } | null;
+    const value = await run(limit.signal);
     if (limit.timedOut()) throw timeout();
-    if (!res.ok) {
-      const code = body?.error?.code ?? 'server_error';
-      throw new ApiError(code, MESSAGES[code] ?? t.errors.generic);
-    }
-    return body as T;
+    return value;
+  } catch (err) {
+    throw limit.timedOut() ? timeout() : err;
   } finally {
     limit.done();
   }
 }
+
+/** The longest a profile start may take, with the wait for the other tabs. */
+const START_LIMIT_MS = 10_000;
+/** The start that runs now: every refused save of this page waits for the same one. */
+let starting: Promise<unknown> | null = null;
+/** The server answered a start, and the cookie did not come back: until a reload no save asks for another profile. */
+let blocked = false;
+
+// A page restored from the back-forward cache keeps its memory, and the person may have allowed cookies meanwhile.
+if (typeof window !== 'undefined')
+  window.addEventListener('pageshow', (e) => {
+    if (e.persisted) blocked = false;
+  });
+
+const cookieBlocked = () => new ApiError('cookie_blocked', t.actions.cookieBlocked);
+const refusedForNoProfile = (err: unknown): err is ApiError => err instanceof ApiError && err.code === 'no_profile';
+
+/** Whether this browser keeps a cookie at all. Each check has a name of its own, so two tabs do not remove each other's. */
+function keepsCookies(): boolean {
+  const name = `cm_check_${Math.random().toString(36).slice(2)}`;
+  try {
+    document.cookie = `${name}=1; Max-Age=60; Path=/; SameSite=Lax`;
+    const kept = document.cookie.includes(`${name}=1`);
+    document.cookie = `${name}=; Max-Age=0; Path=/; SameSite=Lax`;
+    return kept;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Runs a change of the device cookie while no other tab of this browser runs one. Without Web Locks
+ * (an address that is not secure) it just runs: two tabs that save first at the same moment can then
+ * start two profiles, and the later cookie wins.
+ */
+export function inProfileLock<T>(run: () => Promise<T>, signal?: AbortSignal): Promise<T> {
+  if (typeof navigator === 'undefined' || !navigator.locks) return run();
+  return navigator.locks.request('cinematch.profile', { signal }, run) as Promise<T>;
+}
+
+/** Settles with `promise`, or rejects when `signal` aborts; the promise itself runs on for its other callers. */
+function waitFor(promise: Promise<unknown>, signal: AbortSignal | undefined): Promise<void> {
+  return new Promise((resolve, reject) => {
+    const leave = () => reject(new DOMException('The operation was aborted.', 'AbortError'));
+    if (signal?.aborted) leave();
+    signal?.addEventListener('abort', leave, { once: true });
+    promise.then(() => resolve(), reject).finally(() => signal?.removeEventListener('abort', leave));
+  });
+}
+
+/** Starts the profile of this browser, once for all saves that wait for it. The server keeps a profile that exists. */
+async function ensureProfile(signal: AbortSignal | undefined): Promise<void> {
+  if (blocked || !keepsCookies()) throw cookieBlocked();
+  starting ??= within(undefined, START_LIMIT_MS, (limit) => inProfileLock(() => send('/api/v1/session', { method: 'POST', body: {} }, limit), limit)).finally(() => {
+    starting = null;
+  });
+  await waitFor(starting, signal);
+}
+
+/**
+ * Calls the CineMatch API and throws an `ApiError` with a dictionary message on failure. A write that
+ * the server refuses because this browser has no profile starts one and is sent once more. Nothing
+ * else is repeated: after a lost answer the write may have been saved.
+ */
+export function api<T>(path: string, init: ApiInit = {}): Promise<T> {
+  return within(init.signal, init.timeoutMs, async (signal) => {
+    try {
+      return await send<T>(path, init, signal);
+    } catch (err) {
+      if (!refusedForNoProfile(err)) throw err;
+    }
+    await ensureProfile(signal);
+    try {
+      return await send<T>(path, init, signal);
+    } catch (err) {
+      if (!refusedForNoProfile(err) || err.cookie !== false) throw err;
+      blocked = true;
+      throw cookieBlocked();
+    }
+  });
+}
+
+/** The line a failed save shows, as its key in `t.actions`. */
+export type SaveFailure = 'failed' | 'cookieBlocked';
+export const saveFailure = (err: unknown): SaveFailure => (err instanceof ApiError && err.code === 'cookie_blocked' ? 'cookieBlocked' : 'failed');

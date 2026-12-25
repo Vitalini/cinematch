@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { ApiError } from '../api-client.ts';
 import { createSaveQueue } from '../save-queue.ts';
 
 /** A save that waits until the test settles it, and records when it started. */
@@ -52,6 +53,12 @@ describe('the rating save queue', () => {
     expect(shown.get('Q1')).toBe('not_for_me');
     expect(await failed).toBe('failed');
     expect(shown.get('Q1')).toBe('loved');
+  });
+
+  it('names a blocked cookie as the reason of the failure', async () => {
+    const { shown, queue } = setup();
+    expect(await queue.set('Q1', 'loved', null, () => Promise.reject(new ApiError('cookie_blocked', 'x')))).toBe('cookieBlocked');
+    expect(shown.get('Q1')).toBeNull();
   });
 
   it('goes back to what the film showed before its first tap when that save fails', async () => {

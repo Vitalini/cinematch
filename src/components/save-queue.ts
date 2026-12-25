@@ -1,5 +1,4 @@
-/** The key of the status line a failed save shows, in `t.actions`. */
-export type SaveFailure = 'failed';
+import { saveFailure, type SaveFailure } from './api-client.ts';
 
 export interface SaveQueue<V> {
   /**
@@ -29,9 +28,9 @@ export function createSaveQueue<V>(show: (id: string, value: V | null) => void):
         await save(saved.get(id) ?? null);
         saved.set(id, next);
         return null;
-      } catch {
+      } catch (err) {
         if (waiting.get(id) === 1) show(id, saved.get(id) ?? null);
-        return 'failed';
+        return saveFailure(err);
       } finally {
         waiting.set(id, waiting.get(id)! - 1);
       }

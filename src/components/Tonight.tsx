@@ -57,7 +57,7 @@ export function Tonight({ like = null, unknown = false }: { like?: SeedFilm | nu
   const [awaitsChanged, setAwaitsChanged] = useState(hasEarlierRatings);
   const [changed, setChanged] = useState<{ requestId: string; count: number } | null>(null);
   const [live, setLive] = useState<Summary | null>(null);
-  /** The profile has answered or failed: the new releases ask after it, so a first visit starts one profile. */
+  /** The profile has answered or failed: the new releases ask after it, with the age rule it gave. */
   const [settled, setSettled] = useState(false);
   /** An age rule applies to the viewer; null while it is not known. */
   const [minor, setMinor] = useState<boolean | null>(null);
@@ -95,14 +95,20 @@ export function Tonight({ like = null, unknown = false }: { like?: SeedFilm | nu
   }, []);
 
   // The second ranking is a request of its own, sent once the cards are on screen: they never wait for it.
-  const answered = view.status === 'done' && !view.failed && !view.refreshing && view.items.length > 0 ? view.data.requestId : null;
+  const answer = view.status === 'done' && !view.failed && !view.refreshing && view.items.length > 0 ? view.data : null;
   useEffect(() => {
-    if (!answered || !hasEarlierRatings()) return;
+    if (!answer || !hasEarlierRatings()) return;
+    const answered = answer.requestId;
+    // Picks of a browser without a profile have no record to compare, so the line has nothing to say.
+    if (!answered) {
+      takeEarlierRatings();
+      return setAwaitsChanged(false);
+    }
     api<{ changedByRatings: string[] }>('/api/v1/recommend/changed', { method: 'POST', body: { requestId: answered, ratingsBefore: takeEarlierRatings() } })
       .then((r) => setChanged({ requestId: answered, count: r.changedByRatings.length }))
       .catch(() => {})
       .finally(() => setAwaitsChanged(false));
-  }, [answered]);
+  }, [answer]);
   // A replaced card is not one of the picks the line counts.
   const changedLine =
     changed && view.status === 'done' && view.items.every((i) => i.requestId === changed.requestId) ? t.tonight.changedByRatings(changed.count, view.items.length) : '';

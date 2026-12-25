@@ -7,6 +7,7 @@ import type { Axes } from '../engine/types.ts';
 import { t } from '../i18n/index.ts';
 import type { Understood } from '../server/recommend-core.ts';
 import type { RequestPart } from '../server/request-parts.ts';
+import { saveFailure } from './api-client.ts';
 import { LIST_OF, removeFromList, sendReaction } from './feedback-client.ts';
 import { listShots } from './film-art.ts';
 import { FilmCard, FilmCardSkeleton } from './FilmCard.tsx';
@@ -187,9 +188,9 @@ export function PickList({
       await (on ? sendReaction(id, 'watchlist', { requestId: item.requestId ?? undefined }) : removeFromList(id, 'watchlist'));
       if (undo) say(messageOf({ text: t.actions.undoneOnly }), id);
       else if (!on) say(messageOf({ text: t.actions.removedHere, onUndo: () => void setOnList(item, true, true) }), id);
-    } catch {
+    } catch (err) {
       mark(id, !on);
-      say(messageOf({ text: t.actions.failed, tone: 'error', onRetry: () => void setOnList(item, on, undo) }), id);
+      say(messageOf({ text: t.actions[saveFailure(err)], tone: 'error', onRetry: () => void setOnList(item, on, undo) }), id);
     } finally {
       setBusy(null);
     }
@@ -200,8 +201,8 @@ export function PickList({
     const { id } = r.old.film;
     try {
       await removeFromList(id, LIST_OF[r.kind]);
-    } catch {
-      return say(messageOf({ text: t.actions.failed, tone: 'error', onRetry: () => void undoSwap(r) }), r.next.film.id);
+    } catch (err) {
+      return say(messageOf({ text: t.actions[saveFailure(err)], tone: 'error', onRetry: () => void undoSwap(r) }), r.next.film.id);
     }
     if (onRestore(r)) setFocusTo({ filmId: id, reveal: false });
     quiet(r.next.film.id);
@@ -224,8 +225,8 @@ export function PickList({
         setBusy(film.id);
         try {
           await sendReaction(film.id, kind, { requestId: item.requestId ?? undefined });
-        } catch {
-          return say(messageOf({ text: t.actions.failed, tone: 'error', onRetry: () => void reject(item, kind) }), film.id);
+        } catch (err) {
+          return say(messageOf({ text: t.actions[saveFailure(err)], tone: 'error', onRetry: () => void reject(item, kind) }), film.id);
         } finally {
           setBusy(null);
         }

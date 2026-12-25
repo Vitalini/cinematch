@@ -553,3 +553,7 @@ An independent recheck of KTD1 and KTD2 returned: KTD1 redesign, KTD2 start afte
 | U1 | `recommend-service.ts` takes `profileId` or `null` | It takes the nil id `NO_PROFILE` | One code path. The lock finds no row, so nothing is logged and `requestId` is `null` |
 | U1 | `POST /session` gives the id of the profile | It answers `{ started: true }` or `{ started: false }` | The cookie is `HttpOnly` and no page needs the id |
 | U1 | The list of files | Also `series.ts` (the check of the title runs before the transaction), `admin/http.ts` (one rule for the own host), the lock order of "Reset marks" in `admin/profiles.ts`, and the type of `requestId` in `usePicks.ts` and `PickList.tsx` | A query outside the transaction would wait for ever; a second lock order could end in a deadlock on Postgres |
+| U2 | `startProfile` in `e2e/profile-helpers.ts` comes with U3 | It comes with U2 | Four specs of U2 count requests or wait for one, and the refused first save is one more |
+| U2 | The console of the first screens stays empty | The first save of a new browser leaves one line about the 409 in the console, and `e2e/no-keys.spec.ts` allows exactly one | The browser writes it for every refused request; the page cannot stop it |
+| U2 | Not stated | A film saved from picks made before the profile existed has no reason line on My list | Those picks are not stored, so there is no reason to copy |
+| U2 | The list of files | Also `.about-status` in `screens.css` | The longer text moved "Continue" to a line of its own on a wide screen |
