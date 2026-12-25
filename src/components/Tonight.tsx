@@ -13,6 +13,8 @@ import { FreeTextInput } from './FreeTextInput.tsx';
 import { MoodPicker } from './MoodPicker.tsx';
 import { PICKS_K } from './pick-chain.ts';
 import { PickList, type DidYouMean } from './PickList.tsx';
+import { ReleaseEntry, ReleaseShelf, showReleases, useReleases, useVisitBefore } from './ReleaseShelf.tsx';
+import { ReleaseStrip } from './ReleaseStrip.tsx';
 import { companyField, tonightProfile, withTitle, type Preset } from './tonight-request.ts';
 import { hasEarlierRatings, keepRequest, lastRequest, likeQuery, takeEarlierRatings, type Query, type TonightRequest } from './tonight-session.ts';
 import { Theatre } from './Theatre.tsx';
@@ -54,6 +56,10 @@ export function Tonight({ like = null, unknown = false }: { like?: SeedFilm | nu
   const [awaitsChanged, setAwaitsChanged] = useState(hasEarlierRatings);
   const [changed, setChanged] = useState<{ requestId: string; count: number } | null>(null);
   const [live, setLive] = useState<Summary | null>(null);
+  /** The profile has answered or failed: the new releases ask after it, so a first visit starts one profile. */
+  const [settled, setSettled] = useState(false);
+  /** An age rule applies to the viewer; null while it is not known. */
+  const [minor, setMinor] = useState<boolean | null>(null);
   // Until the profile answers, the text follows the summary the head script decided from.
   const stored = useSyncExternalStore(noSubscribe, storedSummary, () => null);
   // The note script exists only in the server HTML, for the first paint. React never runs a script
@@ -67,21 +73,18 @@ export function Tonight({ like = null, unknown = false }: { like?: SeedFilm | nu
   const textRef = useRef<HTMLInputElement>(null);
   const resultsRef = useRef<HTMLHeadingElement>(null);
 
-  const loadProfile = () =>
-    tonightProfile().then((p) => {
-      setLive(p.summary);
-      return p.preset;
-    });
-
   useEffect(() => {
     if (kept) void run(kept.query, kept.runtime, kept.company, kept.drop);
     // Only the first answer sets the chip, and only while it is not chosen yet.
-    loadProfile()
+    tonightProfile()
       .then((p) => {
-        setPreset(p);
-        setCompany((c) => c ?? p.company);
+        setLive(p.summary);
+        setPreset(p.preset);
+        setCompany((c) => c ?? p.preset.company);
+        setMinor(p.minor);
       })
-      .catch(() => {});
+      .catch(() => {})
+      .finally(() => setSettled(true));
     // Asking for health also starts loading the language model on the server.
     api<{ model: string }>('/api/v1/health')
       .then((h) => {
@@ -219,6 +222,9 @@ export function Tonight({ like = null, unknown = false }: { like?: SeedFilm | nu
   const understood = view.status === 'done' && !view.failed ? view.data.understood : undefined;
   // A sentence can name a length or a company, so its line shows the limits of the answer.
   const limits = understood && query?.kind === 'text' ? limitsLine(understood.maxRuntimeMin ?? null, understood.company) : limitsLine(minutesOf(runtime), company);
+  const chosen = companyField(company, preset?.company ?? null, drop.includes('company')).company;
+  const releases = useReleases(settled, chosen);
+  const visitBefore = useVisitBefore();
   const presetShown = preset?.fromAnswer === true && company === preset.company;
 
   return (
@@ -226,9 +232,10 @@ export function Tonight({ like = null, unknown = false }: { like?: SeedFilm | nu
       <section className="hero hero-tonight" aria-labelledby="tonight-title" data-folded={folded || undefined}>
         {/* Under a folded request nobody sees the street, so its picture goes. */}
         {!folded && <Theatre />}
-        <h1 className="question on-night" id="tonight-title">
+        <h1 className="question on-night" id="tonight-title" tabIndex={-1}>
           {t.tonight.title} <span>{t.tonight.titleEnd}</span>
         </h1>
+        {!query && releases.status === 'done' && <ReleaseStrip films={releases.list.items} before={visitBefore} onShow={showReleases} />}
       </section>
 
       <div className="ask" data-folded={folded || undefined} data-limits={limitsOpen || undefined}>
@@ -296,6 +303,7 @@ export function Tonight({ like = null, unknown = false }: { like?: SeedFilm | nu
                   </UnderstoodChips>
                 </div>
               }
+              after={<ReleaseEntry releases={releases} />}
             />
             {/* The line itself moves with the open film, so it is read out from here. */}
             <p className="visually-hidden" role="status">
@@ -304,6 +312,7 @@ export function Tonight({ like = null, unknown = false }: { like?: SeedFilm | nu
           </section>
         )}
       </div>
+      <ReleaseShelf releases={releases} company={chosen} minor={minor} before={visitBefore} />
     </>
   );
 }

@@ -264,7 +264,7 @@
   .card-film {
     display: grid;
     grid-template-columns: minmax(0, 1.42fr) minmax(0, 1fr);
-    grid-template-rows: minmax(310px, auto) auto;
+    grid-template-rows: minmax(310px, auto) auto auto;
     column-gap: 7%;
     align-items: start;
   }
@@ -320,13 +320,18 @@
   }
 
   .card-under {
-    grid-row: 1 / span 2;
+    grid-row: 1 / span 3;
     grid-column: 2;
     margin-top: 310px;
   }
 
-  .card-about {
+  .card-film > .release-entry {
     grid-row: 2;
+    grid-column: 1;
+  }
+
+  .card-about {
+    grid-row: 3;
     grid-column: 1;
     margin-top: 12px;
   }

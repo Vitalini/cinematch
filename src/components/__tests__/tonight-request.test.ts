@@ -49,9 +49,11 @@ describe('the profile Tonight reads', () => {
     });
 
     const before = localStorage.length;
-    const { summary, preset } = await tonightProfile();
+    const { summary, preset, minor } = await tonightProfile();
     expect(preset).toEqual({ company: 'kids', fromAnswer: true });
     expect(summary).toEqual({ marked: 4, tasteFilms: 3, lovedAxes });
+    // Only whether an age rule applies leaves the call, not the year.
+    expect(minor).toBe(new Date().getUTCFullYear() - 2011 < 18);
     expect(calls.map(([url, init]) => [url, init?.method])).toEqual([['/api/v1/profile', 'GET']]);
     // The summary key is the only one added, and it holds the two counts.
     expect(localStorage.length).toBe(before + 1);

@@ -35,7 +35,7 @@ const SHORT_TITLE = 11;
 
 /**
  * A film as the open pick: its picture across the page, then the title, the facts, the reason and
- * the actions, then `under` (the row of the five films) and the detail. "Seen it" puts the rating in
+ * the actions, then `under` (the row of the five films), `after` and the detail. "Seen it" puts the rating in
  * place of the actions. The detail is open at first; "Less" closes it. The rating is there too,
  * unless the row already shows it, so a card has one rating control. `message` shows where its
  * action was. A card of the list that is not the open one (`shown` is false) stays mounted without
@@ -54,6 +54,7 @@ export function FilmCard({
   shown = true,
   shot,
   under,
+  after,
 }: {
   film: FilmView;
   why?: string;
@@ -68,6 +69,7 @@ export function FilmCard({
   /** The composition of its picture in this list. */
   shot?: Shot;
   under?: ReactNode;
+  after?: ReactNode;
 }) {
   const { listed, level, busy, locked } = controls;
   const [open, setOpen] = useState(true);
@@ -191,6 +193,7 @@ export function FilmCard({
         )}
       </div>
       {under}
+      {after}
       <div className="card-about">
         <button type="button" className="link-button card-more" aria-expanded={open} aria-controls={detailsId} onClick={(e) => toggle(e.currentTarget)} data-testid="card-more">
           <span>{open ? t.card.less : t.card.more}</span>
@@ -220,9 +223,9 @@ export function FilmCard({
 
 /**
  * A pick while the list loads, with the boxes of a real one. `words` says what is happening, in the
- * place of the reason, and `under` holds what stands under the actions.
+ * place of the reason, and `under` and `after` hold what stands under the actions.
  */
-export function FilmCardSkeleton({ words, under }: { words: ReactNode; under: ReactNode }) {
+export function FilmCardSkeleton({ words, under, after }: { words: ReactNode; under: ReactNode; after?: ReactNode }) {
   return (
     <div className="card-film">
       <div className="card-scene skeleton" aria-hidden="true">
@@ -238,6 +241,7 @@ export function FilmCardSkeleton({ words, under }: { words: ReactNode; under: Re
         </div>
       </div>
       {under}
+      {after}
       <div className="card-about skeleton" aria-hidden="true">
         <div className="skeleton-block skeleton-panel" />
       </div>

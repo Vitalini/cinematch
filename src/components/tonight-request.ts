@@ -1,4 +1,5 @@
 import { presetCompany } from '../engine/about.ts';
+import { anyRule, minorRule } from '../engine/age.ts';
 import type { Company } from '../engine/types.ts';
 import type { AboutYou } from '../server/about-answers.ts';
 import { api } from './api-client.ts';
@@ -17,13 +18,15 @@ export function presetOf(about: Pick<AboutYou, 'watchWith'> | null): Preset {
 
 /**
  * The profile as Tonight needs it: the summary, its two counts kept for the next first paint,
- * and the preset chip. The answers and the year of birth stay in this call; nothing else is kept.
+ * the preset chip, and whether an age rule applies (`minor`), which closes "Coming soon". The answers
+ * and the year of birth stay in this call; nothing else is kept.
  */
-export async function tonightProfile(): Promise<{ summary: Summary; preset: Preset }> {
-  const p = await api<Summary & { about: Pick<AboutYou, 'watchWith'> | null }>('/api/v1/profile');
+export async function tonightProfile(): Promise<{ summary: Summary; preset: Preset; minor: boolean }> {
+  const p = await api<Summary & { birthYear: number | null; about: Pick<AboutYou, 'watchWith'> | null }>('/api/v1/profile');
   const summary = { marked: p.marked, tasteFilms: p.tasteFilms, ...(p.lovedAxes && { lovedAxes: p.lovedAxes }) };
   rememberSummary(summary);
-  return { summary, preset: presetOf(p.about) };
+  const viewer = p.birthYear == null ? undefined : { birthYear: p.birthYear, refYear: new Date().getUTCFullYear() };
+  return { summary, preset: presetOf(p.about), minor: anyRule(minorRule(viewer)) };
 }
 
 /**

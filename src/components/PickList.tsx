@@ -35,7 +35,7 @@ type FocusTarget = { filmId: string; reveal: boolean };
 /**
  * The picks: one film is open, and a row of pictures opens another. All cards stay mounted, so each
  * keeps its detail, its rating and its message; only the open one is shown and draws pictures.
- * `notes` stands under the row. "Add to list" marks the card. "Not this" and "Hide" change what
+ * `notes` stands under the row, and `after` between the row and the detail. "Add to list" marks the card. "Not this" and "Hide" change what
  * the engine may pick, so the card's slot gets another film (`onReplace`) while the other cards
  * stay and the page does not scroll; the focus moves to the new card, and Undo puts the film back in
  * its slot (`onRestore`). A reply for a card that is not open any more moves no focus: the status line
@@ -63,6 +63,7 @@ export function PickList({
   onDrop,
   onPosition,
   notes: under,
+  after,
 }: {
   view: PicksView;
   /** What the picks are for, as the status line says it: Five films "for Cozy". */
@@ -82,6 +83,7 @@ export function PickList({
   /** Which pick is open: "Pick 2 of 5", or nothing without a choice of films. */
   onPosition?(position: string): void;
   notes?: ReactNode;
+  after?: ReactNode;
 }) {
   const data = view.status === 'done' ? view.data : null;
   /** The open film, by its place in the set; a new set opens its first film. */
@@ -249,6 +251,7 @@ export function PickList({
         view={view}
         top={setTop}
         notes={under}
+        after={after}
         onRetry={() => void onRetry()}
         onRetryPage={page(onRetry)}
         onMore={page(onMore)}
@@ -279,6 +282,7 @@ export function PickList({
                   </div>
                 )
               }
+              after={index === open && after}
               controls={{
                 listed: listed.has(film.id),
                 level: ratings.levelOf(film.id),
@@ -321,6 +325,7 @@ function Picks({
   onDrop,
   open,
   notes,
+  after,
   children: card,
 }: {
   view: PicksView;
@@ -336,6 +341,7 @@ function Picks({
   onDrop?(part: RequestPart): void;
   open: number;
   notes?: ReactNode;
+  after?: ReactNode;
   children(item: ShownItem, index: number, replacing: boolean, under: ReactNode): ReactNode;
 }) {
   const wait = view.status === 'loading' ? view : null;
@@ -359,6 +365,7 @@ function Picks({
                 {notes}
               </div>
             }
+            after={after}
           />
         </div>
       );

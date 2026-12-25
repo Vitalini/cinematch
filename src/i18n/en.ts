@@ -1,3 +1,4 @@
+import type { ReleaseChannel } from '../db/schema.ts';
 import type { Ceiling, Company, EraId, Intensity, MoodId, SeedModifier, WatchWith } from '../engine/types.ts';
 import type { ListOrder } from '../components/list-view.ts';
 import type { AppliedWord, DropReason } from '../server/parse-text.ts';
@@ -14,6 +15,9 @@ const withYear = (title: string, year: number | null) => (year == null ? title :
 
 /** "a comedy", "an action film", "an 87-minute drama": numbers read aloud from 8, 11 and 18 take "an". */
 const withArticle = (words: string, capital = false) => `${capital ? 'A' : 'a'}${/^([aeiou]|8|1[18]\b)/i.test(words) ? 'n' : ''} ${words}`;
+
+/** A release or refresh day (`YYYY-MM-DD`), the same in every time zone: "4 December 2026", or "4 December". */
+const calendarDay = (day: string, year = true) => new Date(`${day}T00:00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', ...(year && { year: 'numeric' }), timeZone: 'UTC' });
 
 /** A 0-1 score as "94%". */
 const percent = (score: number) => `${Math.round(score * 100)}%`;
@@ -511,6 +515,37 @@ export const en = {
     film: 'film',
     and: ' and ',
     list: ', ',
+  },
+  /** The lists of new films. No word here says that a cinema shows a film today. */
+  releases: {
+    title: 'New releases',
+    /** The way from a pick to the shelf. It says nothing about the mood of the picks. */
+    entry: 'Worldwide · Last 8 weeks',
+    lead: 'First reported release worldwide. Not a cinema programme.',
+    order: 'By article views',
+    asOf: (day: string) => `As of ${calendarDay(day)}`,
+    stale: (day: string) => `This list was not updated since ${calendarDay(day, false)}. Newer films can be missing.`,
+    loading: 'Loading releases…',
+    failed: 'Couldn’t load releases.',
+    noMatch: 'No new release fits your profile now.',
+    /** For a viewer under 18 or with kids: why the list is short, without an age. */
+    ratedOnly: 'Only films with a suitable age rating appear for this profile.',
+    all: (n: number) => (n === 0 ? 'All new releases' : n === 1 ? 'See the release' : `All ${n} new releases`),
+    soon: 'Coming soon',
+    fresh: 'New',
+    released: (day: string) => `Released ${calendarDay(day)}`,
+    channels: { cinema: 'Cinema release', streaming: 'Streaming', tv: 'Television', video: 'Home video' } satisfies Record<ReleaseChannel, string>,
+    days: 'Release days',
+    day: (day: string) => calendarDay(day),
+    event: 'Festival or event',
+    sources: { infobox: 'Wikipedia', wikidata: 'Wikidata' },
+    channel: 'Channel',
+    noChannel: 'Channel not stated',
+    genre: 'Genre',
+    runtime: 'Length',
+    newFilms: (n: number, since: number) => `${n} ${n === 1 ? 'film is' : 'films are'} new to this list since ${new Date(since).toLocaleDateString('en-GB', { day: 'numeric', month: 'long' })}.`,
+    show: 'Show them',
+    close: 'Close',
   },
   card: {
     minutes: (min: number) => `${min} min`,

@@ -12,6 +12,8 @@ export interface FilmRowProps {
   title: string;
   /** The film of the picture before the text; a row without it is text alone. */
   art?: ArtFilm;
+  /** How far from the screen the crop is loaded; without it a little before it comes into view. */
+  artNear?: string;
   /** The row stands on its picture, not beside a crop of it. */
   scene?: boolean;
   /** One quiet line under the title: "100 min · Comedy · 2025". */
@@ -39,7 +41,7 @@ export interface FilmRowProps {
  * The picture and the text are one button that opens the row in place. When a pressed control leaves with a
  * change, the focus goes to the first control the row has then.
  */
-export function FilmRow({ id, title, art, scene = false, facts, line, end, action, onOpen, open = false, children, message, gone = false, testId }: FilmRowProps) {
+export function FilmRow({ id, title, art, artNear, scene = false, facts, line, end, action, onOpen, open = false, children, message, gone = false, testId }: FilmRowProps) {
   const row = useRef<HTMLLIElement>(null);
   const pressed = useRef(false);
   useEffect(() => {
@@ -61,7 +63,7 @@ export function FilmRow({ id, title, art, scene = false, facts, line, end, actio
         <div className="film-row-main">
           {!scene && art && (
             <div className="film-row-crop">
-              <FilmArt film={art} size="thumb" />
+              <FilmArt film={art} size="thumb" near={artNear} />
             </div>
           )}
           <div className={scene ? 'film-row-text scene-text' : 'film-row-text'}>
