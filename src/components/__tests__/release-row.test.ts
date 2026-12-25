@@ -1,7 +1,11 @@
 import { readFileSync } from 'node:fs';
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import type { ReleaseChannel } from '../../db/schema.ts';
-import { releaseDays, releaseFacts } from '../ReleaseRow.tsx';
+import { t } from '../../i18n/index.ts';
+import type { ProfileReleaseItem } from '../../server/releases.ts';
+import { ReleaseDetail, releaseDays, releaseFacts, type ReleaseSaves } from '../ReleaseRow.tsx';
 
 type Fixture = { title: string; days: number; channels: ReleaseChannel[]; genre_buckets: string[] };
 const fixture = readFileSync('fixtures/catalog/new-releases.jsonl', 'utf8').trim().split('\n').map((line) => JSON.parse(line) as Fixture);
@@ -36,5 +40,14 @@ describe('the facts of a new release', () => {
       ['1 November 2026', 'Wikidata'],
       ['4 December 2026', 'Ireland · Cinema release · Wikipedia, Wikidata'],
     ]);
+  });
+
+  it('keep a day still to come apart from the days of release', () => {
+    const base = { country: null, placeKind: 'none', source: 'wikidata', revision: null } as const;
+    const item = { id: 'Q1', title: 'Out Online', genres: [], runtimeMin: null, channels: ['streaming'], articleUrl: 'https://en.wikipedia.org/wiki/X', releases: [{ ...base, day: '2020-01-02', channel: 'streaming' }, { ...base, day: '2999-03-04', channel: 'cinema' }] } as unknown as ProfileReleaseItem;
+    const html = renderToStaticMarkup(createElement(ReleaseDetail, { item, saves: {} as ReleaseSaves }));
+    const order = [t.releases.days, '2 January 2020', t.releases.expectedDays, '4 March 2999'].map((text) => html.indexOf(`>${text}<`));
+    expect(order).toEqual([...order].sort((a, b) => a - b));
+    expect(order).not.toContain(-1);
   });
 });

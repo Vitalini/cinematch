@@ -48,6 +48,9 @@ export function releaseDays(releases: ProfileReleaseItem['releases']): Array<[da
 
 /** All that is known of a film without a card. What no source states is left out, and nothing is made up for it. */
 function ReleasePanel({ item, soon }: { item: ProfileReleaseItem; soon: boolean }) {
+  // A stated day that is still to come, such as a later cinema release, is not a release yet.
+  const today = new Date().toISOString().slice(0, 10);
+  const [past, expected] = [false, true].map((later) => releaseDays(item.releases.filter((r) => (soon || r.day > today) === later)));
   const facts = [
     item.genres.length > 0 && [t.releases.genre, item.genres.map(genreLabel).join(', ')],
     item.runtimeMin != null && [t.releases.runtime, t.card.minutes(item.runtimeMin)],
@@ -66,7 +69,8 @@ function ReleasePanel({ item, soon }: { item: ProfileReleaseItem; soon: boolean 
   return (
     <>
       <DetailSection title={t.detail.about}>{list(facts)}</DetailSection>
-      {item.releases.length > 0 && <DetailSection title={soon ? t.releases.expectedDays : t.releases.days}>{list(releaseDays(item.releases))}</DetailSection>}
+      {past!.length > 0 && <DetailSection title={t.releases.days}>{list(past!)}</DetailSection>}
+      {expected!.length > 0 && <DetailSection title={t.releases.expectedDays}>{list(expected!)}</DetailSection>}
       <p className="card-source">
         <a href={item.articleUrl} target="_blank" rel="noopener noreferrer" aria-label={t.card.wikipediaLink(item.title)}>
           {t.card.readMore}
