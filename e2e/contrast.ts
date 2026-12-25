@@ -7,7 +7,7 @@ import { expect, type Page } from '@playwright/test';
 export async function faint(page: Page, scene = '.card-scene'): Promise<string[]> {
   const words = await page.evaluate((selector) => {
     const scene = [...document.querySelectorAll(selector)].find((el) => el.checkVisibility())!.getBoundingClientRect();
-    const found: Array<{ text: string; colour: string; x: number; y: number; right: number; bottom: number }> = [];
+    const found: Array<{ text: string; header: boolean; colour: string; x: number; y: number; right: number; bottom: number }> = [];
     const walk = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
     while (walk.nextNode()) {
       const text = walk.currentNode.textContent!.trim();
@@ -21,12 +21,13 @@ export async function faint(page: Page, scene = '.card-scene'): Promise<string[]
       range.selectNodeContents(walk.currentNode);
       for (const b of range.getClientRects()) {
         const line = { x: Math.max(b.left, 0), y: Math.max(b.top, 0), right: Math.min(b.right, innerWidth), bottom: Math.min(b.bottom, scene.bottom, innerHeight) };
-        if (line.right - line.x >= 1 && line.bottom - line.y >= 1) found.push({ text: text.slice(0, 30), colour: getComputedStyle(el).color, ...line });
+        if (line.right - line.x >= 1 && line.bottom - line.y >= 1) found.push({ text: text.slice(0, 30), header: !!el.closest('.site-header'), colour: getComputedStyle(el).color, ...line });
       }
     }
     return found;
   }, scene);
-  expect(words.length).toBeGreaterThan(2);
+  // The words of the header do not count: they lie over the picture on every screen.
+  expect(words.filter((w) => !w.header).length).toBeGreaterThan(2);
   const hidden = await page.addStyleTag({ content: '*, ::before, ::after { color: transparent !important; text-shadow: none !important; }' });
   const shot = (await page.screenshot({ scale: 'css' })).toString('base64');
   await hidden.evaluate((el) => (el as Element).remove());

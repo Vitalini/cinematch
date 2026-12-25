@@ -5,6 +5,7 @@ import type { FilmView } from '../src/server/films.ts';
 import { faint } from './contrast.ts';
 import { openDetail, pickCards as cards, pickTitles, showPick, titlesOf as titles } from './pick-helpers.ts';
 import { openTaste } from './taste.ts';
+import { inTheme } from './theme.ts';
 
 const change = (page: Page) => page.getByTestId('request-change');
 
@@ -112,7 +113,8 @@ test('on a phone the ratings of the first film are above the dock, and no bar co
 for (const colorScheme of ['light', 'dark'] as const) {
   for (const [viewport, row] of [[{ width: 390, height: 844 }, 2], [{ width: 1440, height: 900 }, 3]] as const) {
     test.describe(`Taste, ${colorScheme}, ${viewport.width} px`, () => {
-      test.use({ colorScheme, viewport, deviceScaleFactor: 1, contextOptions: { reducedMotion: 'reduce' } });
+      inTheme(colorScheme);
+      test.use({ viewport, deviceScaleFactor: 1, contextOptions: { reducedMotion: 'reduce' } });
 
       test('every word on a scene has a contrast of 4.5:1 on the pixels behind it', async ({ page }) => {
         const rows = await openTaste(page);
@@ -128,7 +130,8 @@ for (const colorScheme of ['light', 'dark'] as const) {
 for (const colorScheme of ['light', 'dark'] as const) {
   for (const viewport of [{ width: 390, height: 844 }, { width: 1440, height: 900 }]) {
     test.describe(`the start, ${colorScheme}, ${viewport.width} px`, () => {
-      test.use({ colorScheme, viewport, deviceScaleFactor: 1, contextOptions: { reducedMotion: 'reduce' } });
+      inTheme(colorScheme);
+      test.use({ viewport, deviceScaleFactor: 1, contextOptions: { reducedMotion: 'reduce' } });
 
       test('every word over the theatre has a contrast of 4.5:1 on the pixels behind it', async ({ page }) => {
         await page.goto('/');
@@ -142,7 +145,9 @@ for (const colorScheme of ['light', 'dark'] as const) {
 
 for (const colorScheme of ['light', 'dark'] as const) {
   test.describe(`the open limits, ${colorScheme}`, () => {
-    test.use({ colorScheme, viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1, contextOptions: { reducedMotion: 'reduce' } });
+    inTheme(colorScheme);
+    // Tall enough for the whole page, since only the words in view are read.
+    test.use({ viewport: { width: 1440, height: 1600 }, deviceScaleFactor: 1, contextOptions: { reducedMotion: 'reduce' } });
 
     test('every word of the page has a contrast of 4.5:1, with the taste note and the button that is off', async ({ page }) => {
       const rows = await openTaste(page);
@@ -154,6 +159,7 @@ for (const colorScheme of ['light', 'dark'] as const) {
       await page.getByTestId('filters-toggle').click();
       await expect(page.getByTestId('taste')).toBeVisible();
       await expect(page.getByRole('button', { name: t.tonight.textSubmit })).toBeDisabled();
+      await expect(page.getByTestId('taste')).toBeInViewport({ ratio: 1 });
       await page.evaluate(() => document.fonts.ready);
       expect(await faint(page, 'main')).toEqual([]);
     });

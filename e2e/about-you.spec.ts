@@ -4,6 +4,7 @@ import { t } from '../src/i18n/index.ts';
 import { aboutShort } from '../src/components/about-sentence.ts';
 import { EMPTY_ABOUT, type AboutYou } from '../src/server/about-answers.ts';
 import { expectInHistory } from './lists.ts';
+import { inTheme } from './theme.ts';
 
 const answers: AboutYou = {
   watchWith: ['partner'], lovedGenres: ['comedy', 'drama'], neverGenres: ['thriller'],
@@ -294,7 +295,8 @@ test('an existing profile sees the films rather than a forced form', async ({ pa
 
 for (const colorScheme of ['light', 'dark'] as const) {
   test.describe(`${colorScheme} phone`, () => {
-    test.use({ viewport: { width: 390, height: 844 }, colorScheme });
+    inTheme(colorScheme);
+    test.use({ viewport: { width: 390, height: 844 } });
     test('the form has no sideways scroll and the sticky bar stays visible', async ({ page }) => {
       await page.goto('/onboarding');
       await expect(page.getByTestId('about-step')).toBeVisible();

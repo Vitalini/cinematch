@@ -3,6 +3,7 @@ import { choosePack, openPacks, openTaste, packProgress, ratingOf, showAllFilms,
 import { t } from '../src/i18n/index.ts';
 import { readFixture } from '../src/db/load-fixture.ts';
 import { titlesOf } from './pick-helpers.ts';
+import { openIn } from './theme.ts';
 
 /** Sets the year in About you, opened from You; an empty value removes it. */
 async function setYear(page: Page, year: string) {
@@ -122,7 +123,7 @@ test('Drama loads its pack and ten ratings earn Drama Explorer on Taste and Stat
 for (const colorScheme of ['light', 'dark'] as const) {
   test(`the packs wrap on a 390 px phone, and All packs opens every one in place, ${colorScheme}`, async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
-    await page.emulateMedia({ colorScheme });
+    await openIn(page, colorScheme);
     await openTaste(page);
     const { themes } = (await (await page.request.get('/api/v1/onboarding')).json()) as { themes: { id: string; pack: boolean }[] };
     const packs = themes.filter((th) => th.pack).map((th) => th.id);

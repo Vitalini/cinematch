@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { faint } from './contrast.ts';
 import { askMood, openDetail, pickCards, pickTitles, showPick } from './pick-helpers.ts';
+import { inTheme } from './theme.ts';
 
 /** The bounds of the open film on a phone and on a laptop, and its text over the picture. */
 const LONG_TITLE = 'The Lord of the Rings: The Fellowship of the Ring';
@@ -45,18 +46,21 @@ async function edges(page: Page) {
 test('on a phone each film shows its title, reason, actions and the other films with no scroll', async ({ page }) => {
   await askMood(page);
   await expect(pickCards(page)).toHaveCount(5);
+  let short = 0;
   for (let i = 0; i < 5; i++) {
     await showPick(page, i);
     const at = `film ${i + 1}`;
     const e = await edges(page);
     expect.soft(e.whole, `${at}: the title is whole`).toBe(true);
     if (e.lines === 1) {
+      short++;
       expect.soft(e.title.top, `${at}: title`).toBeLessThanOrEqual(260);
       expect.soft(e.add.bottom, `${at}: Add to list`).toBeLessThanOrEqual(480);
     }
     expect.soft(e.thumbs.bottom, `${at}: the row of films`).toBeLessThanOrEqual(e.dock.top);
     expect.soft(e.width, `${at}: sideways scroll`).toBeLessThanOrEqual(390);
   }
+  expect(short, 'films with a title of one line').toBeGreaterThan(0);
 });
 
 test('the dock is painted over the page of the open film', async ({ page }) => {
@@ -139,7 +143,8 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 1440, height: 900 
 for (const colorScheme of ['light', 'dark'] as const) {
   for (const viewport of [{ width: 390, height: 844 }, { width: 1440, height: 900 }]) {
     test.describe(`${colorScheme}, ${viewport.width} px`, () => {
-      test.use({ colorScheme, viewport, deviceScaleFactor: 1, contextOptions: { reducedMotion: 'reduce' } });
+      inTheme(colorScheme);
+      test.use({ viewport, deviceScaleFactor: 1, contextOptions: { reducedMotion: 'reduce' } });
 
       test('every word over a picture has a contrast of 4.5:1 on the pixels behind it', async ({ page }) => {
         test.slow();
