@@ -1,5 +1,5 @@
 import { sql, type SQL } from 'drizzle-orm';
-import { TMDB_MAX_AGE_DAYS, tmdbImagePath } from '../data/tmdb/client.ts';
+import { tmdbImagePath } from '../data/tmdb/client.ts';
 import type { Db } from '../db/client.ts';
 import { ERA_IDS, ERA_YEARS } from '../engine/about.ts';
 import { NO_RULE, type Suitability } from '../engine/age.ts';
@@ -9,6 +9,7 @@ import type { Axes } from '../engine/types.ts';
 import type { AboutYou } from './about-answers.ts';
 import { meanCriticScore, suitabilitySql, textArray, withoutNeverSql } from './candidates.ts';
 import { filmImagesOn, tmdbDisplayOn } from './film-images/layer.ts';
+import { freshRows } from './film-images/rows.ts';
 import { pathTag } from './film-images/store.ts';
 import { mainGenreFirst } from './genre-order.ts';
 import { filmEffective, moodEffective } from './overrides.ts';
@@ -104,9 +105,6 @@ function toView(r: FilmViewRow, today: string, shown: Shown): FilmView {
   return view;
 }
 
-/** TMDB rows younger than the six-month limit of the TMDB terms; older rows are never shown. */
-const freshTmdb = sql.raw(`fetched_at > now() - interval '${TMDB_MAX_AGE_DAYS} days'`);
-
 /** The most director names a card names. */
 const MAX_DIRECTORS = 2;
 
@@ -118,7 +116,7 @@ export async function filmViews(db: Db, ids: readonly string[], today = requestD
       d.tmdb_id, d.poster_path, d.backdrop_path, d.vote_average, d.vote_count, m.tone, m.pace, m.intensity, m.complexity, f.critic_scores, f.award_wins,
       array(select p.name from unnest(f.director_qids) with ordinality as q(person_id, n) join person p on p.id = q.person_id order by q.n limit ${MAX_DIRECTORS}) as directors
     from ${filmEffective} f left join film_text t on t.film_id = f.id left join ${moodEffective} m on m.film_id = f.id
-      left join (select * from tmdb_display where ${freshTmdb}) d on d.film_id = f.id
+      left join (select * from tmdb_display where ${freshRows(Date.now())}) d on d.film_id = f.id
     where f.id = any(${textArray(ids)})`);
   const shown = { rating: tmdbDisplayOn(), images: filmImagesOn() };
   const byId = new Map(res.rows.map((r) => [r.id, toView(r, today, shown)]));
@@ -249,6 +247,6 @@ export async function onboardingFilms(db: Db, rule: Suitability = NO_RULE, about
 /** True when TMDB display data is stored and may show, so the TMDB notice must show. */
 export async function tmdbShown(db: Db): Promise<boolean> {
   if (!tmdbDisplayOn()) return false;
-  const res = await db.execute<{ shown: boolean }>(sql`select exists (select 1 from tmdb_display where ${freshTmdb}) as shown`);
+  const res = await db.execute<{ shown: boolean }>(sql`select exists (select 1 from tmdb_display where ${freshRows(Date.now())}) as shown`);
   return res.rows[0]?.shown === true;
 }

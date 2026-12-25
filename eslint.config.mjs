@@ -6,8 +6,7 @@ import tseslint from 'typescript-eslint';
  */
 const TMDB_BAN = {
   patterns: [
-    { group: ['**/data/tmdb', '**/data/tmdb/*', '**/tmdb/*'], message: 'TMDB data is display-only and must not reach ranking, tagging or LLM code.' },
-    { group: ['**/film-images', '**/film-images/**'], message: 'TMDB data is display-only and must not reach ranking, tagging or LLM code.' },
+    { group: ['**/data/tmdb', '**/data/tmdb/*', '**/tmdb/*', '**/film-images', '**/film-images/**'], message: 'TMDB data is display-only and must not reach ranking, tagging or LLM code.' },
     { group: ['**/db/schema*'], importNames: ['tmdbDisplay'], message: 'TMDB data is display-only and must not reach ranking, tagging or LLM code.' },
   ],
 };
