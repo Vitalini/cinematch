@@ -1,4 +1,5 @@
 import { t } from '../i18n/index.ts';
+import { onItsWay } from './fresh-page.ts';
 import { lastDeletion } from './visitor.ts';
 
 export class ApiError extends Error {
@@ -170,12 +171,13 @@ async function ensureProfile(signal: AbortSignal | undefined, check: () => void)
  * Calls the CineMatch API and throws an `ApiError` with a dictionary message on failure. A write that
  * the server refuses because this browser has no profile starts one and is sent once more. A write made
  * before the person deleted the profile fails instead, at each step: it must not bring a profile back.
- * Nothing else is repeated: after a lost answer the write may have been saved.
+ * Nothing else is repeated: after a lost answer the write may have been saved. A full page load waits
+ * for the writes on their way; a request for picks is none.
  */
 export function api<T>(path: string, init: ApiInit = {}): Promise<T> {
   const deletion = lastDeletion();
   const before = started;
-  return within(init.signal, init.timeoutMs, async (signal) => {
+  const answer = within(init.signal, init.timeoutMs, async (signal) => {
     try {
       return await send<T>(path, init, signal);
     } catch (err) {
@@ -194,7 +196,11 @@ export function api<T>(path: string, init: ApiInit = {}): Promise<T> {
       throw cookieBlocked();
     }
   });
+  return (init.method ?? 'GET') === 'GET' || path.startsWith('/api/v1/recommend') ? answer : onItsWay(answer);
 }
+
+/** Whether a failed write may have been stored all the same. Takes the errors of the Admin client too. */
+export const mayBeStored = (err: unknown): boolean => ['network', 'server_error', 'timeout'].includes((err as { code?: string }).code ?? '');
 
 /** The line a failed save shows, as its key in `t.actions`. */
 export type SaveFailure = 'failed' | 'cookieBlocked';

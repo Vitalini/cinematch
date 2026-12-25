@@ -1,12 +1,12 @@
 'use client';
 
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import { joinWords, t } from '../i18n/index.ts';
-import { api, ApiError } from './api-client.ts';
+import { api, mayBeStored } from './api-client.ts';
 import { fetchLists, type ProfileListsData } from './feedback-client.ts';
 import { forgetProfile } from './forget-visit.ts';
+import { loadAfresh, takeNote } from './fresh-page.ts';
 import { LOAD_LIMIT_MS } from './LoadState.tsx';
 import { noteDeletion } from './visitor.ts';
 
@@ -22,10 +22,10 @@ export function deletionText({ history, series, watchlist, hidden }: Pick<Profil
 
 /**
  * Deletes the profile after a confirmation on the page that names what goes. A deletion also
- * makes this browser forget what it kept of the profile (`forgetProfile`).
+ * makes this browser forget what it kept of the profile (`forgetProfile`) and loads the page again,
+ * also after a lost answer.
  */
 export function ResetProfile() {
-  const router = useRouter();
   const [step, setStep] = useState<Step>('idle');
   /** What a deletion takes; the general wording stands until the lists answer, or when they do not. */
   const [body, setBody] = useState<string>(t.reset.confirmBody);
@@ -37,6 +37,11 @@ export function ResetProfile() {
       .then((lists) => setBody(deletionText(lists)))
       .catch(() => {});
     return () => ctrl.abort();
+  }, []);
+  // How the deletion before this page load ended.
+  useEffect(() => {
+    const ended = takeNote();
+    if (ended === 'done' || ended === 'failed') go(ended);
   }, []);
   // Every step replaces the pressed button: the focus goes to what took its place.
   useEffect(() => {
@@ -53,13 +58,17 @@ export function ResetProfile() {
     const takeBack = noteDeletion();
     try {
       await api('/api/v1/profile', { method: 'DELETE' });
-      forgetProfile(router);
-      go('done');
     } catch (err) {
       // After a lost answer the profile may be gone, so the mark stays.
-      if (err instanceof ApiError && err.code !== 'network') takeBack();
-      go('failed');
+      if (!mayBeStored(err)) {
+        takeBack();
+        return go('failed');
+      }
+      forgetProfile();
+      return loadAfresh(undefined, 'failed');
     }
+    forgetProfile();
+    await loadAfresh(undefined, 'done');
   };
 
   const working = step === 'working';

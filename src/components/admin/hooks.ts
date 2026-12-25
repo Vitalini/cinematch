@@ -2,6 +2,8 @@
 
 import { useCallback, useEffect, useState, useSyncExternalStore } from 'react';
 import type { JobView } from '../../server/admin/jobs.ts';
+import { forgetNamedFilms } from '../forget-visit.ts';
+import { loadAfresh } from '../fresh-page.ts';
 import { admin, AdminApiError } from './admin-client.ts';
 
 export type { JobView };
@@ -51,17 +53,35 @@ export function useDebounced<T>(value: T, ms: number): T {
 
 /**
  * The running job, or the last one finished, shared by every screen: one poller per tab, every
- * 1.5 s while a job runs and every 10 s otherwise, only while a component listens.
+ * 1.5 s while a job runs and every 10 s otherwise, only while a component listens or a restore runs.
+ * Undefined until the first answer.
  */
-const jobStore: { job: JobView | null; listeners: Set<() => void>; timer: ReturnType<typeof setTimeout> | null; generation: number } = {
-  job: null,
+const jobStore: { job: JobView | null | undefined; listeners: Set<() => void>; timer: ReturnType<typeof setTimeout> | null; generation: number } = {
+  job: undefined,
   listeners: new Set(),
   timer: null,
   generation: 0,
 };
 
+type Job = typeof jobStore.job;
+const restoring = (job: Job) => job?.kind === 'restore' && job.status === 'running';
+
+/**
+ * A restore can bring the profile of this browser back with another year of birth. What names films
+ * goes when the restore starts and when it ends, and then the page loads in full. A restore that this
+ * page already found on its first poll is no news.
+ */
+function followRestore(before: Job, job: Job) {
+  const started = job?.kind === 'restore' && job.id !== before?.id;
+  if (before === undefined || (!started && restoring(before) === restoring(job))) return;
+  forgetNamedFilms();
+  if (!restoring(job)) void loadAfresh();
+}
+
+const idle = () => jobStore.listeners.size === 0 && !restoring(jobStore.job);
+
 function schedule(gen: number) {
-  if (gen !== jobStore.generation || jobStore.listeners.size === 0) return;
+  if (gen !== jobStore.generation || idle()) return;
   jobStore.timer = setTimeout(() => void pollJob(gen), jobStore.job?.status === 'running' ? 1500 : 10_000);
 }
 
@@ -69,6 +89,7 @@ async function pollJob(gen = jobStore.generation) {
   try {
     const { job } = await admin.get<{ job: JobView | null }>('/jobs/current');
     if (gen !== jobStore.generation) return;
+    followRestore(jobStore.job, job);
     jobStore.job = job;
     jobStore.listeners.forEach((l) => l());
   } catch {
@@ -88,14 +109,14 @@ function subscribe(listener: () => void) {
   if (jobStore.listeners.size === 1) refreshJob();
   return () => {
     jobStore.listeners.delete(listener);
-    if (jobStore.listeners.size === 0 && jobStore.timer) clearTimeout(jobStore.timer);
+    if (idle() && jobStore.timer) clearTimeout(jobStore.timer);
   };
 }
 
 export function useCurrentJob(): JobView | null {
   return useSyncExternalStore(
     subscribe,
-    () => jobStore.job,
+    () => jobStore.job ?? null,
     () => null,
   );
 }

@@ -1,22 +1,27 @@
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Tonight } from '../Tonight.tsx';
 import { en as t } from '../../i18n/en.ts';
-import { forgetRequest, hasEarlierRatings, keepRequest, lastRequest, likeQuery, noteRating, takeEarlierRatings } from '../tonight-session.ts';
+import { hasEarlierRatings, keepRequest, lastRequest, likeQuery, noteRating, takeEarlierRatings } from '../tonight-session.ts';
+
+// The page keeps a request only where the storage works; the module reads it as it loads.
+vi.hoisted(() => {
+  const store = new Map<string, string>();
+  vi.stubGlobal('localStorage', { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => store.set(k, v), removeItem: (k: string) => store.delete(k) });
+  vi.stubGlobal('window', { addEventListener: () => {}, location: { pathname: '/' } });
+});
 
 const render = () => renderToStaticMarkup(createElement(Tonight));
 
 describe('the last request of a visit', () => {
-  afterEach(forgetRequest);
+  afterEach(() => keepRequest(null));
 
-  it('is none until one is kept, and none again once forgotten', () => {
+  it('is none until one is kept', () => {
     expect(lastRequest()).toBeNull();
     const request = { query: { kind: 'mood', moodId: 'cozy' }, runtime: '120', company: 'solo', preset: null, drop: [] } as const;
     keepRequest(request);
     expect(lastRequest()).toEqual(request);
-    forgetRequest();
-    expect(lastRequest()).toBeNull();
   });
 
   it('opens Tonight folded, with the mood and the limits in the bar', () => {
@@ -60,7 +65,10 @@ describe('the last request of a visit', () => {
 });
 
 describe('the ratings Taste changed', () => {
-  afterEach(forgetRequest);
+  afterEach(() => {
+    keepRequest(null);
+    takeEarlierRatings();
+  });
   const loved = { kind: 'love', rating: null } as const;
   const no = { kind: 'dislike', rating: null } as const;
   const oldLoved = { kind: 'seen', rating: 9 } as const;
@@ -81,12 +89,6 @@ describe('the ratings Taste changed', () => {
     noteRating('Q1', loved, null);
     noteRating('Q2', no, loved);
     noteRating('Q2', loved, no);
-    expect(hasEarlierRatings()).toBe(false);
-  });
-
-  it('is forgotten with the request', () => {
-    noteRating('Q1', null, loved);
-    forgetRequest();
     expect(hasEarlierRatings()).toBe(false);
   });
 

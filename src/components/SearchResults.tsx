@@ -35,13 +35,20 @@ const personLine = (p: PersonHit) => `${t.search.role[p.role]} · ${t.search.fil
 const likeHref = (film: SeedFilm) => `/?like=${film.id}`;
 
 /**
+ * Under an age rule, words of the address that find nothing can be a search of before the rule, for
+ * example after Back: the screen starts without them. Words typed here stay.
+ */
+const namesRefused = ({ suitability, results, people }: SearchAnswer) => !!suitability && results.length + people.length === 0;
+
+/**
  * The search screen: a field that searches as you type and keeps the address in step. Before
  * typing it offers the recent searches of this browser and three loved films (`loved`); after, the
  * films, the series and the people that match, as rows that open in place. The first answer
  * (`initial`) comes from the server; with `person` it is that person's films.
  */
-export function SearchResults({ initial, person, loved }: { initial: SearchAnswer; person?: PersonHit; loved: readonly SeedFilm[] }) {
+export function SearchResults({ initial: first, person, loved }: { initial: SearchAnswer; person?: PersonHit; loved: readonly SeedFilm[] }) {
   const id = useId();
+  const [initial] = useState(person || !namesRefused(first) ? first : { ...first, query: '' });
   const [q, setQ] = useState(initial.query);
   const [load, setLoad] = useState<Load>(person || initial.query.length >= MIN_QUERY ? { status: 'done', answer: initial } : { status: 'idle' });
   const [recent, setRecent] = useState<readonly string[]>([]);
@@ -57,7 +64,7 @@ export function SearchResults({ initial, person, loved }: { initial: SearchAnswe
     rememberSearch(text);
     setRecent(recentSearches());
   };
-  const search = (text: string, wait = 0) => {
+  const search = (text: string, wait = 0, take = (answer: SearchAnswer) => setLoad({ status: 'done', answer })) => {
     inFlight.current?.abort();
     window.history.replaceState(null, '', text ? `/search?q=${encodeURIComponent(text)}` : '/search');
     if (text.length < MIN_QUERY) return setLoad({ status: 'idle' });
@@ -66,7 +73,7 @@ export function SearchResults({ initial, person, loved }: { initial: SearchAnswe
     const timer = setTimeout(() => {
       setLoad({ status: 'loading' });
       api<SearchAnswer>(`/api/v1/search?q=${encodeURIComponent(text)}`, { signal: ctrl.signal })
-        .then((answer) => setLoad({ status: 'done', answer }))
+        .then(take)
         .catch((err) => !isAbort(err) && setLoad({ status: 'error' }));
     }, wait);
     ctrl.signal.addEventListener('abort', () => clearTimeout(timer));
@@ -93,12 +100,17 @@ export function SearchResults({ initial, person, loved }: { initial: SearchAnswe
   useEffect(() => {
     // The browser's Back returns to the page as it first came, with the words typed since in the address.
     const typed = new URLSearchParams(window.location.search).get('q')?.trim() ?? '';
-    if (!person && typed !== initial.query) {
-      setQ(typed);
-      search(typed);
+    if (initial !== first && typed === first.query) search('');
+    else if (!person && typed !== initial.query)
+      search(typed, 0, (answer) => {
+        if (namesRefused(answer)) return search('');
+        setQ(typed);
+        setLoad({ status: 'done', answer });
+      });
+    if (!suitability) {
+      if (!person) setQ(typed);
+      remember(typed);
     }
-    // Under an age rule the address can hold a search of before it, for example after Back: it is not taken up again.
-    if (!suitability) remember(typed);
     return () => inFlight.current?.abort();
   }, []);
 

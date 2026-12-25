@@ -7,18 +7,23 @@ import { t } from '../i18n/index.ts';
 import { EMPTY_ABOUT, MAX_LOVED_FILMS, MAX_LOVED_GENRES, type AboutYou as Answers, type GenreTheme } from '../server/about-answers.ts';
 import type { FilmView } from '../server/films.ts';
 import { GENRE_THEME_IDS } from '../server/theme-ids.ts';
-import { api, ApiError, assertNotDeletedSince, saveFailure } from './api-client.ts';
+import { api, assertNotDeletedSince, mayBeStored, saveFailure } from './api-client.ts';
 import { birthYearError, type BirthYearError } from './birth-year.ts';
 import { ChoiceChips } from './ChoiceChips.tsx';
 import { rateFilm } from './feedback-client.ts';
 import { FilmSearch } from './FilmSearch.tsx';
 import { forgetNamedFilms } from './forget-visit.ts';
+import { loadAfresh } from './fresh-page.ts';
 import { RadioGroup } from './RadioGroup.tsx';
 import { Theatre } from './Theatre.tsx';
 import { lastDeletion, markAboutAsked, rememberSummary, type Summary } from './visitor.ts';
 
 export type AboutYouResult = 'saved' | 'skipped' | 'cancelled';
-type Status = 'idle' | 'saving' | 'failed' | 'filmsFailed' | 'cookieBlocked';
+const FAILURES = ['failed', 'filmsFailed', 'cookieBlocked'] as const;
+type Failure = (typeof FAILURES)[number];
+
+/** The form at an address of its own, whatever is stored by now. */
+const EDIT = '/onboarding?about=edit';
 
 const GENRES = GENRE_THEME_IDS.map((g) => ({ value: g, label: t.themes[g].label }));
 const WATCH = WATCH_WITH.map((w) => ({ value: w, label: t.aboutYou.watchWith[w] }));
@@ -38,10 +43,11 @@ const toggled = <T,>(list: readonly T[], value: T): T[] => (list.includes(value)
  * screen, and the films not saved yet, so the next tap repeats the rest; Skip or Cancel after a
  * saved PATCH still counts as saved. Continue, Save and Skip mark the step as answered in this
  * browser; the answers themselves stay on the server. A year error shows only once the field is
- * left or the form is sent, never while typing. `onNewYear` runs as soon as another year is stored,
- * also when a film after it fails: what the old year showed must go then.
+ * left or the form is sent, never while typing. A save of another year ends with a full page load
+ * instead of `onDone`, also when a film fails or no clear answer comes: the form then shows what is
+ * stored, with the failure that `note` brings.
  */
-export function AboutYou({ initial, mode, onNewYear, onDone }: { initial: { birthYear: number | null; about: Answers | null }; mode: 'first' | 'edit'; onNewYear(): void; onDone(result: AboutYouResult): void }) {
+export function AboutYou({ initial, mode, note, onDone }: { initial: { birthYear: number | null; about: Answers | null }; mode: 'first' | 'edit'; note?: string | null; onDone(result: AboutYouResult): void }) {
   const id = useId();
   const heading = useRef<HTMLHeadingElement>(null);
   const yearInput = useRef<HTMLInputElement>(null);
@@ -49,25 +55,12 @@ export function AboutYou({ initial, mode, onNewYear, onDone }: { initial: { birt
   const [yearError, setYearError] = useState<BirthYearError | null>(null);
   const [answers, setAnswers] = useState<Answers>(initial.about ?? EMPTY_ABOUT);
   const [films, setFilms] = useState<FilmView[]>([]);
-  const [status, setStatus] = useState<Status>('idle');
+  const [status, setStatus] = useState<Failure | 'idle' | 'saving'>(FAILURES.find((f) => f === note) ?? 'idle');
   /** "More questions" opens by itself when a saved answer sits behind it. */
   const [more, setMore] = useState(() => (initial.about?.neverGenres.length ?? 0) + (initial.about?.eras.length ?? 0) > 0);
-  /** The year on the server. */
-  const [storedYear, setStoredYear] = useState(initial.birthYear);
   /** The PATCH of this form went through, so the stored answers are the ones on screen. */
   const patched = useRef(false);
-  /** A save of another year ended with no clear answer. */
-  const unsure = useRef(false);
-  /** False once the form is gone, for example after a tab change during a save. */
-  const mounted = useRef(true);
 
-  useEffect(() => {
-    mounted.current = true;
-    return () => {
-      mounted.current = false;
-      if (unsure.current) onNewYear();
-    };
-  }, []);
   // Edit mode replaces the Taste grid in place: the reader starts at its heading.
   useEffect(() => {
     if (mode === 'edit') heading.current?.focus();
@@ -81,8 +74,9 @@ export function AboutYou({ initial, mode, onNewYear, onDone }: { initial: { birt
     const typed = year.trim();
     return typed ? birthYearError(typed, new Date().getUTCFullYear()) : null;
   };
+  /** Nothing once the form is gone, for example after a tab change during a save. */
   const finish = (result: AboutYouResult) => {
-    if (mounted.current) onDone(result);
+    if (heading.current) onDone(result);
   };
 
   const save = async (e: FormEvent) => {
@@ -95,6 +89,9 @@ export function AboutYou({ initial, mode, onNewYear, onDone }: { initial: { birt
       return;
     }
     const birthYear = year.trim() ? Number(year) : null;
+    const newYear = birthYear !== initial.birthYear;
+    /** Ends the save of another year: at `to` while the form shows, else on the screen that took its place. */
+    const leave = (to: string | undefined, failure?: Failure) => loadAfresh(heading.current ? to : undefined, failure);
     setStatus('saving');
     // One tap saves the answers and then the films: a deletion between them ends the rest.
     const deletion = lastDeletion();
@@ -102,29 +99,26 @@ export function AboutYou({ initial, mode, onNewYear, onDone }: { initial: { birt
       rememberSummary(await api<Summary>('/api/v1/profile', { method: 'PATCH', body: { birthYear, about: answers } }));
       patched.current = true;
     } catch (err) {
-      setStatus(saveFailure(err));
-      // No clear answer: the year may be stored. The refresh waits until the form is left, as without a network it would load the page again.
-      if (birthYear !== storedYear && err instanceof ApiError && ['network', 'server_error'].includes(err.code)) {
+      if (newYear && mayBeStored(err)) {
         forgetNamedFilms();
-        unsure.current = true;
+        await leave(EDIT, 'failed');
       }
-      return;
+      return setStatus(saveFailure(err));
     }
-    if (birthYear !== storedYear) {
-      setStoredYear(birthYear);
-      onNewYear();
-    }
+    if (newYear) forgetNamedFilms();
     for (const film of films) {
       try {
         assertNotDeletedSince(deletion);
         rememberSummary(await rateFilm(film.id, 'loved'));
         setFilms((fs) => fs.filter((f) => f.id !== film.id));
       } catch (err) {
-        setStatus(saveFailure(err) === 'failed' ? 'filmsFailed' : 'cookieBlocked');
-        return;
+        const failure = saveFailure(err) === 'failed' ? 'filmsFailed' : 'cookieBlocked';
+        if (newYear) await leave(EDIT, failure);
+        return setStatus(failure);
       }
     }
     markAboutAsked();
+    if (newYear) await leave(mode === 'edit' ? '/you' : '/onboarding');
     finish('saved');
   };
   const skip = () => {
@@ -215,9 +209,7 @@ export function AboutYou({ initial, mode, onNewYear, onDone }: { initial: { birt
           </div>
           <RadioGroup legend={t.aboutYou.intensityLegend} options={LEVELS} value={answers.intensity} onChange={(i) => set('intensity', i)} testId="about-intensity" />
           <div className="about-films" data-testid="about-films">
-            {/* Another year starts the search afresh: its results are of the old one. */}
             <FilmSearch
-              key={storedYear}
               label={t.aboutYou.films.label}
               placeholder={t.aboutYou.films.placeholder}
               action={t.aboutYou.films.add}

@@ -4,7 +4,6 @@ import { Archive } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { t } from '../../i18n/index.ts';
 import type { BackupInfo, PreRestoreFolder } from '../../server/admin/backups.ts';
-import { forgetNamedFilms } from '../forget-visit.ts';
 import { admin, AdminApiError, errorMessage } from './admin-client.ts';
 import { ConfirmDialog } from './ConfirmDialog.tsx';
 import { DataTable, type Column } from './DataTable.tsx';
@@ -37,8 +36,6 @@ export function BackupsPanel() {
       else {
         const result = await admin.post<{ job: JobView }>(path);
         setStarted(result.job);
-        // The profile of this browser can come back with another year of birth.
-        if (action === 'restore') forgetNamedFilms();
         refreshJob();
       }
       setConfirm(null); reload();

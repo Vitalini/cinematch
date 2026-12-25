@@ -1,11 +1,15 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { capExclude, MAX_EXCLUDE } from '../pick-chain.ts';
-import { askForMood, forget, noteShown, sessionIds, sessionMood } from '../session-picks.ts';
 
 const ids = (from: number, to: number) => Array.from({ length: to - from + 1 }, (_, i) => `Q${from + i}`);
 const answer = (n: number) => ({ items: ids(1, n).map((id) => ({ film: { id } })) });
 
-beforeEach(() => forget());
+// The memory lives as long as the page: each test loads its own.
+let { askForMood, noteShown, sessionIds, sessionMood } = await import('../session-picks.ts');
+beforeEach(async () => {
+  vi.resetModules();
+  ({ askForMood, noteShown, sessionIds, sessionMood } = await import('../session-picks.ts'));
+});
 
 describe('the films shown in this visit', () => {
   it('takes part for mood requests only', () => {
@@ -68,14 +72,6 @@ describe('the films shown in this visit', () => {
     expect(sessionIds('k1', 'cozy')).toEqual(['Q90']);
   });
 
-  it('forgets everything on a reset', () => {
-    noteShown('funny', ['Q1']);
-    expect(sessionIds('k', 'cozy')).toEqual(['Q1']);
-    forget();
-    expect(sessionIds('k', 'cozy')).toEqual([]);
-    expect(sessionIds('k2', 'cozy')).toEqual([]);
-  });
-
   describe('storage', () => {
     const touched: string[] = [];
     const storage = new Proxy({}, { get: (_, name) => (touched.push(String(name)), () => null) });
@@ -90,7 +86,6 @@ describe('the films shown in this visit', () => {
       noteShown('funny', ['Q1']);
       sessionIds('k', 'cozy');
       await askForMood('k', 'cozy', 0, [], async () => answer(5));
-      forget();
       expect(touched).toEqual([]);
     });
   });

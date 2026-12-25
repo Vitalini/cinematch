@@ -12,7 +12,7 @@ const failure = (status: number, code: string) => Response.json({ error: { code,
 function browser({ cookies = true, locks = true } = {}) {
   let jar = '';
   const listeners = new Map<string, (e: unknown) => void>();
-  vi.stubGlobal('window', { addEventListener: (name: string, run: (e: unknown) => void) => listeners.set(name, run) });
+  vi.stubGlobal('window', { location: { pathname: '/' }, addEventListener: (name: string, run: (e: unknown) => void) => listeners.set(name, run) });
   vi.stubGlobal('document', {
     get cookie() {
       return jar;

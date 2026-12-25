@@ -150,7 +150,7 @@ test('after a delete two saves at once start one profile, also from a tab left o
   expect(await profileCount(page)).toBe(before);
 });
 
-test('a save still on its way when the profile is deleted fails and starts no profile; "Try again" does', async ({ page, context }) => {
+test('a save still on its way when the profile is deleted fails and starts no profile; its tab then loads in full, and a new tap does', async ({ page, context }) => {
   const other = await context.newPage();
   await openSearch(page, 'Memento');
   await addButton(page, 'Memento').click();
@@ -172,11 +172,12 @@ test('a save still on its way when the profile is deleted fails and starts no pr
   await reset.getByRole('button', { name: t.reset.action }).click();
   await reset.getByRole('alertdialog').getByRole('button', { name: t.reset.action }).click();
   await expect(reset.getByText(t.reset.done)).toBeVisible();
+  await other.evaluate(() => Object.assign(window, { old: true }));
   release();
-  await expect(message(other)).toContainText(t.actions.failed);
+  await expect.poll(() => other.evaluate(() => 'old' in window).catch(() => true)).toBe(false);
   expect(await profileCount(page)).toBe(before - 1);
 
-  await message(other).getByRole('button', { name: t.actions.tryAgain }).click();
+  await addButton(other, 'Amélie').click();
   await expect.poll(() => savedTitles(page)).toEqual(['Amélie']);
   expect(await profileCount(page)).toBe(before);
 });
@@ -202,7 +203,9 @@ test('films chosen in the About you form start no profile when the profile is de
   await confirmReset(other);
   await expect(other.getByTestId('reset').getByText(t.reset.done)).toBeVisible();
   release();
-  await expect(page.getByTestId('about-status')).toHaveText(t.aboutYou.filmsFailed);
+  // The deletion loads this tab in full once its save has ended.
+  await expect(page.getByTestId('about-film')).toHaveCount(0);
+  await expect(page.getByTestId('about-step')).toBeVisible();
   expect(await profileCount(page)).toBe(before - 1);
 });
 
