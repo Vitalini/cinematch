@@ -81,6 +81,8 @@ describe('the tools', () => {
     const client = await connect(app.url, era);
     const { tools } = await client.listTools();
     expect(tools.map((t) => t.name)).toEqual(['recommend', 'search_films', 'similar_films', 'film_facts', 'fresh_films']);
+    // An empty answer can come from the age band, so the text must not blame the catalogue.
+    expect(tools.find((t) => t.name === 'fresh_films')!.description).toContain('passed the age band');
     for (const tool of tools) {
       expect(tool.description).toBeTruthy();
       expect(tool.inputSchema).toMatchObject({ type: 'object', properties: { ageBand: { enum: expect.arrayContaining(['adult']) } } });

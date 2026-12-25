@@ -57,7 +57,7 @@ export const TOOLS: readonly Tool[] = [
     name: 'fresh_films',
     title: 'Pick new films',
     description:
-      'Pick films released in the last two years, optionally for a mood. Use it when the person asks for something new. `cinemaRelease: true` picks only among cinema releases of the last 56 days; never say that a film is in cinemas now, because the answer does not know. An empty list means that the catalogue has no such film. `ageBand` works as in `recommend`.',
+      'Pick films released in the last two years, optionally for a mood. Use it when the person asks for something new. `cinemaRelease: true` picks only among cinema releases of the last 56 days; never say that a film is in cinemas now, because the answer does not know. An empty list means that no new film in the catalogue passed the age band and the other fields; without `ageBand` a new film without age data is left out. `ageBand` works as in `recommend`.',
     method: 'POST',
     path: '/fresh',
     input: freshRequest,
