@@ -28,6 +28,30 @@ async function wordsOf(page: Page) {
   return page.locator('body').innerText();
 }
 
+/**
+ * Where two screenshots differ, or null. Two pages of one server already differ in the edge of a round
+ * button by up to 16 of 255 in a few pixels, so a step has to be larger than that to count.
+ */
+const apart = (page: Page, one: Buffer, other: Buffer) =>
+  page.evaluate(async (shots) => {
+    const [a, b] = await Promise.all(shots.map(async (shot) => {
+      const image = new Image();
+      image.src = `data:image/png;base64,${shot}`;
+      await image.decode();
+      const g = Object.assign(document.createElement('canvas'), { width: image.width, height: image.height }).getContext('2d')!;
+      g.drawImage(image, 0, 0);
+      return g.getImageData(0, 0, image.width, image.height);
+    }));
+    if (a!.width !== b!.width || a!.height !== b!.height) return 'another size';
+    let [pixels, top, bottom] = [0, Infinity, 0];
+    for (let at = 0; at < a!.data.length; at += 4) {
+      if ([0, 1, 2].every((i) => Math.abs(a!.data[at + i]! - b!.data[at + i]!) <= 24)) continue;
+      const y = Math.floor(at / 4 / a!.width);
+      [pixels, top, bottom] = [pixels + 1, Math.min(top, y), Math.max(bottom, y)];
+    }
+    return pixels ? `${pixels} pixels between y ${top} and ${bottom}` : null;
+  }, [one.toString('base64'), other.toString('base64')]);
+
 test(`with ${SWITCH}=off beside a token every screen is the one without a token`, async ({ browser, baseURL }) => {
   test.setTimeout(300_000);
   const withToken = new URL(baseURL!);
@@ -49,8 +73,8 @@ test(`with ${SWITCH}=off beside a token every screen is the one without a token`
     // One screen can still be painting: a real difference stays.
     await expect.soft.poll(async () => {
       const [one, other] = await both((page) => page.screenshot());
-      return other!.equals(one!);
-    }, `${what}: the same pixels`).toBe(true);
+      return apart(plain, one!, other!);
+    }, `${what}: the same pixels`).toBeNull();
     await expect.soft(off.locator('.film-photo, .credited-page, .detail-poster, [data-testid="film-credit"]'), what).toHaveCount(0);
   };
 
