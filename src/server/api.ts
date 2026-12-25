@@ -6,6 +6,7 @@ import { film, profile, reaction, tvSeries } from '../db/schema.ts';
 import { filmViews, lovedAverage, onboardingFilms, type FilmView } from './films.ts';
 import { minorRule, NO_RULE, TEEN_AGE, type Suitability } from '../engine/age.ts';
 import { aboutSchema, loadAboutYou, normaliseAbout } from './about-store.ts';
+import { lookupRule, profileViewer, suitabilityOf, type LookupSuitability } from './lookup-rule.ts';
 import { loadProfile, viewerOf } from './profile.ts';
 import { RATED_KINDS, ratingLevel, type RatedKind, type RatingLevel } from './rating.ts';
 import { addReaction, latestReactions, profileLists, reactionBody, rebuildTaste, removeBody, removeFromList, titleStates, type TitleState } from './reactions.ts';
@@ -122,10 +123,12 @@ const queryOf = (url: URL) => cleanQuery(url.searchParams.get('q'));
 
 /**
  * `GET /api/v1/films/search?q=`: up to eight films with an embedding by title, for the onboarding and
- * seed pickers; `closest` is true when no film is the query or starts with it (`onlyClosest`).
+ * seed pickers, without the films the age rule of the profile refuses; `closest` is true when no
+ * film is the query or starts with it (`onlyClosest`).
  */
 export async function handleSearch(rt: Runtime, req: Request): Promise<Response> {
-  const hits = queryIndex(await rt.searchIndex(), queryOf(new URL(req.url)), { limit: 8, embeddedOnly: true });
+  const rule = await lookupRule(rt, await readSession(rt, req));
+  const hits = queryIndex(await rt.searchIndex(), queryOf(new URL(req.url)), { limit: 8, embeddedOnly: true, only: rule?.only });
   return json({ films: await filmViews(rt.db, hits.map((h) => h.id)), closest: onlyClosest(hits) });
 }
 
@@ -141,34 +144,44 @@ export interface SearchAnswer {
   people: PersonHit[];
   /** No title is the query or starts with it (`onlyClosest`). */
   closest: boolean;
+  /** The age rule of the profile that limits the answer, also when it left nothing out. Absent for an adult and with no year of birth. */
+  suitability?: LookupSuitability;
 }
 
-/** Films, series, the titles of matching people and these people, with the state of each title for the profile. */
+/**
+ * Films, series, the titles of matching people and these people, with the state of each title for
+ * the profile. Under 18 only the films the picks admit, and no series.
+ */
 export async function searchTitles(rt: Runtime, profileId: string | null, query: string, limit = SEARCH_LIMIT): Promise<SearchAnswer> {
+  const rule = await lookupRule(rt, profileId);
   const index = await rt.searchIndex();
-  const results = await withStates(rt, profileId, queryIndex(index, query, { limit, people: true }));
-  return { query, results, people: queryPeople(index, query), closest: onlyClosest(results) };
+  const results = await withStates(rt, profileId, queryIndex(index, query, { limit, people: true, only: rule?.only }));
+  return { query, results, people: queryPeople(index, query, rule?.only), closest: onlyClosest(results), ...(rule && { suitability: rule.suitability }) };
 }
 
-/** One person's films with the profile's state of each, or null for an unknown id. */
-export async function searchPerson(rt: Runtime, profileId: string | null, personId: string): Promise<{ person: PersonHit; results: SearchHit[] } | null> {
-  const found = personFilms(await rt.searchIndex(), personId);
-  return found && { person: found.person, results: await withStates(rt, profileId, found.hits) };
+/** One person's films that `searchTitles` could give this profile, with its state of each; null for an unknown id and for a person with no such film. */
+export async function searchPerson(rt: Runtime, profileId: string | null, personId: string): Promise<(Pick<SearchAnswer, 'results' | 'suitability'> & { person: PersonHit }) | null> {
+  const rule = await lookupRule(rt, profileId);
+  const found = personFilms(await rt.searchIndex(), personId, rule?.only);
+  return found && { person: found.person, results: await withStates(rt, profileId, found.hits), ...(rule && { suitability: rule.suitability }) };
 }
 
-/** A film the engine can compare others with: known, not hidden and with an embedding; else null. */
-export async function seedFilm(rt: Runtime, id: string): Promise<SeedFilm | null> {
+/** A film the engine can compare others with: known, not hidden, with an embedding and admitted by the age rule of the profile; else null. */
+export async function seedFilm(rt: Runtime, profileId: string | null, id: string): Promise<SeedFilm | null> {
+  const rule = await lookupRule(rt, profileId);
+  if (rule && !rule.only.has(id)) return null;
   const known = (await rt.searchIndex()).titles.some((e) => e.id === id && e.kind === 'film' && e.embedded && !e.hidden);
   const film = known ? (await filmViews(rt.db, [id]))[0] : undefined;
   return film ? { id, title: film.title, year: film.year } : null;
 }
 export type SeedFilm = Pick<FilmView, 'id' | 'title' | 'year'>;
 
-/** The `n` films loved last that can start a "Films like this" request. */
+/** The `n` films loved last that can start a "Films like this" request, by the terms of `seedFilm`. */
 export async function lovedSeeds(rt: Runtime, profileId: string | null, n = 3): Promise<SeedFilm[]> {
   if (!profileId) return [];
+  const rule = await lookupRule(rt, profileId);
   const { titles } = await rt.searchIndex();
-  const usable = new Set(titles.filter((e) => e.embedded && !e.hidden).map((e) => e.id));
+  const usable = new Set(titles.filter((e) => e.embedded && !e.hidden && (!rule || rule.only.has(e.id))).map((e) => e.id));
   const loved = (await latestReactions(rt.db, profileId)).filter((r) => usable.has(r.film_id) && ratingLevel(r.kind, r.rating) === 'loved');
   return (await filmViews(rt.db, loved.slice(0, n).map((r) => r.film_id))).map(({ id, title, year }) => ({ id, title, year }));
 }
@@ -291,7 +304,8 @@ export async function handleReactionDelete(rt: Runtime, req: Request): Promise<R
 /** `GET /api/v1/profile/lists`: watchlist, history, hidden and "not this" films, and the watched series, the newest first. */
 export async function handleLists(rt: Runtime, req: Request): Promise<Response> {
   const profileId = await readSession(rt, req);
-  const [lists, series] = await Promise.all([profileLists(rt.db, profileId), watchedSeries(rt.db, profileId)]);
+  const minor = suitabilityOf(await profileViewer(rt, profileId)) != null;
+  const [lists, series] = await Promise.all([profileLists(rt.db, profileId, { titledLines: !minor }), watchedSeries(rt.db, profileId)]);
   return json({ ...lists, series });
 }
 

@@ -48,6 +48,7 @@ export function SearchResults({ initial, person, loved }: { initial: SearchAnswe
   const inFlight = useRef<AbortController | null>(null);
   const field = useRef<HTMLInputElement>(null);
   const query = q.trim();
+  const { suitability } = load.status === 'done' ? load.answer : initial;
   /** The person whose films show, until another search takes their place. */
   const shownPerson = load.status === 'done' && load.answer === initial ? person : undefined;
 
@@ -114,7 +115,9 @@ export function SearchResults({ initial, person, loved }: { initial: SearchAnswe
             <ArrowRight className="icon" aria-hidden="true" />
           </button>
         </div>
-        <p className="help">{t.search.help}</p>
+        <p className="help" data-testid="search-scope">
+          {suitability ? t.search.limited[suitability] : t.search.help}
+        </p>
       </form>
 
       {load.status === 'idle' && recent.length > 0 && (

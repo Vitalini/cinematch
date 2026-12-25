@@ -73,6 +73,31 @@ test('a child’s year gives child-safe cozy picks until it is changed or remove
   await expect(page.getByTestId('understood-suitability')).toHaveCount(0);
 });
 
+test('a teen’s searches say that titles are limited, and a refused film is found only without the year', async ({ page }) => {
+  const refused = readFixture().find((f) => f.title === 'Sicario')!;
+  const scope = page.getByTestId('search-scope');
+  const found = page.getByTestId('search-film').filter({ hasText: refused.title });
+  const unknown = page.getByTestId('like-unknown');
+  await setYear(page, String(new Date().getUTCFullYear() - 16));
+
+  await page.goto('/search');
+  await expect(scope).toHaveText(t.search.limited.teen);
+  await page.getByLabel(t.search.fieldLabel).fill(refused.title);
+  await expect(page.getByTestId('search-empty')).toBeVisible();
+  await expect(scope).toHaveText(t.search.limited.teen);
+  await page.goto(`/?like=${refused.id}`);
+  await expect(unknown).toHaveText(t.tonight.unknownFilm);
+  await expect(page.locator('main')).not.toContainText(refused.title);
+
+  await setYear(page, '');
+  await page.goto(`/search?q=${refused.title}`);
+  await expect(found).toHaveCount(1);
+  await expect(scope).toHaveText(t.search.help);
+  await page.goto(`/?like=${refused.id}`);
+  await expect(page.getByTestId('film-card').first()).toBeVisible();
+  await expect(unknown).toHaveCount(0);
+});
+
 test('Drama loads its pack and ten ratings earn Drama Explorer on Taste and Stats', async ({ page }) => {
   await startProfile(page);
   await page.goto('/onboarding');

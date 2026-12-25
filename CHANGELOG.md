@@ -35,6 +35,10 @@ no releases yet.
   removed film can come back with Undo.
 - Search finds films, series and people in rows with a small scene, and starts with the recent searches and
   loved films.
+- With a year of birth under 18, every lookup follows the age rule of the picks: Search, a person's films,
+  the title picker, "Films like this", a typed request and the reason lines on My list name no film the picks
+  refuse, and no series. Search says "Teen-safe titles only" or "Child-safe titles only". Films you marked
+  yourself stay.
 - A typed request shows each part it read as a chip, and a tap on a chip takes that part back. Words for
   facts the catalog does not hold, such as "silent", are named.
 - When no film fits, Tonight names each limit with the number of films that fit without it.

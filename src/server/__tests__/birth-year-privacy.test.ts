@@ -6,6 +6,8 @@ import { openDb, type DbHandle } from '../../db/client.ts';
 import { loadFixtureCatalog } from '../../db/fixture-catalog.ts';
 import { loadFixtureReleases } from '../../db/load-fixture.ts';
 import { recommendationLog } from '../../db/schema.ts';
+import { minorRule } from '../../engine/age.ts';
+import type { Llm } from '../../llm/client.ts';
 import { byTitle } from '../../engine/__tests__/fixture-source.ts';
 import { exportMarks } from '../admin/marks-io.ts';
 import { handleOnboardingGet, handleProfile, handleProfileFresh, handleProfilePatch, handleReactionPost, handleRecommend } from '../api.ts';
@@ -53,6 +55,21 @@ describe('the year of birth stays in the profile row', () => {
     expect(log!.request).not.toHaveProperty('viewer');
     expect(log!.request).not.toHaveProperty('birthYear');
     expect(JSON.stringify(log!.request)).not.toMatch(YEAR_VALUE);
+  });
+
+  it('writes neither the year nor the age rule to the log or to the optional LLM', async () => {
+    const calls: string[] = [];
+    const llm: Llm = { model: 'stub', stats: { calls: 0, fallbacks: 0 }, callTool: async (call) => (calls.push(JSON.stringify(call)), null) };
+    const { childAge } = minorRule({ birthYear: YEAR, refYear: new Date().getUTCFullYear() });
+    expect(childAge).not.toBeNull();
+    for (const body of [{ text: 'like Arrival' }, { text: 'like My Neighbor Totoro' }, { moodId: 'cozy' }]) {
+      const { requestId, understood } = await (await handleRecommend({ ...rt, llm } as Runtime, send('POST', '/recommend', body))).json();
+      expect(understood.suitability).toBe('child');
+      const [log] = await h.db.select().from(recommendationLog).where(eq(recommendationLog.id, requestId));
+      calls.push(JSON.stringify(log!.request));
+    }
+    expect(calls.length).toBeGreaterThan(4);
+    for (const text of calls) expect(text).not.toMatch(new RegExp(`[:"]${YEAR}\\b|childAge|teenAge|suitability|child-safe|admitted|under ${childAge}`, 'i'));
   });
 
   it('leaves it out of the marks export', async () => {

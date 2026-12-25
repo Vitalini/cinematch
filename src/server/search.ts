@@ -224,10 +224,15 @@ function tierOf(e: TitleEntry, qk: string, qb: string, qGrams: Set<string>): { t
   return { tier: -1, sim: 0 };
 }
 
-/** Up to two people whose name is the query or has a word that starts with it; the most credited first. */
-function matchingPeople(index: SearchIndex, qk: string): PersonEntry[] {
-  return index.people
-    .flatMap((p) => (p.key === qk ? [{ p, tier: 0 }] : p.spaced.includes(` ${qk}`) ? [{ p, tier: 1 }] : []))
+/** The people with their films in `only`, without those who have none there; all as they are without `only`. */
+const peopleIn = (people: readonly PersonEntry[], only?: ReadonlySet<string>): readonly PersonEntry[] =>
+  only ? people.map((p) => ({ ...p, films: p.films.filter(({ entry }) => only.has(entry.id)) })).filter((p) => p.films.length > 0) : people;
+
+/** Up to two people whose name is the query or has a word that starts with it; the most credited first. With `only`, only those films count. */
+function matchingPeople(index: SearchIndex, qk: string, only?: ReadonlySet<string>): PersonEntry[] {
+  const named = index.people.filter((p) => p.spaced.includes(` ${qk}`));
+  return peopleIn(named, only)
+    .map((p) => ({ p, tier: p.key === qk ? 0 : 1 }))
     .sort((a, b) => a.tier - b.tier || b.p.films.length - a.p.films.length || a.p.name.localeCompare(b.p.name))
     .slice(0, MAX_PEOPLE)
     .map(({ p }) => p);
@@ -249,15 +254,15 @@ function personHit(p: PersonEntry): PersonHit {
   return { id: p.id, name: p.name, role: films.filter((f) => f.role === 'director').length * 2 >= films.length ? 'director' : 'cast', films: films.length };
 }
 
-/** The people `queryIndex` takes films from for `q`, without those who have no film to show. */
-export function queryPeople(index: SearchIndex, q: string): PersonHit[] {
+/** The people `queryIndex` takes films from for `q`, without those who have no film to show (in `only`, when given). */
+export function queryPeople(index: SearchIndex, q: string, only?: ReadonlySet<string>): PersonHit[] {
   const qk = queryKey(q);
-  return qk.length < MIN_PERSON ? [] : matchingPeople(index, qk).map(personHit).filter((p) => p.films > 0);
+  return qk.length < MIN_PERSON ? [] : matchingPeople(index, qk, only).map(personHit).filter((p) => p.films > 0);
 }
 
-/** One person and the hits of all their films, or null for an unknown id. */
-export function personFilms(index: SearchIndex, id: string): { person: PersonHit; hits: Hit[] } | null {
-  const p = index.people.find((x) => x.id === id);
+/** One person and the hits of all their films, or null for an unknown id. With `only`, those films alone, and a person with none is unknown. */
+export function personFilms(index: SearchIndex, id: string, only?: ReadonlySet<string>): { person: PersonHit; hits: Hit[] } | null {
+  const [p] = peopleIn(index.people.filter((x) => x.id === id), only);
   return p ? { person: personHit(p), hits: shownFilms(p).map(({ entry, role }) => ({ id: entry.id, kind: entry.kind, match: 'person', via: { personId: p.id, name: p.name, role } })) } : null;
 }
 
@@ -288,7 +293,7 @@ export function queryIndex(index: SearchIndex, q: string, opts: QueryOptions): H
 
   const personHits: Hit[] = [];
   if (opts.people && qk.length >= MIN_PERSON && strong.length < opts.limit) {
-    for (const p of matchingPeople(index, qk)) {
+    for (const p of matchingPeople(index, qk, opts.only)) {
       for (const { entry, role } of p.films.filter((f) => wanted(f.entry)).slice(0, FILMS_PER_PERSON)) {
         personHits.push({ id: entry.id, kind: entry.kind, match: 'person', via: { personId: p.id, name: p.name, role } });
       }

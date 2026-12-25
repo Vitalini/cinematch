@@ -11,6 +11,7 @@ import { llmParseText } from '../llm/parse-query.ts';
 import { filmViews, type FilmView } from './films.ts';
 import { catalogKnowsAWord } from './parse-text.ts';
 import { loadAboutYou, statedOf } from './about-store.ts';
+import { admittedFor } from './lookup-rule.ts';
 import { loadProfile, viewerOf, type EarlierRating } from './profile.ts';
 import { RATED_KINDS } from './rating.ts';
 import { latestReactions, type LoggedLines } from './reactions.ts';
@@ -135,6 +136,7 @@ export async function changedByRatings(rt: Runtime, profileId: string, requestId
 export async function recommendForProfile(rt: Runtime, profileId: string, body: RecommendBody): Promise<RecommendResponse> {
   const today = requestDay();
   const { llm } = rt;
+  let viewer: RecommendProfile['viewer'];
   const { request, result, picks, understood, parsedFirst } = await recommendCore(
     {
       // A catalogue refresh can replace both while the text is read.
@@ -147,10 +149,21 @@ export async function recommendForProfile(rt: Runtime, profileId: string, body: 
       embedder: rt.embedder,
       searchIndex: rt.searchIndex,
       films: (ids) => filmViews(rt.db, ids, today),
-      knowsWord: (words) => catalogKnowsAWord(rt.db, words),
+      knowsWord: (words, only) => catalogKnowsAWord(rt.db, words, only),
       ...(llm && { parseFirst: (text, deps) => llmParseText(text, llm, deps) }),
     },
-    { body, profile: () => engineProfile(rt, profileId), today },
+    {
+      body,
+      async profile() {
+        const profile = await engineProfile(rt, profileId);
+        viewer = profile.viewer;
+        return profile;
+      },
+      today,
+      // The answer names no film that the picks refuse to a viewer under 18.
+      allowed: (company) => admittedFor(rt, viewer, company === 'kids'),
+      refuseSeries: true,
+    },
   );
   // Films on the watchlist keep that mark on their cards.
   const latest = result.items.length ? await latestReactions(rt.db, profileId, result.items.map((i) => i.filmId)) : [];
