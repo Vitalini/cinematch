@@ -34,7 +34,8 @@ export function AdminShell({ mode, children }: { mode: 'local' | 'token'; childr
   return (
     <div className="admin">
       <div className="admin-bar">
-        <nav className="admin-tabs" aria-label={t.admin.sections}>
+        {/* A browser leaves a focused tab that shows in part where it is. */}
+        <nav className="admin-tabs" aria-label={t.admin.sections} onFocus={(e) => e.target.scrollIntoView({ block: 'nearest', inline: 'nearest' })}>
           <ul>
             {ADMIN_TABS.map(({ href, label, Icon }) => (
               <li key={href}>
