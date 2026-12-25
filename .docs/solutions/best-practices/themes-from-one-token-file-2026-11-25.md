@@ -18,9 +18,9 @@ tags: [css, theming, light-dark, fallback]
 **Lesson:** keep each colour once, as `light-dark(light, dark)` in `src/styles/tokens.css`. Add three things around it: a stored-choice override, an inline script before first paint, and a tested fallback.
 
 ## Pieces
-- System follows the OS with no script, through `color-scheme`.
+- An explicit System choice follows the OS with no script, through `color-scheme`.
 - A three-state control (System, Light, Dark) built from native radios. A stored Light or Dark sets `data-theme` on `<html>`.
-- An inline script in the head, before `<body>`, reads the stored choice and sets `data-theme` before the first paint. This avoids a flash. The page renders dark with every JavaScript bundle blocked.
+- An inline script in the head, before `<body>`, reads the stored choice and sets `data-theme` before the first paint. This avoids a flash. Without a stored choice the server sends dark, even with scripts blocked.
 - Browsers without `light-dark()` ignore the declaration and lose every colour. A block under `@supports not (color: light-dark(#000, #fff))` repeats the tokens as plain light and dark values.
 
 ## Choose the look before building it
@@ -30,6 +30,11 @@ Choose one direction before styling every screen. The shared file made the later
 
 ## Pitfall
 The fallback block is a second copy of the tokens. It drifts when a token changes. `src/styles/__tests__/tokens.test.ts` splits the file at the `@supports not` line and checks that both copies hold the same values.
+
+## Check the theme the page used
+Afterglow starts a new visitor in dark. Only an explicit System choice follows the device. The light checks in five spec files still set the device preference alone. They all ran on dark pages.
+
+In `e2e/theme.ts`, `inTheme` writes `cinematch.theme` in an init script before navigation and checks `data-theme` on `html` after each test. Keep both halves. Remove the stored choice and the light check must fail even on a device that prefers light.
 
 ## Detect it again
 Change one token and run the unit tests. A failure in the tokens test means the fallback was not updated.
