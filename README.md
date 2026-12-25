@@ -1,7 +1,7 @@
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset=".github/assets/banner-dark.png">
-    <img src=".github/assets/banner-light.png" alt="CineMatch: five picks for your taste and tonight's mood" width="800">
+    <source media="(prefers-color-scheme: light)" srcset=".github/assets/banner-light.png">
+    <img src=".github/assets/banner-dark.png" alt="CineMatch: its name beside an old cinema on a street at sunset" width="800">
   </picture>
 </p>
 
@@ -12,17 +12,17 @@
 
 <p align="center">
   <a href="https://github.com/Vitalini/cinematch/actions/workflows/ci.yml"><img src="https://github.com/Vitalini/cinematch/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
-  <a href="LICENSE"><img src="https://img.shields.io/badge/licence-MIT-14565c" alt="Licence: MIT"></a>
-  <img src="https://img.shields.io/badge/node-%3E%3D22.13-1d1915?logo=node.js&logoColor=white" alt="Node.js 22.13 or newer">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/licence-MIT-a53318" alt="Licence: MIT"></a>
+  <img src="https://img.shields.io/badge/node-%3E%3D22.13-16141e?logo=node.js&logoColor=white" alt="Node.js 22.13 or newer">
   <img src="https://img.shields.io/badge/TypeScript-strict-3178c6?logo=typescript&logoColor=white" alt="TypeScript">
   <a href="https://www.wikidata.org/wiki/Wikidata:Licensing"><img src="https://img.shields.io/badge/data-Wikidata%20CC0-339966" alt="Data: Wikidata CC0"></a>
-  <a href="CONTRIBUTING.md"><img src="https://img.shields.io/badge/PRs-welcome-f2795a" alt="PRs welcome"></a>
+  <a href="CONTRIBUTING.md"><img src="https://img.shields.io/badge/PRs-welcome-ff9e79" alt="PRs welcome"></a>
 </p>
 
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset=".github/assets/hero-dark.webp">
-    <img src=".github/assets/hero-light.webp" alt="The Tonight screen: twelve mood buttons and five picks, each with the reason it was chosen" width="900">
+    <source media="(prefers-color-scheme: light)" srcset=".github/assets/hero-light.webp">
+    <img src=".github/assets/hero-dark.webp" alt="Tonight after a mood is chosen: one film open over its own drawn scene, with the reason it was picked, and the other four beside it" width="900">
   </picture>
 </p>
 
@@ -56,6 +56,8 @@ baselines, and every step runs on your laptop from open data. No account, no API
 - **Admin**: curate titles, add from Wikidata, run maintenance jobs, manage profiles and restore backups.
 - **For other programs**: a [public API](#use-cinematch-in-your-own-application) with no key, and an
   [MCP server](#use-cinematch-from-an-ai-assistant-mcp) for AI assistants.
+- **A drawn scene for every film**, made in the browser from its genre, year and tone. No posters and no
+  image downloads.
 - **Light and dark themes**, a phone layout, installable as a PWA.
 - **No account, local data.** The profile is anonymous and bound to a signed cookie on your
   device. The fonts and icons ship with the app, so no page asks another host for anything.
@@ -94,10 +96,10 @@ For films with the same title, popularity (Wikidata sitelinks) decides the order
 Among films within 10% of the highest sitelink count for that title, acclaim decides.
 "Ghost in the Shell" (1995) now comes before the 2017 film.
 
-**The reason line starts with a film fact:** a film you loved that it resembles, or its director.
-At most two cards share a word set, and no word restates the chosen mood. Open More for the full
-reasons, plot, sources and rating controls. A card names one genre: Animation for an animated film,
-else the primary genre.
+**The reason line starts with a film fact:** a film you loved that it resembles, or its director. At
+most two cards share a word set, and no word restates the chosen mood. Open "More about this film"
+for the full reasons, plot and sources; "Seen it" asks for a rating. A card names one genre:
+Animation for an animated film, else the primary genre.
 
 Rating packs put primary-genre films first and allow one film per franchise; Animation uses its
 bucket, with family films only for a Kids-only profile.
@@ -754,45 +756,45 @@ scheduled jobs, live log streaming, edits to cast and descriptions, and mood axe
 
 <table>
   <tr>
-    <td width="33%"><img src=".github/assets/picks-phone.webp" alt="Picks on a phone"></td>
-    <td width="33%"><img src=".github/assets/rating-card.webp" alt="A cozy film pick with Loved it selected"></td>
-    <td width="33%"><img src=".github/assets/phone-dark.webp" alt="Stats on a phone, dark theme"></td>
+    <td width="33%"><img src=".github/assets/picks-phone.webp" alt="Picks on a phone: the open film over its scene, with its reason and three actions"></td>
+    <td width="33%"><img src=".github/assets/rating-card.webp" alt="An open pick with Loved it chosen from the three ratings"></td>
+    <td width="33%"><img src=".github/assets/phone-dark.webp" alt="Stats on a phone: films seen, time watched and the split of ratings"></td>
   </tr>
   <tr>
-    <td align="center">Picks on a phone</td>
-    <td align="center">A cozy pick rated Loved it</td>
-    <td align="center">Stats on a phone, dark theme</td>
+    <td align="center">One film open, four more a tap away</td>
+    <td align="center">Three ratings, one tap</td>
+    <td align="center">Stats on a phone</td>
   </tr>
   <tr>
-    <td colspan="2"><img src=".github/assets/search-dark.webp" alt="Search by a director's name, dark theme"></td>
-    <td><img src=".github/assets/series-card.webp" alt="A TV series card with Loved it selected"></td>
+    <td colspan="2"><img src=".github/assets/search-dark.webp" alt="Search for a director's name: his films in rows, each with a small scene"></td>
+    <td><img src=".github/assets/series-card.webp" alt="A series opened in Search, marked as seen in full, with Loved it chosen"></td>
   </tr>
   <tr>
-    <td colspan="2" align="center">Search by title or by a director or an actor</td>
+    <td colspan="2" align="center">Search by title, director or actor</td>
     <td align="center">TV series with seasons and watch time</td>
   </tr>
   <tr>
-    <td colspan="3" align="center"><img src=".github/assets/about-phone.webp" width="390" alt="The About you screen on a phone"></td>
+    <td colspan="3" align="center"><img src=".github/assets/about-phone.webp" width="390" alt="The first visit on a phone: the cinema street over the first optional questions"></td>
   </tr>
   <tr>
     <td colspan="3" align="center">Optional answers shape your starting point</td>
   </tr>
   <tr>
-    <td colspan="3" align="center"><img src=".github/assets/taste-phone.webp" width="390" alt="Taste on a phone with the starting-point summary and first films"></td>
+    <td colspan="3" align="center"><img src=".github/assets/taste-phone.webp" width="390" alt="Taste on a phone in the light theme: films as scenes, each with three ratings on it"></td>
   </tr>
   <tr>
-    <td colspan="3" align="center">Rate films and explore theme packs</td>
+    <td colspan="3" align="center">Rate films and explore theme packs, here in the light theme</td>
   </tr>
   <tr>
-    <td colspan="3"><img src=".github/assets/stats.webp" alt="Stats with three rating levels and earned badges"></td>
+    <td colspan="3"><img src=".github/assets/stats.webp" alt="Stats on a laptop: the numbers, the three rating levels and the badges"></td>
   </tr>
   <tr>
-    <td colspan="3" align="center">Rating levels and earned badges</td>
+    <td colspan="3" align="center">Stats: rating levels and badges</td>
   </tr>
 </table>
 
-Screenshots come from a demo profile. Taste, rating, series and Stats images show the three-level
-ratings and badges.
+The pictures come from the small fixture catalogue and a demo profile. `npm run shots -- readme` draws
+them again.
 
 ## Data and licences
 
@@ -881,6 +883,7 @@ Say where the pictures go with `SHOTS_DIR`:
 ```bash
 SHOTS_DIR=/tmp/shots npm run shots                       # all of them
 SHOTS_DIR=/tmp/shots npm run shots -- --grep search      # only the states of Search
+npm run shots -- readme                                  # the pictures of this README, in .github/assets
 ```
 
 Without `SHOTS_DIR` they go to `cinematch-shots` in the temporary folder of the system, never into the
