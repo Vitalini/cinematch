@@ -3,8 +3,8 @@ import { z } from 'zod';
 import type { Db } from '../db/client.ts';
 import { titleOverride, tvSeries, tvSeriesWatch } from '../db/schema.ts';
 import { ANIMATED_CLASSES, MINISERIES_CLASS } from '../data/wikidata/series-classes.ts';
-import { wikipediaUrl } from './films.ts';
 import { applySeriesOverride, seriesOverrideJoin } from './overrides.ts';
+import { wikipediaUrl } from './wikipedia-url.ts';
 
 /** Episodes assumed per season when Wikidata has a season count but no episode count. */
 export const EPISODES_PER_SEASON = 10;

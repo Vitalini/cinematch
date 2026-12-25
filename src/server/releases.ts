@@ -9,7 +9,7 @@ import { anyRule, minorRule, type Suitability } from '../engine/age.ts';
 import { recommend } from '../engine/recommend.ts';
 import type { Company, RecommendProfile } from '../engine/types.ts';
 import { suitabilitySql } from './candidates.ts';
-import { filmViews, wikipediaUrl, type FilmView } from './films.ts';
+import { filmViews, type FilmView } from './films.ts';
 import { filmEffective, moodEffective } from './overrides.ts';
 import { titleStates } from './reactions.ts';
 import { cardLines, type TitleMark } from './reason-line.ts';
@@ -18,6 +18,7 @@ import { reasonFilms } from './recommend-core.ts';
 import { engineProfile } from './recommend-service.ts';
 import { requestDay } from './request-day.ts';
 import type { Runtime } from './runtime.ts';
+import { wikipediaUrl } from './wikipedia-url.ts';
 
 /** `now`: first reported release in the last 56 days. `soon`: in the next 90 days. Neither says that a cinema shows a film today. */
 export const RELEASE_WINDOWS = ['now', 'soon'] as const;

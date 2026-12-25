@@ -395,6 +395,18 @@ Waits on: the redesign branch in `main`.
 - **Verification:** the gate prints `PASS`; no engine snapshot changed; the public import of `src/server/session.ts` in a scratch file makes `eslint` fail.
 - **Next unit needs:** `PublicRuntime` with `admitted`, the `Film` and `Pick` schemas, the error helper.
 
+**Deviations of U1 from this plan:**
+
+| Planned | Built | Reason |
+|---|---|---|
+| The import rule allows `admin/access.ts` in U3 | `admin/access.ts` and `admin/peer.ts` are allowed now | The fixed check for this machine needs them |
+| No separate file for the route wrapper | `src/server/public/route.ts` | The app wrapper prints the error message; the public one prints its class only |
+| `wikipediaUrl` stays in `films.ts` | `src/server/wikipedia-url.ts` | `films.ts` reads profiles, so the public code cannot import it |
+| `releaseDate` is the stored day | Null when only the year is known | The stored day is then a placeholder, 1 January |
+| `untaggedBefore` for a film with a date or a year | A film with neither counts as new | Its age is unknown, so the safe side holds |
+| `Runtime` unchanged | `sourceInMemory` and `revision` | The public runtime must know the backend and when the catalogue changed |
+| `understood.dropped` always | Left out when the text names a known film outside the band | The answer must not repeat that title |
+
 ### U2. Search, similar films and film facts
 
 - **Goal:** a caller can find an id, get films like it, and read its facts with the licences.

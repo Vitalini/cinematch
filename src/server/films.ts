@@ -10,6 +10,7 @@ import type { AboutYou } from './about-answers.ts';
 import { meanCriticScore, suitabilitySql, textArray, withoutNeverSql } from './candidates.ts';
 import { filmEffective, moodEffective } from './overrides.ts';
 import { requestDay } from './request-day.ts';
+import { wikipediaUrl } from './wikipedia-url.ts';
 
 /** What a card shows about a film. Display data only: none of it feeds the ranking. */
 export interface FilmView {
@@ -59,8 +60,6 @@ type FilmViewRow = {
   award_wins: number;
   directors: string[];
 };
-
-export const wikipediaUrl = (title: string) => `https://en.wikipedia.org/wiki/${encodeURIComponent(title.replace(/ /g, '_'))}`;
 
 function toView(r: FilmViewRow, today: string): FilmView {
   const genres = r.primary_genre ? [r.primary_genre, ...r.genre_buckets.filter((g) => g !== r.primary_genre)] : r.genre_buckets;

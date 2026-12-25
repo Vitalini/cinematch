@@ -7,6 +7,7 @@ import { loadFixtureCatalog } from '../../db/fixture-catalog.ts';
 import { loadFixture } from '../../db/load-fixture.ts';
 import { film, filmMood, profile, reaction } from '../../db/schema.ts';
 import { byTitle, fixtureCandidates, fixtureTaggedCandidates, fixtureTags, fixtureVector, input } from '../../engine/__tests__/fixture-source.ts';
+import { NO_RULE } from '../../engine/age.ts';
 import { buildFilters, familyFilm, passesFilters } from '../../engine/filters.ts';
 import { freshWindow } from '../../engine/fresh.ts';
 import { createMemorySource } from '../../engine/memory-source.ts';
@@ -308,6 +309,36 @@ describe('the kids rules on the tagged fixture DB: SQL and engine agree', () => 
     }
   });
 
+  it('reads `untaggedBefore` in SQL as the engine does, for each kind of date', async () => {
+    const id = byTitle('Perfect Days');
+    const base = fixtureTaggedCandidates.find((c) => c.id === id)!;
+    const dates = ['2022-05-31', '2022-06-01', '2031-03-01', '2022-01-01', '2021-01-01', null] as const;
+    const [savedFilm] = await tagged.db.select({ releaseDate: film.releaseDate, year: film.year }).from(film).where(eq(film.id, id));
+    const [savedMood] = await tagged.db.select().from(filmMood).where(eq(filmMood.filmId, id));
+    const shown: boolean[] = [];
+    try {
+      for (const isTagged of [false, true]) {
+        const tags = isTagged ? { family: false, tagMinAge: 8 } : { family: null, tagMinAge: null };
+        await tagged.db.update(filmMood).set(tags).where(eq(filmMood.filmId, id));
+        const mood = { ...base.mood!, family: tags.family, ageMin: tags.tagMinAge };
+        for (const releaseDate of dates) {
+          for (const year of [2014, 2022, null]) {
+            await tagged.db.update(film).set({ releaseDate, year }).where(eq(film.id, id));
+            const filters: Filters = { ...buildFilters(input({}, { suitability: { ...NO_RULE, teenAge: 17, untaggedBefore: '2022-06-01' } })), onlyIds: new Set([id]) };
+            const inSql = (await sqlIds(filters)).length === 1;
+            expect(inSql, JSON.stringify({ isTagged, releaseDate, year })).toBe(passesFilters({ ...base, releaseDate, year, tagged: isTagged, mood }, filters));
+            shown.push(inSql);
+          }
+        }
+      }
+      expect(shown.slice(0, 18).filter(Boolean)).toHaveLength(7);
+      expect(shown.slice(18).every(Boolean)).toBe(true);
+    } finally {
+      await tagged.db.update(film).set(savedFilm!).where(eq(film.id, id));
+      await tagged.db.update(filmMood).set(savedMood!).where(eq(filmMood.filmId, id));
+    }
+  });
+
   it('hides a fresh-lane film without tags from kids and minors, and a film with a higher tag age from minors, on every mix of lane, family, tag age and rating', async () => {
     const id = byTitle('Perfect Days');
     const base = fixtureTaggedCandidates.find((c) => c.id === id)!;
@@ -317,6 +348,7 @@ describe('the kids rules on the tagged fixture DB: SQL and engine agree', () => 
     const cases: Array<[string, RecommendInput, boolean]> = [
       ...rules.map(([name, req]): [string, RecommendInput, boolean] => [name, req, true]),
       ...[13, 15, 16, 17].map((age): [string, RecommendInput, boolean] => [`a viewer of ${age}`, input({}, { viewer: { birthYear: 2025 - age, refYear: 2026 } }), true]),
+      ['a teen band', input({}, { suitability: { ...NO_RULE, teenAge: 16 } }), true],
       ['a viewer of 18', input({}, { viewer: { birthYear: 2007, refYear: 2026 } }), false],
       ['no year of birth', input(), false],
     ];
@@ -425,6 +457,16 @@ describe('the similarity scale cache', () => {
       await h.db.execute(sql`insert into film_embedding (film_id, model, embedding, text_hash) values (${id}, ${row.model}, ${stored}::vector, ${row.text_hash})`);
     }
     expect(await cached.similarityScales(refs)).toEqual(before);
+  });
+
+  it('keeps films only when asked to: any other vector is measured on every call', async () => {
+    const cache = createScaleCache(undefined, { filmsOnly: true });
+    const refs = [ref('Arrival'), ref('Arrival', false)];
+    const { calls, measure } = counted();
+    expect(await cache.scales(h.db, refs, measure)).toEqual(await pg.similarityScales(refs));
+    expect(await cache.scales(h.db, refs, measure)).toEqual(await pg.similarityScales(refs));
+    expect(calls).toEqual([2, 1]);
+    expect(cache.size).toBe(1);
   });
 
   it('keeps at most its bound, dropping the least recently used, and still answers every reference', async () => {
