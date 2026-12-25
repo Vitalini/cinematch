@@ -387,6 +387,24 @@ test('a request typed for the kids holds for the shelf until the next request', 
   await expect.poll(() => titles(page)).toHaveLength(3);
 });
 
+test('a request typed for the kids has the films of the kids on the shelf before its first picks', async ({ page }) => {
+  let release = () => {};
+  const held = new Promise<void>((r) => (release = r));
+  await page.route('**/api/v1/recommend', async (route) => {
+    await held;
+    await route.continue().catch(() => {});
+  });
+  await openTonight(page);
+  const field = page.getByLabel(t.tonight.textLabel);
+  await field.fill('a cozy film with the kids');
+  await field.press('Enter');
+  await expect.poll(() => titles(page)).toEqual(['Paddington 2']);
+  await expect(page.getByTestId('releases-soon')).toHaveCount(0);
+  release();
+  await expect(pickCards(page).first()).toBeVisible();
+  expect(await titles(page)).toEqual(['Paddington 2']);
+});
+
 test('a failed load says so and leaves the picks alone; no answer comes from the public list', async ({ page }) => {
   const open: string[] = [];
   page.on('request', (r) => new URL(r.url()).pathname === '/api/public/v1/fresh' && open.push(r.url()));
