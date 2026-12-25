@@ -59,7 +59,15 @@ export default tseslint.config(
     },
   },
   {
-    files: ['src/server/candidates.ts', 'src/server/reason-line.ts', 'src/server/reason-templates.ts', 'src/eval/**/*.ts', 'src/data/axes/**/*.ts', 'src/data/embed/**/*.ts', 'src/llm/**/*.ts'],
+    // The engine and the public API have their own blocks. This one: what feeds or words a pick, and the text and facts behind it.
+    files: [
+      'src/server/{candidates,reason-line,reason-templates,recommend-service,build-profile,profile,themes,theme-ids,scale-cache,search,parse-text,text-names,request-parts,rating,overrides}.ts',
+      'src/data/{wikidata,wikipedia}/**/*.ts',
+      'src/eval/**/*.ts',
+      'src/data/axes/**/*.ts',
+      'src/data/embed/**/*.ts',
+      'src/llm/**/*.ts',
+    ],
     ignores: ['**/__tests__/**'],
     rules: { 'no-restricted-imports': ['error', TMDB_BAN] },
   },

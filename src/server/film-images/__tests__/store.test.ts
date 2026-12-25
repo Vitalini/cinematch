@@ -280,8 +280,10 @@ describe('a full disk', () => {
   });
 
   it('reads the free space of the real disk', async () => {
-    const store = createImageStore({ dir, fetch: imageHost() as typeof fetch, log: () => {} });
+    const store = createImageStore({ dir, fetch: imageHost() as typeof fetch, log: (l) => void lines.push(l) });
     expect(await store.image(want(1))).toMatchObject({ type: 'image/jpeg' });
+    // Stored, or refused because this disk is short of room: never an error of the read.
+    if (stored().length === 0) expect(lines).toEqual([expect.stringContaining('less than 1 GB is free')]);
   });
 });
 

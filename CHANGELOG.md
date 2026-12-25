@@ -111,6 +111,7 @@ no releases yet.
 - HTTP API under `/api/v1` and a command-line `npm run recommend`.
 - `TMDB_DISPLAY=off` hides all TMDB data while the token stays set. The server can fetch and keep film
   images (`FILM_IMAGES=on`); no page shows them yet. Without a token, stored TMDB data is hidden.
+  `/api/v1` answers no longer hold the address of a TMDB poster (`tmdb.posterUrl`).
 - Optional layers, off by default: a TMDB rating (display only), LLM parsing and
   reason wording, and an LLM batch tagger.
 - Quiet gate (`npm run gate`): secret scan over the tree and history, personal-data scan, type

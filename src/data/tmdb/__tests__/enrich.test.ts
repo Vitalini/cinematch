@@ -343,6 +343,26 @@ describe('the commands', () => {
     expect(readdirSync(folder)).toEqual([]);
   });
 
+  it('tmdb:purge: with no server it opens the folder itself and deletes the rows', async () => {
+    const folder = join(dir, 'pglite');
+    const rows = async (change?: (db: DbHandle['db']) => Promise<unknown>) => {
+      const own = await openDb(`pglite:${folder}`);
+      await change?.(own.db);
+      const found = await own.db.select().from(tmdbDisplay);
+      await own.close();
+      return found.length;
+    };
+    expect(
+      await rows(async (db) => {
+        await db.insert(film).values({ id: 'Q1', title: 'Made Up', year: 2001, sitelinks: 1 });
+        await db.insert(tmdbDisplay).values({ filmId: 'Q1', tmdbId: 1 });
+      }),
+    ).toBe(1);
+    await purgeCommand(['--dir', folder], { log });
+    expect(lines).toEqual([expect.stringMatching(/^tmdb: 1 rows and \d+ image files deleted$/)]);
+    expect(await rows()).toBe(0);
+  });
+
   it('prints SKIP and creates no folder without a token or a logo', async () => {
     const folder = join(dir, 'pglite');
     vi.stubEnv('TMDB_API_TOKEN', '');
@@ -359,7 +379,9 @@ describe('the commands', () => {
 });
 
 describe('TMDB stays display-only', () => {
-  const RANKING_CODE = ['src/engine', 'src/server/candidates.ts', 'src/server/recommend-core.ts', 'src/server/reason-line.ts', 'src/server/reason-templates.ts', 'src/eval', 'src/data/axes', 'src/data/embed', 'src/llm', 'src/server/public', 'src/app/api/public'];
+  /** What feeds or words a pick, beside the candidates and the reasons. */
+  const PICK_CODE = ['recommend-service', 'build-profile', 'profile', 'themes', 'theme-ids', 'scale-cache', 'search', 'parse-text', 'text-names', 'request-parts', 'rating', 'overrides'];
+  const RANKING_CODE = [...PICK_CODE.map((name) => `src/server/${name}.ts`), 'src/engine', 'src/server/candidates.ts', 'src/server/recommend-core.ts', 'src/server/reason-line.ts', 'src/server/reason-templates.ts', 'src/eval', 'src/data/axes', 'src/data/embed', 'src/llm', 'src/server/public', 'src/app/api/public'];
   const files = (path: string): string[] => {
     const full = fromRoot(path);
     if (statSync(full).isFile()) return [path];
@@ -393,6 +415,9 @@ describe('TMDB stays display-only', () => {
       ['src/server/public/x.ts', '../film-images/store.ts'],
       ['src/server/public/runtime.ts', '../film-images/store.ts'],
       ['src/app/api/public/v1/x/route.ts', '../../../../../data/tmdb/image-address.ts'],
+      ['src/data/wikipedia/x.ts', '../tmdb/images.ts'],
+      ['src/data/wikidata/x.ts', '../tmdb/images.ts'],
+      ...PICK_CODE.map((name) => [`src/server/${name}.ts`, './film-images/layer.ts'] as const),
     ] as const;
     for (const [file, module] of banned) expect(await rules(`import * as x from '${module}';\nexport const y = x;\n`, file), file).toContain('no-restricted-imports');
   });

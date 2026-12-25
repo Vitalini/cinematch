@@ -15,11 +15,11 @@ import { handleFresh, handleHealth, handleLists, handleOnboardingGet, handleProf
 import { createPgSource } from '../../candidates.ts';
 import { filmViews, tmdbShown } from '../../films.ts';
 import { requestDay } from '../../request-day.ts';
-import { createRuntime, type Runtime } from '../../runtime.ts';
+import { createRuntime, warmUp, type Runtime } from '../../runtime.ts';
 import { COOKIE_NAME, signProfileId } from '../../session.ts';
 import { filmImagesOn, filmImagesShown, tmdbDisplayOn } from '../layer.ts';
 import { filmImageRoute } from '../route.ts';
-import { createImageStore, DAY_MS, MIN_FREE_BYTES, pathTag, pictureKey } from '../store.ts';
+import { createImageStore, DAY_MS, filmImageStore, MIN_FREE_BYTES, pathTag, pictureKey } from '../store.ts';
 import { sweepFilmImages } from '../sweep.ts';
 import { fakeImage, imageHost } from './helpers.ts';
 
@@ -195,6 +195,22 @@ describe('the clean-up of files', () => {
     put(good, file(BOTH, '/p.jpg', { size: 'w342', age: 151 }), file(BOTH, '/before.jpg'), file(CHANGED, '/none.jpg'), `${good}.tmp`, file(OLD, '/o.jpg'));
     expect(await sweepFilmImages(h.db, { store: newStore() })).toMatchObject({ rows: 1 });
     expect(stored()).toEqual([good]);
+    expect((await h.db.select().from(tmdbDisplay)).map((r) => r.filmId)).toEqual([BOTH]);
+  });
+
+  it('runs at the start of the server', async () => {
+    await h.db.insert(tmdbDisplay).values([row(BOTH, '/p.jpg', null), row(OLD, '/o.jpg', null, 181)]);
+    const swept = vi.spyOn(filmImageStore(), 'sweep').mockResolvedValue(0);
+    const server = ((globalThis as Record<symbol, { runtime?: Promise<Runtime> }>)[Symbol.for('cinematch.server')] ??= {});
+    const before = server.runtime;
+    server.runtime = Promise.resolve({ ...rt, scaleCache: null });
+    try {
+      warmUp();
+      await vi.waitFor(() => expect(swept).toHaveBeenCalledWith(new Set([pictureKey(BOTH, 'poster', '/p.jpg')])));
+    } finally {
+      server.runtime = before;
+      swept.mockRestore();
+    }
     expect((await h.db.select().from(tmdbDisplay)).map((r) => r.filmId)).toEqual([BOTH]);
   });
 

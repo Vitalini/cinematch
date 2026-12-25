@@ -433,11 +433,13 @@ behaves exactly as with no keys, and each command prints `SKIP: <reason>` and ex
   [a local cache of images](https://www.themoviedb.org/talk/5accf23b0e0a267f9a00fc6d). A forum post
   does not change the terms.
 - **What TMDB can see**: the address of your server, the films the enrichment asks for and, with film
-  images on, which image files the server fetched, each about once in 150 days. The browser never
-  asks TMDB. No rating of yours, answer, profile or cookie is sent.
-- **How long it stays**: a TMDB row is deleted after 180 days, and an image file after 150. Images take
-  at most 512 MB in `data/cache/tmdb-images`. The clean-up runs at the start of the server, after
-  `npm run tmdb:enrich`, after a restore and with each refresh of the new releases.
+  images on, which image files the server fetched, each usually once in 150 days. That is a weak hint
+  of which films people here looked at. The browser never asks TMDB. No rating of
+  yours, answer, profile or cookie is sent.
+- **How long it stays**: a TMDB row is not used after 180 days, and an image file not after 150. The next
+  clean-up deletes them. It runs at the start of the server, after `npm run tmdb:enrich`, after a
+  restore, and after a refresh of the new releases that the server runs. A server that runs for months
+  with none of these needs a restart. Images take at most 512 MB in `data/cache/tmdb-images`.
   `npm run tmdb:purge` deletes all rows and image files at once; with a Postgres database, stop the
   server first. A browser can keep an image for one more day, and a backup made earlier still holds
   the rows: delete those backups too.

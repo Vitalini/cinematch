@@ -504,3 +504,6 @@ Consequences for the units:
 | U3 | The sweep is `src/server/film-images/sweep.ts`, the age rule `rows.ts`, the logo path `src/data/tmdb/logo.ts` | the page bundle does not pull in the commands |
 | U3 | A sweep also stops the storing of a download that still waited for its turn (a defect of U2) | after a purge such a file would stay without a row |
 | U3 | The unit tests use their own cache folder (`vitest.config.ts`) | a purge in a test would empty the image folder of the install |
+| U1-U3 (review) | An image folder that cannot be read fails the purge; before, the command said "0 files" and ended well. A file is served for less than 150 days, and not at all when its day is still to come | a purge must not pass for done; "at most 150 days" |
+| U1-U3 (review) | The lint ban and the source test also cover the profile, search, theme and text modules of `src/server` and the Wikidata and Wikipedia readers | they feed or word a pick too |
+| U1-U3 (review) | About links the terms only. The links to the staff statements and the hint of taste are in README; both come to About in U4 | no screen shows an image yet, so the server fetches none for a person who only uses the pages |
