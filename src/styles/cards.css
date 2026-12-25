@@ -30,206 +30,373 @@
   pointer-events: none;
 }
 
-/* Cards. A film card is a title on a colour block, then the reason, the credits and the actions on
-   the surface, and more on demand. */
+/* The picks: one film is open. Its picture lies across the top of the page, under the header and the
+   folded request, and the page colour rises over it to hold the text. */
 .card-list {
-  display: grid;
-  gap: var(--space-4);
   /* A card that changes height moves what is under it, not the page. */
   overflow-anchor: none;
 }
 
-.card {
+/* No box around it is positioned, so it measures from the top of the page and takes its whole width. */
+.card-scene {
+  position: absolute;
+  inset: 0 0 auto;
+  z-index: -1;
   overflow: hidden;
-  border: 1px solid var(--rule);
-  border-radius: var(--radius-m);
-  background: var(--surface);
+  height: 347px;
 }
 
-.card-film {
+.card-scene > .film-art {
+  left: -28%;
+  width: 130%;
+}
+
+/* Text starts at 68% of the height, where the page colour is 94%. */
+.card-scene::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    color-mix(in srgb, var(--night) 72%, transparent),
+    transparent 34%,
+    color-mix(in srgb, var(--bg) 15%, transparent) 48%,
+    color-mix(in srgb, var(--bg) 94%, transparent) 68%,
+    var(--bg)
+  );
+}
+
+.card-head {
   position: relative;
+  min-width: 0;
+  padding-top: 171px;
 }
 
-.card-block {
-  display: grid;
-  align-content: start;
-  gap: var(--space-2);
-  padding: var(--space-4);
+.card-name {
+  font-size: var(--text-film);
+  line-height: 0.96;
+  overflow-wrap: break-word;
+  text-wrap: balance;
+}
+
+.card-name-long {
+  font-size: var(--text-film-long);
+  line-height: var(--leading-xl);
 }
 
 .card-facts {
   display: flex;
+  flex-wrap: wrap;
   align-items: baseline;
-  justify-content: space-between;
-  gap: var(--space-3);
+  gap: 0 var(--space-3);
+  color: var(--ink-muted);
+  font-size: var(--text-facts);
   line-height: var(--leading-s);
+}
+
+.card-name + .card-facts {
+  margin-top: 13px;
 }
 
 .card-fresh {
-  flex: none;
-  padding: 0 var(--space-2);
-  border-radius: var(--radius-s);
-  background: var(--surface);
   color: var(--ink);
+  font-weight: var(--weight-semibold);
 }
 
-.card-name {
-  font-size: var(--text-xl);
-  line-height: var(--leading-xl);
-  overflow-wrap: break-word;
+.card-reason {
+  display: flex;
+  gap: 10px;
+  margin-top: 17px;
 }
 
-.card-feel {
-  line-height: var(--leading-s);
-}
-
-/* The colour of a title block: the genre family and the tone (title-block.ts). */
-.block-neutral {
-  background: var(--block-neutral);
-  color: var(--ink);
-}
-
-.block-warm-light {
-  background: var(--block-warm-light);
-  color: var(--block-ink);
-}
-
-.block-warm-mid {
-  background: var(--block-warm-mid);
-  color: var(--block-ink);
-}
-
-.block-warm-deep {
-  background: var(--block-warm-deep);
-  color: var(--block-ink-deep);
-}
-
-.block-rose-light {
-  background: var(--block-rose-light);
-  color: var(--block-ink);
-}
-
-.block-rose-mid {
-  background: var(--block-rose-mid);
-  color: var(--block-ink);
-}
-
-.block-rose-deep {
-  background: var(--block-rose-deep);
-  color: var(--block-ink-deep);
-}
-
-.block-blue-light {
-  background: var(--block-blue-light);
-  color: var(--block-ink);
-}
-
-.block-blue-mid {
-  background: var(--block-blue-mid);
-  color: var(--block-ink);
-}
-
-.block-blue-deep {
-  background: var(--block-blue-deep);
-  color: var(--block-ink-deep);
-}
-
-.block-violet-light {
-  background: var(--block-violet-light);
-  color: var(--block-ink);
-}
-
-.block-violet-mid {
-  background: var(--block-violet-mid);
-  color: var(--block-ink);
-}
-
-.block-violet-deep {
-  background: var(--block-violet-deep);
-  color: var(--block-ink-deep);
-}
-
-.block-green-light {
-  background: var(--block-green-light);
-  color: var(--block-ink);
-}
-
-.block-green-mid {
-  background: var(--block-green-mid);
-  color: var(--block-ink);
-}
-
-.block-green-deep {
-  background: var(--block-green-deep);
-  color: var(--block-ink-deep);
-}
-
-.card-content {
-  display: grid;
-  align-content: start;
-  gap: var(--space-3);
-  padding: var(--space-4) var(--space-4) var(--space-2);
+.card-reason > .icon {
+  width: 22px;
+  height: 22px;
+  margin-top: 1px;
+  color: var(--accent);
 }
 
 .card-why {
-  font-size: var(--text-m);
-  line-height: var(--leading-m);
+  min-width: 0;
+  font-size: var(--text-reason);
+  font-weight: var(--weight-reason);
+  line-height: 1.25;
   overflow-wrap: break-word;
-}
-
-.card-credits {
-  color: var(--ink-muted);
-  line-height: var(--leading-s);
+  text-wrap: pretty;
 }
 
 .card-row {
   display: grid;
   justify-items: start;
   gap: var(--space-2);
+  margin-top: 20px;
 }
 
-/* The words line up with the text above; the target keeps its size. */
-.card-film .link-button {
-  margin-left: -4px;
+/* The row of films, and under it what is known about the set. */
+.card-under {
+  display: grid;
+  gap: var(--space-3);
+  min-width: 0;
+  margin-top: 22px;
+}
+
+.results-notes {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.results-notes:not(:has(> :is(:not(:empty), [data-waiting]))) {
+  display: none;
+}
+
+.pick-thumbs {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 9px;
+}
+
+.pick-thumbs-title,
+.pick-thumb-text {
+  display: none;
+}
+
+.pick-thumb {
+  display: block;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-s);
+  background: none;
+  color: var(--ink);
+  text-align: left;
+}
+
+.pick-thumb-art {
+  display: block;
+  overflow: hidden;
+  height: 53px;
+  border-radius: var(--radius-s);
+}
+
+.pick-thumb[aria-current='true'] > .pick-thumb-art {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.pick-thumb[aria-current='true']:focus-visible {
+  outline-offset: 6px;
+}
+
+/* The detail: the feel on a panel, then the reasons, the facts and sources, the rating and Hide. */
+.card-about {
+  position: relative;
+  min-width: 0;
+  margin-top: 22px;
 }
 
 .card-more {
-  justify-self: start;
   gap: var(--space-1);
+  text-decoration: none;
+}
+
+/* "Less" stands in the head of the first part. */
+.card-more[aria-expanded='true'] {
+  position: absolute;
+  top: 5px;
+  right: 12px;
+  z-index: 1;
 }
 
 .card-more .icon {
-  width: 20px;
-  height: 20px;
+  width: 18px;
+  height: 18px;
 }
 
-.card-more[aria-expanded='true'] .icon {
+.card-more[aria-expanded='false'] .icon {
   transform: rotate(180deg);
 }
 
-/* On a wide slot the title stands beside the text. */
-@container card-slot (min-width: 560px) {
-  .card-film {
-    display: grid;
-    grid-template-columns: 2fr 3fr;
-  }
-
-  .card-film > .card-details {
-    grid-column: 1 / -1;
-  }
+.card-details {
+  display: grid;
+  gap: var(--space-5);
+  padding-inline: 3px;
 }
 
-/* A card whose film is being replaced keeps its size under a skeleton. */
-.card-film[aria-busy='true'] > :is(.card-block, .card-content) {
+.card-details[hidden] {
+  display: none;
+}
+
+/* The words of a button without a fill line up with the text above; the target keeps its size. */
+.card-film .link-button {
+  margin-left: calc(-1 * var(--space-1));
+}
+
+/* A card whose film is being replaced keeps its size. The other films stay in reach. */
+.card-film[aria-busy='true'] > .card-head > :not(.card-finding),
+.card-film[aria-busy='true'] > .card-about {
   visibility: hidden;
 }
 
 .card-finding {
   position: absolute;
-  inset: 0;
-  display: grid;
-  grid-template-rows: 40% minmax(0, 1fr);
-  background: var(--surface);
+  inset: 171px 0 auto;
+}
+
+@media (min-width: 1000px) {
+  .card-film {
+    display: grid;
+    grid-template-columns: minmax(0, 1.42fr) minmax(0, 1fr);
+    grid-template-rows: minmax(310px, auto) auto;
+    column-gap: 7%;
+    align-items: start;
+  }
+
+  .card-scene {
+    height: 675px;
+  }
+
+  .card-scene > .film-art {
+    left: 0;
+    width: 100%;
+  }
+
+  /* Title, facts, reason and actions end before 56% of the width. The other films start where the
+     page has taken over. */
+  .card-scene::after {
+    background:
+      linear-gradient(color-mix(in srgb, var(--night) 84%, transparent), transparent 30%),
+      linear-gradient(transparent 46%, color-mix(in srgb, var(--bg) 90%, transparent) 80%, var(--bg) 94%),
+      linear-gradient(
+        90deg,
+        var(--bg) 3%,
+        color-mix(in srgb, var(--bg) 94%, transparent) 32%,
+        color-mix(in srgb, var(--bg) 65%, transparent) 56%,
+        transparent 74%
+      );
+  }
+
+  .card-head {
+    padding-top: 0;
+  }
+
+  .card-finding {
+    top: 0;
+  }
+
+  .card-name + .card-facts {
+    margin-top: 16px;
+  }
+
+  .card-reason {
+    margin-top: 25px;
+  }
+
+  .card-reason > .icon {
+    width: 26px;
+    height: 26px;
+    margin-top: 5px;
+  }
+
+  .card-row {
+    margin-top: 27px;
+  }
+
+  .card-under {
+    grid-row: 1 / span 2;
+    grid-column: 2;
+    margin-top: 310px;
+  }
+
+  .card-about {
+    grid-row: 2;
+    grid-column: 1;
+    margin-top: 12px;
+  }
+
+  .card-more[aria-expanded='true'] {
+    top: 15px;
+    right: 21px;
+  }
+
+  .pick-thumbs {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .pick-thumbs-title {
+    display: block;
+    margin-bottom: 3px;
+    font-size: var(--text-l);
+    font-weight: var(--weight-heading);
+    line-height: var(--leading-l);
+    letter-spacing: var(--tracking-heading);
+  }
+
+  .pick-thumb {
+    display: flex;
+    align-items: center;
+    gap: 17px;
+  }
+
+  .pick-thumb[aria-current='true'] {
+    display: none;
+  }
+
+  .pick-thumb-art {
+    flex: none;
+    width: 116px;
+    height: 61px;
+  }
+
+  .pick-thumb-text {
+    display: block;
+    min-width: 0;
+  }
+
+  .pick-thumb-name {
+    display: block;
+    font-size: var(--text-m);
+    font-weight: var(--weight-semibold);
+    line-height: var(--leading-l);
+    overflow-wrap: break-word;
+  }
+
+  .pick-thumb .card-facts {
+    margin-top: 3px;
+    font-size: var(--text-xs);
+  }
+}
+
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .pick-thumb-art img {
+    transition: transform 650ms var(--ease);
+  }
+
+  .pick-thumb:hover img {
+    transform: scale(1.06);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .card-scene > .film-art {
+    animation: scene-in 380ms var(--ease);
+  }
+
+  .card-details {
+    animation: detail-in 260ms var(--ease);
+  }
+}
+
+@keyframes scene-in {
+  from {
+    opacity: 0;
+    transform: scale(1.027);
+  }
+}
+
+@keyframes detail-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
 }
 
 /* What an action changed, or that it failed, where the action was. */
@@ -245,22 +412,6 @@
   color: var(--danger);
 }
 
-.card-list > li > [aria-live] {
-  padding-bottom: var(--space-1);
-}
-
-/* The detail: the reasons, the feel, the facts and sources, the rating and Hide. */
-.card-details {
-  display: grid;
-  gap: var(--space-5);
-  padding: var(--space-4);
-  border-top: 1px solid var(--rule);
-}
-
-.card-details[hidden] {
-  display: none;
-}
-
 .detail-section {
   display: grid;
   gap: var(--space-2);
@@ -268,15 +419,33 @@
 }
 
 .detail-title {
-  font-size: var(--text-l);
+  font-size: var(--text-m);
   line-height: var(--leading-l);
+}
+
+.card-film .feel-panel {
+  gap: var(--space-3);
+  margin-inline: -3px;
+  padding: 0 16px 20px;
+  border-radius: var(--radius-l);
+  background: var(--surface);
+}
+
+.card-film .feel-panel > .detail-title {
+  display: flex;
+  align-items: center;
+  min-height: 54px;
 }
 
 .card-reasons li,
 .detail-facts > div {
   padding: var(--space-2) 0;
-  border-top: 1px solid var(--rule);
   line-height: var(--leading-s);
+}
+
+.card-reasons li + li,
+.detail-facts > div {
+  border-top: 1px solid var(--rule);
 }
 
 .detail-facts > div {
@@ -289,50 +458,64 @@
   color: var(--ink-muted);
 }
 
+/* Four scales in two columns: five parts of a track, the film's part raised and filled. */
 .feel,
 .feel-scales {
   display: grid;
-  gap: var(--space-3);
+  gap: 16px;
   max-width: var(--measure);
+}
+
+.feel-scales {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px 24px;
 }
 
 .feel-words {
   display: flex;
   justify-content: space-between;
-  gap: var(--space-3);
+  gap: var(--space-2);
+  color: var(--ink-muted);
+  font-size: var(--text-2xs);
+  line-height: var(--leading-xs);
 }
 
 .feel-steps {
   display: grid;
   grid-template-columns: repeat(5, 1fr);
+  align-items: center;
   gap: 4px;
-  /* Room for the mark of the loved films under a step. */
-  padding-bottom: 14px;
+  height: 14px;
+  margin-top: 5px;
 }
 
 .feel-step {
   position: relative;
-  height: 8px;
-  border: 1px solid var(--rule-strong);
-  border-radius: var(--radius-s);
-  background: var(--surface-2);
+  height: 6px;
+  border-radius: var(--radius-pill);
+  background: var(--track);
 }
 
 .feel-step.is-film {
-  border-color: var(--ink);
-  background: var(--ink);
+  height: 10px;
+  background: var(--signal);
+}
+
+/* The mark of the loved films stands under its part. */
+.feel:has(.feel-loved) .feel-steps {
+  margin-bottom: 13px;
 }
 
 .feel-loved {
   width: 10px;
   height: 10px;
   border: 2px solid var(--ink);
-  border-radius: var(--radius-s);
+  border-radius: var(--radius-pill);
 }
 
 .feel-step > .feel-loved {
   position: absolute;
-  top: 9px;
+  top: calc(100% + 4px);
   left: 50%;
   transform: translateX(-50%);
 }
@@ -344,6 +527,7 @@
   align-items: center;
   gap: var(--space-1) var(--space-4);
   color: var(--ink-muted);
+  font-size: var(--text-2xs);
 }
 
 .feel-legend > span {
@@ -352,6 +536,36 @@
 
 .feel-legend .feel-step {
   width: 24px;
+}
+
+@media (max-width: 380px) {
+  .card-film .feel-panel {
+    padding-inline: 13px;
+  }
+
+  .feel-scales {
+    column-gap: 15px;
+  }
+}
+
+@media (min-width: 1000px) {
+  .detail-title {
+    font-size: var(--text-l);
+  }
+
+  .card-film .feel-panel {
+    padding: 10px 25px 26px;
+  }
+
+  .feel-scales {
+    gap: 22px 32px;
+  }
+
+  .feel-words,
+  .feel-legend,
+  .feel-legend > span {
+    font-size: var(--text-xs);
+  }
 }
 
 .card-excerpt {
@@ -406,11 +620,57 @@
   height: auto;
 }
 
-/* Card actions: worded buttons that wrap when the card is narrow. */
+/* Card actions: the main one is wider, and the three always stand in one row. */
 .card-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2);
+  display: grid;
+  grid-template-columns: minmax(0, 1.32fr) repeat(2, minmax(0, 1fr));
+  gap: 7px;
+  width: 100%;
+}
+
+.card-actions > .action {
+  min-height: var(--tap-main);
+  padding: 0 var(--space-1);
+  border-radius: var(--radius-pill);
+  border-color: transparent;
+  background: var(--surface-2) border-box;
+  font-size: var(--text-control);
+  font-weight: var(--weight-control);
+}
+
+.card-actions > .action-primary[aria-pressed='false'] {
+  background: var(--cta) border-box;
+  color: var(--cta-ink);
+  font-weight: var(--weight-semibold);
+}
+
+@media (hover: hover) {
+  .card-actions > .action:hover:not(:disabled) {
+    border-color: transparent;
+    background: var(--surface-3) border-box;
+  }
+
+  .card-actions > .action-primary[aria-pressed='false']:hover:not(:disabled) {
+    background: var(--cta-hover) border-box;
+  }
+}
+
+@media (max-width: 380px) {
+  .card-actions > .action {
+    gap: 3px;
+    font-size: var(--text-2xs);
+  }
+}
+
+@media (min-width: 1000px) {
+  .card-actions,
+  .card-row .rating-choice {
+    max-width: 485px;
+  }
+
+  .card-actions {
+    gap: 12px;
+  }
 }
 
 .card-hide {
@@ -460,11 +720,6 @@
   font-weight: var(--weight-semibold);
 }
 
-/* Each slot is a query container, so the wide card layouts key off the slot's width. */
-.card-list > li {
-  container: card-slot / inline-size;
-}
-
 .results.is-refreshing .card-list {
   opacity: 0.55;
   transition: opacity var(--dur-fast) var(--ease);
@@ -477,40 +732,71 @@
   align-items: center;
   justify-content: space-between;
   gap: 0 var(--space-3);
-  margin-bottom: var(--space-3);
 }
 
-/* A status line above a list (loading, updating, fewer picks) keeps clear of the first card. */
-.note + .card-list {
-  margin-top: var(--space-3);
+/* A failed request stands over the picks it left on the page, on a ground of its own. */
+.results > .state-error {
+  background: var(--surface);
 }
 
-/* A line for the words of a loading list, there before the words are, so they do not push the cards. */
-.loading-words {
-  min-height: 1.5rem;
-  color: var(--ink-muted);
+/* The words of a refresh lie over the picture and take no place. */
+.results-refreshing {
+  position: absolute;
+  padding: 2px 12px;
+  border-radius: var(--radius-pill);
+  background: var(--surface);
 }
 
-.loading-words + .card-list,
-.results > .state-error + * {
-  margin-top: var(--space-3);
-}
-
-/* "Show five more", under the cards across the column. */
+/* "Show five more", under the films across the column. */
 .picks-more {
   width: 100%;
-  margin-top: var(--space-5);
 }
 
-/* A loading card: the frame of a real one, with the title and the action row as bars. */
+/* A loading pick has the boxes of a real one, with a place for the words before they come. */
+.card-scene.skeleton > .skeleton-block {
+  height: 100%;
+}
+
 .skeleton-title {
   width: 60%;
-  height: 72px;
+  height: 52px;
+  border-radius: var(--radius-s);
+  background: var(--surface-3);
 }
 
-.skeleton-bar {
-  height: var(--tap);
-  border-radius: var(--radius-m);
+.card-words {
+  min-height: 101px;
+  padding-top: 13px;
+}
+
+.skeleton-actions {
+  display: flex;
+  gap: 7px;
+}
+
+.skeleton-actions > .skeleton-block {
+  flex: 1;
+  height: var(--tap-main);
+  border-radius: var(--radius-pill);
+}
+
+.skeleton-panel {
+  height: 180px;
+  border-radius: var(--radius-l);
+}
+
+@media (min-width: 1000px) {
+  .skeleton-title {
+    height: 108px;
+  }
+
+  .card-words {
+    min-height: 133px;
+  }
+
+  .skeleton-actions {
+    max-width: 485px;
+  }
 }
 
 /* The rating: three equal parts with a word each, one under the other where a word would not fit.

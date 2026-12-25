@@ -7,9 +7,9 @@ import type { FilmView } from '../server/films.ts';
 import { FeelScales } from './FeelScales.tsx';
 import { filmAxes } from './title-block.ts';
 
-export function DetailSection({ title, children }: { title: string; children: ReactNode }) {
+export function DetailSection({ title, panel = false, children }: { title: string; panel?: boolean; children: ReactNode }) {
   return (
-    <section className="detail-section">
+    <section className={panel ? 'detail-section feel-panel' : 'detail-section'}>
       <h4 className="detail-title">{title}</h4>
       {children}
     </section>
@@ -17,7 +17,7 @@ export function DetailSection({ title, children }: { title: string; children: Re
 }
 
 /**
- * Everything known about one film: why it was picked, how it feels, its facts and sources, the way
+ * Everything known about one film: how it feels, why it was picked, its facts and sources, the way
  * to films like it, then `children` (the rating and Hide on a card). `reasons` are full sentences; `shownReason` is the one
  * the reader has already seen above, so it is not repeated. `lovedAxes` marks the average of the
  * loved films on the scales. A part with nothing to say is left out.
@@ -34,6 +34,11 @@ export function FilmDetail({ film, reasons = [], shownReason, lovedAxes, childre
   ].filter((f) => f !== false);
   return (
     <>
+      {axes && (
+        <DetailSection title={t.detail.feels} panel>
+          <FeelScales axes={axes} loved={lovedAxes} />
+        </DetailSection>
+      )}
       {more.length > 0 && (
         <DetailSection title={t.detail.why}>
           <ul className="card-reasons">
@@ -41,11 +46,6 @@ export function FilmDetail({ film, reasons = [], shownReason, lovedAxes, childre
               <li key={r}>{r}</li>
             ))}
           </ul>
-        </DetailSection>
-      )}
-      {axes && (
-        <DetailSection title={t.detail.feels}>
-          <FeelScales axes={axes} loved={lovedAxes} />
         </DetailSection>
       )}
       {(film.excerpt || facts.length > 0 || film.wikipediaUrl || tmdbRating != null) && (

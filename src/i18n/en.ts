@@ -251,6 +251,9 @@ export const en = {
     changeMood: 'Change',
     editText: 'Edit',
     resultsTitle: 'Five for tonight',
+    /** The pictures that open another film of the set, and which one is open. */
+    yourPicks: (n: number) => (n === 5 ? 'Your five picks' : 'Your picks'),
+    position: (n: number, of: number) => `Pick ${n} of ${of}`,
     /** Over the first set after Taste: how many of its `shown` films the new ratings brought in. */
     changedByRatings: (n: number, shown: number) =>
       n > 0
@@ -512,8 +515,6 @@ export const en = {
     fresh: 'Fresh',
     unknownRuntime: 'Runtime unknown',
     whyIntro: 'Why this film: ',
-    criticsLiked: (score: number) => `${percent(score)} of critics liked it`,
-    awardWins: (n: number) => `${n} award ${n === 1 ? 'win' : 'wins'}`,
     more: 'More about this film',
     less: 'Less',
     /** Read after "More about this film" or "Less" on the button, so it names the film. */

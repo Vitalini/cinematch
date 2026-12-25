@@ -25,8 +25,11 @@ import { SUBJECTS } from './subjects.ts';
 export type Drawing = 'full' | 'thumb';
 export type SceneTheme = 'dark' | 'light';
 
-/** All that a film's picture needs. No text of the film is part of it. */
-export type SceneInput = { id: string; genre: string | null | undefined; look?: AxisPoint | null; theme?: SceneTheme };
+/** One of the four compositions of a scene family. */
+export type Shot = 0 | 1 | 2 | 3;
+
+/** All that a film's picture needs. No text of the film is part of it. `shot` replaces the composition that the id picks. */
+export type SceneInput = { id: string; genre: string | null | undefined; look?: AxisPoint | null; theme?: SceneTheme; shot?: Shot };
 
 type Four = 0 | 1 | 2 | 3;
 
@@ -62,7 +65,7 @@ function familyFor(id: string, weights: Partial<Record<SceneFamily, number>>): S
 const between = (from: number, to: number, t: number) => from + (to - from) * t;
 
 /** Everything that decides a film's picture: the scene, its place, its light and its colours. */
-export function sceneFor({ id, genre, look, theme = 'dark' }: SceneInput) {
+export function sceneFor({ id, genre, look, theme = 'dark', shot: chosen }: SceneInput) {
   const known = genre && Object.hasOwn(GENRE_WEIGHTS, genre) ? GENRE_WEIGHTS[genre] : undefined;
   const neutral = !known || !look;
   const axes = neutral ? NEUTRAL_AXES : normalisePoint(look);
@@ -83,7 +86,7 @@ export function sceneFor({ id, genre, look, theme = 'dark' }: SceneInput) {
   const ink = colour(3);
   const colours: Colours = [colour(0), mix(colour(1), ink, AIR_INK[depth]), colour(2), ink];
 
-  const shot = four('shot');
+  const shot = chosen ?? four('shot');
   const horizon = four('horizon');
   const light = Math.floor(unit(id, 'light') * 9);
   return {

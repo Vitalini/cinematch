@@ -55,27 +55,6 @@
   --shadow-tint: light-dark(#16141e, #000000);
   --shadow-dock: 0 -6px 17px color-mix(in srgb, var(--bg) 75%, transparent), 0 6px 22px #0002, inset 0 1px 0 #ffffff15;
 
-  /* Title blocks: the hue comes from the primary genre, the depth from the tone of the film. */
-  --block-warm-light: light-dark(#e9ddc4, #64563b);
-  --block-warm-mid: light-dark(#cebfa0, #4a3e26);
-  --block-warm-deep: light-dark(#4a3b19, #2e2511);
-  --block-rose-light: light-dark(#eed8d6, #685250);
-  --block-rose-mid: light-dark(#d4bab7, #4d3a38);
-  --block-rose-deep: light-dark(#4f3634, #312220);
-  --block-blue-light: light-dark(#d3dfef, #4c596a);
-  --block-blue-mid: light-dark(#b4c2d5, #36414f);
-  --block-blue-deep: light-dark(#303e51, #1e2733);
-  --block-violet-light: light-dark(#e0dbea, #5a5564);
-  --block-violet-mid: light-dark(#c3becf, #413d4a);
-  --block-violet-deep: light-dark(#3f3a4b, #28242f);
-  --block-green-light: light-dark(#d4e3d4, #4d5d4d);
-  --block-green-mid: light-dark(#b5c7b4, #364436);
-  --block-green-deep: light-dark(#304330, #1f2a1f);
-  --block-neutral: var(--surface-2);
-  /* Text on light and mid blocks, and on deep blocks. */
-  --block-ink: light-dark(#16141e, #ffffff);
-  --block-ink-deep: #ffffff;
-
   /* Type: one variable family. The fallback below has its widths and its height. */
   --font-sans: 'Manrope Variable', 'Manrope Fallback', system-ui, sans-serif;
   /* The scale: 13, 14, 16, 18, 22, 29 px and the page title, 38 to 68 px. */
@@ -93,7 +72,7 @@
   --text-reason: 1.25rem;
   --text-brand: 1.3125rem;
   --text-question: 3.1875rem;
-  --text-film: 3.375rem;
+  --text-film: clamp(2.5rem, 13.8vw, 3.375rem);
   --text-film-long: 1.875rem;
   --leading-xs: 1.43;
   --leading-s: 1.42;
@@ -228,22 +207,6 @@
     --inverse: #16141e;
     --inverse-ink: #f6f5f3;
     --shadow-tint: #16141e;
-    --block-warm-light: #e9ddc4;
-    --block-warm-mid: #cebfa0;
-    --block-warm-deep: #4a3b19;
-    --block-rose-light: #eed8d6;
-    --block-rose-mid: #d4bab7;
-    --block-rose-deep: #4f3634;
-    --block-blue-light: #d3dfef;
-    --block-blue-mid: #b4c2d5;
-    --block-blue-deep: #303e51;
-    --block-violet-light: #e0dbea;
-    --block-violet-mid: #c3becf;
-    --block-violet-deep: #3f3a4b;
-    --block-green-light: #d4e3d4;
-    --block-green-mid: #b5c7b4;
-    --block-green-deep: #304330;
-    --block-ink: #16141e;
   }
 
   @media (prefers-color-scheme: dark) {
@@ -271,22 +234,6 @@
       --inverse: #fffaf7;
       --inverse-ink: #0e0e15;
       --shadow-tint: #000000;
-      --block-warm-light: #64563b;
-      --block-warm-mid: #4a3e26;
-      --block-warm-deep: #2e2511;
-      --block-rose-light: #685250;
-      --block-rose-mid: #4d3a38;
-      --block-rose-deep: #312220;
-      --block-blue-light: #4c596a;
-      --block-blue-mid: #36414f;
-      --block-blue-deep: #1e2733;
-      --block-violet-light: #5a5564;
-      --block-violet-mid: #413d4a;
-      --block-violet-deep: #28242f;
-      --block-green-light: #4d5d4d;
-      --block-green-mid: #364436;
-      --block-green-deep: #1f2a1f;
-      --block-ink: #ffffff;
     }
   }
 
@@ -314,21 +261,5 @@
     --inverse: #fffaf7;
     --inverse-ink: #0e0e15;
     --shadow-tint: #000000;
-    --block-warm-light: #64563b;
-    --block-warm-mid: #4a3e26;
-    --block-warm-deep: #2e2511;
-    --block-rose-light: #685250;
-    --block-rose-mid: #4d3a38;
-    --block-rose-deep: #312220;
-    --block-blue-light: #4c596a;
-    --block-blue-mid: #36414f;
-    --block-blue-deep: #1e2733;
-    --block-violet-light: #5a5564;
-    --block-violet-mid: #413d4a;
-    --block-violet-deep: #28242f;
-    --block-green-light: #4d5d4d;
-    --block-green-mid: #364436;
-    --block-green-deep: #1f2a1f;
-    --block-ink: #ffffff;
   }
 }

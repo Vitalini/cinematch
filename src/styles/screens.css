@@ -30,52 +30,102 @@
   margin-top: 0;
 }
 
-/* The folded request: the mood or the typed sentence over the limits in force, and the way back to
-   the chooser. It sticks to the top; a low screen, such as a
-   phone on its side, keeps its height for the cards. */
+/* The folded request over the picture: its name with the way back to the chooser, and which pick is open. */
 .folded {
-  position: sticky;
-  top: 0;
-  z-index: 20;
   display: flex;
   align-items: center;
-  gap: var(--space-3);
-  margin: 0 calc(-1 * var(--gutter));
-  padding: var(--space-2) var(--gutter);
-  border-bottom: 1px solid var(--rule-strong);
-  background: var(--bg);
+  justify-content: space-between;
+  gap: var(--space-2);
+  min-height: 66px;
+  /* The theme button stands at the end of this line. */
+  padding-right: 54px;
+  color: var(--night-ink);
+  font-size: var(--text-2xs);
 }
 
-.folded-text {
-  flex: 1 1 auto;
+.folded-pill {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 7px;
   min-width: 0;
+  padding: 0 14px;
+  border-radius: var(--radius-pill);
+  background: color-mix(in srgb, var(--night) 78%, transparent);
+  backdrop-filter: blur(18px);
 }
 
 .folded-name {
   display: -webkit-box;
   overflow: hidden;
-  font-size: var(--text-l);
-  font-weight: var(--weight-medium);
-  line-height: var(--leading-l);
+  min-width: 0;
+  font-size: var(--text-control);
+  font-weight: var(--weight-control);
+  line-height: 1.2;
   overflow-wrap: anywhere;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
 }
 
-.folded-limits,
+.folded .link-button {
+  flex: none;
+  color: var(--night-accent);
+  font-size: var(--text-control);
+}
+
+/* The whole pill goes back. */
+.folded .link-button::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+}
+
+.folded-position {
+  flex: none;
+  padding: 6px 12px;
+  border-radius: var(--radius-pill);
+  background: color-mix(in srgb, var(--night) 82%, transparent);
+}
+
+/* The limits stand in the chips and behind "Change"; here they are read out only. */
+.folded-limits {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
 .limits-line {
   color: var(--ink-muted);
 }
 
-@media (max-height: 599px) {
+@media (min-width: 1000px) {
   .folded {
-    position: static;
+    justify-content: flex-start;
+    gap: 15px;
+    min-height: var(--tap);
+    margin: 26px 0 36px;
+    padding: 0;
+    color: var(--ink-muted);
+    font-size: var(--text-s);
   }
-}
 
-@media (min-width: 1180px) {
-  .folded {
-    display: none;
+  .folded-pill {
+    max-width: 22rem;
+    padding: 0 17px;
+    background: var(--surface-2);
+    color: var(--ink);
+    backdrop-filter: none;
+  }
+
+  .folded .link-button {
+    color: var(--accent);
+  }
+
+  .folded-position {
+    padding: 0;
+    background: none;
   }
 }
 

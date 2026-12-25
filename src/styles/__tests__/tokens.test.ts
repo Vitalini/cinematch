@@ -46,7 +46,7 @@ describe('the token values', () => {
   it('has six type sizes and the page title, and a size of its own for each large or small part', () => {
     expect(family('text')).toEqual({
       '2xs': '0.8125rem', xs: '0.875rem', s: '1rem', m: '1.125rem', l: '1.375rem', xl: '1.8125rem', '2xl': 'clamp(2.375rem, 8vw, 4.25rem)',
-      tab: '0.75rem', control: '0.875rem', facts: '0.9375rem', reason: '1.25rem', brand: '1.3125rem', question: '3.1875rem', film: '3.375rem', 'film-long': '1.875rem',
+      tab: '0.75rem', control: '0.875rem', facts: '0.9375rem', reason: '1.25rem', brand: '1.3125rem', question: '3.1875rem', film: 'clamp(2.5rem, 13.8vw, 3.375rem)', 'film-long': '1.875rem',
     });
     expect(family('leading')).toEqual({ xs: '1.43', s: '1.42', m: '1.42', l: '1.2', xl: '1.06', heading: '1.06' });
     expect(family('weight')).toEqual({ regular: '400', reason: '540', medium: '550', control: '620', heading: '700', semibold: '700', current: '720', brand: '760' });
@@ -71,7 +71,7 @@ describe('the token values', () => {
   });
 
   it('has the interface colours', () => {
-    expect(Object.fromEntries(pairs.flatMap(([n, ...v]) => (/^(block|shadow)-/.test(n) ? [] : [[n, v]])))).toEqual({
+    expect(Object.fromEntries(pairs.flatMap(([n, ...v]) => (n.startsWith('shadow-') ? [] : [[n, v]])))).toEqual({
       bg: ['#f6f5f3', '#0e0e15'], surface: ['#ffffff', '#1b1b25'], 'surface-2': ['#e9e7e7', '#262630'], 'surface-3': ['#dcdadb', '#33333c'],
       ink: ['#16141e', '#fffaf7'], 'ink-muted': ['#565460', '#c0bdc9'], rule: ['#d9d7d8', '#32323d'], 'rule-strong': ['#7d7b83', '#757586'],
       accent: ['#a53318', '#ff9e79'], 'accent-ink': ['#ffffff', '#291110'], 'accent-soft': ['#f7e4dc', '#3a2522'], 'accent-strong': ['#842810', '#ffb99d'],
@@ -81,18 +81,6 @@ describe('the token values', () => {
     });
     expect(family('night')).toEqual({ ink: '#ffffff', accent: '#ffac88', shade: 'color-mix(in srgb, var(--night) 75%, transparent)' });
     expect(values(root).night).toBe('#090a18');
-  });
-
-  it('has the title block colours', () => {
-    expect(Object.fromEntries(pairs.flatMap(([n, ...v]) => (n.startsWith('block-') ? [[n.slice(6), v]] : [])))).toEqual({
-      'warm-light': ['#e9ddc4', '#64563b'], 'warm-mid': ['#cebfa0', '#4a3e26'], 'warm-deep': ['#4a3b19', '#2e2511'],
-      'rose-light': ['#eed8d6', '#685250'], 'rose-mid': ['#d4bab7', '#4d3a38'], 'rose-deep': ['#4f3634', '#312220'],
-      'blue-light': ['#d3dfef', '#4c596a'], 'blue-mid': ['#b4c2d5', '#36414f'], 'blue-deep': ['#303e51', '#1e2733'],
-      'violet-light': ['#e0dbea', '#5a5564'], 'violet-mid': ['#c3becf', '#413d4a'], 'violet-deep': ['#3f3a4b', '#28242f'],
-      'green-light': ['#d4e3d4', '#4d5d4d'], 'green-mid': ['#b5c7b4', '#364436'], 'green-deep': ['#304330', '#1f2a1f'],
-      ink: ['#16141e', '#ffffff'],
-    });
-    expect(values(root)).toMatchObject({ 'block-neutral': 'var(--surface-2)', 'block-ink-deep': '#ffffff' });
   });
 
   it('repeats the page background in the theme-color values, and the dark one in the manifest', () => {

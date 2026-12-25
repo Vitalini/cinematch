@@ -109,7 +109,7 @@ describe('the error views', () => {
 
   it('show the skeletons without words on the first paint', () => {
     const html = renderToStaticMarkup(createElement(PickList, { view: { status: 'loading', slowModel: false }, onRetry: async () => true, onMore: async () => true, onRestart: async () => true, onReplace: async () => null, onRestore: () => false }));
-    expect(html).toContain('loading-words');
+    expect(html).toContain('data-testid="loading"');
     expect(html).not.toContain(t.tonight.loading);
     expect(html).not.toContain(t.tonight.slow);
   });

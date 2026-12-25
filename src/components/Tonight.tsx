@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { flushSync } from 'react-dom';
 import type { Company } from '../engine/types.ts';
 import { t } from '../i18n/index.ts';
@@ -29,18 +29,9 @@ function openingRequest(like: SeedFilm | null): TonightRequest | null {
   return like ? { runtime: 'any', company: null, preset: null, ...last, drop: [], query: likeQuery(like) } : last;
 }
 
-/** Puts the folded request at the top of the screen, so the first card stands right under it. Beside the moods nothing scrolls. */
-function toPicks(page: HTMLElement | null) {
-  const bar = page?.querySelector<HTMLElement>('.folded');
-  if (!page || !bar?.offsetParent) return;
-  const header = parseFloat(getComputedStyle(bar).top) || 0;
-  window.scrollTo(0, page.getBoundingClientRect().top + window.scrollY - header);
-}
-
 /**
  * Tonight's picks. Before a request: the moods, the text field and the limits line. A request folds
- * them into one bar over the five cards, and "Change" opens them again with the same values. From
- * the laptop width nothing folds: the moods stand beside the cards (layout.css). The About you
+ * them into one line over the open film, and "Change" opens them again with the same values. The About you
  * company answer presets the company; the last request comes back when this visit returns to the screen
  * (`tonight-session.ts`) and is never saved. `like` is the film of a "Films like this" address
  * (`/?like=<id>`); `unknown` says that the address names no film to compare with.
@@ -69,7 +60,8 @@ export function Tonight({ like = null, unknown = false }: { like?: SeedFilm | nu
   const serverHtml = useSyncExternalStore(noSubscribe, () => false, () => true);
   const tasteFilms = (live ?? parseSummary(stored))?.tasteFilms ?? 0;
   const modelReady = useRef(false);
-  const pageRef = useRef<HTMLDivElement>(null);
+  /** Which pick is open, for the folded request. */
+  const [position, setPosition] = useState('');
   const moodsRef = useRef<HTMLFieldSetElement>(null);
   const textRef = useRef<HTMLInputElement>(null);
   const resultsRef = useRef<HTMLHeadingElement>(null);
@@ -128,7 +120,7 @@ export function Tonight({ like = null, unknown = false }: { like?: SeedFilm | nu
     setQuery(q);
     setFolded(true);
     setLimitsOpen(false);
-    requestAnimationFrame(() => toPicks(pageRef.current));
+    requestAnimationFrame(() => window.scrollTo(0, 0));
     if (!(await run(q, rt, co, without))) return;
     // The heading takes the focus, unless the person has moved on to another control meanwhile.
     requestAnimationFrame(() => {
@@ -161,9 +153,19 @@ export function Tonight({ like = null, unknown = false }: { like?: SeedFilm | nu
     setQuery(null);
     setFolded(false);
   }, [like]);
-  /** A modifier asks again at once. The pressed chip stays, so the page and the focus do not move. */
+  const notesRef = useRef<HTMLDivElement>(null);
+  /** The modifier pressed last, while it still has the focus. */
+  const pressed = useRef<string | null>(null);
+  // The chips stand on the card, and an answer brings a new card: the pressed chip gets its focus back.
+  useLayoutEffect(() => {
+    if (!pressed.current) return;
+    if (document.activeElement === document.body) notesRef.current?.querySelector<HTMLElement>(`[data-modifier="${pressed.current}"]`)?.focus({ preventScroll: true });
+    if (view.status !== 'loading') pressed.current = null;
+  }, [view]);
+  /** A modifier asks again at once, and the page does not move. */
   const changeModifiers = (modifiers: OfferedModifier[]) => {
     if (query?.kind !== 'like') return;
+    pressed.current = (document.activeElement as HTMLElement | null)?.dataset.modifier ?? null;
     const next = { ...query, modifiers };
     setQuery(next);
     void run(next, runtime, company, drop);
@@ -231,8 +233,8 @@ export function Tonight({ like = null, unknown = false }: { like?: SeedFilm | nu
         )}
       </section>
 
-      <div className="ask" ref={pageRef} data-folded={folded || undefined} data-limits={limitsOpen || undefined}>
-        {query && folded && <FoldedRequest query={query} limits={limits} onChange={openChooser} />}
+      <div className="ask" data-folded={folded || undefined} data-limits={limitsOpen || undefined}>
+        {query && folded && <FoldedRequest query={query} limits={limits} position={position} onChange={openChooser} />}
         <MoodPicker ref={moodsRef} value={query?.kind === 'mood' ? query.moodId : null} onPick={(moodId) => void ask({ kind: 'mood', moodId })} />
         <div className="ask-main">
           <FreeTextInput ref={textRef} text={text} onChange={setText} onSubmit={(typed) => void ask({ kind: 'text', text: typed })} />
@@ -268,18 +270,9 @@ export function Tonight({ like = null, unknown = false }: { like?: SeedFilm | nu
           </div>
           {query && (
             <section className="results" aria-labelledby="results-title" aria-busy={view.status === 'loading'}>
-              <p className="ratings-line" role="status" data-testid="ratings-line" data-waiting={awaitsChanged || undefined}>
-                {changedLine}
-              </p>
-              <div className="results-head">
-                <h2 className="section-title" id="results-title" ref={resultsRef} tabIndex={-1}>
-                  {t.tonight.resultsTitle}
-                </h2>
-                {query.kind === 'like' && <p className="results-like">{requestName(query)}</p>}
-                <UnderstoodChips understood={understood} named={query.kind !== 'text'} onDrop={dropPart}>
-                  {query.kind === 'like' && <SeedModifiers value={query.modifiers} onChange={changeModifiers} />}
-                </UnderstoodChips>
-              </div>
+              <h2 className="visually-hidden" id="results-title" ref={resultsRef} tabIndex={-1}>
+                {t.tonight.resultsTitle}
+              </h2>
               <PickList
                 view={view}
                 subject={query.kind === 'like' ? t.tonight.likeSubject(query.title, query.year) : t.tonight.forSubject(requestName(query))}
@@ -293,7 +286,22 @@ export function Tonight({ like = null, unknown = false }: { like?: SeedFilm | nu
                 onChangeLimits={changeLimits}
                 onDidYouMean={askTitle}
                 onDrop={dropPart}
+                onPosition={setPosition}
+                notes={
+                  <div className="results-notes" ref={notesRef}>
+                    <p className="ratings-line" data-testid="ratings-line" data-waiting={awaitsChanged || undefined}>
+                      {changedLine}
+                    </p>
+                    <UnderstoodChips understood={understood} named={query.kind !== 'text'} onDrop={dropPart}>
+                      {query.kind === 'like' && <SeedModifiers value={query.modifiers} onChange={changeModifiers} />}
+                    </UnderstoodChips>
+                  </div>
+                }
               />
+              {/* The line itself moves with the open film, so it is read out from here. */}
+              <p className="visually-hidden" role="status">
+                {changedLine}
+              </p>
             </section>
           )}
         </div>

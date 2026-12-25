@@ -292,14 +292,15 @@ main {
 /* What the ratings of the last visit to Taste did to the picks. Its line is held while the answer is on its way. */
 .ratings-line {
   color: var(--ink-muted);
-  font-size: var(--text-s);
   line-height: var(--leading-s);
 }
 
-.ratings-line:not(:empty),
 .ratings-line[data-waiting] {
   min-height: calc(var(--leading-s) * 1em);
-  margin-bottom: var(--space-3);
+}
+
+.ratings-line:empty:not([data-waiting]) {
+  display: none;
 }
 
 /* On a phone the longer sentence takes two lines. */
@@ -310,37 +311,13 @@ main {
   }
 }
 
-.results-head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: var(--space-3) var(--space-4);
-  margin-bottom: var(--space-5);
-  padding-bottom: var(--space-3);
-  border-bottom: 1px solid var(--ink);
-}
-
-/* The film the picks are like: the folded bar says it below this width. */
-@media (max-width: 1179px) {
-  .results-like {
-    display: none;
-  }
-}
-
-.results-head .section-title {
-  font-size: var(--text-xl);
-  line-height: var(--leading-xl);
-}
-
 @media (min-width: 1000px) {
   .hero-tonight {
     padding: var(--space-5) 0 var(--space-4);
   }
 }
 
-/* Tonight: the chooser, then the picks. A request folds the chooser into one bar; from 1180 px the
-   moods stand as a list beside the request and the picks, and nothing folds. */
+/* Tonight: the chooser, then the picks. A request folds the chooser into one line over the open film. */
 .ask,
 .ask-main {
   display: grid;
@@ -349,43 +326,81 @@ main {
   align-content: start;
 }
 
-.ask-main > .results {
-  margin-top: var(--space-4);
-}
-
-@media (max-width: 1179px) {
-  /* A grid cell would hold the bar in its own row; in a block it sticks along the whole page. */
-  .ask[data-folded] {
-    display: block;
-  }
-
-  .hero-tonight[data-folded] {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    padding: 0;
-    overflow: hidden;
-    clip-path: inset(50%);
-  }
-
-  .ask[data-folded] :is(.moods, .text-form, .ask-notes),
-  .ask[data-folded]:not([data-limits]) .limits {
-    display: none;
-  }
-
-  .ask[data-folded] .limits {
-    padding-top: var(--space-3);
-  }
-
-  .ask[data-folded] .results-head {
-    margin-bottom: var(--space-3);
-  }
-}
-
 @media (min-width: 1180px) {
-  .ask {
+  .ask:not([data-folded]) {
     grid-template-columns: 280px minmax(0, 1fr);
     gap: 2.5rem;
     align-items: start;
+  }
+}
+
+.ask[data-folded],
+.ask[data-folded] > .ask-main {
+  display: block;
+}
+
+.hero-tonight[data-folded] {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+.ask[data-folded] :is(.moods, .text-form, .ask-notes),
+.ask[data-folded]:not([data-limits]) .limits {
+  display: none;
+}
+
+.ask[data-folded] .limits {
+  margin-bottom: var(--space-4);
+  padding: var(--space-2) var(--space-4) var(--space-4);
+  border-radius: var(--radius-l);
+  background: var(--surface);
+}
+
+/* The header lies on the picture of the open film: a phone keeps only the theme button there. */
+.site-header:has(~ main .ask[data-folded]) {
+  .site-nav,
+  .theme-button {
+    pointer-events: auto;
+  }
+
+  .theme-button {
+    --ink: var(--night-ink);
+    background: color-mix(in srgb, var(--night) 66%, transparent);
+    backdrop-filter: blur(15px);
+  }
+}
+
+@media (max-width: 999px) {
+  .site-header:has(~ main .ask[data-folded]) {
+    position: absolute;
+    inset: 0 0 auto;
+    z-index: 5;
+    padding: 0 var(--gutter);
+    pointer-events: none;
+
+    .masthead {
+      justify-content: flex-end;
+    }
+
+    .wordmark {
+      display: none;
+    }
+  }
+}
+
+@media (min-width: 1000px) {
+  .site-header:has(~ main .ask[data-folded]) {
+    .site-nav {
+      --ink: var(--night-ink);
+      --ink-muted: #ebe6ee;
+      --accent: var(--night-accent);
+      --surface-2: #3c3141;
+      background: #0c0b18a8;
+      backdrop-filter: blur(25px);
+    }
   }
 }

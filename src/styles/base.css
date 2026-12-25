@@ -8,9 +8,7 @@
 html {
   -webkit-text-size-adjust: 100%;
   text-size-adjust: 100%;
-  /* What the fixed bars cover: the folded request on Tonight at the top, the tab bar at the bottom.
-     A control reached with Tab is never scrolled in behind one. */
-  scroll-padding-top: var(--folded-bar, 0px);
+  /* What the tab bar at the bottom covers: a control reached with Tab is never scrolled in behind it. */
   scroll-padding-bottom: calc(var(--tabbar) + env(safe-area-inset-bottom));
 }
 

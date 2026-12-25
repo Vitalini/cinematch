@@ -26,11 +26,9 @@ const contrast = (a: string, b: string) => {
   return (high + 0.05) / (low + 0.05);
 };
 
-const FAMILIES = ['warm', 'rose', 'blue', 'violet', 'green'];
-
 /** Text colour, then the fills it stands on. */
 const TEXT: [string, string[]][] = [
-  ['ink', ['bg', 'surface', 'surface-2', 'surface-3', 'accent-soft', 'block-neutral']],
+  ['ink', ['bg', 'surface', 'surface-2', 'surface-3', 'accent-soft']],
   ['ink-muted', ['bg', 'surface', 'surface-2', 'surface-3', 'accent-soft']],
   ['accent', ['bg', 'surface', 'surface-2', 'surface-3', 'accent-soft']],
   ['accent-ink', ['accent', 'accent-strong']],
@@ -41,8 +39,6 @@ const TEXT: [string, string[]][] = [
   ['inverse-ink', ['inverse']],
   ['night-ink', ['night']],
   ['night-accent', ['night']],
-  ['block-ink', FAMILIES.flatMap((f) => [`block-${f}-light`, `block-${f}-mid`])],
-  ['block-ink-deep', FAMILIES.map((f) => `block-${f}-deep`)],
 ];
 /** Control borders, the focus ring, and the marks of a scale. */
 const MARKS: [string, string[]][] = [

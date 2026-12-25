@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { feelLine, titleBlock } from '../title-block.ts';
+import { colourFamily, depthOf } from '../title-block.ts';
 
-describe('the colour block of a title', () => {
+describe('the colours of a film', () => {
   it.each([
     ['comedy', 'warm'],
     ['animation', 'warm'],
@@ -13,17 +13,15 @@ describe('the colour block of a title', () => {
     ['fantasy', 'violet'],
     ['documentary', 'green'],
     ['western', 'green'],
-  ])('takes the family of %s: %s, deeper as the tone darkens', (genre, family) => {
-    expect([0.2, 0.5, 0.8].map((tone) => titleBlock(genre, tone))).toEqual([`${family}-light`, `${family}-mid`, `${family}-deep`]);
+  ])('take the family of %s: %s', (genre, family) => {
+    expect(colourFamily(genre)).toBe(family);
   });
 
-  it('is neutral with no mood tags, no genre or a genre with no family', () => {
-    expect(titleBlock('drama', undefined)).toBe('neutral');
-    expect(titleBlock(null, 0.2)).toBe('neutral');
-    expect(titleBlock('sport', 0.2)).toBe('neutral');
+  it('have no family with no genre or a genre outside the families', () => {
+    for (const genre of [null, undefined, 'sport', 'constructor']) expect(colourFamily(genre)).toBeNull();
   });
-});
 
-it('says the feel of a film in four words', () => {
-  expect(feelLine({ tone: 0.2, pace: 0.5, intensity: 0.8, complexity: 0 })).toBe('Light · Steady · Intense · Easy to follow');
+  it('deepen as the tone darkens', () => {
+    expect([0.2, 0.5, 0.8].map(depthOf)).toEqual(['light', 'mid', 'deep']);
+  });
 });
