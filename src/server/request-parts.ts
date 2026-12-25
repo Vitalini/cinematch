@@ -99,13 +99,13 @@ const conditionsWithout = (conditions: readonly Condition[], parts: readonly Rem
 
 /** The request without `parts`; a part it does not have changes nothing. The conditions left are enforced again, so the next time limit holds once the lowest is gone. */
 export function withoutParts(request: RecommendRequest, parts: readonly Removal[], { applied = [], conditions = [], formMinutes }: Asked = {}): RecommendRequest {
-  const next = parts.reduce((r, part) => withoutPart(r, part, applied), request);
+  const next = parts.reduce((r, part) => withoutPart(r, part, applied), { ...request });
   const left = conditionsWithout(conditions, parts);
   if (left.length === conditions.length) return next;
-  const { maxRuntimeMin: _minutes, withoutGenres: _genres, lesserKnown: _known, origins: _origins, ...rest } = next;
+  for (const field of ['maxRuntimeMin', 'withoutGenres', 'lesserKnown', 'origins'] as const) delete next[field];
   const fields = conditionFields(left);
   const maxRuntimeMin = minDefined(parts.includes('runtime') ? undefined : formMinutes, fields.maxRuntimeMin);
-  return { ...rest, ...fields, ...(maxRuntimeMin != null && { maxRuntimeMin }) };
+  return { ...next, ...fields, ...(maxRuntimeMin != null && { maxRuntimeMin }) };
 }
 
 export const minDefined = (a?: number, b?: number) => (a == null ? b : b == null ? a : Math.min(a, b));
