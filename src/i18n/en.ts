@@ -257,6 +257,12 @@ export const en = {
     quoted: (text: string) => `“${text}”`,
     changeMood: 'Change',
     editText: 'Edit',
+    /** What the folded request does as a control, with its whole name, which a phone cuts. */
+    changeLabel: {
+      mood: (name: string) => `Change the mood: ${name}`,
+      like: (name: string) => `Change the request: ${name}`,
+      text: (name: string) => `Edit the request: ${name}`,
+    },
     /** The heading of a set, by its number of films. */
     resultsTitle: (n: number) => (n > 0 ? `${['One', 'Two', 'Three', 'Four', 'Five'][n - 1]} for tonight` : 'For tonight'),
     /** The pictures that open another film of the set, and which one is open. */
