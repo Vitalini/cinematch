@@ -1,5 +1,4 @@
 import { activeNeverGenres, ceilingOf, implicitRequest, requestCompany } from '../engine/about.ts';
-import { minorRule } from '../engine/age.ts';
 import { SHORTER_BY_MIN } from '../engine/filters.ts';
 import { recommend } from '../engine/recommend.ts';
 import type { Axes, CandidateSource, Ceiling, Company, MoodId, RecommendProfile, RecommendRequest, RecommendResult, SeedModifier } from '../engine/types.ts';
@@ -11,6 +10,7 @@ import { cardLines, type CardLine, type CardPick, type TakenLine } from './reaso
 import { askedLevels, renderReasons } from './reason-templates.ts';
 import { limitsOf, readingWithout, takenBack, type RequestPart } from './request-parts.ts';
 import type { SearchIndex } from './search.ts';
+import { suitabilityOf } from './suitability.ts';
 import { textNames } from './text-names.ts';
 
 /** What the core reads of a film: the facts of a card line, and the genres that lift a never genre. */
@@ -259,9 +259,8 @@ export async function recommendCore<F extends CoreFilm>(deps: CoreDeps<F>, { bod
   if (request.includeDocumentaries) understood.includeDocumentaries = true;
   if (request.lesserKnown) understood.lesserKnown = true;
   if (unclear) understood.unclear = true;
-  const rule = minorRule(viewer);
-  if (rule.childAge != null) understood.suitability = 'child';
-  else if (rule.teenAge != null) understood.suitability = 'teen';
+  const suitability = suitabilityOf(viewer);
+  if (suitability) understood.suitability = suitability;
   if (result.kidsFill) understood.kidsFill = result.kidsFill;
   // The never genres this request keeps, then the genres its text leaves out ("Not scary" already says horror).
   const never = stated ? activeNeverGenres(stated, request, (seedId && views.get(seedId)?.genres) || []) : [];

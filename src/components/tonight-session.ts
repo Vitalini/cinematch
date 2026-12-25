@@ -1,7 +1,8 @@
 /**
  * The last request on Tonight and the ratings Taste changed, for this visit. They live in module
  * memory beside the films already shown (`session-picks.ts`): moving between screens keeps them, a
- * reload or a change of the profile clears them, and nothing is stored in the browser. Tonight opens folded
+ * reload or a change of the profile clears them, and the browser stores only a mark that they are
+ * forgotten. Tonight opens folded
  * with the request and asks for its picks, so another screen can open Tonight with a request by
  * keeping one first.
  */
@@ -13,6 +14,7 @@ import type { OfferedModifier } from './SeedModifiers.tsx';
 import type { Preset } from './tonight-request.ts';
 import type { Runtime } from './TonightFilters.tsx';
 import { levelOf, type StoredRating } from './useRatings.ts';
+import { readKey, writeKey } from './visitor.ts';
 
 export type Query =
   | { kind: 'mood'; moodId: MoodId }
@@ -33,21 +35,33 @@ export interface TonightRequest {
 }
 
 let last: TonightRequest | null = null;
+/** The mark of `FORGOTTEN_KEY` when `last` was kept. */
+let keptAt: string | null = null;
+/** A new value each time this browser forgets its requests: the memory of its other tabs ends with it. */
+const FORGOTTEN_KEY = 'cinematch.request-forgotten';
 
-export const lastRequest = (): TonightRequest | null => last;
+export const lastRequest = (): TonightRequest | null => (keptAt === readKey(FORGOTTEN_KEY) ? last : null);
 
 /** The request for films like `film`. When the last request is for the same film, its modifiers stay. */
 export function likeQuery({ id, title, year }: SeedFilm): LikeQuery {
-  const kept = last?.query;
+  const kept = lastRequest()?.query;
   return { kind: 'like', filmId: id, title, year, modifiers: kept?.kind === 'like' && kept.filmId === id ? kept.modifiers : [] };
 }
 
 export function keepRequest(request: TonightRequest | null) {
   last = request;
+  keptAt = readKey(FORGOTTEN_KEY);
 }
 
-export function forgetRequest() {
+/** Forgets the last request, in every tab of this browser. */
+export function forgetLastRequest() {
   last = null;
+  writeKey(FORGOTTEN_KEY, Math.random().toString(36).slice(2));
+}
+
+/** Forgets the last request and the ratings Taste changed. */
+export function forgetRequest() {
+  forgetLastRequest();
   earlier.clear();
 }
 

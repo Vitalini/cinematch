@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page, type Route } from '@playwright/test';
 import { choosePack, openPacks, openTaste, packProgress, ratingOf, showAllFilms, tasteRows } from './taste.ts';
 import { t } from '../src/i18n/index.ts';
 import { readFixture } from '../src/db/load-fixture.ts';
@@ -100,6 +100,10 @@ test('a teen’s searches say that titles are limited, and a refused film is fou
   await page.goto(`/?like=${refused.id}`);
   await expect(unknown).toHaveText(t.tonight.unknownFilm);
   await expect(page.locator('main')).not.toContainText(refused.title);
+  const { people } = (await (await page.request.get('/api/v1/search?q=villeneuve')).json()) as { people: { id: string }[] };
+  await page.goto(`/search?person=${people[0]!.id}`);
+  await expect(page.getByTestId('search-film').first()).toBeVisible();
+  await expect(scope).toHaveText(t.search.limited.teen);
 
   await setYear(page, '');
   await page.goto(`/search?q=${refused.title}`);
@@ -129,6 +133,72 @@ test('a new year of birth leaves neither the last request nor the recent searche
   await expect(page.locator('[data-mood="cozy"]')).toBeVisible();
   await expect(folded).toHaveCount(0);
   await expect(page.locator('main')).not.toContainText(refused.title);
+});
+
+for (const [answer, lose] of [
+  ['was lost', (route: Route) => route.abort()],
+  ['was an error', (route: Route) => route.fulfill({ status: 502, body: '' })],
+] as const)
+  test(`a stored year of birth whose answer ${answer} takes the searches and the kept pages too`, async ({ page }) => {
+    const refused = readFixture().find((f) => f.title === 'Sicario')!;
+    await startProfile(page);
+    expect((await page.request.post('/api/v1/reactions', { data: { filmId: refused.id, kind: 'love' } })).ok()).toBe(true);
+    await page.goto(`/search?q=${refused.title}`);
+    await expect(searchRow(page, refused.title)).toBeVisible();
+    await page.goto('/search');
+    await expect(page.getByTestId('recent-searches')).toContainText(refused.title);
+    await page.getByTestId('loved-films').getByRole('link', { name: t.search.filmsLike(refused.title, refused.year) }).click();
+    await expect(page.getByTestId('folded-name')).toContainText(refused.title);
+    await tab(page, t.nav.you);
+    await page.getByTestId('you-about').click();
+    await page.getByTestId('about-year-input').fill(yearAt(16));
+    await page.route('**/api/v1/profile', async (route) => {
+      if (route.request().method() !== 'PATCH') return route.continue();
+      await route.fetch();
+      await lose(route);
+    });
+    await page.getByTestId('about-continue').click();
+    await expect(page.getByTestId('about-status')).toHaveText(t.aboutYou.failed);
+    await tab(page, t.nav.search);
+    await expect(page.getByTestId('search-scope')).toHaveText(t.search.limited.teen);
+    await expect.soft(page.getByTestId('recent-searches')).toHaveCount(0);
+    for (const address of [/about=edit/, /\/you$/, /\?like=/]) {
+      await page.goBack();
+      await expect(page).toHaveURL(address);
+    }
+    await expect(page.getByTestId('like-unknown')).toHaveText(t.tonight.unknownFilm);
+    await expect(page.locator('main')).not.toContainText(refused.title);
+  });
+
+test('after a new year of birth, Back to a search does not take it up again', async ({ page }) => {
+  await startProfile(page);
+  await page.goto('/search?q=sicario');
+  await expect(searchRow(page, 'Sicario')).toBeVisible();
+  await saveAbout(page, yearAt(16));
+  await page.goBack();
+  await expect(page).toHaveURL(/\/you$/);
+  await page.goBack();
+  await expect(page).toHaveURL(/\/search\?q=sicario$/);
+  await expect(page.getByTestId('search-scope')).toHaveText(t.search.limited.teen);
+  await expect(searchRow(page, 'Sicario')).toHaveCount(0);
+  await page.goto('/search');
+  await expect(page.getByTestId('search-scope')).toHaveText(t.search.limited.teen);
+  await expect(page.getByTestId('recent-searches')).toHaveCount(0);
+});
+
+test('when a loved film fails after a saved year, the film search of the form starts afresh', async ({ page }) => {
+  await startProfile(page);
+  await tab(page, t.nav.you);
+  await page.getByTestId('you-about').click();
+  const results = page.getByTestId('about-films').getByTestId('about-film-add');
+  await page.getByTestId('about-film-search').fill('sicario');
+  await results.first().click();
+  await page.getByTestId('about-year-input').fill(yearAt(16));
+  await page.route('**/api/v1/reactions', (route) => route.abort());
+  await page.getByTestId('about-continue').click();
+  await expect(page.getByTestId('about-status')).toHaveText(t.aboutYou.filmsFailed);
+  await expect(page.getByTestId('about-film-search')).toHaveValue('');
+  await expect(results).toHaveCount(0);
 });
 
 test('after a new year of birth, Back shows no page of the old one', async ({ page }) => {

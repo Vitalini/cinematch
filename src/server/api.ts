@@ -6,7 +6,7 @@ import { film, profile, reaction, tvSeries } from '../db/schema.ts';
 import { filmViews, lovedAverage, onboardingFilms, type FilmView } from './films.ts';
 import { minorRule, NO_RULE, TEEN_AGE, type Suitability } from '../engine/age.ts';
 import { aboutSchema, loadAboutYou, normaliseAbout } from './about-store.ts';
-import { lookupRule, profileViewer, suitabilityOf, type LookupSuitability } from './lookup-rule.ts';
+import { lookupRule, profileViewer } from './lookup-rule.ts';
 import { loadProfile, viewerOf } from './profile.ts';
 import { RATED_KINDS, ratingLevel, type RatedKind, type RatingLevel } from './rating.ts';
 import { addReaction, latestReactions, profileLists, reactionBody, rebuildTaste, removeBody, removeFromList, titleStates, type TitleState } from './reactions.ts';
@@ -21,6 +21,7 @@ import { removeWatch, seriesStates, seriesViews, setWatch, UNSEEN_SERIES, unwatc
 import { loadStats } from './stats.ts';
 import { badgeProgress, isThemeId, orderThemes, themeOffers, themePack, visibleThemes } from './themes.ts';
 import { fromOtherOrigin, NO_PROFILE, readSession, removeProfile, signedProfileId, startSession, writeProfile, type Written } from './session.ts';
+import { suitabilityOf, type LookupSuitability } from './suitability.ts';
 
 /** Rated films a profile needs before onboarding counts as done. */
 export const ONBOARDING_MIN_MARKS = 10;

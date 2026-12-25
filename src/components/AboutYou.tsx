@@ -7,11 +7,12 @@ import { t } from '../i18n/index.ts';
 import { EMPTY_ABOUT, MAX_LOVED_FILMS, MAX_LOVED_GENRES, type AboutYou as Answers, type GenreTheme } from '../server/about-answers.ts';
 import type { FilmView } from '../server/films.ts';
 import { GENRE_THEME_IDS } from '../server/theme-ids.ts';
-import { api, assertNotDeletedSince, saveFailure } from './api-client.ts';
+import { api, ApiError, assertNotDeletedSince, saveFailure } from './api-client.ts';
 import { birthYearError, type BirthYearError } from './birth-year.ts';
 import { ChoiceChips } from './ChoiceChips.tsx';
 import { rateFilm } from './feedback-client.ts';
 import { FilmSearch } from './FilmSearch.tsx';
+import { forgetNamedFilms } from './forget-visit.ts';
 import { RadioGroup } from './RadioGroup.tsx';
 import { Theatre } from './Theatre.tsx';
 import { lastDeletion, markAboutAsked, rememberSummary, type Summary } from './visitor.ts';
@@ -55,6 +56,8 @@ export function AboutYou({ initial, mode, onNewYear, onDone }: { initial: { birt
   const [storedYear, setStoredYear] = useState(initial.birthYear);
   /** The PATCH of this form went through, so the stored answers are the ones on screen. */
   const patched = useRef(false);
+  /** A save of another year ended with no clear answer. */
+  const unsure = useRef(false);
   /** False once the form is gone, for example after a tab change during a save. */
   const mounted = useRef(true);
 
@@ -62,6 +65,7 @@ export function AboutYou({ initial, mode, onNewYear, onDone }: { initial: { birt
     mounted.current = true;
     return () => {
       mounted.current = false;
+      if (unsure.current) onNewYear();
     };
   }, []);
   // Edit mode replaces the Taste grid in place: the reader starts at its heading.
@@ -99,6 +103,11 @@ export function AboutYou({ initial, mode, onNewYear, onDone }: { initial: { birt
       patched.current = true;
     } catch (err) {
       setStatus(saveFailure(err));
+      // No clear answer: the year may be stored. The refresh waits until the form is left, as without a network it would load the page again.
+      if (birthYear !== storedYear && err instanceof ApiError && ['network', 'server_error'].includes(err.code)) {
+        forgetNamedFilms();
+        unsure.current = true;
+      }
       return;
     }
     if (birthYear !== storedYear) {

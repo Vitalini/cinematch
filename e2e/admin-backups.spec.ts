@@ -16,6 +16,8 @@ test('create and restore a backup, recover the saved profile and delete the kept
     await jobFinished(page.request, job.id);
     const { backups } = await (await page.request.get('/api/admin/backups')).json();
     backup = backups[0].name as string;
+    // An older backup can hold another year of birth of this browser's profile, so the searches go with a restore.
+    await page.evaluate(() => localStorage.setItem('cinematch.recent-searches', '["sicario"]'));
     const row = page.getByRole('table', { name: 'Backups', exact: true }).getByRole('row').filter({ has: page.getByRole('rowheader', { name: backup, exact: true }) });
     await expect(row).toBeVisible();
     await expect(row.locator('[data-label="Size"]')).toHaveText(/\d+(?:\.\d+)? (kB|MB|GB)/);
@@ -29,6 +31,7 @@ test('create and restore a backup, recover the saved profile and delete the kept
     await confirmTyped(page, 'Restore backup', backup);
     const restored = await restoring;
     expect(restored.status()).toBe(202);
+    await expect.poll(() => page.evaluate(() => localStorage.getItem('cinematch.recent-searches'))).toBeNull();
     const restoreId = (await restored.json()).job.id as string;
     // The fixture copy may finish between paints: do not require a transient notice to be visible.
     // The real memory-backed job endpoint remains available throughout the maintenance gate.

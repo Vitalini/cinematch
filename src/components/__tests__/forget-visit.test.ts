@@ -44,6 +44,19 @@ describe('what a browser forgets', () => {
     expect(router.refresh).toHaveBeenCalledOnce();
   });
 
+  it('the memory of another tab ends with it, and a request made after it is kept', () => {
+    // Another tab keeps its own memory and shares only the storage: here a copy of the module.
+    vi.resetModules();
+    return import('../tonight-session.ts').then((tab) => {
+      tab.keepRequest(request);
+      expect(tab.lastRequest()).toEqual(request);
+      forgetForNewYear(router);
+      expect(tab.lastRequest()).toBeNull();
+      tab.keepRequest(request);
+      expect(tab.lastRequest()).toEqual(request);
+    });
+  });
+
   it('another profile takes all of it', () => {
     forgetProfile(router);
     expect(held()).toEqual({ request: false, searches: [], ratings: false, shown: [], visits: false, asked: false });

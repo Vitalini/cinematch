@@ -172,9 +172,13 @@ export async function createRuntime(opts: {
     answered: new Map(),
     scaleCache: opts.scaleCache ?? null,
     async refreshCatalog() {
-      version = await readVersion(opts.db);
-      if (opts.rebuildSource) source = await opts.rebuildSource();
-      invalidateIndex();
+      try {
+        version = await readVersion(opts.db);
+        if (opts.rebuildSource) source = await opts.rebuildSource();
+      } finally {
+        // Also when a read fails: the films an age rule admitted before the change must not stay.
+        invalidateIndex();
+      }
     },
   };
 }

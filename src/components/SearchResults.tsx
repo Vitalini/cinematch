@@ -97,7 +97,8 @@ export function SearchResults({ initial, person, loved }: { initial: SearchAnswe
       setQ(typed);
       search(typed);
     }
-    remember(typed);
+    // Under an age rule the address can hold a search of before it, for example after Back: it is not taken up again.
+    if (!suitability) remember(typed);
     return () => inFlight.current?.abort();
   }, []);
 

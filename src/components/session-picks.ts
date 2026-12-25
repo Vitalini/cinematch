@@ -1,6 +1,6 @@
 /**
  * The films shown in this visit, so one mood does not bring back the films another mood showed.
- * It lives in module memory: moving between screens keeps it, a reload or "Reset profile" clears
+ * It lives in module memory: moving between screens keeps it, a reload or another profile clears
  * it. Nothing is stored in the browser or sent anywhere but in a request's `exclude`. Only mood
  * requests take part: a typed request or "Films like this" sends no session ids and adds none.
  */

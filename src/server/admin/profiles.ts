@@ -2,10 +2,10 @@ import { eq, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import type { Db } from '../../db/client.ts';
 import { profile, profileTaste, reaction, recommendationLog, tvSeriesWatch } from '../../db/schema.ts';
-import { minorRule } from '../../engine/age.ts';
 import { textArray } from '../candidates.ts';
 import { RATED_KINDS } from '../rating.ts';
 import { cookieHeader, removeProfile, signProfileId } from '../session.ts';
+import { suitabilityOf } from '../suitability.ts';
 import { AdminError, parseOr400 } from './http.ts';
 
 export const profileKey = z.object({ id: z.uuid() });
@@ -24,8 +24,8 @@ export type AgeBand = 'under_13' | 'teen' | 'adult';
 /** The band of a year of birth; the admin shows this and never the year. */
 export function ageBand(birthYear: number | null, refYear: number): AgeBand | null {
   if (birthYear == null) return null;
-  const rule = minorRule({ birthYear, refYear });
-  return rule.childAge != null ? 'under_13' : rule.teenAge != null ? 'teen' : 'adult';
+  const suitability = suitabilityOf({ birthYear, refYear });
+  return suitability === 'child' ? 'under_13' : (suitability ?? 'adult');
 }
 
 /**

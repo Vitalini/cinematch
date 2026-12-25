@@ -331,7 +331,7 @@ describe('the modules behind a public route', () => {
     }
     expect(seen.size).toBeGreaterThan(20);
     const modules = [...seen.keys()];
-    const banned = ['api', 'recommend-service', 'profile', 'themes', 'films', 'session', 'reactions', 'about-store', 'stats', 'series', 'releases'].map((m) => `src/server/${m}.ts`);
+    const banned = ['api', 'recommend-service', 'profile', 'themes', 'films', 'session', 'reactions', 'about-store', 'stats', 'series', 'releases', 'lookup-rule'].map((m) => `src/server/${m}.ts`);
     for (const file of banned) expect(existsSync(fromRoot(file)), file).toBe(true);
     expect(modules.filter((m) => banned.includes(m))).toEqual([]);
     expect(modules.filter((m) => m.startsWith('src/server/admin/')).sort()).toEqual(['src/server/admin/access.ts', 'src/server/admin/peer.ts']);

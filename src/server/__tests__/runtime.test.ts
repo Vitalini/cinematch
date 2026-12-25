@@ -69,7 +69,13 @@ describe('the runtime follows catalog changes', () => {
     expect(rt.admitted(teen(12))).toBe(first);
     expect(rt.admitted(teen(13))).not.toBe(second);
     await rt.refreshCatalog();
-    expect(rt.admitted(teen(12))).not.toBe(first);
+    const fresh = rt.admitted(teen(12));
+    expect(fresh).not.toBe(first);
+    expect(rt.admitted({ ...teen(12), untaggedBefore: '1990-01-01' })).not.toBe(fresh);
+    const failing = vi.spyOn(h.db, 'execute').mockRejectedValueOnce(new Error('connection lost'));
+    await expect(rt.refreshCatalog()).rejects.toThrow('connection lost');
+    failing.mockRestore();
+    expect(rt.admitted(teen(12))).not.toBe(fresh);
   });
 
   it('keeps no failed load of the admitted films, and drops no newer one with it', async () => {
