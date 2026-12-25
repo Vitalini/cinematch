@@ -3,7 +3,7 @@ import { mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { sql } from 'drizzle-orm';
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { EMBEDDING_DIM, type Embedder } from '../../data/embed/model.ts';
 import { openDb, type DbHandle } from '../../db/client.ts';
 import { loadFixtureCatalog } from '../../db/fixture-catalog.ts';
@@ -170,6 +170,23 @@ describe('the cookie secret file', () => {
     expect(() => cookieSecret(undefined, file)).toThrow(file);
     expect(readFileSync(file, 'utf8')).toBe(content);
     expect(readdirSync(dir)).toEqual(['secret']);
+  });
+
+  it('is read before the database opens, so a damaged one leaves no open database behind', async () => {
+    writeFileSync(file, '');
+    const openDb = vi.fn(() => Promise.reject(new Error('opened')));
+    vi.resetModules();
+    vi.doMock('../../paths.ts', async (load) => ({ ...(await load<typeof import('../../paths.ts')>()), fromRoot: (...parts: string[]) => join(dir, ...parts.slice(1)) }));
+    vi.doMock('../../config/env.ts', () => ({ loadEnv: () => ({ DATABASE_URL: 'memory:' }) }));
+    vi.doMock('../../db/client.ts', async (load) => ({ ...(await load<typeof import('../../db/client.ts')>()), openDb }));
+    try {
+      const { getRuntime } = await import('../runtime.ts');
+      await expect(getRuntime()).rejects.toThrow(file);
+      expect(openDb).not.toHaveBeenCalled();
+    } finally {
+      for (const path of ['../../paths.ts', '../../config/env.ts', '../../db/client.ts']) vi.doUnmock(path);
+      vi.resetModules();
+    }
   });
 
   it('gives several processes that ask at once the same secret', async () => {

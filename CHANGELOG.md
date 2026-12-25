@@ -181,7 +181,8 @@ no releases yet.
 
 ### Fixed
 
-- The first marks of a new browser are never split over two profiles when several are saved at once.
+- The first marks of a new browser stay in one profile when several are saved at once. Only two tabs that
+  save first at the same moment on an address without HTTPS can still start two.
 - A failed save says when the browser blocks the cookie that keeps the marks.
 - A deleted profile leaves no line in the request log, also when picks arrive at the same moment.
 - The file `data/secret` is written in one step, and several processes that start at once read the same

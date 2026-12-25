@@ -225,6 +225,8 @@ let signalsHooked = false;
 
 async function openRuntime(): Promise<Runtime> {
   const env = loadEnv();
+  // Before the database: a damaged file must not leave an open one behind at every request.
+  const secret = cookieSecret(env.COOKIE_SECRET);
   const dataDir = pgliteDir(env.DATABASE_URL ?? DEFAULT_DATABASE_URL);
   // Next.js sets PORT to the port it listens on. Written before the folder opens, so no command opens it meanwhile.
   if (dataDir && process.env.PORT) writeServerMarker(dataDir, Number(process.env.PORT));
@@ -251,7 +253,7 @@ async function openRuntime(): Promise<Runtime> {
     source: await createCandidateSource(handle.db, backend, scaleCache ?? undefined),
     scaleCache,
     ...(backend === 'memory' ? { rebuildSource: () => createCandidateSource(handle.db, backend) } : {}),
-    cookieSecret: cookieSecret(env.COOKIE_SECRET),
+    cookieSecret: secret,
     llm: llmFromEnv(env),
     loadEmbedder: async () => {
       if (!modelCached()) throw new Error('The embedding model is not cached: run npm run model:fetch');

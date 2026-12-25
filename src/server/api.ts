@@ -346,7 +346,10 @@ const profilePatchBody = (thisYear: number) =>
     .strict()
     .refine((b) => b.birthYear !== undefined || b.about !== undefined, { message: 'expected birthYear or about' });
 
-/** `PATCH /api/v1/profile`: sets, changes or removes the year of birth and the answers in one write; answers the summary. */
+/**
+ * `PATCH /api/v1/profile`: sets, changes or removes the year of birth and the answers in one write; answers the
+ * summary. A body that only clears is a removal, so a form sent empty needs no profile.
+ */
 export async function handleProfilePatch(rt: Runtime, req: Request): Promise<Response> {
   const body = await readBody(req, profilePatchBody(new Date().getUTCFullYear()));
   if (!body.ok) return body.res;
@@ -358,6 +361,7 @@ export async function handleProfilePatch(rt: Runtime, req: Request): Promise<Res
       throw new Error('The profile could not be saved.');
     }),
   );
+  if (!written.ok && Object.values(values).every((v) => v === null)) return json(await profileSummary(rt, NO_PROFILE));
   return saved(rt, written);
 }
 

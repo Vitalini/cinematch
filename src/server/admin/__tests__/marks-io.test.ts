@@ -28,6 +28,13 @@ beforeEach(async () => {
   id = (await h.db.insert(profile).values({ label: 'Test' }).returning())[0]!.id;
 });
 
+it('marks the profile as seen, so the clean-up of empty profiles that waits for it passes it by', async () => {
+  await h.db.update(profile).set({ lastSeenAt: sql`now() - interval '25 hours'` }).where(eq(profile.id, id));
+  await importMarks(h.db, id, { ...empty(), reactions: [mark()] });
+  const [row] = await h.db.select({ recent: sql<boolean>`${profile.lastSeenAt} > now() - interval '1 minute'` }).from(profile).where(eq(profile.id, id));
+  expect(row).toEqual({ recent: true });
+});
+
 describe('marks export and import', () => {
   it('round-trips the whole log, latest marks, ratings, lists, series and rebuilt taste', async () => {
     const file = { ...empty(), reactions: [mark(), { ...mark('2021-01-01T00:00:00.000Z'), kind: 'seen' as const, rating: 6 }, { ...mark(), filmId: 'Q2', kind: 'watchlist' as const, rating: null }], series: [series()] };

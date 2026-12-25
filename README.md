@@ -530,8 +530,12 @@ A profile starts with the first mark or answer, not with a visit. Without one, t
 answer as for a new visitor, store nothing and set no cookie. A route that saves answers 409
 `no_profile` and stores nothing: call `POST /api/v1/session`, then send the request again with the
 cookie. `cookie: true` in that answer means that the cookie is valid and its profile was deleted. A
-request that only removes something answers 200 and removes nothing. At most once an hour, a new start
+request that only removes something, a PATCH with nothing but nulls or empty answers among them, answers
+200 and removes nothing. At most once an hour, a new start
 also deletes the profiles that hold nothing and were not seen for a day.
+
+A proxy must pass the `Host` of the browser with its port, or name it in `X-Forwarded-Host`. With another
+host, `POST /api/v1/session` can answer 403 `cross_origin`, and a new browser cannot save.
 
 PATCH accepts `{ birthYear?, about? }` with at least one key. The year is an integer from 1900
 through the current UTC year, or null. An `about` object requires all five fields:

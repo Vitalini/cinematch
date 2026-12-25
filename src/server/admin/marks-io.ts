@@ -72,12 +72,15 @@ export async function exportMarks(db: Db, id: string): Promise<MarksFile> {
 
 const eventKey = (r: MarksFile['reactions'][number]) => JSON.stringify([r.filmId, r.kind, r.rating, r.createdAt]);
 
-/** Merge atomically; a profile row lock serializes imports into the same profile. */
+/**
+ * Merge atomically. The first write puts imports into the same profile in a row, and marks the profile as
+ * seen: a clean-up of empty profiles that waits for this row then reads it again and leaves it alone.
+ */
 export async function importMarks(db: Db, id: string | null, raw: unknown) {
   const file = parseOr400(marksSchema, raw);
   return db.transaction(async (tx) => {
     const profileId = id ?? (await tx.insert(profile).values({ label: file.label }).returning({ id: profile.id }))[0]!.id;
-    await tx.execute(sql`select id from profile where id = ${profileId} for update`);
+    await tx.update(profile).set({ lastSeenAt: sql`now()` }).where(eq(profile.id, profileId));
     await requireProfile(tx, profileId);
     // Drizzle transactions expose the same query methods used by exportMarks and rebuildTaste.
     const dbTx = tx as unknown as Db;

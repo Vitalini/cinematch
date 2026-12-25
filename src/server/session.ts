@@ -94,15 +94,18 @@ export const ownHost = (req: Request): string =>
 
 /**
  * True when a page of another origin sent the request. Such a post arrives without the `SameSite=Lax`
- * cookie, so its answer would replace a valid one. Only the hosts are compared, because a proxy may
- * hide `https`. A command line sends neither header and passes.
+ * cookie, so its answer would replace a valid one. Only the hosts and ports are compared, because a proxy
+ * may hide `https`; the default port counts as none. A command line sends neither header and passes.
  */
 export function fromOtherOrigin(req: Request): boolean {
   const site = req.headers.get('sec-fetch-site');
   if (site) return site !== 'same-origin';
   const origin = req.headers.get('origin');
   if (!origin) return false;
-  return !URL.canParse(origin) || new URL(origin).host !== ownHost(req).toLowerCase();
+  if (!URL.canParse(origin)) return true;
+  const page = new URL(origin);
+  const own = `${page.protocol}//${ownHost(req)}`;
+  return !URL.canParse(own) || new URL(own).host !== page.host;
 }
 
 const CLEANUP_EVERY_MS = 60 * 60 * 1000;

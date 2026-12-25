@@ -8,6 +8,7 @@ import { loadFixtureCatalog } from '../../db/fixture-catalog.ts';
 import { loadFixtureReleases, readFixtureSeries } from '../../db/load-fixture.ts';
 import { profile, profileTaste, reaction, tvSeriesWatch } from '../../db/schema.ts';
 import { byTitle } from '../../engine/__tests__/fixture-source.ts';
+import { EMPTY_ABOUT } from '../about-answers.ts';
 import * as api from '../api.ts';
 import { deleteProfile } from '../admin/profiles.ts';
 import { createPgSource } from '../candidates.ts';
@@ -94,6 +95,7 @@ const REMOVALS: Array<[Call, object]> = [
   [['a mark', api.handleReactionDelete, 'DELETE', '/reactions', { filmId: ARRIVAL, list: 'history' }], EMPTY],
   [['cleared onboarding marks', api.handleOnboardingPost, 'POST', '/onboarding', { marks: [], cleared: [ARRIVAL] }], EMPTY],
   [['a series mark', api.handleSeriesWatchDelete, 'DELETE', '/series/watch', { seriesId: SERIES }], { removed: false }],
+  [['the year and the answers', api.handleProfilePatch, 'PATCH', '/profile', { birthYear: null, about: EMPTY_ABOUT }], EMPTY],
   [['the profile', api.handleProfileDelete, 'DELETE', '/profile'], { reset: false }],
 ];
 
@@ -285,6 +287,8 @@ describe('POST /api/v1/session', () => {
   it.each([
     ['its own page', { 'sec-fetch-site': 'same-origin', origin: 'https://films.example', host: 'films.example' }],
     ['its own page behind a proxy that hides https and the host', { host: '127.0.0.1:3000', 'x-forwarded-host': 'films.example', origin: 'https://films.example' }],
+    ['its own page behind a proxy that names the default port', { host: 'Films.example:443', origin: 'https://films.example' }],
+    ['its own page on another port', { host: 'films.example:8443', origin: 'https://films.example:8443' }],
     ['a command line', {}],
   ])('lets %s start a profile', async (_, headers) => {
     const res = await start(headers);
@@ -359,4 +363,5 @@ it('only the session and the Admin import insert a profile, and only the session
   expect(having(/\.insert\(profile\)/)).toEqual(['server/admin/marks-io.ts', 'server/session.ts']);
   expect(having(/\bcookieHeader\(/)).toEqual(['server/admin/profiles.ts', 'server/session.ts']);
   expect(having(/\bstartSession\(/)).toEqual(['server/api.ts', 'server/session.ts']);
+  expect(readFileSync(path.join(src, 'server/api.ts'), 'utf8').match(/\bstartSession\(/g)).toHaveLength(1);
 });
