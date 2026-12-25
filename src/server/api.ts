@@ -1,12 +1,15 @@
+import { createHash } from 'node:crypto';
 import { and, eq, inArray, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { film, profile, reaction, recommendationLog, tvSeries } from '../db/schema.ts';
 import { filmViews, lovedAverage, onboardingFilms, type FilmView } from './films.ts';
-import { minorRule, NO_RULE } from '../engine/age.ts';
+import { minorRule, NO_RULE, TEEN_AGE, type Suitability } from '../engine/age.ts';
 import { aboutSchema, loadAboutYou, normaliseAbout } from './about-store.ts';
 import { loadProfile, viewerOf } from './profile.ts';
 import { RATED_KINDS, ratingLevel, type RatedKind, type RatingLevel } from './rating.ts';
 import { addReaction, latestReactions, profileLists, reactionBody, rebuildTaste, removeBody, removeFromList, titleStates, type TitleState } from './reactions.ts';
+import { profileReleaseList, RELEASE_COMPANIES, RELEASE_ORDERS, RELEASE_WINDOWS, releaseList } from './releases.ts';
+import { requestDay } from './request-day.ts';
 import { changedBody, changedByRatings, recommendBody, recommendForProfile } from './recommend-service.ts';
 import { gated } from './gate.ts';
 import { forgetAnswers, getRuntime, type Runtime } from './runtime.ts';
@@ -29,6 +32,8 @@ function json(body: unknown, status = 200, session?: Pick<Session, 'setCookie'>)
 
 const fail = (status: number, code: ErrorCode, message: string, session?: Session, issues?: unknown) => json({ error: { code, message, ...(issues ? { issues } : {}) } }, status, session);
 
+const issuesOf = (error: z.ZodError) => error.issues.map((i) => ({ path: i.path.join('.'), message: i.message }));
+
 async function readBody<T>(req: Request, schema: z.ZodType<T>): Promise<{ ok: true; value: T } | { ok: false; res: Response }> {
   let raw: unknown;
   try {
@@ -37,7 +42,7 @@ async function readBody<T>(req: Request, schema: z.ZodType<T>): Promise<{ ok: tr
     return { ok: false, res: fail(400, 'invalid_json', 'The body is not valid JSON.') };
   }
   const parsed = schema.safeParse(raw);
-  if (!parsed.success) return { ok: false, res: fail(400, 'invalid_request', 'The body does not match the schema.', undefined, parsed.error.issues.map((i) => ({ path: i.path.join('.'), message: i.message }))) };
+  if (!parsed.success) return { ok: false, res: fail(400, 'invalid_request', 'The body does not match the schema.', undefined, issuesOf(parsed.error)) };
   return { ok: true, value: parsed.data };
 }
 
@@ -338,6 +343,48 @@ export async function handleProfilePatch(rt: Runtime, req: Request): Promise<Res
     throw new Error('The profile could not be saved.');
   });
   return json(await profileSummary(rt, session.profileId), 200, session);
+}
+
+const AUDIENCE_RULES: Readonly<Record<'family' | 'teen', Suitability>> = { family: { ...NO_RULE, kids: true }, teen: { ...NO_RULE, teenAge: TEEN_AGE } };
+/** Strict: a misspelled `audience` must not give the list without its age rule. */
+const freshQuery = z.object({ window: z.enum(RELEASE_WINDOWS), audience: z.enum(['family', 'teen']).optional() }).strict();
+const profileFreshQuery = z
+  .object({ window: z.enum(RELEASE_WINDOWS), company: z.enum(RELEASE_COMPANIES).optional(), order: z.enum(RELEASE_ORDERS).default('views') })
+  .refine((q) => q.window === 'now' || q.order === 'views', { path: ['order'], message: 'only the window "now" has a taste order' });
+
+function readQuery<T>(req: Request, schema: z.ZodType<T>): { ok: true; value: T } | { ok: false; res: Response } {
+  const parsed = schema.safeParse(Object.fromEntries(new URL(req.url).searchParams));
+  return parsed.success ? { ok: true, value: parsed.data } : { ok: false, res: fail(400, 'invalid_request', 'The query does not match the schema.', undefined, issuesOf(parsed.error)) };
+}
+
+/** True when an `If-None-Match` header holds `etag`. */
+const matchesEtag = (header: string | null, etag: string) => (header ?? '').split(',').some((tag) => ['*', etag].includes(tag.trim().replace(/^W\//, '')));
+
+/**
+ * `GET /api/v1/fresh?window=now|soon&audience=family|teen`: films released in the last 56 days, or
+ * in the next 90. The same answer for everybody, so it can be cached: no cookie is read or set and
+ * nothing is stored. `now` does not mean that a cinema shows the film today.
+ */
+export async function handleFresh(rt: Runtime, req: Request): Promise<Response> {
+  const query = readQuery(req, freshQuery);
+  if (!query.ok) return query.res;
+  const { window, audience } = query.value;
+  const body = JSON.stringify(await releaseList(rt.db, { window, today: requestDay(), rule: audience ? AUDIENCE_RULES[audience] : NO_RULE }));
+  const etag = `"${createHash('sha256').update(body).digest('base64url')}"`;
+  const headers = { 'cache-control': 'public, max-age=300', etag };
+  if (matchesEtag(req.headers.get('if-none-match'), etag)) return new Response(null, { status: 304, headers });
+  return new Response(body, { headers: { ...headers, 'content-type': 'application/json' } });
+}
+
+/**
+ * `GET /api/v1/profile/fresh?window=now|soon&company=solo|couple|kids|any&order=views|taste`: the
+ * same lists for the device profile, with its age rule, its lists and its never genres.
+ */
+export async function handleProfileFresh(rt: Runtime, req: Request): Promise<Response> {
+  const query = readQuery(req, profileFreshQuery);
+  if (!query.ok) return query.res;
+  const session = await resolveSession(rt.db, req, rt.cookieSecret);
+  return json(await profileReleaseList(rt, session.profileId, query.value), 200, session);
 }
 
 /**

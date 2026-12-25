@@ -14,7 +14,6 @@
  * While a server holds the data folder, the command runs the refresh as an admin job there and
  * prints its log. It exits with 2 when the admin of that server is not open to it.
  */
-import { resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import { and, between as inRange, eq } from 'drizzle-orm';
 import { z } from 'zod';
@@ -28,7 +27,7 @@ import { cacheDir } from '../cache-root.ts';
 import { getEmbedder, type Embedder } from '../embed/model.ts';
 import { fixtureFetchFromEnv } from '../fixture-fetch.ts';
 import { realSleep } from '../http-cache.ts';
-import { runServerJob } from '../server-job.ts';
+import { refuseUnmarkedServer, runServerJob } from '../server-job.ts';
 import { createWikipediaClient, type ApiOptions, type WikipediaClient } from '../wikipedia/client.ts';
 import { createViewsClient, type ArticleViews, type ViewsClient } from '../wikipedia/views.ts';
 import { createWikidataClient, type WikidataClient } from './client.ts';
@@ -242,20 +241,6 @@ export async function coverageReport(db: Db, month: string, sources: FreshSource
 }
 
 export const freshSummary = (day: string, r: RefreshResult): string => `fresh:refresh ${day}: ${r.added} added, ${r.addedEarlier} added earlier that day, derive ${r.derived ? 'done' : 'skipped'}`;
-
-const DEFAULT_PORT = 4310;
-
-/** Stops before the default folder opens when a server without a marker (an older version) answers on the default port. */
-async function refuseUnmarkedServer(dataDir: string): Promise<void> {
-  if (resolve(dataDir) !== resolve(pgliteDir(DEFAULT_DATABASE_URL)!)) return;
-  const port = Number(process.env.PORT) || DEFAULT_PORT;
-  const answers = await fetch(`http://127.0.0.1:${port}/api/v1/health`, { signal: AbortSignal.timeout(10_000) }).then(
-    (res) => res.status !== 404,
-    // A server too busy to answer in time is still a server.
-    (err: unknown) => (err as Error).name === 'TimeoutError',
-  );
-  if (answers) throw new Error(`A server answers on port ${port}, and ${dataDir} has no marker of a running server. It may hold the folder, which takes one process at a time. Stop that server, or start it again on this version, and run the command again.`);
-}
 
 /** What the command takes from outside; the network, the model and the measured floor by default. */
 export interface CommandDeps extends Pick<ApiOptions, 'fetch' | 'sleep'> {

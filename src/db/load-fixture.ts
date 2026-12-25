@@ -2,13 +2,18 @@ import { existsSync, readFileSync } from 'node:fs';
 import { z } from 'zod';
 import { isMain, runCli } from '../cli.ts';
 import { minAgeFor } from '../data/film-facts.ts';
+import { STEP } from '../data/releases/refresh.ts';
+import { addDays } from '../data/releases/window.ts';
+import { writeStep } from '../data/setup-state.ts';
 import { modelText, textHash, wordCount } from '../data/wikipedia/text.ts';
 import { openDb, urlFromArgs, type Db } from './client.ts';
-import { film, filmEmbedding, filmText, person, tvSeries } from './schema.ts';
+import { film, filmEmbedding, filmText, newRelease, person, tvSeries } from './schema.ts';
 import { fromRoot } from '../paths.ts';
+import { requestDay } from '../server/request-day.ts';
 
 export const FIXTURE_PATH = fromRoot('fixtures', 'catalog', 'films.jsonl');
 export const FIXTURE_SERIES_PATH = fromRoot('fixtures', 'catalog', 'series.jsonl');
+export const FIXTURE_RELEASES_PATH = fromRoot('fixtures', 'catalog', 'new-releases.jsonl');
 export const FIXTURE_EMBEDDINGS_PATH = fromRoot('fixtures', 'catalog', 'embeddings.json');
 export const FIXTURE_DIR = 'data/pglite-fixture';
 export const FIXTURE_CATALOG_VERSION = 'fixture-1';
@@ -96,6 +101,50 @@ export async function loadFixtureSeries(db: Db, series: FixtureSeries[] = readFi
   return series.length;
 }
 
+const fixtureReleaseSchema = z.object({
+  id: qidSchema,
+  title: z.string().min(1),
+  /** Days from the day of the load to the release: at least 5 from a window edge, so a long test run cannot cross it. */
+  days: z.number().int(),
+  country: z.string().nullable(),
+  channels: z.array(z.enum(['cinema', 'streaming', 'tv', 'video'])),
+  genre_buckets: z.array(z.string()),
+  runtime_min: count,
+  views_7d: count,
+});
+
+/** Fills the release lists as a refresh on `today` leaves them. The titles outside the fixture catalog are invented. Returns the number of films. */
+export async function loadFixtureReleases(db: Db, today: string): Promise<number> {
+  const releases = readFileSync(FIXTURE_RELEASES_PATH, 'utf8')
+    .split('\n')
+    .filter((line) => line.trim() !== '')
+    .map((line) => fixtureReleaseSchema.parse(JSON.parse(line)));
+  const refreshedAt = new Date(`${today}T00:00:00Z`);
+  const viewsThrough = addDays(today, -2);
+  const rows = releases.map((r): typeof newRelease.$inferInsert => {
+    const day = addDays(today, r.days);
+    return {
+      id: r.id,
+      title: r.title,
+      article: r.title,
+      releaseDate: day,
+      releaseCountry: r.country,
+      releases: (r.channels.length ? r.channels : [null]).map((channel) => ({ day, country: r.country, placeKind: r.country ? 'country' : 'none', channel, source: 'wikidata', revision: null })),
+      channels: r.channels,
+      genreBuckets: r.genre_buckets,
+      runtimeMin: r.runtime_min,
+      views7d: r.views_7d,
+      viewsThrough,
+      firstListedAt: r.days <= 0 ? refreshedAt : null,
+      refreshedAt,
+    };
+  });
+  await db.delete(newRelease);
+  await db.insert(newRelease).values(rows);
+  await writeStep(db, STEP, 'done', { counts: { day: today, views_through: viewsThrough } });
+  return rows.length;
+}
+
 /** The model text of a fixture film: the production template with our synopsis as the lead. */
 export function fixtureText(f: FixtureFilm): string {
   const genres = f.genre_buckets.map((b) => `${b.replace('_', ' ')} film`);
@@ -169,7 +218,7 @@ if (isMain(import.meta.url)) {
   runCli(async () => {
     const { db, close } = await openDb(urlFromArgs(process.argv) ?? `pglite:${FIXTURE_DIR}`);
     try {
-      console.log(`fixture loaded: ${await loadFixture(db)} films, ${await loadFixtureSeries(db)} series`);
+      console.log(`fixture loaded: ${await loadFixture(db)} films, ${await loadFixtureSeries(db)} series, ${await loadFixtureReleases(db, requestDay())} releases`);
     } finally {
       await close();
     }

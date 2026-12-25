@@ -1,18 +1,23 @@
+import { mkdtempSync, readdirSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { eq, getTableColumns, sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { tagCatalog } from '../../../data/axes/zero-shot.ts';
+import { DAY, goodRun, sources } from '../../../data/releases/__tests__/sources.ts';
 import { EMBEDDING_DIM, type Embedder } from '../../../data/embed/model.ts';
 import type { Row, WikidataClient } from '../../../data/wikidata/client.ts';
 import { refreshFacts } from '../../../data/wikidata/refresh.ts';
 import { openDb, type DbHandle } from '../../../db/client.ts';
 import { loadFixtureCatalog } from '../../../db/fixture-catalog.ts';
-import { film, filmMood, filmText } from '../../../db/schema.ts';
+import { film, filmMood, filmText, newRelease } from '../../../db/schema.ts';
 import { createPgSource } from '../../candidates.ts';
 import { filmViews } from '../../films.ts';
 import { writeOverride } from '../../overrides.ts';
 import { createRuntime, type Runtime } from '../../runtime.ts';
 import { registerCatalogJobs } from '../job-kinds.ts';
-import { currentJob, settled, startJob } from '../jobs.ts';
+import { currentJob, jobKinds, settled, startJob } from '../jobs.ts';
+import { jobDeps } from '../net.ts';
 
 let h: DbHandle;
 let rt: Runtime;
@@ -123,4 +128,26 @@ describe('catalog job kinds', () => {
     expect(added).toHaveLength(500);
     expect(added.every((r) => r.fits != null)).toBe(true);
   });
+
+  it('refreshes the new releases without a model and a backup, and no film changes', async () => {
+    const before = { deps: { ...jobDeps }, catalog: await Promise.all(['film', 'film_mood'].map(checksum)) };
+    const dir = mkdtempSync(join(tmpdir(), 'cm-releases-job-'));
+    const bare = await createRuntime({ db: h.db, source: createPgSource(h.db), cookieSecret: 'test-secret-test-secret-test-secret', loadEmbedder: () => Promise.reject(new Error('no model')) });
+    const version = bare.catalogVersion;
+    Object.assign(jobDeps, { cacheRoot: dir, fetch: sources(goodRun()).fetch });
+    try {
+      const job = await startJob(bare, 'new-releases-refresh', { day: DAY });
+      await settled();
+      expect(currentJob()).toMatchObject({ id: job.id, status: 'done', result: { skipped: false, recent: 110, soon: 70, viewsThrough: '2026-12-23' } });
+      // Only a kind that changes the catalogue makes a backup first.
+      expect(jobKinds().get('new-releases-refresh')!.changesCatalog).toBe(false);
+      expect(readdirSync(dir)).toEqual([]);
+    } finally {
+      Object.assign(jobDeps, before.deps);
+      rmSync(dir, { recursive: true, force: true });
+    }
+    expect(await h.db.$count(newRelease)).toBe(180);
+    expect(bare.catalogVersion).toBe(version);
+    expect(await Promise.all(['film', 'film_mood'].map(checksum))).toEqual(before.catalog);
+  }, 60_000);
 });

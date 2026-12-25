@@ -435,6 +435,8 @@ per data folder.
 | `GET /api/v1/stats` | counts, time on films and series, ratings, favourites, decades and a 12-month timeline |
 | `GET /api/v1/films/search?q=` | up to eight films by title, for the onboarding and seed pickers |
 | `GET`/`POST /api/v1/onboarding` | films, ratings, minMarks, birthYear, about and ordered theme offers; `?pack=<themeId>` loads a pack without never genres; POST saves ratings |
+| `GET /api/v1/fresh?window=now\|soon&audience=family\|teen` | films by first reported public release: `now` holds the last 56 days, `soon` the next 90, at most 100 each, with days, countries, channels, article views and an age tag. `now` does not mean that a cinema shows the film today. The same for everybody: no cookie, an `ETag`, cached for 5 minutes |
+| `GET /api/v1/profile/fresh?window=&company=&order=views\|taste` | the same lists for the profile, with its age rule, its lists and its never genres; `company` takes `any` too, and without it the server applies the "About you" preset; `taste` orders the catalogue films of `now` |
 | `GET /api/v1/badges` | rated and loved progress for each visible theme |
 | `POST /api/v1/reactions` | `{ filmId, kind, rating?, requestId? }` with kind `watchlist`, `seen`, `not_this`, `hide`, `love` or `dislike`; the latest reaction per film wins |
 | `DELETE /api/v1/reactions` | `{ filmId, list }` takes a film off `watchlist`, `history`, `hidden` or `not_this` |

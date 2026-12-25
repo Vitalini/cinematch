@@ -7,11 +7,13 @@ import { join } from 'node:path';
 import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ExitError } from '../../../cli.ts';
+import { DAY as RELEASE_DAY, goodRun, sources } from '../../../data/releases/__tests__/sources.ts';
+import { releasesCommand, STEP as RELEASES_STEP } from '../../../data/releases/refresh.ts';
 import { freshCommand, STEP, type RefreshOptions } from '../../../data/wikidata/fresh.ts';
 import { GENRE_ROOTS } from '../../../data/wikidata/genres.ts';
 import { readStep } from '../../../data/setup-state.ts';
 import { EMBEDDING_DIM, type Embedder } from '../../../data/embed/model.ts';
-import { film } from '../../../db/schema.ts';
+import { film, newRelease } from '../../../db/schema.ts';
 import { getRuntime } from '../../runtime.ts';
 import { setAccessConfig } from '../http.ts';
 import { cancelJob, currentJob, settled } from '../jobs.ts';
@@ -221,6 +223,37 @@ describe('the refresh on a running server', () => {
   it('refuses a report, which would need the folder itself', async () => {
     expect((await command(undefined, ['--dir', live, '--floor-report'])).error?.message).toContain(`A server (pid ${process.pid}`);
   });
+});
+
+describe('the refresh of the new releases on a running server', () => {
+  it('runs as a job, and a finished day makes no request until --force', async () => {
+    const src = sources(goodRun());
+    jobDeps.fetch = src.fetch;
+    const lines: string[] = [];
+    const releases = (...args: string[]) => releasesCommand(['--dir', live, '--day', RELEASE_DAY, ...args], { sleep: () => new Promise((done) => setTimeout(done, 5)), log: (l) => lines.push(l) });
+    const { db } = await getRuntime();
+    const rows = async () => JSON.stringify([await db.select().from(newRelease).orderBy(newRelease.id), await readStep(db, RELEASES_STEP)]);
+    try {
+      await releases();
+      expect(currentJob()).toMatchObject({ kind: 'new-releases-refresh', status: 'done', result: { recent: 110, soon: 70 } });
+      expect(lines.at(-1)).toContain(`releases:refresh ${RELEASE_DAY}: 110 new releases, 70 coming soon`);
+      const once = src.requests.length;
+      const stored = await rows();
+      await releases();
+      expect(currentJob()).toMatchObject({ status: 'done', result: { skipped: true, requests: 0 } });
+      expect(src.requests).toHaveLength(once);
+      expect(await rows()).toBe(stored);
+      await releases('--force');
+      expect(src.requests).toHaveLength(2 * once);
+      await expect(releases('--report', join(root, 'report.json'))).rejects.toThrow('Stop it for a report');
+      jobDeps.fetch = (async () => new Response('', { status: 400 })) as typeof fetch;
+      const before = await rows();
+      await expect(releases('--force')).rejects.toThrow('HTTP 400');
+      expect(await rows()).toBe(before);
+    } finally {
+      jobDeps.fetch = answer;
+    }
+  }, 60_000);
 });
 
 describe('the refresh without a running server', () => {

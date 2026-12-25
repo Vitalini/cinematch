@@ -9,8 +9,8 @@ import { ageFloor } from '../../engine/age.ts';
 import { childOk, familyFilm } from '../../engine/filters.ts';
 import { freshWindow } from '../../engine/fresh.ts';
 import { AXES, MOOD_IDS } from '../../engine/moods.ts';
-import { readFixtureSeries } from '../../db/load-fixture.ts';
-import { handleBadges, handleHealth, handleLists, handleOnboardingGet, handleOnboardingPost, handleProfile, handleProfileDelete, handleProfilePatch, handleReactionPost, handleRecommend, handleSearch, handleSeriesWatchDelete, handleSeriesWatchPut, handleStats, handleTitleSearch, lovedSeeds, searchPerson, seedFilm } from '../api.ts';
+import { loadFixtureReleases, readFixtureSeries } from '../../db/load-fixture.ts';
+import { handleBadges, handleFresh, handleHealth, handleLists, handleOnboardingGet, handleOnboardingPost, handleProfile, handleProfileDelete, handleProfileFresh, handleProfilePatch, handleReactionPost, handleRecommend, handleSearch, handleSeriesWatchDelete, handleSeriesWatchPut, handleStats, handleTitleSearch, lovedSeeds, searchPerson, seedFilm } from '../api.ts';
 import { createPgSource } from '../candidates.ts';
 import { requestDay } from '../request-day.ts';
 import { createRuntime, type Runtime } from '../runtime.ts';
@@ -829,6 +829,65 @@ describe('series', () => {
       const picks = await read(await handleRecommend(rt, post('/recommend', body)));
       expect(picks.items).toHaveLength(5);
       for (const item of picks.items) expect(seriesIds.has(item.film.id)).toBe(false);
+    }
+  });
+});
+
+describe('the release lists', () => {
+  beforeAll(async () => {
+    await loadFixtureReleases(h.db, requestDay());
+  });
+
+  it('answers everybody the same, without a cookie, a profile or TMDB data', async () => {
+    const cookie = cookieOf(await handleProfile(rt, get('/profile')))!;
+    const profiles = () => h.db.select({ id: profile.id, lastSeenAt: profile.lastSeenAt }).from(profile).orderBy(profile.id);
+    const before = await profiles();
+    for (const window of ['now', 'soon']) {
+      const bodies = [];
+      for (const req of [get(`/fresh?window=${window}`), get(`/fresh?window=${window}`, cookie)]) {
+        const res = await handleFresh(rt, req);
+        expect(res.status).toBe(200);
+        expect(res.headers.get('set-cookie')).toBeNull();
+        expect(res.headers.get('cache-control')).toBe('public, max-age=300');
+        expect(res.headers.get('content-type')).toBe('application/json');
+        bodies.push(await res.text());
+      }
+      expect(bodies[0]).toBe(bodies[1]);
+      expect(bodies[0]).not.toMatch(/tmdb/i);
+      expect(JSON.parse(bodies[0]!).items.length).toBeGreaterThanOrEqual(6);
+    }
+    expect(await profiles()).toEqual(before);
+  });
+
+  it('answers 304 to the ETag of an unchanged body', async () => {
+    const etag = (await handleFresh(rt, get('/fresh?window=now'))).headers.get('etag')!;
+    const again = (tag: string) => handleFresh(rt, new Request(`${BASE}/fresh?window=now`, { headers: { 'if-none-match': tag } }));
+    for (const tag of [etag, `W/${etag}`, `"other", ${etag}`]) {
+      const res = await again(tag);
+      expect(res.status).toBe(304);
+      expect(res.headers.get('etag')).toBe(etag);
+      expect(await res.text()).toBe('');
+    }
+    expect((await again('"other"')).status).toBe(200);
+  });
+
+  it('has an audience for families and for teens', async () => {
+    const titles = async (query: string) => (await read(await handleFresh(rt, get(`/fresh?${query}`)))).items.map((i: { title: string }) => i.title);
+    expect(await titles('window=now&audience=family')).toEqual(['Paddington 2']);
+    expect(await titles('window=now&audience=teen')).toEqual(['Arrival', 'Paddington 2', 'Perfect Days']);
+    expect(await titles('window=soon&audience=teen')).toEqual([]);
+  });
+
+  it('answers 400 to an unknown query', async () => {
+    for (const query of ['', 'window=later', 'window=now&audience=adult', 'window=now&audiance=family']) {
+      const res = await handleFresh(rt, get(`/fresh?${query}`));
+      expect(res.status).toBe(400);
+      expect((await read(res)).error.code).toBe('invalid_request');
+    }
+    for (const query of ['', 'window=later', 'window=now&company=crowd', 'window=now&order=date', 'window=soon&order=taste']) {
+      const res = await handleProfileFresh(rt, get(`/profile/fresh?${query}`));
+      expect(res.status).toBe(400);
+      expect(res.headers.get('set-cookie')).toBeNull();
     }
   });
 });

@@ -189,8 +189,12 @@ async function engineRequest(rt: Runtime, body: RecommendBody, today: string): P
 const unclearText = async (rt: Runtime, body: RecommendBody, parsed: ParsedText | null) =>
   body.text != null && !body.moodId && !body.seed && parsed != null && (await unreadText(rt, body.text, parsed.request));
 
+/** The films that the reasons of `items` name: the loved films and the seed. */
+export const reasonFilms = (items: RecommendResult['items']): string[] =>
+  items.flatMap((i) => i.reasons.flatMap((f) => (f.kind === 'similar_to_liked' ? f.filmIds : f.kind === 'similar_to_seed' ? [f.filmId] : [])));
+
 /** The profile the engine reads: the reactions (with `earlier` ratings put back), the viewer and the "About you" answers. */
-async function engineProfile(rt: Runtime, profileId: string, earlier?: readonly EarlierRating[]) {
+export async function engineProfile(rt: Runtime, profileId: string, earlier?: readonly EarlierRating[]) {
   const [stored, { birthYear, about }] = await Promise.all([loadProfile(rt.db, profileId, earlier), loadAboutYou(rt.db, profileId)]);
   const viewer = viewerOf(birthYear);
   const stated = statedOf(about);
@@ -231,11 +235,10 @@ export async function recommendForProfile(rt: Runtime, profileId: string, body: 
       ? { items: [], engineVersion: ENGINE_VERSION, weights: DEFAULT_WEIGHTS, catalogVersion: rt.catalogVersion }
       : await recommend({ request, profile, catalogVersion: rt.catalogVersion, today }, { source: rt.source });
 
-  const referenced = result.items.flatMap((i) => i.reasons.flatMap((f) => (f.kind === 'similar_to_liked' ? f.filmIds : f.kind === 'similar_to_seed' ? [f.filmId] : [])));
   const seedId = request.seed?.filmId;
   const close = named ? parsed?.didYouMean : undefined;
   const lovedOnPage = (body.taken ?? []).flatMap((l) => (l.key.startsWith('loved:') ? [l.key.slice('loved:'.length)] : []));
-  const shown = [...result.items.map((i) => i.filmId), ...referenced, ...lovedOnPage, ...(seedId ? [seedId] : []), ...(close ? [close.filmId] : [])];
+  const shown = [...result.items.map((i) => i.filmId), ...reasonFilms(result.items), ...lovedOnPage, ...(seedId ? [seedId] : []), ...(close ? [close.filmId] : [])];
   const views = new Map((await filmViews(rt.db, [...new Set(shown)], today)).map((v) => [v.id, v]));
   const title = (id: string) => views.get(id)?.title ?? id;
   // Films on the watchlist keep that mark on their cards.

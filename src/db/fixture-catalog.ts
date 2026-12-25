@@ -2,7 +2,7 @@
  * Builds a complete fixture catalog in one folder: films, text and embeddings from the committed
  * fixture, the fixture series, zero-shot tags from the committed prompt vectors (no model), the
  * fixture films' rows of the committed tag file over them, and the derived signals. The e2e server
- * runs on it, so it runs the tagged path.
+ * runs on it, so it runs the tagged path. The command also fills the release lists, as of today.
  *
  *   npx tsx src/db/fixture-catalog.ts --dir data/pglite-e2e
  */
@@ -11,7 +11,8 @@ import { applyTags, parseTagFile, readTagFile } from '../data/axes/tagfile.ts';
 import { promptSet, tagFilms } from '../data/axes/zero-shot.ts';
 import { derive } from '../data/derive.ts';
 import { openDb, urlFromArgs, type Db } from './client.ts';
-import { decodeVector, loadFixture, loadFixtureSeries, readFixture, readFixtureEmbeddings } from './load-fixture.ts';
+import { decodeVector, loadFixture, loadFixtureReleases, loadFixtureSeries, readFixture, readFixtureEmbeddings } from './load-fixture.ts';
+import { requestDay } from '../server/request-day.ts';
 import { filmMood } from './schema.ts';
 
 /** With `tags: false` the fixture keeps its zero-shot tags, as a build without the tag file does. */
@@ -45,7 +46,7 @@ if (isMain(import.meta.url)) {
     if (!url) throw new Error('usage: fixture-catalog --dir <folder>');
     const { db, close } = await openDb(url);
     try {
-      console.log(`fixture catalog: ${await loadFixtureCatalog(db)} films`);
+      console.log(`fixture catalog: ${await loadFixtureCatalog(db)} films, ${await loadFixtureReleases(db, requestDay())} releases`);
     } finally {
       await close();
     }

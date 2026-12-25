@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -73,6 +74,34 @@ describe('article views client', () => {
   it('leaves out days after the end day', async () => {
     const { client } = scripted([() => answer([{ title: 'A', pageviews: { '2026-12-21': 4, '2026-12-22': 9 } }])]);
     expect((await client.views(['A'], TODAY)).get('A')).toEqual({ views: 4, day: '2026-12-21' });
+  });
+
+  it('gives the counts by day over the continued answers, and nothing added up', async () => {
+    const client = createViewsClient({ fetch: fixtureFetch(RECORDED), userAgent: 'test', maxRetries: 0 });
+    const byDay = await client.viewsByDay(TITLES, TODAY, 30);
+    expect([...byDay.keys()]).toEqual(TITLES);
+    const starWars = Object.entries(byDay.get('Star Wars (1977 film)')!);
+    expect(starWars.at(-1)![0]).toBe('2026-12-21');
+    expect(starWars.reduce((sum, [, n]) => sum + n, 0)).toBe(112_170);
+    expect(byDay.get('No Such Film Article')).toEqual({});
+  });
+
+  it('leaves out a day without a count, and stops on an answer without the record of a title', async () => {
+    const { client } = scripted([() => answer([{ title: 'A', pageviews: { '2026-12-20': 7, '2026-12-21': null, '2026-12-22': 9 } }]), () => answer([])]);
+    expect((await client.viewsByDay(['A'], TODAY, 12)).get('A')).toEqual({ '2026-12-20': 7 });
+    await expect(client.viewsByDay(['B'], TODAY, 12)).rejects.toThrow('no page record for the views of "B"');
+  });
+
+  it('keeps the counts by day apart from the sums in the cache', async () => {
+    const dir = tempCache();
+    const { client, requests } = scripted([() => answer([{ title: 'A', pageviews: { '2026-12-21': 4 } }]), () => answer([{ title: 'A', pageviews: { '2026-12-21': 4 } }])], dir);
+    await client.viewsByDay(['A'], TODAY, 12);
+    expect((await client.views(['A'], TODAY)).get('A')).toEqual({ views: 4, day: '2026-12-21' });
+    await client.viewsByDay(['A'], TODAY, 12);
+    expect(requests).toHaveLength(2);
+    // The key of the sums: a cache from an earlier version still answers.
+    const key = createHash('sha256').update('{"title":"A","endDay":"2026-12-21"}').digest('hex').slice(0, 24);
+    expect(JSON.parse(readFileSync(join(dir, `${key}.json`), 'utf8'))).toEqual({ views: 4, day: '2026-12-21' });
   });
 
   it('waits as long as Retry-After says and stops after three refusals in a row', async () => {
