@@ -152,6 +152,15 @@ for (const width of [360, 320]) {
     });
   });
 }
+
+test('on the shortest phone the row of films ends over the dock', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 568 });
+  await askMood(page);
+  await page.evaluate(() => document.fonts.ready);
+  const [films, dock] = [(await page.getByTestId('pick-thumbs').boundingBox())!, (await page.locator('.site-nav').boundingBox())!];
+  expect(films.y + films.height).toBeLessThanOrEqual(dock.y);
+});
+
 for (const width of [320, 360, 390, 768]) {
   test(`with text at 200% the words of the three actions and of the dock stay in their boxes at ${width} px`, async ({ page }) => {
     await page.addInitScript(() => document.addEventListener('DOMContentLoaded', () => (document.documentElement.style.fontSize = '200%')));

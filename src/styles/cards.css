@@ -72,6 +72,11 @@
   overflow-anchor: none;
 }
 
+/* The free part of the picture over the title of a phone, where the line to the new releases can lie too. */
+.card-film {
+  --over-title: 171px;
+}
+
 /* No box around it is positioned, so it measures from the top of the page and takes its whole width. */
 .card-scene {
   position: absolute;
@@ -138,7 +143,7 @@
 .card-head {
   position: relative;
   min-width: 0;
-  padding-top: var(--head, 171px);
+  padding-top: var(--head, var(--over-title));
 }
 
 .card-name {
@@ -262,8 +267,16 @@
   }
 }
 
-/* On the shortest phones the row of films ends no lower than it does without images. */
+/* On the shortest phones the picture is lower, so the row of films ends over the dock, with images too. */
 @media (max-width: 378px) and (max-height: 600px) {
+  .card-film {
+    --over-title: 139px;
+  }
+
+  .card-scene {
+    height: 300px;
+  }
+
   .credited-page .card-under {
     margin-top: 9px;
   }
@@ -337,7 +350,7 @@
 
 .card-finding {
   position: absolute;
-  inset: var(--head, 171px) 0 auto;
+  inset: var(--head, var(--over-title)) 0 auto;
 }
 
 @media (min-width: 1000px) {

@@ -2172,7 +2172,7 @@ button.release-line {
    from the space over the title, so no pick moves. */
 @media (max-width: 999px) {
   .ask[data-folded] .card-film:has(> .release-pill) {
-    --head: calc(171px - var(--tap) - var(--space-2));
+    --head: calc(var(--over-title) - var(--tap) - var(--space-2));
 
     > .release-pill {
       display: flex;
@@ -2187,7 +2187,7 @@ button.release-line {
 /* The answer to a mood has no chips: on a tall phone the way stands under the row of films. */
 @media (max-width: 999px) and (min-height: 801px) {
   .ask[data-folded] [data-request='mood'] .card-film:has(> .release-pill) {
-    --head: 171px;
+    --head: var(--over-title);
 
     > .release-pill {
       display: none;
