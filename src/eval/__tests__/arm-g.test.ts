@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -26,7 +27,9 @@ import {
   olderProfileFilms,
   queriesText,
   rankedItems,
+  readBaseline,
   readRule,
+  RULE_FILE,
   type ArmRequest,
   type Control,
   type Controls,
@@ -306,6 +309,18 @@ describe('the committed files', () => {
     expect(rule.contract).toEqual(CONTRACT);
     expect(rule.judge).toMatchObject({ prompt: JUDGE_README, wrapper: JUDGE_WRAPPER });
     expect(Object.keys(rule.files)).toEqual(expect.arrayContaining(['eval/arms/g-controls.json', 'eval/golden/mood-new-queries.jsonl', 'eval/arms/E.json', 'eval/golden/labels.jsonl']));
+  });
+
+  it('hold five whole items of the baseline for every frozen request, on the frozen catalogue', () => {
+    const { day, preRegistration, catalogVersion, catalogChecksum, queries, children } = readBaseline();
+    const { catalogue } = rule;
+    expect({ day, catalogVersion, catalogChecksum }).toEqual({ day: rule.day, catalogVersion: catalogue.catalogVersion, catalogChecksum: catalogue.catalogChecksum });
+    expect(preRegistration.rule).toBe(createHash('sha256').update(readFileSync(RULE_FILE)).digest('hex'));
+    const ids = rule.requests.map(([id]) => id);
+    expect([Object.keys(queries), Object.keys(children)]).toEqual([ids.slice(0, 116), ids.slice(116)]);
+    const lists = [...Object.values(queries), ...Object.values(children)];
+    expect(lists.filter((items) => new Set(items.map((i) => i.filmId)).size !== 5)).toEqual([]);
+    expect(lists.flat().every((i) => typeof i.score === 'number' && Object.keys(i.components).length > 0 && Array.isArray(i.reasons))).toBe(true);
   });
 
   it('name every frozen item that differs', () => {
