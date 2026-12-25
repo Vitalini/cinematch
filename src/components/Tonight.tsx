@@ -15,7 +15,7 @@ import { PICKS_K } from './pick-chain.ts';
 import { PickList, type DidYouMean } from './PickList.tsx';
 import { ReleaseEntry, ReleaseShelf, showReleases } from './ReleaseShelf.tsx';
 import { ReleaseStrip } from './ReleaseStrip.tsx';
-import { companyField, tonightProfile, withTitle, type Preset } from './tonight-request.ts';
+import { companyField, keptCompany, tonightProfile, withTitle, type Preset } from './tonight-request.ts';
 import { hasEarlierRatings, keepRequest, lastRequest, likeQuery, takeEarlierRatings, type Query, type TonightRequest } from './tonight-session.ts';
 import { Theatre } from './Theatre.tsx';
 import { SeedModifiers, type OfferedModifier } from './SeedModifiers.tsx';
@@ -76,12 +76,12 @@ export function Tonight({ like = null, unknown = false }: { like?: SeedFilm | nu
 
   useEffect(() => {
     if (kept) void run(kept.query, kept.runtime, kept.company, kept.drop);
-    // Only the first answer sets the chip, and only while it is not chosen yet.
+    // Only the first answer sets the chip, and only while no company is chosen.
     tonightProfile()
       .then((p) => {
         setLive(p.summary);
         setPreset(p.preset);
-        setCompany((c) => c ?? p.preset.company);
+        setCompany((c) => (kept && c === kept.company ? keptCompany(kept, p.preset.company) : (c ?? p.preset.company)));
         setMinor(p.minor);
       })
       .catch(() => {})
@@ -149,9 +149,10 @@ export function Tonight({ like = null, unknown = false }: { like?: SeedFilm | nu
     const before = beforeLike.current;
     beforeLike.current = null;
     if (before) {
+      const co = keptCompany(before, preset?.company ?? company);
       setRuntime(before.runtime);
-      setCompany(before.company ?? company);
-      return void ask(before.query, before.runtime, before.company ?? company, before.drop);
+      setCompany(co);
+      return void ask(before.query, before.runtime, co, before.drop);
     }
     keepRequest(null);
     clear();
@@ -223,7 +224,10 @@ export function Tonight({ like = null, unknown = false }: { like?: SeedFilm | nu
   const understood = view.status === 'done' && !view.failed ? view.data.understood : undefined;
   // A sentence can name a length or a company, so its line shows the limits of the answer.
   const limits = understood && query?.kind === 'text' ? limitsLine(understood.maxRuntimeMin ?? null, understood.company) : limitsLine(minutesOf(runtime), company);
-  const chosen = companyField(company, preset?.company ?? null, drop.includes('company')).company;
+  // "Something for the kids" sets With kids for its films, so for the new releases too, also while the same request loads again.
+  const shown = view.status === 'done' ? view : view.status === 'loading' ? view.kept : undefined;
+  const typedKids = query?.kind === 'text' && !drop.includes('company') && shown?.data.understood?.company === 'kids';
+  const chosen = companyField(typedKids ? 'kids' : company, preset?.company ?? null, drop.includes('company')).company;
   const releases = useReleases(settled, { window: 'now', order: 'views', company: chosen });
   const visitBefore = useVisitBefore();
   const presetShown = preset?.fromAnswer === true && company === preset.company;
