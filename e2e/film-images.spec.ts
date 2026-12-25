@@ -89,7 +89,12 @@ test('the credit stands once on each page with film pictures, under the first sc
     await openRoute(page, route);
     const bare = ['/stats', '/you', '/you/data', '/about', '/no-such-page'].includes(route[0]);
     await expect(credit, route[0]).toHaveCount(bare ? 0 : 1);
-    if (bare) continue;
+    // A `preconnect` opens a connection with no request, so the addresses of the page are read too.
+    expect(await page.evaluate(() => [...document.querySelectorAll('link[href], [src], [srcset]')].flatMap((el) => [el.getAttribute('href'), el.getAttribute('src'), ...(el.getAttribute('srcset') ?? '').split(',').map((part) => part.trim().split(' ')[0])]).filter((address) => address && !address.startsWith('data:') && new URL(address, location.href).origin !== location.origin)), route[0]).toEqual([]);
+    if (bare) {
+      await expect(page.locator('.film-photo'), route[0]).toHaveCount(0);
+      continue;
+    }
     await expect(credit).toContainText('This product uses TMDB and the TMDB APIs but is not endorsed, certified, or otherwise approved by TMDB.');
     expect((await credit.boundingBox())!.y, route[0]).toBeGreaterThanOrEqual(page.viewportSize()!.height);
   }
@@ -126,6 +131,17 @@ test('a phone starts six images before the first act, and the others after it', 
   await expect(scene(rows)).toHaveCount(0);
   expect(new Set(asked).size).toBe(9);
   expect(asked).toHaveLength(9);
+});
+
+test('images that hang leave connections free, and every box has its scene', async ({ page }) => {
+  await page.setViewportSize(LAPTOP);
+  await pictured(page, { posters: ALL });
+  const { asked } = await images(page, { after: 10_000 });
+  await askMood(page);
+  const boxes = page.locator('.card-scene .film-art, .pick-thumb .film-art').filter({ visible: true });
+  await expect(boxes).toHaveCount(5);
+  await expect(boxes.filter({ has: page.locator('img:not(.film-photo)') })).toHaveCount(5, { timeout: 5000 });
+  expect(asked, 'of the six connections of a browser').toHaveLength(4);
 });
 
 /** The ways an image can fail: there is none, the image host fails, the budget is used up, the file is broken. */
@@ -265,6 +281,39 @@ for (const theme of ['light', 'dark'] as const) {
       });
     });
   }
+}
+
+/** The widths on both sides of each change of the layout, up to a large screen. */
+const WIDTHS = [320, 360, 639, 640, 768, 999, 1000, 1280, 1680];
+for (const theme of ['light', 'dark'] as const) {
+  test.describe(theme, () => {
+    inTheme(theme);
+    test.use({ deviceScaleFactor: 1, contextOptions: { reducedMotion: 'reduce' } });
+
+    test('at every width the words over an image have 4.5:1', async ({ page }) => {
+      test.setTimeout(180_000);
+      const now = await images(page);
+      await pictured(page);
+      await openTaste(page);
+      await save(page, SAVED);
+      for (const width of WIDTHS) {
+        await page.setViewportSize({ width, height: 844 });
+        for (const picture of ['white', 'black'] as const) {
+          now.picture = picture;
+          await askMood(page);
+          await expect(photo((await showPick(page, 0)).locator('.card-scene'))).toBeVisible();
+          await settled(page);
+          expect.soft(await faint(page), `the open film, ${picture}, ${width} px`).toEqual([]);
+          await page.goto('/list');
+          const row = picturedRow(page);
+          await row.evaluate((el) => el.scrollIntoView({ block: 'center', behavior: 'instant' }));
+          await expect(photo(row)).toHaveCount(1);
+          await settled(page);
+          expect.soft(await faint(page, '.scene-row:has(.film-photo)'), `a row, ${picture}, ${width} px`).toEqual([]);
+        }
+      }
+    });
+  });
 }
 
 /** The texts of these parts that their own box or the screen cuts off. The three actions are left out: at 200% they were cut before images too. */
@@ -675,6 +724,9 @@ test('without a token no page asks for an image or shows the credit', async ({ b
   expect(await crops()).toEqual(['126x88']);
   await page.setViewportSize(PHONE);
   expect(await crops()).toEqual(['86x78']);
+  await page.setViewportSize({ width: 320, height: 568 });
+  await page.goto('/new-releases');
+  await expect(page.locator('.film-row-main').first()).toHaveCSS('min-height', '90px');
   expect([...asked, ...logos, ...away]).toEqual([]);
   await page.close();
 });
