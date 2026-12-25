@@ -56,8 +56,8 @@ baselines, and every step runs on your laptop from open data. No account, no API
 - **Admin**: curate titles, add from Wikidata, run maintenance jobs, manage profiles and restore backups.
 - **For other programs**: a [public API](#use-cinematch-in-your-own-application) with no key, and an
   [MCP server](#use-cinematch-from-an-ai-assistant-mcp) for AI assistants.
-- **A drawn scene for every film**, made in the browser from its genre, year and tone. No posters and no
-  image downloads.
+- **A drawn scene for every film**, made in the browser from its genre, year and tone. As it comes, the app
+  has no posters and downloads no images; [film images from TMDB](#film-images-from-tmdb) are an optional layer.
 - **Light and dark themes**, a phone layout, installable as a PWA.
 - **No account, local data.** The profile is anonymous and bound to a signed cookie on your
   device. The fonts and icons ship with the app, so no page asks another host for anything.
@@ -414,7 +414,7 @@ behaves exactly as with no keys, and each command prints `SKIP: <reason>` and ex
 | Layer | Turn it on | What it adds |
 |---|---|---|
 | TMDB ratings | `TMDB_API_TOKEN`, an approved TMDB logo saved as `public/tmdb-logo.svg`, then `npm run tmdb:enrich` | a TMDB rating in the film details, with the TMDB credit |
-| Film images | on with the TMDB layer; `FILM_IMAGES=off` turns them off | film backdrops on the open film, on Taste and on My list, with the TMDB credit on each page with film pictures. The server fetches an image once and keeps it on its disk |
+| Film images | on with the TMDB layer; `FILM_IMAGES=off` turns them off | TMDB backdrops in the wide places and posters in the small ones, with the TMDB credit on each page with film pictures. A film without an image keeps its drawn scene. See [below](#film-images-from-tmdb) |
 | LLM wording | `ANTHROPIC_API_KEY` and `LLM_ENABLED=true` (`LLM_MODEL`, default `claude-haiku-5-5`; `LLM_DAILY_CALL_CAP`, default 300) | the server parses free text with the LLM and rewords the first reason line of each pick |
 | LLM tagging | `ANTHROPIC_API_KEY` and `LLM_ENABLED=true` (`TAG_COST_CAP_USD`, default 10), then `npm run tag:haiku` | mood axes and mood fits from the Message Batches API instead of the zero-shot tagger |
 
@@ -436,11 +436,27 @@ behaves exactly as with no keys, and each command prints `SKIP: <reason>` and ex
   images are off, which image files the server fetched, each usually once in 150 days. That is a weak hint
   of which films people here looked at. The browser never asks TMDB. No rating of
   yours, answer, profile or cookie is sent.
+- <a id="film-images-from-tmdb"></a>**Turn on film images**: for non-commercial use, with your own token.
+  1. Get an API Read Access Token from your own TMDB account and accept TMDB's terms there. Set it as
+     `TMDB_API_TOKEN`.
+  2. Save an approved TMDB logo as `public/tmdb-logo.svg` **before** `npm run build`: a file that comes
+     later is not served. The repository does not hold the logo. Without it no image shows.
+  3. Run `npm run tmdb:enrich`. It asks TMDB for the rating and the image paths of the films. It downloads
+     no image. A running server does the work itself, as the job `tmdb-enrich`.
+  4. Open the app. The server fetches an image when a page first needs it. The browser asks only your
+     server. When the image host is slow or fails, the film keeps its drawn scene.
+
+  Series, and new releases outside the catalogue, always keep their scenes. To turn the images off, set
+  `FILM_IMAGES=off`; to hide the rating too, `TMDB_DISPLAY=off`. Then restart the server. Neither deletes
+  what is stored.
+- **What is stored**: the rating, the TMDB id and the two image paths of each film in the database, and
+  the image files in `data/cache/tmdb-images`, at most 512 MB. Then the files not used for the longest
+  time leave first.
 - **How long it stays**: a TMDB row is not used after 180 days, and an image file not after 150. The next
   clean-up deletes them. It runs at the start of the server, after `npm run tmdb:enrich`, after a
   restore, and after a refresh of the new releases that the server runs. A server that runs for months
-  with none of these needs a restart. Images take at most 512 MB in `data/cache/tmdb-images`.
-  `npm run tmdb:purge` deletes all rows and image files at once; with a Postgres database, stop the
+  with none of these needs a restart. Run `npm run tmdb:enrich` again to renew rows over 150 days old.
+- **How to remove it**: `npm run tmdb:purge` deletes all rows and image files at once; with a Postgres database, stop the
   server first. A browser can keep an image for one more day, and a backup made earlier still holds
   the rows: delete those backups too.
 - **LLM wording** has a 4-second timeout, no retry and a daily call cap. On any error the request
@@ -878,7 +894,7 @@ The MIT licence covers the source code only, not data. The committed tag numbers
 their own licences in the git-ignored `data/` and `.cache/` folders. The fixture in
 `fixtures/catalog/` holds Wikidata facts, synopses written for this project and vectors computed
 from them; `npm run fixture:check-copy` checks that no synopsis copies 8 words in a row from its
-Wikipedia lead. When the TMDB layer is on, the About page shows: "This product uses TMDB and the
+Wikipedia lead. When the TMDB layer is on, the About page, and each page with film images, shows: "This product uses TMDB and the
 TMDB APIs but is not endorsed, certified, or otherwise approved by TMDB." Full credits are in
 [`NOTICE`](NOTICE).
 
@@ -929,7 +945,9 @@ bash scripts/e2e.sh 'admin-.*\.spec\.ts|tap-targets\.spec\.ts'
 
 The e2e script builds fresh fixture databases and one production build. Playwright starts local
 mode (`ADMIN_LOCAL=1`) on `PW_PORT` (default 4317) and token mode on `PW_PORT + 1`, with a public test token and
-its own `data/pglite-e2e-token` folder. Existing specs run only in the local project. Both servers
+its own `data/pglite-e2e-token` folder. That server also has film images on, with a made-up TMDB token and
+drawn stand-ins. The script then starts the pair again for `TMDB_DISPLAY=off` and for `FILM_IMAGES=off`
+and compares the screens with those without a token. Existing specs run only in the local project. Both servers
 use `ADMIN_TEST_JOBS=1` and `CINEMATCH_HTTP_FIXTURES=e2e/fixtures/admin-http.json`: Wikidata and
 Wikipedia requests use recorded responses, and unknown requests fail instead of using the network.
 The fixtures reuse the unit-test recordings with synthetic ids and titles to leave the public
