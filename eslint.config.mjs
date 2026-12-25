@@ -1,12 +1,12 @@
 import tseslint from 'typescript-eslint';
 
 /**
- * TMDB data is display-only: it never reaches embeddings, mood axes, ranking or an LLM prompt
+ * TMDB data is display-only: it never reaches embeddings, mood axes, ranking, reasons, the evaluation or an LLM prompt
  * (the TMDB terms bar its use with ML and AI systems).
  */
 const TMDB_BAN = {
   patterns: [
-    { group: ['**/data/tmdb', '**/data/tmdb/*', '**/tmdb/*'], message: 'TMDB data is display-only and must not reach ranking, tagging or LLM code.' },
+    { group: ['**/data/tmdb', '**/data/tmdb/*', '**/tmdb/*', '**/film-images', '**/film-images/**'], message: 'TMDB data is display-only and must not reach ranking, tagging or LLM code.' },
     { group: ['**/db/schema*'], importNames: ['tmdbDisplay'], message: 'TMDB data is display-only and must not reach ranking, tagging or LLM code.' },
   ],
 };
@@ -59,7 +59,15 @@ export default tseslint.config(
     },
   },
   {
-    files: ['src/server/candidates.ts', 'src/data/axes/**/*.ts', 'src/data/embed/**/*.ts', 'src/llm/**/*.ts'],
+    // The engine and the public API have their own blocks. This one: what feeds or words a pick, and the text and facts behind it.
+    files: [
+      'src/server/{candidates,reason-line,reason-templates,recommend-service,build-profile,profile,themes,theme-ids,scale-cache,search,parse-text,text-names,request-parts,rating,overrides}.ts',
+      'src/data/{wikidata,wikipedia}/**/*.ts',
+      'src/eval/**/*.ts',
+      'src/data/axes/**/*.ts',
+      'src/data/embed/**/*.ts',
+      'src/llm/**/*.ts',
+    ],
     ignores: ['**/__tests__/**'],
     rules: { 'no-restricted-imports': ['error', TMDB_BAN] },
   },

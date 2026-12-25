@@ -9,6 +9,8 @@ import { embedFilms } from '../../data/embed/embed.ts';
 import type { Embedder } from '../../data/embed/model.ts';
 import { refreshReleases, releasesSummary } from '../../data/releases/refresh.ts';
 import { readStep } from '../../data/setup-state.ts';
+import { enrichTmdb, skipReason } from '../../data/tmdb/enrich.ts';
+import { purgeTmdb } from '../../data/tmdb/purge.ts';
 import { checkFreshClosure, freshSummary, refreshFresh } from '../../data/wikidata/fresh.ts';
 import { ingest } from '../../data/wikidata/ingest.ts';
 import { refreshFacts, REFRESH_STEP } from '../../data/wikidata/refresh.ts';
@@ -17,9 +19,10 @@ import { fetchPlots, plotTitles, STEP as PLOT_STEP } from '../../data/wikipedia/
 import { buildText } from '../../data/wikipedia/text.ts';
 import type { Db } from '../../db/client.ts';
 import { film } from '../../db/schema.ts';
+import { trySweepFilmImages } from '../film-images/sweep.ts';
 import { requestDay } from '../request-day.ts';
 import { registerJobKind, type JobContext } from './jobs.ts';
-import { articleViews, cachedWikidata, jobDeps, wikidata, wikipedia } from './net.ts';
+import { articleViews, cachedWikidata, jobDeps, tmdb, wikidata, wikipedia } from './net.ts';
 
 /** The server's embedder with a yield before each batch, so requests run between batches. */
 async function yieldingEmbedder(ctx: JobContext): Promise<Embedder> {
@@ -176,8 +179,43 @@ export function registerCatalogJobs(): void {
         between: () => ctx.yieldToLoop(),
       });
       ctx.log(releasesSummary(day, r));
+      // The job that runs most often also keeps the age limits on a server that never restarts.
+      await trySweepFilmImages(ctx.rt.db, (l) => ctx.log(l));
       return r;
     },
+  });
+
+  registerJobKind('tmdb-enrich', {
+    label: 'Fetch TMDB display data',
+    params: z.object({ limit: z.number().int().min(1).optional() }).strict(),
+    needsModel: false,
+    network: true,
+    changesCatalog: false,
+    async run(ctx, { limit }) {
+      const env = loadEnv();
+      const skipped = skipReason(env, jobDeps.tmdbLogo);
+      if (skipped) {
+        ctx.log(`SKIP: ${skipped}`);
+        return { skipped };
+      }
+      return enrichTmdb(ctx.rt.db, tmdb(env.TMDB_API_TOKEN!), {
+        limit,
+        log: (l) => ctx.log(l),
+        afterFilm: async (done, total) => {
+          ctx.progress('films', done, total);
+          await ctx.yieldToLoop();
+        },
+      });
+    },
+  });
+
+  registerJobKind('tmdb-purge', {
+    label: 'Delete TMDB display data',
+    params: z.object({}).strict(),
+    needsModel: false,
+    network: false,
+    changesCatalog: false,
+    run: async (ctx) => ({ deleted: await purgeTmdb(ctx.rt.db, (l) => ctx.log(l)) }),
   });
 
   registerJobKind('grow', {

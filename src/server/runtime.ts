@@ -12,6 +12,7 @@ import type { CandidateSource, RecommendRequest } from '../engine/types.ts';
 import { llmFromEnv, type Llm } from '../llm/client.ts';
 import { fromRoot } from '../paths.ts';
 import { createCandidateSource } from './candidates.ts';
+import { trySweepFilmImages } from './film-images/sweep.ts';
 import { filmVectors, likedFilmIds } from './profile.ts';
 import { createScaleCache, type ScaleCache } from './scale-cache.ts';
 import { behindGate } from './gate.ts';
@@ -294,8 +295,12 @@ export async function warmScales(db: Db, source: CandidateSource): Promise<numbe
 /**
  * Opens the database, builds the title index and loads the model in the background, so the first
  * request is fast. After a short idle it warms the scales of the liked films in one background batch.
+ * It also deletes TMDB rows and film images that are too old.
  */
 export function warmUp(): void {
+  getRuntime()
+    .then((rt) => trySweepFilmImages(rt.db))
+    .catch(() => {});
   getRuntime()
     .then((rt) => {
       if (!rt.scaleCache) return;

@@ -1,7 +1,7 @@
 import { ESLint } from 'eslint';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { AboutContent } from '../../components/AboutContent.tsx';
 import { openDb, type DbHandle } from '../../db/client.ts';
 import { loadFixture } from '../../db/load-fixture.ts';
@@ -86,7 +86,11 @@ describe('About page', () => {
     expect(html).not.toContain('TMDB');
 
     await h.db.insert(tmdbDisplay).values({ filmId: 'Q27590871', tmdbId: 1 });
+    vi.stubEnv('TMDB_API_TOKEN', '');
+    expect(await tmdbShown(h.db)).toBe(false);
+    vi.stubEnv('TMDB_API_TOKEN', 'test-token');
     expect(await tmdbShown(h.db)).toBe(true);
+    vi.unstubAllEnvs();
     expect(renderToStaticMarkup(createElement(AboutContent, { showTmdb: true }))).toContain(t.about.tmdb);
   });
 });

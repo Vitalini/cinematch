@@ -166,6 +166,9 @@ export const tmdbDisplay = pgTable('tmdb_display', {
   filmId: text('film_id').primaryKey().references(() => film.id, { onDelete: 'cascade' }),
   tmdbId: integer('tmdb_id').notNull(),
   posterPath: text('poster_path'),
+  backdropPath: text('backdrop_path'),
+  /** True once TMDB was asked for the backdrop: with a null path, the film has none. */
+  backdropAsked: boolean('backdrop_asked').notNull().default(false),
   voteAverage: real('vote_average'),
   voteCount: integer('vote_count'),
   fetchedAt: timestamp('fetched_at', { withTimezone: true }).notNull().defaultNow(),

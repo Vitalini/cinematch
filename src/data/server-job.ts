@@ -1,8 +1,9 @@
 import { resolve } from 'node:path';
 import { ExitError } from '../cli.ts';
 import { DEFAULT_DATABASE_URL, pgliteDir } from '../db/client.ts';
-import type { ServerMarker } from '../db/server-marker.ts';
+import { liveServer, type ServerMarker } from '../db/server-marker.ts';
 import type { JobView } from '../server/admin/jobs.ts';
+import { realSleep } from './http-cache.ts';
 
 const POLL_MS = 1000;
 const DEFAULT_PORT = 4310;
@@ -83,4 +84,26 @@ export async function runServerJob(server: ServerMarker, kind: string, params: u
       if (ended.status !== 503) job = (await jobOf(ended))!;
     }
   }
+}
+
+export interface CommandIo {
+  log?: (line: string) => void;
+  sleep?: (ms: number) => Promise<void>;
+}
+
+/**
+ * Runs the job on the server that holds the data folder of `url`, and throws when it does not end
+ * well. False when no server holds the folder: the command then opens it itself.
+ */
+export async function runOnLiveServer(url: string, kind: string, params: unknown, { log = console.log, sleep = realSleep }: CommandIo): Promise<boolean> {
+  const dataDir = pgliteDir(url);
+  if (!dataDir) return false;
+  const server = liveServer(dataDir);
+  if (!server) {
+    await refuseUnmarkedServer(dataDir);
+    return false;
+  }
+  const job = await runServerJob(server, kind, params, { log, sleep });
+  if (job.status !== 'done') throw new Error(job.error ?? `The job on the server was ${job.status}.`);
+  return true;
 }

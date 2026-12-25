@@ -7,6 +7,8 @@ import { getRuntime } from '../../runtime.ts';
 import { factsResponse, searchResponse, similarResponse } from '../schemas.ts';
 import { openCatalog, runtimeOn, send, TODAY, type Call } from './helpers.ts';
 
+// Any file that exists stands in for the logo, so film images can be on.
+vi.mock('../../../data/tmdb/logo.ts', () => ({ TMDB_LOGO: 'package.json' }));
 vi.mock('../../runtime.ts', async (original) => ({ ...(await original<typeof import('../../runtime.ts')>()), getRuntime: vi.fn() }));
 
 const PADDINGTON = byTitle('Paddington 2');
@@ -35,6 +37,8 @@ const similar = async (body: object) => similarResponse.parse(await read(['simil
 
 beforeAll(async () => {
   vi.stubEnv('CINEMATCH_TODAY', TODAY);
+  vi.stubEnv('TMDB_API_TOKEN', 'test-token');
+  vi.stubEnv('FILM_IMAGES', 'on');
   h = await openCatalog();
   await h.db.insert(person).values([{ id: 'Q90000001', name: 'First Actor' }, { id: 'Q90000002', name: 'Second Actor' }]);
   await h.db.update(film).set({ castQids: ['Q90000002', 'Q90000001'] }).where(eq(film.id, PADDINGTON));
@@ -47,7 +51,7 @@ beforeAll(async () => {
   await h.db.update(filmText).set({ textEn: 'quokkatext' });
   const films = await h.db.select({ id: film.id }).from(film);
   await h.db.delete(tmdbDisplay);
-  await h.db.insert(tmdbDisplay).values(films.map(({ id }, i) => ({ filmId: id, tmdbId: 772000000 + i, posterPath: '/quokkaposter.jpg', voteAverage: 7.7125, voteCount: 773001 })));
+  await h.db.insert(tmdbDisplay).values(films.map(({ id }, i) => ({ filmId: id, tmdbId: 772000000 + i, posterPath: '/quokkaposter.jpg', backdropPath: '/quokkabackdrop.jpg', backdropAsked: true, voteAverage: 7.7125, voteCount: 773001 })));
 }, 120_000);
 beforeEach(async () => void vi.mocked(getRuntime).mockResolvedValue(await runtimeOn(h)));
 afterAll(async () => {
@@ -249,7 +253,7 @@ it('treats a call with no band as one that says 16_17, in every operation', asyn
   }
 });
 
-it('puts no TMDB value, no plot and no embedding text into any answer', async () => {
+it('puts no TMDB value, no plot and no embedding text into any answer, and answers the same bytes without TMDB rows', async () => {
   const calls: Call[] = [
     ['recommend', { mood: 'cozy', k: 10, ageBand: 'adult' }],
     ['recommend', { text: 'films like Arrival', k: 10 }],
@@ -259,5 +263,13 @@ it('puts no TMDB value, no plot and no embedding text into any answer', async ()
     ['films/search?q=the&limit=30&ageBand=adult'],
     ...[PADDINGTON, TOTORO, CHEF].map((id): Call => [`films/${id}?ageBand=adult`]),
   ];
-  for (const call of calls) expect(JSON.stringify(await read(call)), call[0]).not.toMatch(/tmdb|quokka|77[123]0\d{2}|7\.71/i);
+  const answers = async () => {
+    const all: string[] = [];
+    for (const call of calls) all.push(JSON.stringify(await read(call)));
+    return all;
+  };
+  const withRows = await answers();
+  withRows.forEach((text, i) => expect(text, calls[i]![0]).not.toMatch(/tmdb|quokka|77[123]0\d{2}|7\.71|"images"/i));
+  await h.db.delete(tmdbDisplay);
+  expect(await answers()).toEqual(withRows);
 });

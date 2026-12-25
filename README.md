@@ -201,7 +201,7 @@ remains, the page says so and offers a restart.
 
 **No LLM at run time.** The default path uses rules, local embeddings and templates. Two optional
 layers exist and are **off by default**: an LLM that parses free text and rewords reasons, and
-TMDB ratings. TMDB data is display-only and never reaches the ranking.
+TMDB display data (ratings and film images). TMDB data never reaches a model or the ranking.
 
 ## Quality
 
@@ -404,7 +404,7 @@ npm run recommend -- --like "Mary Poppins" --modifier shorter --company kids
 ```
 
 <details>
-<summary><b>Optional layers: TMDB ratings and the LLM</b></summary>
+<summary><b>Optional layers: TMDB display data and the LLM</b></summary>
 
 <br>
 
@@ -414,13 +414,35 @@ behaves exactly as with no keys, and each command prints `SKIP: <reason>` and ex
 | Layer | Turn it on | What it adds |
 |---|---|---|
 | TMDB ratings | `TMDB_API_TOKEN`, an approved TMDB logo saved as `public/tmdb-logo.svg`, then `npm run tmdb:enrich` | a TMDB rating in the film details, with the TMDB credit |
+| Film images | the TMDB layer, and `FILM_IMAGES=on` | the server can fetch film images from TMDB and keep them on its disk. No page shows them yet |
 | LLM wording | `ANTHROPIC_API_KEY` and `LLM_ENABLED=true` (`LLM_MODEL`, default `claude-haiku-5-5`; `LLM_DAILY_CALL_CAP`, default 300) | the server parses free text with the LLM and rewords the first reason line of each pick |
 | LLM tagging | `ANTHROPIC_API_KEY` and `LLM_ENABLED=true` (`TAG_COST_CAP_USD`, default 10), then `npm run tag:haiku` | mood axes and mood fits from the Message Batches API instead of the zero-shot tagger |
 
-- **TMDB ratings** are display-only: TMDB data never reaches the embeddings, the mood axes, the
-  ranking, the reasons or an LLM prompt. A lint rule and a test enforce this. Rows older than six
-  months are never shown; `npm run tmdb:purge` deletes all TMDB data. TMDB allows non-commercial
-  use only.
+- **TMDB data** is display-only: it never reaches the embeddings, the mood axes, the ranking, the
+  reasons, the evaluation, an LLM prompt or the public API. A lint rule and tests enforce this.
+  `TMDB_DISPLAY=off` hides all of it, the rating too, while the token stays set.
+- **Your own TMDB agreement**: without a token the layer is off. Each person who turns it on uses
+  their own token, under their own agreement with TMDB, and TMDB asks for a separate agreement for
+  commercial use. TMDB has not reviewed or approved this application. Read the
+  [API terms of use](https://www.themoviedb.org/api-terms-of-use) first: they bar use in connection
+  with machine learning and AI applications, and CineMatch ranks films with a local model that gets
+  no TMDB data. TMDB staff wrote in their public forum how they read that rule
+  ([1](https://www.themoviedb.org/talk/6ac6e8dcdb64b82dfdf5eba7),
+  [2](https://www.themoviedb.org/talk/6ac52980139e3595c9d6817c),
+  [3](https://www.themoviedb.org/talk/6a15289d321e33029fc21e56)), and about
+  [a local cache of images](https://www.themoviedb.org/talk/5accf23b0e0a267f9a00fc6d). A forum post
+  does not change the terms.
+- **What TMDB can see**: the address of your server, the films the enrichment asks for and, with film
+  images on, which image files the server fetched, each usually once in 150 days. That is a weak hint
+  of which films people here looked at. The browser never asks TMDB. No rating of
+  yours, answer, profile or cookie is sent.
+- **How long it stays**: a TMDB row is not used after 180 days, and an image file not after 150. The next
+  clean-up deletes them. It runs at the start of the server, after `npm run tmdb:enrich`, after a
+  restore, and after a refresh of the new releases that the server runs. A server that runs for months
+  with none of these needs a restart. Images take at most 512 MB in `data/cache/tmdb-images`.
+  `npm run tmdb:purge` deletes all rows and image files at once; with a Postgres database, stop the
+  server first. A browser can keep an image for one more day, and a backup made earlier still holds
+  the rows: delete those backups too.
 - **LLM wording** has a 4-second timeout, no retry and a daily call cap. On any error the request
   falls back to the rules and templates. A reworded line that mentions a film, person or figure
   outside the pick's own facts is dropped.
@@ -845,7 +867,7 @@ them again.
 | Wikimedia article views (English Wikipedia) | which new films enter the catalogue, and the order of the release lists | CC0 1.0 | no |
 | [English Wikipedia](https://en.wikipedia.org/wiki/Wikipedia:Copyrights) | leads and plot sections for the model text; excerpts on cards, linked to the article, and in the public API with their credit | CC BY-SA 4.0 | no (built locally) |
 | [`BAAI/bge-base-en-v1.5`](https://huggingface.co/BAAI/bge-base-en-v1.5) | text embeddings | MIT | no (downloaded at setup) |
-| TMDB (optional) | a rating in the film details, display only | TMDB API terms, non-commercial | never |
+| TMDB (optional) | a rating in the film details and film images, display only | [TMDB API terms](https://www.themoviedb.org/api-terms-of-use), non-commercial, with your own token | never |
 | MovieLens `ml-latest-small` (optional) | an extra offline check | GroupLens, research use | never |
 | Manrope (`@fontsource-variable`) | typeface | SIL Open Font License 1.1 | via npm |
 | Lucide (`lucide-react`) | icons | ISC | via npm |

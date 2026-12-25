@@ -1,5 +1,5 @@
 import { sql, type SQL } from 'drizzle-orm';
-import { posterUrl, TMDB_MAX_AGE_DAYS } from '../data/tmdb/client.ts';
+import { tmdbImagePath } from '../data/tmdb/client.ts';
 import type { Db } from '../db/client.ts';
 import { ERA_IDS, ERA_YEARS } from '../engine/about.ts';
 import { NO_RULE, type Suitability } from '../engine/age.ts';
@@ -8,6 +8,9 @@ import { normalisePoint, type Axis, type AxisPoint } from '../engine/moods.ts';
 import type { Axes } from '../engine/types.ts';
 import type { AboutYou } from './about-answers.ts';
 import { meanCriticScore, suitabilitySql, textArray, withoutNeverSql } from './candidates.ts';
+import { filmImagesOn, tmdbDisplayOn } from './film-images/layer.ts';
+import { freshRows } from './film-images/rows.ts';
+import { pathTag } from './film-images/store.ts';
 import { mainGenreFirst } from './genre-order.ts';
 import { filmEffective, moodEffective } from './overrides.ts';
 import { requestDay } from './request-day.ts';
@@ -34,8 +37,10 @@ export interface FilmView {
   /** The mean of the stored critic scores, 0-1. */
   criticScore: number | null;
   awardWins: number;
-  /** Poster and rating from TMDB. Present only when the optional enrichment stored a row. */
-  tmdb?: { posterUrl: string | null; voteAverage: number | null; voteCount: number | null };
+  /** The rating from TMDB. Present only when the optional enrichment stored a row and TMDB data may show. */
+  tmdb?: { voteAverage: number | null; voteCount: number | null };
+  /** The images the film has, each with the tag for its address (`filmImageAddress`). Present only while film images are on. */
+  images?: { poster?: string; backdrop?: string };
 }
 
 type FilmViewRow = {
@@ -51,6 +56,7 @@ type FilmViewRow = {
   lead_excerpt: string | null;
   tmdb_id: number | null;
   poster_path: string | null;
+  backdrop_path: string | null;
   vote_average: number | null;
   vote_count: number | null;
   tone: number | null;
@@ -62,7 +68,20 @@ type FilmViewRow = {
   directors: string[];
 };
 
-function toView(r: FilmViewRow, today: string): FilmView {
+/** The part of the TMDB data that may show. */
+interface Shown {
+  rating: boolean;
+  images: boolean;
+}
+
+function imageTags(r: FilmViewRow): FilmView['images'] {
+  const poster = tmdbImagePath(r.poster_path);
+  const backdrop = tmdbImagePath(r.backdrop_path);
+  if (!poster && !backdrop) return undefined;
+  return { ...(poster && { poster: pathTag(poster) }), ...(backdrop && { backdrop: pathTag(backdrop) }) };
+}
+
+function toView(r: FilmViewRow, today: string, shown: Shown): FilmView {
   const genres = mainGenreFirst(r.primary_genre, r.genre_buckets);
   const view: FilmView = {
     id: r.id,
@@ -80,12 +99,11 @@ function toView(r: FilmViewRow, today: string): FilmView {
   if (isFresh(r.release_date, today)) view.fresh = true;
   const { tone, pace, intensity, complexity } = r;
   if (tone != null && pace != null && intensity != null && complexity != null) view.look = { tone, pace, intensity, complexity };
-  if (r.tmdb_id != null) view.tmdb = { posterUrl: r.poster_path ? posterUrl(r.poster_path) : null, voteAverage: r.vote_average, voteCount: r.vote_count };
+  if (shown.rating && r.tmdb_id != null) view.tmdb = { voteAverage: r.vote_average, voteCount: r.vote_count };
+  const images = shown.images && imageTags(r);
+  if (images) view.images = images;
   return view;
 }
-
-/** TMDB rows younger than the six-month limit of the TMDB terms; older rows are never shown. */
-const freshTmdb = sql.raw(`fetched_at > now() - interval '${TMDB_MAX_AGE_DAYS} days'`);
 
 /** The most director names a card names. */
 const MAX_DIRECTORS = 2;
@@ -95,12 +113,13 @@ export async function filmViews(db: Db, ids: readonly string[], today = requestD
   if (ids.length === 0) return [];
   const res = await db.execute<FilmViewRow>(sql`
     select f.id, f.title, f.year, f.release_date::text as release_date, f.runtime_min, f.genre_buckets, f.primary_genre, f.description, f.enwiki_title, t.lead_excerpt,
-      d.tmdb_id, d.poster_path, d.vote_average, d.vote_count, m.tone, m.pace, m.intensity, m.complexity, f.critic_scores, f.award_wins,
+      d.tmdb_id, d.poster_path, d.backdrop_path, d.vote_average, d.vote_count, m.tone, m.pace, m.intensity, m.complexity, f.critic_scores, f.award_wins,
       array(select p.name from unnest(f.director_qids) with ordinality as q(person_id, n) join person p on p.id = q.person_id order by q.n limit ${MAX_DIRECTORS}) as directors
     from ${filmEffective} f left join film_text t on t.film_id = f.id left join ${moodEffective} m on m.film_id = f.id
-      left join (select * from tmdb_display where ${freshTmdb}) d on d.film_id = f.id
+      left join (select * from tmdb_display where ${freshRows(Date.now())}) d on d.film_id = f.id
     where f.id = any(${textArray(ids)})`);
-  const byId = new Map(res.rows.map((r) => [r.id, toView(r, today)]));
+  const shown = { rating: tmdbDisplayOn(), images: filmImagesOn() };
+  const byId = new Map(res.rows.map((r) => [r.id, toView(r, today, shown)]));
   return ids.flatMap((id) => byId.get(id) ?? []);
 }
 
@@ -225,8 +244,9 @@ export async function onboardingFilms(db: Db, rule: Suitability = NO_RULE, about
   return filmViews(db, list.ids);
 }
 
-/** True when any TMDB display data is stored, so the TMDB notice must show. */
+/** True when TMDB display data is stored and may show, so the TMDB notice must show. */
 export async function tmdbShown(db: Db): Promise<boolean> {
-  const res = await db.execute<{ shown: boolean }>(sql`select exists (select 1 from tmdb_display where ${freshTmdb}) as shown`);
+  if (!tmdbDisplayOn()) return false;
+  const res = await db.execute<{ shown: boolean }>(sql`select exists (select 1 from tmdb_display where ${freshRows(Date.now())}) as shown`);
   return res.rows[0]?.shown === true;
 }

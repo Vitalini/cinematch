@@ -10,6 +10,10 @@ export const envSchema = z
     VECTOR_BACKEND: optional(z.enum(['pgvector', 'memory'])),
     COOKIE_SECRET: optional(z.string().min(32)),
     TMDB_API_TOKEN: optional(z.string()),
+    /** `off` hides everything from TMDB while the token stays set (default `on`). */
+    TMDB_DISPLAY: optional(z.enum(['on', 'off'])),
+    /** `on` lets the server fetch and serve film images (default `off`). */
+    FILM_IMAGES: optional(z.enum(['on', 'off'])),
     ANTHROPIC_API_KEY: optional(z.string()),
     LLM_ENABLED: z.preprocess(
       (v) => (typeof v === 'string' ? emptyToUndefined(v.trim().toLowerCase()) : v),

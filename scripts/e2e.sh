@@ -9,7 +9,7 @@ bin="node_modules/.bin"
 export PW_PORT="${PW_PORT:-4317}"
 export NEXT_DIST_DIR=".next-e2e"
 # The specs prove the zero-key mode: no optional key reaches the server.
-unset TMDB_API_TOKEN ANTHROPIC_API_KEY LLM_ENABLED ADMIN_TOKEN ADMIN_LOCAL BACKUP_DIR ADMIN_TEST_JOBS CINEMATCH_HTTP_FIXTURES CINEMATCH_TODAY
+unset TMDB_API_TOKEN TMDB_DISPLAY FILM_IMAGES ANTHROPIC_API_KEY LLM_ENABLED ADMIN_TOKEN ADMIN_LOCAL BACKUP_DIR ADMIN_TEST_JOBS CINEMATCH_HTTP_FIXTURES CINEMATCH_TODAY
 
 for port in "$PW_PORT" "$((PW_PORT + 1))"; do
   if ! node -e 'require("net").createServer().once("error", () => process.exit(1)).listen(+process.argv[1], () => process.exit(0))' "$port"; then
