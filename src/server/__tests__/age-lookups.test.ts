@@ -11,7 +11,7 @@ import { admittedIds, createPgSource } from '../candidates.ts';
 import { viewerOf } from '../profile.ts';
 import { requestDay } from '../request-day.ts';
 import { createRuntime, type Runtime } from '../runtime.ts';
-import { personFilms, queryIndex, queryPeople } from '../search.ts';
+import { queryPeople } from '../search.ts';
 import { newProfile, profileIdOf } from './profiles.ts';
 
 /** Every text embeds to one direction, so a word counts only when the catalogue holds it. */
@@ -51,6 +51,20 @@ const picker = async (p: Person, q: string) => read(await handleSearch(rt, send(
 const ask = async (p: Person, body: object) => read(await handleRecommend(rt, send('POST', '/recommend', p.cookie, body)));
 const lists = async (p: Person) => read(await handleLists(rt, send('GET', '/profile/lists', p.cookie)));
 
+const VILLENEUVE = { id: 'Q548823', name: 'Denis Villeneuve', role: 'director', films: 4 };
+const HIS_FILMS = ['Dune', 'Arrival', 'Sicario', 'Prisoners'];
+const WITH_THE = ['The Lord of the Rings: The Fellowship of the Ring', 'The Green Mile', 'The Shining', 'The Intouchables', 'The Conjuring', 'The Straight Story', 'The Raid', 'Raiders of the Lost Ark'];
+/** What the search code before the age rule answered on this fixture: the typed words, the results, the people and the films of the picker. */
+const BEFORE_THE_RULE: Array<[q: string, results: string[], people: object[], picked: string[]]> = [
+  ['Sicario', ['Sicario'], [], ['Sicario']],
+  ['villeneuve', HIS_FILMS, [VILLENEUVE], []],
+  ['the', ['The Simpsons', WITH_THE[0]!, 'The Office', ...WITH_THE.slice(1), 'Grave of the Fireflies', 'Monty Python and the Holy Grail', 'Manchester by the Sea'], [], WITH_THE],
+  ['breaking bad', ['Breaking Bad'], [], []],
+  ['memnto', ['Memento'], [], ['Memento']],
+  ['zzqx', [], [], []],
+  ['', [], [], []],
+];
+
 type FilmHit = { film?: { id: string }; series?: { id: string } };
 
 describe('a lookup names no film that the picks refuse', () => {
@@ -83,7 +97,13 @@ describe('a lookup names no film that the picks refuse', () => {
       const { items, understood } = await ask(p, { text });
       offered(`Tonight: ${text}`, [...items.map(idOf), understood.seed?.filmId, understood.didYouMean?.filmId, understood.series?.id].filter((id) => id != null));
     }
-    offered('releases', (await read(await handleProfileFresh(rt, send('GET', '/profile/fresh?window=now', p.cookie)))).items.filter((i: { inCatalogue: boolean }) => i.inCatalogue).map((i: { id: string }) => i.id));
+    const fresh = async (window: string) => (await read(await handleProfileFresh(rt, send('GET', `/profile/fresh?window=${window}`, p.cookie)))).items as Array<{ id: string; inCatalogue: boolean; minAge: number | null }>;
+    const releases = [...(await fresh('now')), ...(await fresh('soon'))];
+    // A release outside the catalogue, or without an age tag, has no age data: only an adult sees one.
+    const noAge = releases.filter((r) => !r.inCatalogue || r.minAge == null);
+    if (age != null && age < 18) expect(noAge).toEqual([]);
+    else expect(noAge.length).toBeGreaterThan(0);
+    offered('releases', releases.filter((r) => r.inCatalogue).map((r) => r.id));
 
     const refused = named.filter(([, id]) => !allowed.has(id));
     if (age != null && age < 18) expect(refused).toEqual([]);
@@ -97,20 +117,20 @@ describe('a lookup names no film that the picks refuse', () => {
 
   it('leaves the answers of an adult and of a profile with no year as they were', async () => {
     const admitted = vi.spyOn(rt, 'admitted');
-    const index = await rt.searchIndex();
+    const titlesOf = (hits: Array<{ film?: { title: string }; series?: { title: string } }>) => hits.map((r) => (r.film ?? r.series)!.title);
     for (const age of [30, null]) {
       const p = await person(age);
-      for (const q of ['Sicario', 'villeneuve', 'the', 'breaking bad', 'memnto', 'zzqx', '']) {
+      for (const [q, results, people, picked] of BEFORE_THE_RULE) {
         const answer = await search(p, q);
-        expect(answer.results.map((r: FilmHit) => (r.film ?? r.series)!.id)).toEqual(queryIndex(index, q, { limit: 20, people: true }).map((x) => x.id));
-        expect(answer.people).toEqual(queryPeople(index, q));
+        expect(titlesOf(answer.results), q).toEqual(results);
+        expect(answer.people, q).toEqual(people);
         expect(Object.keys(answer)).toEqual(['query', 'results', 'people', 'closest']);
-        expect((await picker(p, q)).films.map((f: { id: string }) => f.id)).toEqual(queryIndex(index, q, { limit: 8, embeddedOnly: true }).map((x) => x.id));
+        expect((await picker(p, q)).films.map((f: { title: string }) => f.title), q).toEqual(picked);
       }
-      const [villeneuve] = queryPeople(index, 'villeneuve');
-      const found = await searchPerson(rt, p.id, villeneuve!.id);
+      const found = await searchPerson(rt, p.id, VILLENEUVE.id);
       expect(Object.keys(found!)).toEqual(['person', 'results']);
-      expect(found!.person).toEqual(personFilms(index, villeneuve!.id)!.person);
+      expect(found!.person).toEqual(VILLENEUVE);
+      expect(titlesOf(found!.results)).toEqual(HIS_FILMS);
       expect(await seedFilm(rt, p.id, byTitle('Sicario'))).toMatchObject({ title: 'Sicario' });
       // With kids is a choice for the evening: an adult's own words stay readable.
       for (const company of [undefined, 'kids']) {
