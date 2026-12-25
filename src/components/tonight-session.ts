@@ -1,7 +1,7 @@
 /**
  * The last request on Tonight and the ratings Taste changed, for this visit. They live in module
  * memory beside the films already shown (`session-picks.ts`): moving between screens keeps them, a
- * reload or "Reset profile" clears them, and nothing is stored in the browser. Tonight opens folded
+ * reload or a change of the profile clears them, and nothing is stored in the browser. Tonight opens folded
  * with the request and asks for its picks, so another screen can open Tonight with a request by
  * keeping one first.
  */

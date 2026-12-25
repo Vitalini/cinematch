@@ -37,9 +37,10 @@ const toggled = <T,>(list: readonly T[], value: T): T[] => (list.includes(value)
  * screen, and the films not saved yet, so the next tap repeats the rest; Skip or Cancel after a
  * saved PATCH still counts as saved. Continue, Save and Skip mark the step as answered in this
  * browser; the answers themselves stay on the server. A year error shows only once the field is
- * left or the form is sent, never while typing.
+ * left or the form is sent, never while typing. `onNewYear` runs as soon as another year is stored,
+ * also when a film after it fails: what the old year showed must go then.
  */
-export function AboutYou({ initial, mode, onDone }: { initial: { birthYear: number | null; about: Answers | null }; mode: 'first' | 'edit'; onDone(result: AboutYouResult): void }) {
+export function AboutYou({ initial, mode, onNewYear, onDone }: { initial: { birthYear: number | null; about: Answers | null }; mode: 'first' | 'edit'; onNewYear(): void; onDone(result: AboutYouResult): void }) {
   const id = useId();
   const heading = useRef<HTMLHeadingElement>(null);
   const yearInput = useRef<HTMLInputElement>(null);
@@ -50,6 +51,8 @@ export function AboutYou({ initial, mode, onDone }: { initial: { birthYear: numb
   const [status, setStatus] = useState<Status>('idle');
   /** "More questions" opens by itself when a saved answer sits behind it. */
   const [more, setMore] = useState(() => (initial.about?.neverGenres.length ?? 0) + (initial.about?.eras.length ?? 0) > 0);
+  /** The year on the server. */
+  const [storedYear, setStoredYear] = useState(initial.birthYear);
   /** The PATCH of this form went through, so the stored answers are the ones on screen. */
   const patched = useRef(false);
   /** False once the form is gone, for example after a tab change during a save. */
@@ -87,16 +90,20 @@ export function AboutYou({ initial, mode, onDone }: { initial: { birthYear: numb
       yearInput.current?.focus();
       return;
     }
-    const typed = year.trim();
+    const birthYear = year.trim() ? Number(year) : null;
     setStatus('saving');
     // One tap saves the answers and then the films: a deletion between them ends the rest.
     const deletion = lastDeletion();
     try {
-      rememberSummary(await api<Summary>('/api/v1/profile', { method: 'PATCH', body: { birthYear: typed ? Number(typed) : null, about: answers } }));
+      rememberSummary(await api<Summary>('/api/v1/profile', { method: 'PATCH', body: { birthYear, about: answers } }));
       patched.current = true;
     } catch (err) {
       setStatus(saveFailure(err));
       return;
+    }
+    if (birthYear !== storedYear) {
+      setStoredYear(birthYear);
+      onNewYear();
     }
     for (const film of films) {
       try {
@@ -199,7 +206,9 @@ export function AboutYou({ initial, mode, onDone }: { initial: { birthYear: numb
           </div>
           <RadioGroup legend={t.aboutYou.intensityLegend} options={LEVELS} value={answers.intensity} onChange={(i) => set('intensity', i)} testId="about-intensity" />
           <div className="about-films" data-testid="about-films">
+            {/* Another year starts the search afresh: its results are of the old one. */}
             <FilmSearch
+              key={storedYear}
               label={t.aboutYou.films.label}
               placeholder={t.aboutYou.films.placeholder}
               action={t.aboutYou.films.add}

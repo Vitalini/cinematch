@@ -3,6 +3,9 @@ import { t } from '../src/i18n/index.ts';
 import { readFile } from 'node:fs/promises';
 import { expect, test } from '@playwright/test';
 import { confirmTyped, createProfile, mutation, profileRow } from './admin-helpers.ts';
+import { searchRow } from './lists.ts';
+import { pickTitles } from './pick-helpers.ts';
+import { startProfile } from './profile-helpers.ts';
 import { openTaste, showAllFilms } from './taste.ts';
 
 test('rename, export, reset, import, switch device and delete a profile with typed confirmation', async ({ page, baseURL }, testInfo) => {
@@ -70,6 +73,37 @@ test('marks saved through onboarding appear in the admin profile counts', async 
     await expect(row).not.toContainText('gentle');
     await expect(row.locator('[data-label="Film marks"]')).toHaveText('10');
     await expect(row.locator('[data-label="Ratings"]')).toHaveText('10');
+  } finally {
+    expect((await mutation(page.request, baseURL!, `/profiles/${id}`, {}, 'DELETE')).ok()).toBe(true);
+  }
+});
+
+test('after "Use on this device" Tonight and Search start with nothing of the profile before', async ({ page, baseURL }) => {
+  const name = 'Second person fixture';
+  const id = await createProfile(page.request, baseURL!, name);
+  const tab = (label: string) => page.getByRole('navigation', { name: t.nav.label }).getByRole('link', { name: label, exact: true }).click();
+  try {
+    await startProfile(page);
+    await page.goto('/admin/profiles');
+    await tab(t.nav.tonight);
+    await page.getByRole('button', { name: /^Cozy/ }).click();
+    await expect(pickTitles(page)).toHaveCount(5);
+    await tab(t.nav.search);
+    await page.getByLabel(t.search.fieldLabel).fill('memento');
+    await page.getByLabel(t.search.fieldLabel).press('Enter');
+    await expect(searchRow(page, 'Memento')).toBeVisible();
+    // Back, as a page load would clear the memory that this test is about.
+    await page.goBack();
+    await expect(page.getByTestId('folded-name')).toHaveText('Cozy');
+    await page.goBack();
+    await profileRow(page, name).getByRole('button', { name: t.admin.profiles.device }).click();
+    await expect(page.getByTestId('admin-notice')).toContainText(t.admin.profiles.deviceDone);
+    await tab(t.nav.search);
+    await expect(page.getByLabel(t.search.fieldLabel)).toHaveValue('');
+    await expect.soft(page.getByTestId('recent-searches')).toHaveCount(0);
+    await tab(t.nav.tonight);
+    await expect(page.locator('[data-mood="cozy"]')).toBeVisible();
+    await expect(page.getByTestId('folded-name')).toHaveCount(0);
   } finally {
     expect((await mutation(page.request, baseURL!, `/profiles/${id}`, {}, 'DELETE')).ok()).toBe(true);
   }

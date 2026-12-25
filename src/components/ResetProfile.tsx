@@ -1,16 +1,14 @@
 'use client';
 
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import { joinWords, t } from '../i18n/index.ts';
 import { api, ApiError } from './api-client.ts';
 import { fetchLists, type ProfileListsData } from './feedback-client.ts';
+import { forgetProfile } from './forget-visit.ts';
 import { LOAD_LIMIT_MS } from './LoadState.tsx';
-import { forgetSearches } from './recent-searches.ts';
-import { forget } from './session-picks.ts';
-import { forgetRequest } from './tonight-session.ts';
-import { forgetAboutAsked, noteDeletion } from './visitor.ts';
-import { forgetVisits } from './visits.ts';
+import { noteDeletion } from './visitor.ts';
 
 type Step = 'idle' | 'confirm' | 'working' | 'done' | 'failed';
 
@@ -24,10 +22,10 @@ export function deletionText({ history, series, watchlist, hidden }: Pick<Profil
 
 /**
  * Deletes the profile after a confirmation on the page that names what goes. A deletion also
- * forgets that this browser answered the About you step, so the fresh profile is asked again, and
- * the films and the last request of this visit, the recent searches and the times of the visits.
+ * makes this browser forget what it kept of the profile (`forgetProfile`).
  */
 export function ResetProfile() {
+  const router = useRouter();
   const [step, setStep] = useState<Step>('idle');
   /** What a deletion takes; the general wording stands until the lists answer, or when they do not. */
   const [body, setBody] = useState<string>(t.reset.confirmBody);
@@ -55,11 +53,7 @@ export function ResetProfile() {
     const takeBack = noteDeletion();
     try {
       await api('/api/v1/profile', { method: 'DELETE' });
-      forgetAboutAsked();
-      forget();
-      forgetRequest();
-      forgetSearches();
-      forgetVisits();
+      forgetProfile(router);
       go('done');
     } catch (err) {
       // After a lost answer the profile may be gone, so the mark stays.

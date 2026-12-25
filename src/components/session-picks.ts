@@ -53,7 +53,7 @@ export function noteShown(mood: MoodId, ids: readonly string[]) {
   for (const id of ids) shown.push({ mood, id });
 }
 
-/** "Reset profile": the visit starts over. */
+/** Another profile, or none: the visit starts over. */
 export function forget() {
   shown.length = 0;
   firstExclude.clear();

@@ -52,7 +52,7 @@ describe('choice chips', () => {
 
 describe('the About you form', () => {
   const form = (mode: 'first' | 'edit', birthYear: number | null = null, about: AboutYou | null = null) =>
-    renderToStaticMarkup(createElement(AboutYouForm, { initial: { birthYear, about }, mode, onDone: () => {} }));
+    renderToStaticMarkup(createElement(AboutYouForm, { initial: { birthYear, about }, mode, onNewYear: () => {}, onDone: () => {} }));
   /** The chips of one question, as value and state. */
   const chipsOf = (html: string, testId: string) => {
     const group = html.slice(html.indexOf(`data-testid="${testId}"`)).split('</fieldset>')[0]!;

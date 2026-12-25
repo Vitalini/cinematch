@@ -39,6 +39,10 @@ no releases yet.
   the title picker, "Films like this", a typed request and the reason lines on My list name no film the picks
   refuse, and no series. Search says "Teen-safe titles only" or "Child-safe titles only". Films you marked
   yourself stay.
+- A new year of birth clears the last request and the recent searches of this browser, and Back shows no
+  page of the old year. "Use on this device" in Admin clears everything the browser kept of the profile
+  before. When the films of Taste do not load after a save, Taste shows the error and no old film.
+- A film image follows the same age rule: a profile gets no image of a film that its rule refuses.
 - A typed request shows each part it read as a chip, and a tap on a chip takes that part back. Words for
   facts the catalog does not hold, such as "silent", are named.
 - When no film fits, Tonight names each limit with the number of films that fit without it.

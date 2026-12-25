@@ -114,5 +114,5 @@ export const aboutAsked = (): boolean => readKey(ABOUT_ASKED_KEY) === '1';
 
 export const markAboutAsked = (): void => writeKey(ABOUT_ASKED_KEY, '1');
 
-/** After a profile reset the fresh profile is asked again. */
+/** For another profile: a fresh one is asked again. */
 export const forgetAboutAsked = (): void => removeKey(ABOUT_ASKED_KEY);
