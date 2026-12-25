@@ -114,6 +114,7 @@ The restyle carries the Afterglow direction into every consumer screen. Function
 | U6 | (not in the plan) | A closed row cuts its title after two lines. The open row shows all of it | One fixture title of 48 is cut at 390 px. The row keeps its height |
 | U6 | (not in the plan) | On My list the detail and the messages stand under the scene | Text on the picture needs the night shade |
 | U6 | File list | Also `tokens.css` (`--text-row`, `--radius-crop`), `SeriesCard.tsx`, `playwright.shots.config.ts`, `search-honesty.test.ts`, `tokens.test.ts` | The size and the corner of the crop rows; a series is a row of Search |
+| U6 | File list | Also `first-paint.spec.ts` | Its layout shift helper read a list that is always empty, so it could not fail. It is repaired, and the rows of Taste and My list are measured too: 0 |
 
 ---
 
