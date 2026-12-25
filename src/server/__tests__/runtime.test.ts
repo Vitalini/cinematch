@@ -1,12 +1,16 @@
+import { spawn } from 'node:child_process';
+import { mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { sql } from 'drizzle-orm';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { EMBEDDING_DIM, type Embedder } from '../../data/embed/model.ts';
 import { openDb, type DbHandle } from '../../db/client.ts';
 import { loadFixtureCatalog } from '../../db/fixture-catalog.ts';
 import { adminJob } from '../../db/schema.ts';
 import { createMemoryBackedSource, createPgSource } from '../candidates.ts';
 import { behindGate, gated, maintenance } from '../gate.ts';
-import { createRuntime, interruptRunningJobs, warmScales } from '../runtime.ts';
+import { cookieSecret, createRuntime, interruptRunningJobs, warmScales } from '../runtime.ts';
 import { createScaleCache } from '../scale-cache.ts';
 import { queryIndex } from '../search.ts';
 
@@ -132,5 +136,65 @@ describe('the maintenance gate', () => {
     expect(maintenance()).toBe(false);
     release();
     await stuck;
+  });
+});
+
+describe('the cookie secret file', () => {
+  let dir: string;
+  let file: string;
+  beforeEach(() => {
+    dir = mkdtempSync(join(tmpdir(), 'cm-secret-'));
+    file = join(dir, 'secret');
+  });
+  afterEach(() => rmSync(dir, { recursive: true, force: true }));
+
+  it('makes a missing file once, for its owner only, and then leaves it alone', () => {
+    const secret = cookieSecret(undefined, file);
+    expect(secret).toMatch(/^[0-9a-f]{64}$/);
+    expect(statSync(file).mode & 0o777).toBe(0o600);
+    const before = statSync(file);
+    expect(cookieSecret(undefined, file)).toBe(secret);
+    expect(statSync(file)).toMatchObject({ ino: before.ino, mtimeMs: before.mtimeMs });
+    expect(readdirSync(dir)).toEqual(['secret']);
+  });
+
+  it('keeps the secret of an earlier version, and COOKIE_SECRET wins over the file', () => {
+    writeFileSync(file, `${'a'.repeat(64)}\n`);
+    expect(cookieSecret(undefined, file)).toBe('a'.repeat(64));
+    expect(cookieSecret('b'.repeat(32), file)).toBe('b'.repeat(32));
+    expect(readFileSync(file, 'utf8')).toBe(`${'a'.repeat(64)}\n`);
+  });
+
+  it.each([['empty', ''], ['short', `${'a'.repeat(31)}\n`]])('refuses a file that is %s, names it and does not replace it', (_, content) => {
+    writeFileSync(file, content);
+    expect(() => cookieSecret(undefined, file)).toThrow(file);
+    expect(readFileSync(file, 'utf8')).toBe(content);
+    expect(readdirSync(dir)).toEqual(['secret']);
+  });
+
+  it('gives several processes that ask at once the same secret', async () => {
+    // Each process loads the module first and then asks for the same missing files, so they meet at many of them.
+    const files = Array.from({ length: 50 }, (_, i) => join(dir, `secret-${i}`));
+    const script = `
+      const { cookieSecret } = await import(${JSON.stringify(new URL('../runtime.ts', import.meta.url).href)});
+      process.stdin.once('data', () => {
+        process.stdout.write(JSON.stringify(${JSON.stringify(files)}.map((file) => cookieSecret(undefined, file))), () => process.exit(0));
+      });
+      process.stdout.write('ready');`;
+    const children = Array.from({ length: 4 }, () => spawn(process.execPath, ['--import', 'tsx', '--input-type=module', '-e', script], { stdio: ['pipe', 'pipe', 'inherit'] }));
+    try {
+      const outputs = children.map(async (child) => {
+        let out = '';
+        for await (const chunk of child.stdout) out += String(chunk);
+        return JSON.parse(out.slice('ready'.length)) as string[];
+      });
+      await Promise.all(children.map((child) => new Promise((resolve) => child.stdout.once('data', resolve))));
+      for (const child of children) child.stdin.write('go');
+      const answers = await Promise.all(outputs);
+      expect(answers).toEqual(Array(children.length).fill(files.map((f) => readFileSync(f, 'utf8').trim())));
+      expect(readdirSync(dir)).toHaveLength(files.length);
+    } finally {
+      for (const child of children) child.kill();
+    }
   });
 });
