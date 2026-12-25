@@ -49,13 +49,23 @@ export function newFilms(films: readonly Listed[], before: number | null): numbe
   return films.filter((f) => isNewSince(f.listedAt, since)).length;
 }
 
-/** Closes the strip for these films: it comes back only for one that joins later. */
+/** The latest `listedAt` of every list this page has shown: "With kids" shows fewer films than the page opened with. */
+let latestShown = 0;
+
+/** Notes the films the strip counts, for a later close. */
+export function noteListed(films: readonly Listed[]): void {
+  latestShown = Math.max(latestShown, ...films.map((f) => (f.listedAt ? Date.parse(f.listedAt) : 0)));
+}
+
+/** Closes the strip for these films and for those shown before them: it comes back only for one that joins later. */
 export function closeStrip(films: readonly Listed[]): void {
-  writeKey(STRIP_CLOSED_KEY, String(Math.max(0, ...films.map((f) => (f.listedAt ? Date.parse(f.listedAt) : 0)))));
+  noteListed(films);
+  writeKey(STRIP_CLOSED_KEY, String(latestShown));
 }
 
 /** For "Reset profile": the next visit is a first one. */
 export function forgetVisits(): void {
   removeKey(VISITS_KEY);
   removeKey(STRIP_CLOSED_KEY);
+  latestShown = 0;
 }

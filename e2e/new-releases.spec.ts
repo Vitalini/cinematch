@@ -278,6 +278,24 @@ test('the strip counts the films since the visit before, and after Close only a 
   expect(await page.evaluate(() => [JSON.parse(localStorage.getItem('cinematch.visits') ?? 'null')?.before ?? null, localStorage.getItem('cinematch.releases-closed')])).toEqual([null, null]);
 });
 
+test('a strip closed under "With kids" stays closed after a reload, which shows the films of everybody again', async ({ page }) => {
+  await visitedBefore(page);
+  // The kids' film joined first, so the others are later than all that the closed strip counted.
+  await editList(page, (list) => {
+    for (const film of list.items) film.listedAt = new Date(Math.floor(Date.now() / DAY) * DAY - (film.title === 'Paddington 2' ? 3 : 2) * DAY).toISOString();
+  });
+  await openTonight(page);
+  await expect(strip(page)).toBeVisible();
+  await page.getByTestId('filters-toggle').click();
+  await page.getByRole('radio', { name: t.company.kids, exact: true }).check();
+  await expect.poll(() => titles(page)).toEqual(['Paddington 2']);
+  await strip(page).getByRole('button', { name: t.releases.close, exact: true }).click();
+  await expect(strip(page)).toHaveCount(0);
+  await page.reload();
+  await expect(rows(page)).toHaveCount(3);
+  await expect(strip(page)).toHaveCount(0);
+});
+
 test('a first visit has no strip and no mark', async ({ page }) => {
   await openTonight(page);
   await expect(strip(page)).toHaveCount(0);
