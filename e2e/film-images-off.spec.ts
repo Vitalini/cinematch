@@ -15,23 +15,31 @@ const RATED = SWITCH === 'FILM_IMAGES';
 /** High enough for each list to draw all its pictures, and with no motion to wait for. */
 test.use({ viewport: { width: 390, height: 5000 }, deviceScaleFactor: 1, contextOptions: { reducedMotion: 'reduce' } });
 
-/** The words of the page, once every picture of it is drawn. The TMDB rating line is left out when it may show. */
-async function wordsOf(page: Page) {
+/**
+ * The words and the elements of the page, once every picture of it is drawn. The TMDB rating line is left
+ * out when it may show. Then the page is painted anew: a line on half a pixel keeps the shade that it got
+ * while the page arrived, so without this two pages of one server differ in a few pixels.
+ */
+async function pageOf(page: Page) {
   if (RATED) await page.addStyleTag({ content: '[data-testid="tmdb-credit"] { display: none !important; }' });
   await page.waitForLoadState('networkidle');
   await expect.poll(() => page.evaluate(() => [...document.querySelectorAll('.film-art')].filter((el) => el.checkVisibility() && !el.querySelector('img')).length)).toBe(0);
-  await page.evaluate(async () => {
+  return page.evaluate(async (leftOut) => {
     await document.fonts.ready;
     await Promise.all([...document.images].filter((img) => img.checkVisibility()).map((img) => img.decode().catch(() => {})));
     (document.activeElement as HTMLElement | null)?.blur();
-  });
-  return page.locator('body').innerText();
+    const words = document.body.innerText;
+    const copy = document.body.cloneNode(true) as HTMLElement;
+    for (const el of copy.querySelectorAll(`script, style, ${leftOut}`)) el.remove();
+    for (const display of ['none', '']) {
+      document.documentElement.style.display = display;
+      await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+    }
+    return { words, elements: copy.innerHTML.replace(/<!--.*?-->/g, '').replaceAll('><', '>\n<') };
+  }, RATED ? '[data-testid="tmdb-credit"]' : 'template');
 }
 
-/**
- * Where two screenshots differ, or null. Two pages of one server already differ in the edge of a round
- * button by up to 16 of 255 in a few pixels, so a step has to be larger than that to count.
- */
+/** Where two screenshots differ, or null: every pixel counts, with any step. */
 const apart = (page: Page, one: Buffer, other: Buffer) =>
   page.evaluate(async (shots) => {
     const [a, b] = await Promise.all(shots.map(async (shot) => {
@@ -45,7 +53,7 @@ const apart = (page: Page, one: Buffer, other: Buffer) =>
     if (a!.width !== b!.width || a!.height !== b!.height) return 'another size';
     let [pixels, top, bottom] = [0, Infinity, 0];
     for (let at = 0; at < a!.data.length; at += 4) {
-      if ([0, 1, 2].every((i) => Math.abs(a!.data[at + i]! - b!.data[at + i]!) <= 24)) continue;
+      if ([0, 1, 2].every((i) => a!.data[at + i] === b!.data[at + i])) continue;
       const y = Math.floor(at / 4 / a!.width);
       [pixels, top, bottom] = [pixels + 1, Math.min(top, y), Math.max(bottom, y)];
     }
@@ -68,13 +76,11 @@ test(`with ${SWITCH}=off beside a token every screen is the one without a token`
   });
   const both = <T>(run: (page: Page) => Promise<T>) => Promise.all([plain, off].map(run));
   const same = async (what: string) => {
-    const [a, b] = await both(wordsOf);
-    expect.soft(b, what).toBe(a);
-    // One screen can still be painting: a real difference stays.
-    await expect.soft.poll(async () => {
-      const [one, other] = await both((page) => page.screenshot());
-      return apart(plain, one!, other!);
-    }, `${what}: the same pixels`).toBeNull();
+    const [a, b] = await both(pageOf);
+    expect.soft(b!.words, what).toBe(a!.words);
+    expect.soft(b!.elements, `${what}: the same elements`).toBe(a!.elements);
+    const [one, other] = await both((page) => page.screenshot({ animations: 'disabled' }));
+    expect.soft(await apart(plain, one!, other!), `${what}: the same pixels`).toBeNull();
     await expect.soft(off.locator('.film-photo, .credited-page, .detail-poster, [data-testid="film-credit"]'), what).toHaveCount(0);
   };
 
