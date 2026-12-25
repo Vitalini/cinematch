@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { mkdtempSync, readdirSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -144,7 +145,7 @@ describe('the film image route', () => {
     expect(host).not.toHaveBeenCalled();
   });
 
-  it('reads no profile and sets no cookie: a child, a forged and no cookie get the same answer', async () => {
+  it('reads no profile, starts none and sets no cookie: a child, a deleted profile, a forged and no cookie get the same answer', async () => {
     const [child] = await h.db.insert(profile).values({ birthYear: new Date().getFullYear() - 8 }).returning({ id: profile.id });
     // No child may be offered this film; Search shows it to every profile, and so does its image.
     const adult = byTitle('Seven');
@@ -153,7 +154,8 @@ describe('the film image route', () => {
     const before = await profiles();
     const route = routeWithHost();
     const answers = [];
-    for (const cookie of [`${COOKIE_NAME}=${encodeURIComponent(signProfileId(child!.id, SECRET))}`, `${COOKIE_NAME}=forged`, '', '', '']) answers.push(await seen(await get(route, adult, 'poster', 'w154', { headers: { cookie } })));
+    const cookieOf = (id: string) => `${COOKIE_NAME}=${encodeURIComponent(signProfileId(id, SECRET))}`;
+    for (const cookie of [cookieOf(child!.id), cookieOf(randomUUID()), `${COOKIE_NAME}=forged`, '', '', '']) answers.push(await seen(await get(route, adult, 'poster', 'w154', { headers: { cookie } })));
     for (const a of answers) {
       expect(a.status).toBe(200);
       // The seconds a browser may keep it are the only part that could move.
