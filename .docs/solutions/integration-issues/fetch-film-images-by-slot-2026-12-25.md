@@ -22,6 +22,13 @@ tags: [images, streaming, cache, purge]
 - In `images.ts`, count bytes as they arrive. Stop above 2 MiB. Allow 8 s for the whole download, not just the headers. Identify JPEG or PNG by the first bytes and require the declared type to match.
 - In `store.ts`, share one pending download per key. Wait 10 minutes after a temporary failure and a day after a missing or refused image.
 
+## Leave connections free in the browser
+When the image host stopped answering, six image requests held all six browser connections to the app for 8 s. Even the requests for the drawn scenes had to wait. A tap took 6.5 s to get an answer. A queue on the server cannot free a connection the browser already uses.
+
+Queue the images before sending the requests. In `src/components/film-image.ts`, `createImageStarts` allows four loads at once. The phone allowance of six before the first action is a separate limit. Count time in the queue towards the 400 ms wait for a drawn scene.
+
+In `src/components/__tests__/film-image.test.ts`, hold four loads open. The fifth must wait. Finish one load twice and require only one more start. Cancel a queued load and check that the next free slot goes to the next image in line.
+
 ## Detect it again
 Send simultaneous requests for one uncached image and count one fetch. Try a false length and a page labelled as an image. Neither may leave a file.
 
