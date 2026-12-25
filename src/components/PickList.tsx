@@ -35,7 +35,7 @@ type FocusTarget = { filmId: string; reveal: boolean };
 /**
  * The picks: one film is open, and a row of pictures opens another. All cards stay mounted, so each
  * keeps its detail, its rating and its message; only the open one is shown and draws pictures.
- * `notes` stands under the row, and `after` between the row and the detail. "Add to list" marks the card. "Not this" and "Hide" change what
+ * `before` stands over the title, `notes` under the row, and `after` between the row and the detail. "Add to list" marks the card. "Not this" and "Hide" change what
  * the engine may pick, so the card's slot gets another film (`onReplace`) while the other cards
  * stay and the page does not scroll; the focus moves to the new card, and Undo puts the film back in
  * its slot (`onRestore`). A reply for a card that is not open any more moves no focus: the status line
@@ -62,6 +62,7 @@ export function PickList({
   onDidYouMean,
   onDrop,
   onPosition,
+  before,
   notes: under,
   after,
 }: {
@@ -82,6 +83,7 @@ export function PickList({
   onDrop?(part: RequestPart): void;
   /** Which pick is open: "Pick 2 of 5", or nothing without a choice of films. */
   onPosition?(position: string): void;
+  before?: ReactNode;
   notes?: ReactNode;
   after?: ReactNode;
 }) {
@@ -251,6 +253,7 @@ export function PickList({
         view={view}
         top={setTop}
         notes={under}
+        before={before}
         after={after}
         onRetry={() => void onRetry()}
         onRetryPage={page(onRetry)}
@@ -282,6 +285,7 @@ export function PickList({
                   </div>
                 )
               }
+              before={index === open && before}
               after={index === open && after}
               controls={{
                 listed: listed.has(film.id),
@@ -324,6 +328,7 @@ function Picks({
   onDidYouMean,
   onDrop,
   open,
+  before,
   notes,
   after,
   children: card,
@@ -340,6 +345,7 @@ function Picks({
   /** Asks again without one limit of a request that no film fits. */
   onDrop?(part: RequestPart): void;
   open: number;
+  before?: ReactNode;
   notes?: ReactNode;
   after?: ReactNode;
   children(item: ShownItem, index: number, replacing: boolean, under: ReactNode): ReactNode;
@@ -365,6 +371,7 @@ function Picks({
                 {notes}
               </div>
             }
+            before={before}
             after={after}
           />
         </div>

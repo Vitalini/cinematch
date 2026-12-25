@@ -13,7 +13,7 @@ import { FreeTextInput } from './FreeTextInput.tsx';
 import { MoodPicker } from './MoodPicker.tsx';
 import { PICKS_K } from './pick-chain.ts';
 import { PickList, type DidYouMean } from './PickList.tsx';
-import { ReleaseEntry, ReleaseLine, ReleaseShelf, showReleases } from './ReleaseShelf.tsx';
+import { ReleaseEntry, ReleaseLine, ReleasePill, ReleaseShelf, showReleases } from './ReleaseShelf.tsx';
 import { ReleaseStrip } from './ReleaseStrip.tsx';
 import { companyField, keptCompany, tonightProfile, withTitle, type Preset } from './tonight-request.ts';
 import { hasEarlierRatings, keepRequest, lastRequest, likeQuery, takeEarlierRatings, type Query, type TonightRequest } from './tonight-session.ts';
@@ -309,6 +309,7 @@ export function Tonight({ like = null, unknown = false }: { like?: SeedFilm | nu
                   </UnderstoodChips>
                 </div>
               }
+              before={<ReleasePill releases={releases} />}
               after={<ReleaseEntry releases={releases} />}
             />
             {/* The line itself moves with the open film, so it is read out from here. */}

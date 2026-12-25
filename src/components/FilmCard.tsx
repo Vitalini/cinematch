@@ -34,7 +34,7 @@ type Place = 'row' | 'rating' | 'hide';
 const SHORT_TITLE = 11;
 
 /**
- * A film as the open pick: its picture across the page, then the title, the facts, the reason and
+ * A film as the open pick: its picture across the page, `before`, then the title, the facts, the reason and
  * the actions, then `under` (the row of the five films), `after` and the detail. "Seen it" puts the rating in
  * place of the actions. The detail is open at first; "Less" closes it. The rating is there too,
  * unless the row already shows it, so a card has one rating control. `message` shows where its
@@ -53,6 +53,7 @@ export function FilmCard({
   replacing = false,
   shown = true,
   shot,
+  before,
   under,
   after,
 }: {
@@ -68,6 +69,7 @@ export function FilmCard({
   shown?: boolean;
   /** The composition of its picture in this list. */
   shot?: Shot;
+  before?: ReactNode;
   under?: ReactNode;
   after?: ReactNode;
 }) {
@@ -140,6 +142,7 @@ export function FilmCard({
           <FilmArt film={film} size="full" shot={shot} />
         </div>
       )}
+      {before}
       <div className="card-head">
         <h3 className={film.title.length > SHORT_TITLE ? 'card-name card-name-long' : 'card-name'} id={titleId} tabIndex={-1} ref={heading}>
           {film.title}
@@ -223,14 +226,15 @@ export function FilmCard({
 
 /**
  * A pick while the list loads, with the boxes of a real one. `words` says what is happening, in the
- * place of the reason, and `under` and `after` hold what stands under the actions.
+ * place of the reason; `before`, `under` and `after` are as on the card.
  */
-export function FilmCardSkeleton({ words, under, after }: { words: ReactNode; under: ReactNode; after?: ReactNode }) {
+export function FilmCardSkeleton({ words, before, under, after }: { words: ReactNode; before?: ReactNode; under: ReactNode; after?: ReactNode }) {
   return (
     <div className="card-film">
       <div className="card-scene skeleton" aria-hidden="true">
         <div className="skeleton-block" />
       </div>
+      {before}
       <div className="card-head">
         <div className="skeleton skeleton-title" aria-hidden="true" />
         <div className="card-words">{words}</div>

@@ -19,9 +19,11 @@ const shelf = (page: Page) => page.getByTestId('release-shelf');
 const rows = (page: Page) => shelf(page).getByTestId('release-row');
 const row = (page: Page, title: string) => rows(page).filter({ has: page.getByRole('heading', { level: 3, name: title, exact: true }) });
 const strip = (page: Page) => page.getByTestId('release-strip');
-/** The ways to the shelf: one line over the moods, and the button at the open pick. */
+/** The ways to the shelf: one line over the moods, and at the open pick the pill on its picture or the button under the row of films. */
 const line = (page: Page) => page.getByTestId('release-line');
-const entry = (page: Page) => page.getByTestId('release-entry');
+const entry = (page: Page) => page.getByTestId(/^release-(pill|entry)$/).filter({ visible: true });
+/** Every way to the shelf that a keyboard and a screen reader meet. */
+const ways = (page: Page) => page.getByRole('button', { name: `${t.releases.title} ${t.releases.entry}`, exact: true });
 const titles = (page: Page) => rows(page).locator('h3').allTextContents();
 
 /** Opens Tonight and waits for the rows. */
@@ -99,6 +101,26 @@ async function expectEntry(page: Page, part: Locator, at: string) {
   await expect(part).toBeVisible({ timeout: 5_000 });
   expect(await page.evaluate(() => scrollY)).toBe(0);
   expect.soft((await expectWhollyOnScreen(page, part, at)).height, at).toBeGreaterThanOrEqual(44);
+}
+
+/** Tab meets the controls of the open pick from the top of the screen down, and the way to the shelf once, at its place. */
+async function expectTabOrder(page: Page, at: string) {
+  await page.getByTestId('request-change').focus();
+  const met: Array<{ name: string; y: number }> = [];
+  do {
+    await page.keyboard.press('Tab');
+    met.push(await page.evaluate(() => {
+      const el = document.activeElement!;
+      const part = ['.release-pill, .release-entry', '.card-row', '.pick-thumbs'].find((s) => el.closest(s));
+      return { name: part ?? el.className, y: el.getBoundingClientRect().top + scrollY };
+    }));
+  } while (met.length < 20 && !met.at(-1)!.name.includes('card-more'));
+  const text = `${at}: ${JSON.stringify(met)}`;
+  expect.soft(met.filter((m) => m.name.includes('release')).length, text).toBe(1);
+  expect.soft(met.some((m) => m.name === '.card-row') && met.some((m) => m.name === '.pick-thumbs'), text).toBe(true);
+  const known = met.filter((m) => m.name.startsWith('.')).map((m) => m.y);
+  expect.soft(known, text).toEqual([...known].sort((a, b) => a - b));
+  await page.evaluate(() => scrollTo(0, 0));
 }
 
 /** The words of the way to the shelf that read badly on what is behind them. */
@@ -308,7 +330,7 @@ test('a failed load says so and leaves the picks alone; no answer comes from the
   await page.getByRole('button', { name: /^Cozy/ }).click();
   await expect(pickCards(page)).toHaveCount(5);
   await page.unroute(PERSONAL);
-  const wordsAt = async () => (await page.getByTestId('release-entry').locator('.link-row-text').boundingBox())!.x;
+  const wordsAt = async () => (await entry(page).locator('.link-row-text').boundingBox())!.x;
   const failedAt = await wordsAt();
   await page.getByTestId('releases-error').getByRole('button', { name: t.tonight.retry }).click();
   await expect(page.getByRole('heading', { level: 2, name: t.releases.title })).toBeFocused();
@@ -356,9 +378,9 @@ for (const theme of ['light', 'dark'] as const) {
       const [title, add] = withEntry;
       expect(title!.y).toBeLessThanOrEqual(260);
       expect(add!.y + add!.height).toBeLessThanOrEqual(480);
-      await entry(page).evaluate((el) => (el.style.display = 'none'));
+      await page.getByTestId('release-entry').evaluate((el) => (el.style.display = 'none'));
       expect(await bounds()).toEqual(withEntry);
-      await entry(page).evaluate((el) => (el.style.display = ''));
+      await page.getByTestId('release-entry').evaluate((el) => (el.style.display = ''));
       await entry(page).click();
       await expect(shelf(page).getByRole('heading', { level: 2 })).toBeFocused();
       await expectWhollyOnScreen(page, shelf(page).getByRole('heading', { level: 2 }), 'the heading after the entry');
@@ -370,6 +392,7 @@ for (const theme of ['light', 'dark'] as const) {
         await openTonight(page);
         await expect(page.getByTestId('first-run')).toBeVisible();
         await expectEntry(page, line(page), 'first visit');
+        await expect(ways(page)).toHaveCount(1);
         await expect(line(page)).toHaveText(`${t.releases.title}${t.releases.entry}`);
         expect(await faintWay(page, '.ask')).toEqual([]);
         await line(page).click();
@@ -386,16 +409,22 @@ for (const theme of ['light', 'dark'] as const) {
         await expect(pickCards(page)).toHaveCount(5);
         await expect(line(page)).toBeHidden();
         await expectEntry(page, entry(page), 'picks');
+        await expect(ways(page)).toHaveCount(1);
         expect(await faintWay(page)).toEqual([]);
+        // From 1000 px the films stand in a column of their own, beside the pick.
+        if (viewport.width < 1000) await expectTabOrder(page, 'picks');
 
         // A typed request puts its chips under the row of films.
         await page.getByTestId('request-change').click();
         await expectEntry(page, line(page), 'chooser open again');
+        await expect(ways(page)).toHaveCount(1);
         await page.getByLabel(t.tonight.textLabel).fill('like Arrival, but newer, under 2 hours');
         await page.getByRole('button', { name: t.tonight.textSubmit, exact: true }).click();
         await expect(page.locator('.results-notes')).toBeVisible();
         await expectEntry(page, entry(page), 'picks of a typed request');
+        await expect(ways(page)).toHaveCount(1);
         expect(await faintWay(page)).toEqual([]);
+        if (viewport.width < 1000) await expectTabOrder(page, 'picks of a typed request');
       });
     }
 
@@ -426,14 +455,14 @@ test('at 320 px nothing scrolls sideways, and each control takes a thumb', async
     page.evaluate(() => [
       ...(document.documentElement.scrollWidth > innerWidth ? ['sideways'] : []),
       ...[...document.querySelectorAll<HTMLElement>('.release-shelf .film-row-meta')].filter((el) => el.scrollWidth > el.clientWidth).map((el) => `cut: ${el.textContent}`),
-      ...[...document.querySelectorAll<HTMLElement>('.release-shelf :is(button, a), .release-strip button, .release-entry')].filter((el) => Math.min(el.offsetWidth, el.offsetHeight) < 44).map((el) => `${el.className} ${el.offsetWidth}x${el.offsetHeight}`),
+      ...[...document.querySelectorAll<HTMLElement>('.release-shelf :is(button, a), .release-strip button, .release-line, .release-pill, .release-entry')].filter((el) => el.checkVisibility() && Math.min(el.offsetWidth, el.offsetHeight) < 44).map((el) => `${el.className} ${el.offsetWidth}x${el.offsetHeight}`),
     ]);
   await openTonight(page);
   await expect(strip(page)).toBeVisible();
   for (const title of ['Arrival', 'The Lantern Ferry']) await openRow(row(page, title));
   expect(await faults()).toEqual([]);
   await page.getByRole('button', { name: /^Cozy/ }).click();
-  await expect(page.getByTestId('release-entry')).toBeVisible();
+  await expect(entry(page)).toBeVisible();
   expect(await faults()).toEqual([]);
 });
 
