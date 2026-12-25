@@ -1,6 +1,6 @@
 'use client';
 
-import { ArrowDownUp, Check, ShieldCheck } from 'lucide-react';
+import { ArrowDownUp, ShieldCheck, Square, SquareCheck } from 'lucide-react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
@@ -163,7 +163,7 @@ export function ReleaseList({ view, company }: { view: ReleaseListWindow; compan
             {!soon && (
               <label className="release-filter">
                 <input ref={cinemaBox} type="checkbox" checked={cinemaOnly} onChange={(e) => filter(e.target.checked)} />
-                <Check className="icon release-box" aria-hidden="true" />
+                {cinemaOnly ? <SquareCheck className="icon release-box" aria-hidden="true" /> : <Square className="icon release-box" aria-hidden="true" />}
                 {t.releases.cinemaOnly}
               </label>
             )}

@@ -2172,7 +2172,7 @@ html:has(.about-bar) {
   cursor: pointer;
 }
 
-/* The input lies over the label, so the whole line is its target; the box beside the words is drawn. */
+/* The input lies over the label, so the whole line is its target; an icon shows the box. */
 .release-filter > input {
   position: absolute;
   inset: 0;
@@ -2184,20 +2184,14 @@ html:has(.about-bar) {
 }
 
 .release-box {
-  box-sizing: border-box;
   flex: none;
-  width: 22px;
-  height: 22px;
-  padding: 2px;
-  border: 1.5px solid var(--ink-muted);
-  border-radius: 6px;
-  color: transparent;
+  width: 24px;
+  height: 24px;
+  color: var(--ink-muted);
 }
 
 input:checked + .release-box {
-  border-color: var(--accent);
-  background: var(--accent);
-  color: var(--accent-ink);
+  color: var(--accent);
 }
 
 .release-filter > input:focus-visible + .release-box {
@@ -2323,7 +2317,7 @@ input:checked + .release-box {
   }
 
   .release-state > h2 {
-    font-size: clamp(2.25rem, 3.2vw, 2.875rem);
+    font-size: var(--text-pane-long);
   }
 
   .bridge,
@@ -2368,14 +2362,14 @@ input:checked + .release-box {
   }
 
   .release-name {
-    font-size: clamp(2.625rem, 4vw, 3.625rem);
+    font-size: var(--text-pane);
     line-height: 0.98;
     overflow-wrap: break-word;
     text-wrap: balance;
   }
 
   .release-name-long {
-    font-size: clamp(2.125rem, 2.9vw, 2.625rem);
+    font-size: var(--text-pane-long);
     line-height: var(--leading-xl);
   }
 

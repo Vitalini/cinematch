@@ -706,6 +706,8 @@ LIVE is the checkout that serves port 4310. Start only on an explicit instructio
 | U6 | "As of 24 December 2026" | "As of 24 December 2026 (UTC)", because the day of the data is a UTC day |
 | U6 | an old list says so | the text and the reason of a short list stand under the filter and the order, and the lines above keep their height, so nothing moves when the answer comes |
 | U6 | two orders | a profile without a taste reads the order as text and gets no control with one choice |
+| U6 | sizes come from the type scale | two sizes more in `tokens.css`, `--text-pane` and `--text-pane-long`: the title of the film beside the list, and a long title or the text of an empty list. The list of sizes in `tokens.test.ts` has them |
+| U6 | nothing in Tonight changes | picks that load are at least as high as the screen: the shelf under them was seen to move when a late answer arrived |
 | U6 | the files of the unit | also a picture for the head of the page, drawn by `scripts/scenes.ts`, `useReleases.ts` (shared with the shelf), `FilmRow` and `ReleaseRow` (the wide view) |
 
 ---
