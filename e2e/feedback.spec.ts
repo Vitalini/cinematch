@@ -1,25 +1,15 @@
 import { t } from '../src/i18n/index.ts';
-import { expect, test, type Locator, type Page } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 import { expectInHistory, listRow, openRow, searchRow } from './lists.ts';
+import { askMood as cozyPicks, openDetail, pickCards as cards, pickTitles, showPick, titlesOf as titles } from './pick-helpers.ts';
 
-const cards = (page: Page) => page.getByTestId('film-card');
-const titleOf = async (card: Locator) => (await card.getByRole('heading', { level: 3 }).textContent())!;
-const titles = async (page: Page) => Promise.all((await cards(page).all()).map(titleOf));
-/** The message on a pick card, or above the film that took a slot. */
+/** The message on a pick card. */
 const message = (page: Page) => page.getByTestId('inline-message');
-
-/** Asks for cozy picks and waits for the cards. */
-async function cozyPicks(page: Page) {
-  await page.goto('/');
-  await page.getByRole('button', { name: /^Cozy/ }).click();
-  await expect(cards(page).first()).toBeVisible();
-  await expect(page.getByTestId('loading')).toHaveCount(0);
-}
 
 /** Waits until the single-card replacement has settled. */
 async function settled(page: Page) {
   await expect(page.getByTestId('card-replacing')).toHaveCount(0);
-  await expect(cards(page).first()).toBeVisible();
+  await expect(cards(page)).toHaveCount(5);
 }
 
 test('"Not this" and Hide put another film in the slot, and only the hidden one is in Hidden films', async ({ page }) => {
@@ -27,9 +17,8 @@ test('"Not this" and Hide put another film in the slot, and only the hidden one 
   const before = await titles(page);
   const notThis = before[2]!;
 
-  const third = cards(page).nth(2);
-  await third.getByRole('button', { name: t.actions.notThis, exact: true }).scrollIntoViewIfNeeded();
-  const scrollY = await page.evaluate(() => window.scrollY);
+  const third = await showPick(page, 2);
+  const scrollY = await page.evaluate(() => (window.scrollTo(0, 80), window.scrollY));
   expect(scrollY).toBeGreaterThan(0);
   await third.getByRole('button', { name: t.actions.notThis, exact: true }).click();
   await expect(message(page)).toContainText(t.actions.outOfPicks(notThis));
@@ -42,8 +31,9 @@ test('"Not this" and Hide put another film in the slot, and only the hidden one 
   expect(await page.evaluate(() => window.scrollY)).toBe(scrollY);
 
   const hidden = afterNotThis[0]!;
-  await cards(page).first().getByTestId('card-more').click();
-  await cards(page).first().getByRole('button', { name: t.actions.hide, exact: true }).click();
+  const first = await showPick(page, 0);
+  await openDetail(first);
+  await first.getByRole('button', { name: t.actions.hide, exact: true }).click();
   await expect(message(page).first()).toContainText(t.actions.outOfPicks(hidden));
   await settled(page);
   const afterHide = await titles(page);
@@ -69,9 +59,9 @@ test('a second replacement holds the line the first Undo can still bring back', 
   page.on('request', (r) => {
     if (r.url().endsWith('/api/v1/recommend')) held.push((r.postDataJSON() as { taken: Array<{ filmId: string }> }).taken.map((l) => l.filmId));
   });
-  const first = (await cards(page).first().getByRole('heading', { level: 3 }).getAttribute('id'))!.replace('film-', '');
+  const first = (await pickTitles(page).first().getAttribute('id'))!.replace('film-', '');
   for (const [n, count] of [[0, 1], [1, 2]] as const) {
-    await cards(page).nth(n).getByRole('button', { name: t.actions.notThis, exact: true }).click();
+    await (await showPick(page, n)).getByRole('button', { name: t.actions.notThis, exact: true }).click();
     await expect(message(page)).toHaveCount(count);
     await settled(page);
   }
@@ -82,12 +72,12 @@ test('a second replacement holds the line the first Undo can still bring back', 
 test('Undo beside the replaced film brings the first one back to its slot', async ({ page }) => {
   await cozyPicks(page);
   const before = await titles(page);
-  await cards(page).first().getByTestId('card-more').click();
+  await openDetail(cards(page).first());
   await cards(page).first().getByRole('button', { name: t.actions.hide, exact: true }).click();
   await expect(cards(page).first().getByRole('heading', { level: 3 })).not.toHaveText(before[0]!);
   await settled(page);
   await message(page).getByRole('button', { name: t.actions.undo, exact: true }).click();
-  await expect(cards(page).getByRole('heading', { level: 3 })).toHaveText(before);
+  await expect(pickTitles(page)).toHaveText(before);
   await expect(message(page)).toHaveText(t.actions.undoneOnly);
   await expect(page.getByTestId('picks-status')).toHaveText(t.actions.undoneOnly);
   await expect(cards(page).first().getByRole('heading', { level: 3 })).toBeFocused();
@@ -109,7 +99,7 @@ test('when the other film does not load, "Try again" asks for it alone', async (
   const before = await titles(page);
   const calls = countCalls(page);
   await page.route('**/api/v1/recommend', (route) => route.abort());
-  await cards(page).nth(1).getByRole('button', { name: t.actions.notThis, exact: true }).click();
+  await (await showPick(page, 1)).getByRole('button', { name: t.actions.notThis, exact: true }).click();
   await expect(cards(page).nth(1).getByRole('alert')).toHaveText(t.actions.replaceFailed);
   expect(await titles(page)).toEqual(before);
   await page.unroute('**/api/v1/recommend');
@@ -125,7 +115,7 @@ test('when the choice does not save, "Try again" saves it and then asks for anot
   const before = await titles(page);
   const calls = countCalls(page);
   await page.route('**/api/v1/reactions', (route) => route.abort());
-  await cards(page).nth(1).getByRole('button', { name: t.actions.notThis, exact: true }).click();
+  await (await showPick(page, 1)).getByRole('button', { name: t.actions.notThis, exact: true }).click();
   await expect(cards(page).nth(1).getByRole('alert')).toHaveText(t.actions.failed);
   expect(calls).toEqual({ reactions: 1, picks: 0 });
   await page.unroute('**/api/v1/reactions');
@@ -142,7 +132,7 @@ test('with no other film the old card stays and offers the limits', async ({ pag
     const response = await route.fetch();
     await route.fulfill({ response, json: { ...(await response.json()), items: [] } });
   });
-  await cards(page).nth(1).getByRole('button', { name: t.actions.notThis, exact: true }).click();
+  await (await showPick(page, 1)).getByRole('button', { name: t.actions.notThis, exact: true }).click();
   await expect(cards(page).nth(1).getByTestId('inline-message')).toContainText(t.tonight.noReplacement);
   await settled(page);
   expect(await titles(page)).toEqual(before);
@@ -152,12 +142,12 @@ test('with no other film the old card stays and offers the limits', async ({ pag
   await expect(page.getByTestId('filters-toggle')).toBeFocused();
 });
 
-test('the detail opens inside the card, on the same address', async ({ page }) => {
+test('the detail stands open in the card, and its button closes it on the same address', async ({ page }) => {
   await cozyPicks(page);
   const address = page.url();
   const card = cards(page).first();
-  await card.getByTestId('card-more').click();
-  await expect(card.getByTestId('card-more')).toHaveAttribute('aria-expanded', 'true');
+  const more = card.getByTestId('card-more');
+  await expect(more).toHaveAttribute('aria-expanded', 'true');
   const details = card.getByTestId('card-details');
   await expect(details).toBeVisible();
   await expect(details.locator('.feel-scales > li')).toHaveCount(4);
@@ -166,6 +156,10 @@ test('the detail opens inside the card, on the same address', async ({ page }) =
   // The line on the card is not said twice.
   const line = (await card.getByTestId('film-why').textContent())!.replace(t.card.whyIntro, '').trim();
   expect(await details.locator('.card-reasons li').allTextContents()).not.toContain(line);
+  await more.click();
+  await expect(details).toBeHidden();
+  await more.click();
+  await expect(details).toBeVisible();
   expect(page.url()).toBe(address);
 });
 
@@ -186,7 +180,7 @@ test('watchlist add and remove, and a seen film with its rating in the history',
   await expect(message(page)).toHaveText(t.actions.undoneOnly);
   await expect(onList).toHaveAttribute('aria-pressed', 'true');
 
-  await cards(page).nth(1).getByRole('button', { name: t.actions.seen, exact: true }).click();
+  await (await showPick(page, 1)).getByRole('button', { name: t.actions.seen, exact: true }).click();
   await expect(cards(page).nth(1).getByRole('radio').first()).toBeFocused();
   await cards(page).nth(1).getByRole('radio', { name: t.rating.loved, exact: true }).click();
   await expect(cards(page).nth(1).getByTestId('inline-message')).toContainText(t.rating.savedNext);
@@ -196,8 +190,7 @@ test('watchlist add and remove, and a seen film with its rating in the history',
   await page.getByRole('button', { name: /^Cozy/ }).click();
   expect((await refreshed).ok()).toBe(true);
   await expect(cards(page).first()).toBeVisible();
-  await expect(cards(page).filter({ has: page.getByRole('heading', { name: seen!, exact: true }) })).toHaveCount(0);
-  expect(await titles(page)).not.toContain(seen);
+  await expect(pickTitles(page).filter({ hasText: seen! })).toHaveCount(0);
 
   // The saved film keeps the line of its card; a rating moves it to History, and Undo brings both back.
   await page.getByRole('link', { name: t.nav.list, exact: true }).click();
@@ -234,7 +227,6 @@ test('"Films like this" from a detail: the film in the bar, four toggles, and pi
   await expect(page.getByTestId('folded-name')).toHaveText('Like Arrival (2016)');
   await expect(cards(page)).toHaveCount(5);
   // Only a pick among the closest films names it; every card still says why it is there.
-  await cards(page).first().getByTestId('card-more').click();
   await expect(cards(page).first()).toContainText(t.reasons.similarToSeed('Arrival'));
   const whys = await page.getByTestId('film-why').allTextContents();
   expect(whys).toHaveLength(5);
@@ -254,7 +246,7 @@ test('"Films like this" from a detail: the film in the bar, four toggles, and pi
   expect(await press('shorter')).toMatchObject({ seed: { filmId: 'Q20382729', modifiers: ['lighter', 'shorter'] } });
   await expect(cards(page).first()).toBeVisible();
   await expect.poll(async () => {
-    const facts = await page.locator('.card-facts').allTextContents();
+    const facts = await page.locator('.card-head .card-facts').allTextContents();
     return facts.length > 0 && facts.every((line) => Number(line.match(/(\d+) min/)![1]) <= 106);
   }).toBe(true);
 

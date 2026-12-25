@@ -55,6 +55,10 @@
   backdrop-filter: blur(18px);
 }
 
+.folded-pill > .link-button {
+  min-width: var(--tap);
+}
+
 .folded-name {
   display: -webkit-box;
   overflow: hidden;

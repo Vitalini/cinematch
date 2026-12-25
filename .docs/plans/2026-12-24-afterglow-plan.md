@@ -87,6 +87,12 @@ The restyle carries the Afterglow direction into every consumer screen. Function
 | U2 | No two neighbouring picks share family and composition | 5 of 192 neighbouring pairs do (48 answers of the fixture catalogue, 12 moods). Over made-up films of one genre the rate is 3.7 to 5.8%, in the middle 4.4% | A picture depends on the film alone. The rule of one film, one picture wins over the rule for neighbours |
 | U2 | On the 48-film sheet no two neighbours of one genre look the same | Seven and No Country for Old Men do: same family, composition and colours | Same cause. Open for a decision |
 | U2 | KTD5 gives one shade for all text | Facts and other secondary text need the page colour at 87% or more, or stand on the plain page | On 640 scenes titles keep 6.06:1 or more, but secondary text falls to 3.01:1 at the laptop's 65% and to 4.43:1 at the phone's 80%. U3 builds it |
+| U3 | A picture depends on the film alone | Inside one list of picks a card that would repeat family and composition of a card above it takes the next free composition of its family | Closes both open points of U2. Five picks have only four compositions of one family, so a fifth film of one family keeps its own |
+| U3 | Page colour 80% at 68% of the scene on a phone; 65% at 56% of the width on a laptop | 94% at 68% on a phone. On a laptop the same shade from the left, and one from below: 90% at 80% of the height, full at 94% | Secondary text needs 87%. The four other films stand low on the right, where the shade from the left has ended |
+| U3 | The night shade on top lies over everything on a laptop | It lies under the page colour | In the light theme the name of the app and the request line stand on the page colour and stay readable |
+| U3 | File list | Also `layout.css`, `base.css`, `src/art/scene.ts`, `film-art.ts`, `FilmArt.tsx`, new `e2e/open-film.spec.ts` | The header over the scene, the composition of a list, and the geometry and contrast checks |
+| U3 | Credits and the feel line on the card | Only in the detail, which is open at first | They stand there already, and the first screen keeps its height |
+| U3 | Titles of 54 px on a phone | They go down to 40 px at 320 px | A word of twelve letters would be cut |
 
 ---
 
@@ -116,6 +122,7 @@ sceneSvg(scene, 'full' | 'thumb') -> string
 | theme | a pale veil over the colours in the light theme |
 
 - A film with no genre or no tags gets a quiet evening scene, still varied by its id. A series passes its first genre and no tags.
+- A film has this one picture everywhere. The one exception is a list of picks (`listShots`): a card that would repeat the family and composition of a card above it takes the next free composition of the same family. The rule reads only the list, so it needs no state and gives the same result each time.
 - The subject stays in the upper right, because text stands left and low.
 - `full` and `thumb` share one composition, so a thumbnail looks like its scene. `thumb` keeps only the shapes that read at 60 px.
 - Shapes of one paint merge into one path. Budget: `full` at most 120 nodes and 24 KB, `thumb` at most 40 nodes and 6 KB.
@@ -158,7 +165,7 @@ sceneSvg(scene, 'full' | 'thumb') -> string
 
 #### KTD2. Five cards stay mounted, one shows
 
-**Claim.** `PickList` holds a local chosen index. All five `FilmCard`s stay in the ordered list. The other four have `hidden`. A thumbnail row in the open card selects another film. Only the open card draws pictures: its scene and the thumbnail row. The other four keep their state and have no image. Nothing about saving, undo, replacement or paging changes.
+**Claim.** `PickList` holds a local chosen index. All five `FilmCard`s stay in the ordered list. The other four have `hidden`. A thumbnail row in the open card selects another film. Only the open card draws pictures: its scene and the thumbnail row, both with the composition the film has in this list (KTD1). The other four keep their state and have no image. Nothing about saving, undo, replacement or paging changes.
 
 **Evidence.**
 
@@ -258,12 +265,13 @@ One rule for every text over a picture: the shade under the text box holds, what
 
 | Place | Rule | Worst case, computed |
 |---|---|---|
-| Open film, phone | Text starts at 68% of the scene height or lower. The page colour is 80% there. | 10.54 light, 10.26 dark |
-| Open film, laptop | Page colour 94% to 32% of the width, 65% at 56%, clear at 74% | 6.89 light, 5.85 dark (with the shade ending early: 2.30 and 2.11) |
+| Open film, phone | Text starts at 68% of the scene height or lower. The page colour is 94% there and full at the lower edge. | at least 4.5 for every text, on rendered pixels |
+| Open film, laptop | From the left: page colour 94% to 32% of the width, 65% at 56%, clear at 74%. From below: 90% at 80% of the height, full at 94% | at least 4.5 for every text, on rendered pixels |
 | Rows on Taste and My list | `#090a18` at 75% or more under the text, 16 px past the box on each side | white 9.17, peach 5.02 |
 | Large peach line on Tonight | `#090a18` at 70% or more | 4.12, large text |
 
-- Secondary text (`--ink-muted`) needs the page colour at 87% or more: 5.20 at worst on the real scenes. At 65% it is 3.01, at 80% it is 4.43. So facts and supporting copy end before 56% of the width on a laptop, or stand on the plain page.
+- Secondary text (`--ink-muted`) needs the page colour at 87% or more: 5.20 at worst on the real scenes. At 65% it is 3.01, at 80% it is 4.43. So the shade behind secondary text on a scene is 87% or more, or the text stands on the plain page.
+- `e2e/open-film.spec.ts` proves it on rendered pixels: it hides the text, takes a screenshot, and compares each text colour with every pixel behind it. It runs in both themes at 390 and 1440 px, on five films, on a white picture and on a black one.
 - In rows the shade is a background of the text box itself, faded at its edge. A title of three lines grows it. A shade that ends at 99% of the row height would lose a long title.
 - Titles never end in dots. They wrap with `overflow-wrap: break-word` and `text-wrap: balance`. The scene keeps its height and the title grows down onto solid page colour.
 

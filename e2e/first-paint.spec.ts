@@ -1,5 +1,6 @@
 import { t } from '../src/i18n/index.ts';
 import { expect, test, type Page } from '@playwright/test';
+import { openDetail } from './pick-helpers.ts';
 
 /** The sum of layout shifts inside Tonight's title and the visitor's line from navigation start until the profile answered. */
 async function heroShift(page: Page): Promise<number> {
@@ -61,7 +62,7 @@ test('a rating from a pick prevents a first-run banner flash on the next home lo
   await page.getByRole('button', { name: /^Cozy/ }).click();
   const card = page.getByTestId('film-card').first();
   await expect(card).toBeVisible();
-  await card.getByTestId('card-more').click();
+  await openDetail(card);
   await card.getByRole('radio', { name: t.rating.ok, exact: true }).click();
   await expect(card.getByTestId('inline-message')).toContainText(t.rating.savedNext);
   await page.addInitScript(() => {
@@ -117,6 +118,8 @@ test('the fresh About you step takes the place of the Taste head and the loading
 test('the one font file is small and asked for before the first paint, and text shows without it', async ({ page }) => {
   await page.goto('/');
   await page.evaluate(() => document.fonts.ready);
+  // The entry of the first paint can come after the font.
+  await page.waitForFunction(() => performance.getEntriesByName('first-contentful-paint').length > 0);
   const { fonts, paint, displays } = await page.evaluate(() => ({
     fonts: (performance.getEntriesByType('resource') as PerformanceResourceTiming[]).filter((r) => /\.woff2?(\?|$)/.test(r.name)).map((r) => ({ start: r.startTime, bytes: r.encodedBodySize })),
     paint: performance.getEntriesByName('first-contentful-paint')[0]!.startTime,

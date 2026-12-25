@@ -1,6 +1,7 @@
 import { t } from '../src/i18n/index.ts';
 import { expect, test, type Page } from '@playwright/test';
 import { openRow } from './lists.ts';
+import { openDetail, showPick } from './pick-helpers.ts';
 import { showAllFilms, tasteRows } from './taste.ts';
 
 /** The smallest hit area a control may have on the phone viewport, in CSS pixels. */
@@ -82,7 +83,7 @@ test('every control is at least 44 px in its smaller side on a 390 px phone', as
   await expectTapTargets(page, 'picks with a message');
   await cards.nth(0).getByRole('button', { name: t.actions.undo, exact: true }).click();
   await expect(cards.nth(0).getByTestId('inline-message')).toHaveText(t.actions.undoneOnly);
-  await cards.nth(1).getByTestId('card-more').click();
+  await openDetail(await showPick(page, 1));
   await expect(cards.nth(1).getByTestId('rating-choice')).toBeVisible();
   await expectTapTargets(page, 'rating choices');
   await cards.nth(1).getByRole('radio', { name: t.rating.ok, exact: true }).click();

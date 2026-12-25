@@ -259,11 +259,10 @@
     width: 100%;
   }
 
-  /* Title, facts, reason and actions end before 56% of the width. The other films start where the
-     page has taken over. */
+  /* The page colour comes from the left, under the words, and from below, under the other films. The
+     night on top darkens only what is left of the sky. */
   .card-scene::after {
     background:
-      linear-gradient(color-mix(in srgb, var(--night) 84%, transparent), transparent 30%),
       linear-gradient(transparent 46%, color-mix(in srgb, var(--bg) 90%, transparent) 80%, var(--bg) 94%),
       linear-gradient(
         90deg,
@@ -271,7 +270,8 @@
         color-mix(in srgb, var(--bg) 94%, transparent) 32%,
         color-mix(in srgb, var(--bg) 65%, transparent) 56%,
         transparent 74%
-      );
+      ),
+      linear-gradient(color-mix(in srgb, var(--night) 84%, transparent), transparent 30%);
   }
 
   .card-head {

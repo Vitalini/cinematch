@@ -1,9 +1,10 @@
 import { t } from '../src/i18n/index.ts';
-import { expect, test, type Locator, type Page } from '@playwright/test';
+import { expect, test, type Locator } from '@playwright/test';
+import { askMood as cozyFive, pickTitles as names } from './pick-helpers.ts';
 import { showAllFilms, tasteRows } from './taste.ts';
 
 /** What a pick card shows, in reading order. */
-const PARTS = ['.card-facts', '.card-name', '.card-feel', '.card-why', '.card-credits', '.card-actions', '.card-more'];
+const PARTS = ['.card-name', '.card-head .card-facts', '.card-why', '.card-actions', '.card-more', '.card-details'];
 
 /** The parts of a card sorted by their place in the document. */
 const partsInOrder = (card: Locator) =>
@@ -38,13 +39,11 @@ test('a first visit goes through onboarding, then a mood gives five cards with r
   const cards = page.getByTestId('film-card');
   await expect(cards).toHaveCount(5);
   for (const card of await cards.all()) {
-    // The title stands on its colour block: no cover, and no letter in place of one.
-    await expect(card.locator('img')).toHaveCount(0);
     expect(await partsInOrder(card)).toEqual(PARTS);
-    expect(await card.getByTestId('film-why').evaluate((el) => getComputedStyle(el).fontSize)).toBe('18px');
+    expect(await card.getByTestId('film-why').evaluate((el) => getComputedStyle(el).fontSize)).toBe('20px');
     // The line opens with a visually hidden "Why this film: "; the reason itself follows it.
     await expect(card.getByTestId('film-why')).toHaveText(new RegExp(`^${t.card.whyIntro}\\S`));
-    expect(loved).not.toContain(await card.getByRole('heading', { level: 3 }).textContent());
+    expect(loved).not.toContain(await card.locator('h3').textContent());
   }
 });
 
@@ -56,7 +55,7 @@ test('a request day changes no pick, and a fresh film among the picks carries th
     await page.goto(origin);
     await page.getByRole('button', { name: new RegExp(`^${t.moods.calm_beautiful.label}`) }).click();
     await expect(cards).toHaveCount(5);
-    return cards.getByRole('heading', { level: 3 }).allTextContents();
+    return names(page).allTextContents();
   };
   const undated = new URL(baseURL!);
   undated.port = String(Number(undated.port) - 1);
@@ -65,8 +64,8 @@ test('a request day changes no pick, and a fresh film among the picks carries th
   await page.goto(baseURL!);
   await page.getByLabel('Or in your own words').fill('a drama from 2023');
   await page.getByRole('button', { name: 'Find', exact: true }).click();
-  const fresh = cards.filter({ has: page.getByRole('heading', { name: 'Perfect Days' }) });
-  await expect(fresh.locator('.card-facts')).toContainText('2023 · ', { timeout: 30_000 });
+  const fresh = cards.filter({ has: page.locator('h3', { hasText: 'Perfect Days' }) });
+  await expect(fresh.locator('.card-head .card-facts')).toContainText('2023 · ', { timeout: 30_000 });
   await expect(fresh.locator('.card-fresh')).toHaveText(t.card.fresh);
   await expect(cards.filter({ hasText: t.card.fresh })).toHaveCount(1);
 });
@@ -80,7 +79,7 @@ test('free text with a runtime limit returns films inside the limit', async ({ p
   const cards = page.getByTestId('film-card');
   await expect(cards.first()).toBeVisible({ timeout: 30_000 });
   await expect(page.getByRole('list', { name: t.tonight.understood })).toContainText('Genre: Thriller');
-  for (const meta of await page.locator('.card-facts').allTextContents()) {
+  for (const meta of await page.locator('.card-head .card-facts').allTextContents()) {
     expect(Number(meta.match(/(\d+) min/)![1])).toBeLessThanOrEqual(120);
   }
 });
@@ -102,13 +101,6 @@ test('links to other sites open in a new tab with no opener and no referrer', as
     await expect(link).toHaveAttribute('rel', 'noopener noreferrer');
   }
 });
-
-const names = (page: Page) => page.getByTestId('film-card').getByRole('heading', { level: 3 });
-async function cozyFive(page: Page) {
-  await page.goto('/');
-  await page.getByRole('button', { name: /^Cozy/ }).click();
-  await expect(names(page)).toHaveCount(5);
-}
 
 test('Undo while the next page loads keeps the cards, also when that page fails', async ({ page }) => {
   await cozyFive(page);
@@ -141,3 +133,14 @@ test('Try again after a failed page leaves out a card replaced since', async ({ 
   await page.getByTestId('picks-error').getByRole('button', { name: t.tonight.retry }).click();
   expect((await sent).postDataJSON().exclude).toContain(replaced);
 });
+
+for (const viewport of [{ width: 390, height: 844 }, { width: 1440, height: 900 }]) {
+  test(`the first screen of picks decodes at most six pictures at ${viewport.width} px`, async ({ page }) => {
+    await page.setViewportSize(viewport);
+    await cozyFive(page);
+    const decoded = () => page.evaluate(() => [...document.images].filter((img) => img.complete && img.naturalWidth > 0).length);
+    await expect.poll(decoded).toBeGreaterThanOrEqual(5);
+    await page.waitForLoadState('networkidle');
+    expect(await decoded()).toBeLessThanOrEqual(6);
+  });
+}

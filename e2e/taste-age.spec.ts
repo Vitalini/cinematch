@@ -2,6 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { choosePack, openTaste, packProgress, ratingOf, showAllFilms, tasteRows } from './taste.ts';
 import { t } from '../src/i18n/index.ts';
 import { readFixture } from '../src/db/load-fixture.ts';
+import { titlesOf } from './pick-helpers.ts';
 
 /** Sets the year in About you, opened from You; an empty value removes it. */
 async function setYear(page: Page, year: string) {
@@ -57,7 +58,7 @@ test('a child’s year gives child-safe cozy picks until it is changed or remove
   await expect(page.getByTestId('understood-suitability')).toHaveText(t.understood.suitability.child);
   const familyTitles = ['Paddington 2', 'My Neighbor Totoro', "Kiki's Delivery Service", 'Coco', 'Groundhog Day', 'Pride & Prejudice', 'Perfect Days', 'The Straight Story', 'Still Walking'];
   await expect(page.getByTestId('film-card')).toHaveCount(5);
-  for (const title of await page.getByTestId('film-card').getByRole('heading').allTextContents()) {
+  for (const title of await titlesOf(page)) {
     expect(familyTitles).toContain(title);
   }
   for (const year of ['1990', '']) {

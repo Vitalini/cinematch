@@ -1,6 +1,7 @@
 import { expect, test, type Locator } from '@playwright/test';
 import { t } from '../src/i18n/index.ts';
 import { CONSUMER_ROUTES, fillProfile, openRoute } from './consumer-routes.ts';
+import { openDetail, showPick } from './pick-helpers.ts';
 import { openTaste, ratingOf } from './taste.ts';
 
 /** Every control is a full target, inside its card, and holds its whole label. */
@@ -90,8 +91,18 @@ for (const width of [360, 320]) {
       await expect(card.getByRole('radio')).toHaveText([t.rating.loved, t.rating.ok, t.rating.not_for_me]);
       await expectWhole(card.getByRole('radio'), card);
 
-      const other = cards.nth(1);
-      await other.getByTestId('card-more').click();
+      // Seen from the first card, the row of films is still whole.
+      const thumbs = page.locator('.pick-thumb');
+      await expect(thumbs).toHaveCount(5);
+      for (const thumb of await thumbs.all()) {
+        const box = (await thumb.boundingBox())!;
+        expect.soft(box.width).toBeGreaterThanOrEqual(44);
+        expect.soft(box.height).toBeGreaterThanOrEqual(44);
+        expect.soft(box.x + box.width).toBeLessThanOrEqual(width);
+      }
+
+      const other = await showPick(page, 1);
+      await openDetail(other);
       await expectWhole(other.getByRole('radio'), other);
       // The card hides what runs over its edge, so the page width alone would not show it.
       for (const part of await cards.all()) expect.soft(await part.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0);

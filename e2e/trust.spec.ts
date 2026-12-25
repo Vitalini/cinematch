@@ -2,11 +2,10 @@ import { expect, test, type Locator, type Page } from '@playwright/test';
 import { t } from '../src/i18n/index.ts';
 import { EMPTY_ABOUT, type AboutYou } from '../src/server/about-answers.ts';
 import { searchRow } from './lists.ts';
+import { pickCards as cards, pickTitles, titlesOf as titles } from './pick-helpers.ts';
 
 const familyTitles = ['Paddington 2', 'My Neighbor Totoro', "Kiki's Delivery Service"];
-const cards = (page: Page) => page.getByTestId('film-card');
 const understood = (page: Page) => page.getByRole('list', { name: t.tonight.understood });
-const titles = (page: Page) => cards(page).getByRole('heading', { level: 3 }).allTextContents();
 
 async function seed(page: Page, about: AboutYou) {
   await page.goto('/onboarding');
@@ -148,7 +147,7 @@ test('Show five more has no repeated title and Back restores the first pick', as
   await phone(page, more, back);
   await back.click();
   await expect(page.getByTestId('picks-page')).toHaveCount(0);
-  await expect(cards(page).first().getByRole('heading', { level: 3 })).toHaveText(first[0]!);
+  await expect(pickTitles(page).first()).toHaveText(first[0]!);
 });
 
 test('search labels close titles when the requested title is absent', async ({ page }) => {

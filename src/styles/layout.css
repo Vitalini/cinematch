@@ -378,7 +378,8 @@ main {
   .site-header:has(~ main .ask[data-folded]) {
     position: absolute;
     inset: 0 0 auto;
-    z-index: 5;
+    /* Over the fade behind the dock: the dock is part of the header. */
+    z-index: 9;
     padding: 0 var(--gutter);
     pointer-events: none;
 

@@ -2,9 +2,7 @@ import { expect, test, type Locator, type Page } from '@playwright/test';
 import { shownGenre } from '../src/components/film-label.ts';
 import { genreLabel, t } from '../src/i18n/index.ts';
 import type { FilmView } from '../src/server/films.ts';
-
-const cards = (page: Page) => page.getByTestId('film-card');
-const titles = (page: Page) => cards(page).getByRole('heading', { level: 3 }).allTextContents();
+import { openDetail, pickCards as cards, pickTitles, showPick, titlesOf as titles } from './pick-helpers.ts';
 
 const change = (page: Page) => page.getByTestId('request-change');
 
@@ -16,7 +14,7 @@ async function mood(page: Page, id: 'cozy' | 'feel_good') {
   const answer = await response;
   expect(answer.ok()).toBe(true);
   const data = await answer.json() as { items: { film: FilmView }[] };
-  await expect(cards(page).getByRole('heading', { level: 3 })).toHaveText(data.items.map(({ film }) => film.title));
+  await expect(pickTitles(page)).toHaveText(data.items.map(({ film }) => film.title));
   await expect(cards(page)).toHaveCount(5);
   return data;
 }
@@ -61,9 +59,11 @@ test('a mood folds the request over the picks, and Change opens it again with th
   await expect(page.locator('.mood-grid')).toBeHidden();
   await expect(page.getByTestId('folded-name')).toHaveText(t.moods.cozy.label);
 
-  // The bar stays with the page, and nothing scrolls in behind it.
-  await cards(page).nth(3).scrollIntoViewIfNeeded();
-  expect((await page.getByTestId('folded-request').boundingBox())!.y).toBe(0);
+  // The line stands at the top of the page and leaves with it.
+  const line = page.getByTestId('folded-request');
+  expect((await line.boundingBox())!.y).toBe(0);
+  await page.evaluate(() => scrollTo(0, 400));
+  await expect(line).not.toBeInViewport();
 
   await change(page).click();
   const cozy = page.locator('[data-mood="cozy"]');
@@ -108,17 +108,7 @@ test('the request comes back after a visit to another screen', async ({ page }) 
   await expect(page).toHaveURL(/\/list$/);
   await page.locator('.site-nav').getByRole('link', { name: t.nav.tonight }).click();
   await expect(page.getByTestId('folded-name')).toHaveText(t.moods.cozy.label);
-  await expect(cards(page).getByRole('heading', { level: 3 })).toHaveText(before);
-});
-
-test('on a low screen the folded request scrolls away with the page', async ({ page }) => {
-  await page.setViewportSize({ width: 390, height: 560 });
-  await page.goto('/');
-  await mood(page, 'cozy');
-  const bar = page.getByTestId('folded-request');
-  expect(await bar.evaluate((el) => getComputedStyle(el).position)).toBe('static');
-  await page.evaluate(() => scrollTo(0, 900));
-  await expect(bar).not.toBeInViewport();
+  await expect(pickTitles(page)).toHaveText(before);
 });
 
 test('a failed request says so in place, with Try again, and a later failure keeps the picks', async ({ page }) => {
@@ -144,7 +134,7 @@ test('a failed request says so in place, with Try again, and a later failure kee
   fail = false;
   await error.getByRole('button', { name: t.tonight.retry }).click();
   await expect(error).toHaveCount(0);
-  await expect(cards(page).getByRole('heading', { level: 3 })).not.toHaveText(good);
+  await expect(pickTitles(page)).not.toHaveText(good);
 });
 
 test('a slow answer gets its words after one second and more after eight', async ({ page }) => {
@@ -155,7 +145,7 @@ test('a slow answer gets its words after one second and more after eight', async
   await page.route('**/api/v1/recommend', async (route) => { await held; await route.continue(); });
   try {
     await page.locator('[data-mood="cozy"]').click();
-    const words = page.locator('.loading-words');
+    const words = page.locator('.card-words');
     await expect(words).toBeAttached();
     await expect(words).toHaveText('');
     await page.clock.runFor(1100);
@@ -171,27 +161,26 @@ test('a slow answer gets its words after one second and more after eight', async
   }
 });
 
-test('five cards show one genre each and disclose the detail on demand', async ({ page }) => {
+test('five cards show one genre each, with the detail open under a button that closes it', async ({ page }) => {
   await page.goto('/');
   const data = await mood(page, 'cozy');
   await page.evaluate(() => document.fonts.ready);
-  // One card fits a phone screen whole, from its title to its last control.
-  for (const card of await cards(page).all()) expect((await card.boundingBox())!.height).toBeLessThanOrEqual(page.viewportSize()!.height);
   for (let i = 0; i < 5; i++) {
-    const card = cards(page).nth(i);
+    const card = await showPick(page, i);
     const film = data.items[i]!.film;
     const genre = shownGenre(film);
     expect(genre).toBeDefined();
-    await expect(card.locator('.card-facts > span').first()).toHaveText([
+    await expect(card.locator('.card-head .card-facts > span').first()).toHaveText([
       film.year, film.runtimeMin == null ? t.card.unknownRuntime : t.card.minutes(film.runtimeMin), genreLabel(genre!),
     ].filter((x) => x != null).join(' · '));
-    await expect(card.getByTestId('card-details')).toBeHidden();
-    await expect(card.getByTestId('card-more')).toHaveAttribute('aria-expanded', 'false');
+    await expect(card.getByTestId('card-details')).toBeVisible();
+    await expect(card.getByTestId('card-more')).toHaveAttribute('aria-expanded', 'true');
   }
-  const card = cards(page).first();
+  const card = await showPick(page, 0);
   await card.getByTestId('card-more').click();
-  await expect(card.getByTestId('card-more')).toHaveAttribute('aria-expanded', 'true');
-  await expect(card.getByTestId('card-details')).toBeVisible();
+  await expect(card.getByTestId('card-more')).toHaveAttribute('aria-expanded', 'false');
+  await expect(card.getByTestId('card-details')).toBeHidden();
+  await openDetail(card);
   await expect(card.getByTestId('rating-choice')).toBeVisible();
 });
 
@@ -205,29 +194,66 @@ test('Not this replaces only slot two and Undo restores it without another picks
   const held = new Promise<void>((resolve) => { release = resolve; });
   await page.route('**/api/v1/recommend', async (route) => { await held; await route.continue(); });
   try {
-    await cards(page).nth(1).getByRole('button', { name: t.actions.notThis, exact: true }).click();
+    await (await showPick(page, 1)).getByRole('button', { name: t.actions.notThis, exact: true }).click();
     await expect(cards(page).nth(1).getByTestId('card-replacing')).toHaveText(t.tonight.replacing);
     await expect(cards(page).nth(1)).toHaveAttribute('aria-busy', 'true');
-    // The slot keeps its place while the other four stay readable.
-    expect(await titles(page)).toEqual(before.filter((_, i) => i !== 1));
+    // The slot keeps its place while the other four stay in reach.
+    expect(await titles(page)).toEqual(before);
+    for (const film of await page.locator('.pick-thumb:not([aria-current])').all()) await expect(film).toBeEnabled();
     release();
-    await expect(cards(page).nth(1).getByRole('heading', { level: 3 })).not.toHaveText(before[1]!);
+    await expect(pickTitles(page).nth(1)).not.toHaveText(before[1]!);
     await expect(page.getByTestId('card-replacing')).toHaveCount(0);
     await expect(cards(page)).toHaveCount(5);
     const after = await titles(page);
     for (const i of [0, 2, 3, 4]) expect(after[i]).toBe(before[i]);
-    await expect(cards(page).nth(1).getByRole('heading', { level: 3 })).toBeFocused();
+    await expect(pickTitles(page).nth(1)).toBeFocused();
     await expect(page.getByTestId('inline-message')).toContainText(t.actions.outOfPicks(before[1]!));
     const replacementRequests = requests;
     expect(replacementRequests).toBeGreaterThan(0);
     await page.getByTestId('inline-message').getByRole('button', { name: t.actions.undo, exact: true }).click();
-    await expect(cards(page).getByRole('heading', { level: 3 })).toHaveText(before);
-    await expect(cards(page).nth(1).getByRole('heading', { level: 3 })).toBeFocused();
+    await expect(pickTitles(page)).toHaveText(before);
+    await expect(pickTitles(page).nth(1)).toBeFocused();
     expect(requests).toBe(replacementRequests);
   } finally {
     release();
     await page.unrouteAll({ behavior: 'wait' });
   }
+});
+
+test('a reply for a pick that is not open any more moves no focus, and the status line says it', async ({ page }) => {
+  await page.goto('/');
+  await mood(page, 'cozy');
+  const before = await titles(page);
+  let release!: () => void;
+  const held = new Promise<void>((resolve) => { release = resolve; });
+  await page.route('**/api/v1/recommend', async (route) => { await held; await route.continue(); });
+  try {
+    await (await showPick(page, 1)).getByRole('button', { name: t.actions.notThis, exact: true }).click();
+    await expect(cards(page).nth(1).getByTestId('card-replacing')).toBeVisible();
+    await showPick(page, 2);
+    await expect(pickTitles(page).nth(2)).toBeFocused();
+    release();
+    await expect(page.getByTestId('picks-status')).toHaveText(t.actions.outOfPicks(before[1]!));
+    await expect(pickTitles(page).nth(1)).not.toHaveText(before[1]!);
+    await expect(cards(page).nth(2)).toBeVisible();
+    await expect(pickTitles(page).nth(2)).toBeFocused();
+  } finally {
+    release();
+    await page.unrouteAll({ behavior: 'wait' });
+  }
+});
+
+test('the keyboard opens another pick: its title takes the focus and the line above counts it', async ({ page }) => {
+  await page.goto('/');
+  await mood(page, 'cozy');
+  const [, , third] = await titles(page);
+  const thumb = page.getByRole('group', { name: t.tonight.yourPicks(5) }).getByRole('button', { name: third!, exact: true });
+  await thumb.focus();
+  await page.keyboard.press('Enter');
+  await expect(pickTitles(page).nth(2)).toBeFocused();
+  await expect(thumb).toHaveAttribute('aria-current', 'true');
+  await expect(page.getByTestId('pick-position')).toHaveText(t.tonight.position(3, 5));
+  await expect(pickTitles(page).nth(2)).toBeInViewport();
 });
 
 test('another mood excludes this visit’s picks and returning restores the same ordered five', async ({ page }) => {
@@ -257,34 +283,25 @@ test('the limits line names the limits and opens them in place', async ({ page }
 
 test.describe('laptop', () => {
   test.use({ viewport: { width: 1440, height: 900 }, isMobile: false, hasTouch: false });
-  test('a card has its title beside the text', async ({ page }) => {
+  test('the request folds into one line, and the other four films stand to the right of the open one', async ({ page }) => {
     await page.goto('/');
     await mood(page, 'cozy');
     await page.evaluate(() => document.fonts.ready);
-    for (const card of await cards(page).all()) {
-      const block = (await card.locator('.card-block').boundingBox())!;
-      const content = (await card.locator('.card-content').boundingBox())!;
-      expect(block.x + block.width).toBeLessThanOrEqual(content.x);
-      expect(Math.abs(block.y - content.y)).toBeLessThanOrEqual(1);
+    await expect(page.locator('.moods')).toBeHidden();
+    await expect(page.getByTestId('folded-name')).toHaveText(t.moods.cozy.label);
+    await expect(page.getByTestId('folded-request')).toContainText('Solo · Any length');
+    const title = (await pickTitles(page).first().boundingBox())!;
+    const others = page.locator('.pick-thumb:not([aria-current])');
+    await expect(others).toHaveCount(4);
+    for (const film of await others.all()) {
+      expect((await film.boundingBox())!.x).toBeGreaterThanOrEqual(title.x + title.width);
+      await expect(film).toBeInViewport({ ratio: 1 });
     }
-  });
-
-  test('the moods stay beside the picks and nothing folds', async ({ page }) => {
-    await page.goto('/');
-    await mood(page, 'cozy');
-    await expect(change(page)).toBeHidden();
-    await expect(page.locator('[data-mood="cozy"]')).toHaveAttribute('aria-pressed', 'true');
-    await expect(page.locator('[data-mood="cozy"] .mood-hint')).toBeVisible();
-    await expect(page.getByLabel(t.tonight.textLabel)).toBeVisible();
-    await expect(page.getByTestId('limits-line')).toBeVisible();
-    expect((await page.locator('.moods').boundingBox())!.width).toBe(280);
   });
 
   test('all moods fit the viewport without wrapped labels or sideways scroll', async ({ page }) => {
     await page.goto('/');
-    await mood(page, 'cozy');
     await page.evaluate(() => document.fonts.ready);
-    await page.evaluate(() => window.scrollTo(0, 0));
     await expect(page.locator('.mood')).toHaveCount(12);
     for (const item of await page.locator('.mood').all()) {
       const box = (await item.boundingBox())!;

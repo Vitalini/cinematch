@@ -85,7 +85,6 @@ export function FilmCard({
     focusNext.current = null;
   });
 
-  const detailOpen = open && !replacing;
   const rowRates = asking || (level != null && !ratedInDetail);
   const act = (at: Place, run: () => void) => () => {
     setPlace(at);
@@ -193,12 +192,12 @@ export function FilmCard({
       </div>
       {under}
       <div className="card-about">
-        <button type="button" className="link-button card-more" aria-expanded={detailOpen} aria-controls={detailsId} onClick={(e) => toggle(e.currentTarget)} data-testid="card-more">
-          <span>{detailOpen ? t.card.less : t.card.more}</span>
+        <button type="button" className="link-button card-more" aria-expanded={open} aria-controls={detailsId} onClick={(e) => toggle(e.currentTarget)} data-testid="card-more">
+          <span>{open ? t.card.less : t.card.more}</span>
           <span className="visually-hidden">{t.card.aboutTitle(film.title)}</span>
           <ChevronUp className="icon" aria-hidden="true" />
         </button>
-        <div className="card-details" id={detailsId} role="region" aria-label={t.card.moreAbout(film.title)} aria-live="off" hidden={!detailOpen} data-testid="card-details">
+        <div className="card-details" id={detailsId} role="region" aria-label={t.card.moreAbout(film.title)} aria-live="off" hidden={!open} data-testid="card-details">
           <FilmDetail film={film} reasons={reasons} shownReason={why} lovedAxes={lovedAxes}>
             {!rowRates && (
               <DetailSection title={t.detail.seen}>
