@@ -1,5 +1,35 @@
 /* Film cards, card actions and the rating picker. */
 
+/* The film's own picture (FilmArt). It fills its parent. The subject stands right of the centre, so a
+   narrow crop looks there. Only the large scene has grain. */
+.film-art {
+  position: relative;
+  display: block;
+  isolation: isolate;
+  overflow: hidden;
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+}
+
+.film-art > img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 68% 46%;
+}
+
+.film-art-full::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: url('/scenes/grain.png');
+  opacity: 0.12;
+  mix-blend-mode: overlay;
+  pointer-events: none;
+}
+
 /* Cards. A film card is a title on a colour block, then the reason, the credits and the actions on
    the surface, and more on demand. */
 .card-list {

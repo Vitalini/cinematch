@@ -4,11 +4,11 @@ import { axisLevel, axisWord, capitalised, type AxisLevel } from '../i18n/index.
 import type { FilmView } from '../server/films.ts';
 import { shownGenre } from './film-label.ts';
 
-type Family = 'warm' | 'rose' | 'blue' | 'violet' | 'green';
-type Depth = 'light' | 'mid' | 'deep';
+export type ColourFamily = 'warm' | 'rose' | 'blue' | 'violet' | 'green';
+export type Depth = 'light' | 'mid' | 'deep';
 
-/** The colour family of each genre bucket; a bucket not listed here (sport) is neutral. */
-const FAMILY_OF: Partial<Record<string, Family>> = {
+/** The colour family of each genre bucket, for the title blocks and the film scenes; a bucket not listed here (sport) is neutral. */
+const FAMILY_OF: Partial<Record<string, ColourFamily>> = {
   comedy: 'warm',
   animation: 'warm',
   family: 'warm',
@@ -32,12 +32,18 @@ const FAMILY_OF: Partial<Record<string, Family>> = {
 
 const DEPTH_OF: Record<AxisLevel, Depth> = { low: 'light', mid: 'mid', high: 'deep' };
 
-export type TitleBlock = 'neutral' | `${Family}-${Depth}`;
+/** The colour family of a genre, or null for no genre and for a genre without a family. */
+export const colourFamily = (genre: string | null | undefined): ColourFamily | null => (genre && Object.hasOwn(FAMILY_OF, genre) ? FAMILY_OF[genre] : null) ?? null;
+
+/** How dark a tone (0-1) makes a film's colours. */
+export const depthOf = (tone: number): Depth => DEPTH_OF[axisLevel(tone)];
+
+export type TitleBlock = 'neutral' | `${ColourFamily}-${Depth}`;
 
 /** The colour block behind a title: the genre picks the family, the tone (0-1) the depth. */
 export function titleBlock(genre: string | null | undefined, tone: number | null | undefined): TitleBlock {
-  const family = genre ? FAMILY_OF[genre] : undefined;
-  return family && tone != null ? `${family}-${DEPTH_OF[axisLevel(tone)]}` : 'neutral';
+  const family = colourFamily(genre);
+  return family && tone != null ? `${family}-${depthOf(tone)}` : 'neutral';
 }
 
 /** The mood tags of a film on the 0-1 scale, or null for a film with none. */

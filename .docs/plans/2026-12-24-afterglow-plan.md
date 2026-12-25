@@ -79,6 +79,14 @@ The restyle carries the Afterglow direction into every consumer screen. Function
 | U1 | `screens.css` is not in the file list | Four small edits there | The folded request no longer sits under a sticky bar, and the serif and its italic are gone |
 | U1 | The shell is 1440 px wide | Admin content stays at 1100 px | Admin keeps its layout |
 | U1 | About you head no taller than the Taste head | It is 24 px taller on a phone until U4 | The title now takes two lines. U4 rebuilds both heads and owns this check |
+| U2 | 16 palettes and at least four subjects for each genre family | 16 scene families with 4 compositions each, chosen by genre weights; colours mix the film's genre family and tone with the scene's own | More different pictures: a genre reaches many families, not one |
+| U2 | One node | A box and an image | The grain lies over the picture, and the box keeps its colours until the picture comes |
+| U2 | File list | Also `src/art/colour.ts`, `src/components/film-art.ts`, its test, and exports in `title-block.ts` | One place for the colour mix and for the picture map. The family and depth rules stay in one file |
+| U2 | No new package | `esbuild` as a development dependency | `art.spec.ts` bundles the drawing code for its test page. The package was already installed through others |
+| U2 | Choice by mood fits | Genre only | `FilmView` has no mood fits, and the server does not change |
+| U2 | No two neighbouring picks share family and composition | 5 of 192 neighbouring pairs do (48 answers of the fixture catalogue, 12 moods). Over made-up films of one genre the rate is 3.7 to 5.8%, in the middle 4.4% | A picture depends on the film alone. The rule of one film, one picture wins over the rule for neighbours |
+| U2 | On the 48-film sheet no two neighbours of one genre look the same | Seven and No Country for Old Men do: same family, composition and colours | Same cause. Open for a decision |
+| U2 | KTD5 gives one shade for all text | Facts and other secondary text need the page colour at 87% or more, or stand on the plain page | On 640 scenes titles keep 6.06:1 or more, but secondary text falls to 3.01:1 at the laptop's 65% and to 4.43:1 at the phone's 80%. U3 builds it |
 
 ---
 
@@ -93,25 +101,38 @@ The restyle carries the Afterglow direction into every consumer screen. Function
 **Shape** (directional):
 
 ```
-sceneFor({ id, genre, look }) -> { palette, subject, weather, frame, seed }
+sceneFor({ id, genre, look, theme }) -> { family, shot, horizon, mirror, light, colours, weather, seed, ... }
 sceneSvg(scene, 'full' | 'thumb') -> string
-<FilmArt film size="full | row | thumb" />   // one node, alt="", fixed box
+<FilmArt film size="full | row | thumb" />   // a box and one image with an empty alt; the parent sets the size
 ```
 
 | Input | Decides |
 |---|---|
-| genre (`shownGenre`) | subject family, for example ship, pines, town, dunes, spacecraft |
-| tone | palette, one of 16 four-colour sets, light to deep |
-| intensity | weather: clear, cloud, rain, storm light |
-| hash of the id | subject inside the family (4 or more), horizon height (4), mirror (2), sun or moon place (9), seed |
+| genre (`shownGenre`) | weights of the 16 hand-drawn scene families, for example wood, keep, city, orbit |
+| genre family and tone (`title-block.ts`) | the four colours of the film and how dark it is, mixed with the scene's own colours |
+| intensity | weather (still, veil, streaks, flare), size and strength of the light |
+| pace, complexity | tilt and length of beams; planes and marks in the air |
+| hash of the id | family, composition (4), horizon (4), mirror (2), place of the light (9), colour grade (4), marks: each from its own hash |
+| theme | a pale veil over the colours in the light theme |
 
-- A film with no genre or no tags gets the neutral night scene, still varied by its id. A series passes its first genre and no tags.
-- Subject stays in the upper right, because text stands left and low.
-- `full` and `thumb` share one composition, so a thumbnail looks like its scene. `thumb` drops stars, haze and small windows.
-- Shapes of one paint merge into one path and coordinates are whole pixels. Budget: `full` at most 120 nodes and 24 KB, `thumb` at most 40 nodes and 6 KB.
-- No SVG filter. One small shared grain tile lies over the large scene only, as a CSS background.
-- The box has the palette as a CSS gradient from the first paint. The picture is set when the box is within 600 px of the viewport.
-- A row uses the `full` drawing without grain. Results stay in a map keyed by film id and drawing, at most 200 entries.
+- A film with no genre or no tags gets a quiet evening scene, still varied by its id. A series passes its first genre and no tags.
+- The subject stays in the upper right, because text stands left and low.
+- `full` and `thumb` share one composition, so a thumbnail looks like its scene. `thumb` keeps only the shapes that read at 60 px.
+- Shapes of one paint merge into one path. Budget: `full` at most 120 nodes and 24 KB, `thumb` at most 40 nodes and 6 KB.
+- No SVG filter. One small shared grain tile lies over the large scene only, outside the SVG, as a CSS background.
+- The box has the scene's colours as a CSS gradient from the first paint. The picture is set when the box is within 600 px of the viewport. A box in a hidden card draws nothing.
+- A row uses the `full` drawing without grain. Results stay in a map keyed by film data, theme and drawing, at most 200 entries.
+- The drawings are original source code. No outside picture is part of them.
+
+**Measured in U2** (Chromium, 390x844, pixel ratio 2, four times CPU slowdown, 96 films):
+
+| | Worst | Limit |
+|---|---|---|
+| build | 3.0 ms (middle 1.0) | 10 ms |
+| set to decoded | 35.2 ms (middle 5.2) | 100 ms |
+| `full`, 10,000 films, both themes | 112 nodes, 22,772 bytes | 120, 24 KB |
+| `thumb`, same films | 38 nodes, 3,564 bytes | 40, 6 KB |
+| 30 rows, first screen | 91,621 bytes in 7 pictures | 400 KB |
 
 **Evidence.**
 
@@ -126,7 +147,7 @@ sceneSvg(scene, 'full' | 'thumb') -> string
 - 30 Taste rows add over 400 KB to the document while the first screen shows;
 - a sheet of the 48 fixture films has two neighbours of the same genre that a reader takes for the same picture.
 
-**Fallback.** Keep `sceneFor` and draw 192 files with `scripts/scenes.ts` into `public/scenes`: 16 palettes, 4 subjects, 3 variants. `FilmArt` then picks a file, a mirror and one of four crops. That is 96 looks for films of one genre family and tone, so about one such set in ten repeats one. No screen changes.
+**Fallback, not needed.** Keep `sceneFor` and draw 192 files with `scripts/scenes.ts` into `public/scenes`: 16 families, 4 compositions, 3 grades. `FilmArt` then picks a file, a mirror and one of four crops. That is 96 looks for films of one scene family, so about one such set in ten repeats one. No screen changes.
 
 **Rejected.**
 
@@ -137,12 +158,12 @@ sceneSvg(scene, 'full' | 'thumb') -> string
 
 #### KTD2. Five cards stay mounted, one shows
 
-**Claim.** `PickList` holds a local chosen index. All five `FilmCard`s stay in the ordered list. The other four have `hidden`. A thumbnail row in the open card selects another film. Nothing about saving, undo, replacement or paging changes.
+**Claim.** `PickList` holds a local chosen index. All five `FilmCard`s stay in the ordered list. The other four have `hidden`. A thumbnail row in the open card selects another film. Only the open card draws pictures: its scene and the thumbnail row. The other four keep their state and have no image. Nothing about saving, undo, replacement or paging changes.
 
 **Evidence.**
 
 - `FilmCard` keeps its own open, asking and message state, keyed by film. A hidden card keeps it. An unmounted card loses it.
-- A replacement lands in the same place of the list, so the chosen index still points at it. `PickList` then focuses the title of the new card once. On a hidden card that call does nothing, so it cannot take the focus from the film being read.
+- A replacement lands in the same place of the list, so the chosen index still points at it. `PickList` then focuses the title of the new card once, only when that card is the open one. A late replacement of another card is announced through `picks-status` and leaves the focus alone. On a hidden card that call does nothing, so it cannot take the focus from the film being read.
 - `film-card` still counts five, which most specs assert.
 
 **What would prove it wrong.**
@@ -242,6 +263,7 @@ One rule for every text over a picture: the shade under the text box holds, what
 | Rows on Taste and My list | `#090a18` at 75% or more under the text, 16 px past the box on each side | white 9.17, peach 5.02 |
 | Large peach line on Tonight | `#090a18` at 70% or more | 4.12, large text |
 
+- Secondary text (`--ink-muted`) needs the page colour at 87% or more: 5.20 at worst on the real scenes. At 65% it is 3.01, at 80% it is 4.43. So facts and supporting copy end before 56% of the width on a laptop, or stand on the plain page.
 - In rows the shade is a background of the text box itself, faded at its edge. A title of three lines grows it. A shade that ends at 99% of the row height would lose a long title.
 - Titles never end in dots. They wrap with `overflow-wrap: break-word` and `text-wrap: balance`. The scene keeps its height and the title grows down onto solid page colour.
 
@@ -259,7 +281,7 @@ Tonight, Taste, My list, Search, You. Words, icons, addresses and `aria-current`
 
 #### KTD8. Tonight has one fixed theatre
 
-The theatre with the lit sign is drawn once by `scripts/scenes.ts` with the image library `scripts/icons.ts` already uses. It writes `public/scenes/theatre-{860,1600,2400}.webp` and the grain tile. A trial gave 29, 64 and 108 KB. The page preloads the fitting size. A fixed picture gives the start screen its own identity and leaves the variety to films.
+The theatre with the lit sign is drawn once by `scripts/scenes.ts` with the image library `scripts/icons.ts` already uses. It writes `public/scenes/theatre-{860,1600,2400}.webp` and the grain tile. The files are 29, 55 and 91 KB. The 860 px file is the middle 880 of 1,200 units, because a phone shows only that part, so the page uses `<picture>` with one source for each width. The page preloads the fitting size. A fixed picture gives the start screen its own identity and leaves the variety to films.
 
 ### Visual values
 
