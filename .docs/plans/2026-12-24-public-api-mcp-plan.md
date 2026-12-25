@@ -589,6 +589,16 @@ Waits on: PR A in `main`.
 - **Verification:** `bash scripts/gate.sh --full` prints `PASS`, once, at the end. The fresh-clone steps of the README work as written in a new folder: `npm ci`, `npm run setup:fixture`, a build, a start with `DATABASE_URL=pglite:data/pglite-fixture`, then a mood request through the MCP server that returns at least one pick, with no key and no model. Against that built app: a request with a forged `X-Forwarded-For` and one with a foreign `Origin` behave as in U3, also through a small `node:http` proxy of the test folder in `open` mode. Then 30 cold public calls run while a script reads one app mood request again and again; the report gives the slowest app answer and the memory of the process, and the gate does not judge them.
 - **Next unit needs:** nothing. The review follows.
 
+**Deviations of U6 from this plan:**
+
+| Planned | Built | Reason |
+|---|---|---|
+| Use `releaseList` from the plan "New releases" | It moved from `releases.ts` to `release-list.ts` first; the step name and the list cap moved to `window.ts` | `releases.ts` reads profiles, and `refresh.ts` imports the network clients; public code may import neither |
+| `cinemaRelease: true` as an optional field | `false` answers 400 | `false` has no clear meaning |
+| The ids of the list pass `admitted` | The list itself also gets the age rule, before its cap | An untagged film with an old release day in the catalogue is refused too, and refused films take no place in the list |
+| The documented example is a plain request | The example asks for `cinemaRelease: true` | The dates of the fixture films are fixed; its release list moves with today, so the example always finds a film |
+| `setup:fixture` points at the other script | Its old command is removed from `load-fixture.ts`; the function stays | Nothing else used the command |
+
 ## Verification Contract
 
 | Result to prove | Check |
