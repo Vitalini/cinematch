@@ -184,6 +184,7 @@ One reading on 2026-12-24. The last complete view day was 2026-12-22: 260 of 262
   - `cinema`: a P437 of theatrical release (`Q47544021`) or limited release (`Q3491297`) on a date that is not in the future; or a sum of money in the infobox field `gross`. The template defines that field as the revenue of the theatrical run. A gross counts only when the first release day is not in the future.
   - `streaming`: a P437 of streaming media (`Q220499`) or video on demand (`Q723685`); a platform as the place of an infobox day; or a category of streaming films or of a platform's original films.
   - `tv` and `video`: a category of television films or of direct-to-video films.
+  - A dated statement of any channel, P437 or a platform day, gives no mark before its own day. It stays in `releases` with its day, and only the fact panel shows it. A category has no date, so this rule does not touch it.
   - A film can have more than one channel. The row then shows each, for example "Cinema release · Streaming".
   - No evidence gives "Channel not stated". A country, a distributor's name or the words of the article are not evidence.
 - Claim: no "Cinema release" mark is false, and the day is right within a week for at least 18 of 20 films.
@@ -592,6 +593,26 @@ Starts only when the owner has a TMDB token and asks for it. Nothing above waits
 
 On a failure: stop, report the films, and change the rule of KTD1, not the limits here. A failure of b removes the evidence type that caused it. After a change, a new run gets a new draw; the old sample is not used again.
 
+**Results of V6.** Both draws are for the lists of 2026-12-24, with the same limits.
+
+| | First draw | Second draw, after the change of the rule |
+|---|---|---|
+| Seed | `2026-12-24` | `2026-12-24-b` |
+| Report, SHA-256 | `5ad2998b2343c54ea18013c5143c02c817bed7a6fa4767360c2f500f3b41e8e3` | `d116d0cb51ae1a30059d827f4978a5fb4138eedcc1f5287bb541967618b808a7` |
+| a. Days, 20 films | 17 same, 3 off by 1 to 7 days, 0 over 7: passes | 18 same, 2 off by 1 to 7 days, 0 over 7: passes |
+| b. Marks | 37 marks: 36 supported, **1 contradicted** ("Ink"), 0 cinema marks without support: **fails** | 33 marks (19 cinema, 14 streaming) on 39 films: all supported: passes |
+| c. Unknown | 0: passes | 0: passes |
+| d. Omissions | 0 missing (United States, United Kingdom): passes | 1 missing, "The Fox" (United States, Australia): passes at the limit |
+| Verdicts from a search result alone | not counted here | 1, the day of "Guarding Stars" |
+| **V6** | **failed** | **passed** |
+
+- Off in the second draw: "Club Kid" (listed 6 November, France 4 November) and "I Play Rocky" (listed 5 November for Germany; the first day found is 6 November, and Germany opened on 26 November).
+- Sources disagree on "The Angry Birds Movie 3": one gives Poland 22 December, a day before the listed day. It counts as "same"; as "off by 1 day" the result is no different.
+- Some supported days and marks rest on an announcement of a day that has passed.
+- Cause of "The Fox": its article is only in the category of 2025 films, because a festival showed it in October 2025, and Wikidata has only the festival day. So no query finds the article. Its infobox has the Australian day, 26 November 2026, and its 9,119 views would put it in the first 100. Any film with a festival year before its release year can be lost in this way.
+- Seen beside the two charts: "Everest: The Other Side" (United States, 30 October) is not stored. Wikidata places its festival day of 3 September in the country Italy, so that day counts as the release. Its 3,747 views are below the last of the 100 (5,651), so it would not be listed in any case.
+- Neither cause was corrected: a new rule would need a new draw.
+
 Opening a folder applies the new migration, so V2 and V7 run on a copy of the frozen catalogue.
 If V5 gives too few films, stop and report the counts; do not lower a guard to reach a number.
 
@@ -659,6 +680,8 @@ LIVE is the checkout that serves port 4310. Start only on an explicit instructio
 | U2 | the first reported day | four films opened 1 to 7 days before the first day in either source. They are recorded test cases, and the list gives the reported day |
 | U3 | the job caches through `withFreshCache`, a folder per job | one folder `new-releases` for the job, the command and the setup, removed by a good run. After a failure the next run takes the answers it has, also when it is another job |
 | U3 | a run that keeps the earlier views does not mark the day as finished | its `setup_step` row has the status `pending` and the day of the lists; `done` closes the day. "As of" reads the day with either status |
+| U3 | a streaming statement or a platform day gives its mark, whatever its date | it gives no mark before its own day. The first draw of V6 failed on part b, with 1 contradicted mark: "Ink" had `streaming` from a statement dated 2027-01-08, while it ran in cinemas. A channel statement says nothing about the present before its own date, as a gross says nothing before the release. The limits of V6 did not change. 1 of 382 films lost a mark; no other film changed its marks |
+| U3 | V6 draws by `new-releases:<asOf>:<id>` | the second draw uses `new-releases:2026-12-24-b:<id>`, because the day is the same and would draw the same films. The seed was fixed before the rule change |
 
 ---
 
