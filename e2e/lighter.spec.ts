@@ -127,7 +127,7 @@ for (const colorScheme of ['light', 'dark'] as const) {
 }
 
 for (const colorScheme of ['light', 'dark'] as const) {
-  for (const viewport of [{ width: 390, height: 844 }, { width: 1440, height: 900 }]) {
+  for (const viewport of [{ width: 390, height: 844 }, { width: 1440, height: 900 }, { width: 1680, height: 1050 }, { width: 1920, height: 1080 }, { width: 2560, height: 1440 }]) {
     test.describe(`the start, ${colorScheme}, ${viewport.width} px`, () => {
       inTheme(colorScheme);
       test.use({ viewport, deviceScaleFactor: 1, contextOptions: { reducedMotion: 'reduce' } });
