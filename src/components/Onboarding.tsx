@@ -170,7 +170,7 @@ export function Onboarding({ editing = false }: { editing?: boolean }) {
     return (
       <>
         {head}
-        <div role="status">
+        <div role="status" data-loading>
           <p className="note">{editing ? t.you.loading : t.onboarding.loading}</p>
           {!editing && (
             <ul className="taste-rows" aria-hidden="true">

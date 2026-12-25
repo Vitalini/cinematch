@@ -49,7 +49,7 @@ export function ProfileLists({ view }: { view: ListView }) {
 
   if (load.status === 'loading')
     return (
-      <div role="status">
+      <div role="status" data-loading>
         <p className="note">{t.lists.loading}</p>
         {slow && <SlowNote />}
         {view === 'saved' ? (

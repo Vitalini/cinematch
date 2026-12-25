@@ -155,6 +155,64 @@ test('the shelf shows three films, opens each in place and claims no channel wit
   await expect(ferry.locator('dl')).toHaveCount(0);
 });
 
+test('the day of a release has a line of its own, and the next one starts with the channel', async ({ page }) => {
+  for (const viewport of [PHONE, { width: 320, height: 700 }, LAPTOP]) {
+    await page.setViewportSize(viewport);
+    await page.goto('/new-releases');
+    const facts = factsOf(page);
+    await expect(facts).toHaveCount(9);
+    for (const [day, second = '', ...more] of await facts.evaluateAll((all) => all.map((el) => (el as HTMLElement).innerText.replaceAll('\u00a0', ' ').split('\n')))) {
+      expect(day).toMatch(/^Released \d+ \w+ \d{4}$/);
+      expect(second).not.toMatch(/^ ?·|·$/);
+      expect(more).toEqual([]);
+    }
+    await expect(factsOf(page, 'Arrival').locator('span').last()).toHaveText(/^Cinema.release.· Sci-fi/);
+    // A line that is too long breaks after a dot, so no line starts with one.
+    expect(await facts.evaluateAll((all) => all.flatMap((el) => {
+      const text = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+      const alone: string[] = [];
+      while (text.nextNode()) {
+        const [node, range] = [text.currentNode, document.createRange()];
+        const top = (at: number) => (range.setStart(node, at), range.setEnd(node, at + 1), range.getBoundingClientRect().top);
+        for (const dot of node.textContent!.matchAll(/·/g)) if (dot.index < 2 || top(dot.index) > top(dot.index - 2) + 2) alone.push(node.textContent!);
+      }
+      return alone;
+    })), `${viewport.width} px`).toEqual([]);
+  }
+  await expect(factsOf(page, 'Arrival')).toHaveCSS('font-size', '15px');
+  await expect(whole(page).locator('.film-row-title').first()).toHaveCSS('font-size', '22px');
+});
+
+test('on a laptop the title of the open release stands low on its picture', async ({ page }) => {
+  await page.setViewportSize(LAPTOP);
+  await page.goto('/new-releases');
+  const [scene, title] = [pane(page).locator('.release-scene'), pane(page).getByRole('heading', { level: 3 })];
+  await expect(title).toBeVisible();
+  await settled(page);
+  expect((await scene.boundingBox())!.height).toBe(468);
+  const { y } = (await title.boundingBox())!;
+  expect(y).toBeGreaterThanOrEqual(388);
+  expect(y).toBeLessThanOrEqual(392);
+});
+
+test('on a phone the name of the site has a ground of its own over the skyline', async ({ page }) => {
+  await page.setViewportSize(PHONE);
+  await page.goto('/new-releases');
+  const name = page.locator('.wordmark');
+  const night = await page.evaluate(() => {
+    const probe = document.body.appendChild(document.createElement('i'));
+    probe.style.color = 'var(--night-shade)';
+    const colour = getComputedStyle(probe).color;
+    probe.remove();
+    return colour;
+  });
+  await expect(name).toHaveCSS('background-color', night);
+  await expect(name).toHaveCSS('padding', '0px 12px 0px 8px');
+  expect((await name.boundingBox())!.height).toBe(44);
+  await page.setViewportSize(LAPTOP);
+  await expect(name).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+});
+
 test('a film whose sources state no channel has no mark in its row, and its panel says so', async ({ page }) => {
   await first(page, 'A Clock for Marguerite', 'The Paper Observatory');
   await openTonight(page);
@@ -316,7 +374,8 @@ test('a failed load says so and leaves the picks alone; no answer comes from the
   await page.getByRole('button', { name: /^Cozy/ }).click();
   await expect(pickCards(page)).toHaveCount(5);
   await page.unroute(PERSONAL);
-  const wordsAt = async () => (await entry(page).locator('.link-row-text').boundingBox())!.x;
+  // The focus scrolls the page, so only the place across counts.
+  const wordsAt = async () => (await entry(page).locator('.link-row-name').boundingBox())!.x;
   const failedAt = await wordsAt();
   await page.getByTestId('releases-error').getByRole('button', { name: t.tonight.retry }).click();
   await expect(page.getByRole('heading', { level: 2, name: t.releases.title })).toBeFocused();
@@ -356,6 +415,10 @@ for (const theme of ['light', 'dark'] as const) {
       await expectEntry(page, entry(page), 'picks');
       // The words name the list, and say nothing of the mood.
       await expect(entry(page)).toHaveText(`${t.releases.title}${t.releases.entry}`);
+      // One line of text and the arrow, with nothing drawn beside it.
+      const [name, value] = await Promise.all(['.link-row-name', '.link-row-value'].map(async (part) => (await entry(page).locator(part).boundingBox())!));
+      expect(value!.x).toBeGreaterThan(name!.x + name!.width);
+      await expect(entry(page).locator(':scope > :not(.link-row-name, .link-row-value, .icon)')).toHaveCount(0);
       const bounds = async () => {
         const card = pickCards(page).first();
         return Promise.all([card.locator('h3'), card.locator('[data-action="watchlist"]'), page.getByTestId('pick-thumbs').first()].map((part) => part.boundingBox()));
@@ -506,6 +569,7 @@ const listed = (page: Page) => whole(page).getByTestId('release-row');
 const listedRow = (page: Page, title: string) => listed(page).filter({ has: page.getByRole('heading', { level: 3, name: title, exact: true }) });
 const listedTitles = (page: Page) => listed(page).locator('h3').allTextContents();
 const pane = (page: Page) => page.getByTestId('release-pane');
+const factsOf = (page: Page, title?: string) => (title ? listedRow(page, title) : listed(page)).locator('.film-row-meta');
 const today = () => new Date().toISOString().slice(0, 10);
 /** Gives the profile a taste, with a loved film that is on no release list. */
 const loveFilm = async (page: Page) => expect((await page.request.post('/api/v1/reactions', { data: { filmId: 'Q108006', kind: 'seen', rating: 9 } })).ok()).toBe(true);

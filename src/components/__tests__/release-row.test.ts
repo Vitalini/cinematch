@@ -9,7 +9,7 @@ import { releaseArt, ReleaseDetail, releaseDays, releaseFacts, type ReleaseSaves
 
 type Fixture = { title: string; days: number; channels: ReleaseChannel[]; genre_buckets: string[] };
 const fixture = readFileSync('fixtures/catalog/new-releases.jsonl', 'utf8').trim().split('\n').map((line) => JSON.parse(line) as Fixture);
-const factsOf = (f: Fixture) => releaseFacts({ releaseDate: '2026-12-04', channels: f.channels, genres: f.genre_buckets }).replaceAll('\u00a0', ' ');
+const factsOf = (f: Fixture) => releaseFacts({ releaseDate: '2026-12-04', channels: f.channels, genres: f.genre_buckets }).join('\n').replaceAll('\u00a0', ' ');
 
 describe('the picture of a new release', () => {
   it('has the images of its catalogue film, and none without one', () => {
@@ -22,8 +22,8 @@ describe('the picture of a new release', () => {
 
 describe('the facts of a new release', () => {
   it('name the day, each stated channel and the genre', () => {
-    expect(factsOf(fixture.find((f) => f.title === 'Paddington 2')!)).toBe('Released 4 December 2026 · Cinema release · Comedy');
-    expect(factsOf(fixture.find((f) => f.title === 'Perfect Days')!)).toBe('Released 4 December 2026 · Cinema release · Streaming · Drama');
+    expect(factsOf(fixture.find((f) => f.title === 'Paddington 2')!)).toBe('Released 4 December 2026\nCinema release · Comedy');
+    expect(factsOf(fixture.find((f) => f.title === 'Perfect Days')!)).toBe('Released 4 December 2026\nCinema release · Streaming · Drama');
   });
 
   it('carry no channel mark without evidence of one, and "Cinema release" only for a cinema channel', () => {
@@ -34,7 +34,8 @@ describe('the facts of a new release', () => {
   });
 
   it('of a film to come name an expected day, and no channel', () => {
-    expect(releaseFacts({ releaseDate: '2027-03-26', channels: ['cinema'], genres: ['comedy'] }, true).replaceAll('\u00a0', ' ')).toBe('Expected 26 March 2027 · Comedy');
+    expect(releaseFacts({ releaseDate: '2027-03-26', channels: ['cinema'], genres: ['comedy'] }, true)).toEqual(['Expected 26\u00a0March\u00a02027', 'Comedy']);
+    expect(releaseFacts({ releaseDate: '2027-03-26', channels: [], genres: [] }, true)).toHaveLength(1);
   });
 
   it('list each stated day once, with all its sources, and leave out what no source states', () => {

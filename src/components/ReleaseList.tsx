@@ -10,7 +10,7 @@ import type { ReleaseListWindow } from '../server/release-list.ts';
 import type { ProfileReleaseItem, ReleaseCompany, ReleaseOrder } from '../server/releases.ts';
 import { FilmArt } from './FilmArt.tsx';
 import { LoadError } from './LoadState.tsx';
-import { releaseArt, ReleaseDetail, releaseFacts, releaseReason, ReleaseRow, ReleaseSkeleton, useReleaseSaves, type ReleaseSaves } from './ReleaseRow.tsx';
+import { factsLine, releaseArt, ReleaseDetail, releaseFacts, releaseReason, ReleaseRow, ReleaseSkeleton, useReleaseSaves, type ReleaseSaves } from './ReleaseRow.tsx';
 import { releasesHref } from './releases-href.ts';
 import { tonightProfile } from './tonight-request.ts';
 import { focusReleases, useReleases, useVisitBefore } from './useReleases.ts';
@@ -263,7 +263,7 @@ function Pane({ item, soon, saves, onLeave }: { item: ProfileReleaseItem; soon: 
         <h3 className={item.title.length > LONG_TITLE ? 'release-name release-name-long' : 'release-name'} id={`${PANE}-title`} tabIndex={-1}>
           {item.title}
         </h3>
-        <p className="card-facts">{releaseFacts(item, soon)}</p>
+        <p className="card-facts">{factsLine(releaseFacts(item, soon))}</p>
         {reason && <p className="card-why">{reason}</p>}
         <ReleaseDetail item={item} saves={saves} soon={soon} />
       </div>

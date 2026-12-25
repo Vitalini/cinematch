@@ -80,8 +80,14 @@ test('the open film shows its backdrop, and its scene when it has none', async (
   }
 });
 
-test('the credit stands once on each page with film pictures, under the first screen, and on no other', async ({ page, baseURL }) => {
+test('the credit stands once on each page with film pictures, right after the content, and on no other', async ({ page, baseURL }) => {
+  test.setTimeout(120_000);
   await images(page);
+  // The content comes late, so a credit that waits in view would be pushed.
+  await page.route(/\/api\/v1\/(profile|search|recommend|onboarding)/, async (route) => {
+    await new Promise((done) => setTimeout(done, 700));
+    await route.fallback();
+  });
   const away = outside(page, baseURL!);
   await fillProfile(page);
   const credit = page.getByTestId('film-credit');
@@ -96,7 +102,12 @@ test('the credit stands once on each page with film pictures, under the first sc
       continue;
     }
     await expect(credit).toContainText('This product uses TMDB and the TMDB APIs but is not endorsed, certified, or otherwise approved by TMDB.');
-    expect((await credit.boundingBox())!.y, route[0]).toBeGreaterThanOrEqual(page.viewportSize()!.height);
+    await expect(credit, route[0]).toBeVisible();
+    const [content, foot] = [(await page.locator('.credited-page').boundingBox())!, (await credit.boundingBox())!];
+    expect.soft(foot.y - content.y - content.height, `${route[0]}: after the content`).toBeCloseTo(42, 0);
+    // The request on Tonight moves when the limits of the profile come, with pictures and without.
+    const still = new URL(page.url()).pathname === '/' ? '.results, .release-shelf, .film-credit' : 'body';
+    expect.soft(await shiftInside(page, still), `${route[0]}: nothing moves`).toBe(0);
   }
   expect(away).toEqual([]);
   await page.goto('/list');
@@ -107,6 +118,133 @@ test('the credit stands once on each page with film pictures, under the first sc
   await link.click();
   await expect(page).toHaveURL('/about');
   await expect(page.getByText(t.about.tmdbImages)).toBeVisible();
+});
+
+test('the credit is on the first screen of a laptop after a short list, and waits for the films of a search', async ({ page }) => {
+  await page.setViewportSize(LAPTOP);
+  await images(page);
+  await save(page, SAVED.slice(0, 2));
+  await page.goto('/list');
+  const credit = page.getByTestId('film-credit');
+  await expect(credit).toBeVisible();
+  const [note, foot] = [(await page.locator('.lists > .note').boundingBox())!, (await credit.boundingBox())!];
+  expect(foot.y - note.y - note.height).toBeCloseTo(42, 0);
+  expect(foot.y + foot.height).toBeLessThanOrEqual(LAPTOP.height);
+  await expect(credit).toHaveCSS('border-top-width', '1px');
+  await expect(credit).toHaveCSS('padding-top', '20px');
+
+  await page.route('**/api/v1/search?**', async (route) => {
+    await new Promise((done) => setTimeout(done, 700));
+    await route.fallback();
+  });
+  await page.goto('/search');
+  await expect(credit).not.toBeInViewport();
+  await page.getByRole('searchbox').fill('arrival');
+  await expect(searchRow(page, 'Arrival')).toBeVisible();
+  await expect(credit).toBeInViewport();
+  expect(await shiftInside(page, '.film-credit')).toBe(0);
+});
+
+/** The colours of the screen along a line, one point for each 4 px: `[r, g, b]`. */
+async function colours(page: Page, from: [x: number, y: number], to: [x: number, y: number]) {
+  const [width, height] = [Math.max(to[0] - from[0], 1), Math.max(to[1] - from[1], 1)];
+  const shot = (await page.screenshot({ scale: 'css', clip: { x: from[0], y: from[1], width, height } })).toString('base64');
+  return page.evaluate(async (shot) => {
+    const image = new Image();
+    image.src = `data:image/png;base64,${shot}`;
+    await image.decode();
+    const g = Object.assign(document.createElement('canvas'), { width: image.width, height: image.height }).getContext('2d')!;
+    g.drawImage(image, 0, 0);
+    const { data } = g.getImageData(0, 0, image.width, image.height);
+    return Array.from({ length: Math.ceil(data.length / 16) }, (_, i) => [...data.slice(i * 16, i * 16 + 3)] as [number, number, number]);
+  }, shot);
+}
+/** The night, and the shade of three quarters of it over white. */
+const [NIGHT, SHADE_ON_WHITE] = [[9, 10, 24], [71, 71, 82]] as const;
+const near = (colour: readonly number[], wanted: readonly number[]) => colour.every((c, i) => Math.abs(c - wanted[i]!) <= 3);
+
+test.describe('the pictures and their shades', () => {
+  inTheme('dark');
+  test.use({ deviceScaleFactor: 1, contextOptions: { reducedMotion: 'reduce' } });
+
+  test('on a laptop the picture of the open film ends over the other films, which all fit', async ({ page }) => {
+    await page.setViewportSize(LAPTOP);
+    const now = await images(page);
+    await pictured(page, { posters: ALL });
+    const under = [];
+    for (const picture of ['white', 'black'] as const) {
+      now.picture = picture;
+      await askMood(page);
+      const place = (await showPick(page, 0)).locator('.card-scene');
+      await expect(photo(place)).toBeVisible();
+      await settled(page);
+      const [stage, image] = [(await place.boundingBox())!, (await photo(place).boundingBox())!];
+      expect([stage.height, image.height, Math.round(image.width), Math.round(image.x + image.width)]).toEqual([540, 540, 979, 1440]);
+      under.push(await colours(page, [LAPTOP.width - 40, 472], [LAPTOP.width - 36, 560]));
+    }
+    expect(under[0], 'nothing of the picture from y 470').toEqual(under[1]);
+    const head = (await page.locator('.pick-thumbs-title').boundingBox())!;
+    expect(head.y).toBeGreaterThanOrEqual(482);
+    expect(head.y).toBeLessThanOrEqual(486);
+    const others = await page.locator('.pick-thumb').filter({ visible: true }).evaluateAll((all) => all.map((el) => el.getBoundingClientRect().toJSON() as DOMRect));
+    expect(others).toHaveLength(4);
+    expect(others.slice(1).map((box, i) => Math.round(box.top - others[i]!.bottom))).toEqual([10, 10, 10]);
+    const more = (await page.locator('.picks-more').boundingBox())!;
+    expect(more.y + more.height).toBeLessThanOrEqual(LAPTOP.height);
+  });
+
+  test('on a phone the upper half of the open film has no shade of the page', async ({ page }) => {
+    await page.setViewportSize(PHONE);
+    await images(page, { picture: 'white' });
+    await pictured(page);
+    await askMood(page);
+    await expect(photo((await showPick(page, 0)).locator('.card-scene'))).toBeVisible();
+    await settled(page);
+    for (const colour of await colours(page, [60, 172], [330, 173])) expect(near(colour, [255, 255, 255]), String(colour)).toBe(true);
+  });
+
+  for (const [viewport, size, skeleton] of [[PHONE, [350, 232], 232], [LAPTOP, [589, 275], 275]] as const) {
+    test(`a saved film has one shade over its whole width at ${viewport.width} px`, async ({ page }) => {
+      await page.setViewportSize(viewport);
+      await images(page, { picture: 'white' });
+      await save(page, SAVED);
+      await page.route('**/api/v1/profile/lists', async (route) => {
+        await new Promise((done) => setTimeout(done, 700));
+        await route.fallback();
+      });
+      await page.goto('/list');
+      expect((await page.locator('.film-row-skeleton').first().boundingBox())!.height).toBe(skeleton);
+      const row = picturedRow(page);
+      await expect(photo(row)).toBeVisible();
+      await row.evaluate((el) => el.scrollIntoView({ block: 'center', behavior: 'instant' }));
+      await settled(page);
+      const [box, title] = [(await row.boundingBox())!, (await row.locator('.scene-row-title').boundingBox())!];
+      expect([Math.round(box.width), box.height]).toEqual(size);
+      if (viewport === LAPTOP) await expect(photo(row)).toHaveCSS('object-position', '50% 0px');
+      const across = (y: number) => colours(page, [Math.ceil(box.x) + 1, Math.round(y)], [Math.floor(box.x + box.width) - 1, Math.round(y) + 1]);
+      for (const colour of await across(title.y - 16)) expect(near(colour, SHADE_ON_WHITE), `over the title: ${colour}`).toBe(true);
+      // Above the shade the picture is as it is.
+      for (const colour of await colours(page, [Math.ceil(box.x) + 30, Math.round(title.y) - 84], [Math.floor(box.x + box.width) - 30, Math.round(title.y) - 83])) expect(near(colour, [255, 255, 255]), `the picture: ${colour}`).toBe(true);
+      // Clear of the round corners and of the button.
+      for (const colour of await colours(page, [Math.ceil(box.x) + 24, Math.round(box.y + box.height) - 8], [Math.ceil(box.x) + 224, Math.round(box.y + box.height) - 7])) expect(near(colour, NIGHT), `under the words: ${colour}`).toBe(true);
+    });
+  }
+});
+
+test('on a phone the words of the detail have the whole width under the poster, on a laptop they stand beside it', async ({ page }) => {
+  await images(page);
+  await pictured(page, { posters: ALL });
+  await askMood(page);
+  const about = page.locator('.detail-about').filter({ visible: true });
+  const boxes = () => Promise.all([about, about.getByTestId('detail-poster'), about.locator('.detail-section'), about.locator('.detail-facts > div').first()].map(async (part) => (await part.boundingBox())!));
+  const [whole, print, words, fact] = await boxes();
+  expect([print!.width, print!.height].map(Math.round)).toEqual([76, 114]);
+  expect(words!.y - print!.y - print!.height).toBeCloseTo(16, 0);
+  for (const part of [words!, fact!]) expect([part.x, part.width]).toEqual([whole!.x, whole!.width]);
+  await page.setViewportSize(LAPTOP);
+  const [, wide, beside] = await boxes();
+  expect(beside!.y).toBeCloseTo(wide!.y, 0);
+  expect(beside!.x).toBeGreaterThan(wide!.x + wide!.width);
 });
 
 test('a phone starts six images before the first act, and the others after it', async ({ page }) => {
@@ -564,6 +702,15 @@ test('a new release shows the poster of its catalogue film, and any other film i
   await page.waitForLoadState('networkidle');
   expect(filmsOf(asked)).toEqual(JOINED);
   expect(await sizes(page.locator('.film-row-crop'))).toEqual(['60x90']);
+
+  // The cover of the open film stands in its row, so its detail does not repeat it.
+  await openRow(release(page, 'Arrival'));
+  await expect(release(page, 'Arrival').locator('.card-excerpt')).toBeVisible();
+  await expect(page.getByTestId('detail-poster')).toHaveCount(0);
+  await page.setViewportSize(LAPTOP);
+  await expect(page.getByTestId('release-pane').locator('.card-excerpt')).toBeVisible();
+  await expect(page.getByTestId('detail-poster')).toHaveCount(0);
+  await page.setViewportSize(PHONE);
 
   asked.length = 0;
   await page.goto('/new-releases?view=soon');

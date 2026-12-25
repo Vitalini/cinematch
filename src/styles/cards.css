@@ -123,6 +123,18 @@
   );
 }
 
+/* A film image has its subject over the title, so the page colour starts under the middle of it. */
+.credited-page .card-scene::after {
+  background: linear-gradient(
+    color-mix(in srgb, var(--night) 72%, transparent),
+    transparent 34%,
+    transparent 50%,
+    color-mix(in srgb, var(--bg) 35%, transparent) 60%,
+    color-mix(in srgb, var(--bg) 94%, transparent) 68%,
+    var(--bg) 87%
+  );
+}
+
 .card-head {
   position: relative;
   min-width: 0;
@@ -368,6 +380,18 @@
       linear-gradient(color-mix(in srgb, var(--night) 84%, transparent), transparent 30%);
   }
 
+  /* With film images on the picture ends at 470 px, over the other films. */
+  .credited-page .card-scene {
+    height: 540px;
+  }
+
+  .credited-page .card-scene::after {
+    background:
+      linear-gradient(transparent 54%, var(--bg) 87%),
+      linear-gradient(90deg, var(--bg) 34%, color-mix(in srgb, var(--bg) 94%, transparent) 55%, transparent 69%),
+      linear-gradient(color-mix(in srgb, var(--night) 84%, transparent), transparent 30%);
+  }
+
   .card-head {
     padding-top: 0;
   }
@@ -446,8 +470,13 @@
     height: 61px;
   }
 
+  .credited-page .card-under {
+    gap: var(--space-2);
+    margin-top: 288px;
+  }
+
   .credited-page .pick-thumbs {
-    gap: 12px;
+    gap: 10px;
   }
 
   .credited-page .pick-thumb-art {
@@ -539,12 +568,10 @@
   line-height: var(--leading-l);
 }
 
-/* The poster stands beside the facts; no word lies on it. */
+/* The poster stands over the words, and on a laptop beside them; no word lies on it. */
 .detail-about {
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
-  align-items: start;
-  gap: 14px;
+  gap: 16px;
 }
 
 .detail-poster {
@@ -562,6 +589,8 @@
 
 @media (min-width: 1000px) {
   .detail-about {
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: start;
     gap: 20px;
   }
 
@@ -1098,6 +1127,11 @@
   mask-image:
     linear-gradient(to right, transparent, #000 16px calc(100% - 16px), transparent),
     linear-gradient(to bottom, transparent, #000 48px calc(100% - 16px), transparent);
+}
+
+/* The head of a person is near the top of an image, and the words lie on its foot. */
+.scene-row-art .film-photo {
+  object-position: 50% 0;
 }
 
 .scene-row-title {

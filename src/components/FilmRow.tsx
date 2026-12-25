@@ -16,8 +16,8 @@ export interface FilmRowProps {
   artNear?: string;
   /** The row stands on its picture, not beside a crop of it. */
   scene?: boolean;
-  /** One quiet line under the title: "100 min · Comedy · 2025". */
-  facts?: string;
+  /** One quiet line under the title: "100 min · Comedy · 2025"; or several, each a line of its own. */
+  facts?: string | readonly string[];
   /** One sentence under the facts: why the film was saved, or its state. */
   line?: ReactNode;
   /** Shown on the right inside the tap area, and read with the title. */
@@ -74,7 +74,7 @@ export function FilmRow({ id, title, art, artNear, scene = false, facts, line, e
             </h3>
             {!gone && facts && (
               <p className={scene ? 'scene-row-facts' : 'film-row-meta'} id={part('facts')}>
-                {facts}
+                {typeof facts === 'string' ? facts : facts.map((line) => <span key={line}>{line}</span>)}
               </p>
             )}
             {!gone && line && (

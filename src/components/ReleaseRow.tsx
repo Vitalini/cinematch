@@ -19,18 +19,18 @@ export const releaseArt = (item: ProfileReleaseItem): ArtFilm => item.film ?? { 
 
 const channelNames = (item: Pick<ProfileReleaseItem, 'channels'>) => item.channels.map((c) => t.releases.channels[c]);
 
+/** Facts on one line. It breaks after a dot, so no line starts with one. */
+export const factsLine = (facts: readonly string[]) => facts.join('\u00a0· ');
+
 /**
- * "Released 4 December 2026 · Cinema release · Comedy", and of a film to come "Expected 26 March 2027 ·
- * Comedy". A channel nobody states is left out; a line breaks before a dot, and on a narrow phone
- * before the day.
+ * The lines "Released 4 December 2026" and "Cinema release · Comedy", and of a film to come "Expected 26
+ * March 2027" and "Comedy". What nobody states is left out. On a narrow phone the day may go to a new line.
  */
-export function releaseFacts(item: Pick<ProfileReleaseItem, 'releaseDate' | 'channels' | 'genres'>, soon = false): string {
+export function releaseFacts(item: Pick<ProfileReleaseItem, 'releaseDate' | 'channels' | 'genres'>, soon = false): string[] {
   const genre = shownGenre(plain(item));
-  return [...(soon ? [t.releases.expected(item.releaseDate)] : [t.releases.released(item.releaseDate), ...channelNames(item)]), genre && genreLabel(genre)]
-    .filter((fact) => !!fact)
-    .map((fact) => fact!.replaceAll(' ', '\u00a0'))
-    .join(' ·\u00a0')
-    .replace('\u00a0', ' ');
+  const day = soon ? t.releases.expected(item.releaseDate) : t.releases.released(item.releaseDate);
+  const kinds = [...(soon ? [] : channelNames(item)), ...(genre ? [genreLabel(genre)] : [])];
+  return [day.replaceAll(' ', '\u00a0').replace('\u00a0', ' '), factsLine(kinds.map((kind) => kind.replaceAll(' ', '\u00a0')))].filter(Boolean);
 }
 
 /** The stated days, the same day from two sources as one: `["4 December 2026", "Ireland · Cinema release · Wikipedia, Wikidata"]`. */
@@ -116,7 +116,8 @@ export function ReleaseDetail({ item, saves, soon = false }: { item: ProfileRele
         </button>
         {message && <InlineMessage message={message} />}
       </div>
-      <FilmDetail film={film} reasons={item.reasons} shownReason={item.why} />
+      {/* The cover stands in the row already. */}
+      <FilmDetail film={film} reasons={item.reasons} shownReason={item.why} poster={false} />
     </>
   );
 }

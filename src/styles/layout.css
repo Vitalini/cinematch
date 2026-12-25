@@ -9,9 +9,13 @@ main {
   padding-bottom: calc(var(--tabbar) + var(--space-7) + env(safe-area-inset-bottom));
 }
 
-/* The credit of the film images, after the content. The content is a screen high, so the credit starts
-   under the first screen and late content does not push it into view. */
-.credited-page {
+/* The credit of the film images, right after the content. It waits for content that loads, which would
+   push it. A search with no films to show keeps it under the first screen: their place is not known yet. */
+.credited-page:has([data-loading], section[aria-busy='true']) + .film-credit {
+  display: none;
+}
+
+.credited-page:has(.search-screen):not(:has(.search-groups)) {
   min-height: 100lvh;
 }
 
@@ -20,8 +24,8 @@ main {
   grid-template-columns: auto minmax(0, 1fr);
   align-items: center;
   gap: var(--space-2) var(--space-4);
-  margin-top: var(--space-7);
-  padding-top: var(--space-5);
+  margin-top: 42px;
+  padding-top: 20px;
   border-top: 1px solid var(--rule);
   font-size: var(--text-xs);
 }
@@ -245,6 +249,9 @@ main {
     --accent: var(--night-accent);
     --focus-ring: 3px solid var(--night-accent);
     --focus-halo: 0 0 0 3px var(--night);
+    padding: 0 12px 0 8px;
+    border-radius: var(--radius-pill);
+    background: var(--night-shade);
   }
 }
 
