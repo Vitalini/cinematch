@@ -4,6 +4,7 @@ import { t } from '../src/i18n/index.ts';
 import type { ProfileReleaseList } from '../src/server/releases.ts';
 import { faint } from './contrast.ts';
 import { listRow, openRow } from './lists.ts';
+import { settled, shiftInside } from './paint.ts';
 import { askMood, pickCards } from './pick-helpers.ts';
 import { inTheme, openIn, type Theme } from './theme.ts';
 
@@ -72,8 +73,6 @@ const joined = (page: Page, n: number, later = 0) =>
     });
   });
 
-const settled = (page: Page) => page.evaluate(() => document.fonts.ready.then(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))));
-
 /** The whole box of `part` stands on the screen, above the dock below 1000 px, and nothing lies over it. */
 async function expectWhollyOnScreen(page: Page, part: Locator, at: string) {
   await settled(page);
@@ -125,19 +124,6 @@ async function expectTabOrder(page: Page, at: string) {
 
 /** The words of the way to the shelf that read badly on what is behind them. */
 const faintWay = async (page: Page, scene?: string) => (await faint(page, scene)).filter((word) => [t.releases.title, t.releases.entry].some((own) => word.includes(`"${own}"`)));
-
-/** The sum of the layout shifts that moved something inside these elements. */
-const shiftInside = (page: Page, selector: string) =>
-  page.evaluate(async (selector) => {
-    type Shift = PerformanceEntry & { value: number; sources?: Array<{ node?: Node | null }> };
-    const entries: Shift[] = [];
-    const observer = new PerformanceObserver((list) => entries.push(...(list.getEntries() as Shift[])));
-    observer.observe({ type: 'layout-shift', buffered: true });
-    await new Promise((r) => setTimeout(r, 100));
-    observer.disconnect();
-    const parts = [...document.querySelectorAll(selector)];
-    return entries.filter((e) => e.sources?.some((s) => s.node && parts.some((p) => p.contains(s.node!)))).reduce((sum, e) => sum + e.value, 0);
-  }, selector);
 
 test('the shelf shows three films, opens each in place and claims no channel without evidence', async ({ page }) => {
   await openTonight(page);

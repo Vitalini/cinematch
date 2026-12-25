@@ -5,6 +5,7 @@ import { EMPTY_ABOUT } from '../src/server/about-answers.ts';
 import { CONSUMER_ROUTES, fillProfile, openRoute } from './consumer-routes.ts';
 import { faint } from './contrast.ts';
 import { openRow, searchRow } from './lists.ts';
+import { settled, shiftInside } from './paint.ts';
 import { askMood, pickCards, showPick } from './pick-helpers.ts';
 import { openTaste } from './taste.ts';
 import { inTheme } from './theme.ts';
@@ -57,26 +58,12 @@ const photo = (place: Locator) => place.locator('.film-photo[data-shown]');
 const scene = (place: Locator) => place.locator('.film-art > img:not(.film-photo)');
 /** The first row with an image. */
 const picturedRow = (page: Page) => page.locator('.scene-row:has(.film-photo)').first();
-const settled = (page: Page) => page.evaluate(() => document.fonts.ready.then(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))));
 
 const save = async (page: Page, ids: string[]) => {
   for (const filmId of ids) expect((await page.request.post('/api/v1/reactions', { data: { filmId, kind: 'watchlist' } })).ok()).toBe(true);
 };
 /** Arrival and three others: each kind of film is there. */
 const SAVED = ['Q20382729', 'Q190908', 'Q39571', 'Q196602'];
-
-/** The layout shifts of the page so far that moved something inside these elements. */
-const shiftInside = (page: Page, selector: string) =>
-  page.evaluate(async (selector) => {
-    type Shift = PerformanceEntry & { value: number; sources?: Array<{ node?: Node | null }> };
-    const entries: Shift[] = [];
-    const observer = new PerformanceObserver((list) => entries.push(...(list.getEntries() as Shift[])));
-    observer.observe({ type: 'layout-shift', buffered: true });
-    await new Promise((r) => setTimeout(r, 100));
-    observer.disconnect();
-    const parts = [...document.querySelectorAll(selector)];
-    return entries.filter((e) => e.sources?.some((s) => s.node && parts.some((p) => p.contains(s.node!)))).reduce((sum, e) => sum + e.value, 0);
-  }, selector);
 
 test('the open film shows its backdrop, and its scene when it has none', async ({ page }) => {
   await images(page);

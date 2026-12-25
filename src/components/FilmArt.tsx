@@ -35,8 +35,7 @@ export function FilmArt({ film, size, shot, near: margin = NEAR, drawn = false }
   const [near, setNear] = useState(false);
   const ground = useMemo(() => artGround(film), [film]);
   const kind = size === 'thumb' ? 'poster' : 'backdrop';
-  const images = useFilmImages() && !drawn;
-  const tag = images ? film.images?.[kind] : undefined;
+  const tag = useFilmImages() && !drawn ? film.images?.[kind] : undefined;
 
   useEffect(() => {
     if (near) return;
@@ -65,14 +64,14 @@ function Scene({ film, size, shot }: Pick<FilmArtProps, 'film' | 'size' | 'shot'
 function Photo({ box, filmId, kind, tag, scene }: { box: RefObject<HTMLSpanElement | null>; filmId: string; kind: ImageKind; tag: string; scene: ReactNode }) {
   const image = useRef<HTMLImageElement>(null);
   const [address, setAddress] = useState<string | null>(null);
-  const [drawn, setDrawn] = useState(false);
+  const [standIn, setStandIn] = useState(false);
   const [shown, setShown] = useState(false);
 
   useEffect(() => {
     // On a phone the box of the open film is wider than what shows of it, so its parent is measured.
     const { clientWidth, clientHeight } = box.current!.parentElement!;
     const next = filmImageAddress(filmId, kind, imageSize(kind, clientWidth, clientHeight, devicePixelRatio), tag);
-    return imageStarts.ask(next, !matchMedia('(min-width: 640px)').matches, () => setAddress(next), () => setDrawn(true));
+    return imageStarts.ask(next, !matchMedia('(min-width: 640px)').matches, () => setAddress(next), () => setStandIn(true));
   }, [box, filmId, kind, tag]);
 
   useEffect(() => {
@@ -81,7 +80,7 @@ function Photo({ box, filmId, kind, tag, scene }: { box: RefObject<HTMLSpanEleme
       () => image.current!.decode(),
       (now) => {
         if (now === 'shown') return setShown(true);
-        setDrawn(true);
+        setStandIn(true);
         if (now === 'late') return;
         imageStarts.fail(address);
         setAddress(null);
@@ -91,13 +90,13 @@ function Photo({ box, filmId, kind, tag, scene }: { box: RefObject<HTMLSpanEleme
 
   useEffect(() => {
     if (!shown) return;
-    const covered = setTimeout(() => setDrawn(false), FADE_MS);
+    const covered = setTimeout(() => setStandIn(false), FADE_MS);
     return () => clearTimeout(covered);
   }, [shown]);
 
   return (
     <>
-      {drawn && scene}
+      {standIn && scene}
       {address && <img ref={image} className={kind === 'poster' ? 'film-photo film-poster' : 'film-photo'} src={address} alt={''} decoding="async" draggable={false} data-shown={shown || undefined} />}
     </>
   );

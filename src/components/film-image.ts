@@ -30,14 +30,14 @@ export function createImageStarts() {
   const waiting = new Set<() => void>();
   const failed = new Set<string>();
   return {
-    /** Runs `start` now, or after the first act; `drawn` says that the scene stands in until then. Returns the way out of the queue. */
-    ask(address: string, phone: boolean, start: () => void, drawn: () => void): () => void {
+    /** Runs `start` now, or after the first act; `standIn` says that the scene stands in until then. Returns the way out of the queue. */
+    ask(address: string, phone: boolean, start: () => void, standIn: () => void): () => void {
       if (!failed.has(address) && (acted || !phone || left > 0)) {
         left--;
         start();
         return () => {};
       }
-      drawn();
+      standIn();
       if (failed.has(address)) return () => {};
       waiting.add(start);
       return () => waiting.delete(start);
@@ -57,7 +57,6 @@ export function createImageStarts() {
   };
 }
 
-/** The starts of the page on the screen. */
 export const imageStarts = createImageStarts();
 
 /** An image that takes longer than this gets the scene in its place until it comes. */
