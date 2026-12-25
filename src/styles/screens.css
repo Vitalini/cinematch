@@ -56,7 +56,7 @@
   }
 }
 
-/* The folded request over the picture: its name with the way back to the chooser, and which pick is open. */
+/* The folded request over the picture: its name, which is the way back to the chooser, and which pick is open. */
 .folded {
   container-type: inline-size;
   display: flex;
@@ -71,19 +71,16 @@
 }
 
 .folded-pill {
-  position: relative;
   display: flex;
   align-items: center;
   gap: 7px;
-  min-width: 0;
+  min-width: var(--tap);
+  min-height: var(--tap);
   padding: 0 14px;
+  border: 0;
   border-radius: var(--radius-pill);
   background: color-mix(in srgb, var(--night) 78%, transparent);
   backdrop-filter: blur(18px);
-}
-
-.folded-pill > .link-button {
-  min-width: var(--tap);
 }
 
 .folded-name {
@@ -94,21 +91,19 @@
   font-weight: var(--weight-control);
   line-height: 1.2;
   overflow-wrap: anywhere;
+  text-align: left;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
 }
 
-.folded .link-button {
+.folded-change {
   flex: none;
+  padding: 0 var(--space-1);
   color: var(--night-accent);
   font-size: var(--text-control);
-}
-
-/* The whole pill goes back. */
-.folded .link-button::after {
-  content: '';
-  position: absolute;
-  inset: 0;
+  font-weight: var(--weight-control);
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
 }
 
 .folded-position {
@@ -118,7 +113,28 @@
   background: color-mix(in srgb, var(--night) 82%, transparent);
 }
 
-/* The limits stand in the chips and behind "Change"; here they are read out only. */
+/* On a phone the middle of the picture stays free for a face: the name alone is the way back, on one line. */
+@media (max-width: 639px) {
+  .folded-pill {
+    max-width: 8.5rem;
+  }
+
+  .folded-name {
+    display: block;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .folded-change {
+    display: none;
+  }
+
+  .folded-position {
+    padding-inline: 10px;
+  }
+}
+
+/* The limits stand in the chips and behind the way back; here they are read out only. */
 .folded-limits {
   position: absolute;
   width: 1px;
@@ -157,13 +173,8 @@
   }
 }
 
-/* Large text: the way back stays inside its pill, the name is read out only, and the place is short. */
+/* Large text: the place is short, so the name keeps its room. */
 @container (max-width: 14.5rem) {
-  .folded-pill {
-    flex: none;
-  }
-
-  .folded-name,
   .folded-position > span {
     position: absolute;
     width: 1px;
@@ -197,7 +208,7 @@
     backdrop-filter: none;
   }
 
-  .folded .link-button {
+  .folded-change {
     color: var(--accent);
   }
 

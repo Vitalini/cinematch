@@ -25,7 +25,8 @@ describe('the last request of a visit', () => {
     const html = render();
     expect(html).toContain('data-testid="folded-name">Cozy<');
     expect(html).toContain('Solo · up to 120 min');
-    expect(html).toMatch(/<button[^>]*data-testid="request-change">Change</);
+    expect(html).toMatch(/<button[^>]*aria-label="Change the mood: Cozy"[^>]*data-testid="request-change"/);
+    expect(html).toContain('>Change<');
     expect(html).toMatch(/<button[^>]*aria-pressed="true"[^>]*data-mood="cozy"/);
   });
 
@@ -33,7 +34,8 @@ describe('the last request of a visit', () => {
     keepRequest({ query: { kind: 'text', text: 'like Arrival, but newer' }, runtime: 'any', company: null, preset: null, drop: [] });
     const html = render();
     expect(html).toContain('data-testid="folded-name">“like Arrival, but newer”<');
-    expect(html).toMatch(/<button[^>]*data-testid="request-change">Edit</);
+    expect(html).toMatch(/<button[^>]*aria-label="Edit the request: “like Arrival, but newer”"[^>]*data-testid="request-change"/);
+    expect(html).toContain('>Edit<');
     expect(html).toContain('value="like Arrival, but newer"');
   });
 
@@ -42,6 +44,7 @@ describe('the last request of a visit', () => {
     keepRequest({ query: { ...likeQuery(arrival), modifiers: ['newer'] }, runtime: 'any', company: null, preset: null, drop: [] });
     const html = render();
     expect(html).toContain('data-testid="folded-name">Like Arrival (2016)<');
+    expect(html).toMatch(/<button[^>]*aria-label="Change the request: Like Arrival \(2016\)"[^>]*data-testid="request-change"/);
     expect(html).toMatch(/<button[^>]*aria-pressed="true"[^>]*data-modifier="newer"/);
     expect(likeQuery(arrival).modifiers).toEqual(['newer']);
     expect(likeQuery({ id: 'Q2', title: 'Dune', year: 2021 }).modifiers).toEqual([]);

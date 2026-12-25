@@ -11,21 +11,20 @@ export function requestName(q: Query): string {
 }
 
 /**
- * The request folded into one line over the picture of the open film: its name, the way back to the
- * chooser, which pick is open (`position`) and the limits in force. It scrolls away with the page.
+ * The request folded into one line over the picture of the open film: its name, which is the way back to
+ * the chooser, which pick is open (`position`) and the limits in force. It scrolls away with the page.
  */
 export function FoldedRequest({ query, limits, position, onChange }: { query: Query; limits: string; position: string; onChange(): void }) {
+  const name = requestName(query);
   return (
     <div className="folded" role="group" aria-label={t.tonight.request} data-testid="folded-request">
-      <div className="folded-pill">
+      <button type="button" className="folded-pill" aria-label={t.tonight.changeLabel[query.kind](name)} onClick={onChange} data-testid="request-change">
         <ArrowLeft className="icon" aria-hidden="true" />
-        <p className="folded-name" data-testid="folded-name">
-          {requestName(query)}
-        </p>
-        <button type="button" className="link-button" onClick={onChange} data-testid="request-change">
-          {query.kind === 'text' ? t.tonight.editText : t.tonight.changeMood}
-        </button>
-      </div>
+        <span className="folded-name" data-testid="folded-name">
+          {name}
+        </span>
+        <span className="folded-change">{query.kind === 'text' ? t.tonight.editText : t.tonight.changeMood}</span>
+      </button>
       {position && (
         <p className="folded-position" data-testid="pick-position" data-short={position.match(/\d+/g)?.join('/')}>
           <span>{position}</span>

@@ -30,6 +30,12 @@ main {
   font-size: var(--text-xs);
 }
 
+/* Under the content of Taste, My list and Search it is as wide as they are. */
+.credited-page:has(.library) + .film-credit {
+  max-width: var(--library);
+  margin-inline: auto;
+}
+
 /* The logo keeps its own colours, so it has the night behind it in both themes. */
 .film-credit-logo {
   display: grid;
@@ -351,7 +357,7 @@ main {
 
 /* Taste, My list and Search start near the top, and stay in reach of the eye on a wide screen. */
 .library {
-  max-width: 1200px;
+  max-width: var(--library);
   margin: 0 auto;
 }
 

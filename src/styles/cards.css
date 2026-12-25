@@ -358,10 +358,12 @@
     width: 100%;
   }
 
-  /* An image stands beside the words, not under them, and has no edge where it starts. */
+  /* An image stands beside the words, not under them, and has no edge where it starts. The places of the
+     header end 212 px right of the middle of the page, and the middle of the image stands 66 px further. */
   .card-scene > .film-art > .film-photo {
-    left: 32%;
-    width: 68%;
+    --start: max(32%, 556px);
+    left: var(--start);
+    width: calc(100% - var(--start));
     mask-image: linear-gradient(90deg, transparent, #000 18%);
   }
 
@@ -472,7 +474,11 @@
 
   .credited-page .card-under {
     gap: var(--space-2);
-    margin-top: 288px;
+    margin-top: 282px;
+  }
+
+  .credited-page .picks-more {
+    min-height: 46px;
   }
 
   .credited-page .pick-thumbs {
@@ -568,12 +574,8 @@
   line-height: var(--leading-l);
 }
 
-/* The poster stands over the words, and on a laptop beside them; no word lies on it. */
-.detail-about {
-  display: grid;
-  gap: 16px;
-}
-
+/* On a phone the words start beside the poster and go on under it, and the facts wait for the end of both.
+   On a laptop all of them stand beside it. */
 .detail-poster {
   width: 76px;
   height: 114px;
@@ -587,8 +589,43 @@
   }
 }
 
+@media (max-width: 999px) {
+  .detail-about {
+    display: flow-root;
+    min-width: 0;
+  }
+
+  .detail-poster {
+    float: left;
+    margin: 0 16px 16px 0;
+  }
+
+  .detail-about > .detail-section {
+    display: block;
+
+    > * + * {
+      margin-top: var(--space-2);
+    }
+
+    > .card-tmdb {
+      display: flex;
+    }
+
+    > .card-excerpt ~ * {
+      clear: left;
+    }
+  }
+
+  /* Beside the poster a long name goes under its label, and breaks when it is wider than that line. */
+  .detail-about .detail-facts dd {
+    flex-basis: min-content;
+    overflow-wrap: break-word;
+  }
+}
+
 @media (min-width: 1000px) {
   .detail-about {
+    display: grid;
     grid-template-columns: auto minmax(0, 1fr);
     align-items: start;
     gap: 20px;
@@ -766,6 +803,7 @@
 
 .card-excerpt {
   line-height: 1.53;
+  overflow-wrap: anywhere;
 }
 
 .card-source {

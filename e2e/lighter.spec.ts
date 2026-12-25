@@ -10,7 +10,7 @@ import { inTheme } from './theme.ts';
 const change = (page: Page) => page.getByTestId('request-change');
 
 /** Asks for a mood, through "Change" when the chooser is folded, and waits for its cards. */
-async function mood(page: Page, id: 'cozy' | 'feel_good') {
+async function mood(page: Page, id: 'cozy' | 'feel_good' | 'calm_beautiful') {
   if (await change(page).isVisible()) await change(page).click();
   const response = page.waitForResponse((r) => r.url().endsWith('/api/v1/recommend') && r.request().method() === 'POST');
   await page.getByRole('button', { name: t.moods[id].label, exact: false }).click();
@@ -195,6 +195,46 @@ test('a mood folds the request over the picks, and Change opens it again with th
   await expect(cozy).toBeInViewport({ ratio: 1 });
 });
 
+/** The head of a person in the picture of the open film, on a phone 390 px wide. */
+const CLEAR = { from: 156, to: 238 };
+const REQUESTS = [
+  ['a mood', '/', t.tonight.changeLabel.mood(t.moods.calm_beautiful.label)],
+  ['a typed sentence', '/', t.tonight.changeLabel.text('“something like Arrival but newer and under two hours”')],
+  ['a film', '/?like=Q20382729', t.tonight.changeLabel.like('Like Arrival (2016)')],
+] as const;
+for (const theme of ['light', 'dark'] as const) {
+  test.describe(theme, () => {
+    inTheme(theme);
+    for (const [kind, address, name] of REQUESTS) {
+      test(`on a phone the pill of ${kind} is the way back, on one line, and leaves the middle of the picture free`, async ({ page }) => {
+        await page.setViewportSize({ width: 390, height: 844 });
+        await page.goto(address);
+        if (kind === 'a mood') await mood(page, 'calm_beautiful');
+        if (kind === 'a typed sentence') {
+          await page.getByLabel(t.tonight.textLabel).fill('something like Arrival but newer and under two hours');
+          await page.getByRole('button', { name: t.tonight.textSubmit, exact: true }).click();
+        }
+        await expect(cards(page).first()).toBeVisible();
+        await page.evaluate(() => document.fonts.ready);
+        const pill = page.getByRole('button', { name, exact: true });
+        for (let n = 0; n < (await cards(page).count()); n++) {
+          if (n) await page.getByTestId('pick-thumbs').getByRole('button').nth(n).click();
+          const [left, right] = [(await pill.boundingBox())!, (await page.getByTestId('pick-position').boundingBox())!];
+          expect.soft(left.width).toBeLessThanOrEqual(136);
+          expect.soft(left.height).toBe(44);
+          expect.soft(left.x + left.width).toBeLessThanOrEqual(CLEAR.from);
+          expect.soft(right.x, `pick ${n + 1}`).toBeGreaterThanOrEqual(CLEAR.to);
+        }
+        const words = page.getByTestId('folded-name');
+        await expect(words).toHaveCSS('text-overflow', 'ellipsis');
+        expect(await words.evaluate((el: HTMLElement) => el.offsetHeight / parseFloat(getComputedStyle(el).lineHeight))).toBeCloseTo(1, 1);
+        await pill.click();
+        await expect(page.getByTestId('folded-request')).toHaveCount(0);
+      });
+    }
+  });
+}
+
 test('a new limit asks again at once and keeps the mood', async ({ page }) => {
   await page.goto('/');
   await mood(page, 'cozy');
@@ -215,7 +255,8 @@ test('a typed sentence folds in quotation marks and Edit leads back to the field
   await page.getByLabel(t.tonight.textLabel).fill('like Arrival');
   await page.getByRole('button', { name: t.tonight.textSubmit, exact: true }).click();
   await expect(page.getByTestId('folded-name')).toHaveText('“like Arrival”');
-  await expect(change(page)).toHaveText(t.tonight.editText);
+  await expect(change(page)).toContainText(t.tonight.editText);
+  await expect(change(page)).toHaveAccessibleName(t.tonight.changeLabel.text('“like Arrival”'));
   await expect(cards(page).first()).toBeVisible();
   await change(page).click();
   await expect(page.getByLabel(t.tonight.textLabel)).toBeFocused();

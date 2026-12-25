@@ -132,6 +132,13 @@ test('the credit is on the first screen of a laptop after a short list, and wait
   expect(foot.y + foot.height).toBeLessThanOrEqual(LAPTOP.height);
   await expect(credit).toHaveCSS('border-top-width', '1px');
   await expect(credit).toHaveCSS('padding-top', '20px');
+  // Its line and its logo stand under the edges of the content, on every page.
+  for (const [path, content] of [['/list', '.library'], ['/search', '.library'], ['/onboarding', '.library'], ['/new-releases', '.masthead']] as const) {
+    await page.goto(path);
+    await expect(credit).toBeVisible();
+    const [over, under] = [(await page.locator(content).first().boundingBox())!, (await credit.boundingBox())!];
+    expect.soft([under.x, under.width], path).toEqual([over.x, over.width]);
+  }
 
   await page.route('**/api/v1/search?**', async (route) => {
     await new Promise((done) => setTimeout(done, 700));
@@ -179,19 +186,32 @@ test.describe('the pictures and their shades', () => {
       await expect(photo(place)).toBeVisible();
       await settled(page);
       const [stage, image] = [(await place.boundingBox())!, (await photo(place).boundingBox())!];
-      expect([stage.height, image.height, Math.round(image.width), Math.round(image.x + image.width)]).toEqual([540, 540, 979, 1440]);
+      expect([stage.height, image.height, Math.round(image.width), Math.round(image.x + image.width)]).toEqual([540, 540, 884, 1440]);
       under.push(await colours(page, [LAPTOP.width - 40, 472], [LAPTOP.width - 36, 560]));
     }
     expect(under[0], 'nothing of the picture from y 470').toEqual(under[1]);
     const head = (await page.locator('.pick-thumbs-title').boundingBox())!;
-    expect(head.y).toBeGreaterThanOrEqual(482);
-    expect(head.y).toBeLessThanOrEqual(486);
+    expect(head.y).toBeGreaterThanOrEqual(476);
+    expect(head.y).toBeLessThanOrEqual(480);
     const others = await page.locator('.pick-thumb').filter({ visible: true }).evaluateAll((all) => all.map((el) => el.getBoundingClientRect().toJSON() as DOMRect));
     expect(others).toHaveLength(4);
     expect(others.slice(1).map((box, i) => Math.round(box.top - others[i]!.bottom))).toEqual([10, 10, 10]);
     const more = (await page.locator('.picks-more').boundingBox())!;
-    expect(more.y + more.height).toBeLessThanOrEqual(LAPTOP.height);
+    expect(more.height).toBe(46);
+    expect(more.y + more.height).toBeLessThanOrEqual(LAPTOP.height - 10);
   });
+
+  for (const width of [1000, 1200, 1440, 1920]) {
+    test(`the places of the header end left of the middle of the picture at ${width} px`, async ({ page }) => {
+      await page.setViewportSize({ width, height: LAPTOP.height });
+      await images(page);
+      await pictured(page);
+      await askMood(page);
+      const [image, nav] = [(await photo((await showPick(page, 0)).locator('.card-scene')).boundingBox())!, (await page.locator('.site-nav').boundingBox())!];
+      // Half a head, and room beside it.
+      expect(image.x + image.width / 2 - nav.x - nav.width).toBeGreaterThanOrEqual(64);
+    });
+  }
 
   test('on a phone the upper half of the open film has no shade of the page', async ({ page }) => {
     await page.setViewportSize(PHONE);
@@ -231,16 +251,74 @@ test.describe('the pictures and their shades', () => {
   }
 });
 
-test('on a phone the words of the detail have the whole width under the poster, on a laptop they stand beside it', async ({ page }) => {
+test('on a narrow phone a long word beside the poster stays inside the details', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 700 });
+  await images(page);
+  let words: { excerpt: string | null; directors: readonly string[] };
+  await page.route('**/api/v1/recommend', async (route) => {
+    const response = await route.fetch();
+    const body = await response.json();
+    for (const { film } of body.items) Object.assign(film, words, { images: { backdrop: TAG, poster: TAG } });
+    await route.fulfill({ response, json: body });
+  });
+  for (const [size, long] of [
+    ['100%', { excerpt: null, directors: ['Apichatpong Weerasethakul'] }],
+    ['200%', { excerpt: null, directors: ['Apichatpong Weerasethakul'] }],
+    ['100%', { excerpt: `A town named ${'Llanfairpwllgwyngyll'.repeat(3)}.`, directors: ['Bong Joon-ho'] }],
+  ] as const) {
+    words = long;
+    await askMood(page);
+    await page.evaluate((value) => void (document.documentElement.style.fontSize = value), size);
+    const about = page.locator('.detail-about').filter({ visible: true });
+    await expect(about.locator('dd').first()).toHaveText(words.directors[0]!);
+    const out = await about.evaluate((el) => {
+      const range = document.createRange();
+      return [...el.querySelectorAll('.card-excerpt, dd')].map((part) => {
+        range.selectNodeContents(part);
+        return Math.round(range.getBoundingClientRect().right - el.parentElement!.parentElement!.getBoundingClientRect().right);
+      });
+    });
+    expect(Math.max(...out), `${long.directors[0]}, ${size}`).toBeLessThanOrEqual(0);
+  }
+});
+
+test('on a phone the words of the detail start beside the poster and go on under it, on a laptop they stand beside it', async ({ page }) => {
   await images(page);
   await pictured(page, { posters: ALL });
+  const LONG = 'A linguist reads the signs of the visitors while the world waits. '.repeat(6).trim();
+  let excerpt: string | null = LONG;
+  await page.route('**/api/v1/recommend', async (route) => {
+    const response = await route.fetch();
+    const body = await response.json();
+    for (const { film } of body.items) Object.assign(film, { excerpt, images: { backdrop: TAG, poster: TAG } });
+    await route.fulfill({ response, json: body });
+  });
   await askMood(page);
   const about = page.locator('.detail-about').filter({ visible: true });
   const boxes = () => Promise.all([about, about.getByTestId('detail-poster'), about.locator('.detail-section'), about.locator('.detail-facts > div').first()].map(async (part) => (await part.boundingBox())!));
-  const [whole, print, words, fact] = await boxes();
+  const [whole, print, , fact] = await boxes();
   expect([print!.width, print!.height].map(Math.round)).toEqual([76, 114]);
-  expect(words!.y - print!.y - print!.height).toBeCloseTo(16, 0);
-  for (const part of [words!, fact!]) expect([part.x, part.width]).toEqual([whole!.x, whole!.width]);
+  const lines = await about.locator('.card-excerpt').evaluate((el) => {
+    const range = document.createRange();
+    range.selectNodeContents(el);
+    return [...range.getClientRects()].map(({ x, y, right }) => ({ x, y, right }));
+  });
+  const [beginning, rest] = [lines.filter((line) => line.y < print!.y + print!.height + 8), lines.filter((line) => line.y >= print!.y + print!.height + 16)];
+  expect(Math.abs(lines[0]!.y - print!.y)).toBeLessThanOrEqual(6);
+  expect(beginning.length).toBeGreaterThan(3);
+  for (const line of beginning) expect(line.x).toBeCloseTo(print!.x + 76 + 16, 0);
+  expect(rest.length).toBeGreaterThan(1);
+  for (const line of rest) expect(line.x).toBeCloseTo(whole!.x, 0);
+  expect([fact!.x, fact!.width]).toEqual([whole!.x, whole!.width]);
+  // A short text: the facts start under the poster. No text: they stand beside it.
+  for (const [text, x] of [['Two films in one.', 0], [null, 92]] as const) {
+    excerpt = text;
+    await askMood(page);
+    const [box, art, , first] = await boxes();
+    expect(first!.x - box!.x, String(text)).toBeCloseTo(x, 0);
+    if (text) expect(first!.y - art!.y - art!.height).toBeCloseTo(16, 0);
+    else expect(first!.y).toBeCloseTo(art!.y, 0);
+  }
   await page.setViewportSize(LAPTOP);
   const [, wide, beside] = await boxes();
   expect(beside!.y).toBeCloseTo(wide!.y, 0);

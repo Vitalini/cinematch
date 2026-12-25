@@ -145,6 +145,7 @@
   --dock-gap: 10px;
   --tabbar: 76px;
   --content: 1440px;
+  --library: 1200px;
   --measure: 40rem;
 
   /* The ring, and a halo of the page colour between it and the control. */
