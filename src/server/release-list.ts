@@ -4,7 +4,7 @@ import { readStep } from '../data/setup-state.ts';
 import type { Db } from '../db/client.ts';
 import type { ReleaseChannel, ReleaseStatement } from '../db/schema.ts';
 import { anyRule, type Suitability } from '../engine/age.ts';
-import { suitabilitySql } from './candidates.ts';
+import { suitabilitySql, TAGGED } from './candidates.ts';
 import { filmEffective, moodEffective } from './overrides.ts';
 import { wikipediaUrl } from './wikipedia-url.ts';
 
@@ -71,7 +71,7 @@ export async function releaseList(db: Db, { window, today, rule }: { window: Rel
   if (ruled && window === 'soon') return { ...list, items: [] };
 
   // `suitabilitySql` asks for the tags in the fresh lane only, so both are asked for here.
-  const suitable = ruled ? sql`f.id is not null and m.family is not null and m.tag_min_age is not null and ${suitabilitySql(rule)}` : sql`true`;
+  const suitable = ruled ? sql`f.id is not null and ${TAGGED} and ${suitabilitySql(rule)}` : sql`true`;
   const { rows } = await db.execute<ReleaseRow>(sql`
     select r.id, coalesce(f.title, r.title) as title, r.article, r.release_date::text as "releaseDate", r.release_country as country, r.releases, r.channels,
       case when cardinality(f.genre_buckets) > 0 then f.genre_buckets else r.genre_buckets end as genres, coalesce(f.runtime_min, r.runtime_min) as "runtimeMin",

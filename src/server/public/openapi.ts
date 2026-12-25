@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { capitalised } from '../../i18n/index.ts';
 import { errorResponse, ERRORS, type PublicErrorCode } from './errors.ts';
 import { facts } from './facts.ts';
 import { fresh } from './fresh.ts';
@@ -26,13 +27,14 @@ interface Row {
 const GET_ERRORS: PublicErrorCode[] = ['invalid_request', 'forbidden', 'rate_limited', 'server_error', 'busy', 'maintenance'];
 const POST_ERRORS: PublicErrorCode[] = [...GET_ERRORS, 'invalid_json', 'request_timeout', 'body_too_large', 'unsupported_media_type'];
 
+let description: ReturnType<typeof openApiDocument> | undefined;
 const describeRequest = z.object({}).strict();
 /** `GET /api/public/v1/openapi.json`: the description of this API. */
 export const openapi: Operation<typeof describeRequest> = {
   name: 'openapi',
   slot: 'lookup',
   request: describeRequest,
-  answer: async () => json(openApiDocument()),
+  answer: async () => json((description ??= openApiDocument())),
 };
 
 /** Every operation of the public API. The description and the contract test read this table. */
@@ -117,7 +119,7 @@ function schemasOf(named: Record<string, z.ZodType>, io: 'input' | 'output'): Re
 const ref = (id: string) => `#/components/schemas/${id}`;
 const content = (schema: Json, more: Json = {}) => ({ 'application/json': { schema, ...more } });
 /** `similar` becomes `SimilarAnswer`. */
-const named = (op: Row['op'], kind: 'Request' | 'Answer') => `${op.name[0]!.toUpperCase()}${op.name.slice(1)}${kind}`;
+const named = (op: Row['op'], kind: 'Request' | 'Answer') => `${capitalised(op.name)}${kind}`;
 
 function errorsOf(codes: PublicErrorCode[]): Json {
   const statuses = new Set(codes.map((code) => ERRORS[code].status));

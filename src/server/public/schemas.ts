@@ -40,6 +40,7 @@ const taste = z
   .describe('What the person thinks of some films. A film may stand in one list only. The server does not store it.');
 export type Taste = z.output<typeof taste>;
 
+const mood = z.enum(MOOD_IDS).optional().describe('The mood of the evening.');
 const exclude = z.array(qid).max(100).describe('Films that must not appear, for example the ones already shown.');
 // Fixed here: the app may change its own default, this version of the API may not.
 const k = z.number().int().min(1).max(10).default(5).describe('How many films to pick.');
@@ -48,7 +49,7 @@ const title = z.string().trim().min(2).max(100);
 
 export const recommendRequest = z
   .object({
-    mood: z.enum(MOOD_IDS).optional().describe('The mood of the evening.'),
+    mood,
     text: z.string().trim().min(1).max(300).optional().describe('A wish in plain English, such as "a slow film like Arrival".'),
     maxRuntimeMin: z.number().int().min(30).max(400).optional().describe('The longest film, in minutes. The smaller of this and the text wins.'),
     company: z.enum(COMPANIES).optional().describe('Who watches. With kids, here or in the text, only films made for children or families are picked.'),
@@ -90,7 +91,7 @@ export const freshRequest = z
       .describe(
         'Pick only among films first released in the last 56 days that a source reports in cinemas in some country. It does not say that a cinema shows a film today. New films that the catalogue does not have yet are left out.',
       ),
-    mood: z.enum(MOOD_IDS).optional().describe('The mood of the evening.'),
+    mood,
     ageBand: ageBand.optional(),
     taste: taste.optional(),
     exclude: exclude.optional(),

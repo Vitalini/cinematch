@@ -110,7 +110,7 @@ export function toCandidate(r: FilmRow): Candidate {
 
 const CHILD_SAFE_GENRES = sql`not (f.genre_buckets && ${textArray(NOT_FOR_CHILDREN_GENRES)})`;
 /** A film from the tag file: its mood row carries the family flag and the estimated minimum age (it mirrors `tagged`). */
-const TAGGED = sql`m.family is not null and m.tag_min_age is not null`;
+export const TAGGED = sql`m.family is not null and m.tag_min_age is not null`;
 /** The last day a film can have been released: a date known only to the year ends that year; null with no date. */
 const LATEST_RELEASE = sql`(case when to_char(f.release_date, 'MM-DD') <> '01-01' then f.release_date else make_date(coalesce(extract(year from f.release_date)::int, f.year::int), 12, 31) end)`;
 /** A second sign that a tagged film is made for children (it mirrors `secondSignal`). */

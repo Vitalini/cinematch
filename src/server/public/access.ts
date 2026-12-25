@@ -48,13 +48,7 @@ export function canonicalAddress(raw: string): string | null {
   return isLoopback(v4) ? LOOPBACK : v4;
 }
 
-function isLoopbackOrigin(origin: string): boolean {
-  try {
-    return isLoopbackName(new URL(origin).hostname);
-  } catch {
-    return false;
-  }
-}
+const isLoopbackOrigin = (origin: string): boolean => isLoopbackName(URL.parse(origin)?.hostname ?? '');
 
 export interface Caller {
   /** The address the limits count. */

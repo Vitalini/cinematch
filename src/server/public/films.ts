@@ -4,6 +4,7 @@ import { isFresh, yearOnly } from '../../engine/fresh.ts';
 import type { AxisPoint } from '../../engine/moods.ts';
 import type { MoodId } from '../../engine/types.ts';
 import { textArray } from '../candidates.ts';
+import { mainGenreFirst } from '../genre-order.ts';
 import { filmEffective, moodEffective } from '../overrides.ts';
 import type { CoreFilm } from '../recommend-core.ts';
 import { wikipediaUrl } from '../wikipedia-url.ts';
@@ -38,7 +39,7 @@ function toFilm(r: Row, today: string): PublicFilm {
     year: r.year,
     releaseDate: r.release_date && !yearOnly(r.release_date) ? r.release_date : null,
     runtimeMin: r.runtime_min,
-    genres: r.primary_genre ? [r.primary_genre, ...r.genre_buckets.filter((g) => g !== r.primary_genre)] : r.genre_buckets,
+    genres: mainGenreFirst(r.primary_genre, r.genre_buckets),
     fresh: isFresh(r.release_date, today),
     minAge: minAgeOf(r),
     wikipediaUrl: r.enwiki_title ? wikipediaUrl(r.enwiki_title) : null,

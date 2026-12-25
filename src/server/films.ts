@@ -8,6 +8,7 @@ import { normalisePoint, type Axis, type AxisPoint } from '../engine/moods.ts';
 import type { Axes } from '../engine/types.ts';
 import type { AboutYou } from './about-answers.ts';
 import { meanCriticScore, suitabilitySql, textArray, withoutNeverSql } from './candidates.ts';
+import { mainGenreFirst } from './genre-order.ts';
 import { filmEffective, moodEffective } from './overrides.ts';
 import { requestDay } from './request-day.ts';
 import { wikipediaUrl } from './wikipedia-url.ts';
@@ -62,7 +63,7 @@ type FilmViewRow = {
 };
 
 function toView(r: FilmViewRow, today: string): FilmView {
-  const genres = r.primary_genre ? [r.primary_genre, ...r.genre_buckets.filter((g) => g !== r.primary_genre)] : r.genre_buckets;
+  const genres = mainGenreFirst(r.primary_genre, r.genre_buckets);
   const view: FilmView = {
     id: r.id,
     title: r.title,
