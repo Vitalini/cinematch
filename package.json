@@ -69,6 +69,7 @@
     "fixture:check-copy": "tsx scripts/fixture-copy-check.ts",
     "swap:check": "tsx scripts/swap-check.ts",
     "icons": "tsx scripts/icons.ts",
+    "mcp": "tsx mcp/server.ts",
     "recommend": "tsx scripts/recommend-cli.ts",
     "golden:check": "tsx src/eval/run.ts --check",
     "golden:label": "tsx src/eval/label-cli.ts",
@@ -88,6 +89,7 @@
     "tag:haiku": "tsx src/data/axes/haiku/batch.ts"
   },
   "devDependencies": {
+    "@modelcontextprotocol/client": "2.6.0",
     "@playwright/test": "^1.65.1",
     "@secretlint/secretlint-rule-preset-recommend": "^13.1.0",
     "@types/node": "^26.6.11",
@@ -110,6 +112,7 @@
     "@fontsource-variable/inter": "^5.3.0",
     "@fontsource-variable/newsreader": "^5.3.0",
     "@huggingface/transformers": "^4.3.2",
+    "@modelcontextprotocol/server": "2.6.0",
     "drizzle-orm": "^0.45.4",
     "lucide-react": "^1.81.0",
     "next": "^16.4.6",

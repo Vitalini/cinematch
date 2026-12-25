@@ -33,6 +33,7 @@
   "include": [
     "src",
     "scripts",
+    "mcp",
     "e2e",
     "*.ts",
     ".next/types/**/*.ts",

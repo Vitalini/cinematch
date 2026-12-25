@@ -78,6 +78,25 @@ export default tseslint.config(
     rules: { 'no-restricted-imports': ['error', profileBan('\\./', [...PROFILE_MODULES, 'runtime'])] },
   },
   {
+    // The MCP server is a client of the HTTP API: it opens no catalogue and no profile. Standard output is its protocol channel.
+    files: ['mcp/**/*.ts'],
+    ignores: ['**/__tests__/**'],
+    rules: {
+      'no-console': ['error', { allow: ['error'] }],
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            {
+              regex: '^(?!\\./[\\w-]+\\.ts$|\\.\\./src/server/public/schemas\\.ts$|@modelcontextprotocol/server(/stdio)?$|zod$|node:)',
+              message: 'The MCP server imports only the public schemas, its SDK, zod and node modules.',
+            },
+          ],
+        },
+      ],
+    },
+  },
+  {
     // Every visible UI string comes from the dictionary in src/i18n.
     files: ['src/app/**/*.tsx', 'src/components/**/*.tsx'],
     rules: {

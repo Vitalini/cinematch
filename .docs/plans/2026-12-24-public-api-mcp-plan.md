@@ -541,6 +541,14 @@ Waits on: PR A in `main`.
 - **Verification:** the gate prints `PASS`; the stdio test runs in the unit step in under 30 s.
 - **Next unit needs:** the tool table and the fixture app.
 
+**Deviations of U5 from this plan:**
+
+| Planned | Built | Reason |
+|---|---|---|
+| Tests of every failure through the child process | The time limit is tested on `callApi` with 100 ms, and the refused addresses on `baseUrl`; one refused address also goes through the process | A wait of 30 s and a process per address would break the 30 s of the unit step |
+| The tools read the operation table | `mcp/tools.ts` has its own method and path for each tool; a test compares them and the schemas with `OPERATIONS` | `openapi.ts` imports the server modules |
+| No word on a redirect in the error table | A redirect has its own text: set `CINEMATCH_URL` to the final address | It is refused, and the cause differs from another service |
+
 ### U6. Fresh films, MCP setup guide and the full gate
 
 - **Goal:** the fifth operation and the fifth tool work, and a stranger can set up the server from the README.
