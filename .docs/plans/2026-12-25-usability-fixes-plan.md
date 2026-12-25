@@ -589,3 +589,10 @@ One rollout per merged pull request.
 | TMDB or JustWatch terms change | The layer can be turned off with one switch, and the purge removes the data. U11 reads the terms again before it starts. |
 | PR B is large | Seven units, one commit chain, and parts that ship or not by their own number. |
 | Does the public API get "less familiar" as a field? | No. Its typed words use the new bound. A field can follow when somebody asks. |
+
+## Deviations
+
+| Unit | Change | Reason |
+| --- | --- | --- |
+| U1 | `POST /api/v1/reactions` also takes `keepList`. | A cleared rating has no row left to restore. Its Undo writes the rating again, and a rating ends the list mark. With `keepList` one request stores it under the list mark, which keeps its date. Before, the Undo sent two requests. |
+| U1 | The browser test of a profile deletion between those two requests is gone. | There is only one request now. |
