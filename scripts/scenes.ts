@@ -75,6 +75,10 @@ function palm(random: Random, x: number, y: number, size: number, tilt: number, 
   return group(`translate(${x} ${y}) rotate(${tilt}) scale(${size})`, shape('M-9 0Q2 -98 -2 -192H3Q8 -90 7 0Z', colour) + leaves);
 }
 
+/** A drawing as a file; a `width` under the full one shows its middle. */
+const picture = (width: number, body: string) =>
+  `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${(WIDTH - width) / 2} 0 ${width} ${HEIGHT}" width="${width}" height="${HEIGHT}"><defs>${GRADIENTS}</defs>${body}</svg>`;
+
 const stars = (random: Random) =>
   times(132, (i) => {
     const x = random() * WIDTH, y = random() * 242, size = 0.3 + random() ** 6 * 1.9;
@@ -150,7 +154,7 @@ function drawForeground(random: Random) {
 export function theatreSvg(width = WIDTH): string {
   const random = randomFrom(22);
   const body = drawSky(random) + drawTown(random) + drawTheatre() + drawForeground(random);
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${(WIDTH - width) / 2} 0 ${width} ${HEIGHT}" width="${width}" height="${HEIGHT}"><defs>${GRADIENTS}</defs>${body}</svg>`;
+  return picture(width, body);
 }
 
 const DECK = 418;
@@ -195,7 +199,7 @@ export function bridgeSvg(width = WIDTH): string {
     drawCity(random), rect(0, 448, WIDTH, 180, 'url(#river)'), ripples, drawBridge(),
     shape('M0 372H58V330H132V388H196V430L262 470V620H0Z', NIGHT), shape('M1200 356H1140V400H1086V442L1010 486V620H1200Z', NIGHT),
   ].join('');
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${(WIDTH - width) / 2} 0 ${width} ${HEIGHT}" width="${width}" height="${HEIGHT}"><defs>${GRADIENTS}</defs>${body}</svg>`;
+  return picture(width, body);
 }
 
 /** The files of the pictures: the width in pixels, and how much of the picture is in it. */

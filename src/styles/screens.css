@@ -2328,7 +2328,7 @@ input:checked + .release-box {
 
   /* From the left edge of the right column. */
   .bridge {
-    left: calc(var(--bleed) + 52% - 1.04 * var(--bleed));
+    left: calc(52% - 0.04 * var(--bleed));
   }
 
   .bridge::after,

@@ -143,8 +143,12 @@ export function ReleaseList({ view, company }: { view: ReleaseListWindow; compan
         <p className="release-count" data-testid="releases-as-of">
           {list ? (
             <>
-              {items.length > 0 && <strong>{t.releases.count(found.length, items.length)}</strong>}
-              {items.length > 0 && ' · '}
+              {items.length > 0 && (
+                <>
+                  <strong>{t.releases.count(found.length, items.length)}</strong>
+                  {' · '}
+                </>
+              )}
               {t.releases.asOf(list.asOf!)}
             </>
           ) : (
