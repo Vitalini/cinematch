@@ -251,6 +251,37 @@ test.describe('the pictures and their shades', () => {
   }
 });
 
+test('on a narrow phone a long word beside the poster stays inside the details', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 700 });
+  await images(page);
+  let words: { excerpt: string | null; directors: readonly string[] };
+  await page.route('**/api/v1/recommend', async (route) => {
+    const response = await route.fetch();
+    const body = await response.json();
+    for (const { film } of body.items) Object.assign(film, words, { images: { backdrop: TAG, poster: TAG } });
+    await route.fulfill({ response, json: body });
+  });
+  for (const [size, long] of [
+    ['100%', { excerpt: null, directors: ['Apichatpong Weerasethakul'] }],
+    ['200%', { excerpt: null, directors: ['Apichatpong Weerasethakul'] }],
+    ['100%', { excerpt: `A town named ${'Llanfairpwllgwyngyll'.repeat(3)}.`, directors: ['Bong Joon-ho'] }],
+  ] as const) {
+    words = long;
+    await askMood(page);
+    await page.evaluate((value) => void (document.documentElement.style.fontSize = value), size);
+    const about = page.locator('.detail-about').filter({ visible: true });
+    await expect(about.locator('dd').first()).toHaveText(words.directors[0]!);
+    const out = await about.evaluate((el) => {
+      const range = document.createRange();
+      return [...el.querySelectorAll('.card-excerpt, dd')].map((part) => {
+        range.selectNodeContents(part);
+        return Math.round(range.getBoundingClientRect().right - el.parentElement!.parentElement!.getBoundingClientRect().right);
+      });
+    });
+    expect(Math.max(...out), `${long.directors[0]}, ${size}`).toBeLessThanOrEqual(0);
+  }
+});
+
 test('on a phone the words of the detail start beside the poster and go on under it, on a laptop they stand beside it', async ({ page }) => {
   await images(page);
   await pictured(page, { posters: ALL });

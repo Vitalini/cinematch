@@ -191,7 +191,7 @@ without it ("Any year · 9 films"). A tap on a row asks again without that limit
 without a tap, and the age rules and never genres of a profile are never offered.
 
 **A request folds over its films.** On a phone the moods, the text field and the limits fold into one
-bar when the films arrive; Change opens them again. A laptop keeps them beside the films. A new limit
+bar when the films arrive; a tap on it opens them again. A laptop keeps them beside the films. A new limit
 asks again at once, and a failed request leaves the last films on the page.
 
 **"Show five more" gives the next page.** A full page offers five more films with the same limits and

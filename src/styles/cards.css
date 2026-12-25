@@ -592,6 +592,7 @@
 @media (max-width: 999px) {
   .detail-about {
     display: flow-root;
+    min-width: 0;
   }
 
   .detail-poster {
@@ -613,6 +614,12 @@
     > .card-excerpt ~ * {
       clear: left;
     }
+  }
+
+  /* Beside the poster a long name goes under its label, and breaks when it is wider than that line. */
+  .detail-about .detail-facts dd {
+    flex-basis: min-content;
+    overflow-wrap: break-word;
   }
 }
 
@@ -796,6 +803,7 @@
 
 .card-excerpt {
   line-height: 1.53;
+  overflow-wrap: anywhere;
 }
 
 .card-source {
