@@ -26,5 +26,10 @@ A cache clean-up removed the local catalogue. With no films there were no unlabe
 
 A data folder that a check reads is not a cache. Keep it out of clean-up lists. Before looking for missing labels, `absentLabels()` in `src/eval/run.ts` now stops on an empty map with "the catalogue holds no films: run `npm run setup` first". The empty-map case in `src/eval/__tests__/fresh.test.ts` checks the message.
 
+## Check the worktree that runs the gate
+The catalogue was empty a second time, in a separate worktree. The full gate reported `FAIL: eval`, but scoring never ran. The browser step uses a fresh fixture catalogue. Its success says nothing about the local catalogue that evaluation opens.
+
+Read `.gate-logs/eval.log` in that worktree first. If the catalogue holds no films, prepare the intended evaluation catalogue there before comparing scores. Report a missing input separately from a measured regression.
+
 ## Detect it again
 Score drop plus a coverage drop means missing labels. Score drop with full coverage is a real regression.
