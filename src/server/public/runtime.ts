@@ -144,7 +144,7 @@ export function publicRuntime(catalog: PublicCatalog, work: Work): PublicRuntime
     searchIndex: () => work.step(() => rt.searchIndex()),
     films: (ids, today) => work.step(() => publicFilms(rt.db, ids, today)),
     details: (id) => work.step(() => publicDetails(rt.db, id)),
-    knowsWord: (words) => work.step(() => catalogKnowsAWord(rt.db, words)),
+    knowsWord: (words) => work.step(() => catalogKnowsAWord(rt.db, words, { visibleOnly: true })),
     admitted: (band, today) => work.step(() => admittedOf(catalog, band, today)),
     cinemaReleases: (band, today) => work.step(() => cinemaReleasesOf(rt, band, today)),
   };

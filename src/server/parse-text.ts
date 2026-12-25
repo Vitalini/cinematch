@@ -1,6 +1,7 @@
 import { sql } from 'drizzle-orm';
 import { QUERY_PREFIX, type Embedder } from '../data/embed/model.ts';
 import type { Db } from '../db/client.ts';
+import { titleOverride } from '../db/schema.ts';
 import { freshWindow } from '../engine/fresh.ts';
 import { MOOD_GENRES, MOODS } from '../engine/moods.ts';
 import type { Axes, CandidateSource, Company, MoodId, RecommendRequest, SeedModifier } from '../engine/types.ts';
@@ -305,11 +306,12 @@ export const UNKNOWN_TEXT_MIN_LEAD = 0.25;
  */
 export const nothingRead = (request: ParsedText['request']) => Object.keys(request).every((k) => k === 'queryVector' || k === 'moodId' || k === 'namesTopic' || k === 'namedGenres');
 
-/** True when one of `words` occurs in a film's title or model text. */
-export async function catalogKnowsAWord(db: Db, words: readonly string[]): Promise<boolean> {
+/** True when one of `words` occurs in a film's title or model text; `visibleOnly` leaves the films hidden in the admin out. */
+export async function catalogKnowsAWord(db: Db, words: readonly string[], { visibleOnly = false } = {}): Promise<boolean> {
   const safe = words.map((w) => w.replace(/[^\p{L}\p{N}']/gu, '')).filter((w) => w !== '');
   if (safe.length === 0) return false;
-  const res = await db.execute<{ known: boolean }>(sql`select exists(select 1 from film_text where text_en ~* ${`\\m(${safe.join('|')})\\M`}) as known`);
+  const visible = visibleOnly ? sql`and not exists(select 1 from ${titleOverride} o where o.kind = 'film' and o.title_id = t.film_id and o.hidden)` : sql``;
+  const res = await db.execute<{ known: boolean }>(sql`select exists(select 1 from film_text t where t.text_en ~* ${`\\m(${safe.join('|')})\\M`} ${visible}) as known`);
   return res.rows[0]?.known === true;
 }
 

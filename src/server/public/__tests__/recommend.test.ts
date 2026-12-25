@@ -101,6 +101,19 @@ describe('POST /api/public/v1/recommend', () => {
     }
   });
 
+  it('does not know a word that only a hidden film has', async () => {
+    const id = byTitle('Paterson');
+    const text = 'xqzvbn paterson';
+    expect((await ask({ text, ageBand: 'adult' })).understood.unclear).toBeUndefined();
+    await h.db.insert(titleOverride).values({ kind: 'film', titleId: id, hidden: true });
+    try {
+      serve(await runtimeOn(h));
+      expect((await ask({ text, ageBand: 'adult' })).understood.unclear).toBe(true);
+    } finally {
+      await h.db.delete(titleOverride);
+    }
+  });
+
   it('lets explicit dates win over a decade in the text', async () => {
     const text = 'a film from the 1990s';
     expect((await ask({ text })).understood.years).toEqual({ from: 1990, to: 1999 });
