@@ -523,7 +523,7 @@ main {
   clip-path: inset(50%);
 }
 
-.ask[data-folded] :is(.moods, .text-form, .ask-notes, .taste),
+.ask[data-folded] :is(.moods, .text-form, .ask-notes, .release-line, .taste),
 .ask[data-folded]:not([data-limits]) .limits {
   display: none;
 }

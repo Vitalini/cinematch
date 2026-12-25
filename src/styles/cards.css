@@ -85,7 +85,7 @@
 .card-head {
   position: relative;
   min-width: 0;
-  padding-top: 171px;
+  padding-top: var(--head, 171px);
 }
 
 .card-name {
@@ -257,7 +257,7 @@
 
 .card-finding {
   position: absolute;
-  inset: 171px 0 auto;
+  inset: var(--head, 171px) 0 auto;
 }
 
 @media (min-width: 1000px) {

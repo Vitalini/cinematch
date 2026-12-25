@@ -13,7 +13,7 @@ import { FreeTextInput } from './FreeTextInput.tsx';
 import { MoodPicker } from './MoodPicker.tsx';
 import { PICKS_K } from './pick-chain.ts';
 import { PickList, type DidYouMean } from './PickList.tsx';
-import { ReleaseEntry, ReleaseShelf, showReleases } from './ReleaseShelf.tsx';
+import { ReleaseEntry, ReleaseLine, ReleasePill, ReleaseShelf, showReleases } from './ReleaseShelf.tsx';
 import { ReleaseStrip } from './ReleaseStrip.tsx';
 import { companyField, keptCompany, tonightProfile, withTitle, type Preset } from './tonight-request.ts';
 import { hasEarlierRatings, keepRequest, lastRequest, likeQuery, takeEarlierRatings, type Query, type TonightRequest } from './tonight-session.ts';
@@ -266,6 +266,7 @@ export function Tonight({ like = null, unknown = false }: { like?: SeedFilm | nu
             </p>
           </div>
         </div>
+        <ReleaseLine releases={releases} />
         <MoodPicker ref={moodsRef} value={query?.kind === 'mood' ? query.moodId : null} onPick={(moodId) => void ask({ kind: 'mood', moodId })} />
         <div className="taste">
           <p className="taste-note" data-testid="taste">
@@ -280,7 +281,7 @@ export function Tonight({ like = null, unknown = false }: { like?: SeedFilm | nu
           </p>
         </div>
         {query && (
-          <section className="results" aria-labelledby="results-title" aria-busy={view.status === 'loading'}>
+          <section className="results" aria-labelledby="results-title" aria-busy={view.status === 'loading'} data-request={query.kind}>
             <h2 className="visually-hidden" id="results-title" ref={resultsRef} tabIndex={-1}>
               {t.tonight.resultsTitle(view.status === 'done' ? view.items.length : PICKS_K)}
             </h2>
@@ -308,6 +309,7 @@ export function Tonight({ like = null, unknown = false }: { like?: SeedFilm | nu
                   </UnderstoodChips>
                 </div>
               }
+              before={<ReleasePill releases={releases} />}
               after={<ReleaseEntry releases={releases} />}
             />
             {/* The line itself moves with the open film, so it is read out from here. */}

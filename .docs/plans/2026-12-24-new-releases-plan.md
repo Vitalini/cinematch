@@ -701,6 +701,7 @@ LIVE is the checkout that serves port 4310. Start only on an explicit instructio
 | U5 | the strip stands above the title | it lies on the picture between the header and the title, so nothing moves when it comes or goes |
 | U5 | marks compare with the visit before | the date in the strip stays the visit before also after Close; only the count starts from the last closed film |
 | U5 | the files of the unit | also `FilmCard`, `PickList` (the place of the button), `FilmArt`, `FilmRow` (the shelf loads a picture only on the screen), `tonight-request.ts` and `cards.css` |
+| U5 | the way to the shelf only in the open pick | a line over the moods leads there before a request. On a phone under 801 px high, and for a typed request or a film, the way in the open pick is one line on its picture, so the dock never covers it. Under the open chooser the pick has no way of its own: the line is there |
 | U6 | the R8 text names viewers under 18 | "This profile needs an age rating for each film. Upcoming films don't have one yet." with a button to the recent releases: the reason without an age |
 | U6 | a row opens in place | on a phone, and several may be open, so nothing jumps under the tap. At 1000 px and wider the film stands beside the list, and Escape goes back to its row |
 | U6 | "As of 24 December 2026" | "As of 24 December 2026 (UTC)", because the day of the data is a UTC day |
