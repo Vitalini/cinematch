@@ -1,0 +1,846 @@
+{
+ "first": [
+  {
+   "set": "main",
+   "query_id": "q33",
+   "request": "a slow-burn psychological horror",
+   "film_id": "Q162255",
+   "expected": "miss"
+  },
+  {
+   "set": "main",
+   "query_id": "q28",
+   "request": "something light for two, under 100 minutes",
+   "film_id": "Q504151",
+   "expected": "miss"
+  },
+  {
+   "set": "main",
+   "query_id": "q17",
+   "request": "I want a good cry",
+   "film_id": "Q1169658",
+   "expected": "fit"
+  },
+  {
+   "set": "mood",
+   "query_id": "m01",
+   "request": "Cozy",
+   "film_id": "Q105031",
+   "expected": "fit"
+  },
+  {
+   "set": "main",
+   "query_id": "q45",
+   "request": "a feel-good family film",
+   "film_id": "Q179018",
+   "expected": "miss"
+  },
+  {
+   "set": "main",
+   "query_id": "q02",
+   "request": "something cozy, under 100 minutes",
+   "film_id": "Q834165",
+   "expected": "miss"
+  },
+  {
+   "set": "relevance",
+   "query_id": "r02",
+   "request": "a slow, sad film that makes me think",
+   "film_id": "Q221090",
+   "expected": "fit"
+  },
+  {
+   "set": "main",
+   "query_id": "q47",
+   "request": "edge of the seat, at most 90 minutes",
+   "film_id": "Q488169",
+   "expected": "miss"
+  },
+  {
+   "set": "relevance",
+   "query_id": "r11",
+   "request": "like Die Hard, shorter",
+   "film_id": "Q216720",
+   "expected": "fit"
+  },
+  {
+   "set": "main",
+   "query_id": "q26",
+   "request": "a dark, slow, complex film",
+   "film_id": "Q1367548",
+   "expected": "miss"
+  },
+  {
+   "set": "relevance",
+   "query_id": "r01",
+   "request": "a courtroom drama",
+   "film_id": "Q65058737",
+   "expected": "fit"
+  },
+  {
+   "set": "main",
+   "query_id": "q04",
+   "request": "make me laugh, under 100 minutes",
+   "film_id": "Q1214743",
+   "expected": "fit"
+  },
+  {
+   "set": "relevance",
+   "query_id": "r04",
+   "request": "like Arrival",
+   "film_id": "Q184843",
+   "expected": "fit"
+  },
+  {
+   "set": "main",
+   "query_id": "q44",
+   "request": "something funny with the kids, under 100 minutes",
+   "film_id": "Q74671",
+   "expected": "fit"
+  },
+  {
+   "set": "mood",
+   "query_id": "m16",
+   "request": "Make me think",
+   "film_id": "Q2844879",
+   "expected": "fit"
+  },
+  {
+   "set": "main",
+   "query_id": "q10",
+   "request": "adrenaline for two, under 110 minutes, from someone who loves John Wick and Mad Max: Fury Road",
+   "film_id": "Q5887360",
+   "expected": "miss"
+  },
+  {
+   "set": "main",
+   "query_id": "q14",
+   "request": "a scary film for two, under 100 minutes",
+   "film_id": "Q1168623",
+   "expected": "miss"
+  },
+  {
+   "set": "relevance",
+   "query_id": "r03",
+   "request": "something funny and short for a tired evening",
+   "film_id": "Q1143501",
+   "expected": "fit"
+  },
+  {
+   "set": "mood",
+   "query_id": "m03",
+   "request": "Make me laugh, at most 100 minutes",
+   "film_id": "Q22236109",
+   "expected": "fit"
+  },
+  {
+   "set": "main",
+   "query_id": "q28",
+   "request": "something light for two, under 100 minutes",
+   "film_id": "Q2477507",
+   "expected": "miss"
+  },
+  {
+   "set": "mood",
+   "query_id": "m09",
+   "request": "Adrenaline",
+   "film_id": "Q150047",
+   "expected": "fit"
+  },
+  {
+   "set": "main",
+   "query_id": "q11",
+   "request": "edge of the seat",
+   "film_id": "Q64004122",
+   "expected": "fit"
+  },
+  {
+   "set": "main",
+   "query_id": "q37",
+   "request": "like The Godfather but lighter",
+   "film_id": "Q34414",
+   "expected": "miss"
+  },
+  {
+   "set": "main",
+   "query_id": "q47",
+   "request": "edge of the seat, at most 90 minutes",
+   "film_id": "Q20026847",
+   "expected": "miss"
+  },
+  {
+   "set": "relevance",
+   "query_id": "r18",
+   "request": "a space adventure",
+   "film_id": "Q107940",
+   "expected": "fit"
+  },
+  {
+   "set": "relevance",
+   "query_id": "r06",
+   "request": "like The Grand Budapest Hotel, darker",
+   "film_id": "Q24053277",
+   "expected": "fit"
+  },
+  {
+   "set": "main",
+   "query_id": "q11",
+   "request": "edge of the seat",
+   "film_id": "Q183081",
+   "expected": "fit"
+  },
+  {
+   "set": "main",
+   "query_id": "q34",
+   "request": "a feel-good sports film",
+   "film_id": "Q627438",
+   "expected": "miss"
+  },
+  {
+   "set": "main",
+   "query_id": "q28",
+   "request": "something light for two, under 100 minutes",
+   "film_id": "Q20762680",
+   "expected": "miss"
+  },
+  {
+   "set": "mood",
+   "query_id": "m02",
+   "request": "Cozy, at most 100 minutes, a couple",
+   "film_id": "Q720724",
+   "expected": "fit"
+  },
+  {
+   "set": "main",
+   "query_id": "q05",
+   "request": "a feel-good film",
+   "film_id": "Q525415",
+   "expected": "fit"
+  },
+  {
+   "set": "relevance",
+   "query_id": "r14",
+   "request": "like The Silence of the Lambs",
+   "film_id": "Q488169",
+   "expected": "fit"
+  },
+  {
+   "set": "main",
+   "query_id": "q47",
+   "request": "edge of the seat, at most 90 minutes",
+   "film_id": "Q752362",
+   "expected": "miss"
+  },
+  {
+   "set": "main",
+   "query_id": "q19",
+   "request": "dark and gritty",
+   "film_id": "Q3061599",
+   "expected": "fit"
+  },
+  {
+   "set": "main",
+   "query_id": "q32",
+   "request": "a war film about friendship between soldiers",
+   "film_id": "Q1415964",
+   "expected": "miss"
+  },
+  {
+   "set": "main",
+   "query_id": "q36",
+   "request": "a music documentary",
+   "film_id": "Q13255497",
+   "expected": "miss"
+  },
+  {
+   "set": "mood",
+   "query_id": "m03",
+   "request": "Make me laugh, at most 100 minutes",
+   "film_id": "Q30011713",
+   "expected": "fit"
+  },
+  {
+   "set": "main",
+   "query_id": "q44",
+   "request": "something funny with the kids, under 100 minutes",
+   "film_id": "Q1056853",
+   "expected": "miss"
+  },
+  {
+   "set": "mood",
+   "query_id": "m04",
+   "request": "Make me laugh, at most 100 minutes",
+   "film_id": "Q1139794",
+   "expected": "fit"
+  },
+  {
+   "set": "main",
+   "query_id": "q48",
+   "request": "make me think, under 100 minutes",
+   "film_id": "Q2173967",
+   "expected": "miss"
+  },
+  {
+   "set": "main",
+   "query_id": "q37",
+   "request": "like The Godfather but lighter",
+   "film_id": "Q24815",
+   "expected": "miss"
+  },
+  {
+   "set": "main",
+   "query_id": "q05",
+   "request": "a feel-good film",
+   "film_id": "Q936037",
+   "expected": "fit"
+  },
+  {
+   "set": "relevance",
+   "query_id": "r14",
+   "request": "like The Silence of the Lambs",
+   "film_id": "Q272608",
+   "expected": "fit"
+  },
+  {
+   "set": "main",
+   "query_id": "q47",
+   "request": "edge of the seat, at most 90 minutes",
+   "film_id": "Q390052",
+   "expected": "miss"
+  },
+  {
+   "set": "main",
+   "query_id": "q37",
+   "request": "like The Godfather but lighter",
+   "film_id": "Q29057443",
+   "expected": "miss"
+  },
+  {
+   "set": "main",
+   "query_id": "q31",
+   "request": "a funny film about a road trip",
+   "film_id": "Q775970",
+   "expected": "miss"
+  },
+  {
+   "set": "main",
+   "query_id": "q27",
+   "request": "a heist film with a clever twist",
+   "film_id": "Q7764599",
+   "expected": "miss"
+  },
+  {
+   "set": "main",
+   "query_id": "q33",
+   "request": "a slow-burn psychological horror",
+   "film_id": "Q104123",
+   "expected": "miss"
+  },
+  {
+   "set": "mood",
+   "query_id": "m10",
+   "request": "Adrenaline, at most 120 minutes",
+   "film_id": "Q683663",
+   "expected": "fit"
+  },
+  {
+   "set": "main",
+   "query_id": "q23",
+   "request": "something calm and beautiful",
+   "film_id": "Q273704",
+   "expected": "miss"
+  },
+  {
+   "set": "main",
+   "query_id": "q23",
+   "request": "something calm and beautiful",
+   "film_id": "Q330113",
+   "expected": "miss"
+  },
+  {
+   "set": "mood",
+   "query_id": "m21",
+   "request": "Epic adventure",
+   "film_id": "Q80379",
+   "expected": "fit"
+  },
+  {
+   "set": "main",
+   "query_id": "q15",
+   "request": "make me think",
+   "film_id": "Q110278",
+   "expected": "fit"
+  },
+  {
+   "set": "main",
+   "query_id": "q28",
+   "request": "something light for two, under 100 minutes",
+   "film_id": "Q19571557",
+   "expected": "miss"
+  },
+  {
+   "set": "main",
+   "query_id": "q20",
+   "request": "dark and gritty, at most two hours",
+   "film_id": "Q329448",
+   "expected": "miss"
+  },
+  {
+   "set": "main",
+   "query_id": "q12",
+   "request": "something tense for two, under 110 minutes",
+   "film_id": "Q954816",
+   "expected": "fit"
+  },
+  {
+   "set": "mood",
+   "query_id": "m15",
+   "request": "Make me think",
+   "film_id": "Q695255",
+   "expected": "fit"
+  },
+  {
+   "set": "relevance",
+   "query_id": "r04",
+   "request": "like Arrival",
+   "film_id": "Q3060692",
+   "expected": "fit"
+  },
+  {
+   "set": "main",
+   "query_id": "q29",
+   "request": "a gripping courtroom drama",
+   "film_id": "Q741823",
+   "expected": "miss"
+  },
+  {
+   "set": "main",
+   "query_id": "q37",
+   "request": "like The Godfather but lighter",
+   "film_id": "Q623443",
+   "expected": "miss"
+  }
+ ],
+ "second": [
+  {
+   "set": "main",
+   "query_id": "q07",
+   "request": "a romantic film for a date",
+   "film_id": "Q206124",
+   "expected": "fit"
+  },
+  {
+   "set": "main",
+   "query_id": "q29",
+   "request": "a gripping courtroom drama",
+   "film_id": "Q1198236",
+   "expected": "fit"
+  },
+  {
+   "set": "main",
+   "query_id": "q09",
+   "request": "pure adrenaline",
+   "film_id": "Q222018",
+   "expected": "fit"
+  },
+  {
+   "set": "main",
+   "query_id": "q37",
+   "request": "like The Godfather but lighter",
+   "film_id": "Q898461",
+   "expected": "fit"
+  },
+  {
+   "set": "main",
+   "query_id": "q07",
+   "request": "a romantic film for a date",
+   "film_id": "Q270385",
+   "expected": "fit"
+  },
+  {
+   "set": "main",
+   "query_id": "q10",
+   "request": "adrenaline for two, under 110 minutes, from someone who loves John Wick and Mad Max: Fury Road",
+   "film_id": "Q574993",
+   "expected": "fit"
+  },
+  {
+   "set": "main",
+   "query_id": "q04",
+   "request": "make me laugh, under 100 minutes",
+   "film_id": "Q118713",
+   "expected": "fit"
+  },
+  {
+   "set": "main",
+   "query_id": "q09",
+   "request": "pure adrenaline",
+   "film_id": "Q186587",
+   "expected": "fit"
+  },
+  {
+   "set": "main",
+   "query_id": "q35",
+   "request": "a lesser-known thriller, a hidden gem",
+   "film_id": "Q28114432",
+   "expected": "fit"
+  },
+  {
+   "set": "main",
+   "query_id": "q17",
+   "request": "I want a good cry",
+   "film_id": "Q208263",
+   "expected": "fit"
+  },
+  {
+   "set": "relevance",
+   "query_id": "r14",
+   "request": "like The Silence of the Lambs",
+   "film_id": "Q740020",
+   "expected": "fit"
+  },
+  {
+   "set": "relevance",
+   "query_id": "r11",
+   "request": "like Die Hard, shorter",
+   "film_id": "Q21528112",
+   "expected": "fit"
+  },
+  {
+   "set": "relevance",
+   "query_id": "r11",
+   "request": "like Die Hard, shorter",
+   "film_id": "Q722267",
+   "expected": "fit"
+  },
+  {
+   "set": "relevance",
+   "query_id": "r09",
+   "request": "like The Shining",
+   "film_id": "Q21001651",
+   "expected": "fit"
+  },
+  {
+   "set": "relevance",
+   "query_id": "r06",
+   "request": "like The Grand Budapest Hotel, darker",
+   "film_id": "Q572165",
+   "expected": "fit"
+  },
+  {
+   "set": "relevance",
+   "query_id": "r04",
+   "request": "like Arrival",
+   "film_id": "Q266209",
+   "expected": "fit"
+  },
+  {
+   "set": "relevance",
+   "query_id": "r04",
+   "request": "like Arrival",
+   "film_id": "Q499036",
+   "expected": "fit"
+  },
+  {
+   "set": "relevance",
+   "query_id": "r11",
+   "request": "like Die Hard, shorter",
+   "film_id": "Q470891",
+   "expected": "fit"
+  },
+  {
+   "set": "relevance",
+   "query_id": "r08",
+   "request": "like Alien",
+   "film_id": "Q849162",
+   "expected": "fit"
+  },
+  {
+   "set": "relevance",
+   "query_id": "r01",
+   "request": "a courtroom drama",
+   "film_id": "Q275553",
+   "expected": "fit"
+  },
+  {
+   "set": "mood",
+   "query_id": "m17",
+   "request": "Have a good cry",
+   "film_id": "Q49003",
+   "expected": "fit"
+  },
+  {
+   "set": "mood",
+   "query_id": "m05",
+   "request": "Feel good, with kids",
+   "film_id": "Q720724",
+   "expected": "fit"
+  },
+  {
+   "set": "mood",
+   "query_id": "m22",
+   "request": "Epic adventure",
+   "film_id": "Q859494",
+   "expected": "fit"
+  },
+  {
+   "set": "mood",
+   "query_id": "m10",
+   "request": "Adrenaline, at most 120 minutes",
+   "film_id": "Q744551",
+   "expected": "fit"
+  },
+  {
+   "set": "mood",
+   "query_id": "m19",
+   "request": "Dark and gritty",
+   "film_id": "Q59610",
+   "expected": "fit"
+  },
+  {
+   "set": "mood",
+   "query_id": "m22",
+   "request": "Epic adventure",
+   "film_id": "Q3604746",
+   "expected": "fit"
+  },
+  {
+   "set": "mood",
+   "query_id": "m01",
+   "request": "Cozy",
+   "film_id": "Q193695",
+   "expected": "fit"
+  },
+  {
+   "set": "mood",
+   "query_id": "m19",
+   "request": "Dark and gritty",
+   "film_id": "Q939176",
+   "expected": "fit"
+  },
+  {
+   "set": "mood",
+   "query_id": "m24",
+   "request": "Calm and beautiful, a couple",
+   "film_id": "Q1056853",
+   "expected": "fit"
+  },
+  {
+   "set": "mood",
+   "query_id": "m10",
+   "request": "Adrenaline, at most 120 minutes",
+   "film_id": "Q110203",
+   "expected": "fit"
+  },
+  {
+   "set": "main",
+   "query_id": "q43",
+   "request": "an epic adventure with the kids",
+   "film_id": "Q967018",
+   "expected": "miss"
+  },
+  {
+   "set": "main",
+   "query_id": "q27",
+   "request": "a heist film with a clever twist",
+   "film_id": "Q181086",
+   "expected": "miss"
+  },
+  {
+   "set": "main",
+   "query_id": "q13",
+   "request": "scare me",
+   "film_id": "Q163872",
+   "expected": "miss"
+  },
+  {
+   "set": "main",
+   "query_id": "q10",
+   "request": "adrenaline for two, under 110 minutes, from someone who loves John Wick and Mad Max: Fury Road",
+   "film_id": "Q1757288",
+   "expected": "miss"
+  },
+  {
+   "set": "main",
+   "query_id": "q27",
+   "request": "a heist film with a clever twist",
+   "film_id": "Q20382729",
+   "expected": "miss"
+  },
+  {
+   "set": "main",
+   "query_id": "q48",
+   "request": "make me think, under 100 minutes",
+   "film_id": "Q53719",
+   "expected": "miss"
+  },
+  {
+   "set": "main",
+   "query_id": "q32",
+   "request": "a war film about friendship between soldiers",
+   "film_id": "Q128518",
+   "expected": "miss"
+  },
+  {
+   "set": "main",
+   "query_id": "q23",
+   "request": "something calm and beautiful",
+   "film_id": "Q603162",
+   "expected": "miss"
+  },
+  {
+   "set": "main",
+   "query_id": "q06",
+   "request": "a feel-good film for two, under 110 minutes, from someone who loves Amelie and The Grand Budapest Hotel",
+   "film_id": "Q188652",
+   "expected": "miss"
+  },
+  {
+   "set": "main",
+   "query_id": "q32",
+   "request": "a war film about friendship between soldiers",
+   "film_id": "Q172241",
+   "expected": "miss"
+  },
+  {
+   "set": "main",
+   "query_id": "q48",
+   "request": "make me think, under 100 minutes",
+   "film_id": "Q426828",
+   "expected": "miss"
+  },
+  {
+   "set": "main",
+   "query_id": "q14",
+   "request": "a scary film for two, under 100 minutes",
+   "film_id": "Q465227",
+   "expected": "miss"
+  },
+  {
+   "set": "main",
+   "query_id": "q40",
+   "request": "like Inception",
+   "film_id": "Q72962",
+   "expected": "miss"
+  },
+  {
+   "set": "main",
+   "query_id": "q09",
+   "request": "pure adrenaline",
+   "film_id": "Q339876",
+   "expected": "miss"
+  },
+  {
+   "set": "main",
+   "query_id": "q29",
+   "request": "a gripping courtroom drama",
+   "film_id": "Q128518",
+   "expected": "miss"
+  },
+  {
+   "set": "main",
+   "query_id": "q09",
+   "request": "pure adrenaline",
+   "film_id": "Q134773",
+   "expected": "miss"
+  },
+  {
+   "set": "main",
+   "query_id": "q08",
+   "request": "a romance, at most two hours",
+   "film_id": "Q103569",
+   "expected": "miss"
+  },
+  {
+   "set": "main",
+   "query_id": "q47",
+   "request": "edge of the seat, at most 90 minutes",
+   "film_id": "Q496255",
+   "expected": "miss"
+  },
+  {
+   "set": "main",
+   "query_id": "q16",
+   "request": "make me think, at most two hours, from someone who loves Inception and The Matrix",
+   "film_id": "Q694140",
+   "expected": "miss"
+  },
+  {
+   "set": "main",
+   "query_id": "q06",
+   "request": "a feel-good film for two, under 110 minutes, from someone who loves Amelie and The Grand Budapest Hotel",
+   "film_id": "Q566890",
+   "expected": "miss"
+  },
+  {
+   "set": "main",
+   "query_id": "q45",
+   "request": "a feel-good family film",
+   "film_id": "Q720724",
+   "expected": "miss"
+  },
+  {
+   "set": "main",
+   "query_id": "q31",
+   "request": "a funny film about a road trip",
+   "film_id": "Q91540",
+   "expected": "miss"
+  },
+  {
+   "set": "main",
+   "query_id": "q14",
+   "request": "a scary film for two, under 100 minutes",
+   "film_id": "Q736731",
+   "expected": "miss"
+  },
+  {
+   "set": "main",
+   "query_id": "q47",
+   "request": "edge of the seat, at most 90 minutes",
+   "film_id": "Q458033",
+   "expected": "miss"
+  },
+  {
+   "set": "main",
+   "query_id": "q39",
+   "request": "like Notting Hill, for two",
+   "film_id": "Q220955",
+   "expected": "miss"
+  },
+  {
+   "set": "main",
+   "query_id": "q20",
+   "request": "dark and gritty, at most two hours",
+   "film_id": "Q162255",
+   "expected": "miss"
+  },
+  {
+   "set": "main",
+   "query_id": "q10",
+   "request": "adrenaline for two, under 110 minutes, from someone who loves John Wick and Mad Max: Fury Road",
+   "film_id": "Q170268",
+   "expected": "miss"
+  },
+  {
+   "set": "main",
+   "query_id": "q10",
+   "request": "adrenaline for two, under 110 minutes, from someone who loves John Wick and Mad Max: Fury Road",
+   "film_id": "Q24053263",
+   "expected": "miss"
+  },
+  {
+   "set": "main",
+   "query_id": "q16",
+   "request": "make me think, at most two hours, from someone who loves Inception and The Matrix",
+   "film_id": "Q200437",
+   "expected": "miss"
+  },
+  {
+   "set": "main",
+   "query_id": "q10",
+   "request": "adrenaline for two, under 110 minutes, from someone who loves John Wick and Mad Max: Fury Road",
+   "film_id": "Q83495",
+   "expected": "miss"
+  }
+ ]
+}

@@ -1,0 +1,24 @@
+{"id":"n01","kind":"mood","text":"Cozy","request":{"moodId":"cozy","company":"solo"},"profile":"none"}
+{"id":"n02","kind":"mood","text":"Make me laugh","request":{"moodId":"funny","company":"solo"},"profile":"none"}
+{"id":"n03","kind":"mood","text":"Feel good","request":{"moodId":"feel_good","company":"solo"},"profile":"none"}
+{"id":"n04","kind":"mood","text":"Romantic","request":{"moodId":"romantic","company":"solo"},"profile":"none"}
+{"id":"n05","kind":"mood","text":"Adrenaline","request":{"moodId":"adrenaline","company":"solo"},"profile":"none"}
+{"id":"n06","kind":"mood","text":"Edge of the seat","request":{"moodId":"tense","company":"solo"},"profile":"none"}
+{"id":"n07","kind":"mood","text":"Scary","request":{"moodId":"scary","company":"solo"},"profile":"none"}
+{"id":"n08","kind":"mood","text":"Make me think","request":{"moodId":"mind_bending","company":"solo"},"profile":"none"}
+{"id":"n09","kind":"mood","text":"Have a good cry","request":{"moodId":"moving","company":"solo"},"profile":"none"}
+{"id":"n10","kind":"mood","text":"Dark and gritty","request":{"moodId":"dark_gritty","company":"solo"},"profile":"none"}
+{"id":"n11","kind":"mood","text":"Epic adventure","request":{"moodId":"epic","company":"solo"},"profile":"none"}
+{"id":"n12","kind":"mood","text":"Calm and beautiful","request":{"moodId":"calm_beautiful","company":"solo"},"profile":"none"}
+{"id":"n13","kind":"mood","text":"Cozy","request":{"moodId":"cozy","company":"solo"},"profile":{"love":["Q752301","Q105031","Q334132","Q223359","Q170035","Q245366"],"dislike":["Q17042878","Q108839994","Q55081822"]}}
+{"id":"n14","kind":"mood","text":"Make me laugh","request":{"moodId":"funny","company":"solo"},"profile":{"love":["Q752301","Q105031","Q334132","Q223359","Q170035","Q245366"],"dislike":["Q17042878","Q108839994","Q55081822"]}}
+{"id":"n15","kind":"mood","text":"Feel good","request":{"moodId":"feel_good","company":"solo"},"profile":{"love":["Q752301","Q105031","Q334132","Q223359","Q170035","Q245366"],"dislike":["Q17042878","Q108839994","Q55081822"]}}
+{"id":"n16","kind":"mood","text":"Romantic","request":{"moodId":"romantic","company":"solo"},"profile":{"love":["Q752301","Q105031","Q334132","Q223359","Q170035","Q245366"],"dislike":["Q17042878","Q108839994","Q55081822"]}}
+{"id":"n17","kind":"mood","text":"Adrenaline","request":{"moodId":"adrenaline","company":"solo"},"profile":{"love":["Q752301","Q105031","Q334132","Q223359","Q170035","Q245366"],"dislike":["Q17042878","Q108839994","Q55081822"]}}
+{"id":"n18","kind":"mood","text":"Edge of the seat","request":{"moodId":"tense","company":"solo"},"profile":{"love":["Q752301","Q105031","Q334132","Q223359","Q170035","Q245366"],"dislike":["Q17042878","Q108839994","Q55081822"]}}
+{"id":"n19","kind":"mood","text":"Scary","request":{"moodId":"scary","company":"solo"},"profile":{"love":["Q752301","Q105031","Q334132","Q223359","Q170035","Q245366"],"dislike":["Q17042878","Q108839994","Q55081822"]}}
+{"id":"n20","kind":"mood","text":"Make me think","request":{"moodId":"mind_bending","company":"solo"},"profile":{"love":["Q752301","Q105031","Q334132","Q223359","Q170035","Q245366"],"dislike":["Q17042878","Q108839994","Q55081822"]}}
+{"id":"n21","kind":"mood","text":"Have a good cry","request":{"moodId":"moving","company":"solo"},"profile":{"love":["Q752301","Q105031","Q334132","Q223359","Q170035","Q245366"],"dislike":["Q17042878","Q108839994","Q55081822"]}}
+{"id":"n22","kind":"mood","text":"Dark and gritty","request":{"moodId":"dark_gritty","company":"solo"},"profile":{"love":["Q752301","Q105031","Q334132","Q223359","Q170035","Q245366"],"dislike":["Q17042878","Q108839994","Q55081822"]}}
+{"id":"n23","kind":"mood","text":"Epic adventure","request":{"moodId":"epic","company":"solo"},"profile":{"love":["Q752301","Q105031","Q334132","Q223359","Q170035","Q245366"],"dislike":["Q17042878","Q108839994","Q55081822"]}}
+{"id":"n24","kind":"mood","text":"Calm and beautiful","request":{"moodId":"calm_beautiful","company":"solo"},"profile":{"love":["Q752301","Q105031","Q334132","Q223359","Q170035","Q245366"],"dislike":["Q17042878","Q108839994","Q55081822"]}}
