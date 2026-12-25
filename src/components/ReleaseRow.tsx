@@ -1,7 +1,7 @@
 'use client';
 
-import { ArrowUpRight, Check, ChevronDown, Plus } from 'lucide-react';
-import { useState } from 'react';
+import { ArrowUpRight, Check, ChevronDown, ChevronRight, Plus } from 'lucide-react';
+import { useState, type ReactNode } from 'react';
 import { genreLabel, t } from '../i18n/index.ts';
 import type { ProfileReleaseItem } from '../server/releases.ts';
 import { removeFromList, sendReaction } from './feedback-client.ts';
@@ -9,8 +9,8 @@ import type { ArtFilm } from './film-art.ts';
 import { DetailSection, FilmDetail } from './FilmDetail.tsx';
 import { shownGenre } from './film-label.ts';
 import { FilmRow } from './FilmRow.tsx';
-import { InlineMessage } from './InlineMessage.tsx';
-import type { RowChanges } from './useRowChanges.tsx';
+import { InlineMessage, Marked } from './InlineMessage.tsx';
+import { useRowChanges } from './useRowChanges.tsx';
 
 const plain = ({ genres }: Pick<ProfileReleaseItem, 'genres'>) => ({ genres, primaryGenre: genres[0] ?? null });
 
@@ -19,10 +19,14 @@ export const releaseArt = (item: ProfileReleaseItem): ArtFilm => item.film ?? { 
 
 const channelNames = (item: Pick<ProfileReleaseItem, 'channels'>) => item.channels.map((c) => t.releases.channels[c]);
 
-/** "Released 4 December 2026 · Cinema release · Comedy". A channel nobody states is left out; a line breaks before a dot, and on a narrow phone before the day. */
-export function releaseFacts(item: Pick<ProfileReleaseItem, 'releaseDate' | 'channels' | 'genres'>): string {
+/**
+ * "Released 4 December 2026 · Cinema release · Comedy", and of a film to come "Expected 26 March 2027 ·
+ * Comedy". A channel nobody states is left out; a line breaks before a dot, and on a narrow phone
+ * before the day.
+ */
+export function releaseFacts(item: Pick<ProfileReleaseItem, 'releaseDate' | 'channels' | 'genres'>, soon = false): string {
   const genre = shownGenre(plain(item));
-  return [t.releases.released(item.releaseDate), ...channelNames(item), genre && genreLabel(genre)]
+  return [...(soon ? [t.releases.expected(item.releaseDate)] : [t.releases.released(item.releaseDate), ...channelNames(item)]), genre && genreLabel(genre)]
     .filter((fact) => !!fact)
     .map((fact) => fact!.replaceAll(' ', '\u00a0'))
     .join(' ·\u00a0')
@@ -43,7 +47,7 @@ export function releaseDays(releases: ProfileReleaseItem['releases']): Array<[da
 }
 
 /** All that is known of a film without a card. What no source states is left out, and nothing is made up for it. */
-function ReleasePanel({ item }: { item: ProfileReleaseItem }) {
+function ReleasePanel({ item, soon }: { item: ProfileReleaseItem; soon: boolean }) {
   const facts = [
     item.genres.length > 0 && [t.releases.genre, item.genres.map(genreLabel).join(', ')],
     item.runtimeMin != null && [t.releases.runtime, t.card.minutes(item.runtimeMin)],
@@ -62,7 +66,7 @@ function ReleasePanel({ item }: { item: ProfileReleaseItem }) {
   return (
     <>
       <DetailSection title={t.detail.about}>{list(facts)}</DetailSection>
-      {item.releases.length > 0 && <DetailSection title={t.releases.days}>{list(releaseDays(item.releases))}</DetailSection>}
+      {item.releases.length > 0 && <DetailSection title={soon ? t.releases.expectedDays : t.releases.days}>{list(releaseDays(item.releases))}</DetailSection>}
       <p className="card-source">
         <a href={item.articleUrl} target="_blank" rel="noopener noreferrer" aria-label={t.card.wikipediaLink(item.title)}>
           {t.card.readMore}
@@ -73,55 +77,101 @@ function ReleasePanel({ item }: { item: ProfileReleaseItem }) {
   );
 }
 
-/**
- * One film of the new releases. A tap opens it in place: a catalogue film shows its card's detail and
- * "Add to list", any other film the facts of the list. `isNew` marks a film that joined since the
- * visit before.
- */
-export function ReleaseRow({ item, isNew, changes }: { item: ProfileReleaseItem; isNew: boolean; changes: RowChanges }) {
-  const [open, setOpen] = useState(false);
-  const [listed, setListed] = useState(item.onList);
-  const { id, title, film } = item;
-  const { message } = changes.row(id);
-  const toggleListed = () => {
-    const add = { save: () => sendReaction(id, 'watchlist'), show: () => setListed(true) };
-    const remove = { save: () => removeFromList(id, 'watchlist'), show: () => setListed(false) };
-    if (listed) void changes.change(id, t.actions.removedHere, remove, add);
+/** The films put on My list from a release list, kept while the rows open, close and change their order. */
+export function useReleaseSaves() {
+  const changes = useRowChanges();
+  const [listed, setListed] = useState<ReadonlyMap<string, boolean>>(new Map());
+  const isListed = (item: ProfileReleaseItem) => listed.get(item.id) ?? item.onList;
+  const toggle = (item: ProfileReleaseItem) => {
+    const { id } = item;
+    const show = (on: boolean) => () => setListed((all) => new Map(all).set(id, on));
+    const add = { save: () => sendReaction(id, 'watchlist'), show: show(true) };
+    const remove = { save: () => removeFromList(id, 'watchlist'), show: show(false) };
+    if (isListed(item)) void changes.change(id, t.actions.removedHere, remove, add);
     else void changes.change(id, t.actions.onList, add);
   };
+  return { isListed, toggle, messageOf: (id: string) => changes.row(id).message, status: changes.status };
+}
+export type ReleaseSaves = ReturnType<typeof useReleaseSaves>;
+
+/**
+ * What an open film shows: a catalogue film its card's detail and "Add to list", any other film, and
+ * each film to come (`soon`), the facts of the list.
+ */
+export function ReleaseDetail({ item, saves, soon = false }: { item: ProfileReleaseItem; saves: ReleaseSaves; soon?: boolean }) {
+  const { film } = item;
+  if (!film || soon) return <ReleasePanel item={item} soon={soon} />;
+  const listed = saves.isListed(item);
+  const message = saves.messageOf(item.id);
+  return (
+    <>
+      <div>
+        <button type="button" className="button button-ghost" aria-pressed={listed} onClick={() => saves.toggle(item)} data-action="watchlist">
+          {listed ? <Check className="icon" aria-hidden="true" /> : <Plus className="icon" aria-hidden="true" />}
+          {listed ? t.actions.onList : t.actions.watchlist}
+        </button>
+        {message && <InlineMessage message={message} />}
+      </div>
+      <FilmDetail film={film} reasons={item.reasons} shownReason={item.why} />
+    </>
+  );
+}
+
+/** The line of a film that the order of taste compared: the reason its card would give. */
+export const releaseReason = ({ why, whyTitle }: ProfileReleaseItem): ReactNode => why && <Marked text={why} mark={whyTitle} />;
+
+export interface ReleaseRowProps {
+  item: ProfileReleaseItem;
+  /** The film joined the list since the visit before. */
+  isNew: boolean;
+  saves: ReleaseSaves;
+  /** A film to come: its day is an expected one. */
+  soon?: boolean;
+  startOpen?: boolean;
+  /** The region beside the list that shows the film. Without it the row opens in place. */
+  pane?: { id: string; current: boolean; show(): void };
+}
+
+/** One film of the new releases: a tap opens it in place, or in the pane beside the list. */
+export function ReleaseRow({ item, isNew, saves, soon = false, startOpen = false, pane }: ReleaseRowProps) {
+  const [opened, setOpened] = useState(startOpen);
+  const Chevron = pane ? ChevronRight : ChevronDown;
   return (
     <FilmRow
-      id={id}
+      id={item.id}
       testId="release-row"
-      title={title}
+      title={item.title}
       art={releaseArt(item)}
-      // The shelf stands under the picks, whose screen decodes six pictures at most.
+      // The first screen of a phone decodes six pictures at most.
       artNear="0px"
-      facts={releaseFacts(item)}
+      facts={releaseFacts(item, soon)}
+      line={releaseReason(item)}
       end={
         <>
           {isNew && <span>{t.releases.fresh}</span>}
-          <ChevronDown className="icon film-row-chevron" aria-hidden="true" />
+          <Chevron className="icon film-row-chevron" aria-hidden="true" />
         </>
       }
-      open={open}
-      onOpen={() => setOpen(!open)}
+      pane={pane?.id}
+      open={pane ? pane.current : opened}
+      onOpen={pane ? pane.show : () => setOpened(!opened)}
     >
-      {open &&
-        (film ? (
-          <>
-            <div>
-              <button type="button" className="button button-ghost" aria-pressed={listed} onClick={toggleListed} data-action="watchlist">
-                {listed ? <Check className="icon" aria-hidden="true" /> : <Plus className="icon" aria-hidden="true" />}
-                {listed ? t.actions.onList : t.actions.watchlist}
-              </button>
-              {message && <InlineMessage message={message} />}
-            </div>
-            <FilmDetail film={film} />
-          </>
-        ) : (
-          <ReleasePanel item={item} />
-        ))}
+      {!pane && opened && <ReleaseDetail item={item} saves={saves} soon={soon} />}
     </FilmRow>
   );
 }
+
+/** The places of the rows while the list loads. */
+export const ReleaseSkeleton = ({ rows }: { rows: number }) => (
+  <div className="film-rows film-rows-crops" aria-hidden="true">
+    {Array.from({ length: rows }, (_, i) => (
+      <div key={i} className="film-row-main">
+        <div className="film-row-crop skeleton-block" />
+        <div className="film-row-text">
+          <div className="skeleton-line" />
+          <div className="skeleton-line short" />
+        </div>
+      </div>
+    ))}
+  </div>
+);

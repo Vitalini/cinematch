@@ -13,7 +13,7 @@ import { FreeTextInput } from './FreeTextInput.tsx';
 import { MoodPicker } from './MoodPicker.tsx';
 import { PICKS_K } from './pick-chain.ts';
 import { PickList, type DidYouMean } from './PickList.tsx';
-import { ReleaseEntry, ReleaseShelf, showReleases, useReleases, useVisitBefore } from './ReleaseShelf.tsx';
+import { ReleaseEntry, ReleaseShelf, showReleases } from './ReleaseShelf.tsx';
 import { ReleaseStrip } from './ReleaseStrip.tsx';
 import { companyField, tonightProfile, withTitle, type Preset } from './tonight-request.ts';
 import { hasEarlierRatings, keepRequest, lastRequest, likeQuery, takeEarlierRatings, type Query, type TonightRequest } from './tonight-session.ts';
@@ -22,6 +22,7 @@ import { SeedModifiers, type OfferedModifier } from './SeedModifiers.tsx';
 import { FILTERS_TOGGLE, limitsLine, minutesOf, TonightFilters, type Runtime } from './TonightFilters.tsx';
 import { UnderstoodChips } from './UnderstoodChips.tsx';
 import { usePicks } from './usePicks.ts';
+import { useReleases, useVisitBefore } from './useReleases.ts';
 import { dismissFirstRun, parseSummary, storedSummary, TASTE_NOTE_SCRIPT, type Summary } from './visitor.ts';
 
 const noSubscribe = () => () => {};
@@ -223,7 +224,7 @@ export function Tonight({ like = null, unknown = false }: { like?: SeedFilm | nu
   // A sentence can name a length or a company, so its line shows the limits of the answer.
   const limits = understood && query?.kind === 'text' ? limitsLine(understood.maxRuntimeMin ?? null, understood.company) : limitsLine(minutesOf(runtime), company);
   const chosen = companyField(company, preset?.company ?? null, drop.includes('company')).company;
-  const releases = useReleases(settled, chosen);
+  const releases = useReleases(settled, { window: 'now', order: 'views', company: chosen });
   const visitBefore = useVisitBefore();
   const presetShown = preset?.fromAnswer === true && company === preset.company;
 

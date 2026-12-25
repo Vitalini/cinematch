@@ -9,6 +9,7 @@ import { inTheme, openIn, type Theme } from './theme.ts';
 
 const PERSONAL = '**/api/v1/profile/fresh?**';
 const DAY = 86_400_000;
+const PHONE = { width: 390, height: 844 };
 const LAPTOP = { width: 1440, height: 900 };
 
 const shelf = (page: Page) => page.getByTestId('release-shelf');
@@ -82,7 +83,7 @@ test('the shelf shows three films, opens each in place and claims no channel wit
   await openTonight(page);
   await expect(shelf(page).getByRole('heading', { level: 2, name: t.releases.title })).toBeVisible();
   await expect(shelf(page)).toContainText(t.releases.lead);
-  await expect(page.getByTestId('releases-as-of')).toContainText(t.releases.asOf(new Date().toISOString().slice(0, 10)));
+  await expect(page.getByTestId('releases-as-of')).toContainText(t.releases.asOf(today()));
   expect(await titles(page)).toEqual(['Arrival', 'The Lantern Ferry', 'The Orchard Below']);
   await expect(row(page, 'Arrival').locator('.film-row-meta')).toContainText(/Released.*Cinema.release.*Sci-fi/);
   await expect(page.getByTestId('releases-all')).toHaveAttribute('href', '/new-releases');
@@ -344,6 +345,230 @@ for (const viewport of [{ width: 390, height: 844 }, LAPTOP]) {
   });
 }
 
+const whole = (page: Page) => page.getByTestId('release-list');
+const listed = (page: Page) => whole(page).getByTestId('release-row');
+const listedRow = (page: Page, title: string) => listed(page).filter({ has: page.getByRole('heading', { level: 3, name: title, exact: true }) });
+const listedTitles = (page: Page) => listed(page).locator('h3').allTextContents();
+const pane = (page: Page) => page.getByTestId('release-pane');
+const today = () => new Date().toISOString().slice(0, 10);
+/** Gives the profile a taste, with a loved film that is on no release list. */
+const loveFilm = async (page: Page) => expect((await page.request.post('/api/v1/reactions', { data: { filmId: 'Q108006', kind: 'seen', rating: 9 } })).ok()).toBe(true);
+
+test.describe('the whole lists', () => {
+  test.use({ viewport: PHONE });
+
+  test('the recent films have the order of the list and its full day; Tonight is their tab', async ({ page }) => {
+    await page.goto('/new-releases');
+    await expect(listed(page)).toHaveCount(9);
+    const list = (await (await page.request.get('/api/v1/profile/fresh?window=now&order=views')).json()) as ProfileReleaseList;
+    expect(await listedTitles(page)).toEqual(list.items.map((i) => i.title));
+    await expect(page.getByTestId('releases-as-of')).toHaveText(`${t.releases.count(9)} · ${t.releases.asOf(today())}`);
+    await expect(page).toHaveTitle(t.meta.releasesTitle);
+    await expect(whole(page)).toContainText(t.releases.nowLead);
+    await expect(page.getByTestId('releases-sources')).toContainText(t.releases.sourcesLine);
+    await expect(page.getByRole('navigation').getByRole('link', { name: t.nav.tonight })).toHaveAttribute('aria-current', 'page');
+    // No taste yet: the order is a line of text, not a choice.
+    await expect(whole(page).getByRole('combobox')).toHaveCount(0);
+    await openRow(listedRow(page, 'The Lantern Ferry'));
+    await expect(listedRow(page, 'The Lantern Ferry')).toContainText('Norway · Streaming · Wikidata');
+    // Apart from the lead, which says what "Cinema release" is not, no word claims a cinema shows a film now.
+    const words = (await page.locator('main').innerText()).replace(t.releases.nowLead, '');
+    expect(words).not.toMatch(/in cinemas|showing|playing|on today/i);
+  });
+
+  test('"Cinema releases" leaves only films with evidence, and a reload keeps it', async ({ page }) => {
+    await page.goto('/new-releases');
+    await expect(listed(page)).toHaveCount(9);
+    const filter = page.getByRole('checkbox', { name: t.releases.cinemaOnly });
+    await filter.check();
+    await expect(page).toHaveURL(/channel=cinema/);
+    // Perfect Days came to cinemas and to streaming, so it stays; a film with no stated channel goes.
+    expect((await listedTitles(page)).sort()).toEqual(['Arrival', 'Paddington 2', 'Perfect Days', 'The Orchard Below']);
+    await page.reload();
+    await expect(listed(page)).toHaveCount(4);
+    await expect(filter).toBeChecked();
+    await editList(page, (list) => (list.items = list.items.filter((i) => !i.cinemaRelease)));
+    await page.reload();
+    await expect(page.getByTestId('releases-no-cinema')).toContainText(t.releases.noCinema);
+    await page.getByRole('button', { name: t.releases.clearFilter }).click();
+    await expect(listed(page)).toHaveCount(5);
+    await expect(filter).toBeFocused();
+    await expect(page).not.toHaveURL(/channel/);
+  });
+
+  test('the films to come stand by month, 20 first, with an expected day and nothing to rate or save', async ({ page }) => {
+    await page.goto('/new-releases?view=soon');
+    await expect(listed(page)).toHaveCount(20);
+    await expect(page.getByTestId('releases-as-of')).toContainText(t.releases.count(25, 20));
+    await expect(whole(page)).toContainText(t.releases.soonLead);
+    const list = (await (await page.request.get('/api/v1/profile/fresh?window=soon&order=views')).json()) as ProfileReleaseList;
+    const days = list.items.map((i) => i.releaseDate);
+    expect(days).toEqual([...days].sort());
+    const more = page.getByRole('button', { name: t.releases.more });
+    await more.click();
+    await expect(more).toHaveCount(0);
+    expect(await listedTitles(page)).toEqual(list.items.map((i) => i.title));
+    await expect(listed(page).nth(20).locator('.film-row-open')).toBeFocused();
+    expect(await whole(page).locator('.release-group').allTextContents()).toEqual([...new Set(days.map(t.releases.month))]);
+    const film = listed(page).first();
+    await openRow(film);
+    await expect(film.locator('.film-row-meta')).toContainText(/^Expected/);
+    await expect(film).toContainText(t.releases.expectedDays);
+    await expect(film.getByRole('button')).toHaveCount(1);
+    await expect(film.getByRole('radio')).toHaveCount(0);
+    await expect(film.getByTestId('row-line')).toHaveCount(0);
+  });
+
+  test('the order "For your taste" says how many films it compared, and why', async ({ page }) => {
+    await loveFilm(page);
+    await page.goto('/new-releases');
+    await expect(listed(page)).toHaveCount(9);
+    const order = page.getByRole('combobox', { name: t.releases.orderLabel });
+    await order.focus();
+    await order.selectOption('taste');
+    await expect(page.getByTestId('releases-compared')).toHaveText(t.releases.compared(3, 9));
+    await expect(page.getByRole('heading', { level: 2, name: t.releases.notCompared })).toBeVisible();
+    expect((await listedTitles(page)).slice(0, 3).sort()).toEqual(['Arrival', 'Paddington 2', 'Perfect Days']);
+    await expect(listed(page).getByTestId('row-line')).toHaveCount(3);
+    await expect(order).toBeFocused();
+  });
+
+  for (const [who, answers, films] of [
+    ['a viewer under 18', { birthYear: new Date().getUTCFullYear() - 15 }, ['Arrival', 'Paddington 2', 'Perfect Days']],
+    ['the answer "Kids"', { about: { ...EMPTY_ABOUT, watchWith: ['kids'] } }, ['Paddington 2']],
+  ] as const) {
+    test(`${who}: a short list with its reason, and no film to come, also after a reload`, async ({ page }) => {
+      await answerProfile(page, answers);
+      await page.goto('/new-releases');
+      await expect(listed(page)).toHaveCount(films.length);
+      expect(await listedTitles(page)).toEqual(films);
+      await expect(page.getByTestId('releases-rated-only')).toHaveText(t.releases.ratedOnly);
+      // The only film of a list is open.
+      await expect(whole(page).locator('.film-row-open[aria-expanded="true"]')).toHaveCount(films.length === 1 ? 1 : 0);
+      await page.getByRole('link', { name: t.releases.views.soon }).click();
+      const closed = page.getByTestId('releases-soon-closed');
+      for (let visit = 0; visit < 2; visit++) {
+        await expect(closed).toContainText(t.releases.soonClosed);
+        await expect(closed).toContainText(t.releases.soonClosedText);
+        await expect(closed).not.toContainText(/\d/);
+        await expect(listed(page)).toHaveCount(0);
+        await page.reload();
+      }
+      await closed.getByRole('link', { name: t.releases.toRecent }).click();
+      await expect(listed(page)).toHaveCount(films.length);
+    });
+  }
+
+  test('a company chosen on Tonight stays through the list, a reload and Back', async ({ page }) => {
+    await answerProfile(page, { about: { ...EMPTY_ABOUT, watchWith: ['kids'] } });
+    await openTonight(page);
+    expect(await titles(page)).toEqual(['Paddington 2']);
+    await page.getByTestId('filters-toggle').click();
+    await page.getByRole('radio', { name: t.company.solo, exact: true }).check();
+    await expect(rows(page)).toHaveCount(3);
+    await page.getByTestId('releases-all').click();
+    await expect(page).toHaveURL(/company=solo/);
+    await expect(listed(page)).toHaveCount(9);
+    await page.reload();
+    await expect(listed(page)).toHaveCount(9);
+    await page.getByRole('link', { name: t.releases.views.soon }).click();
+    await expect(listed(page)).toHaveCount(20);
+    await page.goBack();
+    await expect(listed(page)).toHaveCount(9);
+    await page.goto('/new-releases?company=any');
+    await expect(listed(page)).toHaveCount(9);
+  });
+
+  test('failed, never filled, too old and no match are four different texts', async ({ page }) => {
+    const day = new Date(Date.now() - 9 * DAY).toISOString().slice(0, 10);
+    await page.route(PERSONAL, (route) => route.fulfill({ status: 500, json: { error: { code: 'internal', message: 'x' } } }));
+    await page.goto('/new-releases');
+    await expect(page.getByTestId('releases-error')).toContainText(t.releases.failed);
+    await page.unroute(PERSONAL);
+    await page.getByRole('button', { name: t.tonight.retry }).click();
+    await expect(listed(page)).toHaveCount(9);
+    for (const [id, words, change] of [
+      ['never-filled', t.releases.neverFilled, { asOf: null, items: [], empty: 'never-filled' }],
+      ['stale', t.releases.stale(day), { asOf: day, stale: true, items: [], empty: 'stale' }],
+      ['no-match', t.releases.noMatch, { items: [], empty: 'no-match' }],
+    ] as const) {
+      await editList(page, (list) => Object.assign(list, change));
+      await page.reload();
+      await expect(page.getByTestId(`releases-${id}`)).toHaveText(words);
+    }
+    // Old lists that still have films show both.
+    await editList(page, (list) => Object.assign(list, { asOf: day, stale: true }));
+    await page.reload();
+    await expect(page.getByTestId('releases-stale')).toHaveText(t.releases.stale(day));
+    await expect(listed(page)).toHaveCount(9);
+  });
+
+  test('at most six pictures come with the first screen of a phone', async ({ page }) => {
+    await page.goto('/new-releases');
+    await expect(listed(page)).toHaveCount(9);
+    await page.waitForLoadState('networkidle');
+    expect(await page.evaluate(() => [...document.images].filter((img) => img.complete && img.naturalWidth > 0).length)).toBeLessThanOrEqual(6);
+  });
+});
+
+test('on a laptop a row shows its film in the pane, Escape goes back, and a saved film stays saved', async ({ page }) => {
+  await page.setViewportSize(LAPTOP);
+  await page.goto('/new-releases');
+  await expect(pane(page).getByRole('heading', { level: 3 })).toHaveText('Arrival');
+  await pane(page).getByRole('button', { name: t.actions.watchlist }).click();
+  await expect(pane(page).getByRole('button', { name: t.actions.onList })).toHaveAttribute('aria-pressed', 'true');
+  const ferry = listedRow(page, 'The Lantern Ferry').locator('.film-row-open');
+  await ferry.focus();
+  await page.keyboard.press('Enter');
+  await expect(pane(page).getByRole('heading', { level: 3 })).toHaveText('The Lantern Ferry');
+  await expect(pane(page).getByRole('heading', { level: 3 })).toBeFocused();
+  await expect(ferry).toHaveAttribute('aria-current', 'true');
+  await page.keyboard.press('Escape');
+  await expect(ferry).toBeFocused();
+  await listedRow(page, 'Arrival').locator('.film-row-open').click();
+  await expect(pane(page).getByRole('button', { name: t.actions.onList })).toBeVisible();
+  // The pane keeps its place while the list scrolls.
+  await page.evaluate(() => scrollTo(0, 300));
+  await expect.poll(async () => Math.round((await pane(page).boundingBox())!.y)).toBe(0);
+});
+
+for (const theme of ['light', 'dark'] as const) {
+  test.describe(`the whole lists in the ${theme} theme`, () => {
+    inTheme(theme);
+    for (const viewport of [{ width: 320, height: 700 }, PHONE, { width: 768, height: 1024 }, { width: 1000, height: 700 }, LAPTOP, { width: 1680, height: 1000 }]) {
+      test(`read well, fit and do not move at ${viewport.width} px`, async ({ page }) => {
+        await page.setViewportSize(viewport);
+        await visitedBefore(page);
+        await joined(page, 3);
+        for (const view of ['', '?view=soon']) {
+          await page.goto(`/new-releases${view}`);
+          await expect(listed(page).first()).toBeVisible();
+          await settled(page);
+          expect(await shiftInside(page, 'body'), `shift ${view}`).toBe(0);
+          expect(await faint(page, 'main'), `contrast ${view}`).toEqual([]);
+          await openRow(listed(page).nth(1));
+          expect(await faint(page, viewport.width < 1000 ? '.release-side' : '.release-pane'), `contrast of the open film ${view}`).toEqual([]);
+          const faults = await page.evaluate(() => [
+            ...(document.documentElement.scrollWidth > document.documentElement.clientWidth ? ['sideways'] : []),
+            ...[...document.querySelectorAll<HTMLElement>('main :is(button, a, select, label)')].filter((el) => Math.min(el.offsetWidth, el.offsetHeight) < 44).map((el) => `${el.className} ${el.offsetWidth}x${el.offsetHeight}`),
+          ]);
+          expect(faults, view).toEqual([]);
+        }
+      });
+    }
+
+    for (const viewport of [PHONE, LAPTOP]) {
+      test(`the closed list of films to come reads well at ${viewport.width} px`, async ({ page }) => {
+        await page.setViewportSize(viewport);
+        await page.goto('/new-releases?view=soon&company=kids');
+        await expect(page.getByTestId('releases-soon-closed')).toBeVisible();
+        await settled(page);
+        expect(await faint(page, 'main')).toEqual([]);
+      });
+    }
+  });
+}
+
 /** Pictures for a person to look at: SHOTS=<folder>. */
 if (process.env.SHOTS) {
   for (const theme of ['light', 'dark'] as Theme[]) {
@@ -367,6 +592,21 @@ if (process.env.SHOTS) {
         await page.getByRole('button', { name: /^Cozy/ }).click();
         await expect(pickCards(page)).toHaveCount(5);
         await shot('answer');
+      });
+
+      test(`shots of the lists, ${theme}, ${viewport.width}`, async ({ page }) => {
+        await page.setViewportSize(viewport);
+        await openIn(page, theme);
+        await visitedBefore(page);
+        await joined(page, 3);
+        await loveFilm(page);
+        for (const [name, address] of [['now', ''], ['soon', '?view=soon'], ['short', '?company=kids'], ['closed', '?view=soon&company=kids']] as const) {
+          await page.goto(`/new-releases${address}`);
+          await expect(whole(page)).toHaveAttribute('aria-busy', 'false');
+          await settled(page);
+          await page.waitForLoadState('networkidle');
+          await page.screenshot({ path: `${process.env.SHOTS}/${name}-${theme}-${viewport.width}.png`, scale: 'css' });
+        }
       });
     }
   }

@@ -298,6 +298,44 @@ A13 checks the soft lean: Parents' mood fit is 0.886 with answers and 0.905 with
 Golden scores are 0.650 / 0.560 / 0.433. The identity snapshots stay unchanged; kids rows are
 checked by property, and every other row still matches its snapshot.
 
+### New releases and Coming soon
+
+Tonight ends with three new films, and `/new-releases` holds the two full lists: films first released in
+the last 8 weeks, and films expected in the next 90 days. Both are worldwide and hold at most 100
+films, those with the most English Wikipedia article views over 7 days. They say when a film first came
+out. They are not a cinema programme: no source here holds showtimes, so a film in the list can have left
+the cinemas, and an older one can still be there.
+
+The lists stand beside the catalogue. They do not change the five picks, and most of their films are not
+in the catalogue. Such a film opens a panel of facts with no rating and no reason. "For your taste"
+orders the films that are in the catalogue and says how many were compared.
+
+Fill the lists once a day:
+
+```bash
+npm run releases:refresh
+```
+
+A schedule is up to you. This crontab line runs it at 06:30 on a machine whose clock is in UTC; the
+article views of the day before are ready after about 06:00 UTC:
+
+```text
+30 6 * * * cd /path/to/cinematch && npm run releases:refresh
+```
+
+With the server running, the command submits the job to it. Admin has the same job, **Refresh new
+releases**. A run that fails keeps the last good lists. Each list shows the day of its data, in UTC,
+and says when that day is more than 2 days old.
+
+- **Sources.** Release days, places and the gross come from English Wikipedia infoboxes and from Wikidata
+  statements. When both date the same country, the infobox day counts.
+- **The day is the first reported one.** Both sources can miss an earlier opening. Four films of the
+  first check opened 1 to 7 days before the listed day. Festival days are shown, but do not count.
+- **"Cinema release" needs evidence:** a stated theatrical release, or a gross. It means that the film ran
+  in cinemas somewhere. Without a statement the panel says "Channel not stated".
+- **Age.** A profile under 18, and With kids, see only films with a suitable age rating, so their list is
+  short. "Coming soon" is empty for them, because upcoming films have no age rating yet.
+
 ### Typed requests
 
 "New", "recent", "latest" and a release year limit picks by release date.
@@ -691,7 +729,7 @@ running database; stop the server before using a terminal command that opens the
 | Overview | Catalog and profile counts, field coverage, model state and the last job |
 | Titles | Search and filter films and series; edit facts and film mood axes; hide, reset or delete a title |
 | Add title | Preview a Wikidata name, Q-id or English Wikipedia link, then add a film or series |
-| Jobs | Add fresh films, refresh series or film facts, grow the film catalog, recompute axes, embed pending titles and prune season items; show progress and logs, or cancel |
+| Jobs | Add fresh films, refresh series or film facts, grow the film catalog, recompute axes, embed pending titles, prune season items and refresh new releases; show progress and logs, or cancel |
 | Profiles | Rename, export or import marks, reset, delete and use a profile on this device |
 | Backups | Create, download, delete and restore database copies; manage the folders kept before a restore |
 
@@ -803,7 +841,8 @@ them again.
 | [Wikidata](https://www.wikidata.org/wiki/Wikidata:Licensing) | films, series, people, genres, ids | CC0 1.0 | facts in the fixture and catalogue id lists |
 | `catalog/animated-films.json` | Wikidata ids for animated and anime films | CC0 1.0 | yes |
 | `catalog/film-tags.jsonl` | numbers and ids from the offline pass | CC0 1.0 | yes |
-| Wikimedia article views (English Wikipedia) | which new films enter the catalogue | CC0 1.0 | no |
+| English Wikipedia infoboxes and Wikidata statements | release days, countries, channels, the gross as evidence of a cinema run, and article links of "New releases" and "Coming soon" | facts; CC BY-SA 4.0 (Wikipedia), CC0 1.0 (Wikidata) | recorded answers for the tests |
+| Wikimedia article views (English Wikipedia) | which new films enter the catalogue, and the order of the release lists | CC0 1.0 | no |
 | [English Wikipedia](https://en.wikipedia.org/wiki/Wikipedia:Copyrights) | leads and plot sections for the model text; excerpts on cards, linked to the article, and in the public API with their credit | CC BY-SA 4.0 | no (built locally) |
 | [`BAAI/bge-base-en-v1.5`](https://huggingface.co/BAAI/bge-base-en-v1.5) | text embeddings | MIT | no (downloaded at setup) |
 | TMDB (optional) | a rating in the film details, display only | TMDB API terms, non-commercial | never |
@@ -892,6 +931,8 @@ beside a server of yours, but not beside the specs. A new state is one entry in 
 
 ## Limitations
 
+- **"New releases" is not a cinema programme.** It holds the 100 most viewed films by their first reported
+  release day, anywhere. Days and channels are as complete as Wikipedia and Wikidata.
 - **Catalogue coverage is limited.** The main catalogue requires at least 16 Wikidata sitelinks
   for films and 20 for animated films. The fresh film refresh uses article views instead.
   Films without a runtime on Wikidata are not admitted. A festival date can count as the release.

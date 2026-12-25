@@ -20,6 +20,10 @@ describe('the facts of a new release', () => {
     for (const f of fixture) expect(factsOf(f).includes('Cinema release'), f.title).toBe(f.channels.includes('cinema'));
   });
 
+  it('of a film to come name an expected day, and no channel', () => {
+    expect(releaseFacts({ releaseDate: '2027-03-26', channels: ['cinema'], genres: ['comedy'] }, true).replaceAll('\u00a0', ' ')).toBe('Expected 26 March 2027 · Comedy');
+  });
+
   it('list each stated day once, with all its sources, and leave out what no source states', () => {
     const base = { day: '2026-12-04', country: 'Ireland', placeKind: 'country', channel: 'cinema', revision: null } as const;
     expect(

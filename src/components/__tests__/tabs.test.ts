@@ -16,6 +16,7 @@ describe('the current tab', () => {
     ['/you/data', 'you'],
     ['/stats', 'you'],
     ['/about', 'you'],
+    ['/new-releases', 'tonight'],
   ])('%s belongs to %s', (path, tab) => expect(tabOf(path)).toBe(tab));
 
   it.each(['/admin', '/admin/titles', '/youth', '/nowhere'])('%s belongs to no tab', (path) => expect(tabOf(path)).toBeNull());
