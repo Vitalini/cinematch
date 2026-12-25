@@ -1,4 +1,4 @@
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, globSync, readFileSync } from 'node:fs';
 import { dirname, relative, resolve } from 'node:path';
 import { sql } from 'drizzle-orm';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
@@ -11,7 +11,7 @@ import { createMemoryBackedSource, createPgSource, vectorLiteral } from '../../c
 import { getRuntime, warmScales, type Runtime } from '../../runtime.ts';
 import { createScaleCache } from '../../scale-cache.ts';
 import { COOKIE_NAME, signProfileId } from '../../session.ts';
-import { answerOf, openCatalog, post, PROFILE_TABLES, profileContent, recordQueries, runtimeOn, SECRET, TODAY } from './helpers.ts';
+import { answerOf, openCatalog, post, send, type Call, PROFILE_TABLES, profileContent, recordQueries, runtimeOn, SECRET, TODAY } from './helpers.ts';
 
 /** No public answer may depend on a stored profile, and no public call may leave a trace of itself. */
 
@@ -20,8 +20,17 @@ vi.mock('../../runtime.ts', async (original) => ({ ...(await original<typeof imp
 const serve = (rt: Runtime) => vi.mocked(getRuntime).mockResolvedValue(rt);
 const TEXT = 'something about a chef, warm and slow';
 const LOVED = ['Arrival', 'Dune', 'Coco'].map(byTitle);
-/** One body per path through the handler: a mood, a typed text, a taste, no result, a bad request. */
-const BODIES: object[] = [{ mood: 'cozy' }, { text: TEXT }, { mood: 'tense', ageBand: 'adult', taste: { loved: LOVED, disliked: [byTitle('Airplane!')] } }, { mood: 'cozy', years: { from: 1801, to: 1802 } }, { mood: 'sleepy' }];
+/** The calls that find something: one per path through the handlers. */
+const FOUND: Call[] = [
+  ['recommend', { mood: 'cozy' }],
+  ['recommend', { text: TEXT }],
+  ['recommend', { mood: 'tense', ageBand: 'adult', taste: { loved: LOVED, disliked: [byTitle('Airplane!')] } }],
+  ['similar', { film: 'Paddington', modifiers: ['lighter'], taste: { loved: LOVED } }],
+  ['films/search?q=paddington'],
+  [`films/${byTitle('Chef')}?ageBand=adult`],
+];
+/** No result, a bad request, an unknown film. */
+const CALLS: Call[] = [...FOUND, ['recommend', { mood: 'cozy', years: { from: 1801, to: 1802 } }], ['recommend', { mood: 'sleepy' }], ['films/Q1']];
 
 /** A profile that has used every part of the app. */
 async function plantProfile(h: DbHandle): Promise<string> {
@@ -68,9 +77,8 @@ describe('stored profiles and the public API', () => {
     const before = await profileContent(h);
     serve(rt);
     const tenLoved = { mood: 'epic', taste: { loved: fixtureCandidates.slice(0, 10).map((c) => c.id) } };
-    const valid = BODIES.slice(0, 4);
     for (let i = 0; i < 100; i++) {
-      const res = await POST(post(i === 50 ? tenLoved : valid[i % valid.length]));
+      const res = await send(i === 50 ? ['recommend', tenLoved] : FOUND[i % FOUND.length]!);
       expect(res.status).toBe(200);
       expect(res.headers.get('set-cookie')).toBeNull();
     }
@@ -86,32 +94,33 @@ describe('stored profiles and the public API', () => {
       const bodies = [];
       for (const refresh of [false, true]) {
         if (refresh) await rt.refreshCatalog();
-        for (const body of BODIES) {
-          const res = await POST(post(body));
+        for (const call of CALLS) {
+          const res = await send(call);
           bodies.push(`${res.status} ${await res.text()}`);
         }
       }
       answers.push(bodies);
     }
     expect(answers[0]).toEqual(answers[1]);
-    expect(answers[0]!.map((a) => a.slice(0, 3))).toEqual(['200', '200', '200', '200', '400', '200', '200', '200', '200', '400']);
+    expect(answers[0]!.map((a) => a.slice(0, 3))).toEqual([...Array(2)].flatMap(() => ['200', '200', '200', '200', '200', '200', '200', '400', '404']));
     expect(JSON.parse(answers[0]![0]!.slice(4)).items).toHaveLength(5);
-    expect(JSON.parse(answers[0]![3]!.slice(4)).items).toEqual([]);
+    expect(JSON.parse(answers[0]![6]!.slice(4)).items).toEqual([]);
   });
 
   it('reads no cookie: a valid, an invalid and no profile cookie give the same answer', async () => {
     serve(await runtimeOn(h));
-    const answers = [];
-    for (const cookie of [`${COOKIE_NAME}=${encodeURIComponent(signProfileId(profileId, SECRET))}`, `${COOKIE_NAME}=forged`, '']) {
-      answers.push(await (await POST(post({ mood: 'cozy' }, cookie ? { cookie } : {}))).text());
+    const cookies = [`${COOKIE_NAME}=${encodeURIComponent(signProfileId(profileId, SECRET))}`, `${COOKIE_NAME}=forged`, ''];
+    for (const call of FOUND) {
+      const answers = [];
+      for (const cookie of cookies) answers.push(await (await send(call, cookie ? { cookie } : {})).text());
+      expect(new Set(answers).size, call[0]).toBe(1);
     }
-    expect(new Set(answers).size).toBe(1);
   });
 
   it('names no profile table in any query', async () => {
     serve(await runtimeOn(h));
     const queries = recordQueries(h);
-    for (const body of BODIES) await POST(post(body));
+    for (const call of CALLS) await send(call);
     const all = queries.all();
     expect(all.length).toBeGreaterThan(5);
     for (const q of all) expect(q).not.toMatch(new RegExp(`\\b(${PROFILE_TABLES.join('|')})\\b`));
@@ -125,7 +134,8 @@ describe('stored profiles and the public API', () => {
       const memory = () => createMemoryBackedSource(dropped.db);
       for (const rt of [await runtimeOn(dropped), await runtimeOn(dropped, { source: await memory(), rebuildSource: memory })]) {
         serve(rt);
-        for (const body of BODIES.slice(0, 3)) expect((await answerOf(await POST(post(body)))).items.length).toBeGreaterThan(0);
+        for (const call of FOUND) expect((await send(call)).status, call[0]).toBe(200);
+        expect((await answerOf(await send(FOUND[0]!))).items).toHaveLength(5);
       }
     } finally {
       await dropped.close();
@@ -190,12 +200,18 @@ describe('the console', () => {
     serve(await runtimeOn(h));
     expect((await POST(post(body, { cookie: `${COOKIE_NAME}=quokkaword` }))).status).toBe(200);
     expect((await POST(post({ ...body, quokkaword: 1 }))).status).toBe(400);
+    for (const path of ['films/search?q=quokkaword', 'films/search?quokkaword=1', 'films/quokkaword', 'films/Q777000111']) await send([path]);
+    await send(['similar', { film: 'quokkaword' }]);
     expect(lines).toEqual([]);
     serve(await runtimeOn(h, { source: broken, rebuildSource: async () => broken }));
     const res = await POST(post({ ...body, mood: 'cozy' }));
     expect(res.status).toBe(500);
     expect(await res.text()).not.toContain('quokkaword');
-    expect(lines).toEqual(['[cinematch] public recommend 500 RangeError']);
+    expect((await send(['similar', { film: LOVED[0], exclude: ['Q777000111'] }])).status).toBe(500);
+    vi.spyOn(h.db, 'execute').mockRejectedValue(new RangeError('failed for quokkaword'));
+    expect((await send(['films/search?q=paddington'])).status).toBe(500);
+    expect((await send([`films/${LOVED[0]}`])).status).toBe(500);
+    expect(lines).toEqual(['recommend', 'similar', 'search', 'facts'].map((operation) => `[cinematch] public ${operation} 500 RangeError`));
   });
 
   it('gives a failed model load no line of its own', async () => {
@@ -218,7 +234,8 @@ describe('the modules behind a public route', () => {
   it('include no module that reads or writes a profile, and one door to the runtime', () => {
     const door = 'src/server/public/runtime.ts';
     const seen = new Map<string, string[]>();
-    const queue = [fromRoot('src/app/api/public/v1/recommend/route.ts')];
+    const queue = globSync('src/app/api/public/v1/**/route.ts', { cwd: fromRoot() }).map((f) => fromRoot(f));
+    expect(queue).toHaveLength(4);
     for (let file = queue.pop(); file; file = queue.pop()) {
       const name = relative(fromRoot(), file);
       if (seen.has(name)) continue;

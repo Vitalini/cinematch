@@ -8,7 +8,7 @@ import { catalogKnowsAWord } from '../parse-text.ts';
 import { getRuntime, type Runtime } from '../runtime.ts';
 import { createScaleCache, scaleKey } from '../scale-cache.ts';
 import type { SearchIndex } from '../search.ts';
-import { publicFilms, type PublicFilm } from './films.ts';
+import { publicDetails, publicFilms, type FilmDetails, type PublicFilm } from './films.ts';
 import type { AgeBand } from './schemas.ts';
 
 /** The band of a call; `assumed` when the caller named none. */
@@ -26,6 +26,8 @@ export interface PublicRuntime {
   embedder(): Promise<Embedder>;
   searchIndex(): Promise<SearchIndex>;
   films(ids: readonly string[], today: string): Promise<PublicFilm[]>;
+  /** The people, the moods and the article text of a film. It does not look at the hidden mark or the age: `admitted` comes first. */
+  details(id: string): Promise<FilmDetails | null>;
   knowsWord(words: readonly string[]): Promise<boolean>;
   /** The films an answer for `band` may name on `today`: visible, with an embedding, and suitable. */
   admitted(band: Band, today: string): Promise<ReadonlySet<string>>;
@@ -78,6 +80,7 @@ function createPublicRuntime(rt: Runtime): PublicRuntime {
       }),
     searchIndex: () => rt.searchIndex(),
     films: (ids, today) => publicFilms(rt.db, ids, today),
+    details: (id) => publicDetails(rt.db, id),
     knowsWord: (words) => catalogKnowsAWord(rt.db, words),
     admitted(band, today) {
       const now = `${rt.revision}:${today}`;

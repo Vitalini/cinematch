@@ -432,6 +432,16 @@ Waits on: the redesign branch in `main`.
 - **Verification:** the gate prints `PASS`; four operations answer on the fixture.
 - **Next unit needs:** the list of routes, for one shared wrapper.
 
+**Deviations of U2 from this plan:**
+
+| Planned | Built | Reason |
+|---|---|---|
+| Changes only in the named files | `src/server/public/rank.ts` | `recommend` and `similar` share the taste, the band and the picks |
+| The excerpt is cut in the public code | `src/data/wikipedia/sentences.ts`, taken out of `text.ts` | One sentence splitter; `text.ts` loads the import code |
+| The modifiers stay in `request-parts.ts` | `src/engine/modifiers.ts` | The schemas import only zod and constant lists |
+| An excerpt for every stored lead | None without an article title | The credit needs the link to the article |
+| One attribution text | With an excerpt it also names Wikipedia and CC BY-SA 4.0 | "CC0" alone would be wrong for that answer |
+
 ### U3. Access, limit and cost
 
 - **Goal:** the surface is safe to open, and one caller cannot stop the app.

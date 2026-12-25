@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { COMPANIES } from '../../engine/about.ts';
+import { MODIFIERS } from '../../engine/modifiers.ts';
 import { MOOD_IDS } from '../../engine/moods.ts';
 
 /**
@@ -10,6 +11,7 @@ import { MOOD_IDS } from '../../engine/moods.ts';
 
 /** A Wikidata QID; the length cap keeps a long digit string out of the regex and the query. */
 const qid = z.string().max(16).regex(/^Q\d+$/, 'expected a Wikidata QID').describe('A Wikidata id such as Q184843.');
+export const isQid = (s: string) => qid.safeParse(s).success;
 
 /** The oldest day a date filter takes; the database has no year 0. */
 const FIRST_DAY = '1800-01-01';
@@ -35,6 +37,12 @@ const taste = z
   });
 export type Taste = z.output<typeof taste>;
 
+const exclude = z.array(qid).max(100).describe('Films that must not appear, for example the ones already shown.');
+// Fixed here: the app may change its own default, this version of the API may not.
+const k = z.number().int().min(1).max(10).default(5).describe('How many films to pick.');
+/** The title search reads nothing shorter. */
+const title = z.string().trim().min(2).max(100);
+
 export const recommendRequest = z
   .object({
     mood: z.enum(MOOD_IDS).optional().describe('The mood of the evening.'),
@@ -55,13 +63,34 @@ export const recommendRequest = z
       .describe('Release days, both included. Wins over the text. A film known only by its year is outside every range.'),
     ageBand: ageBand.optional(),
     taste: taste.optional(),
-    exclude: z.array(qid).max(100).optional().describe('Films that must not appear, for example the ones already shown.'),
-    // Fixed here: the app may change its own default, this version of the API may not.
-    k: z.number().int().min(1).max(10).default(5).describe('How many films to pick.'),
+    exclude: exclude.optional(),
+    k,
   })
   .strict();
 
-const film = z.looseObject({
+export const similarRequest = z
+  .object({
+    film: title.describe('The film to start from: its Wikidata id, or a title. A title takes the best match of the search.'),
+    modifiers: z.array(z.enum(MODIFIERS)).max(4).default([]).describe('How the picks should differ from that film.'),
+    ageBand: ageBand.optional(),
+    taste: taste.optional(),
+    exclude: exclude.optional(),
+    k,
+  })
+  .strict();
+
+/** The parameters of a query string arrive as texts. */
+export const searchRequest = z
+  .object({
+    q: title.describe('A title or a part of it. One wrong letter is no problem.'),
+    limit: z.coerce.number().int().min(1).max(30).default(20).describe('How many films to return at most.'),
+    ageBand: ageBand.optional(),
+  })
+  .strict();
+
+export const factsRequest = z.object({ id: qid, ageBand: ageBand.optional() }).strict();
+
+export const film = z.looseObject({
   id: qid,
   title: z.string(),
   year: z.number().int().nullable(),
@@ -77,10 +106,38 @@ const film = z.looseObject({
 });
 export type Film = z.infer<typeof film>;
 
-const pick = film.extend({
+export const pick = film.extend({
   reason: z.string().describe('One sentence that says why this film. Show it as it is.'),
   reasons: z.array(z.string()).describe('Every reason as a sentence.'),
 });
+export type Pick = z.infer<typeof pick>;
+
+/** A mood axis from 1 to 5, named by its two ends. */
+const axis = (low: string, high: string) => z.number().int().min(1).max(5).describe(`1 is ${low}, 5 is ${high}.`);
+
+const filmFacts = film.extend({
+  directors: z.array(z.string()),
+  cast: z.array(z.string()).describe('In the order of the credits, where it is known.'),
+  moods: z.array(z.enum(MOOD_IDS)).describe('The moods the film fits best, the best first.'),
+  axes: z
+    .looseObject({ tone: axis('light', 'dark'), pace: axis('slow', 'fast'), intensity: axis('calm', 'intense'), complexity: axis('simple', 'complex') })
+    .nullable()
+    .describe('Null when the film has no mood tags.'),
+  excerpt: z
+    .looseObject({
+      text: z.string(),
+      source: z.string(),
+      credit: z.string(),
+      licence: z.string(),
+      licenceUrl: z.string(),
+      url: z.string().describe('The article.'),
+      revisionUrl: z.string().nullable().describe('The version of the article the text comes from. Null when it is not known.'),
+      changes: z.string(),
+    })
+    .nullable()
+    .describe('The start of the Wikipedia article, under its own licence. Whoever shows it keeps the credit, the licence, the link and the note on changes.'),
+});
+export type FilmFacts = z.infer<typeof filmFacts>;
 
 const understood = z.looseObject({
   mood: z.enum(MOOD_IDS).optional(),
@@ -105,13 +162,31 @@ const understood = z.looseObject({
 });
 export type PublicUnderstood = z.infer<typeof understood>;
 
-export const recommendResponse = z.looseObject({
-  items: z.array(pick),
-  understood,
+/** What every answer says about itself. */
+const common = {
   engineVersion: z.string(),
   catalogVersion: z.string().describe('The build of the film data.'),
   attribution: z.string(),
   audience: z.looseObject({ ageBand: z.enum(AGE_BANDS), assumed: z.boolean() }).describe('The age band of the answer, and whether it was assumed because the request had none.'),
-  ignoredIds: z.array(qid).describe('Taste ids the catalogue cannot use.'),
-});
+};
+export type Common = z.infer<z.ZodObject<typeof common>>;
+
+const ignoredIds = z.array(qid).describe('Taste ids the catalogue cannot use.');
+
+export const recommendResponse = z.looseObject({ items: z.array(pick), understood, ...common, ignoredIds });
 export type RecommendAnswer = z.infer<typeof recommendResponse>;
+
+export const similarResponse = z.looseObject({
+  seed: film.describe('The film the picks are like.'),
+  alternatives: z.array(film).describe('Other films the title may mean. Send the id of one to start from it.'),
+  items: z.array(pick),
+  ...common,
+  ignoredIds,
+});
+export type SimilarAnswer = z.infer<typeof similarResponse>;
+
+export const searchResponse = z.looseObject({ items: z.array(film), ...common });
+export type SearchAnswer = z.infer<typeof searchResponse>;
+
+export const factsResponse = z.looseObject({ film: filmFacts, ...common });
+export type FactsAnswer = z.infer<typeof factsResponse>;

@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { recommendationLog } from '../db/schema.ts';
 import { COMPANIES } from '../engine/about.ts';
+import { MODIFIERS } from '../engine/modifiers.ts';
 import { MOOD_IDS } from '../engine/moods.ts';
 import { DEFAULT_K, recommend } from '../engine/recommend.ts';
 import type { RecommendProfile } from '../engine/types.ts';
@@ -16,7 +17,7 @@ import { latestReactions, type LoggedLines } from './reactions.ts';
 import { KEY_RE, opening, type TitleMark } from './reason-line.ts';
 import { recommendCore, type Understood } from './recommend-core.ts';
 import { requestDay } from './request-day.ts';
-import { MODIFIERS, REQUEST_PARTS } from './request-parts.ts';
+import { REQUEST_PARTS } from './request-parts.ts';
 import type { Runtime } from './runtime.ts';
 
 /** A Wikidata QID; the length cap keeps a long digit string out of the regex and the query. */

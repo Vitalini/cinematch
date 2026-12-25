@@ -1,7 +1,6 @@
-import type { RecommendRequest, SeedModifier } from '../engine/types.ts';
+import { MODIFIERS } from '../engine/modifiers.ts';
+import type { RecommendRequest } from '../engine/types.ts';
 import { APPLIED_BOUNDS, APPLIED_WORDS, type AppliedWord, type ParsedText } from './parse-text.ts';
-
-export const MODIFIERS = ['lighter', 'darker', 'shorter', 'faster', 'newer'] as const satisfies readonly SeedModifier[];
 
 /**
  * The parts of a request a person can take back one at a time. The viewer's age rule, the never

@@ -1,7 +1,8 @@
-import { sql } from 'drizzle-orm';
+import { sql, type SQL } from 'drizzle-orm';
 import type { Db } from '../../db/client.ts';
 import { isFresh, yearOnly } from '../../engine/fresh.ts';
 import type { AxisPoint } from '../../engine/moods.ts';
+import type { MoodId } from '../../engine/types.ts';
 import { textArray } from '../candidates.ts';
 import { filmEffective, moodEffective } from '../overrides.ts';
 import type { CoreFilm } from '../recommend-core.ts';
@@ -56,6 +57,30 @@ export async function publicFilms(db: Db, ids: readonly string[], today: string)
     where f.id = any(${textArray(ids)}) and not f.hidden`);
   const byId = new Map(res.rows.map((r) => [r.id, toFilm(r, today)]));
   return ids.flatMap((id) => byId.get(id) ?? []);
+}
+
+/** What the facts of one film add to `PublicFilm`. The stored lead is the only article text read here. */
+export interface FilmDetails {
+  directors: string[];
+  cast: string[];
+  /** The best-fitting moods, the best first. */
+  moods: MoodId[];
+  /** The first sentences of the article, the article and the revision they come from. */
+  lead: string | null;
+  article: string | null;
+  revision: string | null;
+}
+
+const namesOf = (qids: SQL) => sql`array(select p.name from unnest(${qids}) with ordinality as q(person_id, n) join person p on p.id = q.person_id order by q.n)`;
+
+export async function publicDetails(db: Db, id: string): Promise<FilmDetails | null> {
+  const res = await db.execute<FilmDetails & Record<string, unknown>>(sql`
+    select ${namesOf(sql`f.director_qids`)} as directors, ${namesOf(sql`f.cast_qids`)} as "cast",
+      array(select x->>'id' from film_mood m, jsonb_array_elements(m.moods) with ordinality as e(x, n) where m.film_id = f.id order by e.n) as moods,
+      t.lead_excerpt as lead, f.enwiki_title as article, t.wp_revid::text as revision
+    from film f left join film_text t on t.film_id = f.id
+    where f.id = ${id}`);
+  return res.rows[0] ?? null;
 }
 
 /** The fields a caller gets. */
