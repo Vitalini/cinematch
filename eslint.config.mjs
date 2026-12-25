@@ -25,7 +25,7 @@ const profileBan = (from, modules = PROFILE_MODULES) => ({
   ],
 });
 /** The folder `src/server/` as a file below it, or below `src/app/`, writes it. */
-const FROM_BELOW = '(\\.\\./)+(server/)?';
+const FROM_BELOW = '(\\./)?(\\.\\./)+(server/)?';
 
 export default tseslint.config(
   { ignores: ['node_modules/', 'data/', '.data/', '.cache/', '.next/', '.next-*/', '.playwright-mcp/', '.worktrees/', '.gate-logs/', 'coverage/', 'drizzle/', 'next-env.d.ts', 'playwright-report/', 'test-results/'] },
@@ -65,7 +65,7 @@ export default tseslint.config(
   },
   {
     // No public answer depends on a stored profile. Only the public runtime may open the shared one.
-    files: ['src/server/public/**/*.ts', 'src/app/api/public/**/*.ts'],
+    files: ['src/server/public/**/*.ts', 'src/app/api/public/**/*.{ts,tsx,js,jsx}'],
     ignores: ['**/__tests__/**', 'src/server/public/runtime.ts'],
     rules: { 'no-restricted-imports': ['error', profileBan(FROM_BELOW, [...PROFILE_MODULES, 'runtime'])] },
   },

@@ -237,7 +237,7 @@ describe('the modules behind a public route', () => {
   it('include no module that reads or writes a profile, and one door to the runtime', () => {
     const door = 'src/server/public/runtime.ts';
     const seen = new Map<string, string[]>();
-    const queue = globSync('src/app/api/public/v1/**/route.ts', { cwd: fromRoot() }).map((f) => fromRoot(f));
+    const queue = globSync('src/app/api/public/**/route.{ts,tsx,js,jsx}', { cwd: fromRoot() }).map((f) => fromRoot(f));
     expect(queue).toHaveLength(6);
     for (let file = queue.pop(); file; file = queue.pop()) {
       const name = relative(fromRoot(), file);

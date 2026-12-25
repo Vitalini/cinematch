@@ -216,7 +216,7 @@ describe('the body', () => {
 });
 
 it('stands in front of every public route file, and opens nothing of the app API', () => {
-  const files = globSync('src/app/api/public/**/*.ts', { cwd: fromRoot() });
+  const files = globSync('src/app/api/public/**/*.{ts,tsx,js,jsx}', { cwd: fromRoot() });
   expect(files.length).toBeGreaterThan(0);
   for (const file of files) {
     const code = readFileSync(fromRoot(file), 'utf8');

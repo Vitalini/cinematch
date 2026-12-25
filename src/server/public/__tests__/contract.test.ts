@@ -41,7 +41,7 @@ describe('the description', () => {
   });
 
   it('has one row for each route file, with its method and operation', () => {
-    const files = globSync('src/app/api/public/**/*.ts', { cwd: fromRoot() }).map((file) => {
+    const files = globSync('src/app/api/public/**/*.{ts,tsx,js,jsx}', { cwd: fromRoot() }).map((file) => {
       const [, method, op] = /= publicRoute\('(\w+)', (\w+)\);/.exec(readFileSync(fromRoot(file), 'utf8')) ?? [];
       return `${method} ${file.replace(/^src\/app\/api\/public\/v1|\/route\.ts$/g, '').replace(/\[(\w+)\]/g, '{$1}')} ${op}`;
     });
