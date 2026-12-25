@@ -32,3 +32,5 @@ List the old bound, the new one and what can now go wrong. Give each a verdict i
 
 ## Detect it again
 For the former compact cards the bounds were: at most 216 px per card and 1,130 px for five picks. The measured values were 202 px and 1,058 px. A measurement below the bound is not a new required exact value.
+
+2026-12-25: The first look at the running app found the hidden shelf, not the suite. In `e2e/new-releases.spec.ts`, the mood test checks the entry button against the dock. After the jump, the heading only has to pass `toBeInViewport()`. One pixel counts, even behind the fixed bar. For a first-screen claim, measure before any scroll. Check both sides, the top and the bottom of the whole box. Its bottom must not pass the nearer of the viewport edge and the top of the dock. Repeat after the jump for the heading. Check Tonight with the first-visit line, after dismissal and with the taste line. Assert which line is present before measuring.

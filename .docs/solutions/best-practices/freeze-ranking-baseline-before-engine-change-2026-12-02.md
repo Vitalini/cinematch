@@ -41,3 +41,5 @@ Use a merge commit without rebasing the recorded branch. After the score a rebas
 
 ## Detect it again
 Run both identity tests without regenerating their fixtures. The merged changes also left the empty-answer golden scores unchanged: main 0.642, relevance 0.560 and mood 0.433.
+
+2026-12-25: Compare the same request and rows with the earlier code, not just with an empty table on the new branch. In `layer.test.ts`, five ordered ids match for mood and text with and without TMDB data. That does not prove identical replies across versions. Compare `src/server/films.ts` at `b238c3d^1` and `b238c3d`: a fresh row used to supply `tmdb.posterUrl` (an address or null), `voteAverage` and `voteCount` even without a token. Without a token the whole `tmdb` field now disappears. With display on and a token, the two rating fields remain but `posterUrl` is gone even with images off. With images enabled, available pictures have tags under `images`, not outside addresses.

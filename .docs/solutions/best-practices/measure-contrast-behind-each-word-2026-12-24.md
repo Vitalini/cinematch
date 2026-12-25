@@ -24,3 +24,5 @@ tags: [contrast, scenes, accessibility]
 In both themes, wait for the picture and fonts. Save each word's bounds and computed colour. Hide the ink and shadows without moving the text. On the resulting screenshot, compare each background pixel with the same pixel painted with the ink. Fail below 4.5:1. Require words outside the header so an empty scene cannot pass.
 
 `e2e/open-film.spec.ts` checks real picks, then forces the picture to all white and all black. Keep the check after reopening the chooser too. The extremes test the shade; reopening tests its position.
+
+2026-12-25: Hiding the ink for the background shot can start a colour transition. A second reading then catches a control halfway back from transparent and reports faint text. In `e2e/contrast.ts`, turn transitions off while hiding the ink. Remove the temporary style and finish any colour transitions before reading again. This measures the resting colour the page supplies. It changes neither that colour nor the background to make the check pass.
