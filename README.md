@@ -443,6 +443,9 @@ behaves exactly as with no keys, and each command prints `SKIP: <reason>` and ex
      comes later is not served until a restart. The repository does not hold the logo. Without it no image shows.
   3. Run `npm run tmdb:enrich`. It asks TMDB for the rating and the image paths of the films. It downloads
      no image. A running server with its admin on does the work itself, as the job `tmdb-enrich`.
+     Only the server reads `.env.local`. A command in a terminal does not: put `TMDB_API_TOKEN` in the
+     environment of that terminal, else the command prints `SKIP` and stores nothing. The same holds for
+     `DATABASE_URL`, and for the `ADMIN_TOKEN` of a running server.
   4. Open the app. The server fetches an image when a page first needs it. The browser asks only your
      server. When the image host is slow or fails, the film keeps its drawn scene.
 
@@ -458,7 +461,8 @@ behaves exactly as with no keys, and each command prints `SKIP: <reason>` and ex
   with none of these needs a restart. Run `npm run tmdb:enrich` again to renew rows over 150 days old.
 - **How to remove it**: `npm run tmdb:purge` deletes all rows and image files at once; with a Postgres database, stop the
   server first. A browser can keep an image for one more day, and a backup made earlier still holds
-  the rows: delete those backups too.
+  the rows: delete those backups too. The command needs no TMDB token, and it does not read `.env.local`
+  either: step 3 says what that means for `DATABASE_URL` and `ADMIN_TOKEN`.
 - **LLM wording** has a 4-second timeout, no retry and a daily call cap. On any error the request
   falls back to the rules and templates. A reworded line that mentions a film, person or figure
   outside the pick's own facts is dropped.
@@ -1010,6 +1014,8 @@ beside a server of yours, but not beside the specs. A new state is one entry in 
   goes. A save on its way gets ten seconds to finish; if it then fails, no "Try again" shows. A browser
   that blocks its storage cannot tell its other tabs, and keeps no request between two screens. When
   the tab with Admin is closed during a restore, the others load at its start and not at its end.
+- **Country and language are not stored** for the films of the catalogue, so "a new French comedy" cannot
+  look for French films.
 - **Suitability data are incomplete.** Ratings do not cover every film. Estimated ages can differ
   from an independent tagger's ages. Known ratings remain part of the suitability check.
 - **About you answers are recommendation inputs, not a parental control.** Never genres and
