@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react';
 import type { Shot } from '../art/scene.ts';
-import { filmImageAddress } from '../data/tmdb/image-address.ts';
+import { filmImageAddress, type ImageKind } from '../data/tmdb/image-address.ts';
 import { artAddress, artGround, type ArtFilm, type ArtSize } from './film-art.ts';
 import { followImage, imageSize, imageStarts, useFilmImages } from './film-image.ts';
 import { useDark } from './theme-choice.ts';
@@ -24,18 +24,19 @@ interface FilmArtProps {
 }
 
 /**
- * The film's picture: its backdrop in a wide place while film images are on, else its own scene. It
- * fills its parent, and the parent sets the size, so the picture never moves the page. The box has the
- * scene's colours from the first paint; the picture comes when the box is near the screen. A box in a
- * `hidden` card has no place, so it draws nothing. The title always stands beside the picture, so the
+ * The film's picture: while film images are on, its poster in a small place and its backdrop in a wide
+ * one; else its own scene. It fills its parent, and the parent sets the size, so the picture never moves
+ * the page. The box has the scene's colours from the first paint; the picture comes when the box is near
+ * the screen. A box in a `hidden` card has no place, so it draws nothing. The title always stands beside the picture, so the
  * picture has no words of its own.
  */
 export function FilmArt({ film, size, shot, near: margin = NEAR, drawn = false }: FilmArtProps) {
   const box = useRef<HTMLSpanElement>(null);
   const [near, setNear] = useState(false);
   const ground = useMemo(() => artGround(film), [film]);
-  const images = useFilmImages() && !drawn && size !== 'thumb';
-  const tag = images ? film.images?.backdrop : undefined;
+  const kind = size === 'thumb' ? 'poster' : 'backdrop';
+  const images = useFilmImages() && !drawn;
+  const tag = images ? film.images?.[kind] : undefined;
 
   useEffect(() => {
     if (near) return;
@@ -47,7 +48,7 @@ export function FilmArt({ film, size, shot, near: margin = NEAR, drawn = false }
   const scene = <Scene film={film} size={size} shot={shot} />;
   return (
     <span ref={box} className={`film-art film-art-${size}`} style={{ background: ground }} data-testid="film-art">
-      {near && (tag ? <Backdrop key={`${film.id} ${tag}`} box={box} filmId={film.id} tag={tag} scene={scene} /> : scene)}
+      {near && (tag ? <Photo key={`${film.id} ${tag}`} box={box} filmId={film.id} kind={kind} tag={tag} scene={scene} /> : scene)}
     </span>
   );
 }
@@ -58,10 +59,10 @@ function Scene({ film, size, shot }: Pick<FilmArtProps, 'film' | 'size' | 'shot'
 }
 
 /**
- * The film's backdrop. The scene is drawn only when the image must wait, is late or fails, because it is a
+ * An image of the film. The scene is drawn only when the image must wait, is late or fails, because it is a
  * decoded picture too; it leaves once the image has covered it.
  */
-function Backdrop({ box, filmId, tag, scene }: { box: RefObject<HTMLSpanElement | null>; filmId: string; tag: string; scene: ReactNode }) {
+function Photo({ box, filmId, kind, tag, scene }: { box: RefObject<HTMLSpanElement | null>; filmId: string; kind: ImageKind; tag: string; scene: ReactNode }) {
   const image = useRef<HTMLImageElement>(null);
   const [address, setAddress] = useState<string | null>(null);
   const [drawn, setDrawn] = useState(false);
@@ -70,9 +71,9 @@ function Backdrop({ box, filmId, tag, scene }: { box: RefObject<HTMLSpanElement 
   useEffect(() => {
     // On a phone the box of the open film is wider than what shows of it, so its parent is measured.
     const { clientWidth, clientHeight } = box.current!.parentElement!;
-    const next = filmImageAddress(filmId, 'backdrop', imageSize('backdrop', clientWidth, clientHeight, devicePixelRatio), tag);
+    const next = filmImageAddress(filmId, kind, imageSize(kind, clientWidth, clientHeight, devicePixelRatio), tag);
     return imageStarts.ask(next, !matchMedia('(min-width: 640px)').matches, () => setAddress(next), () => setDrawn(true));
-  }, [box, filmId, tag]);
+  }, [box, filmId, kind, tag]);
 
   useEffect(() => {
     if (!address) return;
@@ -97,7 +98,7 @@ function Backdrop({ box, filmId, tag, scene }: { box: RefObject<HTMLSpanElement 
   return (
     <>
       {drawn && scene}
-      {address && <img ref={image} className="film-photo" src={address} alt={''} decoding="async" draggable={false} data-shown={shown || undefined} />}
+      {address && <img ref={image} className={kind === 'poster' ? 'film-photo film-poster' : 'film-photo'} src={address} alt={''} decoding="async" draggable={false} data-shown={shown || undefined} />}
     </>
   );
 }

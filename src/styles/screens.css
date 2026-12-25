@@ -1099,7 +1099,33 @@ html:has(.about-bar) {
 }
 
 .film-rows-crops {
+  --crop-width: 86px;
+  --crop-height: 78px;
+  --crop-gap: 11px;
+
   gap: var(--space-4);
+}
+
+/* The new releases always have portraits, every other list has them with film images on. */
+:is(.release-films, .credited-page) .film-rows-crops {
+  --crop-width: 60px;
+  --crop-height: 90px;
+  --crop-gap: 14px;
+}
+
+@media (max-width: 359px) {
+  :is(.release-films, .credited-page) .film-rows-crops {
+    --crop-width: 52px;
+    --crop-height: 78px;
+  }
+}
+
+@media (min-width: 640px) {
+  :is(.release-films, .credited-page) .film-rows-crops {
+    --crop-width: 68px;
+    --crop-height: 102px;
+    --crop-gap: 20px;
+  }
 }
 
 .film-rows-crops .film-row-head {
@@ -1107,18 +1133,22 @@ html:has(.about-bar) {
 }
 
 .film-rows-crops .film-row-main {
-  gap: 11px;
-  min-height: 78px;
+  gap: var(--crop-gap);
+  min-height: var(--crop-height);
   padding: 0;
 }
 
 .film-row-crop {
   position: relative;
   overflow: clip;
-  width: 86px;
-  height: 78px;
+  width: var(--crop-width);
+  height: var(--crop-height);
   flex: none;
   border-radius: var(--radius-crop);
+}
+
+:is(.release-films, .credited-page) .film-row-crop {
+  border-radius: var(--radius-s);
 }
 
 .film-rows-crops .film-row-title {
@@ -1144,7 +1174,7 @@ html:has(.about-bar) {
 /* A message is longer than the button it replaces: it stands under the text. */
 .film-rows-crops .film-row-head > :is(.inline-message, :has(> .inline-message)) {
   grid-column: 1 / -1;
-  margin-left: 97px;
+  margin-left: calc(var(--crop-width) + var(--crop-gap));
 }
 
 /* A narrow phone has no room for the button beside the title, so it stands under the text. */
@@ -1152,7 +1182,7 @@ html:has(.about-bar) {
   .film-rows-crops .film-row-head > :not(.film-row-main) {
     grid-column: 1 / -1;
     justify-self: start;
-    margin-left: 97px;
+    margin-left: calc(var(--crop-width) + var(--crop-gap));
   }
 }
 
@@ -1260,21 +1290,11 @@ html:has(.about-bar) {
   }
 
   .film-rows-crops {
+    --crop-width: 126px;
+    --crop-height: 88px;
+    --crop-gap: var(--space-4);
+
     gap: var(--space-5) 50px;
-  }
-
-  .film-rows-crops .film-row-main {
-    gap: var(--space-4);
-    min-height: 88px;
-  }
-
-  .film-row-crop {
-    width: 126px;
-    height: 88px;
-  }
-
-  .film-rows-crops .film-row-head > :is(.inline-message, :has(> .inline-message)) {
-    margin-left: 142px;
   }
 
   .film-rows-scenes {
@@ -2048,17 +2068,6 @@ button.release-line {
   margin: var(--space-5) 0 var(--space-4);
 }
 
-.release-films .film-row-main {
-  gap: 14px;
-  min-height: 90px;
-}
-
-.release-films .film-row-crop {
-  width: 60px;
-  height: 90px;
-  border-radius: var(--radius-s);
-}
-
 /* The facts name the day and the channel, so a closed row shows them whole. */
 .release-films .film-rows .film-row-main .film-row-meta {
   white-space: normal;
@@ -2081,25 +2090,6 @@ button.release-line {
 
 .release-facts dt {
   flex-basis: 9rem;
-}
-
-@media (max-width: 359px) {
-  .release-films .film-row-crop {
-    width: 52px;
-    height: 78px;
-  }
-}
-
-@media (min-width: 640px) {
-  .release-films .film-row-main {
-    gap: 20px;
-    min-height: 102px;
-  }
-
-  .release-films .film-row-crop {
-    width: 68px;
-    height: 102px;
-  }
 }
 
 /* The open chooser has the line over the moods, so the pick under it has no way of its own. */

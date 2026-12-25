@@ -7,6 +7,7 @@ import type { Pick } from '../../server/recommend-service.ts';
 import { filmFacts } from '../film-label.ts';
 import { FilmCard, type CardControls } from '../FilmCard.tsx';
 import { FilmDetail } from '../FilmDetail.tsx';
+import { FilmImagesProvider } from '../film-image.ts';
 import { PickList } from '../PickList.tsx';
 
 const film = (over: Partial<FilmView> = {}): FilmView => ({
@@ -145,6 +146,18 @@ describe('the detail of a film', () => {
     const bare = renderToStaticMarkup(createElement(FilmDetail, { film: film({ excerpt: null, wikipediaUrl: null, directors: [], criticScore: null, awardWins: 0 }) }));
     expect(bare).not.toContain('detail-section');
     expect(bare).toMatch(/^<p class="card-source"><a[^>]*data-testid="films-like-this"[^>]*href="\/\?like=Q\w+"/);
+  });
+
+  it('has the poster beside the facts only with film images on and a film that has one', () => {
+    const about = (on: boolean, images?: FilmView['images']) => renderToStaticMarkup(createElement(FilmImagesProvider, { value: on }, createElement(FilmDetail, { film: film({ images }) })));
+    const plain = about(false);
+    expect(plain).not.toMatch(/detail-about|detail-poster/);
+    expect(about(false, { poster: 'aa', backdrop: 'bb' })).toBe(plain);
+    expect(about(true, { backdrop: 'bb' })).toBe(plain);
+    const html = about(true, { poster: 'aa' });
+    const order = ['data-testid="detail-poster"', 'A clerk lends his flat to his bosses.', '<dt>Director</dt>', 'data-testid="films-like-this"'].map((part) => html.indexOf(part));
+    expect(order).not.toContain(-1);
+    expect(order).toEqual([...order].sort((a, b) => a - b));
   });
 });
 

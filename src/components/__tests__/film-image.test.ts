@@ -16,6 +16,18 @@ describe('the file for a place', () => {
   ])('%s', (_place, width, height, once, twice) => {
     expect([1, 2, 3].map((density) => imageSize('backdrop', width, height, density))).toEqual([once, twice, twice]);
   });
+
+  it.each([
+    ['a choice, 390', 52, 78, 'w154', 'w154'],
+    ['a choice, 640', 62, 93, 'w154', 'w154'],
+    ['a choice, 1440', 48, 72, 'w154', 'w154'],
+    ['a row, 390', 60, 90, 'w154', 'w154'],
+    ['a row, 1440', 68, 102, 'w154', 'w154'],
+    ['the detail, 390', 76, 114, 'w154', 'w154'],
+    ['the detail, 1440', 104, 156, 'w154', 'w342'],
+  ])('%s', (_place, width, height, once, twice) => {
+    expect([1, 2, 3].map((density) => imageSize('poster', width, height, density))).toEqual([once, twice, twice]);
+  });
 });
 
 describe('the images that start', () => {

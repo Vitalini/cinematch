@@ -1,9 +1,10 @@
-import { expect, test, type Locator, type Page } from '@playwright/test';
+import { expect, request, test, type Locator, type Page } from '@playwright/test';
 import { fixtureImages } from '../src/db/fixture-images.ts';
 import { t } from '../src/i18n/index.ts';
 import { CONSUMER_ROUTES, fillProfile, openRoute } from './consumer-routes.ts';
 import { faint } from './contrast.ts';
-import { askMood, showPick } from './pick-helpers.ts';
+import { openRow, searchRow } from './lists.ts';
+import { askMood, pickCards, showPick } from './pick-helpers.ts';
 import { openTaste } from './taste.ts';
 import { inTheme } from './theme.ts';
 
@@ -21,28 +22,34 @@ const PICTURES = {
   face: svg('<rect width="1280" height="720" fill="#7d9bb0"/><path d="M0 560 420 380l420 160 440-190v370H0z" fill="#46604f"/><path d="M470 720q20-170 210-170t210 170z" fill="#8c3f35"/><ellipse cx="680" cy="330" rx="130" ry="170" fill="#d9a583"/><circle cx="635" cy="305" r="13"/><circle cx="725" cy="305" r="13"/><path d="M630 410q50 40 100 0" fill="none" stroke="#5b2a22" stroke-width="10"/>'),
 };
 type Picture = keyof typeof PICTURES;
+/** The middle of a picture as a poster, two wide and three high. */
+const poster = (picture: Picture) => PICTURES[picture].replace('width="1280"', 'width="480" viewBox="440 0 480 720"');
+const TAG = '0123456789ab';
 
 /** Answers every image request, and counts them. */
 async function images(page: Page, { picture = 'face' as Picture, after = 0, status = 200 } = {}) {
   const now = { picture, asked: [] as string[] };
   await page.route(IMAGES, async (route) => {
-    now.asked.push(route.request().url());
+    const address = route.request().url();
+    now.asked.push(address);
     if (after) await new Promise((done) => setTimeout(done, after));
-    await route.fulfill(status === 200 ? { contentType: 'image/svg+xml', headers: { 'cache-control': 'no-store' }, body: PICTURES[now.picture] } : { status });
+    await route.fulfill(status === 200 ? { contentType: 'image/svg+xml', headers: { 'cache-control': 'no-store' }, body: address.includes('/poster/') ? poster(now.picture) : PICTURES[now.picture] } : { status });
   });
   return now;
 }
 
-/** Gives every pick a backdrop and the first one a long title. */
-async function pictured(page: Page) {
+/** Gives every pick a backdrop, these ones a poster too, and the first one a title. */
+async function pictured(page: Page, { posters = [] as number[], title = LONG_TITLE } = {}) {
   await page.route('**/api/v1/recommend', async (route) => {
     const response = await route.fetch();
     const body = await response.json();
-    for (const { film } of body.items) film.images = { backdrop: '0123456789ab' };
-    body.items[0].film.title = LONG_TITLE;
+    for (const [i, { film }] of body.items.entries()) film.images = { backdrop: TAG, ...(posters.includes(i) && { poster: TAG }) };
+    body.items[0].film.title = title;
     await route.fulfill({ response, json: body });
   });
 }
+
+const ALL = [0, 1, 2, 3, 4];
 
 const photo = (place: Locator) => place.locator('.film-photo[data-shown]');
 const scene = (place: Locator) => place.locator('.film-art > img:not(.film-photo)');
@@ -113,7 +120,7 @@ test('a phone starts six images before the first act, and the others after it', 
     const response = await route.fetch();
     const lists = await response.json();
     const [first] = lists.watchlist;
-    lists.watchlist = Array.from({ length: 9 }, (_, i) => ({ ...first, film: { ...first.film, id: `Q${i + 1}`, title: `Film ${i + 1}`, images: { backdrop: '0123456789ab' } } }));
+    lists.watchlist = Array.from({ length: 9 }, (_, i) => ({ ...first, film: { ...first.film, id: `Q${i + 1}`, title: `Film ${i + 1}`, images: { backdrop: TAG } } }));
     await route.fulfill({ response, json: lists });
   });
   const { asked } = await images(page);
@@ -133,7 +140,7 @@ test('a phone starts six images before the first act, and the others after it', 
 for (const [name, answer] of [['at once', {}], ['after 3 s', { after: 3000 }], ['with 404', { status: 404 }]] as const) {
   test(`nothing moves and no box is empty when an image answers ${name}`, async ({ page }) => {
     const { asked } = await images(page, answer);
-    await pictured(page);
+    await pictured(page, { posters: ALL });
     await openTaste(page);
     const row = picturedRow(page);
     const settledIn = async (place: Locator) => {
@@ -151,8 +158,12 @@ for (const [name, answer] of [['at once', {}], ['after 3 s', { after: 3000 }], [
     await settledIn(name === 'with 404' ? page.locator('.scene-row').first() : row);
     expect(await shiftInside(page, '.taste-rows')).toBe(0);
     await askMood(page);
-    await settledIn(page.locator('.card-scene').filter({ visible: true }));
-    expect(await shiftInside(page, '.card-scene')).toBe(0);
+    await Promise.all([page.locator('.card-scene').filter({ visible: true }), page.locator('.pick-thumb-art').first()].map(settledIn));
+    expect(await shiftInside(page, '.card-scene, .pick-thumbs')).toBe(0);
+    const detail = page.getByTestId('detail-poster').filter({ visible: true });
+    await detail.scrollIntoViewIfNeeded();
+    await settledIn(detail);
+    expect(await shiftInside(page, '.card-list')).toBe(0);
     if (name === 'with 404') expect(new Set(asked).size, 'no second try').toBe(asked.length);
   });
 }
@@ -166,17 +177,26 @@ for (const theme of ['light', 'dark'] as const) {
       test('every word over an image has a contrast of 4.5:1 on the pixels behind it', async ({ page }) => {
         test.setTimeout(120_000);
         const now = await images(page);
-        await pictured(page);
+        await pictured(page, { posters: ALL });
         await openTaste(page);
         await save(page, SAVED);
         for (const picture of ['white', 'black', 'checker'] as const) {
           now.picture = picture;
           await askMood(page);
           for (const n of [0, 1]) {
-            await expect(photo(await showPick(page, n))).toBeVisible();
+            await expect(photo((await showPick(page, n)).locator('.card-scene'))).toBeVisible();
             await settled(page);
             expect.soft(await faint(page), `the open film ${n + 1}, ${picture}`).toEqual([]);
           }
+          const about = page.locator('.detail-about').filter({ visible: true });
+          await about.evaluate((el) => el.scrollIntoView({ block: 'center', behavior: 'instant' }));
+          await expect(photo(about)).toBeVisible();
+          await settled(page);
+          expect.soft(await faint(page, '.detail-about'), `the detail beside its poster, ${picture}`).toEqual([]);
+          await page.goto('/search?q=chef');
+          await expect(photo(searchRow(page, 'Chef'))).toBeVisible();
+          await settled(page);
+          expect.soft(await faint(page, '[data-testid="search-film"]'), `a row beside its poster, ${picture}`).toEqual([]);
           for (const path of ['/onboarding', '/list']) {
             await page.goto(path);
             const row = picturedRow(page);
@@ -193,9 +213,9 @@ for (const theme of ['light', 'dark'] as const) {
         await pictured(page);
         await askMood(page);
         const card = await showPick(page, 1);
-        await expect(photo(card)).toBeVisible();
+        await expect(photo(card.locator('.card-scene'))).toBeVisible();
         await settled(page);
-        const [box, place] = [(await photo(card).boundingBox())!, (await card.locator('.card-scene').boundingBox())!];
+        const [box, place] = [(await photo(card.locator('.card-scene')).boundingBox())!, (await card.locator('.card-scene').boundingBox())!];
         expect(box.x + box.width).toBeCloseTo(place.x + place.width, 0);
         expect(box.height).toBeCloseTo(place.height, 0);
         await page.screenshot({ path: test.info().outputPath(`open-film-${theme}-${viewport.width}.png`) });
@@ -203,6 +223,205 @@ for (const theme of ['light', 'dark'] as const) {
     });
   }
 }
+
+/** The sizes of these boxes in whole pixels, each size once. */
+const sizes = async (boxes: Locator) => {
+  await expect(boxes.filter({ visible: true }).first()).toBeVisible();
+  return [...new Set(await boxes.evaluateAll((all) => (all as HTMLElement[]).filter((el) => el.checkVisibility()).map((el) => `${Math.round(el.offsetWidth)}x${Math.round(el.offsetHeight)}`)))];
+};
+/** The film pictures that are decoded: scenes and images, not a logo. */
+const decoded = (page: Page) => page.evaluate(() => [...document.querySelectorAll<HTMLImageElement>('.film-art > img')].filter((img) => img.complete && img.naturalWidth > 0).length);
+/** The words that lie on a small picture. Words for a screen reader only have a box and no ink. */
+const wordsOnPosters = (page: Page) =>
+  page.evaluate(() => {
+    const boxes = [...document.querySelectorAll('.film-art-thumb')].filter((el) => el.checkVisibility()).map((el) => el.getBoundingClientRect());
+    const found: string[] = [];
+    const walk = document.createTreeWalker(document.querySelector('main')!, NodeFilter.SHOW_TEXT);
+    while (walk.nextNode()) {
+      const parent = walk.currentNode.parentElement!;
+      if (!walk.currentNode.textContent!.trim() || !parent.checkVisibility() || parent.closest('.visually-hidden')) continue;
+      const range = document.createRange();
+      range.selectNodeContents(walk.currentNode);
+      for (const r of range.getClientRects()) if (r.width > 1 && boxes.some((b) => r.left < b.right && r.right > b.left && r.top < b.bottom && r.bottom > b.top)) found.push(walk.currentNode.textContent!);
+    }
+    return found;
+  });
+
+test('every small picture is a portrait of its place and width, whatever the film has', async ({ page }) => {
+  test.setTimeout(120_000);
+  await images(page);
+  await pictured(page, { posters: [0, 2, 4] });
+  await fillProfile(page);
+  const choice = (w: number) => (w < 379 ? '44x66' : w < 640 ? '52x78' : w < 1000 ? '62x93' : '48x72');
+  const row = (w: number) => (w < 360 ? '52x78' : w < 640 ? '60x90' : '68x102');
+  const detail = (w: number) => (w < 360 ? '60x90' : w < 1000 ? '76x114' : '104x156');
+  const crop = '.film-row-crop';
+  for (const [open, places] of [
+    [() => askMood(page), [['.pick-thumb-art', choice], ['.detail-poster', detail]]],
+    [() => page.goto('/search?q=the'), [[`[data-testid="search-film"] ${crop}`, row], [`[data-testid="search-series"] ${crop}`, row]]],
+    [() => page.goto('/you/hidden'), [[crop, row]]],
+  ] as const) {
+    await page.setViewportSize(PHONE);
+    await open();
+    for (const width of [320, 360, 390, 640, 999, 1000, 1440]) {
+      await page.setViewportSize({ width, height: 844 });
+      for (const [place, size] of places) expect.soft(await sizes(page.locator(place)), `${place} at ${width} px`).toEqual([size(width)]);
+      expect.soft(await page.evaluate(() => document.documentElement.scrollWidth), `${places[0][0]}: sideways at ${width} px`).toBeLessThanOrEqual(width);
+      expect.soft(await page.locator('.pick-thumb, .film-row-open, .film-row-action').evaluateAll((all) => all.filter((el) => el.checkVisibility() && Math.min((el as HTMLElement).offsetWidth, (el as HTMLElement).offsetHeight) < 44).map((el) => el.className)), `targets at ${width} px`).toEqual([]);
+      expect.soft(await wordsOnPosters(page), `words on a picture at ${width} px`).toEqual([]);
+    }
+  }
+});
+
+test('of five choices the ones with a poster show it and the others their scene, with no words of their own', async ({ page }) => {
+  await images(page);
+  await pictured(page, { posters: [0, 2, 4] });
+  await askMood(page);
+  const choices = page.locator('.pick-thumb-art');
+  await expect(photo(choices)).toHaveCount(3);
+  await expect(scene(choices)).toHaveCount(2);
+  for (const i of [0, 2, 4]) await expect(photo(choices.nth(i))).toHaveCSS('object-fit', 'contain');
+  await expect(page.locator('.film-art > img:not([alt=""])')).toHaveCount(0);
+});
+
+test('with posters the open film, the choices and the way to the new releases stay on the first screen', async ({ page }) => {
+  await images(page);
+  await pictured(page, { posters: ALL, title: 'Coco' });
+  await page.setViewportSize(PHONE);
+  await askMood(page);
+  const bottom = async (part: Locator) => {
+    const box = (await part.filter({ visible: true }).boundingBox())!;
+    return box.y + box.height;
+  };
+  const dock = (await page.locator('.site-nav').boundingBox())!.y;
+  await settled(page);
+  expect(await bottom(page.locator('[data-action="watchlist"]'))).toBeLessThanOrEqual(480);
+  expect(await bottom(page.getByTestId('pick-thumbs'))).toBeLessThanOrEqual(dock);
+  const way = page.getByTestId('release-entry').filter({ visible: true });
+  if (await way.count()) expect(await bottom(way)).toBeLessThanOrEqual(dock);
+  await page.setViewportSize(LAPTOP);
+  const others = page.locator('.pick-thumb').filter({ visible: true });
+  await expect(others).toHaveCount(4);
+  expect(await bottom(others.last())).toBeLessThanOrEqual(LAPTOP.height);
+});
+
+for (const viewport of [PHONE, LAPTOP]) {
+  for (const deviceScaleFactor of [1, 2, 3]) {
+    test.describe(`${viewport.width} px at ${deviceScaleFactor}x`, () => {
+      test.use({ viewport, deviceScaleFactor });
+
+      test('the first screen of the picks has five or six film pictures, and the open film asks first', async ({ page }) => {
+        const { asked } = await images(page);
+        await pictured(page, { posters: ALL, title: 'Coco' });
+        await askMood(page);
+        // The second page asks for its picks itself, so nobody has done anything before them.
+        for (const time of ['a mood', 'films like one']) {
+          await expect(photo(page.locator('.card-scene').filter({ visible: true }))).toBeVisible();
+          await expect(photo(page.locator('.pick-thumb-art').filter({ visible: true }))).toHaveCount(viewport === PHONE ? 5 : 4);
+          await page.waitForLoadState('networkidle');
+          expect.soft(await decoded(page), time).toBeGreaterThanOrEqual(5);
+          expect.soft(await decoded(page), time).toBeLessThanOrEqual(6);
+          expect.soft(asked.length, `${time}: requests`).toBeLessThanOrEqual(6);
+          expect.soft(asked[0], time).toContain('/backdrop/');
+          asked.length = 0;
+          if (time === 'a mood') await page.goto('/?like=Q20382729');
+        }
+      });
+    });
+  }
+}
+
+test('the detail asks for its poster when it is open and on the screen, and has no gap without one', async ({ page }) => {
+  const { asked } = await images(page);
+  await page.setViewportSize(LAPTOP);
+  await page.goto('/search?q=chef');
+  const chef = searchRow(page, 'Chef');
+  await expect(photo(chef)).toBeVisible();
+  // The row shows the small file and the detail the large one.
+  const large = () => asked.filter((a) => a.includes('/poster/w342')).length;
+  expect(large()).toBe(0);
+  await openRow(chef);
+  await expect(photo(chef.getByTestId('detail-poster'))).toBeVisible();
+  expect(large()).toBe(1);
+
+  await page.goto('/search?q=arrival');
+  const arrival = searchRow(page, 'Arrival');
+  await openRow(arrival);
+  const words = arrival.locator('.card-excerpt');
+  await expect(words).toBeVisible();
+  await expect(arrival.getByTestId('detail-poster')).toHaveCount(0);
+  const [text, section] = await Promise.all([words, arrival.locator('.detail-section', { has: page.locator('.card-excerpt') })].map(async (part) => (await part.boundingBox())!));
+  expect(text!.x).toBeCloseTo(section!.x, 0);
+  expect(asked.filter((a) => a.includes('Q20382729/poster'))).toEqual([]);
+
+  await page.setViewportSize(PHONE);
+  await pictured(page, { posters: ALL });
+  await askMood(page);
+  const poster = page.getByTestId('detail-poster').filter({ visible: true });
+  await expect(photo(page.locator('.pick-thumb-art'))).toHaveCount(5);
+  await expect(poster.locator('img')).toHaveCount(0);
+  await poster.scrollIntoViewIfNeeded();
+  await expect(photo(poster)).toBeVisible();
+  await page.getByTestId('card-more').filter({ visible: true }).click();
+  await expect(pickCards(page).filter({ visible: true }).getByTestId('detail-poster')).toBeHidden();
+});
+
+/** The lists of new releases of the server without a token: its day is today, and the images server has a fixed one. Each catalogue film gets a poster. */
+async function releases(page: Page, baseURL: string, profile = {}) {
+  const plain = new URL(baseURL);
+  plain.port = String(Number(plain.port) - 1);
+  const other = await request.newContext({ baseURL: plain.origin });
+  if (Object.keys(profile).length) expect((await other.patch('/api/v1/profile', { data: profile })).ok()).toBe(true);
+  await page.route('**/api/v1/profile/fresh?**', async (route) => {
+    const list = await (await other.get(`/api/v1/profile/fresh${new URL(route.request().url()).search}`)).json();
+    for (const { film } of list.items) if (film) film.images = { poster: TAG, backdrop: TAG };
+    await route.fulfill({ json: list });
+  });
+}
+const filmsOf = (asked: string[]) => [...new Set(asked.map((a) => a.match(/film-images\/(Q\d+)\//)![1]))].sort();
+/** The new releases of the fixtures that the catalogue has: Arrival, Perfect Days and Paddington 2. */
+const JOINED = ['Q117663112', 'Q20382729', 'Q27590871'];
+const release = (page: Page, title: string) => page.getByTestId('release-row').filter({ has: page.getByRole('heading', { level: 3, name: title, exact: true }) });
+
+test('a new release shows the poster of its catalogue film, and any other film its scene without a request', async ({ page, baseURL }) => {
+  const { asked } = await images(page);
+  await releases(page, baseURL!);
+  await page.goto('/');
+  await expect(page.getByTestId('release-row').first()).toBeAttached();
+  await page.waitForLoadState('networkidle');
+  expect(asked.filter((a) => a.includes('/poster/')), 'before the shelf').toEqual([]);
+  await page.getByTestId('release-shelf').scrollIntoViewIfNeeded();
+  await release(page, 'Arrival').scrollIntoViewIfNeeded();
+  await expect(photo(release(page, 'Arrival').locator('.film-row-crop'))).toBeVisible();
+
+  asked.length = 0;
+  await page.goto('/new-releases');
+  for (const title of ['Arrival', 'Perfect Days', 'Paddington 2', 'The Lantern Ferry']) {
+    const row = release(page, title);
+    await row.scrollIntoViewIfNeeded();
+    await expect((title === 'The Lantern Ferry' ? scene : photo)(row.locator('.film-row-crop'))).toBeVisible();
+  }
+  await page.evaluate(() => scrollTo(0, document.body.scrollHeight));
+  await page.waitForLoadState('networkidle');
+  expect(filmsOf(asked)).toEqual(JOINED);
+  expect(await sizes(page.locator('.film-row-crop'))).toEqual(['60x90']);
+
+  asked.length = 0;
+  await page.goto('/new-releases?view=soon');
+  await expect(page.getByTestId('release-row').first()).toBeVisible();
+  await page.waitForLoadState('networkidle');
+  expect(asked).toEqual([]);
+});
+
+test('a film that a young profile may not see sends no request for its image', async ({ page, baseURL }) => {
+  const { asked } = await images(page);
+  await releases(page, baseURL!, { birthYear: new Date().getUTCFullYear() - 8 });
+  await page.goto('/new-releases');
+  await expect(page.getByRole('heading', { name: 'No new release fits your profile now.' })).toBeVisible();
+  await page.waitForLoadState('networkidle');
+  await expect(page.getByTestId('release-row')).toHaveCount(0);
+  expect(asked).toEqual([]);
+});
 
 test('without a token no page asks for an image or shows the credit', async ({ browser, baseURL }) => {
   test.setTimeout(120_000);
@@ -216,10 +435,20 @@ test('without a token no page asks for an image or shows the credit', async ({ b
   for (const route of CONSUMER_ROUTES) {
     await openRoute(page, route);
     await expect(page.getByTestId('film-credit')).toHaveCount(0);
-    await expect(page.locator('.film-photo, .credited-page')).toHaveCount(0);
+    await expect(page.locator('.film-photo, .credited-page, .detail-poster')).toHaveCount(0);
   }
   await askMood(page);
   await expect(scene(page.locator('.card-scene').filter({ visible: true }))).toBeVisible();
+  // The small pictures keep the shape they had before film images.
+  const crops = () => sizes(page.locator('.film-row-crop'));
+  await page.setViewportSize(PHONE);
+  expect(await sizes(page.locator('.pick-thumb-art'))).toEqual(['63x53']);
+  await page.setViewportSize(LAPTOP);
+  expect(await sizes(page.locator('.pick-thumb-art'))).toEqual(['116x61']);
+  await page.goto('/you/hidden');
+  expect(await crops()).toEqual(['126x88']);
+  await page.setViewportSize(PHONE);
+  expect(await crops()).toEqual(['86x78']);
   expect([...asked, ...logos]).toEqual([]);
   await page.close();
 });

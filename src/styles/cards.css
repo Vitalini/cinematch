@@ -33,6 +33,24 @@
   animation: photo-in var(--dur-fast) var(--ease);
 }
 
+/* A poster is whole and never cropped. The night fills what its file leaves free. */
+.film-art > .film-poster {
+  background: var(--night);
+  object-fit: contain;
+  object-position: 50% 50%;
+}
+
+/* With film images on (.credited-page) every small picture is a portrait, a scene and a series too, so a
+   set keeps one shape. A quiet edge holds a poster of the page's own colour. */
+.credited-page .film-art-thumb::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border: 1px solid color-mix(in srgb, var(--ink) 18%, transparent);
+  border-radius: inherit;
+  pointer-events: none;
+}
+
 .film-art-full::after {
   content: '';
   position: absolute;
@@ -219,6 +237,26 @@
   border-radius: var(--radius-s);
 }
 
+.credited-page .pick-thumb-art {
+  width: 52px;
+  height: 78px;
+  margin-inline: auto;
+}
+
+@media (max-width: 378px) {
+  .credited-page .pick-thumb-art {
+    width: 44px;
+    height: 66px;
+  }
+}
+
+@media (min-width: 640px) {
+  .credited-page .pick-thumb-art {
+    width: 62px;
+    height: 93px;
+  }
+}
+
 .pick-thumb[aria-current='true'] > .pick-thumb-art {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
@@ -401,6 +439,16 @@
     height: 61px;
   }
 
+  .credited-page .pick-thumbs {
+    gap: 12px;
+  }
+
+  .credited-page .pick-thumb-art {
+    width: 48px;
+    height: 72px;
+    margin-inline: 0;
+  }
+
   .pick-thumb-text {
     display: block;
     min-width: 0;
@@ -425,7 +473,7 @@
     transition: transform 650ms var(--ease);
   }
 
-  .pick-thumb:hover img {
+  .pick-thumb:hover img:not(.film-poster) {
     transform: scale(1.06);
   }
 }
@@ -482,6 +530,38 @@
 .detail-title {
   font-size: var(--text-m);
   line-height: var(--leading-l);
+}
+
+/* The poster stands beside the facts; no word lies on it. */
+.detail-about {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: start;
+  gap: 14px;
+}
+
+.detail-poster {
+  width: 76px;
+  height: 114px;
+  border-radius: var(--radius-s);
+}
+
+@media (max-width: 359px) {
+  .detail-poster {
+    width: 60px;
+    height: 90px;
+  }
+}
+
+@media (min-width: 1000px) {
+  .detail-about {
+    gap: 20px;
+  }
+
+  .detail-poster {
+    width: 104px;
+    height: 156px;
+  }
 }
 
 .card-film .feel-panel {
