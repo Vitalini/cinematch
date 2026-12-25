@@ -14,13 +14,15 @@ tags: [e2e, session, profiles]
 
 # Wait for the device cookie before changing a profile
 
-**Lesson:** wait for the screen to finish its first requests before saving a reaction. A visible page is not proof that the browser has a profile.
+**Lesson:** a test that writes through `page.request` calls `startProfile(page)` first. A visible page is not proof that the browser has a profile: a profile starts with the first save, and no visit starts one.
 
 ## Cause
-On a fresh visit to You, the test hid a film while the opening requests were still in flight. The hide went to one profile. A later answer set the device cookie for another, empty profile. The write succeeded, but the browser could no longer see it.
+At the time, every request without a cookie started a profile. On a fresh visit to You, the test hid a film while the opening requests were still in flight. The hide went to one profile. A later answer set the device cookie for another, empty profile. The write succeeded, but the browser could no longer see it.
 
-## Test fix
-In `e2e/hidden-films.spec.ts`, `openYou()` visits `/you` and waits for the element with test id `you` to reach `data-state="ready"`. Only then does the test hide the film. A fixed delay would depend on the machine.
+## Fix
+Only `POST /api/v1/session` starts a profile now, and a write without one gets 409 `no_profile`. The page starts one profile for all its saves and repeats each refused save once (`src/components/api-client.ts`). In a test, `startProfile()` in `e2e/profile-helpers.ts` sends that one request and waits for its answer. The earlier wait for the opening requests of You is gone.
 
-## Open risk
-`src/server/session.ts` still starts a new profile for each session request without a cookie. Two such requests can race on a first visit. The wait orders the test, not the requests of a real visitor.
+Call it also before a test that waits for the answer of the first save: without a profile that answer is the 409.
+
+## What remains
+Two tabs of a browser without Web Locks (an old browser, or plain http on a home network) can start two profiles, when both make their first save before the first start has answered. The saves that went to the first profile in that time are then missing. A browser with Web Locks starts one.

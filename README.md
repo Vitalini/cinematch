@@ -509,7 +509,8 @@ per data folder.
 
 | Route | Does |
 |---|---|
-| `POST /api/v1/recommend` | `{ moodId?, text?, maxRuntimeMin?, company?, seed?, k?, exclude?, drop?, taken? }` → five picks with reason lines; `taken` lists the `whyKey` of the cards that stay, so a new card says something else; `drop` lists parts of the request to leave out, such as `runtime` or `newer`; `understood.unknown?` names words that set no limit; `understood.blocking?` lists, when no film fits, each limit with the films that fit without it; `understood.without?` lists active never genres and `understood.ceiling?` reports the intensity ceiling |
+| `POST /api/v1/session` | starts the anonymous profile of this browser and sets its cookie; with the cookie of a stored profile it changes nothing. Send `content-type: application/json`; a page of another origin gets 403. No other route starts a profile |
+| `POST /api/v1/recommend` | `{ moodId?, text?, maxRuntimeMin?, company?, seed?, k?, exclude?, drop?, taken? }` → five picks with reason lines; `taken` lists the `whyKey` of the cards that stay, so a new card says something else; `drop` lists parts of the request to leave out, such as `runtime` or `newer`; `understood.unknown?` names words that set no limit; `understood.blocking?` lists, when no film fits, each limit with the films that fit without it; `understood.without?` lists active never genres and `understood.ceiling?` reports the intensity ceiling. Without a profile the picks are not stored and `requestId` is `null` |
 | `POST /api/v1/recommend/changed` | `{ requestId, ratingsBefore }` → `changedByRatings`: the shown films that the same request does not give with the earlier ratings; ranks only, stores nothing |
 | `GET /api/v1/search?q=&limit=` | films, series and the titles of matching people, with the profile's seen state and rating |
 | `GET /api/v1/stats` | counts, time on films and series, ratings, favourites, decades and a 12-month timeline |
@@ -522,9 +523,15 @@ per data folder.
 | `DELETE /api/v1/reactions` | `{ filmId, list }` takes a film off `watchlist`, `history`, `hidden` or `not_this` |
 | `PUT`/`DELETE /api/v1/series/watch` | marks a series seen in full or by seasons and rates it, or un-marks it |
 | `GET /api/v1/profile/lists` | watchlist, history, hidden and "not this" films, and watched series |
-| `GET`/`PATCH`/`DELETE /api/v1/profile` | GET returns summary, birthYear and about; PATCH replaces either or both (null clears); DELETE deletes the profile and clears the cookie |
+| `GET`/`PATCH`/`DELETE /api/v1/profile` | GET returns summary, birthYear and about; PATCH replaces either or both (null clears); DELETE deletes the profile, its marks and its request log, and leaves the cookie, which then opens nothing |
 | `GET /api/v1/health` | film and series counts and the language-model state |
 
+A profile starts with the first mark or answer, not with a visit. Without one, the routes that read
+answer as for a new visitor, store nothing and set no cookie. A route that saves answers 409
+`no_profile` and stores nothing: call `POST /api/v1/session`, then send the request again with the
+cookie. `cookie: true` in that answer means that the cookie is valid and its profile was deleted. A
+request that only removes something answers 200 and removes nothing. At most once an hour, a new start
+also deletes the profiles that hold nothing and were not seen for a day.
 
 PATCH accepts `{ birthYear?, about? }` with at least one key. The year is an integer from 1900
 through the current UTC year, or null. An `about` object requires all five fields:
@@ -803,6 +810,12 @@ Log out clears the cookie. Changing the token or `COOKIE_SECRET` invalidates exi
 An admin API request that a page of another site starts (`Sec-Fetch-Site: cross-site`) gets 403,
 also a GET.
 
+`COOKIE_SECRET`, or without it the file `data/secret`, also signs the cookie that opens a profile.
+Change neither, and copy `data/secret` together with the database folder. With another secret, no
+browser can open its earlier profile. The profiles stay in the database, and Admin still shows them.
+The server makes a missing file at the start. It does not start with an empty or damaged one, and it
+does not replace it: put the file back from the copy.
+
 | Variable | Default and purpose |
 |---|---|
 | `ADMIN_TOKEN` | Unset: local mode. Set a value of at least 24 characters to require login on every admin page and API call. |
@@ -812,6 +825,9 @@ also a GET.
 A restore temporarily pauses database access, then resumes automatically. It keeps the replaced
 PGlite folder as a pre-restore copy. Downloads are `.tar.gz` archives. PostgreSQL backup and
 restore are not available here; use `pg_dump` and PostgreSQL restore tools.
+
+A backup from before a profile was deleted brings that profile back. The browser that deleted it opens
+it again, unless it has started a new one. Delete the profile again after such a restore.
 
 ### What stays in the terminal
 

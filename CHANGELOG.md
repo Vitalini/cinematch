@@ -40,6 +40,11 @@ no releases yet.
 - When no film fits, Tonight names each limit with the number of films that fit without it.
 - About says where a profile is kept: on the server, opened by an anonymous cookie.
 - Pages fit phones down to 320 px, and an unknown address shows a page in the style of the app.
+- A profile starts with the first mark or answer, not with a visit. `POST /api/v1/session` is the only
+  request that starts one. Without a profile, picks are answered and not stored (`requestId` is `null`),
+  and a request that saves gets 409 `no_profile`.
+- Reset profile and `DELETE /api/v1/profile` leave the cookie, which then opens nothing. The next save
+  starts a new profile. Profiles that hold nothing and were not seen for a day are deleted.
 
 ### Added
 
@@ -176,6 +181,11 @@ no releases yet.
 
 ### Fixed
 
+- The first marks of a new browser are never split over two profiles when several are saved at once.
+- A failed save says when the browser blocks the cookie that keeps the marks.
+- A deleted profile leaves no line in the request log, also when picks arrive at the same moment.
+- The file `data/secret` is written in one step, and several processes that start at once read the same
+  secret. A damaged file stops the start with an error that names it, and is not replaced.
 - Viewers under 18 no longer get films with an estimated minimum age above their own, whatever the rating and intensity.
 - An original or alternate title typed alone, such as "Le Salaire de la peur", reads as the film's own title.
 - Pick cards and Taste rows show Animation for an animated film instead of its primary genre.
