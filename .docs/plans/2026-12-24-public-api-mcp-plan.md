@@ -485,6 +485,7 @@ Waits on: the redesign branch in `main`.
 | A rest after every call | After engine calls only | A search or the facts of a film cost no scan |
 | Fairness for the engine slot | In `open`, for both slots | One address could fill the search queue too |
 | `PUBLIC_API_TRUST_PROXY` required with `open` | `0` says "no proxy", `1` says "my proxy on this machine" | The operator states it in both cases |
+| `open` without the proxy setting stops the server | Every request answers 500 and the log names the setting | This is what `next start` does with any wrong setting; no call is served |
 
 ### PR B: `feat/mcp-server`
 

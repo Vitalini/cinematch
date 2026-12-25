@@ -57,7 +57,7 @@ type Context = { params: Promise<Record<string, string | string[] | undefined>> 
 async function serve<S extends z.ZodType>(method: Method, op: Operation<S>, address: string, req: Request, context?: Context): Promise<Response> {
   const { limiter, slots } = guards();
   const verdict = limiter.take(address);
-  if (!verdict.ok) return verdict.over === 'total' ? busy(verdict.retryAfterS) : fail(429, 'rate_limited', 'Too many calls in the last minute.', { retryAfterS: verdict.retryAfterS });
+  if (!verdict.ok) return verdict.over === 'total' ? busy(verdict.retryAfterS) : fail(429, 'rate_limited', 'Too many calls in the last minute.', { headers: { 'retry-after': String(verdict.retryAfterS) } });
   const input = method === 'POST' ? await readBody(req, op.request) : readParams(req, op.request, await context?.params);
   if (!input.ok) return input.res;
   const leave = await slots[op.slot].enter(address, req.signal);

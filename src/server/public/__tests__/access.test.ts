@@ -190,7 +190,9 @@ describe('the body', () => {
     work.mockClear();
     const parts = [sized(LIMIT + 1).slice(0, 9000), sized(LIMIT + 1).slice(9000)];
     for (const headers of [[LIMIT + 1], [10], []].map(([length]): Record<string, string> => (length ? { 'content-length': String(length) } : {}))) {
-      await expectError(await POST(streamed(parts, { headers })), 413, 'body_too_large');
+      const res = await POST(streamed(parts, { headers }));
+      expect(res.headers.get('connection')).toBe('close');
+      await expectError(res, 413, 'body_too_large');
     }
     expect(work).not.toHaveBeenCalled();
   });

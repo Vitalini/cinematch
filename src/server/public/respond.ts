@@ -18,11 +18,11 @@ type PublicErrorCode =
 export const json = (body: unknown, status = 200, headers: Record<string, string> = {}): Response =>
   new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json', 'cache-control': 'no-store', ...headers } });
 
-export const fail = (status: number, code: PublicErrorCode, message: string, { issues, retryAfterS }: { issues?: unknown; retryAfterS?: number } = {}): Response =>
-  json({ error: { code, message, ...(issues != null && { issues }) } }, status, retryAfterS == null ? {} : { 'retry-after': String(retryAfterS) });
+export const fail = (status: number, code: PublicErrorCode, message: string, { issues, headers }: { issues?: unknown; headers?: Record<string, string> } = {}): Response =>
+  json({ error: { code, message, ...(issues != null && { issues }) } }, status, headers);
 
 /** Too much work at once: no free slot, the deadline of a call, or the limit of all callers together. */
-export const busy = (retryAfterS = 5) => fail(503, 'busy', 'The server is busy. Try again in a moment.', { retryAfterS });
+export const busy = (retryAfterS = 5) => fail(503, 'busy', 'The server is busy. Try again in a moment.', { headers: { 'retry-after': String(retryAfterS) } });
 
 /** One answer for an unknown id, a hidden film and a film outside the age band, so it does not say which case applies. */
 export const unknownFilm = () => fail(404, 'unknown_film', 'No such film, or not for this age band.');
@@ -47,9 +47,12 @@ function check<S extends z.ZodType>(raw: unknown, schema: S, message: string): R
 const BODY_MAX_BYTES = 16 * 1024;
 const BODY_MS = 5_000;
 
+/** The rest of a refused body is not read, so its connection cannot carry another request. */
+const CLOSE = { headers: { connection: 'close' } };
+
 /** The text of a body, counted while it arrives: a `Content-Length` can be absent or wrong. */
 async function bodyText(req: Request): Promise<{ ok: true; text: string } | { ok: false; res: Response }> {
-  const tooLarge = () => ({ ok: false as const, res: fail(413, 'body_too_large', 'The body is larger than 16 KB.') });
+  const tooLarge = () => ({ ok: false as const, res: fail(413, 'body_too_large', 'The body is larger than 16 KB.', CLOSE) });
   if (Number(req.headers.get('content-length')) > BODY_MAX_BYTES) return tooLarge();
   const reader = req.body?.getReader();
   if (!reader) return { ok: true, text: '' };
@@ -74,7 +77,7 @@ async function bodyText(req: Request): Promise<{ ok: true; text: string } | { ok
   } finally {
     clearTimeout(timer);
   }
-  if (late) return { ok: false, res: fail(408, 'request_timeout', 'The body did not arrive in time.') };
+  if (late) return { ok: false, res: fail(408, 'request_timeout', 'The body did not arrive in time.', CLOSE) };
   return { ok: true, text: new TextDecoder().decode(Buffer.concat(chunks)) };
 }
 
