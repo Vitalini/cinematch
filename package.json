@@ -71,6 +71,7 @@
     "icons": "tsx scripts/icons.ts",
     "mcp": "tsx mcp/server.ts",
     "scenes": "tsx scripts/scenes.ts",
+    "shots": "bash scripts/e2e.sh --config playwright.shots.config.ts",
     "recommend": "tsx scripts/recommend-cli.ts",
     "golden:check": "tsx src/eval/run.ts --check",
     "golden:label": "tsx src/eval/label-cli.ts",

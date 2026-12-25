@@ -873,6 +873,20 @@ The fixtures reuse the unit-test recordings with synthetic ids and titles to lea
 fixture catalog unchanged. Rebuild them offline with
 `node_modules/.bin/tsx e2e/fixtures/build-admin-http.ts`.
 
+### Pictures of the screens
+
+`npm run shots` takes one picture of every screen in every state: phone and laptop widths, both themes.
+Say where the pictures go with `SHOTS_DIR`:
+
+```bash
+SHOTS_DIR=/tmp/shots npm run shots                       # all of them
+SHOTS_DIR=/tmp/shots npm run shots -- --grep search      # only the states of Search
+```
+
+Without `SHOTS_DIR` they go to `cinematch-shots` in the temporary folder of the system, never into the
+repository. The script uses the build, the fixture catalogue and the ports of the e2e specs, so it runs
+beside a server of yours, but not beside the specs. A new state is one entry in `e2e/screens.capture.ts`.
+
 ## Limitations
 
 - **Catalogue coverage is limited.** The main catalogue requires at least 16 Wikidata sitelinks
