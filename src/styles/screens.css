@@ -1251,6 +1251,28 @@ html:has(.about-bar) {
   border-radius: var(--radius-l);
 }
 
+/* On a film image: one shade over the whole width, three quarters of the night from 16 px over the title and
+   the whole night under the words. */
+.credited-page .film-row-scene > .scene-row-art::after {
+  content: none;
+}
+
+.credited-page .film-row-scene .scene-text::before {
+  inset: -80px -22px -22px;
+  background: linear-gradient(transparent, var(--night-shade) 64px, var(--night) calc(100% - 22px));
+  mask: none;
+}
+
+@media (max-width: 999px) {
+  .credited-page .film-row-scene {
+    min-height: 232px;
+  }
+
+  .credited-page .film-row-skeleton {
+    height: 232px;
+  }
+}
+
 .film-row-scene > .film-row-main {
   position: static;
   min-height: 0;
@@ -1939,7 +1961,8 @@ html:has(.about-bar) {
 
 /* New releases on Tonight: the way to them from the chooser and from the open pick, the strip over the question, the shelf. */
 .release-line,
-.release-pill {
+.release-pill,
+.release-entry {
   position: relative;
   display: flex;
   align-items: center;
@@ -1999,46 +2022,17 @@ button.release-line {
 }
 
 .release-entry {
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
   width: 100%;
-  min-height: 68px;
   margin-top: var(--space-3);
-  padding: var(--space-2) 0;
-  border: 0;
+  padding: 0;
   border-top: 1px solid var(--rule);
   background: none;
   color: var(--ink);
-  text-align: left;
   cursor: pointer;
 }
 
-.release-entry > .link-row-text {
-  flex: 1;
-}
-
 .release-entry > .icon {
-  width: 20px;
-  height: 20px;
   color: var(--ink-muted);
-}
-
-/* Up to three covers, each over the one before it. */
-.release-covers {
-  display: flex;
-}
-
-.release-covers > span {
-  width: 34px;
-  height: 51px;
-  border: 2px solid var(--bg);
-  border-radius: var(--radius-s);
-  background: var(--surface-2);
-}
-
-.release-covers > span + span {
-  margin-left: -16px;
 }
 
 .release-strip {
@@ -2094,9 +2088,13 @@ button.release-line {
   margin: var(--space-5) 0 var(--space-4);
 }
 
-/* The facts name the day and the channel, so a closed row shows them whole. */
+/* The facts name the day and the channel, each on its line, so a closed row shows them whole. */
 .release-films .film-rows .film-row-main .film-row-meta {
   white-space: normal;
+}
+
+.release-films .film-row-meta > span {
+  display: block;
 }
 
 .release-films .film-row-end > span {
@@ -2140,7 +2138,7 @@ button.release-line {
   }
 }
 
-/* The answer to a mood has no chips: on a tall phone the way stands under the row of films, with its covers. */
+/* The answer to a mood has no chips: on a tall phone the way stands under the row of films. */
 @media (max-width: 999px) and (min-height: 801px) {
   .ask[data-folded] [data-request='mood'] .card-film:has(> .release-pill) {
     --head: 171px;
@@ -2174,14 +2172,8 @@ button.release-line {
   }
 
   .release-entry {
-    min-height: 82px;
     margin-top: var(--space-4);
     border-bottom: 1px solid var(--rule);
-  }
-
-  .release-covers > span {
-    width: 38px;
-    height: 57px;
   }
 
   .release-strip {
@@ -2203,8 +2195,12 @@ button.release-line {
     margin-top: 0;
   }
 
-  .release-shelf .film-row-title {
+  .release-films .film-row-title {
     font-size: var(--text-l);
+  }
+
+  .release-films .film-row-meta {
+    font-size: 0.9375rem;
   }
 }
 
@@ -2458,11 +2454,17 @@ input:checked + .release-box {
     left: calc(52% - 0.04 * var(--bleed));
   }
 
-  .bridge::after,
-  .release-scene::after {
+  /* The words start at 69% of the bridge, and at 83% of the picture of a film. */
+  .bridge::after {
     background:
       linear-gradient(90deg, var(--bg), transparent 22%),
       linear-gradient(color-mix(in srgb, var(--night) 60%, transparent), transparent 30%, transparent 40%, color-mix(in srgb, var(--bg) 94%, transparent) 69%, var(--bg) 92%);
+  }
+
+  .release-scene::after {
+    background:
+      linear-gradient(90deg, var(--bg), transparent 22%),
+      linear-gradient(color-mix(in srgb, var(--night) 60%, transparent), transparent 30%, transparent 52%, color-mix(in srgb, var(--bg) 94%, transparent) 80%, var(--bg) 94%);
   }
 
   /* The pane has the height of the window and its own scroll, so the list keeps its place. */
@@ -2486,7 +2488,7 @@ input:checked + .release-box {
     position: relative;
     display: grid;
     gap: var(--space-5);
-    padding: clamp(300px, 36vh, 400px) var(--bleed) var(--space-7) var(--space-3);
+    padding: clamp(358px, 43.33vh, 480px) var(--bleed) var(--space-7) var(--space-3);
   }
 
   .release-name {

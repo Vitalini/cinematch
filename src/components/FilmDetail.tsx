@@ -23,9 +23,9 @@ export function DetailSection({ title, panel = false, children }: { title: strin
  * to films like it, then `children` (the rating and Hide on a card). `reasons` are full sentences; `shownReason` is the one
  * the reader has already seen above, so it is not repeated. `lovedAxes` marks the average of the
  * loved films on the scales. With film images on, the poster stands beside the facts, asked for only when
- * it is on the screen. A part with nothing to say is left out.
+ * it is on the screen; `poster` is false where the film's cover stands close by. A part with nothing to say is left out.
  */
-export function FilmDetail({ film, reasons = [], shownReason, lovedAxes, children }: { film: FilmView; reasons?: readonly string[]; shownReason?: string; lovedAxes?: Axes; children?: ReactNode }) {
+export function FilmDetail({ film, reasons = [], shownReason, lovedAxes, poster: mayShow = true, children }: { film: FilmView; reasons?: readonly string[]; shownReason?: string; lovedAxes?: Axes; poster?: boolean; children?: ReactNode }) {
   const axes = filmAxes(film);
   const more = reasons.filter((r) => r !== shownReason);
   // TMDB data is shown only, with its credit; it never reaches the ranking.
@@ -35,7 +35,7 @@ export function FilmDetail({ film, reasons = [], shownReason, lovedAxes, childre
     film.criticScore != null && [t.detail.critics, t.detail.criticsValue(film.criticScore)],
     film.awardWins > 0 && [t.detail.awards, t.detail.awardsValue(film.awardWins)],
   ].filter((f) => f !== false);
-  const poster = useFilmImages() && film.images?.poster != null;
+  const poster = useFilmImages() && mayShow && film.images?.poster != null;
   const about = (
     <>
       {film.excerpt && <p className="card-excerpt">{film.excerpt}</p>}

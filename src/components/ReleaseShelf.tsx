@@ -3,10 +3,9 @@
 import { ChevronDown } from 'lucide-react';
 import type { Company } from '../engine/types.ts';
 import { t } from '../i18n/index.ts';
-import { artGround } from './film-art.ts';
 import { LinkRow } from './LinkRow.tsx';
 import { LoadError } from './LoadState.tsx';
-import { releaseArt, ReleaseRow, ReleaseSkeleton, useReleaseSaves } from './ReleaseRow.tsx';
+import { ReleaseRow, ReleaseSkeleton, useReleaseSaves } from './ReleaseRow.tsx';
 import { releasesHref } from './releases-href.ts';
 import { focusReleases, RELEASES_TITLE, type Releases } from './useReleases.ts';
 import { isNewSince } from './visits.ts';
@@ -19,7 +18,7 @@ export function showReleases() {
   focusReleases();
 }
 
-const Way = ({ at }: { at: 'line' | 'pill' }) => (
+const Way = ({ at }: { at: 'line' | 'pill' | 'entry' }) => (
   <button type="button" className={`release-${at}`} onClick={showReleases} data-testid={`release-${at}`}>
     <span className="link-row-name">{t.releases.title}</span>
     <span className="link-row-value">{t.releases.entry}</span>
@@ -47,28 +46,8 @@ export function ReleaseLine({ releases }: { releases: Releases }) {
  */
 export const ReleasePill = ({ releases }: { releases: Releases }) => releases.status !== 'none' && <Way at="pill" />;
 
-/** The way from the open pick to the shelf, under the row of films. Its covers are the grounds of the pictures, so it decodes none. */
-export function ReleaseEntry({ releases }: { releases: Releases }) {
-  if (releases.status === 'none') return null;
-  // Empty covers hold the place while the list loads and when it fails, so the words do not move.
-  const covers = releases.status === 'done' ? releases.list.items.slice(0, SHELF_ROWS).map((item) => artGround(releaseArt(item))) : Array<undefined>(SHELF_ROWS).fill(undefined);
-  return (
-    <button type="button" className="release-entry" onClick={showReleases} data-testid="release-entry">
-      {covers.length > 0 && (
-        <span className="release-covers" aria-hidden="true">
-          {covers.map((background, i) => (
-            <span key={i} style={{ background }} />
-          ))}
-        </span>
-      )}
-      <span className="link-row-text">
-        <span className="link-row-name">{t.releases.title}</span>
-        <span className="link-row-value">{t.releases.entry}</span>
-      </span>
-      <ChevronDown className="icon" aria-hidden="true" />
-    </button>
-  );
-}
+/** The way from the open pick to the shelf, under the row of films: one line, with no picture. */
+export const ReleaseEntry = ({ releases }: { releases: Releases }) => releases.status !== 'none' && <Way at="entry" />;
 
 /**
  * "New releases" under Tonight: the three most read films of the last 8 weeks that this profile may

@@ -154,6 +154,7 @@ describe('the detail of a film', () => {
     expect(plain).not.toMatch(/detail-about|detail-poster/);
     expect(about(false, { poster: 'aa', backdrop: 'bb' })).toBe(plain);
     expect(about(true, { backdrop: 'bb' })).toBe(plain);
+    expect(renderToStaticMarkup(createElement(FilmImagesProvider, { value: true }, createElement(FilmDetail, { film: film({ images: { poster: 'aa' } }), poster: false })))).toBe(plain);
     const html = about(true, { poster: 'aa' });
     const order = ['data-testid="detail-poster"', 'A clerk lends his flat to his bosses.', '<dt>Director</dt>', 'data-testid="films-like-this"'].map((part) => html.indexOf(part));
     expect(order).not.toContain(-1);

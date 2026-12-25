@@ -154,7 +154,7 @@ export function SearchResults({ initial, person, loved }: { initial: SearchAnswe
 
       {/* Only the status lines are announced, not every row of a new answer. */}
       <div className="search-status" role="status">
-        {load.status === 'loading' && <p className="note">{t.search.loading}</p>}
+        {load.status === 'loading' && <p className="note" data-loading>{t.search.loading}</p>}
         {load.status === 'done' && !shownPerson && <Found answer={load.answer} />}
       </div>
       {load.status === 'error' && <LoadError testId="search-error" message={t.search.error} onRetry={() => search(query)} />}

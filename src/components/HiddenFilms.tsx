@@ -28,7 +28,7 @@ export function HiddenFilms() {
 
   if (load.status === 'loading')
     return (
-      <div role="status">
+      <div role="status" data-loading>
         <p className="note">{t.hidden.loading}</p>
         {slow && <SlowNote />}
       </div>
