@@ -26,7 +26,7 @@ export const similar: Operation<typeof similarRequest> = {
     const today = requestDay();
     const [seed, ...alternatives] = await matches(rt, film, band, today);
     if (!seed) return unknownFilm();
-    const { items, ignoredIds } = await rankPublic(rt, { body: { seed: { filmId: seed.id, modifiers }, exclude, k }, taste, band, today });
+    const { items, ignoredIds } = await rankPublic(rt, { body: { seed: { filmId: seed.id, modifiers: [...new Set(modifiers)] }, exclude, k }, taste, band, today });
     return json({ seed: filmShape(seed), alternatives: alternatives.map(filmShape), items, ...commonFields(rt, ageBand), ignoredIds } satisfies SimilarAnswer);
   },
 };
