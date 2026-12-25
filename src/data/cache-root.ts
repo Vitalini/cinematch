@@ -12,4 +12,4 @@ export function cacheRoot(env: Record<string, string | undefined> = process.env)
   return env.CINEMATCH_CACHE_ROOT || join('data', 'cache');
 }
 
-export const cacheDir = (name: 'wikidata' | 'wikipedia' | 'wikipedia-plot' | 'wikipedia-views' | 'new-releases', env?: Record<string, string | undefined>) => join(cacheRoot(env), name);
+export const cacheDir = (name: 'wikidata' | 'wikipedia' | 'wikipedia-plot' | 'wikipedia-views' | 'new-releases' | 'tmdb-images', env?: Record<string, string | undefined>) => join(cacheRoot(env), name);

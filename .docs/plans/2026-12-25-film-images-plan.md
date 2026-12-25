@@ -491,3 +491,8 @@ Consequences for the units:
 | U1 | A film that TMDB answers with 404 loses its old row | before, the delete at 150 days removed such a row; without this, it would stay visible and be asked for in each run |
 | U1 | A film with an id that TMDB does not know has no row, so each run asks for it again, as before this plan | "a second run asks nothing" holds for every film that TMDB knows |
 | U1 | The Jobs page of Admin has no card for the two jobs | the unit's list has no screen, and a purge needs a confirmation first. Step 5 of the rollout uses the command; the Jobs page shows the run and can cancel it |
+| U2 | `src/data/tmdb/image-address.ts` is one more file: the kinds, the sizes and `filmImageAddress` | the page needs them too, and `images.ts` reads files of the server |
+| U2 | `gated` in `src/server/gate.ts` takes any result; the image route counts only its database read as a request in flight | a slow image host (8 s for each download, and a queue) would hold a restore past its 15 s limit and cancel it |
+| U2 | A download that failed (network, time, 429, 5xx) is not tried again for 10 minutes; one that was refused, for a day, like a missing file | KTD5 names only the missing file; without a wait, each view would ask a broken host again |
+| U2 | The route checks `TMDB_API_TOKEN` itself, before the switch | no token can never lead to a request, whatever the switch of U3 says |
+| U2 | An image is served by film id to every profile; the age rule does not apply | Search shows every film to every profile, and the route may read no session. The answer is the same for everybody |

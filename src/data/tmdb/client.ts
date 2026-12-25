@@ -103,6 +103,3 @@ export function createTmdbClient(opts: TmdbClientOptions): TmdbClient {
 export const TMDB_MAX_AGE_DAYS = 180;
 /** Enrichment refreshes rows older than this, well inside the six-month limit. */
 export const TMDB_REFRESH_DAYS = 150;
-
-/** The poster URL on the TMDB image CDN. Poster files are never stored. */
-export const posterUrl = (posterPath: string) => `https://image.tmdb.org/t/p/w342${posterPath}`;

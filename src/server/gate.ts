@@ -21,8 +21,8 @@ export const maintenanceResponse = () =>
     headers: { 'content-type': 'application/json', 'cache-control': 'no-store', 'retry-after': '5' },
   });
 
-/** Runs a request handler inside the count; answers 503 while the gate is down. */
-export async function gated(run: () => Promise<Response>): Promise<Response> {
+/** Runs a request handler, or the part of one that reads the database, inside the count; answers 503 while the gate is down. */
+export async function gated<T>(run: () => Promise<T>): Promise<T | Response> {
   if (state.down) return maintenanceResponse();
   state.inFlight++;
   try {

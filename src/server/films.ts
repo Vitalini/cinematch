@@ -1,5 +1,5 @@
 import { sql, type SQL } from 'drizzle-orm';
-import { posterUrl, TMDB_MAX_AGE_DAYS } from '../data/tmdb/client.ts';
+import { TMDB_MAX_AGE_DAYS } from '../data/tmdb/client.ts';
 import type { Db } from '../db/client.ts';
 import { ERA_IDS, ERA_YEARS } from '../engine/about.ts';
 import { NO_RULE, type Suitability } from '../engine/age.ts';
@@ -34,8 +34,8 @@ export interface FilmView {
   /** The mean of the stored critic scores, 0-1. */
   criticScore: number | null;
   awardWins: number;
-  /** Poster and rating from TMDB. Present only when the optional enrichment stored a row. */
-  tmdb?: { posterUrl: string | null; voteAverage: number | null; voteCount: number | null };
+  /** The rating from TMDB. Present only when the optional enrichment stored a row. */
+  tmdb?: { voteAverage: number | null; voteCount: number | null };
 }
 
 type FilmViewRow = {
@@ -50,7 +50,6 @@ type FilmViewRow = {
   enwiki_title: string | null;
   lead_excerpt: string | null;
   tmdb_id: number | null;
-  poster_path: string | null;
   vote_average: number | null;
   vote_count: number | null;
   tone: number | null;
@@ -80,7 +79,7 @@ function toView(r: FilmViewRow, today: string): FilmView {
   if (isFresh(r.release_date, today)) view.fresh = true;
   const { tone, pace, intensity, complexity } = r;
   if (tone != null && pace != null && intensity != null && complexity != null) view.look = { tone, pace, intensity, complexity };
-  if (r.tmdb_id != null) view.tmdb = { posterUrl: r.poster_path ? posterUrl(r.poster_path) : null, voteAverage: r.vote_average, voteCount: r.vote_count };
+  if (r.tmdb_id != null) view.tmdb = { voteAverage: r.vote_average, voteCount: r.vote_count };
   return view;
 }
 
@@ -95,7 +94,7 @@ export async function filmViews(db: Db, ids: readonly string[], today = requestD
   if (ids.length === 0) return [];
   const res = await db.execute<FilmViewRow>(sql`
     select f.id, f.title, f.year, f.release_date::text as release_date, f.runtime_min, f.genre_buckets, f.primary_genre, f.description, f.enwiki_title, t.lead_excerpt,
-      d.tmdb_id, d.poster_path, d.vote_average, d.vote_count, m.tone, m.pace, m.intensity, m.complexity, f.critic_scores, f.award_wins,
+      d.tmdb_id, d.vote_average, d.vote_count, m.tone, m.pace, m.intensity, m.complexity, f.critic_scores, f.award_wins,
       array(select p.name from unnest(f.director_qids) with ordinality as q(person_id, n) join person p on p.id = q.person_id order by q.n limit ${MAX_DIRECTORS}) as directors
     from ${filmEffective} f left join film_text t on t.film_id = f.id left join ${moodEffective} m on m.film_id = f.id
       left join (select * from tmdb_display where ${freshTmdb}) d on d.film_id = f.id

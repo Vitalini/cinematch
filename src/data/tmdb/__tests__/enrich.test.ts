@@ -147,7 +147,7 @@ describe('TMDB enrichment', () => {
       ].sort(),
     );
     const [view] = await filmViews(h.db, [byTitle('Arrival')]);
-    expect(view!.tmdb).toEqual({ posterUrl: 'https://image.tmdb.org/t/p/w342/poster-1000.jpg', voteAverage: 5, voteCount: 1100 });
+    expect(view!.tmdb).toEqual({ voteAverage: 5, voteCount: 1100 });
     expect(await tmdbShown(h.db)).toBe(true);
   });
 
@@ -366,7 +366,7 @@ describe('TMDB stays display-only', () => {
 
   it('ranking, tagging and LLM code never names the TMDB table or module', () => {
     for (const file of RANKING_CODE.flatMap(files)) {
-      expect(readFileSync(fromRoot(file), 'utf8'), file).not.toMatch(/tmdb_display|tmdbDisplay|data\/tmdb|poster_path|backdrop_path|backdrop_asked|backdropPath|vote_average/);
+      expect(readFileSync(fromRoot(file), 'utf8'), file).not.toMatch(/tmdb_display|tmdbDisplay|data\/tmdb|poster_path|backdrop_path|backdrop_asked|backdropPath|vote_average|film-images|filmImage/);
     }
   });
 
@@ -374,8 +374,21 @@ describe('TMDB stays display-only', () => {
     const eslint = new ESLint();
     const rules = async (code: string, filePath: string) => (await eslint.lintText(code, { filePath }))[0]!.messages.map((m) => m.ruleId);
     expect(await rules(`import { tmdbDisplay } from '../db/schema.ts';\nexport const x = tmdbDisplay;\n`, 'src/llm/x.ts')).toContain('no-restricted-imports');
-    expect(await rules(`import { posterUrl } from '../data/tmdb/client.ts';\nexport const x = posterUrl;\n`, 'src/server/candidates.ts')).toContain('no-restricted-imports');
+    expect(await rules(`import { tmdbImagePath } from '../data/tmdb/client.ts';\nexport const x = tmdbImagePath;\n`, 'src/server/candidates.ts')).toContain('no-restricted-imports');
     expect(await rules(`import { tmdbDisplay } from '../../db/schema.ts';\nexport const x = tmdbDisplay;\n`, 'src/data/axes/x.ts')).toContain('no-restricted-imports');
+    // The files of the film images are under the same ban, and the public API may not serve them either.
+    const banned = [
+      ['src/engine/x.ts', '../server/film-images/store.ts'],
+      ['src/server/candidates.ts', './film-images/store.ts'],
+      ['src/server/recommend-core.ts', './film-images/store.ts'],
+      ['src/data/axes/x.ts', '../../server/film-images/route.ts'],
+      ['src/data/embed/x.ts', '../tmdb/images.ts'],
+      ['src/llm/x.ts', '../server/film-images/store.ts'],
+      ['src/server/public/x.ts', '../film-images/store.ts'],
+      ['src/server/public/runtime.ts', '../film-images/store.ts'],
+      ['src/app/api/public/v1/x/route.ts', '../../../../../data/tmdb/image-address.ts'],
+    ] as const;
+    for (const [file, module] of banned) expect(await rules(`import * as x from '${module}';\nexport const y = x;\n`, file), file).toContain('no-restricted-imports');
   });
 
   it('skips the enrichment without a token', () => {
@@ -390,7 +403,7 @@ describe('film card', () => {
   const render = (f: typeof film & { tmdb?: unknown }) => renderToStaticMarkup(createElement(FilmCard, { film: f as never, reasons: ['why'], controls }));
 
   it('shows the rating with the TMDB credit when a row has one', () => {
-    const html = render({ ...film, tmdb: { posterUrl: 'https://image.tmdb.org/t/p/w342/x.jpg', voteAverage: 7.25, voteCount: 10 } });
+    const html = render({ ...film, tmdb: { voteAverage: 7.25, voteCount: 10 } });
     expect(html).toContain('TMDB rating 7.3/10');
     expect(html).toContain('data-testid="tmdb-credit"');
     expect(html).toContain('/tmdb-logo.svg');
