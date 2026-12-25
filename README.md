@@ -414,7 +414,7 @@ behaves exactly as with no keys, and each command prints `SKIP: <reason>` and ex
 | Layer | Turn it on | What it adds |
 |---|---|---|
 | TMDB ratings | `TMDB_API_TOKEN`, an approved TMDB logo saved as `public/tmdb-logo.svg`, then `npm run tmdb:enrich` | a TMDB rating in the film details, with the TMDB credit |
-| Film images | the TMDB layer, and `FILM_IMAGES=on` | the server can fetch film images from TMDB and keep them on its disk. No page shows them yet |
+| Film images | on with the TMDB layer; `FILM_IMAGES=off` turns them off | film backdrops on the open film, on Taste and on My list, with the TMDB credit on each page with film pictures. The server fetches an image once and keeps it on its disk |
 | LLM wording | `ANTHROPIC_API_KEY` and `LLM_ENABLED=true` (`LLM_MODEL`, default `claude-haiku-5-5`; `LLM_DAILY_CALL_CAP`, default 300) | the server parses free text with the LLM and rewords the first reason line of each pick |
 | LLM tagging | `ANTHROPIC_API_KEY` and `LLM_ENABLED=true` (`TAG_COST_CAP_USD`, default 10), then `npm run tag:haiku` | mood axes and mood fits from the Message Batches API instead of the zero-shot tagger |
 
@@ -432,8 +432,8 @@ behaves exactly as with no keys, and each command prints `SKIP: <reason>` and ex
   [3](https://www.themoviedb.org/talk/6a15289d321e33029fc21e56)), and about
   [a local cache of images](https://www.themoviedb.org/talk/5accf23b0e0a267f9a00fc6d). A forum post
   does not change the terms.
-- **What TMDB can see**: the address of your server, the films the enrichment asks for and, with film
-  images on, which image files the server fetched, each usually once in 150 days. That is a weak hint
+- **What TMDB can see**: the address of your server, the films the enrichment asks for and, unless film
+  images are off, which image files the server fetched, each usually once in 150 days. That is a weak hint
   of which films people here looked at. The browser never asks TMDB. No rating of
   yours, answer, profile or cookie is sent.
 - **How long it stays**: a TMDB row is not used after 180 days, and an image file not after 150. The next

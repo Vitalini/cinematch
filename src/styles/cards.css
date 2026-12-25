@@ -20,6 +20,19 @@
   object-position: 68% 46%;
 }
 
+/* A film image lies over the scene and never moves it: 180 ms from nothing, once it is decoded. */
+.film-art > .film-photo {
+  position: absolute;
+  inset: 0;
+  object-position: 50% 42%;
+  opacity: 0;
+}
+
+.film-art > .film-photo[data-shown] {
+  opacity: 1;
+  animation: photo-in var(--dur-fast) var(--ease);
+}
+
 .film-art-full::after {
   content: '';
   position: absolute;
@@ -28,6 +41,10 @@
   opacity: 0.12;
   mix-blend-mode: overlay;
   pointer-events: none;
+}
+
+.film-art-full:has(> .film-photo[data-shown])::after {
+  content: none;
 }
 
 /* The picks: one film is open. Its picture lies across the top of the page, under the header and the
@@ -66,6 +83,12 @@
 .card-scene > .film-art {
   left: -28%;
   width: 130%;
+}
+
+/* An image has no subject on the right: it takes the part of the box that shows. */
+.card-scene > .film-art > .film-photo {
+  left: calc(100% * 28 / 130);
+  width: calc(100% * 100 / 130);
 }
 
 /* Text starts at 68% of the height, where the page colour is 94%. */
@@ -278,6 +301,13 @@
     width: 100%;
   }
 
+  /* An image stands beside the words, not under them, and has no edge where it starts. */
+  .card-scene > .film-art > .film-photo {
+    left: 32%;
+    width: 68%;
+    mask-image: linear-gradient(90deg, transparent, #000 18%);
+  }
+
   /* The page colour comes from the left, under the words, and from below, under the other films. The
      night on top darkens only what is left of the sky. */
   .card-scene::after {
@@ -407,6 +437,12 @@
 
   .card-details {
     animation: detail-in 260ms var(--ease);
+  }
+}
+
+@keyframes photo-in {
+  from {
+    opacity: 0;
   }
 }
 

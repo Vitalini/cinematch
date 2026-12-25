@@ -748,6 +748,10 @@ export const en = {
     invite: 'Tell us about you',
     inviteLead: 'Give your first picks a head start.',
   },
+  images: {
+    credit: 'Film images from TMDB',
+    logoAlt: 'TMDB',
+  },
   about: {
     title: 'About CineMatch',
     lead: 'CineMatch suggests five films for tonight from your mood, your limits and your taste. It needs no account and no keys, and it does not track you.',
@@ -772,6 +776,9 @@ export const en = {
     tmdbUse: 'Optional, and off without a TMDB token. The rating in the film details comes from TMDB. TMDB data is shown only: it never reaches a model or the public API, and never affects which films are picked.',
     tmdbToken: 'Whoever runs this copy uses their own token, under their own agreement with TMDB.',
     tmdbTerms: 'TMDB API terms of use',
+    tmdbStaff: ['TMDB staff on machine learning', 'TMDB staff on image copies'],
+    tmdbImages: 'TMDB provides the posters and backdrops where it has them. This app fetches each one from TMDB when it is first needed and keeps a copy for at most 150 days. The images do not affect your picks. The drawings are by CineMatch.',
+    tmdbSees: 'TMDB can see which image files this server fetched, a weak hint of the films people here looked at. It gets no rating, answer or profile of yours.',
     tmdbLogoAlt: 'The Movie Database (TMDB)',
     codeTitle: 'Code',
     code: 'The source code is under the MIT License. The licence does not cover the data.',

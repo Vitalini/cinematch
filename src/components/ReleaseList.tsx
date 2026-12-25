@@ -257,7 +257,7 @@ function Pane({ item, soon, saves, onLeave }: { item: ProfileReleaseItem; soon: 
   return (
     <section className="release-pane" id={PANE} aria-labelledby={`${PANE}-title`} data-testid="release-pane" onKeyDown={(e) => e.key === 'Escape' && onLeave()}>
       <div className="release-scene">
-        <FilmArt film={releaseArt(item)} size="full" />
+        <FilmArt film={releaseArt(item)} size="full" drawn />
       </div>
       <div className="release-film">
         <h3 className={item.title.length > LONG_TITLE ? 'release-name release-name-long' : 'release-name'} id={`${PANE}-title`} tabIndex={-1}>

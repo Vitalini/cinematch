@@ -9,6 +9,53 @@ main {
   padding-bottom: calc(var(--tabbar) + var(--space-7) + env(safe-area-inset-bottom));
 }
 
+/* The credit of the film images, after the content. The content is a screen high, so the credit starts
+   under the first screen and late content does not push it into view. */
+.credited-page {
+  min-height: 100lvh;
+}
+
+.film-credit {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: var(--space-2) var(--space-4);
+  margin-top: var(--space-7);
+  padding-top: var(--space-5);
+  border-top: 1px solid var(--rule);
+  font-size: var(--text-xs);
+}
+
+/* The logo keeps its own colours, so it has the night behind it in both themes. */
+.film-credit-logo {
+  display: grid;
+  place-items: center;
+  width: 100px;
+  height: 33px;
+  background: var(--night);
+}
+
+.film-credit-logo > img {
+  width: 80px;
+  height: auto;
+}
+
+.film-credit > a {
+  display: inline-flex;
+  align-items: center;
+  justify-self: start;
+  min-height: var(--tap);
+  color: var(--ink);
+  font-weight: var(--weight-medium);
+}
+
+.film-credit > p {
+  grid-column: 1 / -1;
+  max-width: 62ch;
+  color: var(--ink-muted);
+  line-height: 1.5;
+}
+
 /* Masthead. On a phone: the name and the theme button on top, the five places as a dock at the bottom. */
 .masthead {
   display: flex;

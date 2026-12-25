@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # End-to-end check: a fresh fixture catalog in data/pglite-e2e, a production build in .next-e2e
 # (so a server running from .next keeps working), and the Playwright specs against `next start`
-# on PW_PORT (default 4317, never 3000) and PW_PORT + 1 (token mode).
+# on PW_PORT (default 4317, never 3000) and PW_PORT + 1 (token mode, with film images on).
 #   bash scripts/e2e.sh [playwright args]
 set -euo pipefail
 cd "$(git rev-parse --show-toplevel)"
@@ -18,9 +18,15 @@ for port in "$PW_PORT" "$((PW_PORT + 1))"; do
   fi
 done
 
+# Film images need the logo file: a drawn stand-in, when this copy has none.
+if [[ ! -e public/tmdb-logo.svg ]]; then
+  trap 'rm -f public/tmdb-logo.svg' EXIT
+  cp e2e/fixtures/tmdb-logo-stand-in.svg public/tmdb-logo.svg
+fi
+
 for dir in data/pglite-e2e data/pglite-e2e-token; do
   rm -rf "$dir" "$dir-backups" "$dir".pre-restore-*
-  "$bin/tsx" src/db/fixture-catalog.ts --dir "$dir"
+  "$bin/tsx" src/db/fixture-catalog.ts --dir "$dir" $([[ "$dir" == *-token ]] && echo --film-images)
 done
 "$bin/next" build
 "$bin/playwright" test --reporter=line "$@"

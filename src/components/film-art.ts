@@ -2,8 +2,8 @@ import { sceneFor, sceneGradient, sceneSvg, type Drawing, type SceneTheme, type 
 import type { FilmView } from '../server/films.ts';
 import { shownGenre } from './film-label.ts';
 
-/** What a picture needs of a film. A series has no mood tags, so it gets a quiet evening. */
-export type ArtFilm = Pick<FilmView, 'id' | 'genres' | 'primaryGenre' | 'look'>;
+/** What a picture needs of a film. A series has no mood tags, so it gets a quiet evening, and no images. */
+export type ArtFilm = Pick<FilmView, 'id' | 'genres' | 'primaryGenre' | 'look' | 'images'>;
 /** `full`: the open film. `row`: a wide row of a list. `thumb`: a small crop. */
 export type ArtSize = 'full' | 'row' | 'thumb';
 

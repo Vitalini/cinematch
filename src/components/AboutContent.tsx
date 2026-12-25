@@ -9,11 +9,13 @@ const CC0 = 'https://creativecommons.org/publicdomain/zero/1.0/';
 const API_DOCS = 'https://github.com/Vitalini/cinematch#use-cinematch-in-your-own-application';
 const TMDB = 'https://www.themoviedb.org/';
 const TMDB_TERMS = 'https://www.themoviedb.org/api-terms-of-use';
+/** What TMDB staff wrote in public; the names are in the dictionary, in this order. */
+const TMDB_STAFF = ['https://www.themoviedb.org/talk/6ac52980139e3595c9d6817c', 'https://www.themoviedb.org/talk/5accf23b0e0a267f9a00fc6d'];
 /** Links to other sites open in a new tab, which gets no handle on this page and no referrer. */
 const EXTERNAL = { target: '_blank', rel: 'noopener noreferrer' } as const;
 
-/** The About page body. The TMDB notice shows only when TMDB data is shown anywhere. */
-export function AboutContent({ showTmdb }: { showTmdb: boolean }) {
+/** The About page body. The TMDB notice shows only when TMDB data is shown anywhere, and what it says of images only when they show. */
+export function AboutContent({ showTmdb, showImages = false }: { showTmdb: boolean; showImages?: boolean }) {
   const a = t.about;
   return (
     <div className="prose">
@@ -85,7 +87,15 @@ export function AboutContent({ showTmdb }: { showTmdb: boolean }) {
                 {a.tmdbTerms}
                 <span className="visually-hidden">{a.newTab}</span>
               </a>
+              {a.tmdbStaff.map((name, i) => (
+                <a key={name} className="licence" href={TMDB_STAFF[i]} {...EXTERNAL}>
+                  {name}
+                  <span className="visually-hidden">{a.newTab}</span>
+                </a>
+              ))}
               <p>{a.tmdbUse}</p>
+              {showImages && <p>{a.tmdbImages}</p>}
+              {showImages && <p>{a.tmdbSees}</p>}
               <p>{a.tmdbToken}</p>
               <p>{a.tmdb}</p>
             </div>

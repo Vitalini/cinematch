@@ -12,7 +12,7 @@ export const envSchema = z
     TMDB_API_TOKEN: optional(z.string()),
     /** `off` hides everything from TMDB while the token stays set (default `on`). */
     TMDB_DISPLAY: optional(z.enum(['on', 'off'])),
-    /** `on` lets the server fetch and serve film images (default `off`). */
+    /** `off` hides the film images and stops their downloads, while the rating stays (default `on`). */
     FILM_IMAGES: optional(z.enum(['on', 'off'])),
     ANTHROPIC_API_KEY: optional(z.string()),
     LLM_ENABLED: z.preprocess(

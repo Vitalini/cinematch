@@ -18,6 +18,7 @@ import { requestDay } from '../../request-day.ts';
 import { createRuntime, warmUp, type Runtime } from '../../runtime.ts';
 import { COOKIE_NAME, signProfileId } from '../../session.ts';
 import { filmImagesOn, filmImagesShown, tmdbDisplayOn } from '../layer.ts';
+import { pageShowsImages } from '../page.ts';
 import { filmImageRoute } from '../route.ts';
 import { createImageStore, DAY_MS, filmImageStore, MIN_FREE_BYTES, pathTag, pictureKey } from '../store.ts';
 import { sweepFilmImages } from '../sweep.ts';
@@ -65,7 +66,7 @@ afterEach(async () => {
   await h.db.delete(tmdbDisplay);
 });
 
-const setSwitches = ({ token = 'test-token', display = '', images = 'on' } = {}) => {
+const setSwitches = ({ token = 'test-token', display = '', images = '' } = {}) => {
   vi.stubEnv('TMDB_API_TOKEN', token);
   vi.stubEnv('TMDB_DISPLAY', display);
   vi.stubEnv('FILM_IMAGES', images);
@@ -80,10 +81,10 @@ describe('the switches', () => {
     ['all of TMDB off', () => setSwitches({ display: 'off' }), { images: false, rating: false }],
     ['no logo', () => rmSync(logo.path), { images: false, rating: true }],
     ['images off', () => setSwitches({ images: 'off' }), { images: false, rating: true }],
-    ['images not set', () => setSwitches({ images: '' }), { images: false, rating: true }],
+    ['images not set', () => {}, { images: true, rating: true }],
     ['no fresh row with an image', async () => h.db.update(tmdbDisplay).set({ posterPath: null, backdropPath: null }), { images: false, rating: true }],
     ['a row that is too old', async () => h.db.update(tmdbDisplay).set({ fetchedAt: daysAgo(181) }), { images: false, rating: false }],
-    ['all in place', () => setSwitches({ display: 'on' }), { images: true, rating: true }],
+    ['all in place', () => setSwitches({ display: 'on', images: 'on' }), { images: true, rating: true }],
   ])('%s', async (_name, change, { images, rating }) => {
     await h.db.insert(tmdbDisplay).values(row(BOTH, '/p.jpg', '/b.jpg'));
     await change();
@@ -101,15 +102,31 @@ describe('the switches', () => {
       expect(tmdbDisplayOn() || filmImagesOn()).toBe(false);
       expect([await filmImagesShown(none), await tmdbShown(none)]).toEqual([false, false]);
     }
-    setSwitches({ images: '' });
+    setSwitches({ images: 'off' });
     expect(await filmImagesShown(none)).toBe(false);
+  });
+
+  it('decide whether a page shows images and the credit; an error means no', async () => {
+    await h.db.insert(tmdbDisplay).values(row(BOTH, '/p.jpg', '/b.jpg'));
+    const open = vi.fn(async () => rt);
+    for (const off of [{ token: '' }, { display: 'off' }, { images: 'off' }]) {
+      setSwitches(off);
+      expect(await pageShowsImages(open)).toBe(false);
+    }
+    expect(open).not.toHaveBeenCalled();
+    setSwitches();
+    expect(await pageShowsImages(open)).toBe(true);
+    const logged = vi.spyOn(console, 'error').mockImplementation(() => {});
+    expect(await pageShowsImages(() => Promise.reject(new Error('no database')))).toBe(false);
+    expect(logged).toHaveBeenCalled();
+    logged.mockRestore();
   });
 
   it('decide what the address of an image answers', async () => {
     const get = () => appRoute.GET(new Request('http://localhost/x'), { params: Promise.resolve({ filmId: 'x', kind: 'poster', size: 'w154' }) });
     // 400 for a bad id: the layer is on. 404: it is off, and nothing of the request was read.
     expect((await get()).status).toBe(400);
-    for (const off of [{ token: '' }, { display: 'off' }, { images: '' }]) {
+    for (const off of [{ token: '' }, { display: 'off' }, { images: 'off' }]) {
       setSwitches(off);
       expect((await get()).status).toBe(404);
     }
@@ -163,7 +180,7 @@ describe('the answers of the app', () => {
     }
 
     // With images off, the rating is the only thing that is added. No answer holds a stored path or an outside address.
-    setSwitches({ images: '' });
+    setSwitches({ images: 'off' });
     const rated = await answers();
     expect(rated['Tonight, a mood']).toContain('"tmdb":');
     expect(Object.values(rated).join()).not.toMatch(/"images"/);

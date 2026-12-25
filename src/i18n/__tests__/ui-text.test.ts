@@ -91,7 +91,10 @@ describe('About page', () => {
     vi.stubEnv('TMDB_API_TOKEN', 'test-token');
     expect(await tmdbShown(h.db)).toBe(true);
     vi.unstubAllEnvs();
-    expect(renderToStaticMarkup(createElement(AboutContent, { showTmdb: true }))).toContain(t.about.tmdb);
+    const credited = renderToStaticMarkup(createElement(AboutContent, { showTmdb: true }));
+    expect(credited).toContain(t.about.tmdb);
+    expect(credited).not.toContain(t.about.tmdbImages);
+    expect(renderToStaticMarkup(createElement(AboutContent, { showTmdb: true, showImages: true }))).toContain(t.about.tmdbImages);
   });
 });
 

@@ -22,8 +22,9 @@ export default defineConfig({
     hasTouch: true,
   },
   projects: [
-    { name: 'local', testIgnore: '**/admin-token.spec.ts', grepInvert: DATED },
+    { name: 'local', testIgnore: ['**/admin-token.spec.ts', '**/film-images.spec.ts'], grepInvert: DATED },
     { name: 'dated', testMatch: '**/picks.spec.ts', grep: DATED, use: { baseURL: `http://127.0.0.1:${port + 1}` } },
+    { name: 'images', testMatch: '**/film-images.spec.ts', use: { baseURL: `http://127.0.0.1:${port + 1}` } },
     { name: 'token', testMatch: '**/admin-token.spec.ts', use: { baseURL: `http://127.0.0.1:${port + 1}` } },
   ],
   webServer: [false, true].map((token) => ({
@@ -40,7 +41,8 @@ export default defineConfig({
       NODE_ENV: 'production',
       ANTHROPIC_API_KEY: '',
       LLM_ENABLED: '',
-      TMDB_API_TOKEN: '',
+      // Film images are on there. Its requests to other hosts meet the recorded answers, which hold no image.
+      TMDB_API_TOKEN: token ? 'e2e-token-of-nobody' : '',
       ADMIN_TOKEN: token ? ADMIN_TEST_TOKEN : '',
       ADMIN_LOCAL: token ? '' : '1',
       CINEMATCH_TODAY: token ? '2024-06-01' : '',
