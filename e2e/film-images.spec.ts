@@ -747,7 +747,10 @@ function outside(page: Page, baseURL: string) {
 /** The lists of new releases of the server without a token: its day is today, and the images server has a fixed one. Each catalogue film gets a poster. */
 async function releases(page: Page, baseURL: string, profile = {}) {
   const other = await request.newContext({ baseURL: plainAddress(baseURL) });
-  if (Object.keys(profile).length) expect((await other.patch('/api/v1/profile', { data: profile })).ok()).toBe(true);
+  if (Object.keys(profile).length) {
+    await startProfile({ request: other });
+    expect((await other.patch('/api/v1/profile', { data: profile })).ok()).toBe(true);
+  }
   await page.route('**/api/v1/profile/fresh?**', async (route) => {
     const list = await (await other.get(`/api/v1/profile/fresh${new URL(route.request().url()).search}`)).json();
     for (const { film } of list.items) if (film) film.images = { poster: TAG, backdrop: TAG };
