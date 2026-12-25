@@ -1,15 +1,43 @@
-import { THEME_BG, THEME_KEY, type ThemeChoice } from '../app/theme.ts';
+import { useSyncExternalStore } from 'react';
+import { DEFAULT_THEME, THEME_BG, THEME_KEY, THEMES, type ThemeChoice } from '../app/theme.ts';
+
+/** The choice of this visit when the browser refuses to store it (private mode). */
+let unstored: ThemeChoice | null = null;
 
 export const readTheme = (): ThemeChoice => {
+  if (unstored) return unstored;
   try {
     const v = localStorage.getItem(THEME_KEY);
-    return v === 'light' || v === 'dark' ? v : 'system';
+    return THEMES.find((theme) => theme === v) ?? DEFAULT_THEME;
   } catch {
-    return 'system';
+    return DEFAULT_THEME;
   }
 };
 
-/** Points the browser's `theme-color` at the chosen theme; System restores the per-scheme values. */
+const deviceDark = () => matchMedia('(prefers-color-scheme: dark)');
+const showsDark = () => {
+  const choice = readTheme();
+  return choice === 'system' ? deviceDark().matches : choice === 'dark';
+};
+
+const listeners = new Set<() => void>();
+function subscribe(listener: () => void) {
+  const device = deviceDark();
+  listeners.add(listener);
+  device.addEventListener('change', listener);
+  return () => {
+    listeners.delete(listener);
+    device.removeEventListener('change', listener);
+  };
+}
+
+/** The choice in force; null until the browser has read it. */
+export const useTheme = () => useSyncExternalStore<ThemeChoice | null>(subscribe, readTheme, () => null);
+
+/** Whether the page shows the dark theme now, also when it follows the device. */
+export const useDark = () => useSyncExternalStore(subscribe, showsDark, () => true);
+
+/** Points the browser's `theme-color` at the chosen theme; System has one value for each scheme. */
 export function syncThemeColor(choice: ThemeChoice): void {
   document.querySelectorAll<HTMLMetaElement>('meta[name="theme-color"]').forEach((m) => {
     m.content = THEME_BG[choice === 'system' ? (m.media.includes('dark') ? 'dark' : 'light') : choice];
@@ -22,10 +50,11 @@ export function applyTheme(choice: ThemeChoice): void {
   if (choice === 'system') delete root.dataset.theme;
   else root.dataset.theme = choice;
   try {
-    if (choice === 'system') localStorage.removeItem(THEME_KEY);
-    else localStorage.setItem(THEME_KEY, choice);
+    localStorage.setItem(THEME_KEY, choice);
+    unstored = null;
   } catch {
-    // Private mode: the choice holds for this visit only.
+    unstored = choice;
   }
   syncThemeColor(choice);
+  listeners.forEach((listener) => listener());
 }

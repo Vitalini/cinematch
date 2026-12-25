@@ -113,3 +113,18 @@ test('the fresh About you step takes the place of the Taste head and the loading
     await page.unrouteAll({ behavior: 'wait' });
   }
 });
+
+test('the one font file is small and asked for before the first paint, and text shows without it', async ({ page }) => {
+  await page.goto('/');
+  await page.evaluate(() => document.fonts.ready);
+  const { fonts, paint, displays } = await page.evaluate(() => ({
+    fonts: (performance.getEntriesByType('resource') as PerformanceResourceTiming[]).filter((r) => /\.woff2?(\?|$)/.test(r.name)).map((r) => ({ start: r.startTime, bytes: r.encodedBodySize })),
+    paint: performance.getEntriesByName('first-contentful-paint')[0]!.startTime,
+    displays: [...document.styleSheets].flatMap((s) => [...s.cssRules]).flatMap((r) => (r instanceof CSSFontFaceRule && r.style.getPropertyValue('src').includes('.woff') ? [r.style.getPropertyValue('font-display')] : [])),
+  }));
+  expect(fonts).toHaveLength(1);
+  expect(fonts[0]!.bytes).toBeGreaterThan(0);
+  expect(fonts[0]!.bytes).toBeLessThanOrEqual(26 * 1024);
+  expect(fonts[0]!.start).toBeLessThan(paint);
+  expect(new Set(displays)).toEqual(new Set(['swap']));
+});

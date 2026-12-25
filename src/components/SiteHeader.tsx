@@ -1,33 +1,34 @@
 'use client';
 
-import { Bookmark, Clapperboard, Search, SlidersHorizontal, User } from 'lucide-react';
+import { Bookmark, Clapperboard, Moon, Search, SlidersHorizontal, Sun, User } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname, useSearchParams } from 'next/navigation';
 import { Suspense, useEffect } from 'react';
 import { t } from '../i18n/index.ts';
 import { TAB_HREF, tabOf, type TabId } from './tabs.ts';
-import { readTheme, syncThemeColor } from './theme-choice.ts';
+import { applyTheme, readTheme, syncThemeColor, useDark } from './theme-choice.ts';
 
-const TABS = [
-  { id: 'tonight', Icon: Clapperboard },
-  { id: 'search', Icon: Search },
-  { id: 'taste', Icon: SlidersHorizontal },
-  { id: 'list', Icon: Bookmark },
-  { id: 'you', Icon: User },
-] as const;
+const ICONS = { tonight: Clapperboard, taste: SlidersHorizontal, list: Bookmark, search: Search, you: User };
+const TABS = (Object.keys(TAB_HREF) as TabId[]).map((id) => ({ id, Icon: ICONS[id] }));
 
-/** A film reel: the mark next to the name. Colours come from the theme. */
-function ReelMark() {
+/** The mark next to the name: an open ring with a play shape. `scripts/icons.ts` draws the same shapes. */
+function Mark() {
   return (
-    <svg className="wordmark-mark" viewBox="0 0 32 32" aria-hidden="true">
-      <circle className="reel" cx="16" cy="16" r="15" />
-      <circle className="reel-hole" cx="16" cy="8.5" r="3.6" />
-      <circle className="reel-hole" cx="23.1" cy="13.7" r="3.6" />
-      <circle className="reel-hole" cx="20.4" cy="22.1" r="3.6" />
-      <circle className="reel-hole" cx="11.6" cy="22.1" r="3.6" />
-      <circle className="reel-hole" cx="8.9" cy="13.7" r="3.6" />
-      <circle className="reel-hole" cx="16" cy="16" r="1.6" />
+    <svg className="wordmark-mark" viewBox="0 0 40 40" fill="currentColor" aria-hidden="true">
+      <path d="M31 6A17 17 0 1 0 31 34L24 26A7 7 0 1 1 24 14Z" />
+      <path d="M20 12L35 20L20 28Z" />
     </svg>
+  );
+}
+
+/** Changes to the other theme; it shows the one it leads to. */
+function ThemeButton() {
+  const dark = useDark();
+  const Icon = dark ? Sun : Moon;
+  return (
+    <button type="button" className="theme-button" aria-label={dark ? t.theme.toLight : t.theme.toDark} onClick={() => applyTheme(dark ? 'light' : 'dark')} data-testid="theme-button">
+      <Icon className="icon" aria-hidden="true" />
+    </button>
   );
 }
 
@@ -50,7 +51,7 @@ function QueryTabs({ path }: { path: string }) {
   return <TabLinks current={tabOf(path, useSearchParams().get('about') === 'edit')} />;
 }
 
-/** The name and the five places: a bar at the bottom of a phone, the top bar on a laptop. */
+/** The name, the five places and the theme button: the places are a dock at the bottom of a phone, a pill in the top bar on a laptop. */
 export function SiteHeader() {
   const path = usePathname();
   useEffect(() => syncThemeColor(readTheme()), []);
@@ -58,7 +59,7 @@ export function SiteHeader() {
     <header className="site-header">
       <div className="masthead">
         <Link href="/" className="wordmark">
-          <ReelMark />
+          <Mark />
           <span className="wordmark-name">{t.app.name}</span>
         </Link>
         <nav className="site-nav" aria-label={t.nav.label}>
@@ -67,6 +68,7 @@ export function SiteHeader() {
             <QueryTabs path={path} />
           </Suspense>
         </nav>
+        <ThemeButton />
       </div>
     </header>
   );

@@ -74,6 +74,11 @@ The restyle carries the Afterglow direction into every consumer screen. Function
 
 | Unit | Plan | Built | Reason |
 |---|---|---|---|
+| U1 | Weights 400, 540, 550, 620, 700, 720 | One more, 760, for the name of the app only | The design has this weight there |
+| U1 | The font is loaded early | The head script asks for the Latin file with `document.fonts.load` | The build gives the file a new name each time, so a link tag cannot name it |
+| U1 | `screens.css` is not in the file list | Four small edits there | The folded request no longer sits under a sticky bar, and the serif and its italic are gone |
+| U1 | The shell is 1440 px wide | Admin content stays at 1100 px | Admin keeps its layout |
+| U1 | About you head no taller than the Taste head | It is 24 px taller on a phone until U4 | The title now takes two lines. U4 rebuilds both heads and owns this check |
 
 ---
 

@@ -1,44 +1,59 @@
 /*
  * Design tokens: the only place colours are defined. Each colour token carries its light and
- * dark value through light-dark(), so System follows the OS setting with no script, and a stored
- * Light or Dark choice sets data-theme on <html> before the first paint (src/app/theme.ts).
+ * dark value through light-dark(). A page starts dark (`data-theme` in src/app/layout.tsx); a stored
+ * Light or System choice changes that attribute before the first paint (src/app/theme.ts), and
+ * without it the page follows the device.
  */
 :root {
   color-scheme: light dark;
 
-  /* Surfaces: a quiet grey-white page by day, a near-black one by night. */
-  --bg: light-dark(#f5f5f1, #131615);
-  --surface: light-dark(#ffffff, #1c201f);
-  --surface-2: light-dark(#e9ebe6, #282d2b);
-  --surface-3: light-dark(#dde0da, #323836);
+  /* Surfaces: the page, a panel on it, a quiet fill and the same fill under the pointer. */
+  --bg: light-dark(#f6f5f3, #0e0e15);
+  --surface: light-dark(#ffffff, #1b1b25);
+  --surface-2: light-dark(#e9e7e7, #262630);
+  --surface-3: light-dark(#dcdadb, #33333c);
 
   /* Text. Both pass 4.5:1 on every surface above. */
-  --ink: light-dark(#1b1d1c, #eceeea);
-  --ink-muted: light-dark(#535956, #adb4b0);
+  --ink: light-dark(#16141e, #fffaf7);
+  --ink-muted: light-dark(#565460, #c0bdc9);
 
   /* Lines: hairlines are decoration, strong lines are control borders (3:1). */
-  --rule: light-dark(#d8dbd4, #343a38);
-  --rule-strong: light-dark(#767d79, #7f8884);
+  --rule: light-dark(#d9d7d8, #32323d);
+  --rule-strong: light-dark(#7d7b83, #757586);
 
-  /* The one accent, a deep petrol: links, the main button, a chosen value and the focus ring. */
-  --accent: light-dark(#14565c, #86cbc8);
-  --accent-ink: light-dark(#ffffff, #0c2224);
-  --accent-soft: light-dark(#d9e9e8, #1f3c3d);
-  --accent-strong: light-dark(#0e4045, #a9dcd9);
+  /* The accent: links, the current place and a chosen value. */
+  --accent: light-dark(#a53318, #ff9e79);
+  --accent-ink: light-dark(#ffffff, #291110);
+  --accent-soft: light-dark(#f7e4dc, #3a2522);
+  --accent-strong: light-dark(#842810, #ffb99d);
 
-  /* Red is for errors and for deleting only. */
-  --danger: light-dark(#a3262b, #ff9a93);
-  --danger-ink: light-dark(#ffffff, #2a0b09);
+  /* The main button. */
+  --cta: light-dark(#ae3717, #ff9269);
+  --cta-ink: light-dark(#ffffff, #291110);
+  --cta-hover: light-dark(#842810, #ffa887);
 
-  /* The chosen view in a view switch, and the status line. */
-  --inverse: light-dark(#1b1d1c, #eceeea);
-  --inverse-ink: light-dark(#f5f5f1, #131615);
+  /* The focus ring, and the marks of a scale. The track fails 3:1 on a fill: scales stand on a surface. */
+  --focus: light-dark(#993615, #ffae83);
+  --track: light-dark(#8b8990, #696979);
+  --signal: light-dark(#651d09, #ffb693);
 
-  /* No depth: a surface or a 1 px rule separates things. The tint is for dialog backdrops. */
-  --shadow-tint: light-dark(#1b1d1c, #000000);
-  --shadow-s: none;
-  --shadow-m: none;
-  --shadow-l: none;
+  /* Crimson is for errors and for deleting only, far enough from the accent. */
+  --danger: light-dark(#a8123f, #ff8fa3);
+  --danger-ink: light-dark(#ffffff, #2b0713);
+
+  /* A chosen chip, and the status line. */
+  --inverse: light-dark(#16141e, #fffaf7);
+  --inverse-ink: light-dark(#f6f5f3, #0e0e15);
+
+  /* Over a picture: the same in both themes. The shade holds the text whatever the picture is. */
+  --night: #090a18;
+  --night-ink: #ffffff;
+  --night-accent: #ffac88;
+  --night-shade: color-mix(in srgb, var(--night) 75%, transparent);
+
+  /* Depth: only the dock floats. The tint is for dialog backdrops. */
+  --shadow-tint: light-dark(#16141e, #000000);
+  --shadow-dock: 0 -6px 17px color-mix(in srgb, var(--bg) 75%, transparent), 0 6px 22px #0002, inset 0 1px 0 #ffffff15;
 
   /* Title blocks: the hue comes from the primary genre, the depth from the tone of the film. */
   --block-warm-light: light-dark(#e9ddc4, #64563b);
@@ -58,32 +73,49 @@
   --block-green-deep: light-dark(#304330, #1f2a1f);
   --block-neutral: var(--surface-2);
   /* Text on light and mid blocks, and on deep blocks. */
-  --block-ink: light-dark(#1b1d1c, #ffffff);
+  --block-ink: light-dark(#16141e, #ffffff);
   --block-ink-deep: #ffffff;
 
-  /* Type: a display serif from 22 px up, a clean sans for everything else. */
-  --font-display: 'Newsreader Variable', 'Iowan Old Style', Georgia, serif;
-  --font-sans: 'Inter Variable', system-ui, -apple-system, 'Segoe UI', sans-serif;
-  /* Seven sizes: 14, 16, 18, 22, 28, 34 and 44 px. */
+  /* Type: one variable family. The fallback below has its widths and its height. */
+  --font-sans: 'Manrope Variable', 'Manrope Fallback', system-ui, sans-serif;
+  /* The scale: 13, 14, 16, 18, 22, 29 px and the page title, 38 to 68 px. */
+  --text-2xs: 0.8125rem;
   --text-xs: 0.875rem;
   --text-s: 1rem;
   --text-m: 1.125rem;
   --text-l: 1.375rem;
-  --text-xl: 1.75rem;
-  --text-2xl: 2.125rem;
-  --text-3xl: 2.75rem;
-  /* One line height for each size. */
+  --text-xl: 1.8125rem;
+  --text-2xl: clamp(2.375rem, 8vw, 4.25rem);
+  /* Sizes with one use each; a laptop has its own values (below). The tab words are the only ones under 13 px. */
+  --text-tab: 0.75rem;
+  --text-control: 0.875rem;
+  --text-facts: 0.9375rem;
+  --text-reason: 1.25rem;
+  --text-brand: 1.3125rem;
+  --text-question: 3.1875rem;
+  --text-film: 3.375rem;
+  --text-film-long: 1.875rem;
   --leading-xs: 1.43;
-  --leading-s: 1.5;
-  --leading-m: 1.44;
-  --leading-l: 1.27;
-  --leading-xl: 1.14;
-  --leading-2xl: 1.18;
-  --leading-3xl: 1.09;
-  /* Three weights: body; controls, labels and the serif; row titles and the chosen state. */
+  --leading-s: 1.42;
+  --leading-m: 1.42;
+  --leading-l: 1.2;
+  --leading-xl: 1.06;
+  --leading-heading: 1.06;
+  /* Weights: body; the reason of a pick; labels; buttons; headings; row titles, the main button and
+     a chosen state; the current tab; the name of the app. */
   --weight-regular: 400;
-  --weight-medium: 500;
-  --weight-semibold: 600;
+  --weight-reason: 540;
+  --weight-medium: 550;
+  --weight-control: 620;
+  --weight-heading: 700;
+  --weight-semibold: 700;
+  --weight-current: 720;
+  --weight-brand: 760;
+  /* Tracking is only ever negative. */
+  --tracking-text: -0.015em;
+  --tracking-heading: -0.045em;
+  --tracking-brand: -0.055em;
+  --tracking-question: -0.062em;
 
   /* Space on a 4 px grid. */
   --space-1: 0.25rem;
@@ -94,32 +126,47 @@
   --space-6: 2rem;
   --space-7: 3rem;
   --space-8: 4rem;
-  /* The side margin of the page; it doubles on a wide screen (below). */
-  --gutter: 1.25rem;
+  /* The side margin of the page. */
+  --gutter: clamp(17px, 5.1vw, 80px);
 
-  /* Three radii: marks, every box and control, the switch. */
-  --radius-s: 4px;
-  --radius-m: 8px;
+  /* Radii: small crops, icon marks, boxes, panels and rows, the dock, buttons and fields. */
+  --radius-s: 11px;
+  --radius-mark: 13px;
+  --radius-m: 18px;
+  --radius-l: 22px;
+  --radius-dock: 29px;
   --radius-pill: 999px;
 
   /* Targets: the smallest one, the main button and fields, the large answers. */
   --tap: 44px;
-  --tap-main: 48px;
+  --tap-main: 46px;
   --tap-large: 56px;
-  --tabbar: 64px;
-  --content: 1180px;
+  /* The dock (66 px) and the gap under it. */
+  --dock-gap: 10px;
+  --tabbar: 76px;
+  --content: 1440px;
   --measure: 40rem;
 
-  --focus-ring: 3px solid var(--accent);
-  --focus-offset: 2px;
+  /* The ring, and a halo of the page colour between it and the control. */
+  --focus-ring: 3px solid var(--focus);
+  --focus-offset: 3px;
+  --focus-halo: 0 0 0 3px var(--bg);
 
-  --dur-fast: 150ms;
+  --dur-fast: 180ms;
   --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
 }
 
 @media (min-width: 1000px) {
   :root {
-    --gutter: 2.5rem;
+    --text-tab: 0.9375rem;
+    --text-control: 1rem;
+    --text-facts: 1.1875rem;
+    --text-reason: 1.875rem;
+    --text-brand: 1.5rem;
+    --text-question: clamp(4.625rem, 6.3vw, 6.125rem);
+    --text-film: clamp(5rem, 7.8vw, 7.125rem);
+    --text-film-long: 4.125rem;
+    --tap-main: 50px;
   }
 }
 
@@ -131,29 +178,56 @@
   color-scheme: dark;
 }
 
+/* Arial at the widths and the height of Manrope, for the frames before the font is in. */
+@font-face {
+  font-family: 'Manrope Fallback';
+  font-weight: 200 599;
+  src: local('Arial'), local('ArialMT');
+  size-adjust: 103%;
+  ascent-override: 103.5%;
+  descent-override: 29.1%;
+  line-gap-override: 0%;
+}
+
+@font-face {
+  font-family: 'Manrope Fallback';
+  font-weight: 600 800;
+  src: local('Arial Bold'), local('Arial-BoldMT');
+  size-adjust: 99.5%;
+  ascent-override: 107.1%;
+  descent-override: 30.2%;
+  line-gap-override: 0%;
+}
+
 /*
  * Browsers without light-dark() (before Chrome 123, Safari 17.5, Firefox 120) drop every colour
  * above. They get the same pairs here as plain values; a test keeps the two copies equal.
  */
 @supports not (color: light-dark(#000, #fff)) {
   :root {
-    --bg: #f5f5f1;
+    --bg: #f6f5f3;
     --surface: #ffffff;
-    --surface-2: #e9ebe6;
-    --surface-3: #dde0da;
-    --ink: #1b1d1c;
-    --ink-muted: #535956;
-    --rule: #d8dbd4;
-    --rule-strong: #767d79;
-    --accent: #14565c;
+    --surface-2: #e9e7e7;
+    --surface-3: #dcdadb;
+    --ink: #16141e;
+    --ink-muted: #565460;
+    --rule: #d9d7d8;
+    --rule-strong: #7d7b83;
+    --accent: #a53318;
     --accent-ink: #ffffff;
-    --accent-soft: #d9e9e8;
-    --accent-strong: #0e4045;
-    --danger: #a3262b;
+    --accent-soft: #f7e4dc;
+    --accent-strong: #842810;
+    --cta: #ae3717;
+    --cta-ink: #ffffff;
+    --cta-hover: #842810;
+    --focus: #993615;
+    --track: #8b8990;
+    --signal: #651d09;
+    --danger: #a8123f;
     --danger-ink: #ffffff;
-    --inverse: #1b1d1c;
-    --inverse-ink: #f5f5f1;
-    --shadow-tint: #1b1d1c;
+    --inverse: #16141e;
+    --inverse-ink: #f6f5f3;
+    --shadow-tint: #16141e;
     --block-warm-light: #e9ddc4;
     --block-warm-mid: #cebfa0;
     --block-warm-deep: #4a3b19;
@@ -169,27 +243,33 @@
     --block-green-light: #d4e3d4;
     --block-green-mid: #b5c7b4;
     --block-green-deep: #304330;
-    --block-ink: #1b1d1c;
+    --block-ink: #16141e;
   }
 
   @media (prefers-color-scheme: dark) {
     :root:not([data-theme='light']) {
-      --bg: #131615;
-      --surface: #1c201f;
-      --surface-2: #282d2b;
-      --surface-3: #323836;
-      --ink: #eceeea;
-      --ink-muted: #adb4b0;
-      --rule: #343a38;
-      --rule-strong: #7f8884;
-      --accent: #86cbc8;
-      --accent-ink: #0c2224;
-      --accent-soft: #1f3c3d;
-      --accent-strong: #a9dcd9;
-      --danger: #ff9a93;
-      --danger-ink: #2a0b09;
-      --inverse: #eceeea;
-      --inverse-ink: #131615;
+      --bg: #0e0e15;
+      --surface: #1b1b25;
+      --surface-2: #262630;
+      --surface-3: #33333c;
+      --ink: #fffaf7;
+      --ink-muted: #c0bdc9;
+      --rule: #32323d;
+      --rule-strong: #757586;
+      --accent: #ff9e79;
+      --accent-ink: #291110;
+      --accent-soft: #3a2522;
+      --accent-strong: #ffb99d;
+      --cta: #ff9269;
+      --cta-ink: #291110;
+      --cta-hover: #ffa887;
+      --focus: #ffae83;
+      --track: #696979;
+      --signal: #ffb693;
+      --danger: #ff8fa3;
+      --danger-ink: #2b0713;
+      --inverse: #fffaf7;
+      --inverse-ink: #0e0e15;
       --shadow-tint: #000000;
       --block-warm-light: #64563b;
       --block-warm-mid: #4a3e26;
@@ -211,22 +291,28 @@
   }
 
   :root[data-theme='dark'] {
-    --bg: #131615;
-    --surface: #1c201f;
-    --surface-2: #282d2b;
-    --surface-3: #323836;
-    --ink: #eceeea;
-    --ink-muted: #adb4b0;
-    --rule: #343a38;
-    --rule-strong: #7f8884;
-    --accent: #86cbc8;
-    --accent-ink: #0c2224;
-    --accent-soft: #1f3c3d;
-    --accent-strong: #a9dcd9;
-    --danger: #ff9a93;
-    --danger-ink: #2a0b09;
-    --inverse: #eceeea;
-    --inverse-ink: #131615;
+    --bg: #0e0e15;
+    --surface: #1b1b25;
+    --surface-2: #262630;
+    --surface-3: #33333c;
+    --ink: #fffaf7;
+    --ink-muted: #c0bdc9;
+    --rule: #32323d;
+    --rule-strong: #757586;
+    --accent: #ff9e79;
+    --accent-ink: #291110;
+    --accent-soft: #3a2522;
+    --accent-strong: #ffb99d;
+    --cta: #ff9269;
+    --cta-ink: #291110;
+    --cta-hover: #ffa887;
+    --focus: #ffae83;
+    --track: #696979;
+    --signal: #ffb693;
+    --danger: #ff8fa3;
+    --danger-ink: #2b0713;
+    --inverse: #fffaf7;
+    --inverse-ink: #0e0e15;
     --shadow-tint: #000000;
     --block-warm-light: #64563b;
     --block-warm-mid: #4a3e26;

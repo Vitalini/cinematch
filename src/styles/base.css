@@ -16,7 +16,6 @@ html {
 
 @media (min-width: 1000px) {
   html {
-    scroll-padding-top: calc(76px + var(--folded-bar, 0px));
     scroll-padding-bottom: 0;
   }
 }
@@ -34,7 +33,7 @@ body {
   font-family: var(--font-sans);
   font-size: var(--text-s);
   line-height: var(--leading-s);
-  font-optical-sizing: auto;
+  letter-spacing: var(--tracking-text);
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   text-rendering: optimizeLegibility;
@@ -55,9 +54,9 @@ blockquote {
 h1,
 h2,
 h3 {
-  font-family: var(--font-display);
-  font-weight: var(--weight-medium);
-  line-height: var(--leading-l);
+  font-weight: var(--weight-heading);
+  line-height: var(--leading-heading);
+  letter-spacing: var(--tracking-heading);
   text-wrap: balance;
 }
 
@@ -121,11 +120,13 @@ a {
 :focus-visible {
   outline: var(--focus-ring);
   outline-offset: var(--focus-offset);
+  box-shadow: var(--focus-halo);
 }
 
 main:focus,
 [tabindex='-1']:focus {
   outline: none;
+  box-shadow: none;
 }
 
 /* Years, runtimes, ratings and counts line up. */
@@ -179,10 +180,10 @@ main:focus,
   left: var(--space-2);
   z-index: 50;
   padding: var(--space-3) var(--space-4);
-  border-radius: var(--radius-m);
-  background: var(--accent);
-  color: var(--accent-ink);
-  font-weight: var(--weight-medium);
+  border-radius: var(--radius-pill);
+  background: var(--cta);
+  color: var(--cta-ink);
+  font-weight: var(--weight-semibold);
   transform: translateY(-160%);
 }
 

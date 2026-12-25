@@ -1,19 +1,19 @@
 /* Controls: buttons, fields, chips, segmented choices, states, the status line and skeletons. */
 
-/* Buttons. The primary one is the only filled accent on a screen. */
+/* Buttons. The primary one is the only strong fill on a screen; a quiet one stands on the grey fill. */
 .button {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: var(--space-2);
   min-height: var(--tap-main);
-  padding: 0 var(--space-5);
-  border: 1px solid var(--accent);
-  border-radius: var(--radius-m);
-  background: var(--accent);
-  color: var(--accent-ink);
-  font-size: var(--text-s);
-  font-weight: var(--weight-medium);
+  padding: 0 15px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-pill);
+  background: var(--cta) border-box;
+  color: var(--cta-ink);
+  font-size: var(--text-control);
+  font-weight: var(--weight-semibold);
   line-height: 1.2;
   text-align: center;
   text-decoration: none;
@@ -26,9 +26,8 @@
 
 @media (hover: hover) {
   .button:hover {
-    background: var(--accent-strong);
-    border-color: var(--accent-strong);
-    color: var(--accent-ink);
+    background: var(--cta-hover) border-box;
+    color: var(--cta-ink);
     text-decoration: none;
   }
 }
@@ -38,35 +37,30 @@
 }
 
 .button:disabled:hover {
-  background: var(--accent);
-  border-color: var(--accent);
+  background: var(--cta) border-box;
 }
 
 .button-ghost,
 .button-ghost:disabled:hover {
-  border-color: var(--rule-strong);
-  background: transparent;
+  background: var(--surface-2) border-box;
   color: var(--ink);
+  font-weight: var(--weight-control);
 }
 
 @media (hover: hover) {
   .button-ghost:hover {
-    border-color: var(--ink);
-    background: var(--surface-2);
+    background: var(--surface-3) border-box;
     color: var(--ink);
   }
 }
 
 .button-small {
   min-height: var(--tap);
-  padding: 0 var(--space-4);
-  font-size: var(--text-s);
 }
 
 .button-danger,
 .button-danger:hover {
-  border-color: var(--danger);
-  background: var(--danger);
+  background: var(--danger) border-box;
   color: var(--danger-ink);
 }
 
@@ -78,7 +72,7 @@
   border: 0;
   background: none;
   color: var(--accent);
-  font-weight: var(--weight-medium);
+  font-weight: var(--weight-control);
   text-decoration: underline;
   text-underline-offset: 0.2em;
 }
@@ -125,9 +119,9 @@ legend {
 .search-input {
   width: 100%;
   min-height: var(--tap-main);
-  padding: 0 var(--space-4);
+  padding: 0 18px;
   border: 1px solid var(--rule-strong);
-  border-radius: var(--radius-m);
+  border-radius: var(--radius-pill);
   background: var(--surface);
   color: var(--ink);
   font-size: var(--text-s);
@@ -163,18 +157,16 @@ legend {
 
 .text-row .button {
   position: absolute;
-  top: 2px;
-  right: 2px;
+  top: calc((var(--tap-main) - var(--tap)) / 2);
+  right: calc((var(--tap-main) - var(--tap)) / 2);
   min-height: var(--tap);
-  padding: 0 var(--space-4);
-  border-radius: var(--radius-s);
 }
 
 .select {
   min-height: var(--tap);
   padding: 0 var(--space-3);
   border: 1px solid var(--rule-strong);
-  border-radius: var(--radius-m);
+  border-radius: var(--radius-pill);
   background: var(--surface);
   color: var(--ink);
   font-size: var(--text-s);
@@ -191,7 +183,7 @@ legend {
 .mood {
   display: grid;
   align-content: center;
-  min-height: var(--tap-main);
+  min-height: 48px;
   padding: var(--space-1) var(--space-3);
   border: 1px solid var(--rule-strong);
   border-radius: var(--radius-m);
@@ -263,7 +255,7 @@ legend {
   flex-wrap: wrap;
   gap: 4px;
   padding: 4px;
-  border-radius: var(--radius-m);
+  border-radius: var(--radius-l);
   background: var(--surface-2);
 }
 
@@ -288,7 +280,8 @@ legend {
   justify-content: center;
   min-height: var(--tap);
   padding: 0 var(--space-3);
-  border-radius: var(--radius-s);
+  border: 1px solid transparent;
+  border-radius: var(--radius-m);
   color: var(--ink);
   font-size: var(--text-s);
   font-weight: var(--weight-medium);
@@ -299,19 +292,20 @@ legend {
 
 @media (hover: hover) {
   .segment:hover span {
-    background: var(--surface);
+    background: var(--surface-3);
   }
 }
 
 .segment input:checked + span {
-  background: var(--inverse);
-  color: var(--inverse-ink);
+  border-color: var(--rule-strong);
+  background: var(--surface);
   font-weight: var(--weight-semibold);
 }
 
 .segment input:focus-visible + span {
   outline: var(--focus-ring);
   outline-offset: var(--focus-offset);
+  box-shadow: var(--focus-halo);
 }
 
 /* Toggle chips that answer a question: they wrap onto more rows, never sideways. A chosen chip
@@ -338,9 +332,9 @@ legend {
   gap: var(--space-1);
   min-width: var(--tap);
   min-height: var(--tap);
-  padding: 0 10px;
+  padding: 0 var(--space-3);
   border: 1px solid var(--rule-strong);
-  border-radius: var(--radius-m);
+  border-radius: var(--radius-pill);
   background: var(--surface);
   color: var(--ink);
   font-size: var(--text-s);
@@ -382,7 +376,7 @@ legend {
   min-height: var(--tap);
   padding: 0 var(--space-3);
   border: 1px solid var(--rule-strong);
-  border-radius: var(--radius-m);
+  border-radius: var(--radius-pill);
   background: var(--surface);
   color: var(--ink);
   font-size: var(--text-s);
@@ -420,7 +414,7 @@ legend {
 .chip {
   padding: 3px 10px;
   border: 1px solid var(--rule);
-  border-radius: var(--radius-m);
+  border-radius: var(--radius-pill);
   background: var(--surface);
   font-size: var(--text-s);
 }

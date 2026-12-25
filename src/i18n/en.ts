@@ -36,13 +36,15 @@ export const en = {
     system: 'System',
     light: 'Light',
     dark: 'Dark',
+    toLight: 'Switch to light theme',
+    toDark: 'Switch to dark theme',
   },
   nav: {
     label: 'Main',
     tonight: 'Tonight',
-    search: 'Search',
     taste: 'Taste',
     list: 'My list',
+    search: 'Search',
     you: 'You',
   },
   you: {

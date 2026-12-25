@@ -806,7 +806,7 @@ ratings and badges.
 | [`BAAI/bge-base-en-v1.5`](https://huggingface.co/BAAI/bge-base-en-v1.5) | text embeddings | MIT | no (downloaded at setup) |
 | TMDB (optional) | a rating in the film details, display only | TMDB API terms, non-commercial | never |
 | MovieLens `ml-latest-small` (optional) | an extra offline check | GroupLens, research use | never |
-| Newsreader, Inter (`@fontsource-variable`) | typefaces | SIL Open Font License 1.1 | via npm |
+| Manrope (`@fontsource-variable`) | typeface | SIL Open Font License 1.1 | via npm |
 | Lucide (`lucide-react`) | icons | ISC | via npm |
 
 The refresh sends one article-view request at a time with a User-Agent.

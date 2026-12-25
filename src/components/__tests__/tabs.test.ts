@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { tabOf } from '../tabs.ts';
+import { TAB_HREF, tabOf } from '../tabs.ts';
+
+it('orders the five places: the choice first, then what shapes it', () => {
+  expect(Object.keys(TAB_HREF)).toEqual(['tonight', 'taste', 'list', 'search', 'you']);
+});
 
 describe('the current tab', () => {
   it.each([
