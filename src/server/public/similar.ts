@@ -2,15 +2,15 @@ import { requestDay } from '../request-day.ts';
 import { filmShape, type PublicFilm } from './films.ts';
 import { rankPublic } from './rank.ts';
 import { commonFields, json, readBody, unknownFilm } from './respond.ts';
-import type { Band, PublicRuntime } from './runtime.ts';
-import { isQid, similarRequest, type SimilarAnswer } from './schemas.ts';
+import type { PublicRuntime } from './runtime.ts';
+import { DEFAULT_BAND, isQid, similarRequest, type AgeBand, type SimilarAnswer } from './schemas.ts';
 import { filmsByTitle } from './search.ts';
 
 /** How many other films a title may mean. */
 const ALTERNATIVES = 4;
 
 /** The film an id or a title names, then the other matches of the title. Empty when the band admits none. */
-async function matches(rt: PublicRuntime, named: string, band: Band, today: string): Promise<PublicFilm[]> {
+async function matches(rt: PublicRuntime, named: string, band: AgeBand, today: string): Promise<PublicFilm[]> {
   if (!isQid(named)) return filmsByTitle(rt, named, 1 + ALTERNATIVES, band, today);
   return (await rt.admitted(band, today)).has(named) ? rt.films([named], today) : [];
 }
@@ -20,7 +20,7 @@ export async function handlePublicSimilar(rt: PublicRuntime, req: Request): Prom
   const body = await readBody(req, similarRequest);
   if (!body.ok) return body.res;
   const { film, modifiers, ageBand, taste, exclude, k } = body.value;
-  const band = ageBand ?? 'assumed';
+  const band = ageBand ?? DEFAULT_BAND;
   const today = requestDay();
   const [seed, ...alternatives] = await matches(rt, film, band, today);
   if (!seed) return unknownFilm();

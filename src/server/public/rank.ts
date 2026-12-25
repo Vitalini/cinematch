@@ -2,8 +2,8 @@ import type { CandidateSource, Company, RecommendProfile } from '../../engine/ty
 import { buildProfile, type Reaction } from '../build-profile.ts';
 import { recommendCore, type CoreAnswer, type CoreBody, type ExplicitFields } from '../recommend-core.ts';
 import { filmShape, type PublicFilm } from './films.ts';
-import { bandRule, type Band, type PublicRuntime } from './runtime.ts';
-import type { Pick, Taste } from './schemas.ts';
+import { bandRule, type PublicRuntime } from './runtime.ts';
+import type { AgeBand, Pick, Taste } from './schemas.ts';
 
 const reactionsOf = ({ loved, disliked, seen }: Taste): Reaction[] => [
   ...loved.map((filmId): Reaction => ({ filmId, kind: 'love' })),
@@ -12,7 +12,7 @@ const reactionsOf = ({ loved, disliked, seen }: Taste): Reaction[] => [
 ];
 
 /** The engine profile a request describes, and the taste ids the catalogue cannot use. */
-async function profileOf(rt: PublicRuntime, source: CandidateSource, taste: Taste | undefined, band: Band, today: string): Promise<{ profile: RecommendProfile; ignoredIds: string[] }> {
+async function profileOf(rt: PublicRuntime, source: CandidateSource, taste: Taste | undefined, band: AgeBand, today: string): Promise<{ profile: RecommendProfile; ignoredIds: string[] }> {
   const reactions = taste ? reactionsOf(taste) : [];
   // The source resolves hidden films too, so the ids are checked before any vector is read. The
   // caller sent these films and a reason may name them, so the band does not filter them.
@@ -29,7 +29,7 @@ interface RankInput {
   body: CoreBody;
   explicit?: ExplicitFields;
   taste: Taste | undefined;
-  band: Band;
+  band: AgeBand;
   today: string;
 }
 

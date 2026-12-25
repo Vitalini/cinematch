@@ -11,9 +11,6 @@ import type { SearchIndex } from '../search.ts';
 import { publicDetails, publicFilms, type FilmDetails, type PublicFilm } from './films.ts';
 import type { AgeBand } from './schemas.ts';
 
-/** The band of a call; `assumed` when the caller named none. */
-export type Band = AgeBand | 'assumed';
-
 /**
  * What a public handler can reach: catalogue functions only. It holds no database, no language
  * model, no stored answer and no secret, so no handler can read a profile.
@@ -30,24 +27,22 @@ export interface PublicRuntime {
   details(id: string): Promise<FilmDetails | null>;
   knowsWord(words: readonly string[]): Promise<boolean>;
   /** The films an answer for `band` may name on `today`: visible, with an embedding, and suitable. */
-  admitted(band: Band, today: string): Promise<ReadonlySet<string>>;
+  admitted(band: AgeBand, today: string): Promise<ReadonlySet<string>>;
 }
 
 /** The embedding model did not load. The loader's message can hold a file path, so it is not kept. */
 export class ModelUnavailable extends Error {}
 
-const BAND_RULES: Record<Band, Suitability> = {
+const BAND_RULES: Record<AgeBand, Suitability> = {
   under_10: { ...NO_RULE, kids: true },
   '10_12': { ...NO_RULE, childAge: 10 },
   '13_15': { ...NO_RULE, teenAge: 13 },
   '16_17': { ...NO_RULE, teenAge: 16 },
   adult: NO_RULE,
-  // Nobody said who reads the answer, so the oldest rule for minors holds.
-  assumed: { ...NO_RULE, teenAge: 17 },
 };
 
 /** The engine rule of a band; a film of the last two years needs tags to pass it. */
-export const bandRule = (band: Band, today: string): Suitability => ({ ...BAND_RULES[band], untaggedBefore: freshWindow(today).from });
+export const bandRule = (band: AgeBand, today: string): Suitability => ({ ...BAND_RULES[band], untaggedBefore: freshWindow(today).from });
 
 function onceEach(source: CandidateSource): CandidateSource {
   const measured = new Map<string, SimilarityScale>();
@@ -67,7 +62,7 @@ function createPublicRuntime(rt: Runtime): PublicRuntime {
   // public path has its own cache, of films only: a text or a taste is timed by nobody else. The
   // in-memory source has no cache and changes with a refresh, so it is read on each call.
   const live = rt.sourceInMemory ? null : createPgSource(rt.db, createScaleCache(undefined, { filmsOnly: true }));
-  const sets = new Map<Band, Promise<ReadonlySet<string>>>();
+  const sets = new Map<AgeBand, Promise<ReadonlySet<string>>>();
   let filledFor = '';
   return {
     get catalogVersion() {

@@ -130,7 +130,7 @@ Rejected: `open` by default (the server listens on every interface, so an instal
 
 Rejected: a map that drops its oldest address (a caller with many addresses would erase the windows of others); a fixed window (it lets 120 calls pass around the edge); an outside store (a new service); 403 for a missing proxy entry (it would lock out the MCP server on the same machine).
 
-**KTD8. With no age band the teen rule at 17 applies, in every operation.** The API cannot know who reads the answer. `ageBand` maps to the rules the engine already has:
+**KTD8. With no age band the rule of `16_17` applies, in every operation.** The API cannot know who reads the answer. `ageBand` maps to the rules the engine already has:
 
 | `ageBand` | Engine rule |
 |---|---|
@@ -139,7 +139,7 @@ Rejected: a map that drops its oldest address (a caller with many addresses woul
 | `13_15` | `teenAge: 13` |
 | `16_17` | `teenAge: 16` |
 | `adult` | none |
-| absent | `teenAge: 17`, reported as `16_17` with `assumed: true` |
+| absent | the rule of `16_17`, reported as `16_17` with `assumed: true` |
 
 A named band from `10_12` up uses its lowest age. `under_10` is the app's With-kids rule, which can admit a PG film. The band filters and never ranks. It must not become an invented year of birth, because a viewer also triggers the era boost and private reasons. So the engine profile takes an optional `suitability`, and `buildFilters` takes `rule = profile.suitability ?? minorRule(profile.viewer)` with `kids: rule.kids || requestCompany(request, profile.stated) === 'kids'`. Today `kids` comes from the company alone, so without the second part `under_10` would filter nothing. Rejected: no rule by default (an anonymous caller would get NC-17 films); the child rule by default (it empties most moods). The default is cheap to change before the first `open` instance and a break of `v1` after it.
 
@@ -474,6 +474,12 @@ Waits on: the redesign branch in `main`.
 - **Verification:** the gate prints `PASS`; a table-driven test reads the route files under `src/app/api/public/` and fails when one does not use `publicRoute`.
 - **Next unit needs:** the final list of error codes and settings.
 
+**Deviations of U3 from this plan:**
+
+| Planned | Built | Reason |
+|---|---|---|
+| No band means the teen rule at 17 (KTD8) | No band means exactly `16_17`, in every operation | The answer said `16_17` and still let films rated 17 pass, so the label and the filter did not agree |
+
 ### PR B: `feat/mcp-server`
 
 Waits on: PR A in `main`.
@@ -615,7 +621,7 @@ Each step waits for an explicit instruction after the merge. `LIVE` is the folde
 |---|---|
 | A stateless API can be scraped, and an address limit is weak behind shared addresses. | Accept. The facts are open data. Keys and proxy limits belong to a hosted instance. |
 | In `open` mode many addresses together can keep the slot busy. | Accept. One address cannot fill it, the total limit bounds the calls, and the rest time leaves the screens about half of the database. A hosted instance runs alone. |
-| A caller forgets `ageBand` on one of its calls. | The default is the rule at 17, never no rule. |
+| A caller forgets `ageBand` on one of its calls. | The default is the rule of `16_17`, never no rule. |
 | The default age rule hides adult films from adult callers. | Keep it. The answer says it was assumed, and one field changes it. |
 | "Fresh" has two meanings: two years (origin) and a recent cinema release (the other plan). | One tool with two years as the default, and `cinemaRelease` for the short list. A second tool would make the model choose between two near-equal names. |
 | `fresh` can be nearly empty on an old catalogue. | Answer an empty list with `window`, so the caller sees why. |

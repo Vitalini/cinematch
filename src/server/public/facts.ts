@@ -4,7 +4,7 @@ import { wikipediaUrl } from '../wikipedia-url.ts';
 import { filmShape, type FilmDetails } from './films.ts';
 import { commonFields, json, readParams, unknownFilm } from './respond.ts';
 import type { PublicRuntime } from './runtime.ts';
-import { factsRequest, type FactsAnswer, type FilmFacts } from './schemas.ts';
+import { DEFAULT_BAND, factsRequest, type FactsAnswer, type FilmFacts } from './schemas.ts';
 
 const EXCERPT_CHARS = 300;
 
@@ -29,7 +29,7 @@ export async function handlePublicFacts(rt: PublicRuntime, req: Request, id: str
   if (!query.ok) return query.res;
   const { ageBand } = query.value;
   const today = requestDay();
-  if (!(await rt.admitted(ageBand ?? 'assumed', today)).has(id)) return unknownFilm();
+  if (!(await rt.admitted(ageBand ?? DEFAULT_BAND, today)).has(id)) return unknownFilm();
   const [[film], details] = await Promise.all([rt.films([id], today), rt.details(id)]);
   if (!film || !details) return unknownFilm();
   const { directors, cast, moods } = details;

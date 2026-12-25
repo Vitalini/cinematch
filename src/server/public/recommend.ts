@@ -4,7 +4,7 @@ import type { PublicFilm } from './films.ts';
 import { rankPublic } from './rank.ts';
 import { commonFields, fail, json, readBody } from './respond.ts';
 import { ModelUnavailable, type PublicRuntime } from './runtime.ts';
-import { recommendRequest, type PublicUnderstood, type RecommendAnswer } from './schemas.ts';
+import { DEFAULT_BAND, recommendRequest, type PublicUnderstood, type RecommendAnswer } from './schemas.ts';
 
 function understoodOf({ request, understood: u }: CoreAnswer<PublicFilm>): PublicUnderstood {
   return {
@@ -34,7 +34,7 @@ export async function handlePublicRecommend(rt: PublicRuntime, req: Request): Pr
       body: { moodId: mood, text, maxRuntimeMin, exclude, k },
       explicit: { years, released, company },
       taste,
-      band: ageBand ?? 'assumed',
+      band: ageBand ?? DEFAULT_BAND,
       today: requestDay(),
     });
     return json({ items, understood: understoodOf(answer), ...commonFields(rt, ageBand), ignoredIds } satisfies RecommendAnswer);

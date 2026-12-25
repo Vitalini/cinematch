@@ -20,10 +20,12 @@ const inOrder = { message: 'expected from to be at or before to', path: ['from']
 
 export const AGE_BANDS = ['under_10', '10_12', '13_15', '16_17', 'adult'] as const;
 export type AgeBand = (typeof AGE_BANDS)[number];
+/** Nobody said who reads the answer, so the rule of the oldest minors holds. */
+export const DEFAULT_BAND: AgeBand = '16_17';
 
 const ageBand = z
   .enum(AGE_BANDS)
-  .describe('The ages the answer must suit. Without it, films suitable at 17. The caller declares it, and some ages are estimates: this is no parental control.');
+  .describe('The ages the answer must suit. Without it, the rule of 16_17 holds. The caller declares it, and some ages are estimates: this is no parental control.');
 
 const taste = z
   .object({

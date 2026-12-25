@@ -1,4 +1,4 @@
-import { eq, sql } from 'drizzle-orm';
+import { eq, inArray, sql } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { DbHandle } from '../../../db/client.ts';
 import { film, filmMood, filmText, person, titleOverride, tmdbDisplay } from '../../../db/schema.ts';
@@ -40,7 +40,6 @@ beforeAll(async () => {
   await h.db.update(film).set({ castQids: ['Q90000002', 'Q90000001'] }).where(eq(film.id, PADDINGTON));
   await h.db.update(filmText).set({ leadExcerpt: LEAD, wpRevid: 1234567890 }).where(eq(filmText.filmId, PADDINGTON));
   await h.db.update(filmText).set({ leadExcerpt: 'A film. It is short.', wpRevid: null }).where(eq(filmText.filmId, TOTORO));
-  // The default band takes films up to 17, so the film that every band but `adult` keeps out is an 18.
   await h.db.update(film).set({ minAge: 18, mpaRating: 'NC-17' }).where(eq(film.id, SHINING));
   await h.db.insert(titleOverride).values({ kind: 'film', titleId: HIDDEN, hidden: true });
   // Texts and TMDB values no answer may contain.
@@ -204,6 +203,48 @@ describe('POST /api/public/v1/similar', () => {
   it.each([{}, { film: 'a' }, { film: ARRIVAL, k: 11 }, { film: ARRIVAL, modifiers: ['louder'] }, { film: ARRIVAL, mood: 'cozy' }])('answers 400 to %j', async (body) => {
     await read(['similar', body], 400);
   });
+});
+
+it('treats a call with no band as one that says 16_17, in every operation', async () => {
+  // Films between the bands: rated 17, one of them named in the text, by title and by id.
+  const [r, near] = [CHEF, TOTORO];
+  const saved = await h.db.select({ id: film.id, minAge: film.minAge, mpaRating: film.mpaRating }).from(film).where(inArray(film.id, [r, near]));
+  await h.db.update(film).set({ minAge: 17, mpaRating: 'R' }).where(inArray(film.id, [r, near]));
+  await h.db.insert(titleOverride).values({ kind: 'film', titleId: near, title: 'Paddington Station' });
+  vi.mocked(getRuntime).mockResolvedValue(await runtimeOn(h));
+  const posts: Array<[string, object]> = [
+    ['recommend', { mood: 'cozy', k: 10 }],
+    ['recommend', { mood: 'funny', k: 10, taste: { loved: [r, ARRIVAL] } }],
+    ['recommend', { text: 'something about a chef, warm and slow', k: 10 }],
+    ['recommend', { text: 'films like Chef' }],
+    ['recommend', { text: 'films like Paddington Statoin' }],
+    ['recommend', { mood: 'cozy', company: 'kids', k: 10 }],
+    ['similar', { film: ARRIVAL, k: 10 }],
+    ['similar', { film: 'paddington', k: 10 }],
+    ['similar', { film: r }],
+    ['similar', { film: 'Chef' }],
+  ];
+  const gets = ['films/search?q=paddington', 'films/search?q=chef', 'films/search?q=the&limit=30', `films/${PADDINGTON}?`, `films/${r}?`];
+  const pairs: Array<[Call, Call]> = [
+    ...posts.map(([path, body]): [Call, Call] => [[path, body], [path, { ...body, ageBand: '16_17' }]]),
+    ...gets.map((path): [Call, Call] => [[path], [`${path}&ageBand=16_17`]]),
+  ];
+  try {
+    for (const [none, sent] of pairs) {
+      const [a, b] = [await send(none), await send(sent)];
+      const [assumed, named] = [await a.text(), await b.text()];
+      expect(a.status, JSON.stringify(none)).toBe(b.status);
+      expect(assumed.replace('"assumed":true', '"assumed":false'), JSON.stringify(none)).toBe(named);
+      if (a.status === 200) expect(assumed).toContain('"audience":{"ageBand":"16_17","assumed":true}');
+    }
+    expect((await search('q=paddington&ageBand=adult')).items).toHaveLength(2);
+    expect(await titles('q=paddington')).toEqual(['Paddington 2']);
+    expect((await similar({ film: 'paddington' })).alternatives).toEqual([]);
+    await read([`films/${r}`], 404);
+  } finally {
+    await h.db.delete(titleOverride).where(eq(titleOverride.titleId, near));
+    for (const { id, ...f } of saved) await h.db.update(film).set(f).where(eq(film.id, id));
+  }
 });
 
 it('puts no TMDB value, no plot and no embedding text into any answer', async () => {

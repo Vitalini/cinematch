@@ -1,7 +1,7 @@
 import type { z } from 'zod';
 import { ENGINE_VERSION } from '../../engine/weights.ts';
 import type { PublicRuntime } from './runtime.ts';
-import type { AgeBand, Common } from './schemas.ts';
+import { DEFAULT_BAND, type AgeBand, type Common } from './schemas.ts';
 
 type PublicErrorCode = 'invalid_json' | 'invalid_request' | 'forbidden' | 'unknown_film' | 'model_unavailable';
 
@@ -17,7 +17,7 @@ export const commonFields = (rt: PublicRuntime, ageBand: AgeBand | undefined): C
   engineVersion: ENGINE_VERSION,
   catalogVersion: rt.catalogVersion,
   attribution: 'Film facts from Wikidata (CC0). Mood tags and age estimates from CineMatch (CC0).',
-  audience: { ageBand: ageBand ?? '16_17', assumed: ageBand == null },
+  audience: { ageBand: ageBand ?? DEFAULT_BAND, assumed: ageBand == null },
 });
 
 type Read<S extends z.ZodType> = { ok: true; value: z.output<S> } | { ok: false; res: Response };

@@ -194,7 +194,7 @@ describe('the age band', () => {
     ['10_12', ['family']],
     ['13_15', ['family']],
     ['16_17', ['family']],
-    [undefined, ['family', 'r']],
+    [undefined, ['family']],
     ['adult', ['family', 'r', 'nc17', 'horror', 'newFresh', 'newNoLane']],
   ])('%s', async (ageBand, expected) => {
     serve(bands);
