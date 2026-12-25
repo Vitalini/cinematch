@@ -19,6 +19,9 @@ describe('Film date', () => {
     ['a pipe inside a festival link', '{{Film date|2026|9|3|[[83rd Made Festival|Made]]|2026|12|4|Italy}}', ['2026-09-03 event', '2026-12-04 IT']],
     ['months only', '{{Film date|2026|4||Festival|2027|1||United States}}', ['2026-04 event', '2027-01 US']],
     ['a festival', '{{Film date|2027|1|22|Sundance}}', ['2027-01-22 event']],
+    ['a country with the kind of release', '{{Film date|2026|11|25|United States (limited)|2026|12|4|United Kingdom, limited release|2026|12|25|United States<br />{{small|(wide)}}}}', ['2026-11-25 US', '2026-12-04 GB', '2026-12-25 US']],
+    ['words that name a public release and no country', '{{Film date|2026|11|25|Limited|2026|12|2|Theatres|2026|12|4|Worldwide|2026|12|25|North America|2027|1|8|Japan}}', ['2026-11-25 none', '2026-12-02 none', '2026-12-04 none', '2026-12-25 none', '2027-01-08 JP']],
+    ['a cinema and a premiere', '{{Film date|2026|11|11|TCL Chinese Theatre|2026|11|12|Lagos premiere|2026|11|13|Limited Festival}}', ['2026-11-11 event', '2026-11-12 event', '2026-11-13 event']],
     ['no place', '{{Film date|2026|12|25}}', ['2026-12-25 none']],
     ['a comment as the place', '{{Film date|2026|12|25|<!-- country -->}}', ['2026-12-25 none']],
     ['numbered slots', '{{Film date|1=2026|2=12|3=25|4=Spain}}', ['2026-12-25 ES']],
@@ -49,6 +52,7 @@ describe('other date forms', () => {
     ['a Start date with its place', '{{Start date|2026|12|4|df=y}} (United States)', ['2026-12-04 US']],
     ['a day first', '4 December 2026', ['2026-12-04 none']],
     ['a month first, with places', 'December 4, 2026 (United States)<br>December 11, 2026 (Made Festival)', ['2026-12-04 US', '2026-12-11 event']],
+    ['a kind of release in brackets', '18 December 2026 (United States, limited)<br>8 January 2027 (theatrical)', ['2026-12-18 US', '2027-01-08 none']],
     ['a month and a year', 'December 2026 (France), 2027', ['2026-12 FR', '2027 none']],
   ])('reads %s', (_, field, expected) => {
     expect(dates(field)).toEqual(expected);
@@ -68,6 +72,20 @@ describe('other date forms', () => {
     expect(box({ released: '<!-- not yet -->' })).toMatchObject({ hasRelease: false, dates: [], unread: [] });
     expect(parseInfobox('{{Infobox album\n| released = {{Start date|2026|12|4}}\n}}')).toBeNull();
     expect(parseInfobox('')).toBeNull();
+  });
+});
+
+describe('an article that somebody broke', () => {
+  it('is read in a short time, whatever a part holds', () => {
+    const started = performance.now();
+    expect(dates(`{{Film date|2026|12|4}}\n|${' '.repeat(4000)}x!`)).toEqual(['2026-12-04 none']);
+    expect(dates(`{{Film date|2026|12|4|a${' '.repeat(60_000)}b}}`)).toEqual(['2026-12-04 event']);
+    expect(box({ gross: '9'.repeat(60_000) }).gross).toBeNull();
+    expect(performance.now() - started).toBeLessThan(2000);
+  });
+
+  it('gives no date from 3,000 lists inside each other, and does not throw', () => {
+    expect(box({ released: '{{ubl|'.repeat(3000) + '4 December 2026' + '}}'.repeat(3000) })).toMatchObject({ hasRelease: true, dates: [] });
   });
 });
 

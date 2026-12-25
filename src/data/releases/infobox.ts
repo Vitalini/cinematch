@@ -75,12 +75,13 @@ function parameters(parts: readonly string[]): { slots: string[]; named: Map<str
   const named = new Map<string, string>();
   let next = 0;
   for (const part of parts) {
-    const name = /^\s*([\w -]+?)\s*=/.exec(part);
-    if (!name) slots[next++] = part.trim();
+    const equals = part.indexOf('=');
+    const name = part.slice(0, Math.max(equals, 0)).trim();
+    if (!/^[\w -]+$/.test(name)) slots[next++] = part.trim();
     else {
-      const value = part.slice(name[0].length).trim();
-      if (/^[1-9]\d?$/.test(name[1]!)) slots[Number(name[1]) - 1] = value;
-      else named.set(name[1]!.toLowerCase(), value);
+      const value = part.slice(equals + 1).trim();
+      if (/^[1-9]\d?$/.test(name)) slots[Number(name) - 1] = value;
+      else named.set(name.toLowerCase(), value);
     }
   }
   return { slots: Array.from(slots, (s) => s ?? ''), named };
@@ -96,17 +97,19 @@ const NOTE_TEMPLATE = /^(efn|refn|sfn|r|rp|cn|citation needed|cite .*|end ?plain
 const WRAPPER = /^(plain ?list|unbulleted list|ubl|ublist|flat ?list|hlist|nowrap|nobr|small|smaller|flag|flagcountry)$/;
 /** Stands for a template that is not known. It is no date and no place, so what holds it is not read. */
 const UNKNOWN = '\uFFFC';
+/** Lists inside lists that are read; a real field has two or three. */
+const MAX_DEPTH = 20;
 
 /** Wikitext as plain text: links by their label, lists by their items. */
 function plain(text: string, template: (t: Template) => string | null = () => null): string {
-  const visit = (t: Template): string => {
+  const visit = (t: Template, depth = 0): string => {
     const own = template(t);
     if (own !== null) return own;
     if (t.name === 'nbsp' || t.name === 'space') return ' ';
     if (NOTE_TEMPLATE.test(t.name)) return '';
-    return WRAPPER.test(t.name) ? parameters(t.parts).slots.map((s) => replaceTemplates(s, visit)).join('\n') : UNKNOWN;
+    return WRAPPER.test(t.name) && depth < MAX_DEPTH ? parameters(t.parts).slots.map((s) => replaceTemplates(s, (inner) => visit(inner, depth + 1))).join('\n') : UNKNOWN;
   };
-  return replaceTemplates(text, visit)
+  return replaceTemplates(text, (t) => visit(t))
     .replace(/\[\[(?:[^[\]|]*\|)?([^[\]|]*)\]\]/g, '$1')
     .replace(/<br\s*\/?>/gi, '\n')
     .replace(/<\/?[a-z][^<>]*>/gi, '')
@@ -142,7 +145,7 @@ function placed(date: string, text: string): SourceDate[] {
   if (text === '') return [{ ...none, placeKind: 'none' }];
   return placesOf(text).map((place) => {
     if (place.kind === 'country') return { ...none, placeKind: 'country', country: place.country };
-    return place.kind === 'platform' ? { ...none, placeKind: 'platform', channel: 'streaming', evidence: text } : { ...none, placeKind: 'event' };
+    return place.kind === 'platform' ? { ...none, placeKind: 'platform', channel: 'streaming', evidence: text } : { ...none, placeKind: place.kind };
   });
 }
 
@@ -212,7 +215,7 @@ const MONEY_TEMPLATES: Readonly<Record<string, string>> = { inrconvert: '₹', '
 
 /** The money of the field `gross` as plain text, or null when it names no sum above zero. */
 function grossOf(field: string): string | null {
-  const text = plain(field, (t) => (t.name in MONEY_TEMPLATES ? MONEY_TEMPLATES[t.name] + parameters(t.parts).slots.slice(0, 2).join(' ') : null));
+  const text = plain(field, (t) => (t.name in MONEY_TEMPLATES ? MONEY_TEMPLATES[t.name] + parameters(t.parts).slots.slice(0, 2).join(' ') : null)).slice(0, 1000);
   const sums = [...text.matchAll(MONEY)].map((m) => Number((m[1] ?? m[2])!.replaceAll(',', '')));
   return sums.some((n) => n > 0) ? text.replaceAll(UNKNOWN, '').replace(/\s+/g, ' ').trim().slice(0, 100) : null;
 }

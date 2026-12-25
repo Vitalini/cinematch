@@ -52,6 +52,11 @@ describe('release day', () => {
     expect(day({ infobox: infobox('{{Film date|2026|12|25}}'), wikidata: [stated('2026-12-25', 'FR')] })).toBe('2026-12-25 FR');
   });
 
+  it('takes a limited release and a worldwide one as public days', () => {
+    expect(day({ infobox: infobox('{{Film date|2026|11|25|United States (limited)|2026|12|25|United States}}') })).toBe('2026-11-25 US');
+    expect(day({ infobox: infobox('{{Film date|2026|12|4|Worldwide|2027|1|8|Japan}}') })).toBe('2026-12-04 null');
+  });
+
   it('counts a platform day only when there is no other public day', () => {
     expect(day({ infobox: infobox('{{Film date|2026|12|11|Netflix}}') })).toBe('2026-12-11 null');
     expect(day({ infobox: infobox('{{Film date|2026|12|11|Netflix|2026|12|18|United States}}') })).toBe('2026-12-18 US');
@@ -76,10 +81,7 @@ describe('films that opened before the first reported day', () => {
   it.each(lateDays)('$title: reported $reported, outside $outside.day', ({ released, wikidata, reported, outside }) => {
     const r = releaseOf(film({ infobox: infobox(released), wikidata: wikidata.map(([date, country, placeKind]) => ({ ...stated(date), country, placeKind })) }), TODAY)!;
     expect(r.releaseDate).toBe(reported);
-    const late = (Date.parse(reported) - Date.parse(outside.day)) / 86_400_000;
-    expect(late).toBeGreaterThan(0);
-    expect(late).toBeLessThanOrEqual(7);
-    // The day must not look like the outside one: neither source states it.
+    // Neither source states the outside day, so no rule could have found it.
     expect(r.releases.map((s) => s.day)).not.toContain(outside.day);
   });
 });

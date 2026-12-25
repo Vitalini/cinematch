@@ -1,5 +1,5 @@
-/** What the place of a release day is: a country, a platform, or anything else (a festival, a city, a venue). */
-export type Place = { kind: 'country'; country: string } | { kind: 'platform' } | { kind: 'event' };
+/** What the place of a release day is: a country, a platform, no single place ("Worldwide"), or anything else (a festival, a city, a venue). */
+export type Place = { kind: 'country'; country: string } | { kind: 'platform' } | { kind: 'none' } | { kind: 'event' };
 
 const key = (name: string) =>
   name
@@ -55,7 +55,12 @@ function countryCodes(): Map<string, string> {
 }
 
 let codes: Map<string, string> | undefined;
-const countryOf = (name: string): string | undefined => (codes ??= countryCodes()).get(key(name));
+/** The kind of release after a country: "United States (limited)". */
+const RELEASE_KIND = /[\s,(]+(limited|wide|theatrical)( release)?\s*\)?$/i;
+const countryOf = (name: string): string | undefined => (codes ??= countryCodes()).get(key(name.replace(RELEASE_KIND, '')));
+
+/** What articles write in the slot of the place for a public release, without a country. */
+const PUBLIC = /^((limited|wide|theatrical|worldwide|international|global)( release)?|theat(er|re)s|north america)$/;
 
 const PLATFORM = /^(netflix|(amazon )?prime video|apple tv\+?|disney\+|hulu|peacock|paramount\+|hbo max)$/;
 
@@ -64,9 +69,11 @@ const PLATFORM = /^(netflix|(amazon )?prime video|apple tv\+?|disney\+|hulu|peac
  * stays whole, so "New York and Los Angeles" is one event and no unknown place is lost.
  */
 export function placesOf(text: string): Place[] {
+  // No list of countries is this long, and the patterns below are slow on a very long run of spaces.
+  if (text.length > 1000) return [{ kind: 'event' }];
   const whole = countryOf(text);
   if (whole) return [{ kind: 'country', country: whole }];
   const countries = text.split(/\s+and\s+|[/&,\n]/i).filter((part) => part.trim() !== '').map(countryOf);
   if (countries.length > 0 && countries.every((c) => c !== undefined)) return [...new Set(countries)].map((country) => ({ kind: 'country', country }));
-  return [{ kind: PLATFORM.test(key(text)) ? 'platform' : 'event' }];
+  return [{ kind: PLATFORM.test(key(text)) ? 'platform' : PUBLIC.test(key(text)) ? 'none' : 'event' }];
 }
