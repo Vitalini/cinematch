@@ -41,7 +41,7 @@ export const recommend: Operation<typeof recommendRequest> = {
       });
       return json({ items, understood: understoodOf(answer), ...commonFields(rt, ageBand), ignoredIds } satisfies RecommendAnswer);
     } catch (err) {
-      if (err instanceof ModelUnavailable) return fail(503, 'model_unavailable', 'Typed text needs the language model, and it is not available. A request with a mood works without it.');
+      if (err instanceof ModelUnavailable) return fail('model_unavailable', 'Typed text needs the language model, and it is not available. A request with a mood works without it.');
       throw err;
     }
   },

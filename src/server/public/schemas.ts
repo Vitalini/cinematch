@@ -10,7 +10,7 @@ import { MOOD_IDS } from '../../engine/moods.ts';
  */
 
 /** A Wikidata QID; the length cap keeps a long digit string out of the regex and the query. */
-const qid = z.string().max(16).regex(/^Q\d+$/, 'expected a Wikidata QID').describe('A Wikidata id such as Q184843.');
+const qid = z.string().max(16).regex(/^Q\d+$/, 'expected a Wikidata QID').describe('A Wikidata id, such as Q184843.');
 export const isQid = (s: string) => qid.safeParse(s).success;
 
 /** The oldest day a date filter takes; the database has no year 0. */
@@ -29,14 +29,15 @@ const ageBand = z
 
 const taste = z
   .object({
-    loved: z.array(qid).max(20).default([]).describe('Films the person loved.'),
+    loved: z.array(qid).max(20).default([]).describe('Films the person loved. They are not picked.'),
     disliked: z.array(qid).max(20).default([]).describe('Films the person disliked. They are not picked.'),
     seen: z.array(qid).max(200).default([]).describe('Films the person has seen. They are not picked.'),
   })
   .strict()
   .refine(({ loved, disliked, seen }) => new Set([...loved, ...disliked, ...seen]).size === [loved, disliked, seen].reduce((n, list) => n + new Set(list).size, 0), {
     message: 'expected each film in one list only',
-  });
+  })
+  .describe('What the person thinks of some films. A film may stand in one list only. The server does not store it.');
 export type Taste = z.output<typeof taste>;
 
 const exclude = z.array(qid).max(100).describe('Films that must not appear, for example the ones already shown.');
@@ -56,13 +57,13 @@ export const recommendRequest = z
       .strict()
       .refine(({ from, to }) => from <= to, inOrder)
       .optional()
-      .describe('Release years, both included. Wins over the text.'),
+      .describe('Release years, both included, `from` not after `to`. Wins over the text.'),
     released: z
       .object({ from: day, to: day })
       .strict()
       .refine(({ from, to }) => from <= to, inOrder)
       .optional()
-      .describe('Release days, both included. Wins over the text. A film known only by its year is outside every range.'),
+      .describe(`Release days from ${FIRST_DAY}, both included, \`from\` not after \`to\`. Wins over the text. A film known only by its year is outside every range.`),
     ageBand: ageBand.optional(),
     taste: taste.optional(),
     exclude: exclude.optional(),
@@ -90,26 +91,29 @@ export const searchRequest = z
   })
   .strict();
 
-export const factsRequest = z.object({ id: qid, ageBand: ageBand.optional() }).strict();
+export const factsRequest = z.object({ id: qid.describe('The Wikidata id of the film.'), ageBand: ageBand.optional() }).strict();
 
 export const film = z.looseObject({
   id: qid,
-  title: z.string(),
-  year: z.number().int().nullable(),
-  releaseDate: z.iso.date().nullable().describe('Null when only the year is known.'),
-  runtimeMin: z.number().int().nullable(),
-  genres: z.array(z.string()).describe('The main genre first.'),
+  title: z.string().describe('The English title. From Wikidata.'),
+  year: z.number().int().nullable().describe('The release year. From Wikidata.'),
+  releaseDate: z.iso.date().nullable().describe('The first release day. Null when only the year is known. From Wikidata.'),
+  runtimeMin: z.number().int().nullable().describe('The length in minutes. From Wikidata.'),
+  genres: z.array(z.string()).describe('The main genre first. Groups of the genres in Wikidata.'),
   fresh: z.boolean().describe('Released in the last 24 months.'),
   minAge: z
-    .looseObject({ value: z.number().int(), basis: z.enum(['rating', 'estimate']) })
+    .looseObject({
+      value: z.number().int().describe('In years.'),
+      basis: z.enum(['rating', 'estimate']).describe('`rating`: from the age rating in Wikidata. `estimate`: a CineMatch tag that no person checked.'),
+    })
     .nullable()
     .describe('The lowest suitable age. Null means unknown: treat it as not checked.'),
-  wikipediaUrl: z.string().nullable(),
+  wikipediaUrl: z.string().nullable().describe('The English Wikipedia article. The link is from Wikidata.'),
 });
 export type Film = z.infer<typeof film>;
 
 export const pick = film.extend({
-  reason: z.string().describe('One sentence that says why this film. Show it as it is.'),
+  reason: z.string().describe('One sentence that says why this film. Show it as it is. CineMatch writes it from the facts and tags of its films.'),
   reasons: z.array(z.string()).describe('Every reason as a sentence.'),
 });
 export type Pick = z.infer<typeof pick>;
@@ -117,46 +121,60 @@ export type Pick = z.infer<typeof pick>;
 /** A mood axis from 1 to 5, named by its two ends. */
 const axis = (low: string, high: string) => z.number().int().min(1).max(5).describe(`1 is ${low}, 5 is ${high}.`);
 
-const filmFacts = film.extend({
-  directors: z.array(z.string()),
-  cast: z.array(z.string()).describe('In the order of the credits, where it is known.'),
-  moods: z.array(z.enum(MOOD_IDS)).describe('The moods the film fits best, the best first.'),
+export const filmFacts = film.extend({
+  directors: z.array(z.string()).describe('From Wikidata.'),
+  cast: z.array(z.string()).describe('In the order of the credits, where it is known. From Wikidata.'),
+  moods: z.array(z.enum(MOOD_IDS)).describe('The moods the film fits best, the best first. CineMatch tags.'),
   axes: z
     .looseObject({ tone: axis('light', 'dark'), pace: axis('slow', 'fast'), intensity: axis('calm', 'intense'), complexity: axis('simple', 'complex') })
     .nullable()
-    .describe('Null when the film has no mood tags.'),
+    .describe('How the film feels, as CineMatch tags. Null when the film has none.'),
   excerpt: z
     .looseObject({
-      text: z.string(),
-      source: z.string(),
-      credit: z.string(),
-      licence: z.string(),
-      licenceUrl: z.string(),
-      url: z.string().describe('The article.'),
+      text: z.string().describe('Under CC BY-SA 4.0, not CC0.'),
+      source: z.string().describe('Where the text comes from.'),
+      credit: z.string().describe('Who wrote it. Show it with the text.'),
+      licence: z.string().describe('The licence of the text. Show it with the text.'),
+      licenceUrl: z.string().describe('The page of the licence. Link it.'),
+      url: z.string().describe('The article. Link it.'),
       revisionUrl: z.string().nullable().describe('The version of the article the text comes from. Null when it is not known.'),
-      changes: z.string(),
+      changes: z.string().describe('What CineMatch changed in the text. Show it with the text.'),
     })
     .nullable()
-    .describe('The start of the Wikipedia article, under its own licence. Whoever shows it keeps the credit, the licence, the link and the note on changes.'),
+    .describe('The start of the Wikipedia article, under CC BY-SA 4.0. Whoever shows it keeps the credit, the licence, the links and the note on changes. Null without an article text.'),
 });
 export type FilmFacts = z.infer<typeof filmFacts>;
 
+/** A range as the request was read. */
+const range = <T extends z.ZodType>(end: T) => z.looseObject({ from: end.describe('The first one, included.'), to: end.describe('The last one, included.') });
+
 const understood = z.looseObject({
-  mood: z.enum(MOOD_IDS).optional(),
-  company: z.enum(COMPANIES).optional(),
-  maxRuntimeMin: z.number().optional(),
-  genres: z.array(z.string()).optional(),
-  withoutGenres: z.array(z.string()).optional(),
-  years: z.looseObject({ from: z.number(), to: z.number() }).optional(),
-  released: z.looseObject({ from: z.string(), to: z.string() }).optional(),
-  person: z.looseObject({ id: z.string(), name: z.string(), role: z.enum(['director', 'actor']) }).optional().describe('The person the text names: the picks are their films.'),
-  series: z.looseObject({ id: z.string(), title: z.string() }).optional().describe('The text names a series: there are no picks.'),
+  mood: z.enum(MOOD_IDS).optional().describe('The mood.'),
+  company: z.enum(COMPANIES).optional().describe('Who watches.'),
+  maxRuntimeMin: z.number().optional().describe('The longest film, in minutes.'),
+  genres: z.array(z.string()).optional().describe('The genres the text asks for.'),
+  withoutGenres: z.array(z.string()).optional().describe('The genres the text refuses.'),
+  years: range(z.number()).optional().describe('Release years.'),
+  released: range(z.string()).optional().describe('Release days.'),
+  person: z
+    .looseObject({ id: z.string().describe('The Wikidata id of the person.'), name: z.string().describe('From Wikidata.'), role: z.enum(['director', 'actor']).describe('What the person did in these films.') })
+    .optional()
+    .describe('The person the text names: the picks are their films.'),
+  series: z
+    .looseObject({ id: z.string().describe('The Wikidata id of the series.'), title: z.string().describe('From Wikidata.') })
+    .optional()
+    .describe('The text names a series: there are no picks.'),
   didYouMean: z
-    .looseObject({ phrase: z.string(), id: qid, title: z.string(), year: z.number().nullable() })
+    .looseObject({
+      phrase: z.string().describe('The words of the text.'),
+      id: qid,
+      title: z.string().describe('The title of the film. From Wikidata.'),
+      year: z.number().nullable().describe('The release year. From Wikidata.'),
+    })
     .optional()
     .describe('The text names a title close to this film: there are no picks.'),
   moodFill: z
-    .looseObject({ fit: z.number(), moods: z.array(z.enum(MOOD_IDS)) })
+    .looseObject({ fit: z.number().describe('How many picks fit the mood.'), moods: z.array(z.enum(MOOD_IDS)).describe('The close moods.') })
     .optional()
     .describe('Few films for children fit the mood: the first `fit` picks do, the rest fit these close moods.'),
   dropped: z.array(z.string()).optional().describe('Phrases of the text that changed nothing.'),
@@ -166,29 +184,32 @@ export type PublicUnderstood = z.infer<typeof understood>;
 
 /** What every answer says about itself. */
 const common = {
-  engineVersion: z.string(),
-  catalogVersion: z.string().describe('The build of the film data.'),
-  attribution: z.string(),
-  audience: z.looseObject({ ageBand: z.enum(AGE_BANDS), assumed: z.boolean() }).describe('The age band of the answer, and whether it was assumed because the request had none.'),
+  engineVersion: z.string().describe('The version of the ranking rules. Another version may give other picks.'),
+  catalogVersion: z.string().describe('The build of the film data. An edit of a title on the server does not change it.'),
+  attribution: z.string().describe('The credit line for the data in this answer.'),
+  audience: z
+    .looseObject({ ageBand: z.enum(AGE_BANDS).describe('The age band the films suit.'), assumed: z.boolean().describe('True when the request had no `ageBand`.') })
+    .describe('Who the answer is for.'),
 };
 export type Common = z.infer<z.ZodObject<typeof common>>;
 
-const ignoredIds = z.array(qid).describe('Taste ids the catalogue cannot use.');
+const picks = z.array(pick).describe('The picks, the best first. The list can be shorter than `k`, or empty.');
+const ignoredIds = z.array(qid).describe('Taste ids the catalogue cannot use. They are no error.');
 
-export const recommendResponse = z.looseObject({ items: z.array(pick), understood, ...common, ignoredIds });
+export const recommendResponse = z.looseObject({ items: picks, understood: understood.describe('How the request was read.'), ...common, ignoredIds });
 export type RecommendAnswer = z.infer<typeof recommendResponse>;
 
 export const similarResponse = z.looseObject({
   seed: film.describe('The film the picks are like.'),
   alternatives: z.array(film).describe('Other films the title may mean. Send the id of one to start from it.'),
-  items: z.array(pick),
+  items: picks,
   ...common,
   ignoredIds,
 });
 export type SimilarAnswer = z.infer<typeof similarResponse>;
 
-export const searchResponse = z.looseObject({ items: z.array(film), ...common });
+export const searchResponse = z.looseObject({ items: z.array(film).describe('The best match first.'), ...common });
 export type SearchAnswer = z.infer<typeof searchResponse>;
 
-export const factsResponse = z.looseObject({ film: filmFacts, ...common });
+export const factsResponse = z.looseObject({ film: filmFacts.describe('The facts of the film.'), ...common });
 export type FactsAnswer = z.infer<typeof factsResponse>;

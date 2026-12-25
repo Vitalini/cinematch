@@ -510,6 +510,14 @@ Waits on: PR A in `main`.
 - **Verification:** the gate prints `PASS`; `GET openapi.json` on the fixture equals the file; the three `curl` bodies of the README are read from the file and run by the contract test.
 - **Next unit needs:** the operation table.
 
+**Deviations of U4 from this plan:**
+
+| Planned | Built | Reason |
+|---|---|---|
+| Routes read the operation table | Each route file still names its operation; a test compares the files with the table | The import check of the route files stays simple |
+| Error codes in `respond.ts` | `src/server/public/errors.ts` holds code, status and text; `fail(code, …)` takes the status from it | One source for the answers, the description and the README |
+| Contract test only | Also `e2e/public-api.spec.ts` | It runs the description and every documented call against a real server |
+
 ### U5. MCP server with four tools
 
 - **Goal:** an MCP client can search, recommend, find similar films and read facts.

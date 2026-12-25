@@ -8,7 +8,7 @@ import { getPublicCatalog, publicRuntime, type PublicRuntime } from './runtime.t
 import { createSlot, type Slot } from './slot.ts';
 import { startWork, WorkStopped } from './work.ts';
 
-type Method = 'GET' | 'POST';
+export type Method = 'GET' | 'POST';
 
 /** One operation of the public API. */
 export interface Operation<S extends z.ZodType> {
@@ -49,7 +49,7 @@ function guards(): Guards {
   return holder[GUARDS];
 }
 
-const forbidden = () => fail(403, 'forbidden', 'The PUBLIC_API setting of this server does not allow this caller.');
+const forbidden = () => fail('forbidden', 'The PUBLIC_API setting of this server does not allow this caller.');
 
 type Context = { params: Promise<Record<string, string | string[] | undefined>> };
 
@@ -57,7 +57,7 @@ type Context = { params: Promise<Record<string, string | string[] | undefined>> 
 async function serve<S extends z.ZodType>(method: Method, op: Operation<S>, address: string, req: Request, context?: Context): Promise<Response> {
   const { limiter, slots } = guards();
   const verdict = limiter.take(address);
-  if (!verdict.ok) return verdict.over === 'total' ? busy(verdict.retryAfterS) : fail(429, 'rate_limited', 'Too many calls in the last minute.', { headers: { 'retry-after': String(verdict.retryAfterS) } });
+  if (!verdict.ok) return verdict.over === 'total' ? busy(verdict.retryAfterS) : fail('rate_limited', 'Too many calls in the last minute.', { headers: { 'retry-after': String(verdict.retryAfterS) } });
   const input = method === 'POST' ? await readBody(req, op.request) : readParams(req, op.request, await context?.params);
   if (!input.ok) return input.res;
   const leave = await slots[op.slot].enter(address, req.signal);

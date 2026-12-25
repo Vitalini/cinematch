@@ -28,6 +28,7 @@ const FOUND: Call[] = [
   ['similar', { film: 'Paddington', modifiers: ['lighter'], taste: { loved: LOVED } }],
   ['films/search?q=paddington'],
   [`films/${byTitle('Chef')}?ageBand=adult`],
+  ['openapi.json'],
 ];
 /** No result, a bad request, an unknown film. */
 const CALLS: Call[] = [...FOUND, ['recommend', { mood: 'cozy', years: { from: 1801, to: 1802 } }], ['recommend', { mood: 'sleepy' }], ['films/Q1']];
@@ -102,9 +103,9 @@ describe('stored profiles and the public API', () => {
       answers.push(bodies);
     }
     expect(answers[0]).toEqual(answers[1]);
-    expect(answers[0]!.map((a) => a.slice(0, 3))).toEqual([...Array(2)].flatMap(() => ['200', '200', '200', '200', '200', '200', '200', '400', '404']));
+    expect(answers[0]!.map((a) => a.slice(0, 3))).toEqual([...Array(2)].flatMap(() => [...FOUND.map(() => '200'), '200', '400', '404']));
     expect(JSON.parse(answers[0]![0]!.slice(4)).items).toHaveLength(5);
-    expect(JSON.parse(answers[0]![6]!.slice(4)).items).toEqual([]);
+    expect(JSON.parse(answers[0]![FOUND.length]!.slice(4)).items).toEqual([]);
   });
 
   it('reads no cookie: a valid, an invalid and no profile cookie give the same answer', async () => {
@@ -235,7 +236,7 @@ describe('the modules behind a public route', () => {
     const door = 'src/server/public/runtime.ts';
     const seen = new Map<string, string[]>();
     const queue = globSync('src/app/api/public/v1/**/route.ts', { cwd: fromRoot() }).map((f) => fromRoot(f));
-    expect(queue).toHaveLength(4);
+    expect(queue).toHaveLength(5);
     for (let file = queue.pop(); file; file = queue.pop()) {
       const name = relative(fromRoot(), file);
       if (seen.has(name)) continue;

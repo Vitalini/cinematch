@@ -1,31 +1,20 @@
 import type { z } from 'zod';
 import { ENGINE_VERSION } from '../../engine/weights.ts';
+import { ERRORS, type PublicErrorCode } from './errors.ts';
 import type { PublicRuntime } from './runtime.ts';
 import { DEFAULT_BAND, type AgeBand, type Common } from './schemas.ts';
-
-type PublicErrorCode =
-  | 'invalid_json'
-  | 'invalid_request'
-  | 'forbidden'
-  | 'unknown_film'
-  | 'request_timeout'
-  | 'body_too_large'
-  | 'unsupported_media_type'
-  | 'rate_limited'
-  | 'busy'
-  | 'model_unavailable';
 
 export const json = (body: unknown, status = 200, headers: Record<string, string> = {}): Response =>
   new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json', 'cache-control': 'no-store', ...headers } });
 
-export const fail = (status: number, code: PublicErrorCode, message: string, { issues, headers }: { issues?: unknown; headers?: Record<string, string> } = {}): Response =>
-  json({ error: { code, message, ...(issues != null && { issues }) } }, status, headers);
+export const fail = (code: PublicErrorCode, message: string, { issues, headers }: { issues?: unknown; headers?: Record<string, string> } = {}): Response =>
+  json({ error: { code, message, ...(issues != null && { issues }) } }, ERRORS[code].status, headers);
 
 /** Too much work at once: no free slot, the deadline of a call, or the limit of all callers together. */
-export const busy = (retryAfterS = 5) => fail(503, 'busy', 'The server is busy. Try again in a moment.', { headers: { 'retry-after': String(retryAfterS) } });
+export const busy = (retryAfterS = 5) => fail('busy', 'The server is busy. Try again in a moment.', { headers: { 'retry-after': String(retryAfterS) } });
 
 /** One answer for an unknown id, a hidden film and a film outside the age band, so it does not say which case applies. */
-export const unknownFilm = () => fail(404, 'unknown_film', 'No such film, or not for this age band.');
+export const unknownFilm = () => fail('unknown_film', 'No such film, or not for this age band.');
 
 /** The fields every answer has. */
 export const commonFields = (rt: PublicRuntime, ageBand: AgeBand | undefined): Common => ({
@@ -41,7 +30,7 @@ function check<S extends z.ZodType>(raw: unknown, schema: S, message: string): R
   const parsed = schema.safeParse(raw);
   if (parsed.success) return { ok: true, value: parsed.data };
   const issues = parsed.error.issues.map((i) => ({ path: i.path.join('.'), message: i.message }));
-  return { ok: false, res: fail(400, 'invalid_request', message, { issues }) };
+  return { ok: false, res: fail('invalid_request', message, { issues }) };
 }
 
 const BODY_MAX_BYTES = 16 * 1024;
@@ -52,7 +41,7 @@ const CLOSE = { headers: { connection: 'close' } };
 
 /** The text of a body, counted while it arrives: a `Content-Length` can be absent or wrong. */
 async function bodyText(req: Request): Promise<{ ok: true; text: string } | { ok: false; res: Response }> {
-  const tooLarge = () => ({ ok: false as const, res: fail(413, 'body_too_large', 'The body is larger than 16 KB.', CLOSE) });
+  const tooLarge = () => ({ ok: false as const, res: fail('body_too_large', 'The body is larger than 16 KB.', CLOSE) });
   if (Number(req.headers.get('content-length')) > BODY_MAX_BYTES) return tooLarge();
   const reader = req.body?.getReader();
   if (!reader) return { ok: true, text: '' };
@@ -77,20 +66,20 @@ async function bodyText(req: Request): Promise<{ ok: true; text: string } | { ok
   } finally {
     clearTimeout(timer);
   }
-  if (late) return { ok: false, res: fail(408, 'request_timeout', 'The body did not arrive in time.', CLOSE) };
+  if (late) return { ok: false, res: fail('request_timeout', 'The body did not arrive in time.', CLOSE) };
   return { ok: true, text: new TextDecoder().decode(Buffer.concat(chunks)) };
 }
 
 /** The body of a request by its schema, or the error answer. */
 export async function readBody<S extends z.ZodType>(req: Request, schema: S): Promise<Read<S>> {
-  if (!/^application\/json\s*(;|$)/i.test(req.headers.get('content-type') ?? '')) return { ok: false, res: fail(415, 'unsupported_media_type', 'Send the body as application/json.') };
+  if (!/^application\/json\s*(;|$)/i.test(req.headers.get('content-type') ?? '')) return { ok: false, res: fail('unsupported_media_type', 'Send the body as application/json.') };
   let raw: unknown;
   try {
     const body = await bodyText(req);
     if (!body.ok) return body;
     raw = JSON.parse(body.text);
   } catch {
-    return { ok: false, res: fail(400, 'invalid_json', 'The body is not valid JSON.') };
+    return { ok: false, res: fail('invalid_json', 'The body is not valid JSON.') };
   }
   return check(raw, schema, 'The body does not match the schema.');
 }

@@ -3,6 +3,7 @@ import { sql } from 'drizzle-orm';
 import { vi } from 'vitest';
 import { GET as facts } from '../../../app/api/public/v1/films/[id]/route.ts';
 import { GET as search } from '../../../app/api/public/v1/films/search/route.ts';
+import { GET as openapi } from '../../../app/api/public/v1/openapi.json/route.ts';
 import { POST as recommend } from '../../../app/api/public/v1/recommend/route.ts';
 import { POST as similar } from '../../../app/api/public/v1/similar/route.ts';
 import { EMBEDDING_DIM, type Embedder } from '../../../data/embed/model.ts';
@@ -41,7 +42,7 @@ export const runtimeOn = (h: DbHandle, opts: Partial<Parameters<typeof createRun
   createRuntime({ db: h.db, source: createPgSource(h.db), cookieSecret: SECRET, loadEmbedder: async () => stubEmbedder, ...opts });
 
 const URL_BASE = 'http://localhost/api/public/v1/';
-const fromHere = (headers: Record<string, string>) => ({ host: 'localhost', 'x-cinematch-peer': peerStamp('127.0.0.1'), ...headers });
+export const fromHere = (headers: Record<string, string> = {}) => ({ host: 'localhost', 'x-cinematch-peer': peerStamp('127.0.0.1'), ...headers });
 
 export const post = (body: unknown, headers: Record<string, string> = {}, path = 'recommend'): Request =>
   new Request(`${URL_BASE}${path}`, {
@@ -57,6 +58,7 @@ export type Call = readonly [path: string, body?: object];
 export function send([path, body]: Call, headers: Record<string, string> = {}): Promise<Response> {
   if (body) return (path === 'similar' ? similar : recommend)(post(body, headers, path));
   const req = new Request(`${URL_BASE}${path}`, { headers: fromHere(headers) });
+  if (path === 'openapi.json') return openapi(req);
   const id = new URL(req.url).pathname.split('/').at(-1)!;
   return id === 'search' ? search(req) : facts(req, { params: Promise.resolve({ id }) });
 }

@@ -5,6 +5,7 @@ const WIKIPEDIA = 'https://en.wikipedia.org/';
 const CC_BY_SA = 'https://creativecommons.org/licenses/by-sa/4.0/';
 const WIKIDATA = 'https://www.wikidata.org/';
 const CC0 = 'https://creativecommons.org/publicdomain/zero/1.0/';
+const API_DOCS = 'https://github.com/Vitalini/cinematch#use-cinematch-in-your-own-application';
 const TMDB = 'https://www.themoviedb.org/';
 /** Links to other sites open in a new tab, which gets no handle on this page and no referrer. */
 const EXTERNAL = { target: '_blank', rel: 'noopener noreferrer' } as const;
@@ -82,6 +83,10 @@ export function AboutContent({ showTmdb }: { showTmdb: boolean }) {
           <div className="source panel">
             <h3>{a.codeTitle}</h3>
             <p>{a.code}</p>
+            <a className="licence" href={API_DOCS} {...EXTERNAL}>
+              {a.api}
+              <span className="visually-hidden">{a.newTab}</span>
+            </a>
           </div>
         </div>
       </section>
