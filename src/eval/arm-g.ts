@@ -1006,11 +1006,11 @@ export function scoreArmG(input: ScoreInput): { gates: Record<'3' | '4' | '5' | 
       const places = queries.flatMap((s) => s.cards[arm].slice(0, n).map((film) => fits(s, [film])));
       return [set, places.length ? mean(places) : NONE];
     }))]));
-  const freshCards = (queries: readonly Shown[]) => {
-    const withCard = queries.filter((s) => cardOf(s.entry));
+  /** The fitting cards of the cards of `size`, and of all requests of `queries`. */
+  const freshCards = (queries: readonly Shown[], size?: number) => {
+    const withCard = queries.filter((s) => cardOf(s.entry) && (size == null || cardOf(s.entry)!.setSize === size));
     return withCard.length ? { fit: withCard.reduce((n, s) => n + fits(s, [cardOf(s.entry)!.filmId]), 0), cards: withCard.length, requests: queries.length } : { fit: NONE, cards: 0, requests: queries.length };
   };
-  const bySize = (size: number) => shown.filter((s) => cardOf(s.entry)?.setSize === size);
   const winners = bare.flatMap(({ entry }) => ('winner' in entry ? [entry] : []));
   const wins = winners.map((w) => winners.filter((x) => x.winner.filmId === w.winner.filmId).length);
   const aboutless = (films: readonly string[]) => (films.length ? films.filter((id) => !cardRow.get(id)!.about).length / films.length : NONE);
@@ -1023,7 +1023,7 @@ export function scoreArmG(input: ScoreInput): { gates: Record<'3' | '4' | '5' | 
     freshCards: {
       bySet: Object.fromEntries(JUDGED_SETS.map((set) => [set, freshCards(ofSet(set))])),
       byHalf: { bare: freshCards(bare), profile: freshCards(newSet.filter((s) => s.query.profile !== 'none')) },
-      bySetSize: { '30': freshCards(bySize(30)), '90': freshCards(bySize(90)) },
+      bySetSize: { '30': freshCards(shown, 30), '90': freshCards(shown, 90) },
     },
     newSetByMood: interval(bare.map((s) => {
       const both = newSet.filter((x) => x.query.request.moodId === s.query.request.moodId);
@@ -1050,7 +1050,7 @@ export function scoreArmG(input: ScoreInput): { gates: Record<'3' | '4' | '5' | 
       fresh: aboutless(pooled.flatMap((s) => (cardOf(s.entry) ? [cardOf(s.entry)!.filmId] : []))),
       ranked: aboutless(pooled.flatMap((s) => s.cards.G0)),
     },
-    rankedFreshWithoutTag: g.queries.flatMap((e) => freshAmong(rankedIds(e.items), g).filter((id) => !g.films[id]!.tagged).map((film) => ({ query: e.id, film }))),
+    rankedFreshWithoutTag: shown.flatMap(({ query, cards }) => freshAmong(cards.G0, g).filter((id) => !g.films[id]!.tagged).map((film) => ({ query: query.id, film }))),
     oldMoodQueriesWithCard: g.queries.filter((e) => sets.mood.some((q) => q.id === e.id) && cardOf(e)).length,
   };
   return { gates, reported };
@@ -1104,6 +1104,7 @@ async function pool(db: Db, round: 1 | 2): Promise<void> {
   committed(ARM_FILE);
   const result = readResult();
   if (round === 1 ? result : result?.stage !== 'void' || result.rounds.length !== 1) throw new Error(round === 1 ? 'round 1 has a record already' : 'round 2 runs only after a void round 1');
+  if (round === 2) committed(RESULT_FILE);
   const { rule, catalog, requests, facts } = await frozenInputs(db);
   const arm = readArm();
   const baseline = readBaseline();
@@ -1140,17 +1141,24 @@ export function endOfRound(key: PoolKey, attempts: readonly Attempt[], replies: 
   return { gates, labels: gates['1'].met && gates['2'].met ? labels : null };
 }
 
-/** The record after one more attempt, and the labels when it completes a round that is not void. */
+/** The record after one more attempt, and the labels when it completes a round that is not void. A reply counts only as its line has it. */
 export function recordAttempt(key: PoolKey, before: JudgedSoFar, line: Attempt, replyOf: (attempt: Attempt) => string, arms: Pick<ScoreInput, 'sets' | 'g0' | 'g'>): { record: Extract<Result, JudgedSoFar>; labels: LabelRow[] | null } {
   const attempts = [...before.attempts, line];
   if (typeof roundState(key, attempts) === 'object') return { record: { stage: 'judging', attempts, rounds: before.rounds }, labels: null };
-  const { gates, labels } = endOfRound(key, attempts, attempts.filter((a) => a.round === key.round && a.status === 'valid').map(replyOf), arms);
+  const replies = attempts
+    .filter((a) => a.round === key.round && a.status === 'valid')
+    .map((a) => {
+      const reply = replyOf(a);
+      if (hash(reply) !== a.reply) throw new Error(`the reply of part ${a.part}, attempt ${a.attempt} is not the saved one`);
+      return reply;
+    });
+  const { gates, labels } = endOfRound(key, attempts, replies, arms);
   return { record: { stage: labels ? 'judging' : 'void', attempts, rounds: [...before.rounds, { round: key.round, gates }] }, labels };
 }
 
 function save(round: 1 | 2, part: number, reply: string | null): void {
   requireLock();
-  committed(poolKeyFile(round));
+  [ARM_FILE, poolKeyFile(round)].forEach(committed);
   const key = readPoolKeyOf(round);
   const old = readResult();
   const before: JudgedSoFar = old && 'attempts' in old ? old : { attempts: [], rounds: [] };
@@ -1165,13 +1173,15 @@ function save(round: 1 | 2, part: number, reply: string | null): void {
   if (ended) console.log([...gateLines(ended.gates), labels ? `round ${round} is complete -> ${JUDGED_LABELS_FILE}` : `round ${round} is void`].join('\n'));
 }
 
-/** The verdict of a complete round: every gate, every reported number and the lines of all attempts. */
+/** The verdict of a complete round: every gate, every reported number and the lines of all attempts. The labels must give gates 1 and 2 as the round recorded them, both met. */
 export function verdictRecord(input: ScoreInput, before: Partial<Record<GateId, Gate>>, { attempts, rounds }: JudgedSoFar): Extract<Result, { stage: 'verdict' }> {
+  const judged = judgeGates(input);
+  if (!judged['1'].met || !judged['2'].met || JSON.stringify(judged) !== JSON.stringify(rounds.at(-1)?.gates)) throw new Error('the labels, the key or the picks are not those of the recorded round');
   const { gates, reported } = scoreArmG(input);
   return {
     stage: 'verdict',
     verdict: Object.values(gates).every((g) => g.met) ? 'pass' : 'fail',
-    gates: withGates({ ...before, ...judgeGates(input), ...gates }),
+    gates: withGates({ ...before, ...judged, ...gates }),
     attempts,
     rounds,
     reported,
@@ -1183,10 +1193,13 @@ export function verdictRecord(input: ScoreInput, before: Partial<Record<GateId, 
 function scoreStep(): void {
   const old = readResult();
   if (!old || (old.stage !== 'judging' && old.stage !== 'verdict')) throw new Error(`there is no complete round to score (${old?.stage ?? 'no record'})`);
-  if (old.stage === 'judging') requireLock();
-  committed(JUDGED_LABELS_FILE);
   const last = old.rounds.at(-1);
   if (!last) throw new Error('no round has ended');
+  if (old.stage === 'judging') {
+    requireLock();
+    committed(RESULT_FILE);
+  }
+  [JUDGED_LABELS_FILE, ARM_FILE, poolKeyFile(last.round)].forEach(committed);
   const key = readPoolKeyOf(last.round);
   const input: ScoreInput = { sets: loadQuerySets(), g0: readBaseline().queries, g: readArm(), key, labels: parseJsonl(readFileSync(JUDGED_LABELS_FILE, 'utf8'), labelRowSchema, 'g-labels.jsonl') };
   const next = verdictRecord(input, key.gates, old);
