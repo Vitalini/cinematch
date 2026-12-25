@@ -421,7 +421,7 @@ Every unit ends with a commit and `PASS` from `bash scripts/gate.sh`.
 - **Goal:** saving a film never hides or deletes a rating.
 - **Requirements:** R1, R2. AE1, AE2.
 - **Files:** `src/server/reactions.ts`, `src/server/build-profile.ts`, `src/server/profile.ts`, `src/server/stats.ts`, `src/server/themes.ts`, `src/server/admin/profiles.ts`, `src/server/api.ts`, `src/components/SearchResults.tsx`, `src/components/ProfileLists.tsx`, `src/components/useRatings.ts`, `src/components/useRowChanges.tsx`, `src/components/feedback-client.ts`, `src/components/PickList.tsx`, `src/components/ReleaseRow.tsx`; tests beside them; `e2e/search.spec.ts`, `e2e/lists.spec.ts`. The first commit adds this plan to `.docs/plans/`.
-- **Approach:** KTD3. Write the helper first and move each reader to it. The SQL readers get one shared fragment. Remove the client workaround `hideRating`. The deletion by row id checks the profile of the row. Every Undo of a mark uses it: rating, save, "Not this" and "Hide".
+- **Approach:** KTD3. Write the helper first and move each reader to it. The SQL readers get one shared fragment. Remove the client workaround `hideRating`. Every change of a mark carries the id of its tap. An Undo names that tap, and the server takes back exactly the rows the tap wrote and deleted, for the same profile only. Every Undo of a mark uses it: rating, save, "Seen it", "Not this" and "Hide".
 - **Test scenarios:**
   - Love then save: on the list, rated, taste weight 1.
   - Dislike then save: still left out of the picks.
@@ -662,9 +662,10 @@ A second check of this plan gave 20 findings. Each was checked against the plan 
 
 | Unit | Change | Reason |
 | --- | --- | --- |
-| U1 | `POST /api/v1/reactions` also takes `keepList`. | A cleared rating has no row left to restore. Its Undo writes the rating again, and a rating ends the list mark. With `keepList` one request stores it under the list mark, which keeps its date. Before, the Undo sent two requests. |
-| U1 | The browser test of a profile deletion between those two requests is gone. | There is only one request now. |
-| U2 | `POST /api/v1/reactions` with `watched` on a film already marked as seen answers `kept`, the present mark, in place of `reactionId`. | The write rule lives on the server. A screen that did not know the mark shows it then, and offers no Undo for a row that does not exist. |
+| U1 | An Undo names a tap, not a row: `DELETE /api/v1/reactions` with `{ undo: tapId }`. | A cleared rating has no row left, and one tap can write a row and delete others. The server keeps what each tap did, so the Undo restores the same rows with their dates. A repeated tap id writes nothing twice. |
+| U1 | One queue in the browser serves every mark of a film (`src/components/film-taps.ts`). | A rating, a save and an Undo close together were sent side by side and could land in another order. The screen shows the marks that the server answers. |
+| U1 | The browser test of a profile deletion between those two requests is gone. | An Undo is one request now. |
+| U2 | `POST /api/v1/reactions` with `watched` on a film already marked as seen writes nothing and answers the present marks with `changed: false`. | The write rule lives on the server. A screen that did not know the mark shows it then, and offers no Undo for a change that did not happen. |
 | U2 | Undo of a rating made after "Seen it" offers the Undo of "Seen it" again. | "Seen it" ends the list mark at once. Without a second Undo a film saved before could not go back to the list from its row. |
 | U2 | A row of Saved stays open for the ratings after "Seen it", and moves to History when they close. | The mark is saved before the rating is asked for, so the row cannot leave at the save. |
 | U2 | Search says "You have seen it" and has "Not seen yet"; History has "Remove from History" for a film without a rating. | A mark without a rating has no checked level to tap away. |

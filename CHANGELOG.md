@@ -42,6 +42,11 @@ no releases yet.
 - A new year of birth clears the last request and the recent searches of this browser and loads the page
   in full, in every open tab. So do "Reset profile", "Use on this device" in Admin and the restore of a
   backup. When the films of Taste do not load after a save, Taste shows the error and no old film.
+- A film can be rated and on My list at once: "Add to list" keeps the rating. "Seen it" is saved at once
+  without a rating, keeps the film out of the picks and shows it in History. Every Undo takes back exactly
+  its own change, also after a lost connection.
+- "Show my picks" opens the picks made with the new ratings, and the moods when there is nothing to pick by.
+- No reason names a loved film that the age rule refuses.
 - A film image follows the same age rule: a profile gets no image of a film that its rule refuses.
 - A typed request shows each part it read as a chip, and a tap on a chip takes that part back. Words for
   facts the catalog does not hold, such as "silent", are named.
