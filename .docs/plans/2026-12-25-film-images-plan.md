@@ -495,7 +495,7 @@ Consequences for the units:
 | U2 | `gated` in `src/server/gate.ts` takes any result; the image route counts only its database read as a request in flight | a slow image host (8 s for each download, and a queue) would hold a restore past its 15 s limit and cancel it |
 | U2 | A download that failed (network, time, 429, 5xx) is not tried again for 10 minutes; one that was refused, for a day, like a missing file | KTD5 names only the missing file; without a wait, each view would ask a broken host again |
 | U2 | The route checks `TMDB_API_TOKEN` itself, before the switch | no token can never lead to a request, whatever the switch of U3 says |
-| U2 | An image is served by film id to every profile; the age rule does not apply | Search shows every film to every profile, and the route may read no session. The answer is the same for everybody |
+| U2 | An image is served by film id to every profile; the age rule does not apply (changed by U5 of the app fixes plan: the route follows the age rule of the lookups) | Search shows every film to every profile, and the route may read no session. The answer is the same for everybody |
 | U3 | The switch for all TMDB display is `TMDB_DISPLAY=off\|on`, on when empty and a token is set | the plan asks for the switch and gives no name |
 | U3 | Stored rows without a token show nothing; before, the rating stayed visible | "off without a token" now holds for all TMDB data |
 | U3 | `FILM_IMAGES` is off when empty; KTD7 says on | no screen shows an image yet. U4 turns the default |
