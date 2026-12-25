@@ -33,6 +33,8 @@ export interface TextNames {
    * spelling of an alternate title.
    */
   title(phrase: string): TitleHit | null;
+  /** True when the phrase is a whole title or what `altTitle` reads. A lookup, not a scan: a text can ask it hundreds of times. */
+  isTitle(phrase: string): boolean;
   /**
    * The film whose original or alternate title is the whole phrase, when no title is: a phrase of
    * two or more words, or one word of two or more characters with a letter outside the Latin script
@@ -114,7 +116,8 @@ const cache = new WeakMap<SearchIndex, TextNames>();
 export function textNames(index: SearchIndex): TextNames {
   const cached = cache.get(index);
   if (cached) return cached;
-  const titles = index.titles.filter((e) => !e.hidden && (e.kind === 'series' || e.embedded));
+  // Films before series, then the best known: the first match is the one a phrase names.
+  const titles = index.titles.filter((e) => !e.hidden && (e.kind === 'series' || e.embedded)).sort((a, b) => Number(a.kind === 'series') - Number(b.kind === 'series') || byRank(a, b));
   const films = titles.filter((e) => e.kind === 'film');
   const byName = new Map<string, Person[]>();
   const bySurname = new Map<string, Person[]>();
@@ -134,36 +137,43 @@ export function textNames(index: SearchIndex): TextNames {
     end,
   });
   const titleHit = (e: TitleEntry): TitleHit => ({ kind: e.kind, id: e.id, title: e.title });
-  type Match = (e: TitleEntry) => boolean;
+  /** The place in `titles` of the first title, and of the first alternate title, with a key. */
+  const byKey = new Map<string, number>();
+  const byAltKey = new Map<string, number>();
+  const keep = (map: Map<string, number>, key: string, place: number) => map.has(key) || map.set(key, place);
+  titles.forEach((e, place) => {
+    for (const key of [e.key, e.bare]) keep(byKey, key, place);
+    for (const a of e.alts) for (const key of [a.key, a.bare]) keep(byAltKey, key, place);
+  });
+  type Find = () => TitleEntry | undefined;
   /** The match tiers of a phrase, in order: title, alternate title, then their starts for two words or six letters. */
-  const tiers = (phrase: string): Match[] => {
+  const tiers = (phrase: string): Find[] => {
     const qk = normalizeTitle(phrase);
     if (!qk) return [];
     const keys = [...new Set([qk, bareOf(qk)])];
     const starts = (k: string) => keys.some((q) => k.startsWith(`${q} `));
-    const exact: Match = (e) => keys.includes(e.key) || keys.includes(e.bare);
-    const altExact: Match = (e) => e.alts.some((a) => keys.includes(a.key) || keys.includes(a.bare));
-    const prefix: Match = (e) => [e.key, e.bare].some(starts);
-    const altPrefix: Match = (e) => e.alts.some((a) => [a.key, a.bare].some(starts));
+    const at = (map: Map<string, number>) => titles[Math.min(...keys.map((k) => map.get(k) ?? Infinity))];
+    const exact: Find = () => at(byKey);
+    const altExact: Find = () => at(byAltKey);
+    const prefix: Find = () => titles.find((e) => [e.key, e.bare].some(starts));
+    const altPrefix: Find = () => titles.find((e) => e.alts.some((a) => [a.key, a.bare].some(starts)));
     return qk.includes(' ') || qk.length >= PREFIX_MIN_CHARS ? [exact, altExact, prefix, altPrefix] : [exact, altExact];
-  };
-  /** The best-known film one tier takes, else its best-known series. */
-  const best = (match: Match) => {
-    const found = titles.filter(match).sort(byRank);
-    return found.find((e) => e.kind === 'film') ?? found[0];
   };
 
   const names: TextNames = {
     title(phrase) {
-      for (const match of tiers(phrase)) {
-        const e = best(match);
+      for (const find of tiers(phrase)) {
+        const e = find();
         if (e) return titleHit(e);
       }
       return null;
     },
+    isTitle(phrase) {
+      return tiers(phrase)[0]?.()?.key === normalizeTitle(phrase) || names.altTitle(phrase) != null;
+    },
     altTitle(phrase) {
       const [exact, altExact] = tiers(phrase);
-      const e = exact && altPhrase(normalizeTitle(phrase)) && !best(exact) && best(altExact!);
+      const e = exact && altPhrase(normalizeTitle(phrase)) && !exact() && altExact!();
       return e ? titleHit(e) : null;
     },
     closeTitle(phrase) {

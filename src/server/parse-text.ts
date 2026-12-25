@@ -6,7 +6,6 @@ import { freshWindow } from '../engine/fresh.ts';
 import { MOOD_GENRES, MOODS } from '../engine/moods.ts';
 import type { Axes, CandidateSource, Company, MoodId, RecommendRequest, SeedModifier } from '../engine/types.ts';
 import { dot, meanUnit } from '../engine/vector.ts';
-import { normalizeTitle } from './search.ts';
 import type { TextNames, TitleHit } from './text-names.ts';
 import { GENRE_THEME_IDS, type GenreTheme } from './theme-ids.ts';
 
@@ -593,12 +592,6 @@ const DATE_RE = new RegExp(
   'gi',
 );
 
-/** True when the phrase is the title of a catalogue title, not only the start of one. */
-function isTitle(phrase: string, names: TextNames): boolean {
-  const hit = names.title(phrase);
-  return (hit != null && normalizeTitle(hit.title) === normalizeTitle(phrase)) || names.altTitle(phrase) != null;
-}
-
 /** Where the text writes a title: its seed phrase, or the whole text when it is only a catalogue title. */
 function titleSpans(text: string, names: TextNames): { seed: [number, number] | null; whole: [number, number] | null } {
   const spanOf = (phrase: string): [number, number] | null => {
@@ -608,7 +601,7 @@ function titleSpans(text: string, names: TextNames): { seed: [number, number] | 
   // A capitalised seed phrase or a bare number is a title also when the catalogue lacks it ("like 1984").
   const unknown = parseSeed(text)?.titles.at(-1);
   const seed = titleSpan(text, names) ?? (unknown && /\p{Lu}|^\d+$/u.test(unknown) ? spanOf(unknown) : null);
-  const alone = [text.trim(), text.replace(MODIFIER_RE, ' ').replace(CLAUSE_RE, '').trim()].find((p) => p !== '' && isTitle(p, names));
+  const alone = [text.trim(), text.replace(MODIFIER_RE, ' ').replace(CLAUSE_RE, '').trim()].find((p) => p !== '' && names.isTitle(p));
   return { seed, whole: alone ? spanOf(alone) : null };
 }
 
@@ -630,12 +623,12 @@ export function readRecency(text: string, names: TextNames): { text: string } & 
   const outside = (span: [number, number] | null) => (m: RegExpExecArray) => !span || m.index + m[0].length <= span[0] || m.index >= span[1];
   // "Something New" is also a film; typed alone it asks for new films.
   // "The New Mutants film" names a film: the word between is the end of its title.
-  const inTitle = ({ groups: g }: RegExpExecArray) => g!.kind != null && ['', 'the '].some((the) => isTitle(`${the}${g!.new} ${g!.kind}`, names));
+  const inTitle = ({ groups: g }: RegExpExecArray) => g!.kind != null && ['', 'the '].some((the) => names.isTitle(`${the}${g!.new} ${g!.kind}`));
   const news = [...asked, ...found.filter(outside(whole)).filter((m) => !inTitle(m))].filter(outside(seed));
   // "Death Race 2000 tonight": the year is the end of a title the text holds.
   const endsTitle = (m: RegExpExecArray) => {
     const before = words(text.slice(0, m.index + m[0].length));
-    return m.groups!.year != null && [2, 3, 4, 5].some((n) => before.length >= n && isTitle(before.slice(-n).join(' '), names));
+    return m.groups!.year != null && [2, 3, 4, 5].some((n) => before.length >= n && names.isTitle(before.slice(-n).join(' ')));
   };
   const dates = dated.filter(outside(whole)).filter((m) => outside(seed)(m) && !endsTitle(m));
 

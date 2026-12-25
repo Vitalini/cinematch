@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { buildIndex, type CreditRow, type TitleRow } from '../search.ts';
+import { readRecency } from '../parse-text.ts';
 import { textNames } from '../text-names.ts';
 
 let qid = 100;
@@ -126,6 +127,20 @@ describe('the title rule', () => {
     const twin = film('Nosferatu the Remake', 5, { altKeys: ['nosferatu eine symphonie des grauens'] });
     expect(textNames(buildIndex([twin, older], [])).altTitle('Nosferatu, eine Symphonie des Grauens')?.id).toBe(older.id);
   });
+});
+
+it('reads no catalogue title again for each year of a text', () => {
+  const index = buildIndex([...titles, film('Death Race 2000', 20)], []);
+  let reads = 0;
+  for (const e of index.titles) {
+    const { key } = e;
+    Object.defineProperty(e, 'key', { get: () => (reads++, key) });
+  }
+  const own = textNames(index);
+  expect(readRecency('Death Race 2000 tonight', own)).toEqual({ text: 'Death Race 2000 tonight' });
+  reads = 0;
+  readRecency('2001 '.repeat(60).trim(), own);
+  expect(reads).toBeLessThan(index.titles.length);
 });
 
 describe('the person rule', () => {
