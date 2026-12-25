@@ -59,7 +59,7 @@ export async function rankPublic(rt: PublicRuntime, { body, explicit, taste, ban
       knowsWord: rt.knowsWord,
     },
     // An empty `taken` leaves out the count of the limits to take away: no field of the answer shows it.
-    { body: { ...body, taken: [] }, profile, today, explicit, allowed },
+    { body: { ...body, taken: [] }, profile: async () => profile, today, explicit, allowed },
   );
   return { answer, items: answer.picks.map(({ film, line, reasons }) => ({ ...filmShape(film), reason: line.why, reasons })), ignoredIds };
 }

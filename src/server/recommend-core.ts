@@ -43,7 +43,8 @@ export interface CoreDeps<F extends CoreFilm> {
 
 export interface CoreInput {
   body: CoreBody;
-  profile: RecommendProfile;
+  /** Read after the text: a language model can take seconds, and a mark saved meanwhile counts. */
+  profile(): Promise<RecommendProfile>;
   /** The day of the request, `YYYY-MM-DD`. */
   today: string;
   /** Fields that win over what the text says, for a caller that sends exact values. */
@@ -185,9 +186,10 @@ export const reasonFilms = (items: RecommendResult['items']): string[] =>
  * Answers one request for one engine profile: reads the text, ranks, writes the card lines and says
  * what it understood. It stores and logs nothing; the callers own the profile and the log.
  */
-export async function recommendCore<F extends CoreFilm>(deps: CoreDeps<F>, { body, profile, today, explicit, allowed }: CoreInput): Promise<CoreAnswer<F>> {
-  const { viewer, stated } = profile;
+export async function recommendCore<F extends CoreFilm>(deps: CoreDeps<F>, { body, profile: readProfile, today, explicit, allowed }: CoreInput): Promise<CoreAnswer<F>> {
   const asked = await engineRequest(deps, body, today);
+  const profile = await readProfile();
+  const { viewer, stated } = profile;
   if (explicit) asked.request = withExplicit(asked.request, explicit);
   const { parsed, reading, unknown, parsedFirst } = asked;
   const { request, outside } = allowed ? keepTo(await allowed(requestCompany(asked.request, stated)), asked) : { request: asked.request, outside: false };

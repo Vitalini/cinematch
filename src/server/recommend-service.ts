@@ -134,15 +134,20 @@ export async function recommendForProfile(rt: Runtime, profileId: string, body: 
   const { llm } = rt;
   const { request, result, picks, understood, parsedFirst } = await recommendCore(
     {
-      source: rt.source,
-      catalogVersion: rt.catalogVersion,
+      // A catalogue refresh can replace both while the text is read.
+      get source() {
+        return rt.source;
+      },
+      get catalogVersion() {
+        return rt.catalogVersion;
+      },
       embedder: rt.embedder,
       searchIndex: rt.searchIndex,
       films: (ids) => filmViews(rt.db, ids, today),
       knowsWord: (words) => catalogKnowsAWord(rt.db, words),
       ...(llm && { parseFirst: (text, deps) => llmParseText(text, llm, deps) }),
     },
-    { body, profile: await engineProfile(rt, profileId), today },
+    { body, profile: () => engineProfile(rt, profileId), today },
   );
   // Films on the watchlist keep that mark on their cards.
   const latest = result.items.length ? await latestReactions(rt.db, profileId, result.items.map((i) => i.filmId)) : [];

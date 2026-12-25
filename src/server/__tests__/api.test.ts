@@ -211,6 +211,30 @@ describe('API v1', () => {
     expect((await read(await handleRecommend(rt, post('/recommend', { moodId: 'cozy', text: 'xqzvbn flurpgrock' })))).items.length).toBeGreaterThan(0);
   });
 
+  it('keeps a mark that is saved while the text is read', async () => {
+    const text = 'a quiet film about the sea';
+    const first = await handleRecommend(rt, post('/recommend', { text }));
+    const cookie = cookieOf(first)!;
+    const filmId = (await read(first)).items[0].film.id as string;
+    let marked = false;
+    const embedder: Embedder = {
+      ...stubEmbedder,
+      async embed(texts, ...rest) {
+        // The load of the model embeds other texts first.
+        if (!marked && texts.some((t) => t.includes(text))) {
+          marked = true;
+          expect((await handleReactionPost(rt, post('/reactions', { filmId, kind: 'dislike' }, cookie))).status).toBe(200);
+        }
+        return stubEmbedder.embed(texts, ...rest);
+      },
+    };
+    const slow = await createRuntime({ db: h.db, source: rt.source, cookieSecret: SECRET, loadEmbedder: async () => embedder });
+    const { items } = await read(await handleRecommend(slow, post('/recommend', { text }, cookie)));
+    expect(marked).toBe(true);
+    expect(items.length).toBeGreaterThan(0);
+    expect(items.map((i: { film: { id: string } }) => i.film.id)).not.toContain(filmId);
+  });
+
   it('answers 503 for free text when the model is not available, and still serves moods', async () => {
     const noModel = await createRuntime({ db: h.db, source: rt.source, cookieSecret: SECRET, loadEmbedder: () => Promise.reject(new Error('model missing')) });
     const res = await handleRecommend(noModel, post('/recommend', { text: 'a dark thriller' }));
