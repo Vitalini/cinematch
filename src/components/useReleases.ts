@@ -9,6 +9,12 @@ import { noteUse } from './visits.ts';
 /** `none`: the lists were never filled. */
 export type Releases = { status: 'loading' } | { status: 'none' } | { status: 'error'; message: string; retry(): void } | { status: 'done'; list: ProfileReleaseList };
 
+/** The heading over the list, on Tonight and on the page of the lists. */
+export const RELEASES_TITLE = 'releases-title';
+
+/** For "Try again": the button goes when the list loads again, so the heading takes the focus. */
+export const focusReleases = () => document.getElementById(RELEASES_TITLE)?.focus({ preventScroll: true });
+
 /**
  * The release list of this profile, asked for once `ready`. Another question drops the list in the
  * same render, and the answer of the earlier request with it.

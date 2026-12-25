@@ -18,7 +18,7 @@ export default async function NewReleasesPage({ searchParams }: Props) {
   return (
     <div className="release-page release-films">
       <Bridge />
-      <h1 className="page-title" id="releases-title">
+      <h1 className="page-title" id="releases-title" tabIndex={-1}>
         {t.releases.title}
       </h1>
       <nav className="view-switch" aria-label={t.releases.views.label}>

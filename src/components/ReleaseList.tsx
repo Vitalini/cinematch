@@ -13,7 +13,7 @@ import { LoadError } from './LoadState.tsx';
 import { releaseArt, ReleaseDetail, releaseFacts, releaseReason, ReleaseRow, ReleaseSkeleton, useReleaseSaves, type ReleaseSaves } from './ReleaseRow.tsx';
 import { releasesHref } from './releases-href.ts';
 import { tonightProfile } from './tonight-request.ts';
-import { useReleases, useVisitBefore } from './useReleases.ts';
+import { focusReleases, useReleases, useVisitBefore } from './useReleases.ts';
 import { useWide } from './useWide.ts';
 import { isNewSince } from './visits.ts';
 
@@ -105,7 +105,7 @@ export function ReleaseList({ view, company }: { view: ReleaseListWindow; compan
   const backToRow = () => listBox.current?.querySelector<HTMLElement>('.film-row-open[aria-current]')?.focus();
 
   let state: ReactNode = null;
-  if (failed || releases.status === 'error') state = <LoadError testId="releases-error" message={releases.status === 'error' ? releases.message : t.releases.failed} onRetry={releases.status === 'error' ? releases.retry : retry} />;
+  if (failed || releases.status === 'error') state = <LoadError testId="releases-error" message={releases.status === 'error' ? releases.message : t.releases.failed} onRetry={() => (focusReleases(), releases.status === 'error' ? releases.retry() : retry())} />;
   else if (releases.status === 'none') state = <State id="never-filled" title={t.releases.neverFilled} />;
   else if (list && soon && restricted)
     state = (
@@ -132,8 +132,8 @@ export function ReleaseList({ view, company }: { view: ReleaseListWindow; compan
         </button>
       </State>
     );
-  // A list without films has nothing to filter or to order.
-  const tools = loading || all.length > 0;
+  // A list without films has nothing to filter or to order. After a failed one the earlier order is still a choice.
+  const tools = loading || releases.status === 'error' || all.length > 0;
 
   return (
     <>

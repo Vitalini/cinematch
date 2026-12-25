@@ -188,8 +188,12 @@ test('a viewer under 18 sees only films with a suitable age rating and no "Comin
 
 test('with the answer "Kids" no unsuitable film is ever on the page, however late the profile is', async ({ page }) => {
   await answerProfile(page, { about: { ...EMPTY_ABOUT, watchWith: ['kids'] } });
+  let answered = false;
+  const early: string[] = [];
+  page.on('request', (r) => !answered && r.url().includes('/profile/fresh') && early.push(r.url()));
   await page.route('**/api/v1/profile', async (route) => {
     await new Promise((r) => setTimeout(r, 3000));
+    answered = true;
     await route.continue();
   });
   await page.addInitScript(() => {
@@ -201,6 +205,7 @@ test('with the answer "Kids" no unsuitable film is ever on the page, however lat
   await expect(page.getByTestId('releases-soon')).toHaveCount(0);
   const seen = await page.evaluate(() => [...new Set((window as unknown as { seen: string[] }).seen)]);
   expect(seen).toEqual(['Paddington 2']);
+  expect(early).toEqual([]);
 });
 
 test('a late answer for other company never shows, and Back keeps the company of the shelf', async ({ page }) => {
@@ -231,6 +236,31 @@ test('a late answer for other company never shows, and Back keeps the company of
   await expect.poll(() => titles(page)).toEqual(['Paddington 2']);
 });
 
+test('the answer "Kids" given after a mood request holds for the shelf without a reload', async ({ page }) => {
+  await askMood(page);
+  await expect(page.getByTestId('releases-soon')).toBeVisible();
+  const go = (name: string) => page.getByRole('navigation').last().getByRole('link', { name, exact: true }).click();
+  await go(t.nav.you);
+  await expect(page).toHaveURL(/\/you/);
+  await answerProfile(page, { about: { ...EMPTY_ABOUT, watchWith: ['kids'] } });
+  await go(t.nav.tonight);
+  await expect.poll(() => titles(page)).toEqual(['Paddington 2']);
+  await expect(page.getByTestId('releases-soon')).toHaveCount(0);
+});
+
+test('a request typed for the kids holds for the shelf until the next request', async ({ page }) => {
+  await openTonight(page);
+  const field = page.getByLabel(t.tonight.textLabel);
+  await field.fill('a cozy film with the kids');
+  await field.press('Enter');
+  await expect(pickCards(page).first()).toBeVisible();
+  await expect.poll(() => titles(page)).toEqual(['Paddington 2']);
+  await expect(page.getByTestId('releases-soon')).toHaveCount(0);
+  await page.getByTestId('request-change').click();
+  await page.getByRole('button', { name: /^Cozy/ }).click();
+  await expect.poll(() => titles(page)).toHaveLength(3);
+});
+
 test('a failed load says so and leaves the picks alone; no answer comes from the public list', async ({ page }) => {
   const open: string[] = [];
   page.on('request', (r) => new URL(r.url()).pathname === '/api/public/v1/fresh' && open.push(r.url()));
@@ -240,8 +270,12 @@ test('a failed load says so and leaves the picks alone; no answer comes from the
   await page.getByRole('button', { name: /^Cozy/ }).click();
   await expect(pickCards(page)).toHaveCount(5);
   await page.unroute(PERSONAL);
+  const wordsAt = async () => (await page.getByTestId('release-entry').locator('.link-row-text').boundingBox())!.x;
+  const failedAt = await wordsAt();
   await page.getByTestId('releases-error').getByRole('button', { name: t.tonight.retry }).click();
+  await expect(page.getByRole('heading', { level: 2, name: t.releases.title })).toBeFocused();
   await expect(rows(page)).toHaveCount(3);
+  expect(await wordsAt()).toBe(failedAt);
   expect(open).toEqual([]);
 });
 
@@ -431,6 +465,20 @@ test.describe('the whole lists', () => {
     expect((await listedTitles(page)).slice(0, 3).sort()).toEqual(['Arrival', 'Paddington 2', 'Perfect Days']);
     await expect(listed(page).getByTestId('row-line')).toHaveCount(3);
     await expect(order).toBeFocused();
+  });
+
+  test('a failed change of order keeps the order as a choice, with its focus', async ({ page }) => {
+    await loveFilm(page);
+    await page.goto('/new-releases');
+    await expect(listed(page)).toHaveCount(9);
+    await page.route(PERSONAL, (route) => (route.request().url().includes('order=taste') ? route.fulfill({ status: 500, json: { error: { code: 'internal', message: 'x' } } }) : route.continue()));
+    const order = page.getByRole('combobox', { name: t.releases.orderLabel });
+    await order.focus();
+    await order.selectOption('taste');
+    await expect(page.getByTestId('releases-error')).toBeVisible();
+    await expect(order).toBeFocused();
+    await order.selectOption('views');
+    await expect(listed(page)).toHaveCount(9);
   });
 
   for (const [who, answers, films] of [

@@ -8,24 +8,22 @@ import { LinkRow } from './LinkRow.tsx';
 import { LoadError } from './LoadState.tsx';
 import { releaseArt, ReleaseRow, ReleaseSkeleton, useReleaseSaves } from './ReleaseRow.tsx';
 import { releasesHref } from './releases-href.ts';
-import type { Releases } from './useReleases.ts';
+import { focusReleases, RELEASES_TITLE, type Releases } from './useReleases.ts';
 import { isNewSince } from './visits.ts';
 
 const SHELF_ROWS = 3;
-const HEADING = 'releases-title';
 
 /** Brings the shelf to the top of the screen, with the focus on its heading. */
 export function showReleases() {
-  const heading = document.getElementById(HEADING);
-  heading?.scrollIntoView({ block: 'start' });
-  heading?.focus({ preventScroll: true });
+  document.getElementById(RELEASES_TITLE)?.scrollIntoView({ block: 'start' });
+  focusReleases();
 }
 
 /** The way from the open pick to the shelf. Its covers are the grounds of the pictures, so it decodes none. */
 export function ReleaseEntry({ releases }: { releases: Releases }) {
   if (releases.status === 'none') return null;
-  // Empty covers hold the place while the list loads, so the words do not move.
-  const covers = releases.status === 'done' ? releases.list.items.slice(0, SHELF_ROWS).map((item) => artGround(releaseArt(item))) : releases.status === 'loading' ? Array<undefined>(SHELF_ROWS).fill(undefined) : [];
+  // Empty covers hold the place while the list loads and when it fails, so the words do not move.
+  const covers = releases.status === 'done' ? releases.list.items.slice(0, SHELF_ROWS).map((item) => artGround(releaseArt(item))) : Array<undefined>(SHELF_ROWS).fill(undefined);
   return (
     <button type="button" className="release-entry" onClick={showReleases} data-testid="release-entry">
       {covers.length > 0 && (
@@ -54,9 +52,9 @@ export function ReleaseShelf({ releases, company, minor, before }: { releases: R
   const list = releases.status === 'done' ? releases.list : null;
   const kids = list?.company === 'kids';
   return (
-    <section className="release-shelf release-films" aria-labelledby={HEADING} aria-busy={releases.status === 'loading'} data-testid="release-shelf">
+    <section className="release-shelf release-films" aria-labelledby={RELEASES_TITLE} aria-busy={releases.status === 'loading'} data-testid="release-shelf">
       <div>
-        <h2 className="section-title" id={HEADING} tabIndex={-1}>
+        <h2 className="section-title" id={RELEASES_TITLE} tabIndex={-1}>
           {t.releases.title}
         </h2>
         <p>{t.releases.lead}</p>
@@ -68,7 +66,7 @@ export function ReleaseShelf({ releases, company, minor, before }: { releases: R
       </div>
       <div>
         {releases.status === 'loading' && <ReleaseSkeleton rows={SHELF_ROWS} />}
-        {releases.status === 'error' && <LoadError testId="releases-error" message={releases.message} onRetry={releases.retry} />}
+        {releases.status === 'error' && <LoadError testId="releases-error" message={releases.message} onRetry={() => (focusReleases(), releases.retry())} />}
         {list && (
           <>
             {list.items.length > 0 ? (
