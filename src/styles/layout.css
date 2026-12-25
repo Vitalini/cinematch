@@ -151,8 +151,7 @@ main {
   min-height: 54px;
   border-radius: var(--radius-l);
   color: var(--ink-muted);
-  /* Large text grows until the longest word fills its fifth of the dock. */
-  font-size: min(var(--text-tab), 5cqi);
+  font-size: var(--text-tab);
   font-weight: var(--weight-medium);
   line-height: 1;
   white-space: nowrap;
@@ -229,7 +228,6 @@ main {
 
   .site-nav a {
     min-height: var(--tap);
-    font-size: var(--text-tab);
     padding: 0 18px;
     border-radius: var(--radius-pill);
   }

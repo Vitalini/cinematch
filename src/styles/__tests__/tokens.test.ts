@@ -46,7 +46,7 @@ describe('the token values', () => {
   it('has six type sizes and the page title, and a size of its own for each large or small part', () => {
     expect(family('text')).toEqual({
       '2xs': '0.8125rem', xs: '0.875rem', s: '1rem', m: '1.125rem', l: '1.375rem', xl: '1.8125rem', '2xl': 'clamp(2.375rem, 8vw, 4.25rem)',
-      tab: '0.75rem', control: '0.875rem', facts: '0.9375rem', 'row-facts': '0.9375rem', mood: '0.90625rem', reason: '1.25rem', row: '1.25rem', brand: '1.3125rem', question: 'clamp(3rem, 13.1vw, 3.1875rem)', film: 'clamp(2.5rem, 13.8vw, 3.375rem)', 'film-long': '1.875rem', pane: 'clamp(2.625rem, 4vw, 3.625rem)', 'pane-long': 'clamp(2.125rem, 3vw, 2.75rem)',
+      tab: 'min(0.75rem, 5cqi)', control: '0.875rem', facts: '0.9375rem', 'row-facts': '0.9375rem', mood: '0.90625rem', reason: '1.25rem', row: '1.25rem', brand: '1.3125rem', question: 'clamp(3rem, 13.1vw, 3.1875rem)', film: 'clamp(2.5rem, 13.8vw, 3.375rem)', 'film-long': '1.875rem', pane: 'clamp(2.625rem, 4vw, 3.625rem)', 'pane-long': 'clamp(2.125rem, 3vw, 2.75rem)',
     });
     expect(family('leading')).toEqual({ xs: '1.43', s: '1.42', m: '1.42', l: '1.2', xl: '1.06', heading: '1.06' });
     expect(family('weight')).toEqual({ regular: '400', reason: '540', medium: '550', control: '620', heading: '700', semibold: '700', current: '700', brand: '760' });
