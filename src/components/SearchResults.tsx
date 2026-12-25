@@ -64,7 +64,7 @@ export function SearchResults({ initial: first, person, loved }: { initial: Sear
     rememberSearch(text);
     setRecent(recentSearches());
   };
-  const search = (text: string, wait = 0, take = (answer: SearchAnswer) => setLoad({ status: 'done', answer })) => {
+  const search = (text: string, wait = 0) => {
     inFlight.current?.abort();
     window.history.replaceState(null, '', text ? `/search?q=${encodeURIComponent(text)}` : '/search');
     if (text.length < MIN_QUERY) return setLoad({ status: 'idle' });
@@ -73,7 +73,7 @@ export function SearchResults({ initial: first, person, loved }: { initial: Sear
     const timer = setTimeout(() => {
       setLoad({ status: 'loading' });
       api<SearchAnswer>(`/api/v1/search?q=${encodeURIComponent(text)}`, { signal: ctrl.signal })
-        .then(take)
+        .then((answer) => setLoad({ status: 'done', answer }))
         .catch((err) => !isAbort(err) && setLoad({ status: 'error' }));
     }, wait);
     ctrl.signal.addEventListener('abort', () => clearTimeout(timer));
@@ -101,16 +101,12 @@ export function SearchResults({ initial: first, person, loved }: { initial: Sear
     // The browser's Back returns to the page as it first came, with the words typed since in the address.
     const typed = new URLSearchParams(window.location.search).get('q')?.trim() ?? '';
     if (initial !== first && typed === first.query) search('');
-    else if (!person && typed !== initial.query)
-      search(typed, 0, (answer) => {
-        if (namesRefused(answer)) return search('');
-        setQ(typed);
-        setLoad({ status: 'done', answer });
-      });
-    if (!suitability) {
-      if (!person) setQ(typed);
-      remember(typed);
+    else if (!person && typed !== initial.query) {
+      setQ(typed);
+      search(typed);
     }
+    // Under an age rule the address can hold a search of before it, for example after Back: it is not taken up again.
+    if (!suitability) remember(typed);
     return () => inFlight.current?.abort();
   }, []);
 
