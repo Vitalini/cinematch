@@ -1,0 +1,29 @@
+{"id": "h1", "setting": "0, 1, 4 and 6 films pass; the 6 are of one series", "property": "0, 1, 4 and 5 cards; the line gives the number of cards when it is under five", "needs": null}
+{"id": "h2", "setting": "c10; take away \"no American films\"", "property": "the Nordic item still holds, on the next page too; a thriller of a Nordic country and the US that shows on neither page before shows on one of them after", "needs": null}
+{"id": "h3", "setting": "c32 on nine ordinary adventures, one western adventure and one musical adventure; take away \"no westerns\"", "property": "pages of five and five; the western is on one of them, the musical on none", "needs": null}
+{"id": "h4", "setting": "c29; take away 89, then 119", "property": "the limit is 119, then none", "needs": null}
+{"id": "h5", "setting": "form 90 minutes, no text; take the limit away", "property": "the form field is empty and the request has no limit", "needs": null}
+{"id": "h6", "setting": "form 120 minutes and \"under 100 minutes\"; take away the typed limit, then the other", "property": "99, then 120, then none", "needs": null}
+{"id": "h7", "setting": "c33 in the app and in the public API", "property": "with kids in both; every pick is allowed with kids", "needs": null}
+{"id": "h8", "setting": "the optional parser misses \"hidden gem\", or adds it, a country or a company; or it answers c02 without the genre, and c07 without the dates", "property": "the items, \"with kids\", the genre asked for and the release window are those of the grammar, as in the public API; a Japanese comedy of 80 minutes never passes c02", "needs": null}
+{"id": "h9", "setting": "the step origin is not done; c10; take away one item, then the other", "property": "no picks, no picks, then picks", "needs": null}
+{"id": "h10", "setting": "a film with US and FR", "property": "passes \"French\", fails \"not American\"", "needs": null}
+{"id": "h11", "setting": "a film with no country, no language, no runtime or no pop_pct", "property": "fails the item, in and out, in both filters", "needs": null}
+{"id": "f1", "setting": "the bound, at pop_pct .75 and .7501, and a fresh film", "property": "in, out, out; the button and the typed words give the same list", "needs": "fame"}
+{"id": "f2", "setting": "\"Make me think\", Solo, up to 100 minutes, less widely known. The first 32 films that this request gives, page after page, are then marked: rated and seen in turn", "property": "none of the 32 is on the first two pages; every pick is at or under .75", "needs": "fame"}
+{"id": "f3", "setting": "19 and 20 rated films", "property": "no button under the list, then the button; no change before the tap", "needs": "fame"}
+{"id": "e1", "setting": "the set has a calm film in an era", "property": "it leads; at least four of five in the eras", "needs": "eras"}
+{"id": "e2", "setting": "calm films only outside the eras, four others in them", "property": "the best calm film leads; the other four are in the eras", "needs": "eras"}
+{"id": "e3", "setting": "no calm film; five films in the eras at .75 and a better one outside at .75", "property": "the best film in the eras leads", "needs": "eras"}
+{"id": "e4", "setting": "no calm film and none in the eras", "property": "the list of today", "needs": "eras"}
+{"id": "e5", "setting": "only eras are answered; only \"some tension\" is answered", "property": "groups 3 and 4; groups 2 and 4", "needs": "eras"}
+{"id": "e6", "setting": "0 to 3 films in the eras that keep the caps beside the lead", "property": "all of them are used, the list has five", "needs": "eras"}
+{"id": "e7", "setting": "200 invented sets with caps", "property": "the lead and the number in the eras equal those of a full search that does not use the engine code", "needs": "eras"}
+{"id": "g1", "setting": "five or more films with keep of .5 fit under the caps", "property": "every pick has keep of .5 or more", "needs": "seeds"}
+{"id": "g2", "setting": "three such films", "property": "they stand first; the other two come from the other neighbours", "needs": "seeds"}
+{"id": "g3", "setting": "a seed with drama only, with no genre, with five genres that are not drama", "property": "S is drama; the list of today; three shared genres are enough, two are not", "needs": "seeds"}
+{"id": "g4", "setting": "\"hidden gems like X, not American\" with fewer than five such films", "property": "the list widens in genre only: every pick is at or under .75, not US, and none repeats on the second page", "needs": "seeds"}
+{"id": "g5", "setting": "five films from the closest hundredth with keep of 1 fit under the caps, and a film with a higher score and keep of 1 is only in the closest tenth; then the same with four near films", "property": "the five near films, without the other; then the four near films and the other", "needs": "seeds"}
+{"id": "g6", "setting": "a seed with drama, crime, mystery, thriller and romance, and a film that shares only crime and mystery", "property": "S has four genres, keep is .5, and the film is in the first group", "needs": "seeds"}
+{"id": "d1", "setting": "a film with two original languages, recorded in both orders", "property": "the stored set holds both, whichever comes first, in the data step and in every import; \"not in English\" refuses it when one is English", "needs": null}
+{"id": "d2", "setting": "c27 for a viewer of 12; the named film is rated 17 and no other film passes", "property": "no cards, the text counts as not read, and neither the title nor the id of that film is anywhere in the answer", "needs": null}
