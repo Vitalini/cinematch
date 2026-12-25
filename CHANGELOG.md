@@ -111,8 +111,8 @@ no releases yet.
 - HTTP API under `/api/v1` and a command-line `npm run recommend`.
 - Film images, optional: with a TMDB token, an approved TMDB logo and `npm run tmdb:enrich`, films show
   TMDB backdrops in the wide places and posters in the small ones, and each such page has the TMDB credit.
-  A film without an image, and every film when the image host fails, keeps its drawn scene. The server
-  fetches an image once and keeps it for at most 150 days; the browser never asks TMDB. The picks do not change.
+  A film without an image, or whose image cannot be fetched, keeps its drawn scene. The server
+  fetches an image once and uses its copy for at most 150 days; the browser never asks TMDB. The picks do not change.
 - `FILM_IMAGES=off` turns the film images off, and `TMDB_DISPLAY=off` hides all TMDB data, while the token
   stays set. Without a token, stored TMDB data is hidden.
   `/api/v1` answers no longer hold the address of a TMDB poster (`tmdb.posterUrl`).

@@ -439,14 +439,14 @@ behaves exactly as with no keys, and each command prints `SKIP: <reason>` and ex
 - <a id="film-images-from-tmdb"></a>**Turn on film images**: for non-commercial use, with your own token.
   1. Get an API Read Access Token from your own TMDB account and accept TMDB's terms there. Set it as
      `TMDB_API_TOKEN`.
-  2. Save an approved TMDB logo as `public/tmdb-logo.svg` **before** `npm run build`: a file that comes
-     later is not served. The repository does not hold the logo. Without it no image shows.
+  2. Save an approved TMDB logo as `public/tmdb-logo.svg` **before** the server starts: a file that
+     comes later is not served until a restart. The repository does not hold the logo. Without it no image shows.
   3. Run `npm run tmdb:enrich`. It asks TMDB for the rating and the image paths of the films. It downloads
-     no image. A running server does the work itself, as the job `tmdb-enrich`.
+     no image. A running server with its admin on does the work itself, as the job `tmdb-enrich`.
   4. Open the app. The server fetches an image when a page first needs it. The browser asks only your
      server. When the image host is slow or fails, the film keeps its drawn scene.
 
-  Series, and new releases outside the catalogue, always keep their scenes. To turn the images off, set
+  Series, new releases outside the catalogue and the open film of New releases always keep their scenes. To turn the images off, set
   `FILM_IMAGES=off`; to hide the rating too, `TMDB_DISPLAY=off`. Then restart the server. Neither deletes
   what is stored.
 - **What is stored**: the rating, the TMDB id and the two image paths of each film in the database, and

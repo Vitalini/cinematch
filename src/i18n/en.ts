@@ -777,7 +777,7 @@ export const en = {
     tmdbToken: 'Whoever runs this copy uses their own token, under their own agreement with TMDB.',
     tmdbTerms: 'TMDB API terms of use',
     tmdbStaff: ['TMDB staff on machine learning', 'TMDB staff on image copies'],
-    tmdbImages: 'TMDB provides the posters and backdrops where it has them. This app fetches each one from TMDB when it is first needed and keeps a copy for at most 150 days. The images do not affect your picks. The drawings are by CineMatch.',
+    tmdbImages: 'TMDB provides the posters and backdrops where it has them. This app fetches each one from TMDB when it is first needed and uses its copy for at most 150 days. The images do not affect your picks. The drawings are by CineMatch.',
     tmdbSees: 'TMDB can see which image files this server fetched, a weak hint of the films people here looked at. It gets no rating, answer or profile of yours.',
     tmdbLogoAlt: 'The Movie Database (TMDB)',
     codeTitle: 'Code',

@@ -16,7 +16,7 @@ tags: [licence, tmdb, wikidata, wikipedia]
 ## Convention
 - Model inputs: Wikidata (CC0) and English Wikipedia (CC BY-SA 4.0).
 - TMDB is optional enrichment for display only (poster, backdrop, rating, attribution), enabled only when a token is set. Cached rows expire before 6 months.
-- Image files are kept at most 150 days, on the disk of the server, never in git. This replaces the first rule, that no poster file is stored.
+- Image files are used for at most 150 days, then the next clean-up deletes them. They are on the disk of the server, never in git. This replaces the first rule, that no poster file is stored.
 - Wikipedia text and anything computed from it stay out of git; the UI credits each source it shows.
 - Enforce it with a lint rule and a test, not by memory.
 
