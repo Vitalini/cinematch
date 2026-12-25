@@ -11,6 +11,8 @@ export interface SaveQueue<V> {
    * still waits when the person deletes the profile is not sent, and fails.
    */
   set(id: string, next: V | null, before: V | null, save: (saved: V | null) => Promise<unknown>): Promise<SaveFailure | null>;
+  /** For a save that ends now: a later tap on the same title waits. */
+  waits(id: string): boolean;
   /** Resolves once no save is left, also of taps made while it waits: false when a title went back to its last saved value meanwhile. */
   settled(): Promise<boolean>;
 }
@@ -56,5 +58,5 @@ export function createSaveQueue<V>(show: (id: string, value: V | null) => void):
     } while (last !== tail);
     return lost === before;
   };
-  return { set, settled };
+  return { set, waits: (id) => (waiting.get(id) ?? 0) > 1, settled };
 }

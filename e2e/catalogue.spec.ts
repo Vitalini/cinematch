@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { t } from '../src/i18n/index.ts';
 import { EMPTY_ABOUT } from '../src/server/about-answers.ts';
-import { pickCards as cards, pickTitles, titlesOf } from './pick-helpers.ts';
+import { pickCards as cards, pickTitles, showPick, titlesOf } from './pick-helpers.ts';
 import { startProfile } from './profile-helpers.ts';
 
 const rows = (page: Page) => page.getByTestId('search-film');
@@ -38,7 +38,8 @@ test('With kids and Funny labels the fill and keeps every card in the family poo
   await page.getByRole('button', { name: /^Make me laugh/ }).click();
   await expect(page.getByTestId('kids-fill')).toHaveText('Only 1 film fits this mood with kids. Close ones follow.');
   await expect(pickTitles(page).first()).toHaveText('Paddington 2');
-  const totoro = cards(page).filter({ has: page.locator('h3:text-is("My Neighbor Totoro")') });
+  // A card in the row of films holds its text too, so the check of the text opens the card first.
+  const totoro = await showPick(page, (await titlesOf(page)).indexOf('My Neighbor Totoro'));
   await expect(totoro).toContainText(t.reasons.closeMood('Cozy'));
   await expect(totoro.locator('.card-head .card-facts')).toHaveText(/ ·\sAnimation$/);
   for (const title of await titlesOf(page)) {

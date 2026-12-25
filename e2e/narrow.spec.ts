@@ -2,7 +2,7 @@ import { expect, test, type Locator } from '@playwright/test';
 import { t } from '../src/i18n/index.ts';
 import { faint } from './contrast.ts';
 import { CONSUMER_ROUTES, fillProfile, openRoute } from './consumer-routes.ts';
-import { openDetail, showPick } from './pick-helpers.ts';
+import { askMood, openDetail, showPick } from './pick-helpers.ts';
 import { openPacks, openTaste, ratingOf } from './taste.ts';
 
 /** Every control is a full target, inside its card, and holds its whole label. */
@@ -150,5 +150,38 @@ for (const width of [360, 320]) {
       for (const part of await cards.all()) expect.soft(await part.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0);
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
     });
+  });
+}
+
+test('on the shortest phone the row of films ends over the dock', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 568 });
+  await askMood(page);
+  await page.evaluate(() => document.fonts.ready);
+  const [films, dock] = [(await page.getByTestId('pick-thumbs').boundingBox())!, (await page.locator('.site-nav').boundingBox())!];
+  expect(films.y + films.height).toBeLessThanOrEqual(dock.y);
+});
+
+for (const width of [320, 360, 390, 768]) {
+  test(`with text at 200% the words of the three actions and of the dock stay in their boxes at ${width} px`, async ({ page }) => {
+    await page.addInitScript(() => document.addEventListener('DOMContentLoaded', () => (document.documentElement.style.fontSize = '200%')));
+    await page.setViewportSize({ width, height: 844 });
+    await askMood(page);
+    await page.evaluate(() => document.fonts.ready);
+    const buttons = page.locator('.card-actions > .action, .site-nav a').filter({ visible: true });
+    await expect(buttons).toHaveCount(8);
+    const out = () => buttons.evaluateAll((all) => all.flatMap((el) => {
+      const range = document.createRange();
+      range.selectNodeContents(el);
+      const [words, box] = [range.getBoundingClientRect(), el.getBoundingClientRect()];
+      // The area of a letter is higher than a close line.
+      const spare = parseFloat(getComputedStyle(el).fontSize) / 8;
+      const over = Math.max(words.right - box.right, box.left - words.left, words.bottom - box.bottom - spare, box.top - words.top - spare, box.right - innerWidth);
+      return over > 0.5 ? [`${el.textContent!.trim()}: ${Math.round(over)} px`] : [];
+    }));
+    expect(await out()).toEqual([]);
+    // "On my list" is longer than "Add to list".
+    await page.locator('[data-action="watchlist"]').filter({ visible: true }).click();
+    await expect(page.locator('[data-action="watchlist"]').filter({ visible: true })).toHaveText(t.actions.onList);
+    expect(await out()).toEqual([]);
   });
 }

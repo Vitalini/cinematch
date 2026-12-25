@@ -143,6 +143,19 @@
   clip-path: inset(50%);
 }
 
+/* The line is as wide as with the longest company, so the button beside it stays when the company comes. */
+.limits-text {
+  display: grid;
+}
+
+.limits-text > * {
+  grid-area: 1 / 1;
+}
+
+.limits-room {
+  visibility: hidden;
+}
+
 .limits-line {
   color: var(--ink-muted);
 }
@@ -758,6 +771,19 @@ html:has(.about-bar) {
   font-size: var(--text-s);
   line-height: var(--leading-s);
   text-wrap: pretty;
+}
+
+/* As high as the summary with one line of text, so the tiles under it keep their place. */
+.about-summary-loading {
+  grid-template-columns: minmax(0, 1fr);
+  align-content: space-evenly;
+  height: calc(var(--tap) + 1lh + var(--space-1) + var(--space-3));
+  font-size: var(--text-s);
+  line-height: var(--leading-s);
+}
+
+.about-summary-loading > .skeleton-line {
+  margin: 0;
 }
 
 .about-summary .link-button {
@@ -1625,6 +1651,11 @@ html:has(.about-bar) {
   gap: var(--space-3);
 }
 
+/* The same place for the skeleton and for the list of numbers, which has a margin from the browser. */
+.stats > .stat-tiles {
+  margin: var(--space-4) 0;
+}
+
 .stat-tile {
   display: grid;
   align-content: start;
@@ -2141,7 +2172,7 @@ button.release-line {
    from the space over the title, so no pick moves. */
 @media (max-width: 999px) {
   .ask[data-folded] .card-film:has(> .release-pill) {
-    --head: calc(171px - var(--tap) - var(--space-2));
+    --head: calc(var(--over-title) - var(--tap) - var(--space-2));
 
     > .release-pill {
       display: flex;
@@ -2156,7 +2187,7 @@ button.release-line {
 /* The answer to a mood has no chips: on a tall phone the way stands under the row of films. */
 @media (max-width: 999px) and (min-height: 801px) {
   .ask[data-folded] [data-request='mood'] .card-film:has(> .release-pill) {
-    --head: 171px;
+    --head: var(--over-title);
 
     > .release-pill {
       display: none;
@@ -2298,6 +2329,16 @@ button.release-line {
 
 .release-tools > .lists-order:has(> span) {
   color: var(--ink-muted);
+}
+
+/* The last visit tells which of the two comes, so the line keeps its width when the profile answers. */
+:root[data-visitor='tuned'] .lists-order[data-asking] {
+  color: var(--accent);
+}
+
+:root[data-visitor='tuned'] .lists-order[data-asking] > span,
+:root:not([data-visitor='tuned']) .lists-order[data-asking] > .select {
+  display: none;
 }
 
 .release-filter {

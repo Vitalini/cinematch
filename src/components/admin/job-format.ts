@@ -21,3 +21,8 @@ export function growCount(value: string): number | null {
   const n = Number(value);
   return Number.isInteger(n) && n >= 1 && n <= 2000 ? n : null;
 }
+
+/** What a job card sends. Only a job that changes the catalog takes the backup switch, and the server refuses a field it does not know. */
+export function jobParams(meta: { kind: string; changesCatalog: boolean }, backupFirst: boolean, count: string): Record<string, unknown> {
+  return { ...(meta.changesCatalog ? { backupFirst } : {}), ...(meta.kind === 'grow' ? { n: growCount(count) } : {}) };
+}

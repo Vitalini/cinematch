@@ -2,6 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { readFixture } from '../src/db/load-fixture.ts';
 import { t } from '../src/i18n/index.ts';
 import { openRow, searchRow } from './lists.ts';
+import { settled } from './paint.ts';
 import { startProfile } from './profile-helpers.ts';
 
 const field = (page: Page) => page.getByRole('searchbox', { name: t.search.fieldLabel });
@@ -64,6 +65,111 @@ test('"Add to list" changes the row in place, and Undo takes it back', async ({ 
   await expect(add).toHaveText(t.actions.onList);
   await page.reload();
   await expect(row.getByTestId('row-line')).toHaveText(t.search.onList);
+});
+
+test('Undo of a new rating puts back the list mark and the old rating under it', async ({ page }) => {
+  const film = 'Q190525';
+  const stored = async () => {
+    const lists = await (await page.request.get('/api/v1/profile/lists')).json();
+    return lists.watchlist.some((row: { film: { id: string } }) => row.film.id === film) as boolean;
+  };
+  await startProfile(page);
+  expect((await page.request.post('/api/v1/reactions', { data: { filmId: film, kind: 'love' } })).ok()).toBe(true);
+  await page.goto('/search?q=memento');
+  const row = searchRow(page, 'Memento');
+  const line = row.getByTestId('row-line');
+  const list = row.locator('[data-action="watchlist"]');
+  await expect(line).toContainText(t.search.rated.loved);
+  await list.click();
+  await expect(line).toHaveText(t.search.onList);
+  await expect.poll(stored).toBe(true);
+
+  await openRow(row);
+  await row.getByRole('radio', { name: t.rating.ok, exact: true }).click();
+  await expect(line).toContainText(t.search.rated.ok);
+  await expect(message(page)).toContainText(t.rating.saved('Memento', t.rating.ok));
+  expect(await stored()).toBe(false);
+
+  await row.getByRole('button', { name: t.actions.undo, exact: true }).click();
+  await expect(page.getByTestId('lists-status')).toHaveText(t.actions.undoneOnly);
+  await expect(line).toHaveText(t.search.onList);
+  await expect(list).toHaveText(t.actions.onList);
+  expect(await stored()).toBe(true);
+  // Taken off the list, the film has the rating it had before.
+  await list.click();
+  await expect(line).toContainText(t.search.rated.loved);
+  await page.reload();
+  await expect(line).toContainText(t.search.rated.loved);
+});
+
+test('Undo of the first rating of a film leaves it with no rating and off the list', async ({ page }) => {
+  await page.goto('/search?q=memento');
+  const row = searchRow(page, 'Memento');
+  await openRow(row);
+  await row.getByRole('radio', { name: t.rating.ok, exact: true }).click();
+  await expect(message(page)).toContainText(t.rating.saved('Memento', t.rating.ok));
+  await row.getByRole('button', { name: t.actions.undo, exact: true }).click();
+  await expect(row.locator('[data-action="watchlist"]')).toHaveText(t.actions.watchlist);
+  await expect(row).not.toContainText(t.search.rated.ok);
+  await page.reload();
+  await expect(row.locator('[data-action="watchlist"]')).toHaveText(t.actions.watchlist);
+  await expect(row).not.toContainText(t.search.rated.ok);
+});
+
+test('Undo of a rating puts a film without an old rating back on the list', async ({ page }) => {
+  await startProfile(page);
+  expect((await page.request.post('/api/v1/reactions', { data: { filmId: 'Q190525', kind: 'watchlist' } })).ok()).toBe(true);
+  const saved = async () => (await (await page.request.get('/api/v1/profile/lists')).json()).watchlist.map((entry: { at: string }) => entry.at) as string[];
+  const before = await saved();
+  expect(before).toHaveLength(1);
+  await page.goto('/search?q=memento');
+  const row = searchRow(page, 'Memento');
+  const line = row.getByTestId('row-line');
+  await expect(line).toHaveText(t.search.onList);
+  await openRow(row);
+  await row.getByRole('radio', { name: t.rating.ok, exact: true }).click();
+  await expect(line).toContainText(t.search.rated.ok);
+  await row.getByRole('button', { name: t.actions.undo, exact: true }).click();
+  await expect(page.getByTestId('lists-status')).toHaveText(t.actions.undoneOnly);
+  await expect(line).toHaveText(t.search.onList);
+  // The same mark is back, not a new one: it keeps its date, and the line of the card it came from.
+  expect(await saved()).toEqual(before);
+  await page.reload();
+  await expect(line).toHaveText(t.search.onList);
+});
+
+test('a rating chosen while Undo puts the list mark back stays on the row', async ({ page }) => {
+  await startProfile(page);
+  expect((await page.request.post('/api/v1/reactions', { data: { filmId: 'Q190525', kind: 'watchlist' } })).ok()).toBe(true);
+  await page.goto('/search?q=memento');
+  const row = searchRow(page, 'Memento');
+  const line = row.getByTestId('row-line');
+  await openRow(row);
+  await row.getByRole('radio', { name: t.rating.ok, exact: true }).click();
+  await expect(message(page)).toContainText(t.rating.saved('Memento', t.rating.ok));
+
+  let endUndo!: () => void;
+  let endRating!: () => void;
+  const holds = { DELETE: new Promise<void>((r) => (endUndo = r)), POST: new Promise<void>((r) => (endRating = r)) };
+  const sent: string[] = [];
+  await page.route('**/api/v1/reactions', async (route) => {
+    const method = route.request().method() as keyof typeof holds;
+    sent.push(method);
+    await holds[method];
+    await route.continue();
+  });
+  await row.getByRole('button', { name: t.actions.undo, exact: true }).click();
+  await expect.poll(() => sent).toEqual(['DELETE']);
+  await row.getByRole('radio', { name: t.rating.loved, exact: true }).click();
+  await expect(line).toContainText(t.search.rated.loved);
+  endUndo();
+  // The save of the new rating starts when the Undo has ended.
+  await expect.poll(() => sent).toEqual(['DELETE', 'POST']);
+  await settled(page);
+  await expect(line).toContainText(t.search.rated.loved);
+  endRating();
+  await expect(message(page)).toContainText(t.rating.saved('Memento', t.rating.loved));
+  await expect(line).toContainText(t.search.rated.loved);
 });
 
 test('a hidden film leaves its row, which keeps Undo', async ({ page }) => {

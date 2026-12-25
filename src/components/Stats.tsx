@@ -38,11 +38,15 @@ export function Stats() {
 /** Render states separately so the payload and accessible markup can be tested without a browser. */
 export function StatsView({ load, onRetry }: { load: StatsLoad; onRetry(): void }) {
   const slow = useSlow(load.status === 'loading' ? load : null, LOAD_SLOW_MS);
+  // The two states have keys of their own: with a node of the loading state kept, the tiles would move.
   if (load.status === 'loading')
     return (
-      <div role="status" data-testid="stats-loading">
-        <p className="note">{t.stats.loading}</p>
-        {slow && <SlowNote />}
+      <div key="loading" className="stats" role="status" data-testid="stats-loading">
+        <p className="visually-hidden">{t.stats.loading}</p>
+        <div className="about-summary about-summary-loading" aria-hidden="true">
+          <div className="skeleton-line short" />
+          <div className="skeleton-line" />
+        </div>
         <div className="stat-tiles" aria-hidden="true">
           {[0, 1].map((i) => (
             <div key={i} className="stat-tile skeleton">
@@ -51,6 +55,7 @@ export function StatsView({ load, onRetry }: { load: StatsLoad; onRetry(): void 
             </div>
           ))}
         </div>
+        {slow && <SlowNote />}
       </div>
     );
   if (load.status === 'error')
@@ -79,7 +84,7 @@ export function StatsView({ load, onRetry }: { load: StatsLoad; onRetry(): void 
   /** "about" before a time that includes an estimated series. */
   const about = (estimated: boolean) => (estimated ? <span className="stat-about">{t.stats.about} </span> : null);
   return (
-    <div className="stats" data-testid="stats">
+    <div key="ready" className="stats" data-testid="stats">
       <div data-testid="stats-about"><AboutSummary about={load.about} /></div>
       <dl className="stat-tiles">
         <div className="stat-tile" data-testid="stat-films">

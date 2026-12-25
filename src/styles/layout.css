@@ -127,6 +127,7 @@ main {
   bottom: max(var(--dock-gap), env(safe-area-inset-bottom));
   left: var(--dock-gap);
   z-index: 30;
+  container-type: inline-size;
   max-width: 640px;
   margin: 0 auto;
   padding: 6px;
@@ -210,6 +211,7 @@ main {
   }
 
   .site-nav {
+    container-type: normal;
     position: static;
     margin: 0;
     padding: 5px;
@@ -519,15 +521,18 @@ main {
     content: none;
   }
 
-  /* From the left, under the words. The page colour comes in only under the car. */
+  /* From the left, under the words. The page colour comes in only under the car. The stops count from the
+     content column, so on a screen wider than the column the shade moves in with the words. */
   .theatre::after {
+    --side: max(0px, (100% - var(--content)) / 2);
+
     background:
       linear-gradient(transparent 91%, var(--bg)),
       linear-gradient(
         90deg,
-        color-mix(in srgb, var(--night) 96%, transparent),
-        color-mix(in srgb, var(--night) 79%, transparent) 24%,
-        transparent 55%
+        color-mix(in srgb, var(--night) 96%, transparent) var(--side),
+        color-mix(in srgb, var(--night) 79%, transparent) calc(24% + var(--side) * 0.52),
+        transparent calc(55% - var(--side) * 0.1)
       ),
       linear-gradient(color-mix(in srgb, var(--night) 62%, transparent), transparent 36%);
   }

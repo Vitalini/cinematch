@@ -73,7 +73,7 @@ for (const width of WIDTHS) {
         expect.soft(nav.dock.gap, `${at}: gap under the dock`).toBeCloseTo(10, 0);
         expect.soft(nav.dock.height, `${at}: height of the dock`).toBeLessThanOrEqual(70);
       }
-      expect.soft(nav.headHeight, `${at}: height of the header`).toBeLessThanOrEqual(width < LAPTOP ? 66 : 90);
+      expect.soft(nav.headHeight, `${at}: height of the header`).toBe(width < LAPTOP ? 66 : 90);
     }
     await context.close();
   });

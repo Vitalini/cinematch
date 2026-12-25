@@ -39,7 +39,12 @@ Afterglow uses scenes instead of the old covers. The film id seeds the drawing. 
 ## Put a limit on drawing
 `FilmArt` paints the ground colours first and draws the image only near the screen. A hidden card has no box in view and draws nothing. Count decoded pictures too: at most six on the first screen of picks.
 
-At 390 × 844, pixel ratio 2 and a fourfold CPU slowdown, the worst of 96 films took 3.0 ms to build and 35.2 ms from setting the source to decode. The limits in `e2e/art.spec.ts` are 10 and 100 ms. A list of 30 rows drew 91,621 bytes on the first screen against 400,000 allowed. Measure that screen, not the size of one drawing.
+At 390 × 844, pixel ratio 2 and a fourfold CPU slowdown, the worst of 96 films took 3.0 ms to build and 35.2 ms from setting the source to decode. `e2e/art.spec.ts` limits the decode to 100 ms, and the build to 10 pieces of fixed work instead of a time. A list of 30 rows drew 91,621 bytes on the first screen against 400,000 allowed. Measure that screen, not the size of one drawing.
+
+## Do not leave the ground in place of a picture
+Three small rectangles of colour beside New releases were the finished design. Beside real posters, they looked like pictures still loading. The problem showed on a phone and on a laptop. The row leads to a shelf, not to three films. Give it a text label instead.
+
+In `src/components/ReleaseShelf.tsx`, `Way` shows the name, the value and a down arrow. In `e2e/new-releases.spec.ts`, check that the button has no other children and stays at least 44 px high.
 
 ## Detect it again
 Render a long title on a narrow card. The contrast test does not see layout, so check wrapping by eye or with a screenshot.

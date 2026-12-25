@@ -1,10 +1,10 @@
 'use client';
 
 import { X } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { t } from '../i18n/index.ts';
 import type { ProfileReleaseItem } from '../server/releases.ts';
-import { closeStrip, newFilms } from './visits.ts';
+import { closeStrip, newFilms, noteListed } from './visits.ts';
 
 /**
  * Over the question of Tonight: how many films joined the list since the visit before (`before`).
@@ -13,6 +13,7 @@ import { closeStrip, newFilms } from './visits.ts';
  */
 export function ReleaseStrip({ films, before, onShow }: { films: readonly ProfileReleaseItem[]; before: number | null; onShow(): void }) {
   const [closed, setClosed] = useState(false);
+  useEffect(() => noteListed(films), [films]);
   const count = closed ? 0 : newFilms(films, before);
   if (before == null || count === 0) return null;
   const close = () => {

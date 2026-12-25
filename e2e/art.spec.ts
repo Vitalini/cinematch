@@ -11,7 +11,9 @@ const styles = ['tokens', 'base', 'cards'].map((name) => readFileSync(new URL(`s
 /** What the bundle puts on `window`. */
 type Art = {
   show(films: ArtFilm[], size: ArtSize, height: number): void;
-  measure(film: ArtFilm): Promise<{ family: string; build: number; decode: number; paint: number; bytes: number }>;
+  /** The time to build the scene, in yardsticks: a fixed piece of the same kind of work, timed turn by turn with it. */
+  buildCost(film: ArtFilm): { family: string; cost: number; ms: number };
+  measure(film: ArtFilm): Promise<{ family: string; decode: number; paint: number; bytes: number }>;
 };
 declare global {
   interface Window {
@@ -26,12 +28,34 @@ import { sceneFor, sceneSvg } from './src/art/scene.ts';
 import { FilmArt } from './src/components/FilmArt.tsx';
 
 const root = createRoot(document.querySelector('main'));
+const build = (film) => {
+  const scene = sceneFor({ id: film.id, genre: film.primaryGenre, look: film.look });
+  return { scene, svg: sceneSvg(scene, 'full') };
+};
+// 400 shapes of a few numbers each, written into one text: about what one scene is.
+const yardstick = () => {
+  const parts = [];
+  for (let i = 0; i < 400; i++) parts.push('<path d="M' + (Math.sin(i) * 640).toFixed(1) + ' ' + (Math.cos(i) * 360).toFixed(1) + 'L' + Math.sqrt(i).toFixed(1) + ' ' + i + '"/>');
+  return parts.join('');
+};
+// Ten at once, as the clock of a page ticks in steps of 0.1 ms.
+const timed = (work) => {
+  const start = performance.now();
+  let length = 0;
+  for (let i = 0; i < 10; i++) length += work().length;
+  if (!length) throw new Error('nothing was built');
+  return (performance.now() - start) / 10;
+};
 window.art = {
   show: (films, size, height) => root.render(films.map((film) => createElement('div', { key: film.id, className: 'slot', style: { height } }, createElement(FilmArt, { film, size })))),
+  buildCost(film) {
+    // The best of ten turns: a turn that another process interrupted counts for neither.
+    const turns = Array.from({ length: 10 }, () => [timed(() => build(film).svg), timed(yardstick)]);
+    const [ms, one] = [0, 1].map((i) => Math.min(...turns.map((turn) => turn[i])));
+    return { family: build(film).scene.family, cost: ms / one, ms };
+  },
   async measure(film) {
-    const start = performance.now();
-    const scene = sceneFor({ id: film.id, genre: film.primaryGenre, look: film.look });
-    const svg = sceneSvg(scene, 'full');
+    const { scene, svg } = build(film);
     const built = performance.now();
     const img = new Image();
     img.src = 'data:image/svg+xml,' + svg.replaceAll('"', "'").replaceAll('#', '%23');
@@ -44,7 +68,7 @@ window.art = {
     const context = canvas.getContext('2d', { willReadFrequently: true });
     context.drawImage(img, 0, 0, 1234, 694);
     context.getImageData(0, 0, 1, 1);
-    return { family: scene.family, build: built - start, decode: decoded - built, paint: performance.now() - decoded, bytes: svg.length };
+    return { family: scene.family, decode: decoded - built, paint: performance.now() - decoded, bytes: svg.length };
   },
 };
 `;
@@ -72,19 +96,31 @@ const films = (count: number): ArtFilm[] =>
 
 const box = (page: Page) => page.getByTestId('film-art');
 
-test('a scene is built in 10 ms and decoded in 100 ms on a phone that is four times slower', async ({ page }) => {
+// A scene is built while a list scrolls, so it must stay a small piece of work. In milliseconds on a page that is slowed
+// down, one break of the processor counted as the worst film, so the bound is relative: see `buildCost`.
+test('a scene costs at most 10 yardsticks to build', async ({ page }) => {
+  await openArt(page);
+  // The first pictures also pay for the start of the page's own code.
+  for (const film of films(12)) await page.evaluate((f) => window.art.buildCost(f), film);
+  const rows: ReturnType<Art['buildCost']>[] = [];
+  for (const film of films(96)) rows.push(await page.evaluate((f) => window.art.buildCost(f), film));
+  rows.sort((a, b) => a.cost - b.cost);
+  const [middle, worst] = [rows[rows.length / 2]!, rows.at(-1)!];
+  console.log(`build: middle ${middle.cost.toFixed(2)} yardsticks, worst ${worst.cost.toFixed(2)} (${worst.family}, ${worst.ms.toFixed(2)} ms)`);
+  expect(new Set(rows.map((r) => r.family)).size).toBe(SCENE_FAMILIES.length);
+  expect(worst.cost).toBeLessThanOrEqual(10);
+});
+
+test('a scene is decoded in 100 ms on a phone that is four times slower', async ({ page }) => {
   await openArt(page);
   const cdp = await page.context().newCDPSession(page);
   await cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 });
-  // The first picture also pays for the start of the page's own code.
   await page.evaluate((film) => window.art.measure(film), films(1)[0]!);
   const rows: Awaited<ReturnType<Art['measure']>>[] = [];
   for (const film of films(96)) rows.push(await page.evaluate((f) => window.art.measure(f), film));
-  const worst = (key: 'build' | 'decode' | 'paint' | 'bytes') => [...rows].sort((a, b) => b[key] - a[key])[0]!;
-  const middle = (key: 'build' | 'decode' | 'paint') => [...rows].sort((a, b) => a[key] - b[key])[rows.length / 2]![key].toFixed(1);
-  console.log((['build', 'decode', 'paint'] as const).map((key) => `${key}: middle ${middle(key)} ms, worst ${worst(key)[key].toFixed(1)} ms (${worst(key).family})`).join('; '), `; largest ${worst('bytes').bytes} bytes (${worst('bytes').family})`);
-  expect(new Set(rows.map((r) => r.family)).size).toBe(SCENE_FAMILIES.length);
-  expect(worst('build').build).toBeLessThanOrEqual(10);
+  const worst = (key: 'decode' | 'paint' | 'bytes') => [...rows].sort((a, b) => b[key] - a[key])[0]!;
+  const middle = (key: 'decode' | 'paint') => [...rows].sort((a, b) => a[key] - b[key])[rows.length / 2]![key].toFixed(1);
+  console.log((['decode', 'paint'] as const).map((key) => `${key}: middle ${middle(key)} ms, worst ${worst(key)[key].toFixed(1)} ms (${worst(key).family})`).join('; '), `; largest ${worst('bytes').bytes} bytes (${worst('bytes').family})`);
   expect(worst('decode').decode).toBeLessThanOrEqual(100);
 });
 

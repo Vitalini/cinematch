@@ -259,7 +259,7 @@ function Answer({ answer, person }: { answer: SearchAnswer; person?: PersonHit }
         onList={onList}
         changes={changes}
         onToggleList={() => (onList ? changes.change(film.id, t.actions.removed(film.title), take, add) : changes.change(film.id, t.actions.added(film.title), add, take))}
-        onRate={(next) => void ratings.rate(film, next, stored)}
+        onRate={(next) => void ratings.rate(film, next, stored, onList ? () => hideRating(film.id, true) : undefined)}
       />
     );
   };

@@ -61,7 +61,7 @@ export default tseslint.config(
   {
     // The engine and the public API have their own blocks. This one: what feeds or words a pick, and the text and facts behind it.
     files: [
-      'src/server/{candidates,reason-line,reason-templates,recommend-service,build-profile,profile,themes,theme-ids,scale-cache,search,parse-text,text-names,request-parts,rating,overrides}.ts',
+      'src/server/{candidates,reason-line,reason-templates,recommend-service,build-profile,profile,themes,theme-ids,scale-cache,search,parse-text,kids-words,text-names,request-parts,rating,overrides}.ts',
       'src/data/{wikidata,wikipedia}/**/*.ts',
       'src/eval/**/*.ts',
       'src/data/axes/**/*.ts',

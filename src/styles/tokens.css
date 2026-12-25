@@ -81,7 +81,8 @@
   --text-xl: 1.8125rem;
   --text-2xl: clamp(2.375rem, 8vw, 4.25rem);
   /* Sizes with one use each; a laptop has its own values (below). The tab words are the only ones under 13 px. */
-  --text-tab: 0.75rem;
+  /* Large text grows until the longest word fills its fifth of the dock, which is the container. */
+  --text-tab: min(0.75rem, 5cqi);
   --text-control: 0.875rem;
   --text-facts: 0.9375rem;
   --text-row-facts: 0.9375rem;

@@ -101,6 +101,35 @@ test.describe('with reduced motion', () => {
   });
 });
 
+/** The areas over a picture, as `layout.css` names them for a phone. The ring has the night accent there, and the accent of the theme everywhere else. */
+const NIGHT_AREAS = '.on-night, .site-header:has(~ main .ask:not([data-folded])) :is(.wordmark, .theme-button), .site-header:has(~ main :is(.ask, .release-page)) .theme-button';
+
+/** The control with the focus: whether its ring is as the tokens say, and the bar that covers it. Null when the focus left the page. */
+const focusStop = (page: Page) =>
+  page.evaluate((night) => {
+    const el = document.activeElement as HTMLElement | null;
+    if (!el || el === document.body) return null;
+    // A radio drawn as a segment or a tile shows the ring on its label or on the text beside it.
+    // The colour is read from the tokens of the page, never from the control.
+    const probe = document.documentElement.appendChild(document.createElement('i'));
+    probe.style.color = el.closest(night) ? 'var(--night-accent)' : 'var(--focus)';
+    const colour = getComputedStyle(probe).color;
+    probe.remove();
+    const shown = [el, el.nextElementSibling, el.closest('label')].find((c) => {
+      if (!c) return false;
+      const s = getComputedStyle(c);
+      return s.outlineStyle === 'solid' && s.outlineWidth === '3px' && s.outlineColor === colour;
+    });
+    const box = el.getBoundingClientRect();
+    const covered = [...document.querySelectorAll<HTMLElement>('.site-header, .site-nav, .sticky-actions')].find((bar) => {
+      if (bar.contains(el) || !['fixed', 'sticky'].includes(getComputedStyle(bar).position)) return false;
+      const b = bar.getBoundingClientRect();
+      return box.bottom > b.top + 1 && box.top < b.bottom - 1;
+    });
+    const name = `${el.tagName.toLowerCase()}.${el.className} "${(el.getAttribute('aria-label') ?? el.textContent ?? '').trim().slice(0, 30)}"`;
+    return { name, ring: !!shown, covered: covered?.className };
+  }, NIGHT_AREAS);
+
 test.describe('keyboard focus', () => {
   for (const route of CONSUMER_ROUTES.filter(([path]) => path === '/' || path === '/onboarding')) {
     test(`every stop on ${route[0]} has a 3 px focus ring and no bar covers it`, async ({ page }) => {
@@ -111,29 +140,7 @@ test.describe('keyboard focus', () => {
       // The page has far fewer stops than this; the loop ends when the focus leaves the page.
       for (; stops < 400; stops++) {
         await page.keyboard.press('Tab');
-        const stop = await page.evaluate(() => {
-          const el = document.activeElement as HTMLElement | null;
-          if (!el || el === document.body) return null;
-          // A radio drawn as a segment or a tile shows the ring on its label or on the text beside it.
-          // Over a picture the ring has the night accent, so the colour is read where the control stands.
-          const probe = el.parentElement!.appendChild(document.createElement('i'));
-          probe.style.outline = getComputedStyle(el).getPropertyValue('--focus-ring');
-          const colour = getComputedStyle(probe).outlineColor;
-          probe.remove();
-          const shown = [el, el.nextElementSibling, el.closest('label')].find((c) => {
-            if (!c) return false;
-            const s = getComputedStyle(c);
-            return s.outlineStyle === 'solid' && s.outlineWidth === '3px' && s.outlineColor === colour;
-          });
-          const box = el.getBoundingClientRect();
-          const covered = [...document.querySelectorAll<HTMLElement>('.site-header, .site-nav, .sticky-actions')].find((bar) => {
-            if (bar.contains(el) || !['fixed', 'sticky'].includes(getComputedStyle(bar).position)) return false;
-            const b = bar.getBoundingClientRect();
-            return box.bottom > b.top + 1 && box.top < b.bottom - 1;
-          });
-          const name = `${el.tagName.toLowerCase()}.${el.className} "${(el.getAttribute('aria-label') ?? el.textContent ?? '').trim().slice(0, 30)}"`;
-          return { name, ring: !!shown, covered: covered?.className };
-        });
+        const stop = await focusStop(page);
         if (!stop) break;
         if (!stop.ring) faults.push(`${stop.name}: no ring`);
         if (stop.covered) faults.push(`${stop.name}: under ${stop.covered}`);
@@ -141,6 +148,11 @@ test.describe('keyboard focus', () => {
       expect(stops).toBeGreaterThan(10);
       expect(stops).toBeLessThan(400);
       expect(faults).toEqual([]);
+      // The check sees a ring of another colour on one control.
+      await page.keyboard.press('Tab');
+      expect(await focusStop(page)).toMatchObject({ ring: true });
+      await page.evaluate(() => (document.activeElement as HTMLElement).style.setProperty('--focus-ring', '3px solid rgb(1, 2, 3)'));
+      expect(await focusStop(page)).toMatchObject({ ring: false });
     });
   }
 

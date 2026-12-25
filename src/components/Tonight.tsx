@@ -6,6 +6,7 @@ import { flushSync } from 'react-dom';
 import type { Company } from '../engine/types.ts';
 import { t } from '../i18n/index.ts';
 import type { SeedFilm } from '../server/api.ts';
+import { KIDS_RE } from '../server/kids-words.ts';
 import type { RequestPart } from '../server/request-parts.ts';
 import { api } from './api-client.ts';
 import { FoldedRequest, requestName } from './FoldedRequest.tsx';
@@ -231,8 +232,10 @@ export function Tonight({ like = null, unknown = false }: { like?: SeedFilm | nu
   // A sentence can name a length or a company, so its line shows the limits of the answer.
   const limits = understood && query?.kind === 'text' ? limitsLine(understood.maxRuntimeMin ?? null, understood.company) : limitsLine(minutesOf(runtime), company);
   // "Something for the kids" sets With kids for its films, so for the new releases too, also while the same request loads again.
+  // Until its first answer the words decide; the answer then corrects a title like "The Addams Family".
   const shown = view.status === 'done' ? view : view.status === 'loading' ? view.kept : undefined;
-  const typedKids = query?.kind === 'text' && !drop.includes('company') && shown?.data.understood?.company === 'kids';
+  const saysKids = query?.kind === 'text' && (shown?.request.text === query.text ? shown.data.understood?.company === 'kids' : KIDS_RE.test(query.text));
+  const typedKids = saysKids && !drop.includes('company');
   const chosen = companyField(typedKids ? 'kids' : company, preset?.company ?? null, drop.includes('company')).company;
   const releases = useReleases(settled, { window: 'now', order: 'views', company: chosen });
   const visitBefore = useVisitBefore();

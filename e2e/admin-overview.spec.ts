@@ -31,3 +31,22 @@ test('overview counts match the fixture and all coverage bars show percentages i
     await expect(page.getByRole('heading', { name: 'Series coverage' })).toBeVisible();
   }
 });
+
+for (const viewport of [{ width: 390, height: 844 }, { width: 1440, height: 900 }]) {
+  test(`the focus ring of every section tab is whole at ${viewport.width} px`, async ({ page }) => {
+    await page.setViewportSize(viewport);
+    await page.goto('/admin');
+    const tabs = page.locator('.admin-tabs a');
+    await expect(tabs.first()).toBeVisible();
+    for (const tab of await tabs.all()) {
+      await tab.focus();
+      // The ring is 3 px wide and stands 3 px off the tab.
+      const room = await tab.evaluate((el) => {
+        const [own, box] = [el.getBoundingClientRect(), el.closest('.admin-tabs')!.getBoundingClientRect()];
+        return Math.min(own.left - box.left, own.top - box.top, box.right - own.right, box.bottom - own.bottom);
+      });
+      expect.soft(room, (await tab.textContent()) ?? '').toBeGreaterThanOrEqual(6);
+    }
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  });
+}

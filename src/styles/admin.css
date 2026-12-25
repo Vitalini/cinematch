@@ -100,14 +100,21 @@
 }
 
 .admin-tabs {
+  /* Room for the focus ring, which the scroll box would cut; the margin gives it back. */
+  --ring-room: 6px;
+
   min-width: 0;
-  max-width: 100%;
+  max-width: calc(100% + 2 * var(--ring-room));
+  margin: calc(-1 * var(--ring-room));
+  padding: var(--ring-room);
   overflow-x: auto;
+  scroll-padding: var(--space-2);
   scrollbar-width: none;
 }
 
 .admin-tabs ul {
   display: flex;
+  width: max-content;
   gap: var(--space-1);
   margin: 0;
   padding: 0;

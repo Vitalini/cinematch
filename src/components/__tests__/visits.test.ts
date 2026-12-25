@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { closeStrip, forgetVisits, isNewSince, newFilms, noteUse } from '../visits.ts';
+import { closeStrip, forgetVisits, isNewSince, newFilms, noteListed, noteUse } from '../visits.ts';
 
 const MIN = 60_000;
 const FIRST = Date.parse('2026-12-14T19:00:00Z');
@@ -36,6 +36,18 @@ describe('the visits of a browser', () => {
     // The marks do not depend on the strip.
     expect(films.filter((f) => isNewSince(f.listedAt, FIRST))).toHaveLength(3);
     expect(newFilms([...films, film('24')], FIRST)).toBe(1);
+  });
+
+  it('closes the strip for the films shown before a shorter list too', () => {
+    const all = [film('15'), film('17'), film('23')];
+    noteListed(all);
+    // "With kids" leaves one film, which joined first.
+    closeStrip([film('15')]);
+    expect(newFilms(all, FIRST)).toBe(0);
+    expect(newFilms([...all, film('24')], FIRST)).toBe(1);
+    forgetVisits();
+    closeStrip([film('15')]);
+    expect(newFilms(all, FIRST)).toBe(2);
   });
 
   it('starts over after a reset, and with a damaged value', () => {

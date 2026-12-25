@@ -11,6 +11,8 @@ import { refreshFacts } from '../../../data/wikidata/refresh.ts';
 import { openDb, type DbHandle } from '../../../db/client.ts';
 import { loadFixtureCatalog } from '../../../db/fixture-catalog.ts';
 import { film, filmMood, filmText, newRelease, tmdbDisplay } from '../../../db/schema.ts';
+import { jobParams } from '../../../components/admin/job-format.ts';
+import { t } from '../../../i18n/index.ts';
 import { createPgSource } from '../../candidates.ts';
 import { filmViews } from '../../films.ts';
 import { writeOverride } from '../../overrides.ts';
@@ -220,5 +222,19 @@ describe('catalog job kinds', () => {
       expect(await run('tmdb-enrich')).toMatchObject({ status: 'done', log: ['SKIP: TMDB_API_TOKEN not set'] });
       expect(asked).toHaveLength(before);
     });
+  });
+
+  it('takes what the card of every job sends, with the backup switch on and off', () => {
+    const cards = Object.keys(t.admin.jobs.kinds);
+    const kinds = jobKinds();
+    expect(cards.filter((kind) => !kinds.has(kind))).toEqual([]);
+    for (const kind of cards) {
+      const { params, changesCatalog } = kinds.get(kind)!;
+      for (const backupFirst of [true, false]) {
+        const sent = jobParams({ kind, changesCatalog }, backupFirst, '100');
+        expect(params.safeParse(sent).error?.message, `${kind}: ${JSON.stringify(sent)}`).toBeUndefined();
+        expect(sent.backupFirst, kind).toBe(changesCatalog ? backupFirst : undefined);
+      }
+    }
   });
 });

@@ -92,6 +92,8 @@ test('the credit stands once on each page with film pictures, right after the co
   });
   const away = outside(page, baseURL!);
   await fillProfile(page);
+  // The profile was filled past the screens, so one visit lets the browser remember its summary, as a returning one does.
+  await openRoute(page, CONSUMER_ROUTES[0]!);
   const credit = page.getByTestId('film-credit');
   for (const route of CONSUMER_ROUTES) {
     await openRoute(page, route);
@@ -107,9 +109,7 @@ test('the credit stands once on each page with film pictures, right after the co
     await expect(credit, route[0]).toBeVisible();
     const [content, foot] = [(await page.locator('.credited-page').boundingBox())!, (await credit.boundingBox())!];
     expect.soft(foot.y - content.y - content.height, `${route[0]}: after the content`).toBeCloseTo(42, 0);
-    // The request on Tonight moves when the limits of the profile come, with pictures and without.
-    const still = new URL(page.url()).pathname === '/' ? '.results, .release-shelf, .film-credit' : 'body';
-    expect.soft(await shiftInside(page, still), `${route[0]}: nothing moves`).toBe(0);
+    expect.soft(await shiftInside(page, 'body'), `${route[0]}: nothing moves`).toBe(0);
   }
   expect(away).toEqual([]);
   await page.goto('/list');
@@ -253,6 +253,33 @@ test.describe('the pictures and their shades', () => {
   }
 });
 
+for (const [viewport, theme] of [[PHONE, 'light'], [PHONE, 'dark'], [LAPTOP, 'light'], [LAPTOP, 'dark']] as const) {
+  test.describe(`Taste, ${theme}, ${viewport.width} px`, () => {
+    inTheme(theme);
+    test.use({ deviceScaleFactor: 1, contextOptions: { reducedMotion: 'reduce' } });
+
+    test('no bright strip of the picture stands between the words of a row and its controls', async ({ page }) => {
+      await page.setViewportSize(viewport);
+      await images(page, { picture: 'white' });
+      await fillProfile(page);
+      await page.goto('/onboarding');
+      const row = picturedRow(page);
+      await expect(photo(row)).toBeVisible();
+      await row.evaluate((el) => el.scrollIntoView({ block: 'center', behavior: 'instant' }));
+      await settled(page);
+      const [box, words, controls] = [(await row.boundingBox())!, (await row.locator('.scene-text').boundingBox())!, (await row.getByTestId('rating-choice').boundingBox())!];
+      expect(controls.y).toBeGreaterThan(words.y + words.height);
+      // Down the left edge and between the words and the controls, whole night; clear of the round corners.
+      for (const colour of await colours(page, [Math.ceil(box.x) + 2, Math.ceil(words.y + words.height)], [Math.ceil(box.x) + 6, Math.round(box.y + box.height) - 24])) expect(near(colour, NIGHT), `beside: ${colour}`).toBe(true);
+      const gap = Math.round((words.y + words.height + controls.y) / 2);
+      for (const colour of await colours(page, [Math.ceil(box.x) + 2, gap], [Math.floor(box.x + box.width) - 2, gap + 1])) expect(near(colour, NIGHT), `between: ${colour}`).toBe(true);
+      // The shade starts with nothing at the top of the row, so the picture there is as it is.
+      const [middle, over] = [Math.round(box.x + box.width / 2), Math.ceil(box.y) + 2];
+      expect(Math.min(...(await colours(page, [middle, over], [middle + 4, over + 1]))[0]!)).toBeGreaterThan(235);
+    });
+  });
+}
+
 test('on a narrow phone a long word beside the poster stays inside the details', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 700 });
   await images(page);
@@ -297,34 +324,48 @@ test('on a phone the words of the detail start beside the poster and go on under
   });
   await askMood(page);
   const about = page.locator('.detail-about').filter({ visible: true });
-  const boxes = () => Promise.all([about, about.getByTestId('detail-poster'), about.locator('.detail-section'), about.locator('.detail-facts > div').first()].map(async (part) => (await part.boundingBox())!));
-  const [whole, print, , fact] = await boxes();
-  expect([print!.width, print!.height].map(Math.round)).toEqual([76, 114]);
-  const lines = await about.locator('.card-excerpt').evaluate((el) => {
-    const range = document.createRange();
-    range.selectNodeContents(el);
-    return [...range.getClientRects()].map(({ x, y, right }) => ({ x, y, right }));
-  });
-  const [beginning, rest] = [lines.filter((line) => line.y < print!.y + print!.height + 8), lines.filter((line) => line.y >= print!.y + print!.height + 16)];
-  expect(Math.abs(lines[0]!.y - print!.y)).toBeLessThanOrEqual(6);
+  /** The parts and the lines of the text, read in one step: between two steps the page can scroll or lay itself out again. */
+  const measure = async () => {
+    await settled(page);
+    return about.evaluate((el) => {
+      const box = (part: Element) => {
+        const { x, y, width, height } = part.getBoundingClientRect();
+        return { x, y, width, height };
+      };
+      const words = document.createRange();
+      const text = el.querySelector('.card-excerpt');
+      if (text) words.selectNodeContents(text);
+      return {
+        whole: box(el),
+        print: box(el.querySelector('[data-testid="detail-poster"]')!),
+        section: box(el.querySelector('.detail-section')!),
+        fact: box(el.querySelector('.detail-facts > div')!),
+        lines: text ? [...words.getClientRects()].map(({ x, y }) => ({ x, y })) : [],
+      };
+    });
+  };
+  const { whole, print, fact, lines } = await measure();
+  expect([print.width, print.height].map(Math.round)).toEqual([76, 114]);
+  const [beginning, rest] = [lines.filter((line) => line.y < print.y + print.height + 8), lines.filter((line) => line.y >= print.y + print.height + 16)];
+  expect(Math.abs(lines[0]!.y - print.y)).toBeLessThanOrEqual(6);
   expect(beginning.length).toBeGreaterThan(3);
-  for (const line of beginning) expect(line.x).toBeCloseTo(print!.x + 76 + 16, 0);
+  for (const line of beginning) expect(line.x).toBeCloseTo(print.x + 76 + 16, 0);
   expect(rest.length).toBeGreaterThan(1);
-  for (const line of rest) expect(line.x).toBeCloseTo(whole!.x, 0);
-  expect([fact!.x, fact!.width]).toEqual([whole!.x, whole!.width]);
+  for (const line of rest) expect(line.x).toBeCloseTo(whole.x, 0);
+  expect([fact.x, fact.width]).toEqual([whole.x, whole.width]);
   // A short text: the facts start under the poster. No text: they stand beside it.
   for (const [text, x] of [['Two films in one.', 0], [null, 92]] as const) {
     excerpt = text;
     await askMood(page);
-    const [box, art, , first] = await boxes();
-    expect(first!.x - box!.x, String(text)).toBeCloseTo(x, 0);
-    if (text) expect(first!.y - art!.y - art!.height).toBeCloseTo(16, 0);
-    else expect(first!.y).toBeCloseTo(art!.y, 0);
+    const { whole: box, print: art, fact: first } = await measure();
+    expect(first.x - box.x, String(text)).toBeCloseTo(x, 0);
+    if (text) expect(first.y - art.y - art.height).toBeCloseTo(16, 0);
+    else expect(first.y).toBeCloseTo(art.y, 0);
   }
   await page.setViewportSize(LAPTOP);
-  const [, wide, beside] = await boxes();
-  expect(beside!.y).toBeCloseTo(wide!.y, 0);
-  expect(beside!.x).toBeGreaterThan(wide!.x + wide!.width);
+  const { print: wide, section: beside } = await measure();
+  expect(beside.y).toBeCloseTo(wide.y, 0);
+  expect(beside.x).toBeGreaterThan(wide.x + wide.width);
 });
 
 test('a phone starts six images before the first act, and the others after it', async ({ page }) => {
@@ -452,7 +493,7 @@ for (const theme of ['light', 'dark'] as const) {
           await expect(photo(card.locator('.card-scene'))).toBeVisible();
           await settled(page);
           expect.soft(await faint(page), `the open film, ${picture}`).toEqual([]);
-          expect.soft(await cutText(page, '.card-film, .detail-about, .folded, .film-credit'), `cut text, ${picture}`).toEqual([]);
+          expect.soft(await cutText(page, '.card-film, .detail-about, .folded, .film-credit, .site-nav'), `cut text, ${picture}`).toEqual([]);
           const about = page.locator('.detail-about').filter({ visible: true });
           await about.evaluate((el) => el.scrollIntoView({ block: 'start', behavior: 'instant' }));
           await expect(photo(about)).toBeVisible();
@@ -534,13 +575,13 @@ for (const theme of ['light', 'dark'] as const) {
   });
 }
 
-/** The texts of these parts that their own box or the screen cuts off. The three actions are left out: at 200% they were cut before images too. */
+/** The texts of these parts that their own box or the screen cuts off. */
 const cutText = (page: Page, parts: string) =>
   page.evaluate((parts) => {
     const cut: string[] = [];
     for (const el of document.querySelectorAll<HTMLElement>(parts.split(',').map((part) => `${part} *`).join())) {
       const words = [...el.childNodes].some((n) => n.nodeType === Node.TEXT_NODE && n.textContent!.trim());
-      if (!words || !el.checkVisibility() || el.closest('.visually-hidden, .card-actions')) continue;
+      if (!words || !el.checkVisibility() || el.closest('.visually-hidden')) continue;
       const range = document.createRange();
       range.selectNodeContents(el);
       const text = range.getBoundingClientRect();

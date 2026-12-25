@@ -7,6 +7,7 @@ import { MOOD_GENRES, MOODS } from '../engine/moods.ts';
 import type { Axes, CandidateSource, Company, MoodId, RecommendRequest, SeedModifier } from '../engine/types.ts';
 import { dot, meanUnit } from '../engine/vector.ts';
 import { textArray } from './candidates.ts';
+import { KIDS_RE } from './kids-words.ts';
 import type { TextNames, TitleHit } from './text-names.ts';
 import { GENRE_THEME_IDS, type GenreTheme } from './theme-ids.ts';
 
@@ -66,7 +67,7 @@ const RUNTIME_RE =
   /\b(?:under|less than|at most|no more than|up to|within|max(?:imum)?|shorter than|below)\s+(\d+(?:\.\d+)?|an?|one|two|three)\s*(minutes?|mins?|hours?|hrs?|h)\b/i;
 const SHORT_RE = /\bshort\b/i;
 const COMPANY_RULES: Array<[Company, RegExp]> = [
-  ['kids', /\b(?:with (?:the |my |our )?(?:kids|children)|for (?:the )?kids|kid-friendly|family[- ]friendly|family(?: night| film| movie)?)\b/i],
+  ['kids', KIDS_RE],
   ['couple', /\b(?:for two|for the two of us|date(?: night)?|couple|with my (?:partner|girlfriend|boyfriend|wife|husband))\b/i],
   ['solo', /\b(?:alone|by myself|on my own|solo)\b/i],
 ];
