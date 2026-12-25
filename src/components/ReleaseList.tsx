@@ -134,6 +134,9 @@ export function ReleaseList({ view, company }: { view: ReleaseListWindow; compan
     );
   // A list without films has nothing to filter or to order. After a failed one the earlier order is still a choice.
   const tools = loading || releases.status === 'error' || all.length > 0;
+  /** The order is a choice only for a taste. Until the profile answers, both stand in the page and `data-visitor` on <html> shows one. */
+  const asking = !soon && !profile && !failed;
+  const choice = !soon && profile?.hasTaste;
 
   return (
     <>
@@ -167,9 +170,9 @@ export function ReleaseList({ view, company }: { view: ReleaseListWindow; compan
                 {t.releases.cinemaOnly}
               </label>
             )}
-            <span className="lists-order">
+            <span className="lists-order" data-asking={asking || undefined}>
               <ArrowDownUp className="icon" aria-hidden="true" />
-              {!soon && profile?.hasTaste ? (
+              {(choice || asking) && (
                 <select className="select" aria-label={t.releases.orderLabel} value={order} onChange={(e) => setOrder(e.target.value as ReleaseOrder)}>
                   {(['views', 'taste'] as const).map((o) => (
                     <option key={o} value={o}>
@@ -177,9 +180,8 @@ export function ReleaseList({ view, company }: { view: ReleaseListWindow; compan
                     </option>
                   ))}
                 </select>
-              ) : (
-                <span>{soon ? t.releases.byDay : t.releases.order}</span>
               )}
+              {!choice && <span>{soon ? t.releases.byDay : t.releases.order}</span>}
             </span>
           </div>
         )}

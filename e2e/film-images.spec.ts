@@ -92,6 +92,8 @@ test('the credit stands once on each page with film pictures, right after the co
   });
   const away = outside(page, baseURL!);
   await fillProfile(page);
+  // The profile was filled past the screens, so one visit lets the browser remember its summary, as a returning one does.
+  await openRoute(page, CONSUMER_ROUTES[0]!);
   const credit = page.getByTestId('film-credit');
   for (const route of CONSUMER_ROUTES) {
     await openRoute(page, route);
@@ -107,9 +109,7 @@ test('the credit stands once on each page with film pictures, right after the co
     await expect(credit, route[0]).toBeVisible();
     const [content, foot] = [(await page.locator('.credited-page').boundingBox())!, (await credit.boundingBox())!];
     expect.soft(foot.y - content.y - content.height, `${route[0]}: after the content`).toBeCloseTo(42, 0);
-    // The request on Tonight moves when the limits of the profile come, with pictures and without.
-    const still = new URL(page.url()).pathname === '/' ? '.results, .release-shelf, .film-credit' : 'body';
-    expect.soft(await shiftInside(page, still), `${route[0]}: nothing moves`).toBe(0);
+    expect.soft(await shiftInside(page, 'body'), `${route[0]}: nothing moves`).toBe(0);
   }
   expect(away).toEqual([]);
   await page.goto('/list');

@@ -2331,6 +2331,16 @@ button.release-line {
   color: var(--ink-muted);
 }
 
+/* The last visit tells which of the two comes, so the line keeps its width when the profile answers. */
+:root[data-visitor='tuned'] .lists-order[data-asking] {
+  color: var(--accent);
+}
+
+:root[data-visitor='tuned'] .lists-order[data-asking] > span,
+:root:not([data-visitor='tuned']) .lists-order[data-asking] > .select {
+  display: none;
+}
+
 .release-filter {
   position: relative;
   display: inline-flex;
