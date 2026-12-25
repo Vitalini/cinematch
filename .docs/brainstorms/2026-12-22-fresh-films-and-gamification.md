@@ -155,6 +155,7 @@ Measured on 2026-12-22 against a local server (catalogue `wd-2026-12-04`, 12,528
 
 - R6. On a request that names only a mood, a feel or constraints, at least one of the five picks is a fresh film, placed in the first two cards, when the well-fitting set of that request holds one.
   - **Acceptance:** for the 12 moods with an empty profile, every mood whose well-fitting set holds a fresh film shows one in the first two picks; the pick still passes every filter of the request.
+  - **Measured on 2026-12-24, verdict fail:** the rule was one marked fresh film in second place, beside the ranked picks (arm G). On the new mood set the mean change was -0.067 with a lower bound of -0.108 (limit -0.05), and the fresh film fitted on 8 of 12 moods (limit 10). The rule is not in the app. The numbers are in `.docs/plans/2026-12-24-arm-g-plan.md`, "As built: the result".
 - R7. The kept place does not apply when the request names years, a seed film, a person or a topic, or when the About you eras are stated and leave out the newest era.
   - **Acceptance:** such requests return the same picks with and without the fresh rule.
 - R8. A film that the kept place brought in carries a reason that names its release month and year.

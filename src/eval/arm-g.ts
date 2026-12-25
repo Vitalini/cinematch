@@ -5,7 +5,7 @@
  *
  * Arm G failed and its rule is not in the engine. Its picks, pool key, labels and result are a
  * record: they can be scored again, and no run can write them again. The code that wrote them is in
- * the commit of `eval/arms/g-lock.json`.
+ * the history of this file, at the commit that added `eval/arms/g-lock.json`.
  *
  *   npm run eval:arm-g -- --check-controls --dir <catalogue>          # builds both control lists, writes nothing
  *   npm run eval:arm-g -- --draw --day <YYYY-MM-DD> --dir <catalogue> # writes eval/golden/mood-new-queries.jsonl
