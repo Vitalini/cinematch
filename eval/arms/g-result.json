@@ -1,0 +1,74 @@
+{
+ "stage": "judging",
+ "attempts": [
+  {
+   "round": 1,
+   "part": 1,
+   "attempt": 1,
+   "input": "cb56cbdf85f3dfa5ec1702f0d5a35c080dce3e08b32b82b2df3319c3919f8020",
+   "reply": "8a3cc0026b67589b7160958c0abdf6a1c642e8f074305db75f6d6c6417d31176",
+   "status": "valid"
+  },
+  {
+   "round": 1,
+   "part": 2,
+   "attempt": 1,
+   "input": "51139b98c1ed08211f558e54e8cfeaa7944d951ae97f457e0381bb754f930e3e",
+   "reply": "92cd7fd6b4e0723edd9ac6082c606e6e1b66b0067c458695cf63638ecfb81e3d",
+   "status": "valid"
+  },
+  {
+   "round": 1,
+   "part": 3,
+   "attempt": 1,
+   "input": "8ec0f4872ccc0e66b3dfd7cd7b4d44276538497459d96e4c3c7a2928274758f1",
+   "reply": "2b33a8355d7f5cad686816f1df29ec863fe7ea1fab4c3f7e407ba8f447011b4e",
+   "status": "valid"
+  },
+  {
+   "round": 1,
+   "part": 4,
+   "attempt": 1,
+   "input": "bcc6ecdd16f84bbfdc15b084b90b7c490ce03be67aa98647fb6695a725ddb945",
+   "reply": "90ba9d9aacae70f65117e5e2d9a9eb7aa8d9d9c6549bc0e0e0e756123cca4b4a",
+   "status": "valid"
+  },
+  {
+   "round": 1,
+   "part": 5,
+   "attempt": 1,
+   "input": "14fa284705adc6e87c549e6d6bb29999e236fe1089fee375b9ce73ea1f016598",
+   "reply": "e89b217f1a015ab8d5ceb7181397976fb67d6a164c27bd7c7977da45ca942d7e",
+   "status": "valid"
+  }
+ ],
+ "rounds": [
+  {
+   "round": 1,
+   "gates": {
+    "1": {
+     "met": true,
+     "value": {
+      "G0": {
+       "main": 1,
+       "relevance": "N/A",
+       "new": 1
+      },
+      "G": {
+       "main": 1,
+       "relevance": "N/A",
+       "new": 1
+      }
+     }
+    },
+    "2": {
+     "met": true,
+     "value": {
+      "agree": 51,
+      "of": 60
+     }
+    }
+   }
+  }
+ ]
+}
