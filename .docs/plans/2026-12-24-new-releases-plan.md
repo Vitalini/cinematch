@@ -315,10 +315,13 @@ The refresh writes its day, its counts by window and source, and the views day t
 | Infobox text, revision and Wikidata id of about 2,600 articles, 50 per request | about 53 |
 | Wikidata: films with any date in the windows | 1 |
 | Wikidata: facts of the 350 to 450 candidates | 2 to 4 |
-| Views and categories of the candidates, with all continuations | about 20 |
-| **Total** | **91 requests and 50 s in the full run of 2026-12-24, one at a time** |
+| Categories of the candidates, with all continuations | about 15 |
+| Views of the candidates | 8 to about 77: one answer holds the counts of at most 5 articles that the server has not stored yet |
+| **Total** | **90 to 160, one at a time. Two full runs of 2026-12-24 made 91 requests in 50 s and 147 requests** |
 
 The source can answer slower: 43 of the infobox requests once took 284 s. A retry counts as a request.
+
+Measured for the views on 2026-12-24: 50 articles that nobody had asked for took 10 requests, 5 counts in each answer; the same 50 articles directly after that took 1 request. A run without the views makes 82 requests. So the number depends on the server's store and not on the code.
 
 - All reads end before the first write. The write is one short transaction: upsert the rows of this run, delete rows whose day is outside both windows.
 - A row that a good run no longer returns is hidden (its `refreshed_at` is older than the run) and kept until its window ends. So `first_listed_at` survives a gap.
@@ -574,7 +577,7 @@ Starts only when the owner has a TMDB token and asks for it. Nothing above waits
 | V2 | `npx tsx src/eval/arms.ts --guard E --dir <copy of the frozen catalogue> --checksum-apart`, with the empty table and after a refresh filled it | U4 and U6 | picks and top 20 identical both times |
 | V3 | changed files under `src/engine/` and `eval/` against the merge base | U6 | none |
 | V4 | age tests of U4 and U5 | U4 to U6 | no film without both tags under 18 or with kids |
-| V5 | the real refresh on a scratch folder | U3 | at least 100 "New releases" and 60 "Coming soon" candidates; every guard passes; at most 120 requests with retries; at most 15 minutes |
+| V5 | the real refresh on a scratch folder | U3 | at least 100 "New releases" and 60 "Coming soon" candidates; every guard passes; at most 180 requests with retries; at most 15 minutes |
 | V6 | the outside check below | U3 | all four parts pass |
 | V7 | `DATABASE_URL=pglite:<copy of the frozen catalogue> PW_PORT=4317 bash scripts/gate.sh --full` | once, at the end of U6 | prints `PASS` |
 
@@ -682,6 +685,10 @@ LIVE is the checkout that serves port 4310. Start only on an explicit instructio
 | U3 | a run that keeps the earlier views does not mark the day as finished | its `setup_step` row has the status `pending` and the day of the lists; `done` closes the day. "As of" reads the day with either status |
 | U3 | a streaming statement or a platform day gives its mark, whatever its date | it gives no mark before its own day. The first draw of V6 failed on part b, with 1 contradicted mark: "Ink" had `streaming` from a statement dated 2027-01-08, while it ran in cinemas. A channel statement says nothing about the present before its own date, as a gross says nothing before the release. The limits of V6 did not change. 1 of 382 films lost a mark; no other film changed its marks |
 | U3 | V6 draws by `new-releases:<asOf>:<id>` | the second draw uses `new-releases:2026-12-24-b:<id>`, because the day is the same and would draw the same films. The seed was fixed before the rule change |
+| U3 | at most 120 requests | at most 180. The first figure came from one run in which the server had most views stored. The measurement is under "Refresh" |
+| U3 | after a failure the next run takes the answers it has | not after a refusal by the guards: a source answered in part, so its answers are removed and the next run asks again. A failed request still keeps them |
+| U3 | a run with views writes them for each film | a film without a count in this run keeps its earlier views and their day. "As of" of the views also stays when a run has no complete week |
+| U2 | a place that is no country and no platform is an event | a country with the kind of release ("United States (limited)") is the country. Words for a public release without a country ("Theatres", "Worldwide", "International", "Limited") are a public day without a country. Festivals, cities and venues stay events. On the recorded answers 5 films were added, 382 stayed with the same day, country and marks, so no film of V6 changed |
 | U4 | `company` takes the values of the picks | it also takes `any`, which AE8 and U6 use: no With-kids rule, whatever the preset. The age rule of the profile stays. The picks do not take `any` |
 | U4 | the item has the fields `id` to `listedAt` | it also has `cinemaRelease`, true when `channels` holds `cinema`, so a later public API needs no other name. False means "not stated", never "not in cinemas" |
 | U4 | `soon` has no taste order | `window=soon&order=taste` is a 400, not an order that is ignored |
