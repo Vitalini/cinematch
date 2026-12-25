@@ -40,8 +40,8 @@ describe('the limits line', () => {
     expect(inside).toContain(`>${t.tonight.limitsDone}</button>`);
   });
 
-  it('stands under the moods and the text field, which is always there', () => {
-    const order = ['class="mood-grid"', 'class="text-input"', 'data-testid="limits-line"', 'data-testid="first-run"'].map((m) => html.indexOf(m));
+  it('stands under the text field, which is always there, and over the first-visit line and the moods', () => {
+    const order = ['class="text-input"', 'data-testid="limits-line"', 'data-testid="first-run"', 'class="mood-grid"'].map((m) => html.indexOf(m));
     expect(order.every((at) => at > -1)).toBe(true);
     expect(order).toEqual([...order].sort((a, b) => a - b));
   });

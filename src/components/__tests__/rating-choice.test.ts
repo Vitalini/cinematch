@@ -31,7 +31,8 @@ describe('the rating control', () => {
     expect(html).toContain('>Loved it<');
     expect(html).toContain('>It was OK<');
     expect(html).toContain('>Not for me<');
-    expect(html).not.toContain('<svg');
+    // The word says the level; the icon beside it is not read out.
+    expect(html.match(/<svg[^>]*aria-hidden="true"/g)).toHaveLength(3);
   });
 
   it('puts the first level in the tab order when nothing is checked', () => {

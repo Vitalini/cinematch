@@ -1,12 +1,19 @@
 'use client';
 
+import { Sparkle } from 'lucide-react';
 import { useEffect, useRef, type ReactNode } from 'react';
+import type { ArtFilm } from './film-art.ts';
+import { FilmArt } from './FilmArt.tsx';
 import { InlineMessage, type CardMessage } from './InlineMessage.tsx';
 
 export interface FilmRowProps {
   /** The film or series id; it names the parts of the row. */
   id: string;
   title: string;
+  /** The film of the picture before the text; a row without it is text alone. */
+  art?: ArtFilm;
+  /** The row stands on its picture, not beside a crop of it. */
+  scene?: boolean;
   /** One quiet line under the title: "100 min · Comedy · 2025". */
   facts?: string;
   /** One sentence under the facts: why the film was saved, or its state. */
@@ -27,11 +34,12 @@ export interface FilmRowProps {
 }
 
 /**
- * One film or series as a row: the text on the left, one labelled button on the right, a line below.
- * The whole text is one button that opens the row in place. When a pressed control leaves with a
+ * One film or series as a row: a crop of its picture and the text on the left, one labelled button on
+ * the right. In a `scene` row they stand on the picture, and the detail and the message under it.
+ * The picture and the text are one button that opens the row in place. When a pressed control leaves with a
  * change, the focus goes to the first control the row has then.
  */
-export function FilmRow({ id, title, facts, line, end, action, onOpen, open = false, children, message, gone = false, testId }: FilmRowProps) {
+export function FilmRow({ id, title, art, scene = false, facts, line, end, action, onOpen, open = false, children, message, gone = false, testId }: FilmRowProps) {
   const row = useRef<HTMLLIElement>(null);
   const pressed = useRef(false);
   useEffect(() => {
@@ -44,20 +52,37 @@ export function FilmRow({ id, title, facts, line, end, action, onOpen, open = fa
   const part = (name: string) => `row-${id}-${name}`;
   return (
     <li ref={row} className="film-row" data-testid={testId} onClickCapture={() => (pressed.current = true)}>
-      <div className="film-row-head">
+      <div className={scene ? 'film-row-scene scene-row on-night' : 'film-row-head'}>
+        {scene && art && (
+          <div className="scene-row-art">
+            <FilmArt film={art} size="row" />
+          </div>
+        )}
         <div className="film-row-main">
-          <div className="film-row-text">
-            <h3 className="film-row-title" id={part('title')}>
+          {!scene && art && (
+            <div className="film-row-crop">
+              <FilmArt film={art} size="thumb" />
+            </div>
+          )}
+          <div className={scene ? 'film-row-text scene-text' : 'film-row-text'}>
+            <h3 className={scene ? 'scene-row-title' : 'film-row-title'} id={part('title')}>
               {title}
             </h3>
             {!gone && facts && (
-              <p className="film-row-meta" id={part('facts')}>
+              <p className={scene ? 'scene-row-facts' : 'film-row-meta'} id={part('facts')}>
                 {facts}
               </p>
             )}
             {!gone && line && (
               <p className="film-row-line" data-testid="row-line">
-                {line}
+                {scene ? (
+                  <>
+                    <Sparkle className="icon" aria-hidden="true" />
+                    <span>{line}</span>
+                  </>
+                ) : (
+                  line
+                )}
               </p>
             )}
           </div>
@@ -70,14 +95,14 @@ export function FilmRow({ id, title, facts, line, end, action, onOpen, open = fa
             <button type="button" className="film-row-open" aria-expanded={open} aria-controls={part('panel')} aria-labelledby={['title', facts && 'facts', end && 'end'].filter(Boolean).map((p) => part(p as string)).join(' ')} onClick={onOpen} />
           )}
         </div>
-        {gone ? message && <InlineMessage message={message} /> : action}
+        {gone ? !scene && message && <InlineMessage message={message} /> : action}
       </div>
       {!gone && (
         <div className="film-row-panel" id={part('panel')} hidden={!children}>
           {children}
         </div>
       )}
-      {!gone && message && <InlineMessage message={message} />}
+      {(scene || !gone) && message && <InlineMessage message={message} />}
     </li>
   );
 }

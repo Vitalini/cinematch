@@ -17,7 +17,7 @@ test('Show again and Undo, each in the place of the last', async ({ page }) => {
   await hide(page);
   await page.reload();
   await expect(rows(page)).toHaveCount(1);
-  await expect(rows(page)).toContainText(`2016 · ${t.genres.science_fiction}`);
+  await expect(rows(page)).toContainText(`2016 · 116 min · ${t.genres.science_fiction}`);
 
   const show = page.getByRole('button', { name: t.hidden.showAgainLabel(FILM.title) });
   await show.click();

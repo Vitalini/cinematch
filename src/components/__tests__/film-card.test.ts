@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { t } from '../../i18n/index.ts';
 import type { FilmView } from '../../server/films.ts';
 import type { Pick } from '../../server/recommend-service.ts';
+import { filmFacts } from '../film-label.ts';
 import { FilmCard, type CardControls } from '../FilmCard.tsx';
 import { FilmDetail } from '../FilmDetail.tsx';
 import { PickList } from '../PickList.tsx';
@@ -24,7 +25,9 @@ const film = (over: Partial<FilmView> = {}): FilmView => ({
 });
 
 const idle: CardControls = { listed: false, level: null, busy: false, onList() {}, onNotThis() {}, onRate() {}, onHide() {} };
-const card = (f: FilmView, over: Partial<ComponentProps<typeof FilmCard>> = {}) => renderToStaticMarkup(createElement(FilmCard, { film: f, reasons: ['94% critic score, 6 award wins'], controls: idle, ...over }));
+/** The card as text; a space that keeps a fact whole reads as any other. */
+const card = (f: FilmView, over: Partial<ComponentProps<typeof FilmCard>> = {}) =>
+  renderToStaticMarkup(createElement(FilmCard, { film: f, reasons: ['94% critic score, 6 award wins'], controls: idle, ...over })).replaceAll('\u00a0', ' ');
 
 /** The opening tag of the element that carries `testId`. */
 const tagOf = (html: string, testId: string) => html.match(new RegExp(`<[^>]*data-testid="${testId}"[^>]*>`))?.[0] ?? '';
@@ -32,20 +35,18 @@ const tagOf = (html: string, testId: string) => html.match(new RegExp(`<[^>]*dat
 describe('the film card', () => {
   const look = { tone: 1, pace: 2, intensity: 2, complexity: 2 };
 
-  it('reads in the order facts, title, feel, reason, credits, actions, detail link', () => {
+  it('reads in the order title, facts, reason, actions, detail', () => {
     const html = card(film({ look }), { why: 'A good match.' });
-    const order = ['1960 · 125 min · Romance', '>The Apartment</h3>', 'Light · Slow · Gentle · Easy to follow', 'A good match.', 'Billy Wilder · 94% of critics liked it', t.actions.watchlist, t.actions.notThis, t.actions.seen, t.card.more].map((text) => html.indexOf(text));
+    const order = ['>The Apartment</h3>', '1960 · 125 min · Romance', 'A good match.', t.actions.watchlist, t.actions.seen, t.actions.notThis, t.detail.feels].map((text) => html.indexOf(text));
     expect(order.every((at) => at >= 0)).toBe(true);
     expect(order).toEqual([...order].sort((a, b) => a - b));
     expect(html).not.toContain('Comedy');
     expect(html).not.toMatch(/cover|<img/);
   });
 
-  it('colours the title block by the genre and the tone; a film with no mood tags is neutral with no feel line', () => {
-    expect(card(film({ look }))).toContain('class="card-block block-rose-light"');
-    const plain = card(film());
-    expect(plain).toContain('class="card-block block-neutral"');
-    expect(plain).not.toContain('card-feel');
+  it('gives a title of more than 11 letters the smaller size', () => {
+    expect(card(film({ title: 'Roman Holid' }))).toContain('class="card-name"');
+    expect(card(film({ title: 'Roman Holida' }))).toContain('class="card-name card-name-long"');
   });
 
   it('shows Animation for an animated film, whatever its primary genre', () => {
@@ -59,15 +60,14 @@ describe('the film card', () => {
     expect(card(film({ primaryGenre: null, genres: [] }))).toContain('<span>1960 · 125 min</span>');
   });
 
+  it('keeps each fact whole and leaves out the ones nobody knows', () => {
+    expect(filmFacts(film({}))).toBe('1960 ·\u00a0125\u00a0min ·\u00a0Romance');
+    expect(filmFacts(film({ runtimeMin: null }))).toBe('1960 ·\u00a0Romance');
+  });
+
   it('marks a fresh film, and no other film', () => {
     expect(card(film({ year: 2026, fresh: true }))).toContain('<span>2026 · 125 min · Romance</span><span class="card-fresh">Fresh</span>');
     expect(card(film())).not.toContain(t.card.fresh);
-  });
-
-  it('names the critic score, else the award wins, else only the director', () => {
-    expect(card(film({ criticScore: null, awardWins: 2 }))).toContain('>Billy Wilder · 2 award wins<');
-    expect(card(film({ criticScore: null, awardWins: 0 }))).toContain('<p class="card-credits">Billy Wilder</p>');
-    expect(card(film({ criticScore: null, awardWins: 0, directors: [] }))).not.toContain('card-credits');
   });
 
   it('shows the reason line with its film title in bold, and leaves it out when there is none', () => {
@@ -76,15 +76,15 @@ describe('the film card', () => {
     expect(card(film())).not.toContain('film-why');
   });
 
-  it('opens the details from a button that names the film and points at them', () => {
+  it('starts with the details open, under a button that names the film and points at them', () => {
     const html = card(film());
     const more = tagOf(html, 'card-more');
-    expect(more).toContain('aria-expanded="false"');
+    expect(more).toContain('aria-expanded="true"');
     expect(more).toContain('aria-controls="card-details-Q1"');
-    expect(html).toContain(`${t.card.more}</span><span class="visually-hidden">${t.card.aboutTitle('The Apartment')}</span>`);
+    expect(html).toContain(`${t.card.less}</span><span class="visually-hidden">${t.card.aboutTitle('The Apartment')}</span>`);
     const details = tagOf(html, 'card-details');
     expect(details).toContain('id="card-details-Q1"');
-    expect(details).toContain('hidden=""');
+    expect(details).not.toContain('hidden');
     expect(details).toContain(`aria-label="${t.card.moreAbout('The Apartment')}"`);
     expect(html).toContain('id="film-Q1" tabindex="-1">The Apartment</h3>');
   });
@@ -144,7 +144,7 @@ describe('the detail of a film', () => {
     expect(html).toContain(t.card.readMore);
     const bare = renderToStaticMarkup(createElement(FilmDetail, { film: film({ excerpt: null, wikipediaUrl: null, directors: [], criticScore: null, awardWins: 0 }) }));
     expect(bare).not.toContain('detail-section');
-    expect(bare).toMatch(/^<a[^>]*href="\/\?like=Q\w+"[^>]*data-testid="films-like-this"|^<a[^>]*data-testid="films-like-this"[^>]*href="\/\?like=Q\w+"/);
+    expect(bare).toMatch(/^<p class="card-source"><a[^>]*data-testid="films-like-this"[^>]*href="\/\?like=Q\w+"/);
   });
 });
 
@@ -177,7 +177,7 @@ describe('a pick card', () => {
     expect(row).not.toContain('rating-choice');
   });
 
-  it('keeps the rating and Hide in the closed details', () => {
+  it('keeps the rating and Hide in the details', () => {
     expect(details).toContain(t.detail.seen);
     expect(details).toContain('data-testid="rating-choice"');
     expect(details).toContain('data-action="hide"');

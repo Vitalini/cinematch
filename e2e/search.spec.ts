@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { readFixture } from '../src/db/load-fixture.ts';
 import { t } from '../src/i18n/index.ts';
 import { openRow, searchRow } from './lists.ts';
 
@@ -113,6 +114,24 @@ test('a search row opens "Films like this", and Back returns to the words', asyn
   await page.goBack();
   await expect(field(page)).toHaveValue('dune');
   await expect(searchRow(page, 'Dune')).toBeVisible();
+});
+
+test('every title is whole on a phone, beside its picture and its button', async ({ page }) => {
+  // One answer with every film of the fixture.
+  await page.route('**/api/v1/search?*', async (route) => {
+    const response = await route.fetch();
+    const answer = await response.json();
+    const [hit] = answer.results;
+    await route.fulfill({ response, json: { ...answer, results: readFixture().map(({ id, title }) => ({ ...hit, film: { ...hit.film, id, title } })) } });
+  });
+  await page.goto('/search');
+  await field(page).fill('memento');
+  await expect(page.getByTestId('search-film')).toHaveCount(readFixture().length);
+  await page.evaluate(() => document.fonts.ready);
+  const cut = await page.locator('.film-row-title').evaluateAll((els) =>
+    els.filter((el) => getComputedStyle(el).overflow !== 'visible' || el.scrollWidth > el.clientWidth).map((el) => el.textContent),
+  );
+  expect(cut).toEqual([]);
 });
 
 test.describe('on a desktop', () => {

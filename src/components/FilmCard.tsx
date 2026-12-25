@@ -1,16 +1,17 @@
 'use client';
 
-import { Check, ChevronDown, Plus } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import { Check, ChevronUp, Eye, Plus, Sparkle, X } from 'lucide-react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import type { Shot } from '../art/scene.ts';
 import type { Axes } from '../engine/types.ts';
 import { t } from '../i18n/index.ts';
 import type { FilmView } from '../server/films.ts';
 import type { RatingLevel } from '../server/rating.ts';
 import { DetailSection, FilmDetail } from './FilmDetail.tsx';
 import { filmFacts } from './film-label.ts';
+import { FilmArt } from './FilmArt.tsx';
 import { InlineMessage, Marked, type CardMessage, type Mark } from './InlineMessage.tsx';
 import { RatingChoice } from './RatingChoice.tsx';
-import { feelLine, filmAxes, titleBlockClass } from './title-block.ts';
 
 /** The state of a card's actions and what each one does. */
 export interface CardControls {
@@ -29,17 +30,17 @@ export interface CardControls {
 /** Where on the card the last action was, so its message shows there. */
 type Place = 'row' | 'rating' | 'hide';
 
-/** Who made the film and one sign of how it was received: the critics, else its awards. */
-const creditsOf = (film: FilmView) =>
-  [film.directors.join(', '), film.criticScore != null ? t.card.criticsLiked(film.criticScore) : film.awardWins > 0 ? t.card.awardWins(film.awardWins) : ''].filter(Boolean).join(' · ');
+/** A longer title takes the smaller size, so it stays whole. */
+const SHORT_TITLE = 11;
 
 /**
- * A film card: the title on its colour block with the facts and the feel, then the reason, the
- * credits and the actions. "Seen it" puts the rating in place of the actions. "More about this
- * film" opens the detail in place; the rating is there too, unless the row already shows it, so a
- * card has one rating control. `message` shows where its action was. A card being replaced
- * (`replacing`) keeps its height under a skeleton. The heading can take the focus, for a card that
- * replaced another.
+ * A film as the open pick: its picture across the page, then the title, the facts, the reason and
+ * the actions, then `under` (the row of the five films) and the detail. "Seen it" puts the rating in
+ * place of the actions. The detail is open at first; "Less" closes it. The rating is there too,
+ * unless the row already shows it, so a card has one rating control. `message` shows where its
+ * action was. A card of the list that is not the open one (`shown` is false) stays mounted without
+ * its picture. A card being replaced (`replacing`) keeps its height under a skeleton. The heading
+ * can take the focus, for a card that was chosen or that replaced another.
  */
 export function FilmCard({
   film,
@@ -50,6 +51,9 @@ export function FilmCard({
   controls,
   message,
   replacing = false,
+  shown = true,
+  shot,
+  under,
 }: {
   film: FilmView;
   why?: string;
@@ -60,9 +64,13 @@ export function FilmCard({
   controls: CardControls;
   message?: CardMessage;
   replacing?: boolean;
+  shown?: boolean;
+  /** The composition of its picture in this list. */
+  shot?: Shot;
+  under?: ReactNode;
 }) {
   const { listed, level, busy, locked } = controls;
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(true);
   const [asking, setAsking] = useState(false);
   /** A rating chosen in the open detail stays there until the detail closes. */
   const [ratedInDetail, setRatedInDetail] = useState(false);
@@ -77,7 +85,6 @@ export function FilmCard({
     focusNext.current = null;
   });
 
-  const detailOpen = open && !replacing;
   const rowRates = asking || (level != null && !ratedInDetail);
   const act = (at: Place, run: () => void) => () => {
     setPlace(at);
@@ -124,28 +131,30 @@ export function FilmCard({
 
   const titleId = `film-${film.id}`;
   const detailsId = `card-details-${film.id}`;
-  const axes = filmAxes(film);
-  const credits = creditsOf(film);
   return (
-    <article className="card card-film" aria-labelledby={titleId} aria-busy={replacing || undefined} data-testid="film-card">
-      <div className={`card-block ${titleBlockClass(film)}`}>
+    <article className="card-film" aria-labelledby={titleId} aria-busy={replacing || undefined} data-testid="film-card">
+      {shown && (
+        <div className="card-scene">
+          <FilmArt film={film} size="full" shot={shot} />
+        </div>
+      )}
+      <div className="card-head">
+        <h3 className={film.title.length > SHORT_TITLE ? 'card-name card-name-long' : 'card-name'} id={titleId} tabIndex={-1} ref={heading}>
+          {film.title}
+        </h3>
         <p className="card-facts">
           <span>{filmFacts(film)}</span>
           {film.fresh && <span className="card-fresh">{t.card.fresh}</span>}
         </p>
-        <h3 className="card-name" id={titleId} tabIndex={-1} ref={heading}>
-          {film.title}
-        </h3>
-        {axes && <p className="card-feel">{feelLine(axes)}</p>}
-      </div>
-      <div className="card-content">
         {why && (
-          <p className="card-why" data-testid="film-why">
-            <span className="visually-hidden">{t.card.whyIntro}</span>
-            <Marked text={why} mark={whyTitle} />
-          </p>
+          <div className="card-reason">
+            <Sparkle className="icon" aria-hidden="true" />
+            <p className="card-why" data-testid="film-why">
+              <span className="visually-hidden">{t.card.whyIntro}</span>
+              <Marked text={why} mark={whyTitle} />
+            </p>
+          </div>
         )}
-        {credits && <p className="card-credits">{credits}</p>}
         {/* The page's status line names each change, so the controls are silent. */}
         <div className="card-row" aria-live="off" ref={row}>
           {rowRates ? (
@@ -161,66 +170,76 @@ export function FilmCard({
                 {listed ? <Check className="icon" aria-hidden="true" /> : <Plus className="icon" aria-hidden="true" />}
                 <span>{listed ? t.actions.onList : t.actions.watchlist}</span>
               </button>
-              <button type="button" className="action" disabled={busy || locked} onClick={act('row', controls.onNotThis)} data-action="not_this">
-                <span>{t.actions.notThis}</span>
-              </button>
               <button type="button" className="action" disabled={busy} onClick={ask} data-action="seen">
+                <Eye className="icon" aria-hidden="true" />
                 <span>{t.actions.seen}</span>
+              </button>
+              <button type="button" className="action" disabled={busy || locked} onClick={act('row', controls.onNotThis)} data-action="not_this">
+                <X className="icon" aria-hidden="true" />
+                <span>{t.actions.notThis}</span>
               </button>
             </div>
           )}
           {messageAt('row')}
         </div>
-        <button type="button" className="link-button card-more" aria-expanded={detailOpen} aria-controls={detailsId} onClick={(e) => toggle(e.currentTarget)} data-testid="card-more">
-          <span>{detailOpen ? t.card.less : t.card.more}</span>
-          <span className="visually-hidden">{t.card.aboutTitle(film.title)}</span>
-          <ChevronDown className="icon" aria-hidden="true" />
-        </button>
-      </div>
-      <div className="card-details" id={detailsId} role="region" aria-label={t.card.moreAbout(film.title)} aria-live="off" hidden={!detailOpen} data-testid="card-details">
-        <FilmDetail film={film} reasons={reasons} shownReason={why} lovedAxes={lovedAxes}>
-          {!rowRates && (
-            <DetailSection title={t.detail.seen}>
-              {rating('rating')}
-              {messageAt('rating')}
-            </DetailSection>
-          )}
-          <div>
-            <button type="button" className="link-button card-hide" disabled={busy || locked} onClick={act('hide', controls.onHide)} data-action="hide">
-              {t.actions.hide}
-            </button>
-            {messageAt('hide')}
-          </div>
-        </FilmDetail>
-      </div>
-      {replacing && (
-        <div className="card-finding skeleton">
-          <div className="skeleton-block" />
-          <div className="card-content">
-            <p className="card-credits" data-testid="card-replacing">
-              {t.tonight.replacing}
-            </p>
+        {replacing && (
+          <div className="card-finding">
+            <p data-testid="card-replacing">{t.tonight.replacing}</p>
             <div className="skeleton-line" />
             <div className="skeleton-line short" />
           </div>
+        )}
+      </div>
+      {under}
+      <div className="card-about">
+        <button type="button" className="link-button card-more" aria-expanded={open} aria-controls={detailsId} onClick={(e) => toggle(e.currentTarget)} data-testid="card-more">
+          <span>{open ? t.card.less : t.card.more}</span>
+          <span className="visually-hidden">{t.card.aboutTitle(film.title)}</span>
+          <ChevronUp className="icon" aria-hidden="true" />
+        </button>
+        <div className="card-details" id={detailsId} role="region" aria-label={t.card.moreAbout(film.title)} aria-live="off" hidden={!open} data-testid="card-details">
+          <FilmDetail film={film} reasons={reasons} shownReason={why} lovedAxes={lovedAxes}>
+            {!rowRates && (
+              <DetailSection title={t.detail.seen}>
+                {rating('rating')}
+                {messageAt('rating')}
+              </DetailSection>
+            )}
+            <div>
+              <button type="button" className="link-button card-hide" disabled={busy || locked} onClick={act('hide', controls.onHide)} data-action="hide">
+                {t.actions.hide}
+              </button>
+              {messageAt('hide')}
+            </div>
+          </FilmDetail>
         </div>
-      )}
+      </div>
     </article>
   );
 }
 
-/** A card while picks load: the title block, three lines and the action row. */
-export function FilmCardSkeleton() {
+/**
+ * A pick while the list loads, with the boxes of a real one. `words` says what is happening, in the
+ * place of the reason, and `under` holds what stands under the actions.
+ */
+export function FilmCardSkeleton({ words, under }: { words: ReactNode; under: ReactNode }) {
   return (
-    <div className="card card-film skeleton" aria-hidden="true">
-      <div className="card-block skeleton-block">
-        <div className="skeleton-title" />
+    <div className="card-film">
+      <div className="card-scene skeleton" aria-hidden="true">
+        <div className="skeleton-block" />
       </div>
-      <div className="card-content">
-        <div className="skeleton-line" />
-        <div className="skeleton-line" />
-        <div className="skeleton-line short" />
-        <div className="skeleton-block skeleton-bar" />
+      <div className="card-head">
+        <div className="skeleton skeleton-title" aria-hidden="true" />
+        <div className="card-words">{words}</div>
+        <div className="skeleton skeleton-actions" aria-hidden="true">
+          <div className="skeleton-block" />
+          <div className="skeleton-block" />
+          <div className="skeleton-block" />
+        </div>
+      </div>
+      {under}
+      <div className="card-about skeleton" aria-hidden="true">
+        <div className="skeleton-block skeleton-panel" />
       </div>
     </div>
   );

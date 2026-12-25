@@ -1,14 +1,13 @@
-import { AXES, normalisePoint } from '../engine/moods.ts';
+import { normalisePoint } from '../engine/moods.ts';
 import type { Axes } from '../engine/types.ts';
-import { axisLevel, axisWord, capitalised, type AxisLevel } from '../i18n/index.ts';
+import { axisLevel, type AxisLevel } from '../i18n/index.ts';
 import type { FilmView } from '../server/films.ts';
-import { shownGenre } from './film-label.ts';
 
-type Family = 'warm' | 'rose' | 'blue' | 'violet' | 'green';
-type Depth = 'light' | 'mid' | 'deep';
+export type ColourFamily = 'warm' | 'rose' | 'blue' | 'violet' | 'green';
+export type Depth = 'light' | 'mid' | 'deep';
 
-/** The colour family of each genre bucket; a bucket not listed here (sport) is neutral. */
-const FAMILY_OF: Partial<Record<string, Family>> = {
+/** The colour family of each genre bucket, for the film scenes; a bucket not listed here (sport) is neutral. */
+const FAMILY_OF: Partial<Record<string, ColourFamily>> = {
   comedy: 'warm',
   animation: 'warm',
   family: 'warm',
@@ -32,19 +31,11 @@ const FAMILY_OF: Partial<Record<string, Family>> = {
 
 const DEPTH_OF: Record<AxisLevel, Depth> = { low: 'light', mid: 'mid', high: 'deep' };
 
-export type TitleBlock = 'neutral' | `${Family}-${Depth}`;
+/** The colour family of a genre, or null for no genre and for a genre without a family. */
+export const colourFamily = (genre: string | null | undefined): ColourFamily | null => (genre && Object.hasOwn(FAMILY_OF, genre) ? FAMILY_OF[genre] : null) ?? null;
 
-/** The colour block behind a title: the genre picks the family, the tone (0-1) the depth. */
-export function titleBlock(genre: string | null | undefined, tone: number | null | undefined): TitleBlock {
-  const family = genre ? FAMILY_OF[genre] : undefined;
-  return family && tone != null ? `${family}-${DEPTH_OF[axisLevel(tone)]}` : 'neutral';
-}
+/** How dark a tone (0-1) makes a film's colours. */
+export const depthOf = (tone: number): Depth => DEPTH_OF[axisLevel(tone)];
 
 /** The mood tags of a film on the 0-1 scale, or null for a film with none. */
 export const filmAxes = (film: Pick<FilmView, 'look'>): Axes | null => (film.look ? normalisePoint(film.look) : null);
-
-/** The class of a film's title block. */
-export const titleBlockClass = (film: Pick<FilmView, 'look' | 'genres' | 'primaryGenre'>) => `block-${titleBlock(shownGenre(film), filmAxes(film)?.tone)}`;
-
-/** Tone, pace, intensity and story in words: "Light · Slow · Gentle · Easy to follow". */
-export const feelLine = (axes: Axes) => AXES.map((a) => capitalised(axisWord(a, axes[a]))).join(' · ');

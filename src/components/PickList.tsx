@@ -2,17 +2,19 @@
 
 import { SearchX } from 'lucide-react';
 import Link from 'next/link';
-import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { Axes } from '../engine/types.ts';
 import { t } from '../i18n/index.ts';
 import type { Understood } from '../server/recommend-core.ts';
 import type { RequestPart } from '../server/request-parts.ts';
 import { LIST_OF, removeFromList, sendReaction } from './feedback-client.ts';
+import { listShots } from './film-art.ts';
 import { FilmCard, FilmCardSkeleton } from './FilmCard.tsx';
-import { InlineMessage, messageOf, type CardMessage } from './InlineMessage.tsx';
+import { messageOf, type CardMessage } from './InlineMessage.tsx';
 import { LoadError, SlowNote, useSlow } from './LoadState.tsx';
 import { NothingFits } from './NothingFits.tsx';
 import { PICKS_K } from './pick-chain.ts';
+import { PickThumbs } from './PickThumbs.tsx';
 import type { PicksView, Replaced, ReplaceKind, ShownItem, Swap } from './usePicks.ts';
 import { useRatings } from './useRatings.ts';
 import type { Summary } from './visitor.ts';
@@ -21,23 +23,23 @@ export type DidYouMean = NonNullable<Understood['didYouMean']>;
 
 const searchHref = (q: string) => `/search?q=${encodeURIComponent(q)}`;
 
-/** What a replaced card's slot says above the new film: "Heat is out of these picks." */
+/** What a replaced card's slot says under the new film's actions: "Heat is out of these picks." */
 export const outOfPicks = (title: string): Omit<CardMessage, 'id'> => {
   const text = t.actions.outOfPicks(title);
   return { text, mark: { start: text.indexOf(title), length: title.length } };
 };
 
-/** A message of one card; `above` puts it over the card, for the film that took another's slot. */
-type Note = CardMessage & { above?: true };
-
 /** The card heading that takes the focus once the cards have changed; `reveal` scrolls to it. */
 type FocusTarget = { filmId: string; reveal: boolean };
 
 /**
- * Pick cards with their reactions. "Add to list" marks the card. "Not this" and "Hide" change what
+ * The picks: one film is open, and a row of pictures opens another. All cards stay mounted, so each
+ * keeps its detail, its rating and its message; only the open one is shown and draws pictures.
+ * `notes` stands under the row. "Add to list" marks the card. "Not this" and "Hide" change what
  * the engine may pick, so the card's slot gets another film (`onReplace`) while the other cards
  * stay and the page does not scroll; the focus moves to the new card, and Undo puts the film back in
- * its slot (`onRestore`). When no other film comes, the old card stays and says why. While one card
+ * its slot (`onRestore`). A reply for a card that is not open any more moves no focus: the status line
+ * says it. When no other film comes, the old card stays and says why. While one card
  * is replaced, "Not this" and "Hide" wait on every card. A rating saves at once and the card stays,
  * so the rating can be changed or cleared; the next request leaves the film out. `onRated` gets the
  * profile summary after each rating. Every message shows on its own card, and one status line reads
@@ -59,6 +61,8 @@ export function PickList({
   onChangeLimits,
   onDidYouMean,
   onDrop,
+  onPosition,
+  notes: under,
 }: {
   view: PicksView;
   /** What the picks are for, as the status line says it: Five films "for Cozy". */
@@ -75,12 +79,22 @@ export function PickList({
   onDidYouMean?(d: DidYouMean): void;
   /** Asks again without one limit of a request that no film fits. */
   onDrop?(part: RequestPart): void;
+  /** Which pick is open: "Pick 2 of 5", or nothing without a choice of films. */
+  onPosition?(position: string): void;
+  notes?: ReactNode;
 }) {
   const data = view.status === 'done' ? view.data : null;
+  /** The open film, by its place in the set; a new set opens its first film. */
+  const [open, setOpen] = useState(0);
+  const [openIn, setOpenIn] = useState(data);
+  if (data && data !== openIn) {
+    setOpenIn(data);
+    setOpen(0);
+  }
   const [listed, setListed] = useState<ReadonlySet<string>>(new Set());
   const [busy, setBusy] = useState<string | null>(null);
-  const [notes, setNotes] = useState<ReadonlyMap<string, Note>>(new Map());
-  /** The last change, for the status line: a failure is an alert of its own. */
+  const [notes, setNotes] = useState<ReadonlyMap<string, CardMessage>>(new Map());
+  /** The last change, for the status line: a failure on the open card is an alert of its own. */
   const [spoken, setSpoken] = useState<CardMessage | null>(null);
   const [focusTo, setFocusTo] = useState<FocusTarget | null>(null);
   /** The top of the new page, focused once a page asked for here arrives. */
@@ -95,13 +109,25 @@ export function PickList({
   const replacingNow = useRef(false);
   const [pending, setPending] = useState(false);
 
-  const say = (m: Note, filmId: string) => {
+  const openId = useRef<string | undefined>(undefined);
+  const say = (m: CardMessage, filmId: string) => {
     setNotes((all) => new Map(all).set(filmId, m));
-    if (m.tone !== 'error') setSpoken(m);
+    // A failure is an alert on its card, and a card that is not open is silent.
+    if (m.tone !== 'error' || filmId !== openId.current) setSpoken(m);
   };
   const quiet = (filmId: string) => setNotes((all) => new Map([...all].filter(([id]) => id !== filmId)));
 
   const items = view.status === 'done' ? view.items : null;
+  const shots = useMemo(() => listShots(items?.map((i) => i.film) ?? []), [items]);
+  const position = items && items.length > 1 ? t.tonight.position(open + 1, items.length) : '';
+  useEffect(() => {
+    openId.current = items?.[open]?.film.id;
+    onPosition?.(position);
+  }, [items, open, position]);
+  const choose = (index: number) => {
+    setOpen(index);
+    setFocusTo({ filmId: items![index]!.film.id, reveal: true });
+  };
   // A rating is saved with the request that brought its card: a replaced card came from a later one.
   const requestIdOf = (id: string) => items?.find((i) => i.film.id === id)?.requestId ?? data?.requestId;
   const ratings = useRatings({ say, onSaved: onRated, requestIdOf, savedText: t.rating.savedNext });
@@ -116,15 +142,17 @@ export function PickList({
     setListed(new Set(data.items.filter((i) => i.onList).map((i) => i.film.id)));
     if (focus) {
       top.current?.focus({ preventScroll: true });
-      top.current?.scrollIntoView({ block: 'start' });
+      window.scrollTo(0, 0);
     }
   }, [data]);
-  // A replaced or restored card takes the focus once it is on screen.
+  // A chosen, replaced or restored card takes the focus once it is on screen, and only as the open one.
   useEffect(() => {
     const el = focusTo && document.getElementById(`film-${focusTo.filmId}`);
     if (!el) return;
-    el.focus({ preventScroll: true });
-    if (focusTo.reveal) el.scrollIntoView({ block: 'nearest' });
+    if (focusTo.filmId === openId.current) {
+      el.focus({ preventScroll: true });
+      if (focusTo.reveal) el.scrollIntoView({ block: 'nearest' });
+    }
     setFocusTo(null);
   }, [focusTo, view]);
   const asks = useRef(0);
@@ -169,7 +197,7 @@ export function PickList({
     try {
       await removeFromList(id, LIST_OF[r.kind]);
     } catch {
-      return say(messageOf({ text: t.actions.failed, tone: 'error', above: true, onRetry: () => void undoSwap(r) }), r.next.film.id);
+      return say(messageOf({ text: t.actions.failed, tone: 'error', onRetry: () => void undoSwap(r) }), r.next.film.id);
     }
     if (onRestore(r)) setFocusTo({ filmId: id, reveal: false });
     quiet(r.next.film.id);
@@ -206,7 +234,7 @@ export function PickList({
       if (r === 'failed') return say(messageOf({ text: t.actions.replaceFailed, tone: 'error', onRetry: () => void reject(item, kind, true) }), film.id);
       if (r === 'no-film') return say(messageOf({ text: t.tonight.noReplacement, onChangeLimits }), film.id);
       if (r.next.onList) mark(r.next.film.id, true);
-      say(messageOf({ ...outOfPicks(film.title), above: true, onUndo: () => void undoSwap(r) }), r.next.film.id);
+      say(messageOf({ ...outOfPicks(film.title), onUndo: () => void undoSwap(r) }), r.next.film.id);
     } finally {
       replacingNow.current = false;
       setPending(false);
@@ -220,6 +248,7 @@ export function PickList({
       <Picks
         view={view}
         top={setTop}
+        notes={under}
         onRetry={() => void onRetry()}
         onRetryPage={page(onRetry)}
         onMore={page(onMore)}
@@ -227,33 +256,40 @@ export function PickList({
         onChangeLimits={onChangeLimits}
         onDidYouMean={onDidYouMean}
         onDrop={onDrop}
+        open={open}
       >
-        {(item, replacing) => {
+        {(item, index, replacing, underCard) => {
           const { film } = item;
-          const note = notes.get(film.id);
           return (
-            <>
-              {note?.above && <InlineMessage message={note} />}
-              <FilmCard
-                film={film}
-                why={item.why}
-                whyTitle={item.whyTitle}
-                reasons={item.reasons}
-                lovedAxes={lovedAxes}
-                replacing={replacing}
-                message={note?.above ? undefined : note}
-                controls={{
-                  listed: listed.has(film.id),
-                  level: ratings.levelOf(film.id),
-                  busy: busy === film.id || replacing,
-                  locked,
-                  onList: () => void setOnList(item, !listed.has(film.id)),
-                  onNotThis: () => void reject(item, 'not_this'),
-                  onRate: (level) => void ratings.rate(film, level),
-                  onHide: () => void reject(item, 'hide'),
-                }}
-              />
-            </>
+            <FilmCard
+              film={film}
+              why={item.why}
+              whyTitle={item.whyTitle}
+              reasons={item.reasons}
+              lovedAxes={lovedAxes}
+              replacing={replacing}
+              message={notes.get(film.id)}
+              shown={index === open}
+              shot={shots[index]}
+              under={
+                index === open && (
+                  <div className="card-under">
+                    {items!.length > 1 && <PickThumbs films={items!.map((i) => i.film)} shots={shots} open={open} onOpen={choose} />}
+                    {underCard}
+                  </div>
+                )
+              }
+              controls={{
+                listed: listed.has(film.id),
+                level: ratings.levelOf(film.id),
+                busy: busy === film.id || replacing,
+                locked,
+                onList: () => void setOnList(item, !listed.has(film.id)),
+                onNotThis: () => void reject(item, 'not_this'),
+                onRate: (level) => void ratings.rate(film, level),
+                onHide: () => void reject(item, 'hide'),
+              }}
+            />
           );
         }}
       </Picks>
@@ -269,7 +305,9 @@ const PICKS_WORDS_MS = 1_000;
 const PICKS_SLOW_MS = 8_000;
 
 /**
- * The states of a pick list, each card drawn by `children`. A later page says which picks it holds; `top` is its list, or the end note when nothing is left.
+ * The states of a pick list, each card drawn by `children` with the lines that stand under the row
+ * of films. A later page says which picks it holds; `top` is its list, or the end note when nothing
+ * is left.
  */
 function Picks({
   view,
@@ -281,6 +319,8 @@ function Picks({
   onChangeLimits,
   onDidYouMean,
   onDrop,
+  open,
+  notes,
   children: card,
 }: {
   view: PicksView;
@@ -294,31 +334,42 @@ function Picks({
   onDidYouMean?(d: DidYouMean): void;
   /** Asks again without one limit of a request that no film fits. */
   onDrop?(part: RequestPart): void;
-  children(item: ShownItem, replacing: boolean): ReactNode;
+  open: number;
+  notes?: ReactNode;
+  children(item: ShownItem, index: number, replacing: boolean, under: ReactNode): ReactNode;
 }) {
   const wait = view.status === 'loading' ? view : null;
   const worded = useSlow(wait, PICKS_WORDS_MS);
   const slow = useSlow(wait, PICKS_SLOW_MS);
   switch (view.status) {
+    // A kept request is on its way from the first paint.
     case 'idle':
-      return null;
     case 'loading':
       return (
         <div className="results" data-testid="loading">
-          <div className="loading-words" role="status">
-            {slow ? <SlowNote /> : worded && <p className="note">{view.slowModel ? t.tonight.loadingModel : t.tonight.loading}</p>}
-          </div>
-          <ul className="card-list" aria-hidden="true">
-            {Array.from({ length: PICKS_K }, (_, i) => (
-              <li key={i}>
-                <FilmCardSkeleton />
-              </li>
-            ))}
-          </ul>
+          <FilmCardSkeleton
+            words={<div role="status">{slow ? <SlowNote /> : worded && <p className="note">{wait?.slowModel ? t.tonight.loadingModel : t.tonight.loading}</p>}</div>}
+            under={
+              <div className="card-under">
+                <div className="pick-thumbs skeleton" aria-hidden="true">
+                  {Array.from({ length: PICKS_K }, (_, i) => (
+                    <div key={i} className="skeleton-block pick-thumb-art" />
+                  ))}
+                </div>
+                {notes}
+              </div>
+            }
+          />
         </div>
       );
     case 'error':
-      return <LoadError testId="picks-error" message={t.tonight.failed} onRetry={onRetry} />;
+      return (
+        <>
+          <Dusk />
+          {notes}
+          <LoadError testId="picks-error" message={t.tonight.failed} onRetry={onRetry} />
+        </>
+      );
     case 'done': {
       const { request, data, items, page, more, refreshing, replacing, failed } = view;
       const { understood } = data;
@@ -326,6 +377,8 @@ function Picks({
       if (data.items.length === 0 && page === 1)
         return (
           <>
+            <Dusk />
+            {notes}
             {error}
             <NoPicks understood={understood} text={request.text} onDidYouMean={onDidYouMean} onDrop={onDrop} />
           </>
@@ -333,6 +386,7 @@ function Picks({
       if (data.items.length === 0)
         return (
           <div className="state">
+            <Dusk />
             <SearchX className="state-icon" aria-hidden="true" />
             <p ref={top} tabIndex={-1} data-testid="no-more">
               {t.tonight.noMore}
@@ -344,14 +398,8 @@ function Picks({
           </div>
         );
       const first = (page - 1) * PICKS_K;
-      return (
-        <div className={refreshing ? 'results is-refreshing' : 'results'} aria-busy={refreshing}>
-          {failed === 'request' && error}
-          {refreshing && (
-            <p className="note" role="status">
-              {t.actions.refreshing}
-            </p>
-          )}
+      const under = (
+        <>
           {page > 1 && (
             <div className="picks-page">
               <p className="note" data-testid="picks-page">
@@ -380,22 +428,38 @@ function Picks({
               {t.tonight.kidsFill(understood.kidsFill.fit)}
             </p>
           )}
-          <ol className="card-list" start={first + 1} aria-label={t.tonight.resultsTitle} ref={top} tabIndex={-1}>
-            {items.map((item) => (
-              <li key={item.film.id}>{card(item, replacing === item.film.id)}</li>
-            ))}
-          </ol>
+          {notes}
           {failed === 'page' && error}
           {more && (
             <button type="button" className="button button-ghost picks-more" aria-disabled={refreshing} onClick={refreshing ? undefined : onMore} data-testid="more-picks">
               {t.tonight.more}
             </button>
           )}
+        </>
+      );
+      return (
+        <div className={refreshing ? 'results is-refreshing' : 'results'} aria-busy={refreshing}>
+          {failed === 'request' && error}
+          {refreshing && (
+            <p className="note results-refreshing" role="status">
+              {t.actions.refreshing}
+            </p>
+          )}
+          <ol className="card-list" start={first + 1} aria-label={t.tonight.resultsTitle(items.length)} ref={top} tabIndex={-1}>
+            {items.map((item, i) => (
+              <li key={item.film.id} hidden={i !== open}>
+                {card(item, i, replacing === item.film.id, under)}
+              </li>
+            ))}
+          </ol>
         </div>
       );
     }
   }
 }
+
+/** The sky behind the folded request while there is no film to show. */
+const Dusk = () => <div className="card-scene dusk" aria-hidden="true" />;
 
 /**
  * Why a request has no picks. A series, a close title and unread text are answered with no picks on

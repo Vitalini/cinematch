@@ -20,7 +20,7 @@ export async function generateMetadata(props: Props): Promise<Metadata> {
 export default async function ListPage(props: Props) {
   const view = await viewOf(props);
   return (
-    <>
+    <div className="library">
       <section className="hero" aria-labelledby="list-title">
         <h1 className="page-title" id="list-title">
           {t.lists.title}
@@ -34,6 +34,6 @@ export default async function ListPage(props: Props) {
         ))}
       </nav>
       <ProfileLists key={view} view={view} />
-    </>
+    </div>
   );
 }

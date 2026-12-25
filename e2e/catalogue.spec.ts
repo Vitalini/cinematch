@@ -1,8 +1,8 @@
 import { expect, test, type Page } from '@playwright/test';
 import { t } from '../src/i18n/index.ts';
 import { EMPTY_ABOUT } from '../src/server/about-answers.ts';
+import { pickCards as cards, pickTitles, titlesOf } from './pick-helpers.ts';
 
-const cards = (page: Page) => page.getByTestId('film-card');
 const rows = (page: Page) => page.getByTestId('search-film');
 const familyTitles = ['Paddington 2', 'My Neighbor Totoro', "Kiki's Delivery Service"];
 
@@ -36,12 +36,11 @@ test('With kids and Funny labels the fill and keeps every card in the family poo
   await page.getByRole('radio', { name: 'With kids', exact: true }).check();
   await page.getByRole('button', { name: /^Make me laugh/ }).click();
   await expect(page.getByTestId('kids-fill')).toHaveText('Only 1 film fits this mood with kids. Close ones follow.');
-  await expect(cards(page).first().getByRole('heading')).toHaveText('Paddington 2');
-  const totoro = cards(page).filter({ has: page.getByRole('heading', { name: 'My Neighbor Totoro', exact: true }) });
-  await totoro.getByTestId('card-more').click();
+  await expect(pickTitles(page).first()).toHaveText('Paddington 2');
+  const totoro = cards(page).filter({ has: page.locator('h3:text-is("My Neighbor Totoro")') });
   await expect(totoro).toContainText(t.reasons.closeMood('Cozy'));
-  await expect(totoro.locator('.card-facts')).toHaveText(/ · Animation$/);
-  for (const title of await cards(page).getByRole('heading', { level: 3 }).allTextContents()) {
+  await expect(totoro.locator('.card-head .card-facts')).toHaveText(/ ·\sAnimation$/);
+  for (const title of await titlesOf(page)) {
     expect(familyTitles).toContain(title);
   }
 });
@@ -54,7 +53,7 @@ async function typedAlone(page: Page, text: string): Promise<string[]> {
   await page.getByRole('button', { name: 'Find', exact: true }).click();
   await answered;
   await expect(cards(page)).toHaveCount(5);
-  return cards(page).getByRole('heading', { level: 3 }).allTextContents();
+  return titlesOf(page);
 }
 
 // City of God is the fixture film with an original title (Cidade de Deus).
@@ -74,7 +73,7 @@ test('a 2010-on About-you profile gets at least three recent Cozy picks', async 
   await page.goto('/');
   await page.getByRole('button', { name: /^Cozy/ }).click();
   await expect(cards(page)).toHaveCount(5);
-  const metadata = await cards(page).locator('.card-facts').allTextContents();
+  const metadata = await cards(page).locator('.card-head .card-facts').allTextContents();
   const years = metadata.map((text) => Number(text.match(/^\d{4}/)?.[0]));
   expect(years.filter((year) => year >= 2010).length).toBeGreaterThanOrEqual(3);
 });

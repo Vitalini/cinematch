@@ -13,7 +13,7 @@ describe('a Taste row', () => {
   it('names the film, its year and genre, and has one group with the three words', () => {
     const html = renderToStaticMarkup(createElement(TasteRow, { film, level: 'loved', onRate: () => {} }));
     expect(html.match(/role="radiogroup"/g)).toHaveLength(1);
-    expect(text(html)).toBe('|Groundhog Day|1993 · Comedy|Loved it|It was OK|Not for me|');
+    expect(text(html)).toBe('|Groundhog Day|1993 ·\u00a0Comedy|Loved it|It was OK|Not for me|');
     expect(html).toContain('data-level="loved"');
   });
 
@@ -37,7 +37,7 @@ describe('the packs', () => {
   it('starts with the starting pack, leaves out a theme with no pack, and ends with All packs only when more are hidden', () => {
     const render = (ids: readonly ThemeId[]) =>
       renderToStaticMarkup(createElement(PackChips, { themes: [...ids.map((id) => ({ id, pack: true })), { id: 'series' as const, pack: false }], progressOf: (id) => (id === 'drama' ? { rated: 9, loved: 0, goal: 10 } : null), active: 'drama', onChoose: () => {} }));
-    expect(text(render(packs))).toBe('|Packs|Well-known|Comedy|Drama|9 of 10 rated|Thriller|All packs|');
+    expect(text(render(packs))).toBe('|Well-known|Comedy|Drama|9 of 10 rated|Thriller|All packs|');
     expect(render(packs).match(/aria-pressed="true"/g)).toHaveLength(1);
     expect(text(render(packs.slice(0, 3)))).not.toContain('All packs');
     expect(render([])).toBe('');

@@ -1,19 +1,19 @@
 /* Controls: buttons, fields, chips, segmented choices, states, the status line and skeletons. */
 
-/* Buttons. The primary one is the only filled accent on a screen. */
+/* Buttons. The primary one is the only strong fill on a screen; a quiet one stands on the grey fill. */
 .button {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: var(--space-2);
   min-height: var(--tap-main);
-  padding: 0 var(--space-5);
-  border: 1px solid var(--accent);
-  border-radius: var(--radius-m);
-  background: var(--accent);
-  color: var(--accent-ink);
-  font-size: var(--text-s);
-  font-weight: var(--weight-medium);
+  padding: 0 15px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-pill);
+  background: var(--cta) border-box;
+  color: var(--cta-ink);
+  font-size: var(--text-control);
+  font-weight: var(--weight-semibold);
   line-height: 1.2;
   text-align: center;
   text-decoration: none;
@@ -26,48 +26,56 @@
 
 @media (hover: hover) {
   .button:hover {
-    background: var(--accent-strong);
-    border-color: var(--accent-strong);
-    color: var(--accent-ink);
+    background: var(--cta-hover) border-box;
+    color: var(--cta-ink);
     text-decoration: none;
   }
 }
 
-.button:disabled {
-  opacity: 0.45;
-}
-
+/* A button that is off keeps its words readable: a duller fill, and no arrow beside them. */
+.button:disabled,
 .button:disabled:hover {
-  background: var(--accent);
-  border-color: var(--accent);
+  background: var(--cta-off) border-box;
+  color: var(--cta-ink);
 }
 
-.button-ghost,
-.button-ghost:disabled:hover {
-  border-color: var(--rule-strong);
-  background: transparent;
+.text-row > .button:disabled > .icon {
+  display: none;
+}
+
+.button-ghost {
+  background: var(--surface-2) border-box;
   color: var(--ink);
+  font-weight: var(--weight-control);
+}
+
+.button-ghost:disabled,
+.button-ghost:disabled:hover {
+  background: var(--surface-2) border-box;
+  color: var(--ink-muted);
 }
 
 @media (hover: hover) {
   .button-ghost:hover {
-    border-color: var(--ink);
-    background: var(--surface-2);
+    background: var(--surface-3) border-box;
     color: var(--ink);
   }
 }
 
 .button-small {
   min-height: var(--tap);
-  padding: 0 var(--space-4);
-  font-size: var(--text-s);
 }
 
 .button-danger,
-.button-danger:hover {
-  border-color: var(--danger);
-  background: var(--danger);
+.button-danger:hover,
+.button-danger:disabled,
+.button-danger:disabled:hover {
+  background: var(--danger) border-box;
   color: var(--danger-ink);
+}
+
+.button-danger:disabled {
+  opacity: 0.45;
 }
 
 .link-button {
@@ -78,7 +86,7 @@
   border: 0;
   background: none;
   color: var(--accent);
-  font-weight: var(--weight-medium);
+  font-weight: var(--weight-control);
   text-decoration: underline;
   text-underline-offset: 0.2em;
 }
@@ -125,9 +133,9 @@ legend {
 .search-input {
   width: 100%;
   min-height: var(--tap-main);
-  padding: 0 var(--space-4);
+  padding: 0 18px;
   border: 1px solid var(--rule-strong);
-  border-radius: var(--radius-m);
+  border-radius: var(--radius-pill);
   background: var(--surface);
   color: var(--ink);
   font-size: var(--text-s);
@@ -152,50 +160,102 @@ legend {
   border-color: var(--accent);
 }
 
+/* A field with its button inside, 5 px from the right end. */
 .text-row {
+  --field: 54px;
   position: relative;
 }
 
-/* "Find" sits inside the field, at its right end. */
 .text-row > input {
+  min-height: var(--field);
   padding-right: 5.5rem;
 }
 
-.text-row .button {
+.text-row > .button {
   position: absolute;
-  top: 2px;
-  right: 2px;
-  min-height: var(--tap);
-  padding: 0 var(--space-4);
-  border-radius: var(--radius-s);
+  top: 5px;
+  right: 5px;
+  min-height: calc(var(--field) - 10px);
+}
+
+/* On Tonight and Search: a mark before the words and an arrow after the button's. */
+.text-row > .icon {
+  position: absolute;
+  top: calc((var(--field) - 20px) / 2);
+  left: 16px;
+  color: var(--accent);
+  pointer-events: none;
+}
+
+.text-row > .icon + input {
+  padding: 0 7rem 0 44px;
+  text-overflow: ellipsis;
+}
+
+.text-row > .button > .icon {
+  width: 17px;
+  height: 17px;
+}
+
+@media (max-width: 380px) {
+  .text-row > .icon {
+    left: 14px;
+  }
+
+  .text-row > .icon + input {
+    padding: 0 5.25rem 0 40px;
+  }
+
+  .text-row > .button > .icon {
+    display: none;
+  }
+}
+
+@media (min-width: 1000px) {
+  .text-row {
+    --field: 60px;
+  }
 }
 
 .select {
   min-height: var(--tap);
   padding: 0 var(--space-3);
   border: 1px solid var(--rule-strong);
-  border-radius: var(--radius-m);
+  border-radius: var(--radius-pill);
   background: var(--surface);
   color: var(--ink);
   font-size: var(--text-s);
   font-variant-numeric: tabular-nums;
 }
 
-/* Tiles: a mood on Tonight is a label, and from the laptop width a hint under it. */
+/* The moods of Tonight: an icon in a colour of its own and the word; from 1180 px a hint under it. */
+.moods {
+  margin-top: var(--space-3);
+}
+
+.moods legend {
+  margin-bottom: 6px;
+  color: var(--ink);
+}
+
 .mood-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--space-2);
+  gap: 3px 10px;
 }
 
 .mood {
-  display: grid;
-  align-content: center;
-  min-height: var(--tap-main);
-  padding: var(--space-1) var(--space-3);
-  border: 1px solid var(--rule-strong);
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+  min-height: 52px;
+  /* The mark stands on the edge of the page; the box of a chosen mood reaches past it. */
+  margin-left: -7px;
+  padding: 0 6px;
+  border: 1px solid transparent;
   border-radius: var(--radius-m);
-  background: var(--surface);
+  background: none;
   color: var(--ink);
   text-align: left;
   transition:
@@ -203,23 +263,37 @@ legend {
     background-color var(--dur-fast) var(--ease);
 }
 
+.mood-mark {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 35px;
+  height: 35px;
+  border-radius: var(--radius-mark);
+  background: color-mix(in srgb, var(--spot) 12%, transparent);
+  color: var(--spot);
+}
+
+.mood-text {
+  min-width: 0;
+}
+
+.mood-label,
+.mood-hint {
+  display: block;
+}
+
 .mood-label {
-  font-size: var(--text-s);
-  font-weight: var(--weight-medium);
-  line-height: 1.25;
-  text-wrap: balance;
+  font-size: var(--text-mood);
+  font-weight: var(--weight-control);
+  line-height: 1.12;
 }
 
 .mood-hint {
+  margin-top: 5px;
   color: var(--ink-muted);
   font-size: var(--text-xs);
-  line-height: 1.3;
-}
-
-@media (hover: hover) {
-  .mood:hover {
-    background: var(--surface-2);
-  }
+  line-height: 1.25;
 }
 
 /* The mood in force: the soft accent, so it does not outweigh the picks beside it. */
@@ -232,13 +306,80 @@ legend {
   font-weight: var(--weight-semibold);
 }
 
+@media (max-width: 380px) {
+  .mood {
+    gap: 7px;
+  }
+
+  .mood-mark {
+    width: 32px;
+    height: 32px;
+  }
+
+  .mood-label {
+    font-size: var(--text-control);
+  }
+}
+
 @media (min-width: 640px) {
   .mood-grid {
     grid-template-columns: repeat(4, minmax(0, 1fr));
   }
 }
 
-/* Below the laptop width the hint is for assistive tech only. */
+@media (min-width: 1000px) {
+  .moods {
+    margin-top: 14px;
+  }
+
+  .moods legend {
+    margin-bottom: 20px;
+  }
+
+  .moods .section-title {
+    font-size: var(--text-xl);
+  }
+
+  .mood-grid {
+    gap: 12px 16px;
+  }
+
+  .mood {
+    gap: 14px;
+    min-height: 80px;
+    margin-left: 0;
+    padding: 9px 15px;
+    background: linear-gradient(105deg, color-mix(in srgb, var(--spot) 7%, var(--surface)), var(--surface));
+  }
+
+  .mood-mark {
+    width: 46px;
+    height: 46px;
+  }
+
+  .mood-mark .icon {
+    width: 25px;
+    height: 25px;
+  }
+}
+
+@media (hover: hover) {
+  .mood:hover {
+    background: var(--surface-2);
+  }
+}
+
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .mood-mark {
+    transition: transform 240ms var(--ease);
+  }
+
+  .mood:hover .mood-mark {
+    transform: scale(1.09) rotate(-6deg);
+  }
+}
+
+/* Below 1180 px the hint is for assistive tech only. */
 @media (max-width: 1179px) {
   .mood-grid .mood-hint {
     position: absolute;
@@ -250,20 +391,13 @@ legend {
   }
 }
 
-@media (min-width: 1180px) {
-  .mood-grid {
-    grid-template-columns: minmax(0, 1fr);
-    gap: var(--space-1);
-  }
-}
-
 /* Segmented choices: radios drawn as segments; each invisible input covers its segment. */
 .segmented {
   display: flex;
   flex-wrap: wrap;
   gap: 4px;
   padding: 4px;
-  border-radius: var(--radius-m);
+  border-radius: var(--radius-l);
   background: var(--surface-2);
 }
 
@@ -288,7 +422,8 @@ legend {
   justify-content: center;
   min-height: var(--tap);
   padding: 0 var(--space-3);
-  border-radius: var(--radius-s);
+  border: 1px solid transparent;
+  border-radius: var(--radius-m);
   color: var(--ink);
   font-size: var(--text-s);
   font-weight: var(--weight-medium);
@@ -299,23 +434,25 @@ legend {
 
 @media (hover: hover) {
   .segment:hover span {
-    background: var(--surface);
+    background: var(--surface-3);
   }
 }
 
 .segment input:checked + span {
-  background: var(--inverse);
-  color: var(--inverse-ink);
+  border-color: var(--rule-strong);
+  background: var(--surface);
   font-weight: var(--weight-semibold);
 }
 
 .segment input:focus-visible + span {
   outline: var(--focus-ring);
   outline-offset: var(--focus-offset);
+  box-shadow: var(--focus-halo);
 }
 
-/* Toggle chips that answer a question: they wrap onto more rows, never sideways. A chosen chip
-   takes the inverse fill and shows a check; a live note (a count) sits at the end of the legend's line. */
+/* Toggle chips that answer a question: they wrap onto more rows, never sideways. They stand on the grey
+   fill without a line, so they do not look like fields; a chosen chip takes the accent line and shows
+   a check. A live note (a count) sits at the end of the legend's line. */
 .choice-question legend {
   width: 100%;
 }
@@ -329,19 +466,28 @@ legend {
 .choice-chips {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
+  gap: var(--space-2);
+}
+
+/* A long list stands in even columns where there is room. */
+@media (min-width: 1100px) {
+  .choice-chips-grid {
+    display: grid;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
 }
 
 .choice-chip {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   gap: var(--space-1);
   min-width: var(--tap);
   min-height: var(--tap);
   padding: 0 10px;
-  border: 1px solid var(--rule-strong);
-  border-radius: var(--radius-m);
-  background: var(--surface);
+  border: 2px solid transparent;
+  border-radius: var(--radius-pill);
+  background: var(--surface-2) border-box;
   color: var(--ink);
   font-size: var(--text-s);
   font-weight: var(--weight-medium);
@@ -350,15 +496,14 @@ legend {
 }
 
 @media (hover: hover) {
-  .choice-chip:hover:not(:disabled) {
-    border-color: var(--ink);
+  .choice-chip:hover:not(:disabled, [aria-pressed='true']) {
+    background: var(--surface-3) border-box;
   }
 }
 
 .choice-chip[aria-pressed='true'] {
-  border-color: var(--inverse);
-  background: var(--inverse);
-  color: var(--inverse-ink);
+  border-color: var(--accent);
+  background: var(--accent-soft);
   font-weight: var(--weight-semibold);
 }
 
@@ -370,7 +515,7 @@ legend {
 }
 
 .choice-chip:disabled {
-  border-style: dashed;
+  border: 2px dashed var(--rule-strong);
   color: var(--ink-muted);
 }
 
@@ -381,9 +526,9 @@ legend {
   min-width: var(--tap);
   min-height: var(--tap);
   padding: 0 var(--space-3);
-  border: 1px solid var(--rule-strong);
-  border-radius: var(--radius-m);
-  background: var(--surface);
+  border: 1px solid transparent;
+  border-radius: var(--radius-pill);
+  background: var(--surface-2) border-box;
   color: var(--ink);
   font-size: var(--text-s);
   font-weight: var(--weight-medium);
@@ -391,7 +536,7 @@ legend {
 
 @media (hover: hover) {
   .chip-toggle:hover {
-    background: var(--surface-2);
+    background: var(--surface-3) border-box;
   }
 }
 
@@ -420,7 +565,7 @@ legend {
 .chip {
   padding: 3px 10px;
   border: 1px solid var(--rule);
-  border-radius: var(--radius-m);
+  border-radius: var(--radius-pill);
   background: var(--surface);
   font-size: var(--text-s);
 }
@@ -451,8 +596,8 @@ legend {
   justify-items: center;
   gap: var(--space-3);
   padding: var(--space-7) var(--space-5);
-  border: 1px dashed var(--rule-strong);
-  border-radius: var(--radius-m);
+  border-radius: var(--radius-l);
+  background: var(--surface);
   color: var(--ink-muted);
   text-align: center;
 }
@@ -474,8 +619,7 @@ legend {
 }
 
 .state-error {
-  border-style: solid;
-  border-color: var(--danger);
+  border: 1px solid var(--danger);
 }
 
 .state-error .state-icon {
@@ -491,6 +635,19 @@ legend {
   flex-wrap: wrap;
   gap: var(--space-2);
   margin-top: var(--space-2);
+}
+
+/* Outside Admin a state is as wide as a field, and its first words lead. */
+.state:not(.admin *) {
+  width: min(100%, 640px);
+  padding: var(--space-5);
+}
+
+.state:not(.admin *) > :is(.state-title, .state-icon + p) {
+  color: var(--ink);
+  font-size: var(--text-row);
+  font-weight: var(--weight-semibold);
+  line-height: 1.25;
 }
 
 /* Skeletons while picks and lists load. */

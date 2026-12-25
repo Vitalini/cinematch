@@ -2,11 +2,11 @@ import { expect, test, type Locator, type Page } from '@playwright/test';
 import { t } from '../src/i18n/index.ts';
 import { EMPTY_ABOUT, type AboutYou } from '../src/server/about-answers.ts';
 import { searchRow } from './lists.ts';
+import { pickCards as cards, pickTitles, titlesOf as titles } from './pick-helpers.ts';
+import { openSearch } from './taste.ts';
 
 const familyTitles = ['Paddington 2', 'My Neighbor Totoro', "Kiki's Delivery Service"];
-const cards = (page: Page) => page.getByTestId('film-card');
 const understood = (page: Page) => page.getByRole('list', { name: t.tonight.understood });
-const titles = (page: Page) => cards(page).getByRole('heading', { level: 3 }).allTextContents();
 
 async function seed(page: Page, about: AboutYou) {
   await page.goto('/onboarding');
@@ -148,7 +148,7 @@ test('Show five more has no repeated title and Back restores the first pick', as
   await phone(page, more, back);
   await back.click();
   await expect(page.getByTestId('picks-page')).toHaveCount(0);
-  await expect(cards(page).first().getByRole('heading', { level: 3 })).toHaveText(first[0]!);
+  await expect(pickTitles(page).first()).toHaveText(first[0]!);
 });
 
 test('search labels close titles when the requested title is absent', async ({ page }) => {
@@ -192,7 +192,7 @@ test('each part of a sentence is a chip, and a tap takes back that part only', a
   await expect(marks).toHaveText(['Close to Arrival', 'Released 2017 or later']);
   await expect(page.getByTestId('folded-name')).toHaveText('“like Arrival but newer, under two hours”');
   await expect(page.getByTestId('folded-request')).toContainText('Solo · Any length');
-  await expect(page.getByRole('heading', { name: t.tonight.resultsTitle })).toBeFocused();
+  await expect(page.getByRole('heading', { name: t.tonight.resultsTitle(5) })).toBeFocused();
 
   // A length chosen now holds; the one the text named stays taken back.
   await page.getByTestId('request-change').click();
@@ -246,6 +246,7 @@ test('About you and Taste label close film search results', async ({ page }) => 
   await phone(page);
   await page.getByTestId('about-skip').click();
   await expect(page.getByTestId('onboarding-film')).toHaveCount(6);
+  await openSearch(page);
   await page.getByRole('searchbox', { name: 'Add a film you know', exact: true }).fill('Arival');
   await expect(page.getByTestId('film-search-closest')).toHaveText('No film called “Arival”. Closest titles:');
   await phone(page);

@@ -36,13 +36,15 @@ export const en = {
     system: 'System',
     light: 'Light',
     dark: 'Dark',
+    toLight: 'Switch to light theme',
+    toDark: 'Switch to dark theme',
   },
   nav: {
     label: 'Main',
     tonight: 'Tonight',
-    search: 'Search',
     taste: 'Taste',
     list: 'My list',
+    search: 'Search',
     you: 'You',
   },
   you: {
@@ -238,8 +240,10 @@ export const en = {
     western: 'Western',
   } as Record<string, string>,
   tonight: {
-    title: 'What fits tonight?',
-    moodLegend: 'Mood',
+    title: 'What fits',
+    /** The second line of the question, in its own colour. */
+    titleEnd: 'tonight?',
+    moodLegend: 'Pick a mood',
     textLabel: 'Or in your own words',
     textPlaceholder: 'like Arrival, but newer',
     textSubmit: 'Find',
@@ -248,7 +252,11 @@ export const en = {
     quoted: (text: string) => `“${text}”`,
     changeMood: 'Change',
     editText: 'Edit',
-    resultsTitle: 'Five for tonight',
+    /** The heading of a set, by its number of films. */
+    resultsTitle: (n: number) => (n > 0 ? `${['One', 'Two', 'Three', 'Four', 'Five'][n - 1]} for tonight` : 'For tonight'),
+    /** The pictures that open another film of the set, and which one is open. */
+    yourPicks: (n: number) => (n === 5 ? 'Your five picks' : 'Your picks'),
+    position: (n: number, of: number) => `Pick ${n} of ${of}`,
     /** Over the first set after Taste: how many of its `shown` films the new ratings brought in. */
     changedByRatings: (n: number, shown: number) =>
       n > 0
@@ -508,10 +516,7 @@ export const en = {
     minutes: (min: number) => `${min} min`,
     /** The mark of a film released in the last 24 months. */
     fresh: 'Fresh',
-    unknownRuntime: 'Runtime unknown',
     whyIntro: 'Why this film: ',
-    criticsLiked: (score: number) => `${percent(score)} of critics liked it`,
-    awardWins: (n: number) => `${n} award ${n === 1 ? 'win' : 'wins'}`,
     more: 'More about this film',
     less: 'Less',
     /** Read after "More about this film" or "Less" on the button, so it names the film. */
@@ -553,7 +558,8 @@ export const en = {
     rated: (n: number, goal: number) => `Rated ${Math.min(n, goal)} of ${goal}`,
     loved: (n: number, goal: number) => `Loved ${Math.min(n, goal)} of ${goal}`,
     packRated: (n: number, goal: number) => `${Math.min(n, goal)} of ${goal} rated`,
-    themesTitle: 'Packs',
+    /** Before the name of the chosen pack, for a screen reader. */
+    packLabel: 'Films to rate:',
     allPacks: 'All packs',
     fewerPacks: 'Fewer packs',
     showMore: 'Show more',
@@ -561,6 +567,7 @@ export const en = {
     lastRated: 'Last rated',
     wellKnown: 'Well-known',
     packError: 'That pack did not load. Try again.',
+    searchOpen: 'Find a film',
     searchLabel: 'Add a film you know',
     searchPlaceholder: 'Film title',
     searchFind: 'Find',

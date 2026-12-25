@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { CONSUMER_ROUTES, fillProfile, openRoute } from './consumer-routes.ts';
 
-/** Every visible text under 14 px, and every use of the serif under 22 px. */
+/** Every visible text under 13 px. The words of the dock may be 12 px: each has its icon, and five fit at 320 px. */
 const textFaults = (page: Page): Promise<string[]> =>
   page.evaluate(() => {
     const faults = new Set<string>();
@@ -10,16 +10,13 @@ const textFaults = (page: Page): Promise<string[]> =>
       const text = walker.currentNode.textContent!.trim();
       const el = walker.currentNode.parentElement!;
       if (!text || el.closest('.visually-hidden, script, style, noscript, option') || !el.checkVisibility({ visibilityProperty: true })) continue;
-      const { fontSize, fontFamily } = getComputedStyle(el);
-      const size = parseFloat(fontSize);
-      const where = `<${el.tagName.toLowerCase()} class="${el.className}"> "${text.slice(0, 30)}" ${size}px`;
-      if (size < 14) faults.add(where);
-      if (size < 22 && /^\W*Newsreader/.test(fontFamily)) faults.add(`${where} in the serif`);
+      const size = parseFloat(getComputedStyle(el).fontSize);
+      if (size < (el.closest('.site-nav') ? 12 : 13)) faults.add(`<${el.tagName.toLowerCase()} class="${el.className}"> "${text.slice(0, 30)}" ${size}px`);
     }
     return [...faults];
   });
 
-test('no text on a consumer screen is under 14 px, and the serif starts at 22 px', async ({ page }) => {
+test('no text on a consumer screen is under 13 px, or 12 px in the dock', async ({ page }) => {
   await page.goto('/onboarding');
   await expect(page.getByTestId('about-step')).toBeVisible();
   expect.soft(await textFaults(page), 'the first questions').toEqual([]);
@@ -106,7 +103,7 @@ test.describe('with reduced motion', () => {
 
 test.describe('keyboard focus', () => {
   for (const route of CONSUMER_ROUTES.filter(([path]) => path === '/' || path === '/onboarding')) {
-    test(`every stop on ${route[0]} has a 3 px accent ring and no bar covers it`, async ({ page }) => {
+    test(`every stop on ${route[0]} has a 3 px focus ring and no bar covers it`, async ({ page }) => {
       await fillProfile(page);
       await openRoute(page, route);
       const faults: string[] = [];
@@ -118,10 +115,10 @@ test.describe('keyboard focus', () => {
           const el = document.activeElement as HTMLElement | null;
           if (!el || el === document.body) return null;
           // A radio drawn as a segment or a tile shows the ring on its label or on the text beside it.
-          const accent = getComputedStyle(document.documentElement).getPropertyValue('--accent');
-          const probe = document.body.appendChild(document.createElement('i'));
-          probe.style.color = accent;
-          const colour = getComputedStyle(probe).color;
+          // Over a picture the ring has the night accent, so the colour is read where the control stands.
+          const probe = el.parentElement!.appendChild(document.createElement('i'));
+          probe.style.outline = getComputedStyle(el).getPropertyValue('--focus-ring');
+          const colour = getComputedStyle(probe).outlineColor;
           probe.remove();
           const shown = [el, el.nextElementSibling, el.closest('label')].find((c) => {
             if (!c) return false;
@@ -146,6 +143,16 @@ test.describe('keyboard focus', () => {
       expect(faults).toEqual([]);
     });
   }
+
+  test('an arrow key shows the ring on the rating it moves to', async ({ page }) => {
+    await page.goto('/?like=Q20382729');
+    const ratings = page.getByTestId('rating-choice').filter({ visible: true }).getByRole('radio');
+    await ratings.first().focus();
+    await page.keyboard.press('ArrowRight');
+    await expect(ratings.nth(1)).toBeFocused();
+    await expect(ratings.nth(1)).toHaveCSS('outline-style', 'solid');
+    await expect(ratings.nth(1)).toHaveCSS('outline-width', '3px');
+  });
 });
 
 test('Admin keeps its own type sizes', async ({ page }) => {

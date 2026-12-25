@@ -153,7 +153,7 @@ export function StatsView({ load, onRetry }: { load: StatsLoad; onRetry(): void 
           </p>
         ) : (
           <>
-            <Section title={t.stats.genresTitle} testId="stats-genres" wide>
+            <Section title={t.stats.genresTitle} testId="stats-genres">
               <Favourites items={s.genres} nameOf={(g: GenreFavourite) => genreLabel(g.genre)} keyOf={(g) => g.genre} />
             </Section>
             <Section title={t.stats.directorsTitle} testId="stats-directors">
@@ -187,10 +187,10 @@ export function StatsView({ load, onRetry }: { load: StatsLoad; onRetry(): void 
   );
 }
 
-function Section({ title, lead, testId, wide, children }: { title: string; lead?: string; testId: string; wide?: boolean; children: ReactNode }) {
+function Section({ title, lead, testId, children }: { title: string; lead?: string; testId: string; children: ReactNode }) {
   const id = `${testId}-title`;
   return (
-    <section className={wide ? 'stats-section stats-section-wide' : 'stats-section'} aria-labelledby={id} data-testid={testId}>
+    <section className="stats-section" aria-labelledby={id} data-testid={testId}>
       <h2 className="stats-section-title" id={id}>
         {title}
       </h2>

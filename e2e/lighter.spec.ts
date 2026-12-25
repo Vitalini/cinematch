@@ -2,9 +2,10 @@ import { expect, test, type Locator, type Page } from '@playwright/test';
 import { shownGenre } from '../src/components/film-label.ts';
 import { genreLabel, t } from '../src/i18n/index.ts';
 import type { FilmView } from '../src/server/films.ts';
-
-const cards = (page: Page) => page.getByTestId('film-card');
-const titles = (page: Page) => cards(page).getByRole('heading', { level: 3 }).allTextContents();
+import { faint } from './contrast.ts';
+import { openDetail, pickCards as cards, pickTitles, showPick, titlesOf as titles } from './pick-helpers.ts';
+import { openTaste } from './taste.ts';
+import { inTheme } from './theme.ts';
 
 const change = (page: Page) => page.getByTestId('request-change');
 
@@ -16,7 +17,7 @@ async function mood(page: Page, id: 'cozy' | 'feel_good') {
   const answer = await response;
   expect(answer.ok()).toBe(true);
   const data = await answer.json() as { items: { film: FilmView }[] };
-  await expect(cards(page).getByRole('heading', { level: 3 })).toHaveText(data.items.map(({ film }) => film.title));
+  await expect(pickTitles(page)).toHaveText(data.items.map(({ film }) => film.title));
   await expect(cards(page)).toHaveCount(5);
   return data;
 }
@@ -26,32 +27,151 @@ test.beforeEach(() => test.setTimeout(30_000));
 /** The y of an element's bottom edge on the screen. */
 const bottom = async (l: Locator) => { const b = (await l.boundingBox())!; return b.y + b.height; };
 
-test('the first phone screen holds the moods, the text field and the limits above the tab bar', async ({ page }) => {
-  await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto('/');
+/** How many of the twelve moods end above the tab bar; the field and the limits always do. */
+async function moodsAboveTheBar(page: Page) {
   await page.evaluate(() => document.fonts.ready);
   const tiles = page.locator('.mood');
   await expect(tiles).toHaveCount(12);
   const tabBar = (await page.getByRole('navigation').last().boundingBox())!.y;
-  for (const tile of await tiles.all()) {
-    expect((await tile.boundingBox())!.height).toBeGreaterThanOrEqual(48);
-    expect(await bottom(tile)).toBeLessThanOrEqual(tabBar);
-  }
   for (const part of [page.getByLabel(t.tonight.textLabel), page.getByTestId('limits-line'), page.getByTestId('filters-toggle')]) {
     await expect(part).toBeVisible();
     expect(await bottom(part)).toBeLessThanOrEqual(tabBar);
   }
   expect(await page.evaluate(() => scrollY)).toBe(0);
+  let above = 0;
+  for (const tile of await tiles.all()) {
+    expect((await tile.boundingBox())!.height).toBeGreaterThanOrEqual(48);
+    if (await bottom(tile) <= tabBar) above++;
+  }
+  return above;
+}
+
+test('the first phone screen of a new visitor holds the field, the limits, the invitation and ten moods', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/');
   await expect(page.getByTestId('first-run')).toBeVisible();
   expect((await page.getByTestId('first-run').boundingBox())!.height).toBeLessThanOrEqual(48);
+  expect(await moodsAboveTheBar(page)).toBeGreaterThanOrEqual(10);
+  // The last row is one short scroll away, clear of the bar.
+  await page.locator('.mood').last().scrollIntoViewIfNeeded();
+  await page.evaluate(() => scrollTo(0, document.documentElement.scrollHeight));
+  expect(await bottom(page.locator('.mood').last())).toBeLessThanOrEqual((await page.getByRole('navigation').last().boundingBox())!.y);
 });
+
+test('with a rated profile all twelve moods stand above the tab bar of a phone', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const profile = page.waitForResponse((r) => r.url().endsWith('/api/v1/profile'));
+  await page.goto('/');
+  await profile;
+  for (const filmId of ['Q190525', 'Q20382729']) await page.request.post('/api/v1/reactions', { data: { filmId, kind: 'love' } });
+  await page.goto('/');
+  await expect(page.getByText(/^Tuned by 2 films/)).toBeVisible();
+  expect(await moodsAboveTheBar(page)).toBe(12);
+});
+
+for (const viewport of [{ width: 390, height: 844 }, { width: 320, height: 740 }]) {
+  test(`a company from the About you answers takes no room from the moods at ${viewport.width} px`, async ({ page }) => {
+    await page.setViewportSize(viewport);
+    const start = async () => {
+      const profile = page.waitForResponse((r) => r.url().endsWith('/api/v1/profile'));
+      await page.goto('/');
+      await profile;
+    };
+    await start();
+    for (const filmId of ['Q190525', 'Q20382729']) await page.request.post('/api/v1/reactions', { data: { filmId, kind: 'love' } });
+    await start();
+    await expect(page.getByText(/^Tuned by 2 films/)).toBeVisible();
+    const without = await moodsAboveTheBar(page);
+    if (viewport.width === 390) expect(without).toBe(12);
+    expect((await page.request.patch('/api/v1/profile', { data: { about: { watchWith: ['kids'], lovedGenres: [], neverGenres: [], eras: [], intensity: null } } })).ok()).toBe(true);
+    await start();
+    await expect(page.getByTestId('limits-line')).toHaveText(`${t.company.kids} · ${t.runtime.any}`);
+    expect(await moodsAboveTheBar(page)).toBe(without);
+    // The line that says where the company comes from stands under the company.
+    await expect(page.getByTestId('company-preset')).toBeHidden();
+    await page.getByTestId('filters-toggle').click();
+    await expect(page.getByTestId('company-preset')).toBeVisible();
+  });
+}
+
+test('on a phone the ratings of the first film are above the dock, and no bar covers a row', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const rows = await openTaste(page);
+  await page.evaluate(() => document.fonts.ready);
+  const dock = (await page.getByRole('navigation').last().boundingBox())!.y;
+  expect(await page.evaluate(() => scrollY)).toBe(0);
+  expect(await bottom(rows.first().getByTestId('rating-choice'))).toBeLessThanOrEqual(dock);
+  await expect(page.getByTestId('onboarding-continue')).toBeInViewport({ ratio: 1 });
+  // Only the header and the dock stay in place, so a row brought into view stands free of any other bar.
+  await expect(page.locator('.sticky-actions')).toHaveCount(0);
+  for (const row of await rows.all()) {
+    await row.getByRole('radio').first().focus();
+    expect(await bottom(row.getByTestId('rating-choice'))).toBeLessThanOrEqual(dock);
+  }
+});
+
+for (const colorScheme of ['light', 'dark'] as const) {
+  for (const [viewport, row] of [[{ width: 390, height: 844 }, 2], [{ width: 1440, height: 900 }, 3]] as const) {
+    test.describe(`Taste, ${colorScheme}, ${viewport.width} px`, () => {
+      inTheme(colorScheme);
+      test.use({ viewport, deviceScaleFactor: 1, contextOptions: { reducedMotion: 'reduce' } });
+
+      test('every word on a scene has a contrast of 4.5:1 on the pixels behind it', async ({ page }) => {
+        const rows = await openTaste(page);
+        await rows.first().getByRole('radio', { name: t.rating.loved, exact: true }).click();
+        await page.evaluate(() => document.fonts.ready);
+        await expect(rows.nth(row - 1).locator('img')).toHaveJSProperty('complete', true);
+        expect(await faint(page, `.taste-rows > li:nth-child(${row}) .scene-row`)).toEqual([]);
+      });
+    });
+  }
+}
+
+for (const colorScheme of ['light', 'dark'] as const) {
+  for (const viewport of [{ width: 390, height: 844 }, { width: 1440, height: 900 }]) {
+    test.describe(`the start, ${colorScheme}, ${viewport.width} px`, () => {
+      inTheme(colorScheme);
+      test.use({ viewport, deviceScaleFactor: 1, contextOptions: { reducedMotion: 'reduce' } });
+
+      test('every word over the theatre has a contrast of 4.5:1 on the pixels behind it', async ({ page }) => {
+        await page.goto('/');
+        await page.evaluate(() => document.fonts.ready);
+        await expect.poll(() => page.locator('.theatre img').evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth > 0)).toBe(true);
+        expect(await faint(page, '.theatre')).toEqual([]);
+      });
+    });
+  }
+}
+
+for (const colorScheme of ['light', 'dark'] as const) {
+  test.describe(`the open limits, ${colorScheme}`, () => {
+    inTheme(colorScheme);
+    // Tall enough for the whole page, since only the words in view are read.
+    test.use({ viewport: { width: 1440, height: 1600 }, deviceScaleFactor: 1, contextOptions: { reducedMotion: 'reduce' } });
+
+    test('every word of the page has a contrast of 4.5:1, with the taste note and the button that is off', async ({ page }) => {
+      const rows = await openTaste(page);
+      await Promise.all([
+        page.waitForResponse((r) => r.url().endsWith('/api/v1/reactions') && r.ok()),
+        rows.first().getByRole('radio', { name: t.rating.loved, exact: true }).click(),
+      ]);
+      await page.goto('/');
+      await page.getByTestId('filters-toggle').click();
+      await expect(page.getByTestId('taste')).toBeVisible();
+      await expect(page.getByRole('button', { name: t.tonight.textSubmit })).toBeDisabled();
+      await expect(page.getByTestId('taste')).toBeInViewport({ ratio: 1 });
+      await page.evaluate(() => document.fonts.ready);
+      expect(await faint(page, 'main')).toEqual([]);
+    });
+  });
+}
 
 test('a mood folds the request over the picks, and Change opens it again with the mood in focus', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/');
   await mood(page, 'cozy');
   await page.evaluate(() => document.fonts.ready);
-  await expect(page.getByRole('heading', { name: t.tonight.resultsTitle, exact: true })).toBeFocused();
+  await expect(page.getByRole('heading', { name: t.tonight.resultsTitle(5), exact: true })).toBeFocused();
   await expect(page.getByTestId('picks-status')).toHaveText(t.tonight.arrived(5, t.tonight.forSubject(t.moods.cozy.label)));
   const first = cards(page).first();
   const top = (await first.boundingBox())!.y;
@@ -61,9 +181,11 @@ test('a mood folds the request over the picks, and Change opens it again with th
   await expect(page.locator('.mood-grid')).toBeHidden();
   await expect(page.getByTestId('folded-name')).toHaveText(t.moods.cozy.label);
 
-  // The bar stays with the page, and nothing scrolls in behind it.
-  await cards(page).nth(3).scrollIntoViewIfNeeded();
-  expect((await page.getByTestId('folded-request').boundingBox())!.y).toBe(0);
+  // The line stands at the top of the page and leaves with it.
+  const line = page.getByTestId('folded-request');
+  expect((await line.boundingBox())!.y).toBe(0);
+  await page.evaluate(() => scrollTo(0, 400));
+  await expect(line).not.toBeInViewport();
 
   await change(page).click();
   const cozy = page.locator('[data-mood="cozy"]');
@@ -108,17 +230,7 @@ test('the request comes back after a visit to another screen', async ({ page }) 
   await expect(page).toHaveURL(/\/list$/);
   await page.locator('.site-nav').getByRole('link', { name: t.nav.tonight }).click();
   await expect(page.getByTestId('folded-name')).toHaveText(t.moods.cozy.label);
-  await expect(cards(page).getByRole('heading', { level: 3 })).toHaveText(before);
-});
-
-test('on a low screen the folded request scrolls away with the page', async ({ page }) => {
-  await page.setViewportSize({ width: 390, height: 560 });
-  await page.goto('/');
-  await mood(page, 'cozy');
-  const bar = page.getByTestId('folded-request');
-  expect(await bar.evaluate((el) => getComputedStyle(el).position)).toBe('static');
-  await page.evaluate(() => scrollTo(0, 900));
-  await expect(bar).not.toBeInViewport();
+  await expect(pickTitles(page)).toHaveText(before);
 });
 
 test('a failed request says so in place, with Try again, and a later failure keeps the picks', async ({ page }) => {
@@ -144,7 +256,7 @@ test('a failed request says so in place, with Try again, and a later failure kee
   fail = false;
   await error.getByRole('button', { name: t.tonight.retry }).click();
   await expect(error).toHaveCount(0);
-  await expect(cards(page).getByRole('heading', { level: 3 })).not.toHaveText(good);
+  await expect(pickTitles(page)).not.toHaveText(good);
 });
 
 test('a slow answer gets its words after one second and more after eight', async ({ page }) => {
@@ -155,7 +267,7 @@ test('a slow answer gets its words after one second and more after eight', async
   await page.route('**/api/v1/recommend', async (route) => { await held; await route.continue(); });
   try {
     await page.locator('[data-mood="cozy"]').click();
-    const words = page.locator('.loading-words');
+    const words = page.locator('.card-words');
     await expect(words).toBeAttached();
     await expect(words).toHaveText('');
     await page.clock.runFor(1100);
@@ -171,27 +283,26 @@ test('a slow answer gets its words after one second and more after eight', async
   }
 });
 
-test('five cards show one genre each and disclose the detail on demand', async ({ page }) => {
+test('five cards show one genre each, with the detail open under a button that closes it', async ({ page }) => {
   await page.goto('/');
   const data = await mood(page, 'cozy');
   await page.evaluate(() => document.fonts.ready);
-  // One card fits a phone screen whole, from its title to its last control.
-  for (const card of await cards(page).all()) expect((await card.boundingBox())!.height).toBeLessThanOrEqual(page.viewportSize()!.height);
   for (let i = 0; i < 5; i++) {
-    const card = cards(page).nth(i);
+    const card = await showPick(page, i);
     const film = data.items[i]!.film;
     const genre = shownGenre(film);
     expect(genre).toBeDefined();
-    await expect(card.locator('.card-facts > span').first()).toHaveText([
-      film.year, film.runtimeMin == null ? t.card.unknownRuntime : t.card.minutes(film.runtimeMin), genreLabel(genre!),
+    await expect(card.locator('.card-head .card-facts > span').first()).toHaveText([
+      film.year, film.runtimeMin != null && t.card.minutes(film.runtimeMin), genreLabel(genre!),
     ].filter((x) => x != null).join(' · '));
-    await expect(card.getByTestId('card-details')).toBeHidden();
-    await expect(card.getByTestId('card-more')).toHaveAttribute('aria-expanded', 'false');
+    await expect(card.getByTestId('card-details')).toBeVisible();
+    await expect(card.getByTestId('card-more')).toHaveAttribute('aria-expanded', 'true');
   }
-  const card = cards(page).first();
+  const card = await showPick(page, 0);
   await card.getByTestId('card-more').click();
-  await expect(card.getByTestId('card-more')).toHaveAttribute('aria-expanded', 'true');
-  await expect(card.getByTestId('card-details')).toBeVisible();
+  await expect(card.getByTestId('card-more')).toHaveAttribute('aria-expanded', 'false');
+  await expect(card.getByTestId('card-details')).toBeHidden();
+  await openDetail(card);
   await expect(card.getByTestId('rating-choice')).toBeVisible();
 });
 
@@ -205,29 +316,66 @@ test('Not this replaces only slot two and Undo restores it without another picks
   const held = new Promise<void>((resolve) => { release = resolve; });
   await page.route('**/api/v1/recommend', async (route) => { await held; await route.continue(); });
   try {
-    await cards(page).nth(1).getByRole('button', { name: t.actions.notThis, exact: true }).click();
+    await (await showPick(page, 1)).getByRole('button', { name: t.actions.notThis, exact: true }).click();
     await expect(cards(page).nth(1).getByTestId('card-replacing')).toHaveText(t.tonight.replacing);
     await expect(cards(page).nth(1)).toHaveAttribute('aria-busy', 'true');
-    // The slot keeps its place while the other four stay readable.
-    expect(await titles(page)).toEqual(before.filter((_, i) => i !== 1));
+    // The slot keeps its place while the other four stay in reach.
+    expect(await titles(page)).toEqual(before);
+    for (const film of await page.locator('.pick-thumb:not([aria-current])').all()) await expect(film).toBeEnabled();
     release();
-    await expect(cards(page).nth(1).getByRole('heading', { level: 3 })).not.toHaveText(before[1]!);
+    await expect(pickTitles(page).nth(1)).not.toHaveText(before[1]!);
     await expect(page.getByTestId('card-replacing')).toHaveCount(0);
     await expect(cards(page)).toHaveCount(5);
     const after = await titles(page);
     for (const i of [0, 2, 3, 4]) expect(after[i]).toBe(before[i]);
-    await expect(cards(page).nth(1).getByRole('heading', { level: 3 })).toBeFocused();
+    await expect(pickTitles(page).nth(1)).toBeFocused();
     await expect(page.getByTestId('inline-message')).toContainText(t.actions.outOfPicks(before[1]!));
     const replacementRequests = requests;
     expect(replacementRequests).toBeGreaterThan(0);
     await page.getByTestId('inline-message').getByRole('button', { name: t.actions.undo, exact: true }).click();
-    await expect(cards(page).getByRole('heading', { level: 3 })).toHaveText(before);
-    await expect(cards(page).nth(1).getByRole('heading', { level: 3 })).toBeFocused();
+    await expect(pickTitles(page)).toHaveText(before);
+    await expect(pickTitles(page).nth(1)).toBeFocused();
     expect(requests).toBe(replacementRequests);
   } finally {
     release();
     await page.unrouteAll({ behavior: 'wait' });
   }
+});
+
+test('a reply for a pick that is not open any more moves no focus, and the status line says it', async ({ page }) => {
+  await page.goto('/');
+  await mood(page, 'cozy');
+  const before = await titles(page);
+  let release!: () => void;
+  const held = new Promise<void>((resolve) => { release = resolve; });
+  await page.route('**/api/v1/recommend', async (route) => { await held; await route.continue(); });
+  try {
+    await (await showPick(page, 1)).getByRole('button', { name: t.actions.notThis, exact: true }).click();
+    await expect(cards(page).nth(1).getByTestId('card-replacing')).toBeVisible();
+    await showPick(page, 2);
+    await expect(pickTitles(page).nth(2)).toBeFocused();
+    release();
+    await expect(page.getByTestId('picks-status')).toHaveText(t.actions.outOfPicks(before[1]!));
+    await expect(pickTitles(page).nth(1)).not.toHaveText(before[1]!);
+    await expect(cards(page).nth(2)).toBeVisible();
+    await expect(pickTitles(page).nth(2)).toBeFocused();
+  } finally {
+    release();
+    await page.unrouteAll({ behavior: 'wait' });
+  }
+});
+
+test('the keyboard opens another pick: its title takes the focus and the line above counts it', async ({ page }) => {
+  await page.goto('/');
+  await mood(page, 'cozy');
+  const [, , third] = await titles(page);
+  const thumb = page.getByRole('group', { name: t.tonight.yourPicks(5) }).getByRole('button', { name: third!, exact: true });
+  await thumb.focus();
+  await page.keyboard.press('Enter');
+  await expect(pickTitles(page).nth(2)).toBeFocused();
+  await expect(thumb).toHaveAttribute('aria-current', 'true');
+  await expect(page.getByTestId('pick-position')).toHaveText(t.tonight.position(3, 5));
+  await expect(pickTitles(page).nth(2)).toBeInViewport();
 });
 
 test('another mood excludes this visit’s picks and returning restores the same ordered five', async ({ page }) => {
@@ -257,34 +405,25 @@ test('the limits line names the limits and opens them in place', async ({ page }
 
 test.describe('laptop', () => {
   test.use({ viewport: { width: 1440, height: 900 }, isMobile: false, hasTouch: false });
-  test('a card has its title beside the text', async ({ page }) => {
+  test('the request folds into one line, and the other four films stand to the right of the open one', async ({ page }) => {
     await page.goto('/');
     await mood(page, 'cozy');
     await page.evaluate(() => document.fonts.ready);
-    for (const card of await cards(page).all()) {
-      const block = (await card.locator('.card-block').boundingBox())!;
-      const content = (await card.locator('.card-content').boundingBox())!;
-      expect(block.x + block.width).toBeLessThanOrEqual(content.x);
-      expect(Math.abs(block.y - content.y)).toBeLessThanOrEqual(1);
+    await expect(page.locator('.moods')).toBeHidden();
+    await expect(page.getByTestId('folded-name')).toHaveText(t.moods.cozy.label);
+    await expect(page.getByTestId('folded-request')).toContainText('Solo · Any length');
+    const title = (await pickTitles(page).first().boundingBox())!;
+    const others = page.locator('.pick-thumb:not([aria-current])');
+    await expect(others).toHaveCount(4);
+    for (const film of await others.all()) {
+      expect((await film.boundingBox())!.x).toBeGreaterThanOrEqual(title.x + title.width);
+      await expect(film).toBeInViewport({ ratio: 1 });
     }
-  });
-
-  test('the moods stay beside the picks and nothing folds', async ({ page }) => {
-    await page.goto('/');
-    await mood(page, 'cozy');
-    await expect(change(page)).toBeHidden();
-    await expect(page.locator('[data-mood="cozy"]')).toHaveAttribute('aria-pressed', 'true');
-    await expect(page.locator('[data-mood="cozy"] .mood-hint')).toBeVisible();
-    await expect(page.getByLabel(t.tonight.textLabel)).toBeVisible();
-    await expect(page.getByTestId('limits-line')).toBeVisible();
-    expect((await page.locator('.moods').boundingBox())!.width).toBe(280);
   });
 
   test('all moods fit the viewport without wrapped labels or sideways scroll', async ({ page }) => {
     await page.goto('/');
-    await mood(page, 'cozy');
     await page.evaluate(() => document.fonts.ready);
-    await page.evaluate(() => window.scrollTo(0, 0));
     await expect(page.locator('.mood')).toHaveCount(12);
     for (const item of await page.locator('.mood').all()) {
       const box = (await item.boundingBox())!;

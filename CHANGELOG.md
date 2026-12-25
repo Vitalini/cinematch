@@ -9,28 +9,32 @@ no releases yet.
 
 ### Changed
 
-- New look: a neutral page in light and dark, one petrol accent, and red for errors only. Text is
-  larger (14 px at least), no screen but Admin has text in capitals, every control has a wide focus
-  ring, and nothing moves when the system asks for reduced motion.
+- New look: a cinema street at sunset opens Tonight, and every film has a scene of its own, drawn in the
+  browser from its genre, year and tone. The pages are night blue or warm white, with one coral accent. Text
+  is larger (14 px at least), no screen but Admin has text in capitals, every control has a wide focus ring,
+  and nothing moves when the system asks for reduced motion.
 - The line on a card is one full sentence: the loved film it is close to, or two words for how it
   feels. The five lines never repeat each other, and critic scores and awards are no longer in them.
-- A film card opens with its title on a colour for its genre and mood, then the reason, the credits and
-  three actions: Add to list, Not this, Seen it. "More about this film" opens inside the card: the other
-  reasons, how the film feels on four scales next to the films you loved, the facts and your rating.
+- One of the five picks is open at a time, over its scene: title, facts, the reason and three actions: Add
+  to list, Seen it, Not this. The others stand in a row of pictures, and a tap opens one. "More about this
+  film" holds the other reasons, the credits, how the film feels on four scales next to the films you loved,
+  the facts and your rating.
 - Undo, Try again and other messages about a pick show on its card. When no other film fits, the card
   stays and offers to change the limits.
 - Tonight asks with twelve moods, a text field that is always there and one line with the limits, all on
-  the first phone screen. When the films arrive the request folds into a bar with Change, so the first
-  film stands at the top; a laptop shows the moods as a list beside the films.
+  the first phone screen. When the films arrive the request folds into one line with Change, so the first
+  film stands at the top.
 - A new limit asks again at once. A failed request says so in place, with Try again, and keeps the last
   films. A slow one says so after eight seconds. A short set says how many films fit.
 - Tonight keeps the last request while you visit other screens. A reload clears it.
-- Five tabs with words: Tonight, Search, Taste, My list and You. You holds the profile's answers, the
+- Five tabs with words: Tonight, Taste, My list, Search and You. You holds the profile's answers, the
   stats, the hidden films, the theme and Reset profile.
-- Taste shows films in rows with three rating buttons, theme chips and the progress of each pack. The
-  first set after it says how many picks the new ratings changed.
-- My list has two views, Saved and History. A row opens in place, and a removed film can come back with Undo.
-- Search finds films, series and people in rows, and starts with the recent searches and loved films.
+- Taste shows each film as a scene with its three ratings on it. The theme packs and the title search open
+  from two buttons. The first set after it says how many picks the new ratings changed.
+- My list has two views, Saved and History. Saved films stand on their scenes. A row opens in place, and a
+  removed film can come back with Undo.
+- Search finds films, series and people in rows with a small scene, and starts with the recent searches and
+  loved films.
 - A typed request shows each part it read as a chip, and a tap on a chip takes that part back. Words for
   facts the catalog does not hold, such as "silent", are named.
 - When no film fits, Tonight names each limit with the number of films that fit without it.
@@ -95,7 +99,7 @@ no releases yet.
   Taste, About; three-level ratings; search by title, director or actor; a Stats page;
   TV series with seasons seen and watch time; light and dark themes; installable as a PWA.
 - HTTP API under `/api/v1` and a command-line `npm run recommend`.
-- Optional layers, off by default: TMDB posters and rating badge (display only), LLM parsing and
+- Optional layers, off by default: a TMDB rating (display only), LLM parsing and
   reason wording, and an LLM batch tagger.
 - Quiet gate (`npm run gate`): secret scan over the tree and history, personal-data scan, type
   check, lint and unit tests; `npm run gate:full` adds the evaluation gate and e2e specs.
@@ -113,12 +117,9 @@ no releases yet.
 - Stated eras reserve picks when enough films fit. Generic picks spread across eras without leaving avoidable short lists.
 - "Like X" uses shared moods and audience age for tagged seeds, with a similarity share of 0.35.
 
-- Compact pick cards open full reasons, plots and ratings on demand.
 - Reason lines lead with a film fact, without restating the mood.
-- Moods come first; a filters row opens the typed request, runtime and company.
-- Laptop picks use a compact grid.
-- Selected controls share one style, with a six-step type scale.
-- "Not this" and "Hide" replace one card in place; Undo restores it.
+- Selected controls share one style.
+- "Not this" and "Hide this film" replace one card in place; Undo restores it.
 - Films do not repeat across moods in one visit; returning to a mood restores its five picks.
 - Rating packs put primary genres first, with one film per franchise; Animation uses its bucket.
 - Stats omits an unrated series split; films rated Not for me still count toward time watched.
@@ -135,10 +136,6 @@ no releases yet.
   rows expose only whether answers are filled. Marks exports exclude answers; backups contain them.
 
 - Taste shows about 30 films, saves every rating immediately and allows Show my picks at any count.
-  On a phone the theme chips sit in one row that scrolls sideways, so the first films show on the
-  first screen.
-- On a phone the status line with Undo shows at the top of the screen, clear of the next card's
-  controls.
 - Stats shows the three-way rating split, most-loved genres and badges instead of numeric averages
   and a histogram. Counts, watch time, favourites, decades and the timeline remain.
 
@@ -164,7 +161,7 @@ no releases yet.
 
 - Viewers under 18 no longer get films with an estimated minimum age above their own, whatever the rating and intensity.
 - An original or alternate title typed alone, such as "Le Salaire de la peur", reads as the film's own title.
-- Pick cards and Taste tiles show Animation for an animated film instead of its primary genre.
+- Pick cards and Taste rows show Animation for an animated film instead of its primary genre.
 - Never genres are strict: naming one genre lifts only that genre, not other never genres on the same film.
 - Search says when it shows closest titles instead of an exact or prefix match.
 

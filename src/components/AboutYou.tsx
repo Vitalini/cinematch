@@ -13,6 +13,7 @@ import { ChoiceChips } from './ChoiceChips.tsx';
 import { rateFilm } from './feedback-client.ts';
 import { FilmSearch } from './FilmSearch.tsx';
 import { RadioGroup } from './RadioGroup.tsx';
+import { Theatre } from './Theatre.tsx';
 import { markAboutAsked, rememberSummary, type Summary } from './visitor.ts';
 
 export type AboutYouResult = 'saved' | 'skipped' | 'cancelled';
@@ -120,7 +121,8 @@ export function AboutYou({ initial, mode, onDone }: { initial: { birthYear: numb
 
   return (
     <section className="about-step" aria-labelledby={id} data-testid="about-step" data-mode={mode}>
-      <div className="hero hero-compact about-head">
+      <div className="hero hero-compact about-head opening">
+        <Theatre strip />
         <p className="eyebrow visually-hidden-narrow">{t.aboutYou.eyebrow}</p>
         <h1 className="page-title" id={id} ref={heading} tabIndex={-1}>
           {mode === 'first' ? t.aboutYou.title : t.aboutYou.editTitle}
@@ -170,6 +172,7 @@ export function AboutYou({ initial, mode, onDone }: { initial: { birthYear: numb
             disabled={(g) => !loved.includes(g) && (loved.length >= MAX_LOVED_GENRES || never.includes(g))}
             onToggle={(g) => set('lovedGenres', toggled(loved, g))}
             testId="about-loved"
+            grid
             note={
               <span className="choice-note" aria-live="polite" data-testid="about-loved-count">
                 {t.aboutYou.lovedCount(loved.length, MAX_LOVED_GENRES)}
@@ -186,7 +189,7 @@ export function AboutYou({ initial, mode, onDone }: { initial: { birthYear: numb
             </button>
             {more && (
               <div className="about-more-panel" id={`${id}-more`} data-testid="about-more-panel">
-                <ChoiceChips<GenreTheme> legend={t.aboutYou.neverLegend} options={GENRES} selected={never} disabled={(g) => loved.includes(g)} onToggle={(g) => set('neverGenres', toggled(never, g))} testId="about-never" />
+                <ChoiceChips<GenreTheme> legend={t.aboutYou.neverLegend} options={GENRES} selected={never} disabled={(g) => loved.includes(g)} onToggle={(g) => set('neverGenres', toggled(never, g))} testId="about-never" grid />
                 <ChoiceChips legend={t.aboutYou.erasLegend} options={ERAS} selected={answers.eras} onToggle={(e) => set('eras', toggled(answers.eras, e))} testId="about-eras" />
               </div>
             )}

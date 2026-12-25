@@ -1,7 +1,9 @@
 import { expect, test, type Page } from '@playwright/test';
-import { choosePack, openTaste, packProgress, ratingOf, showAllFilms, tasteRows } from './taste.ts';
+import { choosePack, openPacks, openTaste, packProgress, ratingOf, showAllFilms, tasteRows } from './taste.ts';
 import { t } from '../src/i18n/index.ts';
 import { readFixture } from '../src/db/load-fixture.ts';
+import { titlesOf } from './pick-helpers.ts';
+import { openIn } from './theme.ts';
 
 /** Sets the year in About you, opened from You; an empty value removes it. */
 async function setYear(page: Page, year: string) {
@@ -57,7 +59,7 @@ test('a child’s year gives child-safe cozy picks until it is changed or remove
   await expect(page.getByTestId('understood-suitability')).toHaveText(t.understood.suitability.child);
   const familyTitles = ['Paddington 2', 'My Neighbor Totoro', "Kiki's Delivery Service", 'Coco', 'Groundhog Day', 'Pride & Prejudice', 'Perfect Days', 'The Straight Story', 'Still Walking'];
   await expect(page.getByTestId('film-card')).toHaveCount(5);
-  for (const title of await page.getByTestId('film-card').getByRole('heading').allTextContents()) {
+  for (const title of await titlesOf(page)) {
     expect(familyTitles).toContain(title);
   }
   for (const year of ['1990', '']) {
@@ -121,11 +123,13 @@ test('Drama loads its pack and ten ratings earn Drama Explorer on Taste and Stat
 for (const colorScheme of ['light', 'dark'] as const) {
   test(`the packs wrap on a 390 px phone, and All packs opens every one in place, ${colorScheme}`, async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
-    await page.emulateMedia({ colorScheme });
+    await openIn(page, colorScheme);
     await openTaste(page);
     const { themes } = (await (await page.request.get('/api/v1/onboarding')).json()) as { themes: { id: string; pack: boolean }[] };
     const packs = themes.filter((th) => th.pack).map((th) => th.id);
     expect(packs.length).toBeGreaterThan(3);
+    await openPacks(page);
+    await expect(page.getByRole('group', { name: `${t.onboarding.packLabel} ${t.onboarding.wellKnown}`, exact: true })).toBeVisible();
     const chips = page.getByTestId('theme-chip');
     const expectWrapped = async () => {
       expect(await page.getByTestId('pack-chips').evaluate((el) => el.scrollWidth - el.clientWidth)).toBe(0);
@@ -142,5 +146,7 @@ for (const colorScheme of ['light', 'dark'] as const) {
     await page.getByTestId('all-packs').click();
     await expect(chips).toHaveCount(4);
     await expect(chips.last()).toHaveAttribute('aria-pressed', 'true');
+    // The button over the films says which pack they are from.
+    await expect(page.getByTestId('packs-toggle')).toContainText((await chips.last().locator('span').first().textContent())!);
   });
 }

@@ -1,6 +1,6 @@
 'use client';
 
-import { SearchX } from 'lucide-react';
+import { ArrowRight, Check, Plus, Search, SearchX } from 'lucide-react';
 import Link from 'next/link';
 import { useEffect, useId, useLayoutEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { t } from '../i18n/index.ts';
@@ -107,9 +107,11 @@ export function SearchResults({ initial, person, loved }: { initial: SearchAnswe
           {t.search.fieldLabel}
         </label>
         <div className="text-row">
+          <Search className="icon" aria-hidden="true" />
           <input id={id} ref={field} name="q" className="search-input" type="search" value={q} placeholder={t.search.fieldLabel} autoComplete="off" enterKeyHint="search" onChange={(e) => type(e.target.value)} />
           <button type="submit" className="button">
             {t.search.submit}
+            <ArrowRight className="icon" aria-hidden="true" />
           </button>
         </div>
         <p className="help">{t.search.help}</p>
@@ -254,12 +256,12 @@ function Answer({ answer, person }: { answer: SearchAnswer; person?: PersonHit }
     <>
       {films.length > 0 && (
         <Group title={person ? person.name : t.search.films} note={person && personLine(person)}>
-          <ul className="film-rows">{films.map(filmRow)}</ul>
+          <ul className="film-rows film-rows-crops">{films.map(filmRow)}</ul>
         </Group>
       )}
       {series.length > 0 && (
         <Group title={t.search.series}>
-          <ul className="film-rows">
+          <ul className="film-rows film-rows-crops">
             {series.map((h) => (
               <SeriesRow key={h.series.id} series={h.series} initial={h.state} changes={changes} />
             ))}
@@ -319,11 +321,13 @@ function SearchFilmRow({
       id={film.id}
       testId="search-film"
       title={film.title}
+      art={film}
       facts={filmFacts(film)}
       line={[state, reason].filter(Boolean).join(' · ')}
       action={
-        <button type="button" className="button button-ghost button-small" aria-pressed={onList} aria-label={t.search.actionLabel(listAction, film.title)} onClick={onToggleList} data-action="watchlist">
-          {listAction}
+        <button type="button" className="button button-ghost button-small film-row-action" aria-pressed={onList} aria-label={t.search.actionLabel(listAction, film.title)} onClick={onToggleList} data-action="watchlist">
+          {onList ? <Check className="icon" aria-hidden="true" /> : <Plus className="icon" aria-hidden="true" />}
+          <span>{listAction}</span>
         </button>
       }
       open={open}

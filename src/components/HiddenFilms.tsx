@@ -2,10 +2,11 @@
 
 import { EyeOff } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
-import { genreLabel, t } from '../i18n/index.ts';
+import { t } from '../i18n/index.ts';
 import { isAbort } from './api-client.ts';
 import { fetchLists, removeFromList, sendReaction, type ListEntry } from './feedback-client.ts';
-import { cardGenre } from './film-label.ts';
+import { filmFacts } from './film-label.ts';
+import { FilmArt } from './FilmArt.tsx';
 import { InlineMessage, messageOf, type CardMessage } from './InlineMessage.tsx';
 import { LOAD_LIMIT_MS, LOAD_SLOW_MS, LoadError, loadErrorText, SlowNote, useSlow } from './LoadState.tsx';
 
@@ -52,7 +53,7 @@ export function HiddenFilms() {
     );
   return (
     <>
-      <ul className="hidden-films" data-testid="hidden">
+      <ul className="film-rows film-rows-crops" data-testid="hidden">
         {load.films.map((entry) => (
           <HiddenRow key={entry.film.id} film={entry.film} say={setSaid} />
         ))}
@@ -91,18 +92,22 @@ function HiddenRow({ film, say }: { film: ListEntry['film']; say(text: string): 
       busy.current = false;
     }
   };
-  const genre = cardGenre(film);
   return (
-    <li className="hidden-film" data-testid="hidden-film">
-      <div>
-        <h2 className="hidden-film-title">{film.title}</h2>
-        <p className="note">{[film.year, genre && genreLabel(genre)].filter(Boolean).join(' · ')}</p>
+    <li className="film-row film-row-head" data-testid="hidden-film">
+      <div className="film-row-main">
+        <div className="film-row-crop">
+          <FilmArt film={film} size="thumb" />
+        </div>
+        <div className="film-row-text">
+          <h2 className="film-row-title">{film.title}</h2>
+          <p className="film-row-meta">{filmFacts(film)}</p>
+        </div>
       </div>
       <div ref={actions}>
         {failed ? (
           <InlineMessage message={failed} />
         ) : hidden ? (
-          <button type="button" className="button button-ghost button-small" aria-label={t.hidden.showAgainLabel(film.title)} onClick={() => void setTo(false)}>
+          <button type="button" className="button button-ghost button-small film-row-action" aria-label={t.hidden.showAgainLabel(film.title)} onClick={() => void setTo(false)}>
             {t.hidden.showAgain}
           </button>
         ) : (

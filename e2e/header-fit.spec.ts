@@ -6,7 +6,7 @@ import { CONSUMER_ROUTES, fillProfile, openRoute } from './consumer-routes.ts';
 const WIDTHS = [320, 360, 390, 768, 900, 1000, 1100, 1280, 1440, 1680];
 const LAPTOP = 1000;
 
-const WORDS = [t.nav.tonight, t.nav.search, t.nav.taste, t.nav.list, t.nav.you];
+const WORDS = [t.nav.tonight, t.nav.taste, t.nav.list, t.nav.search, t.nav.you];
 
 /** The tab each address belongs to; an address with no page belongs to none. */
 const TAB: Record<string, string | null> = {
@@ -31,15 +31,17 @@ const measureNav = (page: Page) =>
     const links = [...document.querySelectorAll<HTMLElement>('header a[href]:not(.wordmark)')].filter((a) => a.offsetParent || getComputedStyle(a.closest('nav')!).position === 'fixed');
     const boxes = links.map((a) => a.getBoundingClientRect());
     const masthead = document.querySelector<HTMLElement>('.masthead')!;
+    const dock = document.querySelector('.site-nav')!.getBoundingClientRect();
     return {
       words: links.map((a) => a.querySelector('span')!.textContent),
       current: links.filter((a) => a.getAttribute('aria-current') === 'page').map((a) => a.textContent),
       misfits: links.filter((a) => a.querySelector('span')!.getClientRects().length > 1 || a.scrollWidth > a.clientWidth).map((a) => a.textContent),
       onScreen: boxes.every((b) => b.left >= 0 && b.right <= innerWidth && b.top >= 0 && b.bottom <= innerHeight),
       icons: links.filter((a) => a.querySelector('svg')!.getBoundingClientRect().width > 0).length,
-      top: Math.min(...boxes.map((b) => b.top)),
+      dock: { height: dock.height, gap: innerHeight - dock.bottom },
+      headHeight: masthead.offsetHeight,
       fontSize: Math.min(...links.map((a) => parseFloat(getComputedStyle(a).fontSize))),
-      otherControls: document.querySelectorAll('header :is(button, input)').length,
+      otherControls: [...document.querySelectorAll('header :is(button, input)')].map((el) => el.getAttribute('data-testid')),
       overflow: Math.max(masthead.scrollWidth - masthead.clientWidth, document.documentElement.scrollWidth - innerWidth),
     };
   });
@@ -60,13 +62,16 @@ for (const width of WIDTHS) {
       expect.soft(nav.current, `${at}: current`).toEqual(tab ? [tab] : []);
       expect.soft(nav.misfits, `${at}: words that do not fit`).toEqual([]);
       expect.soft(nav.onScreen, `${at}: every link on screen`).toBe(true);
-      expect.soft(nav.fontSize, `${at}: text size`).toBeGreaterThanOrEqual(14);
-      expect.soft(nav.otherControls, `${at}: other controls`).toBe(0);
+      expect.soft(nav.fontSize, `${at}: text size`).toBeGreaterThanOrEqual(width < LAPTOP ? 12 : 15);
+      expect.soft(nav.otherControls, `${at}: other controls`).toEqual(['theme-button']);
       expect.soft(nav.overflow, `${at}: sideways scroll`).toBeLessThanOrEqual(0);
-      // A bar at the bottom with icons on a phone, one row at the top on a laptop.
+      // A dock with icons 10 px above the bottom of a phone, one row at the top on a laptop.
       expect.soft(nav.icons, `${at}: icons`).toBe(width < LAPTOP ? 5 : 0);
-      if (width < LAPTOP) expect.soft(nav.top, at).toBeGreaterThanOrEqual(844 - 66);
-      else expect.soft(nav.top, at).toBeLessThan(76);
+      if (width < LAPTOP) {
+        expect.soft(nav.dock.gap, `${at}: gap under the dock`).toBeCloseTo(10, 0);
+        expect.soft(nav.dock.height, `${at}: height of the dock`).toBeLessThanOrEqual(70);
+      }
+      expect.soft(nav.headHeight, `${at}: height of the header`).toBeLessThanOrEqual(width < LAPTOP ? 66 : 90);
     }
     await context.close();
   });

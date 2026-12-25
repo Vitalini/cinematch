@@ -1,9 +1,10 @@
 import { expect, test, type Page } from '@playwright/test';
-import { showAllFilms } from './taste.ts';
+import { openPacks, showAllFilms } from './taste.ts';
 import { t } from '../src/i18n/index.ts';
 import { aboutShort } from '../src/components/about-sentence.ts';
 import { EMPTY_ABOUT, type AboutYou } from '../src/server/about-answers.ts';
 import { expectInHistory } from './lists.ts';
+import { inTheme } from './theme.ts';
 
 const answers: AboutYou = {
   watchWith: ['partner'], lovedGenres: ['comedy', 'drama'], neverGenres: ['thriller'],
@@ -225,6 +226,7 @@ test('edit pre-fills all answers, saves changes and orders the Taste themes', as
   await expect(themes.nth(0)).toHaveAttribute('data-testid', 'pack-default');
   await expect(themes.nth(1)).toHaveAttribute('data-theme', 'comedy');
   await expect(themes.nth(2)).toHaveAttribute('data-theme', 'drama');
+  await openPacks(page);
   await page.getByTestId('all-packs').click();
   await expect(page.getByTestId('theme-chip').and(page.locator('[data-theme="crime"]'))).toHaveCount(0);
 });
@@ -293,7 +295,8 @@ test('an existing profile sees the films rather than a forced form', async ({ pa
 
 for (const colorScheme of ['light', 'dark'] as const) {
   test.describe(`${colorScheme} phone`, () => {
-    test.use({ viewport: { width: 390, height: 844 }, colorScheme });
+    inTheme(colorScheme);
+    test.use({ viewport: { width: 390, height: 844 } });
     test('the form has no sideways scroll and the sticky bar stays visible', async ({ page }) => {
       await page.goto('/onboarding');
       await expect(page.getByTestId('about-step')).toBeVisible();
@@ -312,7 +315,7 @@ for (const colorScheme of ['light', 'dark'] as const) {
         }
       }
     });
-    test('the About you head is no taller than the Taste head it replaces', async ({ page }) => {
+    test('the About you head is taller than the Taste head it replaces by its picture and one line of title at most', async ({ page }) => {
       // The form replaces the Taste head shown with the skeleton, so the Taste data is held until that head is measured.
       let release!: () => void;
       const held = new Promise<void>((resolve) => (release = resolve));
@@ -325,8 +328,12 @@ for (const colorScheme of ['light', 'dark'] as const) {
       const taste = (await page.locator('.hero').boundingBox())!;
       release();
       await expect(page.getByTestId('about-step')).toBeVisible();
-      const head = (await page.getByTestId('about-step').locator('.hero').boundingBox())!;
-      expect(head.height).toBeLessThanOrEqual(taste.height);
+      const hero = page.getByTestId('about-step').locator('.hero');
+      const head = (await hero.boundingBox())!;
+      // The picture with the gap under it: 96 px and 16 px.
+      const picture = 112;
+      const line = await hero.getByRole('heading', { level: 1 }).evaluate((h1) => parseFloat(getComputedStyle(h1).lineHeight));
+      expect(head.height).toBeLessThanOrEqual(taste.height + picture + line);
       expect(head.width).toBeLessThanOrEqual(390);
     });
   });

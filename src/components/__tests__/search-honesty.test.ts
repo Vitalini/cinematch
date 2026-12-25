@@ -6,7 +6,7 @@ import type { SearchAnswer, SearchHit, SeedFilm } from '../../server/api.ts';
 import type { FilmView } from '../../server/films.ts';
 import type { PersonHit } from '../../server/search.ts';
 import { AddedStatus, FilmSearch } from '../FilmSearch.tsx';
-import { titleAndYear } from '../film-label.ts';
+import { filmFacts, titleAndYear } from '../film-label.ts';
 import { SearchResults } from '../SearchResults.tsx';
 
 const film = (id: string, title: string, year: number): FilmView => ({ id, title, year, runtimeMin: 116, genres: ['science_fiction'], primaryGenre: 'science_fiction', excerpt: null, wikipediaUrl: null, directors: [], criticScore: null, awardWins: 0 });
@@ -58,7 +58,7 @@ describe('the start and the rows of Search', () => {
   it('shows a listed film, a rating over it and the way a film was found', () => {
     const f = film('Q1', 'Arrival', 2016);
     const row = (state: Partial<FilmHit['state']>, via?: FilmHit['via']) => search({ query: 'arrival', results: [{ ...hit(f), state: { ...hit(f).state, ...state }, ...(via && { via }) }] });
-    expect(row({})).toMatch(/<button[^>]*aria-pressed="false"[^>]*data-action="watchlist"[^>]*>Add to list</);
+    expect(row({})).toMatch(/<button[^>]*aria-pressed="false"[^>]*data-action="watchlist"[^>]*>.*?<span>Add to list</);
     const listed = row({ onList: true });
     expect(listed).toContain(`data-testid="row-line">${t.search.onList}<`);
     expect(listed).toMatch(/aria-pressed="true"[^>]*data-action="watchlist"/);
@@ -105,6 +105,6 @@ describe('films of one title', () => {
     const frozen = [film('Q246283', 'Frozen', 2013), film('Q887961', 'Frozen', 2010)];
     expect(frozen.map(titleAndYear)).toEqual(['Frozen · 2013', 'Frozen · 2010']);
     const html = search({ query: 'frozen', results: frozen.map(hit) });
-    for (const f of frozen) expect(html).toContain(`>${f.year} · ${t.card.minutes(116)}`);
+    for (const f of frozen) expect(html).toContain(`>${filmFacts({ ...f, runtimeMin: 116 })}`);
   });
 });

@@ -106,11 +106,27 @@ describe('a request answered with no picks', () => {
   });
 });
 
+describe('the open film', () => {
+  it('is the first one: the other cards are in the page and hidden, and a row names all five', () => {
+    const html = render({ items: range(1, 5) });
+    expect(html.match(/<li[^>]*>/g)!.map((li) => li.includes('hidden'))).toEqual(expect.arrayContaining([false, true]));
+    expect(html.match(/<li hidden="">/g)).toHaveLength(4);
+    expect(html.match(/class="card-scene"/g)).toHaveLength(1);
+    const thumbs = [...html.matchAll(/<button[^>]*class="pick-thumb"[^>]*>/g)].map((m) => m[0]);
+    expect(thumbs.map((b) => b.match(/aria-label="([^"]*)"/)?.[1])).toEqual(range(1, 5).map((p) => p.film.title));
+    expect(thumbs.map((b) => b.includes('aria-current="true"'))).toEqual([true, false, false, false, false]);
+  });
+
+  it('has no row when it is the only film', () => {
+    expect(render({ items: range(1, 1) })).not.toContain('pick-thumbs');
+  });
+});
+
 describe('pages of picks', () => {
   it('offers five more under a full first page, with no page line', () => {
     const html = render({ items: range(1, 5), more: true });
     expect(html).toMatch(/<button[^>]*data-testid="more-picks">Show five more</);
-    expect(html.indexOf('more-picks')).toBeGreaterThan(html.lastIndexOf('Film 5'));
+    expect(html.indexOf('more-picks')).toBeGreaterThan(html.indexOf('data-testid="pick-thumbs"'));
     expect(html).not.toContain('picks-page');
     expect(html).not.toContain('picks-restart');
     expect(html).toMatch(/<ol class="card-list" start="1"/);
@@ -126,11 +142,11 @@ describe('pages of picks', () => {
     expect(render({ items: range(1, 5) })).not.toContain('short-set');
   });
 
-  it('says how many films fit the mood with kids above a page filled from close moods, on the first page only', () => {
+  it('says how many films fit the mood with kids of a page filled from close moods, on the first page only', () => {
     const html = render({ items: range(1, 5), understood: { company: 'kids', moodId: 'scary', kidsFill: { fit: 1, moods: ['dark_gritty'] } } });
     expect(html).toContain(`data-testid="kids-fill">${t.tonight.kidsFill(1)}<`);
     expect(t.tonight.kidsFill(3)).toBe('Only 3 films fit this mood with kids. Close ones follow.');
-    expect(html.indexOf('kids-fill')).toBeLessThan(html.indexOf('Film 1'));
+    expect(html.indexOf('kids-fill')).toBeGreaterThan(html.indexOf('data-testid="pick-thumbs"'));
     expect(render({ items: range(6, 10), page: 2, understood: { kidsFill: { fit: 1, moods: ['dark_gritty'] } } })).not.toContain('kids-fill');
     expect(render({ items: range(1, 5) })).not.toContain('kids-fill');
   });
@@ -168,9 +184,9 @@ describe('a request that failed', () => {
     expect(html.match(/data-testid="film-card"/g)).toHaveLength(5);
   });
 
-  it('puts the message of a next page where it was asked for, under the cards', () => {
+  it('puts the message of a next page where it was asked for, under the films', () => {
     const html = render({ items: range(1, 5), more: true, failed: 'page' });
-    expect(html.indexOf('picks-error')).toBeGreaterThan(html.lastIndexOf('Film 5'));
+    expect(html.indexOf('picks-error')).toBeGreaterThan(html.indexOf('data-testid="pick-thumbs"'));
     expect(html.indexOf('picks-error')).toBeLessThan(html.indexOf('more-picks'));
   });
 });

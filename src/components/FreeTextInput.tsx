@@ -1,5 +1,6 @@
 'use client';
 
+import { ArrowRight, Sparkle } from 'lucide-react';
 import { useId, type FormEvent, type Ref } from 'react';
 import { t } from '../i18n/index.ts';
 
@@ -12,10 +13,11 @@ export function FreeTextInput({ text, onChange, onSubmit, ref }: { text: string;
   };
   return (
     <form className="text-form" onSubmit={submit} role="search">
-      <label className="field-label" htmlFor={id}>
+      <label className="visually-hidden" htmlFor={id}>
         {t.tonight.textLabel}
       </label>
       <div className="text-row">
+        <Sparkle className="icon" aria-hidden="true" />
         <input
           id={id}
           ref={ref}
@@ -30,6 +32,7 @@ export function FreeTextInput({ text, onChange, onSubmit, ref }: { text: string;
         />
         <button className="button" type="submit" disabled={!text.trim()}>
           {t.tonight.textSubmit}
+          <ArrowRight className="icon" aria-hidden="true" />
         </button>
       </div>
     </form>

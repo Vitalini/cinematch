@@ -1,19 +1,20 @@
 import { expect, test, type Page } from '@playwright/test';
 import { t } from '../src/i18n/index.ts';
 import { expectInHistory, listRow, openRow, searchRow } from './lists.ts';
+import { pickCards as cards, pickTitles, showPick } from './pick-helpers.ts';
 import { openTaste } from './taste.ts';
 
-const cards = (page: Page) => page.getByTestId('film-card');
 /** The message in a row of Search, and what is read out. */
 const message = (page: Page) => page.getByTestId('inline-message');
 const said = (page: Page) => page.getByTestId('lists-status');
-const card = (page: Page, title: string) => cards(page).filter({ has: page.getByRole('heading', { name: title, exact: true }) });
+const card = (page: Page, title: string) => cards(page).filter({ has: page.locator(`h3:text-is(${JSON.stringify(title)})`) });
 
 test('one OK tap saves a pick to History and excludes it from the next picks', async ({ page }) => {
   await page.goto('/');
   await page.getByRole('button', { name: /^Cozy/ }).click();
   await expect(cards(page)).toHaveCount(5);
-  const title = (await cards(page).nth(1).getByRole('heading').textContent())!;
+  const title = (await pickTitles(page).nth(1).textContent())!;
+  await showPick(page, 1);
   await card(page, title).locator('[data-action="seen"]').click();
   await expect(card(page, title).getByTestId('rating-choice')).toBeVisible();
   await expect(card(page, title).getByRole('radio').first()).toBeFocused();

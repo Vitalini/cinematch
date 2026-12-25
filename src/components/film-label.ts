@@ -13,8 +13,14 @@ export const cardGenre = (f: Pick<FilmView, 'genres' | 'primaryGenre'>) => (f.ge
 /** The genre a card shows and is coloured by: `cardGenre`, else the first bucket the film has. */
 export const shownGenre = (f: Pick<FilmView, 'genres' | 'primaryGenre'>) => cardGenre(f) ?? f.genres[0];
 
-/** The facts of a film in one line: "2021 · 155 min · Science fiction". */
-export const filmFacts = (film: FilmView) => {
+/**
+ * The facts of a film in one line, without the ones nobody knows: "2021 · 155 min · Science fiction".
+ * A line breaks before a dot, and a fact stays whole.
+ */
+export const filmFacts = (film: Pick<FilmView, 'year' | 'runtimeMin' | 'genres' | 'primaryGenre'>) => {
   const genre = shownGenre(film);
-  return [film.year, film.runtimeMin != null ? t.card.minutes(film.runtimeMin) : t.card.unknownRuntime, genre ? genreLabel(genre) : null].filter((x) => x != null).join(' · ');
+  return [film.year, film.runtimeMin != null && t.card.minutes(film.runtimeMin), genre && genreLabel(genre)]
+    .filter(Boolean)
+    .map((fact) => String(fact).replaceAll(' ', '\u00a0'))
+    .join(' ·\u00a0');
 };

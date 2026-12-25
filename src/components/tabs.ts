@@ -1,7 +1,7 @@
 /** The five places of the app, in the order of the bar. */
-export type TabId = 'tonight' | 'search' | 'taste' | 'list' | 'you';
+export type TabId = 'tonight' | 'taste' | 'list' | 'search' | 'you';
 
-export const TAB_HREF: Record<TabId, string> = { tonight: '/', search: '/search', taste: '/onboarding', list: '/list', you: '/you' };
+export const TAB_HREF: Record<TabId, string> = { tonight: '/', taste: '/onboarding', list: '/list', search: '/search', you: '/you' };
 
 /** The screens inside a tab, besides the tab's own address. */
 const INSIDE: Record<string, TabId> = { '/stats': 'you', '/about': 'you' };

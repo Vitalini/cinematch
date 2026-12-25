@@ -1,6 +1,6 @@
 'use client';
 
-import { useLayoutEffect, useRef } from 'react';
+import { ArrowLeft } from 'lucide-react';
 import { t } from '../i18n/index.ts';
 import type { Query } from './tonight-session.ts';
 
@@ -11,35 +11,27 @@ export function requestName(q: Query): string {
 }
 
 /**
- * The request folded into a bar at the top of the picks, with the limits in force and the way back
- * to the chooser. It sticks while the page scrolls, and its height becomes the page's scroll
- * padding, so a control reached with Tab never lands behind it.
+ * The request folded into one line over the picture of the open film: its name, the way back to the
+ * chooser, which pick is open (`position`) and the limits in force. It scrolls away with the page.
  */
-export function FoldedRequest({ query, limits, onChange }: { query: Query; limits: string; onChange(): void }) {
-  const bar = useRef<HTMLDivElement>(null);
-  useLayoutEffect(() => {
-    const root = document.documentElement;
-    const observer = new ResizeObserver(([entry]) => {
-      const el = entry!.target as HTMLElement;
-      root.style.setProperty('--folded-bar', getComputedStyle(el).position === 'sticky' ? `${el.offsetHeight}px` : '0px');
-    });
-    observer.observe(bar.current!);
-    return () => {
-      observer.disconnect();
-      root.style.removeProperty('--folded-bar');
-    };
-  }, []);
+export function FoldedRequest({ query, limits, position, onChange }: { query: Query; limits: string; position: string; onChange(): void }) {
   return (
-    <div className="folded" role="group" aria-label={t.tonight.request} ref={bar} data-testid="folded-request">
-      <div className="folded-text">
+    <div className="folded" role="group" aria-label={t.tonight.request} data-testid="folded-request">
+      <div className="folded-pill">
+        <ArrowLeft className="icon" aria-hidden="true" />
         <p className="folded-name" data-testid="folded-name">
           {requestName(query)}
         </p>
-        <p className="folded-limits">{limits}</p>
+        <button type="button" className="link-button" onClick={onChange} data-testid="request-change">
+          {query.kind === 'text' ? t.tonight.editText : t.tonight.changeMood}
+        </button>
       </div>
-      <button type="button" className="button button-ghost button-small" onClick={onChange} data-testid="request-change">
-        {query.kind === 'text' ? t.tonight.editText : t.tonight.changeMood}
-      </button>
+      {position && (
+        <p className="folded-position" data-testid="pick-position" data-short={position.match(/\d+/g)?.join('/')}>
+          <span>{position}</span>
+        </p>
+      )}
+      <p className="folded-limits">{limits}</p>
     </div>
   );
 }

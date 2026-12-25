@@ -11,5 +11,9 @@ export const metadata: Metadata = { title: t.meta.onboardingTitle };
  */
 export default async function OnboardingPage({ searchParams }: { searchParams: Promise<{ about?: string | string[] }> }) {
   const editing = (await searchParams).about === 'edit';
-  return <Onboarding key={String(editing)} editing={editing} />;
+  return (
+    <div className="library">
+      <Onboarding key={String(editing)} editing={editing} />
+    </div>
+  );
 }

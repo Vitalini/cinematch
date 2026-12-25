@@ -1,7 +1,8 @@
 'use client';
 
+import { ArrowRight, ChevronDown, Search, SlidersHorizontal } from 'lucide-react';
 import { useRouter } from 'next/navigation';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { Axes } from '../engine/types.ts';
 import { t } from '../i18n/index.ts';
 import type { AboutYou as Answers } from '../server/about-answers.ts';
@@ -16,8 +17,9 @@ import { badgeName, newlyEarned, type Badge } from './Badges.tsx';
 import { FeelScales } from './FeelScales.tsx';
 import { FilmSearch } from './FilmSearch.tsx';
 import type { CardMessage } from './InlineMessage.tsx';
-import { PackChips, PackProgressLine, type PackProgress } from './PackChips.tsx';
+import { packIds, packName, PackChips, PackProgressLine, type PackProgress } from './PackChips.tsx';
 import { TasteRow } from './TasteRow.tsx';
+import { Theatre } from './Theatre.tsx';
 import { noteRating } from './tonight-session.ts';
 import { storedRating, useRatings, type StoredRating } from './useRatings.ts';
 import { aboutAsked, showAboutStep } from './visitor.ts';
@@ -32,6 +34,8 @@ const BADGES_DELAY_MS = 400;
 /** How many films show before "Show more", not counting those added from search. */
 const ROWS_SHOWN = 6;
 const LAST_RATED_SHOWN = 4;
+/** What opens in place over the films. */
+type Panel = 'packs' | 'search';
 const TASTE_TITLE_ID = 'onboarding-title';
 
 const fetchTaste = (signal?: AbortSignal) => api<Taste>('/api/v1/onboarding', { signal });
@@ -44,7 +48,8 @@ function firstView(taste: Taste, editing: boolean): View {
 
 /**
  * The Taste screen. A fresh profile first gets the About you form (Continue or Skip); then it shows
- * film search, the packs, and the films of the chosen pack, one per row: six, then "Show more".
+ * the films of the chosen pack as scenes to rate: six, then "Show more". The packs and the film search
+ * open in place from two buttons over the films, one at a time.
  * Every tap saves at once through one queue; nothing waits for a count, and "Show my picks" always
  * works. Saved answers reload the films and packs, which follow them and the viewer's age rule.
  * `editing` is the same form as a task of You: it goes back there when it is saved or cancelled.
@@ -74,6 +79,8 @@ export function Onboarding({ editing = false }: { editing?: boolean }) {
   const [messages, setMessages] = useState<ReadonlyMap<string, CardMessage>>(new Map());
   const [loadFailure, setLoadFailure] = useState<string | null>(null);
   const [leaving, setLeaving] = useState(false);
+  const [panel, setPanel] = useState<Panel | null>(null);
+  const searchPanel = useRef<HTMLDivElement>(null);
   /** The form just closed: the Taste head takes the focus once the films are back. */
   const focusHead = useRef(false);
   /** The film whose rating takes the focus after the next render. */
@@ -141,13 +148,18 @@ export function Onboarding({ editing = false }: { editing?: boolean }) {
     focusFilm.current = null;
   });
 
+  useEffect(() => {
+    if (panel === 'search') searchPanel.current?.querySelector('input')?.focus({ preventScroll: true });
+  }, [panel]);
+
   const taste = load.status === 'ready' ? load.taste : null;
   const initial = useMemo(() => new Map<string, StoredRating | null>(taste?.ratings.map((r) => [r.filmId, storedRating(r.kind, r.rating)])), [taste]);
 
   const head = editing ? (
     <>
       <BackLink to="you" />
-      <div className="hero hero-compact about-head">
+      <div className="hero hero-compact about-head opening">
+        <Theatre strip />
         <h1 className="page-title">{t.aboutYou.editTitle}</h1>
       </div>
     </>
@@ -276,6 +288,8 @@ export function Onboarding({ editing = false }: { editing?: boolean }) {
     router.push('/');
   };
 
+  const toggle = (name: Panel) => setPanel((open) => (open === name ? null : name));
+
   const levels = ratings.levels(initial);
   /** The starting pack holds every rated film, so it counts them all; a theme counts toward its badges. */
   const progressOf = (id: ThemeId | null): PackProgress | null => {
@@ -292,27 +306,47 @@ export function Onboarding({ editing = false }: { editing?: boolean }) {
 
   return (
     <>
-      <TasteHero />
+      <TasteHero>
+        <button type="button" className="button" onClick={() => void showPicks()} data-testid="onboarding-continue">
+          {leaving ? t.onboarding.saving : t.onboarding.continue}
+          <ArrowRight className="icon" aria-hidden="true" />
+        </button>
+      </TasteHero>
       <div className="onboarding">
-        <p className="taste-total">
-          <span role="status" data-testid="progress">
-            <strong>{levels.length}</strong> {t.onboarding.total(levels.length)}
-          </span>{' '}
-          {t.onboarding.totalHelp}
-        </p>
-        <FilmSearch
-          label={t.onboarding.searchLabel}
-          placeholder={t.onboarding.searchPlaceholder}
-          find={t.onboarding.searchFind}
-          action={t.onboarding.searchAdd}
-          actionLabel={t.onboarding.searchAddLabel}
-          doneLabel={t.onboarding.searchAdded}
-          isPicked={(id) => added.some((f) => f.id === id)}
-          closeOnPick
-          onPick={add}
-          onUndo={takeBack}
-        />
-        <PackChips themes={data.themes} progressOf={progressOf} active={pack} onChoose={(id) => void choosePack(id)} />
+        <div className="taste-tools">
+          {packIds(data.themes).length > 0 && (
+            <button type="button" className="button button-ghost" id="taste-packs-toggle" aria-expanded={panel === 'packs'} aria-controls="taste-packs" onClick={() => toggle('packs')} data-testid="packs-toggle">
+              <SlidersHorizontal className="icon" aria-hidden="true" />
+              <span>
+                <span className="visually-hidden">{t.onboarding.packLabel} </span>
+                {packName(pack)}
+              </span>
+              <ChevronDown className="icon taste-tools-chevron" aria-hidden="true" />
+            </button>
+          )}
+          <button type="button" className="link-button" id="taste-search-toggle" aria-expanded={panel === 'search'} aria-controls="taste-search" onClick={() => toggle('search')} data-testid="search-toggle">
+            <Search className="icon" aria-hidden="true" />
+            {t.onboarding.searchOpen}
+          </button>
+        </div>
+        <div className="taste-panel" id="taste-packs" role="group" aria-labelledby="taste-packs-toggle" hidden={panel !== 'packs'}>
+          <PackChips themes={data.themes} progressOf={progressOf} active={pack} onChoose={(id) => void choosePack(id)} />
+        </div>
+        {/* Kept while closed: the last film added can still be taken back. */}
+        <div className="taste-panel" id="taste-search" role="group" aria-labelledby="taste-search-toggle" hidden={panel !== 'search'} ref={searchPanel}>
+          <FilmSearch
+            label={t.onboarding.searchLabel}
+            placeholder={t.onboarding.searchPlaceholder}
+            find={t.onboarding.searchFind}
+            action={t.onboarding.searchAdd}
+            actionLabel={t.onboarding.searchAddLabel}
+            doneLabel={t.onboarding.searchAdded}
+            isPicked={(id) => added.some((f) => f.id === id)}
+            closeOnPick
+            onPick={add}
+            onUndo={takeBack}
+          />
+        </div>
 
         <section className="taste-films" aria-labelledby="taste-films-title">
           <h2 className="visually-hidden" id="taste-films-title">
@@ -323,8 +357,6 @@ export function Onboarding({ editing = false }: { editing?: boolean }) {
               {loadFailure}
             </p>
           )}
-          {progress && <PackProgressLine progress={progress} />}
-          <div role="status">{won && <p data-testid="badge-won">{t.badges.won(won)}</p>}</div>
           <ul className={packLoading ? 'taste-rows is-loading' : 'taste-rows'} aria-busy={packLoading}>
             {shownRows.map((f) => (
               <TasteRow key={f.id} film={f} level={levelOf(f.id)} message={messages.get(f.id)} onRate={(next) => rate(f, next)} />
@@ -343,10 +375,16 @@ export function Onboarding({ editing = false }: { editing?: boolean }) {
               {t.onboarding.showMore}
             </button>
           )}
-          <div className="sticky-actions taste-bar">
-            <button type="button" className="button" onClick={() => void showPicks()} data-testid="onboarding-continue">
-              {leaving ? t.onboarding.saving : t.onboarding.continue}
-            </button>
+          {/* Under the films: what the ratings change here moves no film. */}
+          <div className="taste-tally">
+            <div role="status">{won && <p data-testid="badge-won">{t.badges.won(won)}</p>}</div>
+            {progress && <PackProgressLine progress={progress} />}
+            <p className="taste-total">
+              <span role="status" data-testid="progress">
+                <strong>{levels.length}</strong> {t.onboarding.total(levels.length)}
+              </span>{' '}
+              {t.onboarding.totalHelp}
+            </p>
           </div>
         </section>
 
@@ -382,14 +420,18 @@ export function Onboarding({ editing = false }: { editing?: boolean }) {
 
 /**
  * The Taste head, the page's one `h1` while the films or their skeleton show; the About you form
- * replaces it with its own. Server-rendered with the skeleton, so the first paint has it.
+ * replaces it with its own. Server-rendered with the skeleton, so the first paint has it. `children`
+ * is "Show my picks", once there are films.
  */
-function TasteHero() {
+function TasteHero({ children }: { children?: ReactNode }) {
   return (
     <section className="hero hero-compact" aria-labelledby={TASTE_TITLE_ID}>
-      <h1 className="page-title" id={TASTE_TITLE_ID} tabIndex={-1}>
-        {t.onboarding.title}
-      </h1>
+      <div className="taste-head">
+        <h1 className="page-title" id={TASTE_TITLE_ID} tabIndex={-1}>
+          {t.onboarding.title}
+        </h1>
+        {children}
+      </div>
       <p className="lead">{t.onboarding.lead}</p>
     </section>
   );
