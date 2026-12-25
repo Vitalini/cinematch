@@ -253,6 +253,33 @@ test.describe('the pictures and their shades', () => {
   }
 });
 
+for (const [viewport, theme] of [[PHONE, 'light'], [PHONE, 'dark'], [LAPTOP, 'light'], [LAPTOP, 'dark']] as const) {
+  test.describe(`Taste, ${theme}, ${viewport.width} px`, () => {
+    inTheme(theme);
+    test.use({ deviceScaleFactor: 1, contextOptions: { reducedMotion: 'reduce' } });
+
+    test('no bright strip of the picture stands between the words of a row and its controls', async ({ page }) => {
+      await page.setViewportSize(viewport);
+      await images(page, { picture: 'white' });
+      await fillProfile(page);
+      await page.goto('/onboarding');
+      const row = picturedRow(page);
+      await expect(photo(row)).toBeVisible();
+      await row.evaluate((el) => el.scrollIntoView({ block: 'center', behavior: 'instant' }));
+      await settled(page);
+      const [box, words, controls] = [(await row.boundingBox())!, (await row.locator('.scene-text').boundingBox())!, (await row.getByTestId('rating-choice').boundingBox())!];
+      expect(controls.y).toBeGreaterThan(words.y + words.height);
+      // Down the left edge and between the words and the controls, whole night; clear of the round corners.
+      for (const colour of await colours(page, [Math.ceil(box.x) + 2, Math.ceil(words.y + words.height)], [Math.ceil(box.x) + 6, Math.round(box.y + box.height) - 24])) expect(near(colour, NIGHT), `beside: ${colour}`).toBe(true);
+      const gap = Math.round((words.y + words.height + controls.y) / 2);
+      for (const colour of await colours(page, [Math.ceil(box.x) + 2, gap], [Math.floor(box.x + box.width) - 2, gap + 1])) expect(near(colour, NIGHT), `between: ${colour}`).toBe(true);
+      // The shade starts with nothing at the top of the row, so the picture there is as it is.
+      const [middle, over] = [Math.round(box.x + box.width / 2), Math.ceil(box.y) + 2];
+      expect(Math.min(...(await colours(page, [middle, over], [middle + 4, over + 1]))[0]!)).toBeGreaterThan(235);
+    });
+  });
+}
+
 test('on a narrow phone a long word beside the poster stays inside the details', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 700 });
   await images(page);

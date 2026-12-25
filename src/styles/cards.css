@@ -1189,6 +1189,24 @@
   line-height: 1.4;
 }
 
+/* On a film image the shade covers the whole width and goes on to the foot of the row, behind the controls:
+   three quarters of the night from 16 px over the title, the whole night under the words. The row cuts the rest. */
+.credited-page .scene-row:not(.film-row-scene) {
+  > .scene-row-art::after {
+    content: none;
+  }
+
+  > .scene-text::before {
+    inset: -64px -22px -400px;
+    background: linear-gradient(transparent, var(--night-shade) 48px, var(--night) calc(100% - 400px));
+    mask: none;
+  }
+
+  > :not(.scene-row-art, .scene-text) {
+    position: relative;
+  }
+}
+
 .scene-row .rating-choice-options {
   background: color-mix(in srgb, color-mix(in srgb, var(--night-ink) 9%, var(--night)) 85%, transparent);
   backdrop-filter: blur(15px);
