@@ -32,7 +32,8 @@ type Titled = { id: string; title: string };
  * The ratings of a set of film cards or rows. A tap shows the new level at once and saves it
  * through one queue, so saves run in tap order; a failed save puts the level back and shows an
  * error that can send it again. Where `confirms` allows it, a save says so (`savedText`, else the film and
- * its level) with an undo that restores the row as it was, its kind and any old 1-10 rating included. Every save keeps the profile summary for the next
+ * its level) with an undo that restores the row as it was, its kind and any old 1-10 rating included, and the list
+ * mark over the old rating (`relist`). Every save keeps the profile summary for the next
  * first paint and passes it to `onSaved`.
  */
 export function useRatings({
@@ -62,26 +63,29 @@ export function useRatings({
   const valueOf = (id: string, initial: StoredRating | null) => (shown.has(id) ? shown.get(id)! : initial);
 
   /** Shows `next` and saves it, answering the message of a failure; an old 1-10 rating goes back as a rated "seen", which the server stores by its band. */
-  const save = async (film: Titled, next: StoredRating | null, before: StoredRating | null, requestId = requestIdOf?.(film.id)) => {
+  const save = async (film: Titled, next: StoredRating | null, before: StoredRating | null, requestId = requestIdOf?.(film.id), relist?: () => void) => {
     const extra = requestId ? { requestId } : {};
     const failure = await queue.set(film.id, next, before, async (from) => {
-      const summary = await (next?.rating != null ? sendReaction(film.id, 'seen', { rating: next.rating, ...extra }) : rateFilm(film.id, levelOf(next), extra));
+      let summary = await (next?.rating != null ? sendReaction(film.id, 'seen', { rating: next.rating, ...extra }) : rateFilm(film.id, levelOf(next), extra));
+      if (relist) summary = await sendReaction(film.id, 'watchlist', extra);
       onChanged?.(film.id, from, next);
+      relist?.();
       rememberSummary(summary);
       onSaved?.(summary);
     });
     return failure ? messageOf({ text: t.actions[failure], tone: 'error' }) : null;
   };
 
-  const rate = async (film: Titled, level: RatingLevel | null, initial: StoredRating | null = null): Promise<void> => {
+  /** `relist` is there when the film is on the list, which a rating ends: Undo puts the mark back, then calls it. */
+  const rate = async (film: Titled, level: RatingLevel | null, initial: StoredRating | null = null, relist?: () => void): Promise<void> => {
     const before = valueOf(film.id, initial);
     const next = storedLevel(level);
     const requestId = requestIdOf?.(film.id);
     const failed = await save(film, next, before, requestId);
-    if (failed) return say({ ...failed, onRetry: () => void rate(film, level, initial) }, film.id);
+    if (failed) return say({ ...failed, onRetry: () => void rate(film, level, initial, relist) }, film.id);
     if (!confirms(film.id)) return;
     const undo = async () => {
-      const kept = await save(film, before, next, requestId);
+      const kept = await save(film, before, next, requestId, relist);
       say(kept ? { ...kept, onRetry: () => void undo() } : messageOf({ text: t.actions.undoneOnly }), film.id);
     };
     say(messageOf({ text: level ? (savedText ?? t.rating.saved(film.title, t.rating[level])) : (clearedText ?? t.rating.cleared(film.title)), onUndo: () => void undo() }), film.id);
