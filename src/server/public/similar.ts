@@ -1,7 +1,8 @@
 import { requestDay } from '../request-day.ts';
 import { filmShape, type PublicFilm } from './films.ts';
 import { rankPublic } from './rank.ts';
-import { commonFields, json, readBody, unknownFilm } from './respond.ts';
+import { commonFields, json, unknownFilm } from './respond.ts';
+import type { Operation } from './route.ts';
 import type { PublicRuntime } from './runtime.ts';
 import { DEFAULT_BAND, isQid, similarRequest, type AgeBand, type SimilarAnswer } from './schemas.ts';
 import { filmsByTitle } from './search.ts';
@@ -16,14 +17,16 @@ async function matches(rt: PublicRuntime, named: string, band: AgeBand, today: s
 }
 
 /** `POST /api/public/v1/similar`: picks like one film. */
-export async function handlePublicSimilar(rt: PublicRuntime, req: Request): Promise<Response> {
-  const body = await readBody(req, similarRequest);
-  if (!body.ok) return body.res;
-  const { film, modifiers, ageBand, taste, exclude, k } = body.value;
-  const band = ageBand ?? DEFAULT_BAND;
-  const today = requestDay();
-  const [seed, ...alternatives] = await matches(rt, film, band, today);
-  if (!seed) return unknownFilm();
-  const { items, ignoredIds } = await rankPublic(rt, { body: { seed: { filmId: seed.id, modifiers }, exclude, k }, taste, band, today });
-  return json({ seed: filmShape(seed), alternatives: alternatives.map(filmShape), items, ...commonFields(rt, ageBand), ignoredIds } satisfies SimilarAnswer);
-}
+export const similar: Operation<typeof similarRequest> = {
+  name: 'similar',
+  slot: 'engine',
+  request: similarRequest,
+  async answer(rt, { film, modifiers, ageBand, taste, exclude, k }) {
+    const band = ageBand ?? DEFAULT_BAND;
+    const today = requestDay();
+    const [seed, ...alternatives] = await matches(rt, film, band, today);
+    if (!seed) return unknownFilm();
+    const { items, ignoredIds } = await rankPublic(rt, { body: { seed: { filmId: seed.id, modifiers }, exclude, k }, taste, band, today });
+    return json({ seed: filmShape(seed), alternatives: alternatives.map(filmShape), items, ...commonFields(rt, ageBand), ignoredIds } satisfies SimilarAnswer);
+  },
+};

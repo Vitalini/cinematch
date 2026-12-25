@@ -2,8 +2,8 @@ import { shortened } from '../../data/wikipedia/sentences.ts';
 import { requestDay } from '../request-day.ts';
 import { wikipediaUrl } from '../wikipedia-url.ts';
 import { filmShape, type FilmDetails } from './films.ts';
-import { commonFields, json, readParams, unknownFilm } from './respond.ts';
-import type { PublicRuntime } from './runtime.ts';
+import { commonFields, json, unknownFilm } from './respond.ts';
+import type { Operation } from './route.ts';
 import { DEFAULT_BAND, factsRequest, type FactsAnswer, type FilmFacts } from './schemas.ts';
 
 const EXCERPT_CHARS = 300;
@@ -24,20 +24,22 @@ function excerptOf({ lead, article, revision }: FilmDetails): FilmFacts['excerpt
 }
 
 /** `GET /api/public/v1/films/{id}?ageBand=`: the facts of one film. */
-export async function handlePublicFacts(rt: PublicRuntime, req: Request, id: string): Promise<Response> {
-  const query = readParams(req, factsRequest, { id });
-  if (!query.ok) return query.res;
-  const { ageBand } = query.value;
-  const today = requestDay();
-  if (!(await rt.admitted(ageBand ?? DEFAULT_BAND, today)).has(id)) return unknownFilm();
-  const [[film], details] = await Promise.all([rt.films([id], today), rt.details(id)]);
-  if (!film || !details) return unknownFilm();
-  const { directors, cast, moods } = details;
-  const excerpt = excerptOf(details);
-  const common = commonFields(rt, ageBand);
-  return json({
-    film: { ...filmShape(film), directors, cast, moods, axes: film.look ?? null, excerpt },
-    ...common,
-    attribution: excerpt ? `${common.attribution} Excerpt from ${excerpt.source} by ${excerpt.credit} (${excerpt.licence}), ${excerpt.changes}.` : common.attribution,
-  } satisfies FactsAnswer);
-}
+export const facts: Operation<typeof factsRequest> = {
+  name: 'facts',
+  slot: 'lookup',
+  request: factsRequest,
+  async answer(rt, { id, ageBand }) {
+    const today = requestDay();
+    if (!(await rt.admitted(ageBand ?? DEFAULT_BAND, today)).has(id)) return unknownFilm();
+    const [[film], details] = await Promise.all([rt.films([id], today), rt.details(id)]);
+    if (!film || !details) return unknownFilm();
+    const { directors, cast, moods } = details;
+    const excerpt = excerptOf(details);
+    const common = commonFields(rt, ageBand);
+    return json({
+      film: { ...filmShape(film), directors, cast, moods, axes: film.look ?? null, excerpt },
+      ...common,
+      attribution: excerpt ? `${common.attribution} Excerpt from ${excerpt.source} by ${excerpt.credit} (${excerpt.licence}), ${excerpt.changes}.` : common.attribution,
+    } satisfies FactsAnswer);
+  },
+};

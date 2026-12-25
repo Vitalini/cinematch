@@ -227,7 +227,7 @@ async function selectRows(db: Db, where: SQL): Promise<Candidate[]> {
  * Exact cosine scan in pgvector for the nearest half and SQL axis distance for the mood half. With
  * a `cache` the similarity scales of reference vectors are measured once and then read from memory.
  */
-export function createPgSource(db: Db, cache?: ScaleCache): CandidateSource {
+export function createPgSource(db: Db, cache?: Pick<ScaleCache, 'scales'>): CandidateSource {
   return {
     async candidates(q: CandidateQuery) {
       // Hidden films are never picked; `films(ids)` still resolves them for seeds and marks.

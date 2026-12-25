@@ -9,7 +9,7 @@ import { peerStamp } from '../../admin/peer.ts';
 import { handleReactionPost, handleRecommend } from '../../api.ts';
 import { getRuntime, type Runtime } from '../../runtime.ts';
 import { COOKIE_NAME, signProfileId } from '../../session.ts';
-import { publicRuntimeOf } from '../runtime.ts';
+import { publicCatalogOf } from '../runtime.ts';
 import { answerOf, only, openCatalog, post, runtimeOn, SECRET, TODAY } from './helpers.ts';
 
 vi.mock('../../runtime.ts', async (original) => ({ ...(await original<typeof import('../../runtime.ts')>()), getRuntime: vi.fn() }));
@@ -134,7 +134,7 @@ describe('POST /api/public/v1/recommend', () => {
     expect(called).not.toHaveBeenCalled();
   });
 
-  it('shows a catalogue change after a refresh, and gives each runtime its own public one', async () => {
+  it('shows a catalogue change after a refresh, and gives each runtime its own public catalogue', async () => {
     const id = byTitle('Chef');
     const mine = await runtimeOn(h);
     serve(mine);
@@ -151,8 +151,8 @@ describe('POST /api/public/v1/recommend', () => {
       await h.db.delete(titleOverride);
       await h.db.update(film).set({ catalogVersion: saved!.v }).where(eq(film.id, id));
     }
-    expect(publicRuntimeOf(mine)).toBe(publicRuntimeOf(mine));
-    expect(publicRuntimeOf(mine)).not.toBe(publicRuntimeOf(rt));
+    expect(publicCatalogOf(mine)).toBe(publicCatalogOf(mine));
+    expect(publicCatalogOf(mine)).not.toBe(publicCatalogOf(rt));
   });
 });
 

@@ -14,6 +14,13 @@ import { createPgSource } from '../../candidates.ts';
 import { createRuntime, type Runtime } from '../../runtime.ts';
 import { recommendResponse, type RecommendAnswer } from '../schemas.ts';
 
+// A test file sends more calls in a minute than one caller may. The tests of the limits set their own.
+vi.stubEnv('PUBLIC_API_RATE_PER_MIN', '10000');
+vi.stubEnv('PUBLIC_API_TOTAL_PER_MIN', '100000');
+
+/** The next call reads the settings again and starts with free slots and no counted call. */
+export const resetGuards = () => void delete (globalThis as Record<symbol, unknown>)[Symbol.for('cinematch.public-guards')];
+
 export const TODAY = '2024-06-01';
 export const SECRET = 'test-secret-test-secret-test-secret';
 
@@ -67,11 +74,15 @@ export const only = (...ids: string[]) => ({ exclude: fixtureCandidates.map((c) 
 /** Records the text and the parameters of every query from now on. */
 export function recordQueries(h: DbHandle) {
   const spy = vi.spyOn((h.db as unknown as { $client: PGlite }).$client, 'query');
+  // Two parameters for each reference, after the quantiles' own.
+  const measured = () =>
+    spy.mock.calls.flatMap(([text, params]) => (text.includes('percentile_cont') ? [(params ?? []).filter((p): p is string => typeof p === 'string' && p.startsWith('['))] : []));
   return {
     all: () => spy.mock.calls.map(([text, params]) => JSON.stringify([text, params])),
-    /** The references whose scale was measured: two parameters each, after the quantiles' own. */
-    measured: () =>
-      spy.mock.calls.flatMap(([text, params]) => (text.includes('percentile_cont') ? (params ?? []).filter((p): p is string => typeof p === 'string' && p.startsWith('[')) : [])),
+    /** The references whose scale was measured. */
+    measured: () => measured().flat(),
+    /** How many references each measuring query took. */
+    perQuery: () => measured().map((refs) => refs.length),
     stop: () => spy.mockRestore(),
   };
 }

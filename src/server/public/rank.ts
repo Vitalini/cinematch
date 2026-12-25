@@ -41,7 +41,7 @@ interface Ranked {
 
 /** Ranks for a request alone: its taste is the profile, and its band holds for every film the answer names. */
 export async function rankPublic(rt: PublicRuntime, { body, explicit, taste, band, today }: RankInput): Promise<Ranked> {
-  const source = rt.requestSource();
+  const { source } = rt;
   const { profile, ignoredIds } = await profileOf(rt, source, taste, band, today);
   const allowed = async (company: Company) => {
     const inBand = await rt.admitted(band, today);

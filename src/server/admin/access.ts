@@ -31,6 +31,9 @@ export function isLoopback(address: string): boolean {
   return isIP(v4) === 4 && v4.startsWith('127.');
 }
 
+/** The names of this machine in a `Host` or an `Origin`. */
+export const isLoopbackName = (hostname: string) => LOOPBACK_NAMES.has(hostname);
+
 /** The hostname of a Host header value, without the port. */
 function hostnameOf(host: string): string {
   const h = host.trim().toLowerCase();
@@ -48,7 +51,7 @@ export function isLocal(headers: Headers): boolean {
   const peer = stampedPeer(headers.get(PEER_HEADER));
   if (!peer || !isLoopback(peer)) return false;
   const host = headers.get('host');
-  if (!host || !LOOPBACK_NAMES.has(hostnameOf(host))) return false;
+  if (!host || !isLoopbackName(hostnameOf(host))) return false;
   if (headers.has('forwarded')) return false;
   const xff = headers.get('x-forwarded-for');
   return xff == null || xff.split(',').every((entry) => isLoopback(entry));

@@ -299,8 +299,8 @@ Each tool sends its input to one operation and returns that JSON as `structuredC
 
 | Tool | Operation | Description for the model |
 |---|---|---|
-| `recommend` | `POST recommend` | "Pick films for a mood or a typed wish. Use it when the person wants something to watch. Give `mood` or `text`. Add film ids the person loved or disliked in `taste` for better picks; get ids from `search_films`. Send the same `ageBand` on every call. Each pick has a `reason` you can show as it is. Without `ageBand`, picks are limited to films suitable at 17; send `adult` only when the person is an adult." |
-| `search_films` | `GET films/search` | "Find films by title, also with a spelling mistake. Returns ids that the other tools take. It does not search by mood or topic; use `recommend` for that. Without `ageBand`, films not suitable at 17 are left out." |
+| `recommend` | `POST recommend` | "Pick films for a mood or a typed wish. Use it when the person wants something to watch. Give `mood` or `text`. Add film ids the person loved or disliked in `taste` for better picks; get ids from `search_films`. Send the same `ageBand` on every call. Each pick has a `reason` you can show as it is. Without `ageBand`, picks are limited to films suitable for `16_17`; send `adult` only when the person is an adult." |
+| `search_films` | `GET films/search` | "Find films by title, also with a spelling mistake. Returns ids that the other tools take. It does not search by mood or topic; use `recommend` for that. Without `ageBand`, films not suitable for `16_17` are left out." |
 | `similar_films` | `POST similar` | "Pick films like one film. `film` is an id or a title. Check `seed` in the answer: it is the film that was used. When it is the wrong one, call again with an id from `alternatives`. `ageBand` works as in `recommend`." |
 | `film_facts` | `GET films/{id}` | "Facts about one film by id: release, runtime, genres, directors, cast, moods, minimum age and a short excerpt. When you show the excerpt, show its credit, link, licence link and changes. `ageBand` works as in `recommend`." |
 | `fresh_films` | `POST fresh` | "Pick films released in the last two years, optionally for a mood. Use it when the person asks for something new." |
@@ -479,6 +479,12 @@ Waits on: the redesign branch in `main`.
 | Planned | Built | Reason |
 |---|---|---|
 | No band means the teen rule at 17 (KTD8) | No band means exactly `16_17`, in every operation | The answer said `16_17` and still let films rated 17 pass, so the label and the filter did not agree |
+| `publicRoute(handler)` around `route()` | `publicRoute(method, operation)` gives the method and `OPTIONS`; the operation names its schema, its slot and its answer | The input is checked before the slot, so the wrapper reads the body |
+| The limiter and the slots take a clock and a sleep function | They use the timers of the platform | The fake timers of vitest cover them, with less code |
+| Chunks, rest and deadline inside `runtime.ts` | `src/server/public/work.ts`, one work object per call | The deadline and the rest belong to one call; the shared part is plain state, because each route bundle has its own error classes |
+| A rest after every call | After engine calls only | A search or the facts of a film cost no scan |
+| Fairness for the engine slot | In `open`, for both slots | One address could fill the search queue too |
+| `PUBLIC_API_TRUST_PROXY` required with `open` | `0` says "no proxy", `1` says "my proxy on this machine" | The operator states it in both cases |
 
 ### PR B: `feat/mcp-server`
 

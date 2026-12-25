@@ -1,7 +1,7 @@
+import { similar } from '../../../../../server/public/similar.ts';
 import { publicRoute } from '../../../../../server/public/route.ts';
-import { handlePublicSimilar } from '../../../../../server/public/similar.ts';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
-export const POST = publicRoute('similar', handlePublicSimilar);
+export const { POST, OPTIONS } = publicRoute('POST', similar);
