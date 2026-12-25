@@ -143,6 +143,19 @@
   clip-path: inset(50%);
 }
 
+/* The line is as wide as with the longest company, so the button beside it stays when the company comes. */
+.limits-text {
+  display: grid;
+}
+
+.limits-text > * {
+  grid-area: 1 / 1;
+}
+
+.limits-room {
+  visibility: hidden;
+}
+
 .limits-line {
   color: var(--ink-muted);
 }

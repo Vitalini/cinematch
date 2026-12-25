@@ -23,6 +23,11 @@ describe('the limits line', () => {
     expect(limitsLine(90, null)).toBe('Up to 90 min');
   });
 
+  it('keeps room for the longest company, hidden and out of the line itself', () => {
+    const longest = Object.values(t.company).filter((name) => name === t.company.solo || name === t.company.couple || name === t.company.kids).sort((a, b) => b.length - a.length)[0];
+    expect(html).toContain(`<span class="limits-room" aria-hidden="true">${longest} · ${t.runtime.any}</span>`);
+  });
+
   it('starts closed, and controls the panel with the company, the length and "Done"', () => {
     const toggle = tagOf('filters-toggle');
     expect(toggle).toContain('aria-expanded="false"');

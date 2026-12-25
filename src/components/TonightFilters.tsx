@@ -9,6 +9,9 @@ export const RUNTIMES = ['any', '90', '100', '120', '150'] as const;
 export type Runtime = (typeof RUNTIMES)[number];
 const COMPANIES: Company[] = ['solo', 'couple', 'kids'];
 
+/** The company with the longest name: the limits line keeps room for it before the company is known. */
+export const LONGEST_COMPANY = COMPANIES.reduce((a, b) => (t.company[b].length > t.company[a].length ? b : a));
+
 /** The id of the "Change limits" button, for the focus when another control opens the limits. */
 export const FILTERS_TOGGLE = 'filters-toggle';
 
@@ -51,9 +54,14 @@ export function TonightFilters({
     <div className="limits">
       <div className="limits-row">
         <SlidersHorizontal className="icon" aria-hidden="true" />
-        <p className="limits-line" data-testid="limits-line">
-          {limitsLine(minutesOf(runtime), company)}
-        </p>
+        <div className="limits-text">
+          <p className="limits-line" data-testid="limits-line">
+            {limitsLine(minutesOf(runtime), company)}
+          </p>
+          <span className="limits-room" aria-hidden="true">
+            {limitsLine(minutesOf(runtime), LONGEST_COMPANY)}
+          </span>
+        </div>
         <button type="button" className="link-button" id={FILTERS_TOGGLE} aria-expanded={open} aria-controls="tonight-filters" onClick={() => onOpen(!open)} data-testid="filters-toggle">
           {t.tonight.changeLimits}
         </button>

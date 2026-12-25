@@ -87,7 +87,22 @@ for (const width of [390, 1440]) {
     await expect.poll(() => shiftInside(page, 'main')).toBeGreaterThan(0);
   });
 
+  for (const [answer, company] of [['alone', 'solo'], ['partner', 'couple'], ['kids', 'kids']] as const) {
+    test(`"Change limits" stays when the company "${company}" comes at ${width} px`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 900 });
+      await startProfile(page);
+      expect((await page.request.patch('/api/v1/profile', { data: { about: { watchWith: [answer], lovedGenres: [], neverGenres: [], eras: [], intensity: null } } })).ok()).toBe(true);
+      const left = async () => (await page.getByTestId('filters-toggle').boundingBox())!.x;
+      const [before, after] = await aroundTheProfile(page, '/', left, () => expect(page.getByTestId('limits-line')).toHaveText(`${t.company[company]} · ${t.runtime.any}`));
+      expect(after).toBe(before);
+      expect(await shiftInside(page, '.ask')).toBe(0);
+      // The check sees a button that moves.
+      await page.locator('.limits-text').evaluate((el) => { el.style.marginLeft = '40px'; });
+      await expect.poll(() => shiftInside(page, '.ask')).toBeGreaterThan(0);
+    });
+  }
 }
+
 test.describe('on a 1440 px desktop', () => {
   test.use({ viewport: { width: 1440, height: 1000 }, deviceScaleFactor: 1, isMobile: false, hasTouch: false });
 
