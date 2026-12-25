@@ -7,32 +7,59 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { EMBEDDING_DIM, type Embedder } from '../../data/embed/model.ts';
 import { openDb, type DbHandle } from '../../db/client.ts';
 import { loadFixtureCatalog } from '../../db/fixture-catalog.ts';
-import { fixtureTaggedCandidates } from '../../engine/__tests__/fixture-source.ts';
+import { fixtureTaggedCandidates, fixtureTaggedCentroids } from '../../engine/__tests__/fixture-source.ts';
+import { familyFilm } from '../../engine/filters.ts';
+import { createMemorySource } from '../../engine/memory-source.ts';
 import { inputHash } from '../../engine/recommend.ts';
-import type { Candidate, RecommendInput } from '../../engine/types.ts';
+import type { Candidate, RecommendInput, RecommendItem } from '../../engine/types.ts';
 import { NO_NAMES } from '../../server/text-names.ts';
 import {
+  armPicks,
   armRequests,
   buildControls,
   checkControls,
+  checkPicks,
   compareItems,
   CONTRACT,
   CONTROLS_FILE,
+  displayed,
   draw,
   drawProfile,
+  endOfRound,
+  failBeforeJudge,
+  freshMoodsGate,
   frozenDifferences,
   JUDGE_WRAPPER,
+  judgeGates,
   loadNewQueries,
+  loadQuerySets,
+  lockDifferences,
+  LOCKED_CODE,
+  mayFollow,
   newQueries,
+  nextAttempt,
   olderProfileFilms,
+  partTexts,
+  poolKeyFile,
+  poolRows,
   queriesText,
   rankedItems,
   readBaseline,
   readRule,
+  roundState,
   RULE_FILE,
+  scoreArmG,
+  validReply,
+  type ArmEntry,
+  type ArmPicks,
   type ArmRequest,
+  type Attempt,
   type Control,
   type Controls,
+  type LabelRow,
+  type Lock,
+  type PoolKey,
+  type Result,
 } from '../arm-g.ts';
 import { JUDGE_README, loadSets, readPoolKey, readPoolKeys, poolKeyPath } from '../arms.ts';
 import { GOLDEN_SETS } from '../golden.ts';
@@ -280,9 +307,87 @@ describe('the frozen requests', () => {
     moved.queries.n01![4]!.score += 1e-6;
     const { ok, lines } = compareItems(frozen, moved, some);
     expect(ok).toBe(false);
-    expect(lines).toContain('guard G0: different: n01');
+    expect(lines).toContain('different: n01');
     expect(compareItems({ ...frozen, children: {} }, frozen, some).ok).toBe(false);
     expect(compareItems(frozen, frozen, some.slice(1)).ok).toBe(false);
+  });
+
+  describe('with arm G', () => {
+    let fresh: Candidate[];
+    let withFresh: Pick<EvalCatalog, 'films' | 'byId' | 'source'>;
+    let picks: ArmPicks;
+    const adding = (added: readonly Candidate[]) => {
+      const films = [...catalog.films, ...added];
+      return { films, byId: new Map(films.map((f) => [f.id, f])), source: createMemorySource(films, fixtureTaggedCentroids) };
+    };
+
+    beforeAll(async () => {
+      const { queries } = await rankedItems(requests.filter((r) => r.block === 'new'), catalog.source);
+      // Two fresh copies of the best film of each mood, and one of its fifth film. The later copy is the better known one.
+      const like = Object.entries(queries).slice(0, 12).flatMap(([, items]) => [items[0]!, items[0]!, items[4]!]);
+      fresh = like.map(({ filmId }, i) => ({ ...catalog.byId.get(filmId)!, id: `Q${9_000_001 + i}`, releaseDate: '2026-03-13', year: 2026, seriesQid: null, popPct: 0, qualityPct: 0, views30d: i % 5 ? 100 * i : null, quality: i % 7 ? i / 100 : null }));
+      withFresh = adding(fresh);
+      picks = await armPicks(requests, withFresh);
+    });
+
+    it('freezes the card or the reason of every request, and the facts of the displayed films outside the items', () => {
+      expect([picks.queries.length, picks.children.length]).toEqual([116, 48]);
+      expect(new Set(picks.children.map((e) => 'reason' in e && e.reason))).toEqual(new Set(['kids', 'minor']));
+      const carded = picks.queries.filter((e) => 'freshPick' in e);
+      expect(carded.length).toBeGreaterThan(12);
+      expect(Object.keys(carded[0]!)).toEqual(['id', 'items', 'freshPick', 'left', 'winner', 'runnerUp']);
+      const [first] = carded;
+      expect(displayed(first!)).toHaveLength(6);
+      expect(picks.films[displayed(first!)[1]!]).toEqual({ releaseDate: '2026-03-13', tagged: true });
+      expect(new Set([...picks.queries, ...picks.children].flatMap(displayed))).toEqual(new Set(Object.keys(picks.films)));
+    });
+
+    it('leaves the ranked items as the baseline has them', async () => {
+      const items = (group: 'queries' | 'children') => Object.fromEntries(picks[group].map((e) => [e.id, e.items]));
+      expect(compareItems(await rankedItems(requests, withFresh.source), { queries: items('queries'), children: items('children') }, requests).ok).toBe(true);
+    });
+
+    it('agrees with the independent check on every request', async () => {
+      expect(await checkPicks(picks, requests, withFresh)).toEqual({ met: true, value: { queries: 116, children: 48, of: { queries: 116, children: 48 }, differ: [] } });
+    });
+
+    it('agrees with it in the wide set and without a film too', async () => {
+      const some = requests.filter((r) => r.block === 'new');
+      const seen = new Set<string | number>();
+      for (const like of catalog.films.filter((f, i) => i % 4 === 0 || familyFilm(f))) {
+        const one = adding([{ ...like, id: 'Q9000001', releaseDate: '2026-03-13', seriesQid: null, popPct: 0, qualityPct: 0 }]);
+        const found = await armPicks(some, one);
+        expect(await checkPicks(found, some, one)).toMatchObject({ met: true });
+        for (const e of found.queries) seen.add('reason' in e ? e.reason : e.freshPick.setSize);
+      }
+      expect(seen).toEqual(new Set([30, 90, 'no-film']));
+    });
+
+    it('is caught by the independent check on each planted error', async () => {
+      const at = picks.queries.findIndex((e) => 'freshPick' in e && e.freshPick.setSize === 30 && e.runnerUp != null);
+      const entry = picks.queries[at] as Extract<ArmEntry, { freshPick: unknown }>;
+      const refused = picks.queries.findIndex((e) => 'reason' in e && e.reason !== 'no-film');
+      const plant = async (index: number, over: object) => {
+        const queries = picks.queries.map((e, i) => (i === index ? ({ ...e, ...over } as ArmEntry) : e));
+        const { met, value } = await checkPicks({ ...picks, queries }, requests, withFresh);
+        expect((value as { differ: string[] }).differ).toHaveLength(1);
+        return met;
+      };
+      const card = (filmId: string, setSize = 30) => ({ freshPick: { filmId, setSize } });
+      const far = fresh.find((f) => f.id !== entry.freshPick.filmId && f.id !== entry.runnerUp!.filmId)!;
+      expect(await plant(refused, { reason: 'no-film' })).toBe(false); // a wrong reason
+      expect(await plant(at, card(far.id))).toBe(false); // a film below the floor, or a weaker one
+      expect(await plant(at, card(entry.items[4]!.filmId))).toBe(false); // a film of the ranked five
+      expect(await plant(at, card(entry.freshPick.filmId, 90))).toBe(false); // the wide set when the narrow one has a film
+      expect(await plant(at, card(entry.runnerUp!.filmId))).toBe(false); // the second-best film
+    });
+
+    it('is refused with a missing, unknown or doubled request', async () => {
+      const [first, ...rest] = picks.queries;
+      await expect(checkPicks({ ...picks, queries: rest }, requests, withFresh)).rejects.toThrow('missing q01');
+      await expect(checkPicks({ ...picks, queries: [...picks.queries, first!] }, requests, withFresh)).rejects.toThrow('doubled q01');
+      await expect(checkPicks({ ...picks, queries: [...picks.queries, { ...first!, id: 'x1' }] }, requests, withFresh)).rejects.toThrow('unknown x1');
+    });
   });
 });
 
@@ -330,5 +435,286 @@ describe('the committed files', () => {
     expect(frozenDifferences(rule, facts, (path) => shas[path] ?? null)).toEqual([]);
     const changed = { ...facts, cohort: { ...cohort, films: cohort.films + 1 } };
     expect(frozenDifferences(rule, changed, (path) => (path === 'src/engine/mmr.ts' ? null : shas[path]!))).toEqual(['cohort', 'src/engine/mmr.ts']);
+  });
+});
+
+describe('the lock', () => {
+  const sha = (n: number) => String(n).repeat(64);
+  const files = Object.fromEntries(LOCKED_CODE.map((p) => [p, sha(3)]));
+  const lock: Lock = { preRegistration: { commit: 'a'.repeat(40), rule: sha(1) }, baseline: { commit: 'b'.repeat(40), items: sha(2) }, code: { commit: 'c'.repeat(40), files } };
+  const shas: Record<string, string> = { 'eval/arms/g-rule.json': sha(1), 'eval/arms/G0.json': sha(2), ...files };
+
+  it('compares each file in its commit and in the working tree', () => {
+    expect(lockDifferences(lock, (_, p) => shas[p]!, (p) => shas[p]!)).toEqual([]);
+    expect(lockDifferences(lock, (_, p) => (p === 'eval/arms/G0.json' ? null : shas[p]!), (p) => (p === 'src/engine/fresh-pick.ts' ? sha(9) : shas[p]!))).toEqual(['eval/arms/G0.json in commit bbbbbbb', 'src/engine/fresh-pick.ts']);
+  });
+
+  it('covers the rule, the two sources and the score, and none of the code frozen before', () => {
+    expect(LOCKED_CODE).toContain('src/eval/arm-g.ts');
+    expect(Object.keys(readRule().source.files).filter((p) => (LOCKED_CODE as readonly string[]).includes(p))).toEqual([]);
+  });
+});
+
+describe('the pool, the judge and the score, on invented labels', () => {
+  const sets = loadQuerySets();
+  const all = [...sets.main, ...sets.relevance, ...sets.mood, ...sets.new];
+  const newIds = sets.new.map((q) => q.id);
+  const index = new Map(all.map((q, i) => [q.id, i]));
+  const text = new Map(all.map((q) => [q.id, q.text]));
+  const ranked = (id: string, place: number) => `Q${1000 + index.get(id)! * 10 + place}`;
+  const card = (id: string) => `Q${9000 + index.get(id)!}`;
+  const items = (id: string) => [1, 2, 3, 4, 5].map((p) => ({ filmId: ranked(id, p), score: 1 }) as RecommendItem);
+  const parts = (filmId: string, score: number, popularity: number) => ({ filmId, score, mood: 0.4, quality: 0.1, popularity });
+
+  interface Case {
+    /** The queries with a card; by default all 24 new ones. */
+    cards?: readonly string[];
+    miss?: ReadonlyArray<readonly [id: string, film: string]>;
+    unlabelled?: ReadonlyArray<readonly [id: string, film: string]>;
+    controls?: readonly Control[];
+    /** Changes the picks of G before the pool is made. */
+    edit?: (g: ArmPicks) => void;
+  }
+  const make = ({ cards = newIds, miss = [], unlabelled = [], controls = [], edit }: Case = {}) => {
+    const g0 = Object.fromEntries(all.map((q) => [q.id, items(q.id)]));
+    const queries = all.map(({ id }): ArmEntry =>
+      cards.includes(id)
+        ? { id, items: items(id), freshPick: { filmId: card(id), setSize: 30 }, left: [2, 5], winner: parts(card(id), 0.8, 0.09), runnerUp: parts('Q8000', 0.78, 0.05) }
+        : { id, items: items(id), reason: 'covered' },
+    );
+    const films = Object.fromEntries(queries.flatMap(displayed).map((id) => [id, { releaseDate: id.startsWith('Q9') && id.length === 5 ? '2026-12-01' : '2001-05-04', tagged: true }]));
+    const g = { day: DAY, queries, children: [], films };
+    edit?.(g);
+    const has = (list: Case['miss'], request: string, film: string) => list!.some(([id, f]) => text.get(id) === request && f === film);
+    const rows = poolRows(sets, g0, g, controls).map((r) => ({ ...r, card: { title: `Film ${r.film_id}`, year: 2001, about: !r.film_id.startsWith('Q9') } }));
+    const labels = rows.filter((r) => !has(unlabelled, r.request, r.film_id)).map((r): LabelRow => ({ round: 1, k: r.k, label: has(miss, r.request, r.film_id) ? 'miss' : 'fit' }));
+    return { sets, g0, g, key: { round: 1 as const, rows }, labels };
+  };
+  const { first: controls } = JSON.parse(readFileSync(CONTROLS_FILE, 'utf8')) as Controls;
+  const cardsMiss = (...ids: string[]) => ids.map((id) => [id, card(id)] as const);
+  const score = (c?: Case) => scoreArmG(make(c));
+  const effectOf = (c: Case, set = 'new') => (score(c).reported.effects as Record<string, { mean: number; lo: number }>)[set]!;
+
+  it.each([
+    [['n01', 'n13'], [], -0.04167, true],
+    [['n01', 'n02', 'n13'], [], -0.05, true],
+    [['n01', 'n02', 'n18'], [], -0.05833, false],
+    [['n01', 'n02', 'n13', 'n14'], [], -0.06667, false],
+    [['n01', 'n02', 'n13', 'n14'], ['n03', 'n15'], -0.05833, false],
+  ])('puts the lower bound for misses on %j and gains on %j at %d', (losses, gains, bound, met) => {
+    const gate = score({ miss: [...cardsMiss(...losses), ...gains.map((id) => [id, ranked(id, 5)] as const)] }).gates['3'];
+    expect((gate.value as { lo: number }).lo).toBeCloseTo(bound, 5);
+    expect(gate.met).toBe(met);
+  });
+
+  it('counts the fresh card against ranked pick five, whose label has two roles', () => {
+    const lost = [...cardsMiss('n04'), ['n04', ranked('n04', 5)] as const];
+    expect(effectOf({ miss: lost }).mean).toBeCloseTo(0, 12);
+    // Pick five changes from miss to fit: the effect of the query falls by 0.2.
+    expect(effectOf({ miss: cardsMiss('n04') }).mean).toBeCloseTo(-0.2 / 24, 12);
+    // Without its label pick five is a miss for G0 at place five, and a hole in the coverage of both arms.
+    const unlabelled = [['n04', ranked('n04', 5)]] as const;
+    expect(effectOf({ unlabelled }).mean).toBeCloseTo(0.2 / 24, 12);
+    expect(judgeGates(make({ unlabelled, controls }))['1'].value).toEqual({ G0: { main: 'N/A', relevance: 'N/A', new: 119 / 120 }, G: { main: 'N/A', relevance: 'N/A', new: 143 / 144 } });
+  });
+
+  it('counts a displayed card without a label as a miss', () => {
+    expect(effectOf({ unlabelled: [['n04', card('n04')]] })).toEqual(effectOf({ miss: cardsMiss('n04') }));
+  });
+
+  it('keeps the queries without a card in the resample as zeros', () => {
+    const { gates } = score();
+    expect(gates['4']).toEqual({ met: true, value: { mean: 0, lo: 0, hi: 0 } });
+    expect(gates['5'].met).toBe(true);
+    const one = { cards: [...newIds, 'q07', 'r03'], miss: cardsMiss('q07', 'r03') };
+    expect(effectOf(one, 'main').mean).toBeCloseTo(-0.2 / 48, 12);
+    expect(effectOf(one, 'relevance').mean).toBeCloseTo(-0.2 / 20, 12);
+    const four = ['r01', 'r02', 'r03', 'r04'];
+    expect(score({ cards: [...newIds, ...four], miss: cardsMiss(...four) }).gates['5'].met).toBe(false);
+    expect(score({ cards: [...newIds, ...four], miss: cardsMiss(...four.slice(1)) }).gates['5'].met).toBe(true);
+  });
+
+  describe('the success line', () => {
+    const bare = newIds.slice(0, 12);
+    const labelled = (c?: Case) => score(c).gates['8b'];
+
+    it('needs ten bare moods with a fitting fresh film, "funny" among them', () => {
+      expect(labelled({ miss: cardsMiss('n11', 'n12') })).toEqual({ met: true, value: { moods: 10, of: 12, funny: true, missed: ['n11', 'n12'] } });
+      expect(labelled({ miss: cardsMiss('n10', 'n11', 'n12') }).met).toBe(false);
+      expect(labelled({ miss: cardsMiss('n02') })).toMatchObject({ met: false, value: { moods: 11, funny: false } });
+      const { g } = make({ cards: newIds.filter((id) => !['n10', 'n11', 'n12'].includes(id)) });
+      expect(freshMoodsGate(g, sets.new)).toMatchObject({ met: false, value: { moods: 9 } });
+      expect(freshMoodsGate(make().g, sets.new)).toMatchObject({ met: true, value: { moods: 12 } });
+    });
+
+    it('counts a fresh film that the ranking put in the first two, also without a tag, and only by its own label', () => {
+      const ranking: Case = { cards: newIds.filter((id) => !bare.includes(id)), edit: (g) => bare.forEach((id) => (g.films[ranked(id, 2)] = { releaseDate: '2026-12-01', tagged: false })) };
+      expect(labelled(ranking).met).toBe(true);
+      const second = bare.slice(0, 3).map((id) => [id, ranked(id, 2)] as const);
+      expect(labelled({ ...ranking, miss: second })).toMatchObject({ met: false, value: { moods: 9 } });
+      expect(score(ranking).reported.rankedFreshWithoutTag).toHaveLength(12);
+    });
+
+    it('reads the dates frozen with the picks, and stops without one', () => {
+      expect(labelled({ edit: (g) => bare.forEach((id) => (g.films[card(id)] = { releaseDate: null, tagged: true })) })).toMatchObject({ met: false, value: { moods: 0 } });
+      expect(() => score({ edit: (g) => void delete g.films[card('n05')] })).toThrow(`no release date for the displayed film ${card('n05')}`);
+    });
+  });
+
+  it('stops on a missing, unknown or doubled query id of either arm, and on a label that is not of the round', () => {
+    const good = make();
+    const { queries } = good.g;
+    const withQueries = (q: ArmEntry[]) => () => scoreArmG({ ...good, g: { ...good.g, queries: q } });
+    expect(withQueries(queries.slice(1))).toThrow('the queries of G: missing q01');
+    expect(withQueries([...queries, queries[0]!])).toThrow('doubled q01');
+    expect(withQueries([...queries, { ...queries[0]!, id: 'x1' }])).toThrow('unknown x1');
+    const g0 = Object.fromEntries(Object.entries(good.g0).slice(1));
+    expect(() => scoreArmG({ ...good, g0 })).toThrow('the queries of G0: missing q01');
+    expect(() => scoreArmG({ ...good, labels: [...good.labels, good.labels[0]!] })).toThrow('the labels: doubled j0001');
+    expect(() => scoreArmG({ ...good, labels: good.labels.map((l) => ({ ...l, round: 2 })) })).toThrow('another round');
+  });
+
+  it('pools every displayed card once per text, in a seeded order that does not follow the arms', () => {
+    const { g0, g, key } = make({ cards: [...newIds, 'q07', 'm03'] });
+    // 24 new queries and one main query, six cards each; the card of the old mood set is not pooled.
+    expect(key.rows).toHaveLength(25 * 6);
+    expect(key.rows.map((r) => r.k).slice(0, 2)).toEqual(['j0001', 'j0002']);
+    expect(key.rows.find((r) => r.film_id === ranked('n01', 5))!.places).toEqual([{ arm: 'G0', set: 'new', query_id: 'n01', place: 5 }, { arm: 'G', set: 'new', query_id: 'n01', place: 6 }]);
+    expect(poolRows(sets, g0, { queries: [...g.queries].reverse() }, []).map((r) => r.film_id)).toEqual(key.rows.map((r) => r.film_id));
+    // The two halves share their texts, so a film that both show is one row.
+    const shared = make({ edit: (arm) => (arm.queries.find((e) => e.id === 'n13') as Extract<ArmEntry, { freshPick: unknown }>).freshPick.filmId = card('n01') });
+    expect(shared.key.rows.find((r) => r.film_id === card('n01'))!.places.map((p) => p.query_id)).toEqual(['n01', 'n13']);
+  });
+
+  it('gives a control that equals a displayed pair one row with both roles, and stops on two truths', () => {
+    const control = (expected: 'fit' | 'miss'): Control => ({ set: 'mood', query_id: 'm01', request: text.get('n01')!, film_id: ranked('n01', 3), expected });
+    const { key } = make({ controls: [control('miss')] });
+    expect(key.rows).toHaveLength(24 * 6);
+    expect(key.rows.filter((r) => r.control)).toMatchObject([{ film_id: ranked('n01', 3), control: { query_id: 'm01', expected: 'miss' }, places: [{ arm: 'G0' }, { arm: 'G' }] }]);
+    expect(() => make({ controls: [control('miss'), { ...control('fit'), query_id: 'm13' }] })).toThrow('two controls hold one pair');
+  });
+
+  /** Labels each control as expected but for the first `wrong` ones. */
+  const withControls = (wrong: number, c: Case = {}) => {
+    const input = make({ ...c, controls });
+    let left = wrong;
+    const labels = input.key.rows.map((r, i): LabelRow => {
+      if (!r.control) return input.labels[i]!;
+      const agrees = left-- <= 0;
+      return { ...input.labels[i]!, label: agrees === (r.control.expected === 'fit') ? 'fit' : 'miss' };
+    });
+    return { ...input, labels };
+  };
+  it('holds the round to 48 of 60 controls and to 0.95 of the cards of each arm and set', () => {
+    expect(judgeGates(withControls(12))).toMatchObject({ '1': { met: true }, '2': { met: true, value: { agree: 48, of: 60 } } });
+    expect(judgeGates(withControls(13))['2'].met).toBe(false);
+    expect(() => judgeGates(make())).toThrow('the round holds 0 controls');
+    const holes = (n: number) => judgeGates(make({ controls, unlabelled: newIds.slice(0, n).map((id) => [id, ranked(id, 1)] as const) }))['1'].met;
+    expect([holes(6), holes(7)]).toEqual([true, false]);
+  });
+
+  it('reports the control errors by direction, the fresh cards alone and the winners', () => {
+    const { reported } = scoreArmG(withControls(5, { miss: cardsMiss('n01') }));
+    const errors = Object.values(reported.controlErrors as Record<string, { stricter: number; moreLenient: number; of: number }>);
+    expect(errors.reduce((n, e) => n + e.stricter + e.moreLenient, 0)).toBe(5);
+    expect(errors.reduce((n, e) => n + e.of, 0)).toBe(60);
+    expect(reported.freshCards).toMatchObject({ bySet: { main: { fit: 'N/A', cards: 0, requests: 48 }, new: { fit: 23, cards: 24, requests: 24 } }, byHalf: { bare: { fit: 11, cards: 12 } }, bySetSize: { '30': { cards: 24 }, '90': { fit: 'N/A' } } });
+    expect(reported.bareWinners).toEqual({ films: 12, mostMoodsOfOneFilm: 1, leadBelowPopularityLead: 12, withRunnerUp: 12 });
+    expect(reported.withoutAboutText).toEqual({ fresh: 1, ranked: 0 });
+    expect((reported.bareMoods as unknown[])[1]).toMatchObject({ id: 'n02', label: 'fit', firstCard: { filmId: ranked('n02', 1) } });
+    expect(reported.sixCards).toMatchObject({ G0: { new: 1 }, G: { main: 'N/A', new: 143 / 144 } });
+  });
+
+  describe('the replies of a round', () => {
+    const input = withControls(0);
+    const { rows } = input.key;
+    const texts = partTexts(rows.map((r) => r.k));
+    const digest = (s: string) => createHash('sha256').update(s).digest('hex');
+    const key: PoolKey = { round: 1, lockCommit: 'a'.repeat(40), gates: {}, rows, parts: texts.map((t, i) => ({ part: i + 1, rows: 0, sha256: digest(t) })) };
+    const reply = (part: number) => input.labels.slice((part - 1) * 75, part * 75).map(({ k, label }) => JSON.stringify({ k, label }));
+    const good = (part: number) => reply(part).join('\n') + '\n';
+
+    it('go to the judge as the prompt, the wrapper with the number of the part, and 75 rows', () => {
+      expect(texts).toHaveLength(Math.ceil(rows.length / 75));
+      expect(texts[1]).toBe(`${JUDGE_README}The content of part-2.jsonl follows. Reply with the content of part-2.out.jsonl only.\n${rows.slice(75, 150).map((r) => r.k).join('\n')}\n`);
+    });
+
+    it('are valid only with the keys of the part, once each and in order, and nothing else', () => {
+      const keys = rows.slice(0, 75).map((r) => r.k);
+      const [a, b, ...rest] = reply(1) as [string, string, ...string[]];
+      expect(validReply(good(1), keys)).toHaveLength(75);
+      for (const bad of [[b, ...rest], [a, a, b, ...rest], [a, a, ...rest], [a.replace('j0001', 'j9999'), b, ...rest], [b, a, ...rest], [a.replace(/fit|miss/, 'maybe'), b, ...rest], ['Here are the labels:', a, b, ...rest], [a.replace('}', ',"why":"x"}'), b, ...rest]]) {
+        expect(validReply(bad.join('\n'), keys)).toBeNull();
+      }
+      expect(validReply('', keys)).toBeNull();
+    });
+
+    it('come part by part, with one retry on the same bytes', () => {
+      const one = nextAttempt(key, [], 1, texts[0]!, null);
+      expect(one).toEqual({ round: 1, part: 1, attempt: 1, input: digest(texts[0]!), reply: 'no reply', status: 'invalid' });
+      expect(() => nextAttempt(key, [one], 1, `${texts[0]} `, good(1))).toThrow('other bytes');
+      expect(() => nextAttempt(key, [one], 2, texts[1]!, good(2))).toThrow('part 1 of round 1 is next');
+      const two = nextAttempt(key, [one], 1, texts[0]!, good(1));
+      expect(two).toMatchObject({ attempt: 2, status: 'valid', reply: digest(good(1)) });
+      expect(() => nextAttempt(key, [one, two], 1, texts[0]!, good(1))).toThrow('part 2 of round 1 is next');
+      // The lines of the first round do not count in the second.
+      expect(nextAttempt({ ...key, round: 2 }, [one, two], 1, texts[0]!, good(1))).toMatchObject({ round: 2, attempt: 1 });
+    });
+
+    it('end the round at the second invalid attempt, with no gate and no agreement', () => {
+      const one = nextAttempt(key, [], 1, texts[0]!, good(1));
+      const two = nextAttempt(key, [one], 2, texts[1]!, 'no');
+      const three = nextAttempt(key, [one, two], 2, texts[1]!, null);
+      expect(roundState(key, [one, two, three])).toBe('void');
+      expect(() => nextAttempt(key, [one, two, three], 3, texts[2]!, good(3))).toThrow('no part of it runs again');
+      expect(endOfRound(key, [one, two, three], [good(1)], input)).toEqual({ gates: { '1': 'not run', '2': 'not run' }, labels: null });
+    });
+
+    it('give the labels of a complete round, and none when too few controls agree', () => {
+      const attempts = texts.reduce<Attempt[]>((done, t, i) => [...done, nextAttempt(key, done, i + 1, t, good(i + 1))], []);
+      expect(roundState(key, attempts)).toBe('complete');
+      const replies = texts.map((_, i) => good(i + 1));
+      expect(endOfRound(key, attempts, replies, input)).toMatchObject({ gates: { '2': { met: true, value: { agree: 60 } } }, labels: input.labels });
+      const fits = rows.map((r) => JSON.stringify({ k: r.k, label: 'fit' }));
+      const allFit = texts.map((_, i) => fits.slice(i * 75, (i + 1) * 75).join('\n'));
+      const { gates, labels } = endOfRound(key, attempts, allFit, input);
+      expect(labels).toBeNull();
+      expect(Object.keys(gates)).toEqual(['1', '2']);
+      expect(gates['2']).toMatchObject({ met: false });
+    });
+  });
+
+  it('records a changed score of a ranked item as a fail before the judge, with the later gates not run', () => {
+    const { g0, g } = make();
+    const requests = all.map((q) => ({ id: q.id, block: 'main' as const }));
+    const moved = structuredClone(g0);
+    moved.n01![4]!.score += 1e-6;
+    const gate = (now: typeof g0) => {
+      const { lines, ok } = compareItems({ queries: g0, children: {} }, { queries: now, children: {} }, requests);
+      // The children block is not part of this case.
+      return { met: ok || !lines.some((l) => l.startsWith('different')), value: lines };
+    };
+    const others = { '7': { met: true, value: 1 }, '8a': freshMoodsGate(g, sets.new), '9': { met: true, value: 1 } };
+    expect(failBeforeJudge({ '6': gate(g0), ...others })).toBeNull();
+    const failed = failBeforeJudge({ '6': gate(moved), ...others })!;
+    expect(failed.gates).toMatchObject({ '6': { met: false }, '7': { met: true }, '1': 'not run', '2': 'not run', '3': 'not run', '4': 'not run', '5': 'not run', '8b': 'not run' });
+    // A difference before the first run leaves only gate 9 with a result.
+    expect(Object.values(failBeforeJudge({ '9': { met: false, value: 1 } })!.gates).filter((g) => g !== 'not run')).toHaveLength(1);
+  });
+
+  it('never replaces a failed arm, a verdict or a second void round', () => {
+    const gates = failBeforeJudge({ '9': { met: false, value: 1 } })!.gates;
+    const round = (n: number) => ({ round: n, gates: { '1': 'not run' as const, '2': 'not run' as const } });
+    const failed: Result = { stage: 'fail before the judge', gates };
+    const judging: Result = { stage: 'judging', attempts: [], rounds: [] };
+    const once: Result = { stage: 'void', attempts: [], rounds: [round(1)] };
+    const twice: Result = { stage: 'void', attempts: [], rounds: [round(1), round(2)] };
+    const verdict: Result = { stage: 'verdict', verdict: 'pass', gates, attempts: [], rounds: [round(1)], reported: {}, notMeasured: [] };
+    const allowed = (old: Result | null) => [failed, judging, once, verdict].map((next) => mayFollow(old, next));
+    expect(allowed(null)).toEqual([true, true, true, false]);
+    expect(allowed(judging)).toEqual([false, true, true, true]);
+    expect(allowed(once)).toEqual([false, true, true, false]);
+    for (const last of [failed, twice, verdict]) expect(allowed(last)).toEqual([false, false, false, false]);
+    expect(poolKeyFile(1)).not.toBe(poolKeyFile(2));
   });
 });
