@@ -1,6 +1,6 @@
 'use client';
 
-import { Bookmark, ChevronDown, History, SlidersHorizontal } from 'lucide-react';
+import { Bookmark, ChevronDown, Eye, History, SlidersHorizontal } from 'lucide-react';
 import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
 import { genreLabel, t } from '../i18n/index.ts';
@@ -52,12 +52,20 @@ export function ProfileLists({ view }: { view: ListView }) {
       <div role="status">
         <p className="note">{t.lists.loading}</p>
         {slow && <SlowNote />}
-        {[0, 1, 2].map((i) => (
-          <div key={i} className="film-row skeleton" aria-hidden="true">
-            <div className="skeleton-line" />
-            <div className="skeleton-line short" />
+        {view === 'saved' ? (
+          <div className="film-rows film-rows-scenes" aria-hidden="true">
+            {[0, 1].map((i) => (
+              <div key={i} className="film-row-skeleton skeleton-block" />
+            ))}
           </div>
-        ))}
+        ) : (
+          [0, 1, 2].map((i) => (
+            <div key={i} className="film-row skeleton" aria-hidden="true">
+              <div className="skeleton-line" />
+              <div className="skeleton-line short" />
+            </div>
+          ))
+        )}
       </div>
     );
   if (load.status === 'error')
@@ -139,7 +147,7 @@ function Saved({ films }: { films: readonly ListEntry[] }) {
               ))}
             </select>
           </div>
-          <ul className="film-rows">
+          <ul className="film-rows film-rows-scenes">
             {inOrder(films, order).map((e) => (
               <SavedRow
                 key={e.film.id}
@@ -186,10 +194,13 @@ function SavedRow({ entry, level, onRate, onRemove, message, gone }: RowState & 
       id={film.id}
       testId="list-film"
       title={film.title}
+      art={film}
+      scene
       facts={savedFacts(film)}
       line={why && panel !== 'rating' && <Marked text={why} mark={whyTitle} />}
       action={
-        <button type="button" className="button button-ghost button-small" aria-label={t.lists.seenLabel(film.title)} aria-expanded={panel === 'rating'} onClick={() => toggle('rating')}>
+        <button type="button" className="button button-small film-row-seen" aria-label={t.lists.seenLabel(film.title)} aria-expanded={panel === 'rating'} onClick={() => toggle('rating')}>
+          <Eye className="icon" aria-hidden="true" />
           {t.actions.seen}
         </button>
       }
@@ -231,7 +242,7 @@ function HistoryView({ lists }: { lists: ProfileListsData }) {
   const months = byMonth<(ListEntry & { series?: undefined }) | (SeriesEntryData & { film?: undefined })>([...lists.history, ...lists.series]);
 
   return (
-    <section className="lists" aria-label={t.lists.views.history} data-testid="history">
+    <section className="lists lists-history" aria-label={t.lists.views.history} data-testid="history">
       {months.length === 0 ? (
         <EmptyView icon={History} text={t.lists.historyEmpty} action={t.lists.toTaste} href="/onboarding" />
       ) : (
@@ -343,18 +354,19 @@ function NotThis({ films, changes }: { films: readonly ListEntry[]; changes: Row
         <ChevronDown className="icon film-row-chevron" aria-hidden="true" />
       </summary>
       <p className="note">{t.lists.notThisLead}</p>
-      <ul className="film-rows">
+      <ul className="film-rows film-rows-crops">
         {films.map(({ film }) => (
           <FilmRow
             key={film.id}
             id={film.id}
             testId="list-film"
             title={film.title}
+            art={film}
             facts={savedFacts(film)}
             action={
               <button
                 type="button"
-                className="button button-ghost button-small"
+                className="button button-ghost button-small film-row-action"
                 aria-label={t.lists.showAgainLabel(film.title)}
                 onClick={() =>
                   changes.leave(

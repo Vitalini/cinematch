@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { t } from '../src/i18n/index.ts';
+import { faint } from './contrast.ts';
 import { expectInHistory, listRow, openRow } from './lists.ts';
 
 const ARRIVAL = { filmId: 'Q20382729', kind: 'watchlist' };
@@ -42,6 +43,7 @@ test('the detail ends with "Remove from list", and Undo puts the film back', asy
   const row = listRow(page, 'watchlist', 'Arrival');
   await expect(row.getByTestId('row-line')).toHaveCount(0);
   await expect(row.locator('.film-row-panel')).toBeHidden();
+  await expect(row.getByRole('button', { name: t.lists.remove, exact: true })).toHaveCount(0);
   await openRow(row);
   await expect(row.locator('.feel-scales > li')).toHaveCount(4);
   // A failure keeps the film and can be sent again.
@@ -106,4 +108,52 @@ for (const width of [390, 320]) {
     await row.getByRole('button', { name: t.actions.undo, exact: true }).click();
     await expect(row.getByTestId('row-rating')).toHaveText(t.rating.loved);
   });
+}
+
+test('a saved film stands on its scene, and the scene has its height before its picture', async ({ page }) => {
+  expect((await page.request.post('/api/v1/reactions', { data: ARRIVAL })).ok()).toBe(true);
+  for (const [width, height] of [[390, 216], [1440, 275]] as const) {
+    await page.setViewportSize({ width, height: 844 });
+    await page.goto('/list');
+    const scene = listRow(page, 'watchlist', 'Arrival').locator('.scene-row');
+    await expect(scene).toBeVisible();
+    expect((await scene.boundingBox())!.height).toBe(height);
+    await expect(scene.locator('img')).toHaveJSProperty('complete', true);
+    expect((await scene.boundingBox())!.height).toBe(height);
+    const seen = (await scene.getByRole('button', { name: t.lists.seenLabel('Arrival') }).boundingBox())!;
+    const box = (await scene.boundingBox())!;
+    expect([box.x + box.width - seen.x - seen.width, box.y + box.height - seen.y - seen.height]).toEqual([15, 15]);
+  }
+});
+
+for (const width of [390, 360, 320]) {
+  for (const colorScheme of ['light', 'dark'] as const) {
+    test(`a long title and a long reason stay on the shade and clear of "Seen it" at ${width} px, ${colorScheme}`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 844 });
+      // The contrast is read without the text; a colour that fades out would still be there.
+      await page.emulateMedia({ reducedMotion: 'reduce', colorScheme });
+      expect((await page.request.post('/api/v1/reactions', { data: ARRIVAL })).ok()).toBe(true);
+      const title = 'The Assassination of Jesse James by the Coward Robert Ford';
+      await page.route('**/api/v1/profile/lists', async (route) => {
+        const response = await route.fetch();
+        const lists = await response.json();
+        const [first] = lists.watchlist;
+        await route.fulfill({ response, json: { ...lists, watchlist: [{ ...first, why: 'Because you loved Interstellar and like slow, thoughtful films with a complex plot', film: { ...first.film, title } }] } });
+      });
+      await page.goto('/list');
+      const row = listRow(page, 'watchlist', title);
+      const scene = row.locator('.scene-row');
+      await expect(scene.locator('img')).toHaveJSProperty('complete', true);
+      await page.evaluate(() => document.fonts.ready);
+      expect(await faint(page, '.scene-row')).toEqual([]);
+      const seen = (await scene.getByRole('button', { name: t.lists.seenLabel(title) }).boundingBox())!;
+      const covered = await scene.locator('.scene-text').evaluate((el, button) => {
+        const range = document.createRange();
+        range.selectNodeContents(el);
+        return [...range.getClientRects()].filter((r) => r.width > 1 && r.right > button.x && r.bottom > button.y && !(r.left <= el.getBoundingClientRect().left && r.right >= el.getBoundingClientRect().right)).length;
+      }, seen);
+      expect(covered).toBe(0);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+    });
+  }
 }

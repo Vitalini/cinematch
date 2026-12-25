@@ -829,6 +829,10 @@ html:has(.about-bar) {
 /* My list: the views, the count and the order, then the rows. */
 .lists {
   display: grid;
+  gap: var(--space-4);
+}
+
+.lists-history {
   gap: var(--space-5);
   max-width: 44rem;
 }
@@ -862,16 +866,15 @@ html:has(.about-bar) {
   display: none;
 }
 
-/* The views of one screen as links of equal width: a third one needs no new rule. */
+/* The views of one screen as links of equal width on one track: a third one needs no new rule. */
 .view-switch {
   display: grid;
   grid-auto-columns: minmax(0, 1fr);
   grid-auto-flow: column;
-  gap: 4px;
-  max-width: 44rem;
-  margin-bottom: var(--space-5);
+  max-width: 420px;
+  margin-bottom: var(--space-4);
   padding: 4px;
-  border-radius: var(--radius-m);
+  border-radius: var(--radius-pill);
   background: var(--surface-2);
 }
 
@@ -880,25 +883,29 @@ html:has(.about-bar) {
   align-items: center;
   justify-content: center;
   min-height: var(--tap);
-  border-radius: var(--radius-s);
-  color: var(--ink);
-  font-weight: var(--weight-medium);
+  border: 1px solid transparent;
+  border-radius: var(--radius-pill);
+  color: var(--ink-muted);
+  font-size: var(--text-control);
+  font-weight: var(--weight-control);
   text-decoration: none;
 }
 
 .view-switch a[aria-current='page'] {
-  background: var(--inverse);
-  color: var(--inverse-ink);
+  border-color: var(--rule-strong);
+  background: var(--surface);
+  color: var(--ink);
   font-weight: var(--weight-semibold);
 }
 
 @media (hover: hover) {
   .view-switch a:not([aria-current]):hover {
     background: var(--surface-3);
+    color: var(--ink);
   }
 }
 
-/* A film or a series as a row: the text is one tap area, the labelled button stands beside it. */
+/* A film or a series as a row: the picture and the text are one tap area, the labelled button stands beside it. */
 .film-rows {
   border-top: 1px solid var(--rule);
 }
@@ -987,8 +994,8 @@ html:has(.about-bar) {
   transform: rotate(180deg);
 }
 
-/* A closed row with its state on the right keeps one height; it opens to the whole text. */
-.film-row-main:has(> .film-row-end):has(> [aria-expanded='false']) .film-row-title {
+/* A closed row keeps to two lines of title; it opens to the whole text. */
+.film-row-main:has(> [aria-expanded='false']) .film-row-title {
   display: -webkit-box;
   overflow: hidden;
   -webkit-box-orient: vertical;
@@ -1022,6 +1029,213 @@ html:has(.about-bar) {
 
 .film-row > .inline-message {
   padding-bottom: var(--space-3);
+}
+
+/* Rows that begin with a crop of the film's picture: no lines between them, and two columns on a laptop. */
+.film-rows-crops,
+.film-rows-scenes {
+  display: grid;
+  align-items: start;
+  border-top: 0;
+}
+
+:is(.film-rows-crops, .film-rows-scenes) > .film-row {
+  min-width: 0;
+  border-bottom: 0;
+}
+
+.film-rows-crops {
+  gap: var(--space-4);
+}
+
+.film-rows-crops .film-row-head {
+  column-gap: var(--space-2);
+}
+
+.film-rows-crops .film-row-main {
+  gap: 11px;
+  min-height: 78px;
+  padding: 0;
+}
+
+.film-row-crop {
+  position: relative;
+  overflow: clip;
+  width: 86px;
+  height: 78px;
+  flex: none;
+  border-radius: var(--radius-crop);
+}
+
+.film-rows-crops .film-row-title {
+  font-size: var(--text-row);
+}
+
+.film-rows-crops .film-row-meta {
+  margin-top: 5px;
+  font-size: var(--text-2xs);
+}
+
+.film-rows-crops .film-row-line {
+  font-size: var(--text-xs);
+}
+
+.film-rows-crops > .film-row > :is(.film-row-panel, .inline-message) {
+  padding-top: var(--space-2);
+}
+
+/* A message is longer than the button it replaces: it stands under the text. */
+.film-rows-crops .film-row-head > :is(.inline-message, :has(> .inline-message)) {
+  grid-column: 1 / -1;
+  margin-left: 97px;
+}
+
+/* A narrow phone has no room for the button beside the title, so it stands under the text. */
+@media (max-width: 374px) {
+  .film-rows-crops .film-row-head > :not(.film-row-main) {
+    grid-column: 1 / -1;
+    justify-self: start;
+    margin-left: 97px;
+  }
+}
+
+.film-row-action {
+  padding: 0 10px;
+  color: var(--accent);
+  font-size: var(--text-2xs);
+}
+
+@media (hover: hover) {
+  .film-row-action:hover {
+    color: var(--accent);
+  }
+}
+
+/* The words change with the state, so a phone does without the icon. */
+@media (max-width: 639px) {
+  .film-row-action > .icon {
+    display: none;
+  }
+}
+
+/* Rows of My list on their scenes (.scene-row in cards.css). The button stands in the corner, and the
+   text beside it leaves it room. */
+.film-rows-scenes {
+  gap: 14px;
+}
+
+.film-row-scene {
+  min-height: 216px;
+  padding: 22px;
+}
+
+.film-row-skeleton {
+  height: 216px;
+  border-radius: var(--radius-l);
+}
+
+.film-row-scene > .film-row-main {
+  position: static;
+  min-height: 0;
+  padding: 0;
+}
+
+.film-row-scene .film-row-text:has(> .film-row-line) > :is(.scene-row-facts, .film-row-line),
+.film-row-scene .film-row-text:not(:has(> .film-row-line)) {
+  padding-right: 96px;
+}
+
+.film-row-scene .film-row-line {
+  display: flex;
+  gap: var(--space-2);
+  margin-top: 10px;
+  font-weight: var(--weight-reason);
+  line-height: 1.3;
+}
+
+.film-row-scene .film-row-line > span {
+  min-width: 0;
+  overflow-wrap: break-word;
+}
+
+.film-row-scene .film-row-line > .icon {
+  margin-top: 1px;
+  color: var(--accent);
+}
+
+/* The scene clips the ring of the button that covers it, so the scene shows the ring itself. */
+.film-row-scene .film-row-open:focus-visible {
+  outline: 0;
+  box-shadow: none;
+}
+
+.film-row-scene:has(.film-row-open:focus-visible) {
+  outline: 3px solid var(--focus);
+  outline-offset: var(--focus-offset);
+}
+
+.film-row-seen,
+.film-row-seen:hover {
+  position: absolute;
+  right: 15px;
+  bottom: 15px;
+  padding: 0 12px;
+  background: var(--night-ink) border-box;
+  color: var(--night);
+}
+
+.film-rows-scenes > .film-row > .film-row-panel {
+  padding: var(--space-4) 0;
+}
+
+.film-rows-scenes > .film-row > .inline-message {
+  padding: var(--space-1) 22px 0;
+}
+
+@media (min-width: 1000px) {
+  .film-rows-crops,
+  .film-rows-scenes {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .film-rows-crops {
+    gap: var(--space-5) 50px;
+  }
+
+  .film-rows-crops .film-row-main {
+    gap: var(--space-4);
+    min-height: 88px;
+  }
+
+  .film-row-crop {
+    width: 126px;
+    height: 88px;
+  }
+
+  .film-rows-crops .film-row-head > :is(.inline-message, :has(> .inline-message)) {
+    margin-left: 142px;
+  }
+
+  .film-rows-scenes {
+    gap: 22px;
+  }
+
+  .film-row-scene {
+    min-height: 275px;
+  }
+
+  .film-row-skeleton {
+    height: 275px;
+  }
+
+  .film-row-scene .film-row-text:has(> .film-row-line) > :is(.scene-row-facts, .film-row-line),
+  .film-row-scene .film-row-text:not(:has(> .film-row-line)) {
+    padding-right: 120px;
+  }
+
+  .film-row-scene .film-row-line {
+    font-size: var(--text-m);
+  }
 }
 
 /* Panel: a block on surface. */
@@ -1158,33 +1372,6 @@ html:has(.about-bar) {
   }
 }
 
-/* Hidden films: text rows with one action, which gives way to its message. */
-.hidden-films {
-  max-width: 44rem;
-  padding: var(--space-1) var(--space-4);
-  border-radius: var(--radius-l);
-  background: var(--surface);
-}
-
-.hidden-film {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-2) var(--space-4);
-  padding: var(--space-3) 0;
-}
-
-.hidden-film + .hidden-film {
-  border-top: 1px solid var(--rule);
-}
-
-.hidden-film-title {
-  font-family: var(--font-sans);
-  font-size: var(--text-m);
-  font-weight: var(--weight-semibold);
-}
-
 /* About: a reading column. */
 .prose {
   display: grid;
@@ -1268,7 +1455,7 @@ html:has(.about-bar) {
   gap: var(--space-6);
 }
 
-.search-screen {
+.search-screen :is(form, .link-rows) {
   max-width: 44rem;
 }
 

@@ -85,6 +85,7 @@
   --text-facts: 0.9375rem;
   --text-mood: 0.90625rem;
   --text-reason: 1.25rem;
+  --text-row: 1.25rem;
   --text-brand: 1.3125rem;
   --text-question: clamp(3rem, 13.1vw, 3.1875rem);
   --text-film: clamp(2.5rem, 13.8vw, 3.375rem);
@@ -126,6 +127,7 @@
   /* Radii: small crops, icon marks, boxes, panels and rows, the dock, buttons and fields. */
   --radius-s: 11px;
   --radius-mark: 13px;
+  --radius-crop: 15px;
   --radius-m: 18px;
   --radius-l: 22px;
   --radius-dock: 29px;

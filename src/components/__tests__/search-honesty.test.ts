@@ -58,7 +58,7 @@ describe('the start and the rows of Search', () => {
   it('shows a listed film, a rating over it and the way a film was found', () => {
     const f = film('Q1', 'Arrival', 2016);
     const row = (state: Partial<FilmHit['state']>, via?: FilmHit['via']) => search({ query: 'arrival', results: [{ ...hit(f), state: { ...hit(f).state, ...state }, ...(via && { via }) }] });
-    expect(row({})).toMatch(/<button[^>]*aria-pressed="false"[^>]*data-action="watchlist"[^>]*>Add to list</);
+    expect(row({})).toMatch(/<button[^>]*aria-pressed="false"[^>]*data-action="watchlist"[^>]*>.*?<span>Add to list</);
     const listed = row({ onList: true });
     expect(listed).toContain(`data-testid="row-line">${t.search.onList}<`);
     expect(listed).toMatch(/aria-pressed="true"[^>]*data-action="watchlist"/);

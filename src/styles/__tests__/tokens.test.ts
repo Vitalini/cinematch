@@ -46,16 +46,16 @@ describe('the token values', () => {
   it('has six type sizes and the page title, and a size of its own for each large or small part', () => {
     expect(family('text')).toEqual({
       '2xs': '0.8125rem', xs: '0.875rem', s: '1rem', m: '1.125rem', l: '1.375rem', xl: '1.8125rem', '2xl': 'clamp(2.375rem, 8vw, 4.25rem)',
-      tab: '0.75rem', control: '0.875rem', facts: '0.9375rem', mood: '0.90625rem', reason: '1.25rem', brand: '1.3125rem', question: 'clamp(3rem, 13.1vw, 3.1875rem)', film: 'clamp(2.5rem, 13.8vw, 3.375rem)', 'film-long': '1.875rem',
+      tab: '0.75rem', control: '0.875rem', facts: '0.9375rem', mood: '0.90625rem', reason: '1.25rem', row: '1.25rem', brand: '1.3125rem', question: 'clamp(3rem, 13.1vw, 3.1875rem)', film: 'clamp(2.5rem, 13.8vw, 3.375rem)', 'film-long': '1.875rem',
     });
     expect(family('leading')).toEqual({ xs: '1.43', s: '1.42', m: '1.42', l: '1.2', xl: '1.06', heading: '1.06' });
     expect(family('weight')).toEqual({ regular: '400', reason: '540', medium: '550', control: '620', heading: '700', semibold: '700', current: '720', brand: '760' });
     expect(family('tracking')).toEqual({ text: '-0.015em', heading: '-0.045em', brand: '-0.055em', question: '-0.062em' });
   });
 
-  it('has eight spaces, six radii, one shadow, and one target and focus size for each use', () => {
+  it('has eight spaces, seven radii, one shadow, and one target and focus size for each use', () => {
     expect(family('space')).toEqual({ 1: '0.25rem', 2: '0.5rem', 3: '0.75rem', 4: '1rem', 5: '1.5rem', 6: '2rem', 7: '3rem', 8: '4rem' });
-    expect(family('radius')).toEqual({ s: '11px', mark: '13px', m: '18px', l: '22px', dock: '29px', pill: '999px' });
+    expect(family('radius')).toEqual({ s: '11px', mark: '13px', crop: '15px', m: '18px', l: '22px', dock: '29px', pill: '999px' });
     expect(Object.keys(family('shadow'))).toEqual(['tint', 'dock']);
     expect(values(root)).toMatchObject({
       gutter: 'clamp(17px, 5.1vw, 80px)', tap: '44px', 'tap-main': '46px', 'tap-large': '56px', 'dock-gap': '10px', tabbar: '76px', content: '1440px', measure: '40rem',
@@ -122,7 +122,7 @@ describe('the use of the scale', () => {
   });
 
   it('sets every corner radius from the radius tokens, and rounds only radio inputs fully', () => {
-    const radius = /^(var\(--radius-(s|mark|m|l|dock|pill)\)|0)$/;
+    const radius = /^(var\(--radius-(s|mark|crop|m|l|dock|pill)\)|0)$/;
     const off = all.filter(
       (d) =>
         d.property === 'border-radius' &&
@@ -144,15 +144,14 @@ describe('two chosen states and little accent', () => {
   const VIEWS = [
     ".choice-chip[aria-pressed='true']",
     ".theme-chip[aria-pressed='true']",
-    ".view-switch a[aria-current='page']",
   ];
 
   it.each(VIEWS)('fills %s with the inverse colour', (selector) => {
     expect(style(selector)).toMatchObject({ background: 'var(--inverse)', color: 'var(--inverse-ink)', 'font-weight': 'var(--weight-semibold)' });
   });
 
-  it('lifts the chosen segment off its grey track, with a line that is not colour alone', () => {
-    expect(style('.segment input:checked + span')).toMatchObject({ background: 'var(--surface)', 'border-color': 'var(--rule-strong)', 'font-weight': 'var(--weight-semibold)' });
+  it.each(['.segment input:checked + span', ".view-switch a[aria-current='page']"])('lifts the chosen %s off its grey track, with a line that is not colour alone', (selector) => {
+    expect(style(selector)).toMatchObject({ background: 'var(--surface)', 'border-color': 'var(--rule-strong)', 'font-weight': 'var(--weight-semibold)' });
   });
 
   it('fills the main button and a chosen rating with their own colour', () => {

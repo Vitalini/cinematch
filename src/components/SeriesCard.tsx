@@ -88,9 +88,10 @@ export function SeriesRow({ series, initial, changes }: { series: SeriesView; in
       id={series.id}
       testId="search-series"
       title={series.title}
+      art={series}
       facts={[t.series.kind, series.startYear, series.seasons != null && t.series.seasons(series.seasons)].filter(Boolean).join(' · ')}
       line={[level && t.search.rated[level], seen].filter(Boolean).join(' · ')}
-      action={fullButton(t.actions.seen, { className: 'button button-ghost button-small', 'aria-label': t.search.actionLabel(t.actions.seen, series.title), 'data-action': 'series-seen' })}
+      action={fullButton(t.actions.seen, { className: 'button button-ghost button-small film-row-action', 'aria-label': t.search.actionLabel(t.actions.seen, series.title), 'data-action': 'series-seen' })}
       open={open}
       onOpen={() => setOpen((o) => !o)}
       message={changes.row(series.id).message}
