@@ -254,6 +254,7 @@ test('when a loved film fails after a saved year, the form starts afresh and lis
   await startProfile(page);
   await page.goto('/onboarding?about=edit');
   const results = page.getByTestId('about-films').getByTestId('about-film-add');
+  await page.getByTestId('about-more').click();
   await page.getByTestId('about-film-search').fill('sicario');
   await results.first().click();
   await page.getByTestId('about-year-input').fill(yearAt(16));

@@ -29,6 +29,8 @@ test('a first visit goes through onboarding, then a mood gives five cards with r
   await page.getByTestId('onboarding-continue').click();
 
   await expect(page).toHaveURL(/\/$/);
+  await expect(page.getByTestId('folded-name')).toHaveText(t.tonight.fromTaste);
+  await page.getByTestId('request-change').click();
   // Five loved and three disliked films shape taste; OK ratings do not.
   await expect(page.getByText(t.tonight.tasteNote(8))).toBeVisible();
   // The note explains why OK ratings do not shape taste.

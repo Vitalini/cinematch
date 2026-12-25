@@ -6,6 +6,8 @@ import type { FilmView } from '../server/films.ts';
 import { api, isAbort } from './api-client.ts';
 import { titleAndYear } from './film-label.ts';
 
+const MIN_QUERY = 2;
+
 interface FilmSearchProps {
   label: string;
   placeholder: string;
@@ -31,7 +33,7 @@ interface FilmSearchProps {
 type Found = { query: string; films: FilmView[]; closest: boolean };
 
 /**
- * Searches the catalog by title as you type; each result has one button that picks the film. With
+ * Searches the catalog by title as you type, from two letters on; each result has one button that picks the film. With
  * no exact title it says the results are only the closest ones. A pick shows a status line with
  * Undo; the results stay, so the next film can be picked at once, unless `closeOnPick`.
  */
@@ -41,6 +43,8 @@ export function FilmSearch({ label, placeholder, action, actionLabel, doneLabel,
   const [q, setQ] = useState('');
   const [found, setFound] = useState<Found | null>(null);
   const [added, setAdded] = useState<FilmView | null>(null);
+  /** Enter or `find` with fewer letters than a search needs; the next change of the field clears it. */
+  const [short, setShort] = useState(false);
   const list = useRef<HTMLUListElement>(null);
   const request = useRef<AbortController>(undefined);
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
@@ -55,7 +59,7 @@ export function FilmSearch({ label, placeholder, action, actionLabel, doneLabel,
     clearTimeout(timer.current);
     request.current?.abort();
     const query = text.trim();
-    if (query.length < 2) return setFound(null);
+    if (query.length < MIN_QUERY) return setFound(null);
     const ctrl = (request.current = new AbortController());
     api<{ films: FilmView[]; closest: boolean }>(`/api/v1/films/search?q=${encodeURIComponent(query)}`, { signal: ctrl.signal })
       .then((r) => setFound({ query, ...r }))
@@ -63,13 +67,20 @@ export function FilmSearch({ label, placeholder, action, actionLabel, doneLabel,
   }, []);
 
   useEffect(() => {
-    timer.current = setTimeout(() => search(q), q.trim().length < 2 ? 0 : 250);
+    timer.current = setTimeout(() => search(q), q.trim().length < MIN_QUERY ? 0 : 250);
     return () => {
       clearTimeout(timer.current);
       request.current?.abort();
     };
   }, [q, search]);
 
+  /** Enter or the button: the search at once, or the line that says what it needs. */
+  const submit = () => {
+    if (q.trim().length < MIN_QUERY) {
+      setShort(true);
+      input.current?.focus();
+    } else if (find) search(q);
+  };
   const pick = (film: FilmView) => {
     onPick(film);
     setAdded(film);
@@ -96,22 +107,30 @@ export function FilmSearch({ label, placeholder, action, actionLabel, doneLabel,
           value={q}
           placeholder={placeholder}
           autoComplete="off"
-          onChange={(e) => setQ(e.target.value)}
+          onChange={(e) => {
+            setQ(e.target.value);
+            setShort(false);
+          }}
           onKeyDown={(e) => {
             if (e.key !== 'Enter') return;
             e.preventDefault();
-            if (find) search(q);
+            submit();
           }}
           data-testid={testIds?.input}
         />
         {find && (
-          <button type="button" className="button" onClick={() => search(q)}>
+          <button type="button" className="button" onClick={submit}>
             {find}
           </button>
         )}
       </div>
       <AddedStatus film={added} onUndo={undo} />
       <div aria-live="polite">
+        {short && (
+          <p className="note" data-testid="film-search-short">
+            {t.search.short}
+          </p>
+        )}
         {found?.closest && (
           <p className="note search-closest" data-testid="film-search-closest">
             {t.filmSearch.closest(found.query)}

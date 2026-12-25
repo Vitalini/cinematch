@@ -21,7 +21,7 @@ import { InlineMessage, type CardMessage } from './InlineMessage.tsx';
 import { packIds, packName, PackChips, PackProgressLine, type PackProgress } from './PackChips.tsx';
 import { TasteRow } from './TasteRow.tsx';
 import { Theatre } from './Theatre.tsx';
-import { noteRating } from './tonight-session.ts';
+import { keepRequest, noteRating, tasteRequest } from './tonight-session.ts';
 import { storedRating, useRatings, type StoredRating } from './useRatings.ts';
 import { aboutAsked, showAboutStep } from './visitor.ts';
 
@@ -296,7 +296,10 @@ export function Onboarding({ editing = false }: { editing?: boolean }) {
     // A rating that was not saved says so on this page: the page stays for it.
     const saved = await ratings.settled();
     setLeaving(saved ? 'going' : null);
-    if (saved) router.push('/');
+    if (!saved) return;
+    // The button promises picks: with a rating or an answer Tonight opens with them, also after another request.
+    if (levels.length > 0 || data.about || data.birthYear != null) keepRequest(tasteRequest());
+    router.push('/');
   };
 
   const toggle = (name: Panel) => setPanel((open) => (open === name ? null : name));

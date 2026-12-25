@@ -35,9 +35,9 @@ const toggled = <T,>(list: readonly T[], value: T): T[] => (list.includes(value)
 
 /**
  * The "About you" form: its own page head (the page's one `h1` while it shows), seven optional
- * questions on one scrolling screen and a sticky bar. The never genres and the eras sit behind
- * "More questions", which opens by itself when a saved answer is in it; closing it keeps the answers. The first visit (`first`) has Continue and
- * Skip; `edit` has Save and Cancel and starts from the stored answers. Continue and Save are never
+ * questions on one scrolling screen and a sticky bar. The never genres, the eras, the intensity and
+ * the loved films sit behind "More questions", the last row above the bar, which opens by itself when
+ * a saved answer is in it; closing it keeps the answers. The first visit (`first`) has Continue and Skip; `edit` has Save and Cancel and starts from the stored answers. Continue and Save are never
  * off: they save what was answered with one PATCH, then each chosen film as a "Loved it" rating,
  * one at a time; the questions are out of reach while that runs. A failure keeps every answer on
  * screen, and the films not saved yet, so the next tap repeats the rest; Skip or Cancel after a
@@ -56,8 +56,8 @@ export function AboutYou({ initial, mode, note, onDone }: { initial: { birthYear
   const [answers, setAnswers] = useState<Answers>(initial.about ?? EMPTY_ABOUT);
   const [films, setFilms] = useState<FilmView[]>([]);
   const [status, setStatus] = useState<Failure | 'idle' | 'saving'>(FAILURES.find((f) => f === note) ?? 'idle');
-  /** "More questions" opens by itself when a saved answer sits behind it. */
-  const [more, setMore] = useState(() => (initial.about?.neverGenres.length ?? 0) + (initial.about?.eras.length ?? 0) > 0);
+  /** "More questions" opens by itself when a saved answer sits behind it, or a film that was not saved. */
+  const [more, setMore] = useState(() => note === 'filmsFailed' || (!!initial.about && initial.about.neverGenres.length + initial.about.eras.length + (initial.about.intensity ? 1 : 0) > 0));
   /** The PATCH of this form went through, so the stored answers are the ones on screen. */
   const patched = useRef(false);
 
@@ -204,40 +204,40 @@ export function AboutYou({ initial, mode, note, onDone }: { initial: { birthYear
               <div className="about-more-panel" id={`${id}-more`} data-testid="about-more-panel">
                 <ChoiceChips<GenreTheme> legend={t.aboutYou.neverLegend} options={GENRES} selected={never} disabled={(g) => loved.includes(g)} onToggle={(g) => set('neverGenres', toggled(never, g))} testId="about-never" grid />
                 <ChoiceChips legend={t.aboutYou.erasLegend} options={ERAS} selected={answers.eras} onToggle={(e) => set('eras', toggled(answers.eras, e))} testId="about-eras" />
+                <RadioGroup legend={t.aboutYou.intensityLegend} options={LEVELS} value={answers.intensity} onChange={(i) => set('intensity', i)} testId="about-intensity" />
+                <div className="about-films" data-testid="about-films">
+                  <FilmSearch
+                    label={t.aboutYou.films.label}
+                    placeholder={t.aboutYou.films.placeholder}
+                    action={t.aboutYou.films.add}
+                    actionLabel={t.aboutYou.films.addLabel}
+                    doneLabel={t.aboutYou.films.added}
+                    isPicked={(filmId) => films.some((f) => f.id === filmId)}
+                    full={films.length >= MAX_LOVED_FILMS}
+                    onPick={(film) => setFilms((fs) => (fs.length < MAX_LOVED_FILMS ? [...fs, film] : fs))}
+                    onUndo={(film) => setFilms((fs) => fs.filter((f) => f.id !== film.id))}
+                    testIds={{ input: 'about-film-search', add: 'about-film-add' }}
+                  />
+                  {films.length > 0 && (
+                    <ul className="search-results about-film-list">
+                      {films.map((f) => (
+                        <li key={f.id} data-testid="about-film" data-film-id={f.id}>
+                          <span className="search-result-title">{[f.title, f.year].filter(Boolean).join(' · ')}</span>
+                          <button
+                            type="button"
+                            className="button button-ghost button-small"
+                            aria-label={t.aboutYou.films.removeLabel(f.title)}
+                            onClick={() => setFilms((fs) => fs.filter((x) => x.id !== f.id))}
+                            data-testid="about-film-remove"
+                          >
+                            {t.aboutYou.films.remove}
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </div>
               </div>
-            )}
-          </div>
-          <RadioGroup legend={t.aboutYou.intensityLegend} options={LEVELS} value={answers.intensity} onChange={(i) => set('intensity', i)} testId="about-intensity" />
-          <div className="about-films" data-testid="about-films">
-            <FilmSearch
-              label={t.aboutYou.films.label}
-              placeholder={t.aboutYou.films.placeholder}
-              action={t.aboutYou.films.add}
-              actionLabel={t.aboutYou.films.addLabel}
-              doneLabel={t.aboutYou.films.added}
-              isPicked={(filmId) => films.some((f) => f.id === filmId)}
-              full={films.length >= MAX_LOVED_FILMS}
-              onPick={(film) => setFilms((fs) => (fs.length < MAX_LOVED_FILMS ? [...fs, film] : fs))}
-              onUndo={(film) => setFilms((fs) => fs.filter((f) => f.id !== film.id))}
-              testIds={{ input: 'about-film-search', add: 'about-film-add' }}
-            />
-            {films.length > 0 && (
-              <ul className="search-results about-film-list">
-                {films.map((f) => (
-                  <li key={f.id} data-testid="about-film" data-film-id={f.id}>
-                    <span className="search-result-title">{[f.title, f.year].filter(Boolean).join(' · ')}</span>
-                    <button
-                      type="button"
-                      className="button button-ghost button-small"
-                      aria-label={t.aboutYou.films.removeLabel(f.title)}
-                      onClick={() => setFilms((fs) => fs.filter((x) => x.id !== f.id))}
-                      data-testid="about-film-remove"
-                    >
-                      {t.aboutYou.films.remove}
-                    </button>
-                  </li>
-                ))}
-              </ul>
             )}
           </div>
         </div>

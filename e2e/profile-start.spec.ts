@@ -186,6 +186,7 @@ test('films chosen in the About you form start no profile when the profile is de
   await startProfile(page);
   const before = await profileCount(page);
   await page.goto('/onboarding');
+  await page.getByTestId('about-more').click();
   await page.getByTestId('about-film-search').fill('Memento');
   await page.getByRole('button', { name: t.aboutYou.films.addLabel('Memento'), exact: true }).click();
   let release!: () => void;

@@ -670,3 +670,10 @@ A second check of this plan gave 20 findings. Each was checked against the plan 
 | U2 | Search says "You have seen it" and has "Not seen yet"; History has "Remove from History" for a film without a rating. | A mark without a rating has no checked level to tap away. |
 | U2 | `src/components/ResetProfile.tsx`, not named in the unit: its count of ratings leaves the new marks out. | They are not ratings. |
 | U2 | `RatingChoice.tsx` does not change; the client logic is in `useRatings.ts`. | The three ratings are the same control. |
+| U3 | The seed title with a year is read in `src/server/text-names.ts`, not in `parse-text.ts`. | That file finds the title of a seed; `parse-text.ts` only calls it. The rule itself is `datedTitles` in `src/server/search.ts`. |
+| U3 | A title and its year go first only when no whole-title hit exists. | "Blade Runner 2049" and "1917" stay first without a list of exceptions. |
+| U3 | Intensity and the loved films move from the open form into "More questions". | The row names them, so they must be behind it. The panel opens by itself for saved answers and after a failed save of the films. |
+| U3 | The closed row stays over the Continue bar while the form scrolls, on screens of 700 px height or more. | At its place in the page it was below the first screen on a 390 x 844 phone, so nobody read it before Continue. |
+| U3 | With 0 changed picks the comparison line is empty, but its held space stays. | The space is held before the count is known. Taking it back would move the cards. |
+| U3 | "Show my picks" with no rating and no answer opens the moods. | There is no taste to pick by. |
+| U3 | `FoldedRequest.tsx`, `screens.css` and seven more browser specs change; `PickList.tsx` does not. | The folded request names the taste list. The specs open the new row or the folded request first. |

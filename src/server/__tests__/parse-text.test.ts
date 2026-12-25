@@ -218,6 +218,17 @@ describe('the seed phrase', () => {
     expect((await parseTitled('like Home Alone with the kids')).request).toMatchObject({ company: 'kids', seed: { filmId: 'Q10' } });
   });
 
+  it('reads the year after a seed title as part of the title, not as a release year', async () => {
+    const dated = (id: string, title: string, year: number): TitleRow => ({ ...titled(title, id), year });
+    const deps = { embedder: moodEmbedder('cozy'), names: textNames(buildIndex([dated('Q30', 'The Conversation', 1974), dated('Q31', 'Suspiria', 1977), dated('Q32', 'Suspiria', 2018)], [])) };
+    const plain = await parseText('like The Conversation', deps);
+    for (const text of ['like The Conversation (1974)', 'like The Conversation 1974', 'like the conversation (1974)']) {
+      expect((await parseText(text, deps)).request, text).toEqual(plain.request);
+    }
+    expect(plain.request).toMatchObject({ seed: { filmId: 'Q30' } });
+    expect((await parseText('like Suspiria (2018) but lighter', deps)).request).toMatchObject({ seed: { filmId: 'Q32', modifiers: ['lighter'] } });
+  });
+
   it('starts no seed on "like" as a verb or on a phrase of genre and mood words only', async () => {
     for (const text of ["I'd like a romance", 'I would like a western', 'I feel like Romance', 'something like a western', 'like a cozy film']) {
       expect((await parseTitled(text)).request.seed, text).toBeUndefined();

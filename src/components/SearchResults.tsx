@@ -52,6 +52,8 @@ export function SearchResults({ initial: first, person, loved }: { initial: Sear
   const [q, setQ] = useState(initial.query);
   const [load, setLoad] = useState<Load>(person || initial.query.length >= MIN_QUERY ? { status: 'done', answer: initial } : { status: 'idle' });
   const [recent, setRecent] = useState<readonly string[]>([]);
+  /** A search for fewer letters than it needs was sent; the next change of the field clears it. */
+  const [short, setShort] = useState(false);
   const inFlight = useRef<AbortController | null>(null);
   const field = useRef<HTMLInputElement>(null);
   const query = q.trim();
@@ -80,11 +82,16 @@ export function SearchResults({ initial: first, person, loved }: { initial: Sear
   };
   const type = (text: string) => {
     setQ(text);
+    setShort(false);
     if (text.trim() !== query) search(text.trim(), DEBOUNCE_MS);
   };
   const submit = (e: FormEvent) => {
     e.preventDefault();
-    if (query.length < MIN_QUERY) return;
+    if (query.length < MIN_QUERY) {
+      setShort(true);
+      field.current?.focus();
+      return;
+    }
     remember(query);
     if (load.status !== 'done' || load.answer.query !== query) search(query);
   };
@@ -124,8 +131,8 @@ export function SearchResults({ initial: first, person, loved }: { initial: Sear
             <ArrowRight className="icon" aria-hidden="true" />
           </button>
         </div>
-        <p className="help" data-testid="search-scope">
-          {suitability ? t.search.limited[suitability] : t.search.help}
+        <p className="help" aria-live="polite" data-testid="search-scope">
+          {short && query.length < MIN_QUERY ? t.search.short : suitability ? t.search.limited[suitability] : t.search.help}
         </p>
       </form>
 

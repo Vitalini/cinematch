@@ -163,6 +163,7 @@ test('search labels close titles when the requested title is absent', async ({ p
 
 test('adding a favourite announces its title and Undo leaves the form open', async ({ page }) => {
   await page.goto('/onboarding');
+  await page.getByTestId('about-more').click();
   await page.getByTestId('about-film-search').fill('Amélie');
   await page.getByTestId('about-film-add').first().click();
   const added = page.getByTestId('film-search-added');
@@ -242,6 +243,7 @@ test('a comparative without a film explains the dropped phrase', async ({ page }
 
 test('About you and Taste label close film search results', async ({ page }) => {
   await page.goto('/onboarding');
+  await page.getByTestId('about-more').click();
   await page.getByTestId('about-film-search').fill('Arival');
   await expect(page.getByTestId('film-search-closest')).toHaveText('No film called “Arival”. Closest titles:');
   await expect(page.getByRole('button', { name: 'Add Arrival as loved', exact: true })).toBeVisible();

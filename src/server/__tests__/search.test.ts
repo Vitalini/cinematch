@@ -190,6 +190,78 @@ describe('exact, then prefix, then the closest titles', () => {
   });
 });
 
+describe('a title with its year', () => {
+  const row = (id: string, title: string, year: number | null, over: Partial<TitleRow> = {}): TitleRow => ({ id, kind: 'film', title, year, sitelinks: 10, embedded: true, hidden: false, ...over });
+  const dated = buildIndex(
+    [
+      row('Q1', 'The Conversation', 1974),
+      row('Q2', 'The Conversation Piece', 1974),
+      row('Q3', 'Conversations with Friends', 2022),
+      row('Q4', 'Blade Runner', 1982, { sitelinks: 200 }),
+      row('Q5', 'Blade Runner 2049', 2017),
+      row('Q6', '1917', 2019),
+      row('Q7', '2001: A Space Odyssey', 1968),
+      row('Q8', 'Suspiria', 1977, { sitelinks: 90 }),
+      row('Q9', 'Suspiria', 2018),
+      row('Q10', 'The Wages of Fear', 1953, { altKeys: ['le salaire de la peur'] }),
+      row('Q11', 'Secret', 1990, { hidden: true }),
+      row('Q12', 'Chernobyl', 2019, { kind: 'series', embedded: false }),
+      row('Q13', 'Conversational', 1974),
+      row('Q14', 'M', 1931),
+      row('Q15', 'The Piano Teacher', 1931),
+    ],
+    [],
+  );
+  const hits = (q: string, over = {}) => queryIndex(dated, q, { limit: 10, ...over });
+  const first = (q: string) => `${hits(q)[0]?.id} ${hits(q)[0]?.match}`;
+
+  it('finds the film by title and year, with and without brackets, as a real match', () => {
+    for (const q of ['The Conversation (1974)', 'the conversation 1974', 'Conversation, 1974', 'The Conversation [1974]']) {
+      expect(first(q), q).toBe('Q1 exact');
+      expect(onlyClosest(hits(q)), q).toBe(false);
+    }
+    expect(first('Le salaire de la peur (1953)')).toBe('Q10 alt-exact');
+    expect(first('Chernobyl 2019')).toBe('Q12 exact');
+    expect(first('M (1931)')).toBe('Q14 exact');
+    // An article is no title.
+    expect(hits('the 1931').some((h) => h.match === 'prefix')).toBe(false);
+  });
+
+  it('takes the film of that year among films with one title, and a start of a title at a word end', () => {
+    expect(first('Suspiria 2018')).toBe('Q9 exact');
+    expect(first('Suspiria (1977)')).toBe('Q8 exact');
+    expect(first('the conversation pie 1974')).not.toContain('Q2 prefix');
+    expect(hits('The Conversation 1974').slice(0, 2).map((h) => h.id)).toEqual(['Q1', 'Q2']);
+    expect(hits('The Conversation 1974').find((h) => h.id === 'Q13')?.match).not.toBe('prefix');
+  });
+
+  it('reads a title that ends in a number, or is one, as a title first', () => {
+    expect(first('Blade Runner 2049')).toBe('Q5 exact');
+    expect(first('1917')).toBe('Q6 exact');
+    expect(first('2001')).toBe('Q7 prefix');
+    expect(first('2001: A Space Odyssey')).toBe('Q7 exact');
+    expect(first('Blade Runner 2049 (2017)')).toBe('Q5 exact');
+    expect(first('1917 (2019)')).toBe('Q6 exact');
+  });
+
+  it('offers the closest titles as before when no film of that title has the year', () => {
+    expect(onlyClosest(hits('The Conversation 1980'))).toBe(true);
+    expect(hits('The Conversation 1980')[0]?.id).toBe('Q1');
+  });
+
+  it('keeps the rules of the caller: no hidden film, only seed films, only the films allowed', () => {
+    expect(hits('Secret 1990').some((h) => h.id === 'Q11')).toBe(false);
+    expect(hits('Chernobyl 2019', { embeddedOnly: true }).some((h) => h.id === 'Q12')).toBe(false);
+    expect(hits('Suspiria 2018', { only: new Set(['Q8']) }).map((h) => h.id)).not.toContain('Q9');
+  });
+
+  it('reads the year of every title from the catalog', () => {
+    expect(first('Suspiria 2018')).toBe('Q9 exact');
+    expect(titles('Memento (2000)')[0]).toBe('Memento');
+    expect(search('Memento (2000)')[0]?.match).toBe('exact');
+  });
+});
+
 describe('films of one title', () => {
   const row = (id: string, title: string, sitelinks: number): TitleRow => ({ id, kind: 'film', title, sitelinks, embedded: true, hidden: false });
   const equal = buildIndex([row('Q887961', 'Frozen', 22), row('Q246283', 'Frozen', 110), row('Q1941360', 'Moana', 17), row('Q118996994', 'Moana', 33), row('Q18647981', 'Moana', 90)], []);

@@ -30,6 +30,32 @@ test('a new profile starts with the field alone; a title typed without its accen
   await expect(amelie.getByTestId('row-line')).toContainText(t.search.rated.ok);
 });
 
+test('a title typed with its year is the film itself, not the closest one', async ({ page }) => {
+  await page.goto('/search');
+  await field(page).fill('Memento (2000)');
+  await expect(page.getByTestId('search-film').first()).toContainText('Memento');
+  await expect(page.getByTestId('search-closest')).toHaveCount(0);
+  // No film of that title is from this year: the closest titles, as for any other miss.
+  await field(page).fill('Memento (1987)');
+  await expect(page.getByTestId('search-closest')).toHaveText(t.search.closest);
+  await expect(searchRow(page, 'Memento')).toBeVisible();
+});
+
+test('Find with nothing, spaces or one letter says what the field needs', async ({ page }) => {
+  await page.goto('/search');
+  const line = page.getByTestId('search-scope');
+  for (const text of ['', '   ', 'm']) {
+    await field(page).fill(text);
+    await expect(line).toHaveText(t.search.help);
+    await page.getByRole('button', { name: t.search.submit, exact: true }).click();
+    await expect(line).toHaveText(t.search.short);
+    await expect(field(page)).toBeFocused();
+  }
+  await field(page).fill('memento');
+  await expect(line).toHaveText(t.search.help);
+  await expect(searchRow(page, 'Memento')).toBeVisible();
+});
+
 test('the start offers the recent searches and the films this profile loved', async ({ page }) => {
   await page.goto('/search?q=memento');
   await expect(searchRow(page, 'Memento')).toBeVisible();
