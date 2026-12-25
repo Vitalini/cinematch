@@ -314,7 +314,7 @@ Input: part-<n>.jsonl, one row per line: {"k", "request", "film": {"title", "yea
 Output: part-<n>.out.jsonl, one row per input row, in the same order: {"k":"j0412","label":"fit"} or {"k":"j0412","label":"miss"}.
 `;
 
-type CardRow = {
+export type CardRow = {
   id: string;
   title: string;
   year: number | null;
@@ -327,7 +327,7 @@ type CardRow = {
   text_en: string | null;
 };
 
-async function cards(db: Db, ids: readonly string[]): Promise<Map<string, CardRow>> {
+export async function cards(db: Db, ids: readonly string[]): Promise<Map<string, CardRow>> {
   if (ids.length === 0) return new Map();
   const res = await db.execute<CardRow>(sql`
     select f.id, f.title, f.year, f.runtime_min, f.genre_buckets, f.description, t.lead_excerpt as lead, t.text_en,
@@ -337,7 +337,7 @@ async function cards(db: Db, ids: readonly string[]): Promise<Map<string, CardRo
   return new Map(res.rows.map((r) => [r.id, r]));
 }
 
-const judgeFilm = (c: CardRow): JudgeFilm => ({
+export const judgeFilm = (c: CardRow): JudgeFilm => ({
   title: c.title,
   year: c.year,
   runtime: c.runtime_min,

@@ -54,6 +54,9 @@ no releases yet.
   did not use and with the limits that keep every film out.
 - Fresh films: the Admin job and `npm run fresh:refresh` add recent releases based on English
   Wikipedia article views. The first refresh added 56 films. Cards mark recent releases as Fresh.
+- Ranking check of a marked fresh film in second place (arm G): it failed its pre-registered gates, so
+  the rule is not in the app. On the new mood set the mean change was -0.067 with a lower bound of -0.108
+  (limit -0.05), and the fresh film fitted on 8 of 12 moods (limit 10).
 - Typed requests read "new", "recent", "latest" and a year as release limits, and leave a refused year
   or refused new films out of the limits.
 - Animated and anime catalogue additions: 528 new films.

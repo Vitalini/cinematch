@@ -1,0 +1,793 @@
+{
+ "day": "2026-12-25",
+ "plan": "30c7e0a6eaa15b9cd1744430efac9c499f3a1782bdae2e74bd35e043bca4e0de",
+ "backup": {
+  "catalogVersion": "wd-2026-12-23",
+  "catalogChecksum": "e42fbf1e60a22e6683f63d6bcf9e608c"
+ },
+ "catalogue": {
+  "catalogVersion": "wd-2026-12-25",
+  "catalogChecksum": "587b150b37e8d5a1ef58be89aea07202",
+  "films": 12586,
+  "fresh": 284,
+  "added": 2,
+  "freshWithViews": 1
+ },
+ "cohort": {
+  "films": 282,
+  "sha256": "c71ef8905cb2cf9f7d8167b5fc3cf362aec3c6c7ba81464acd7e39f4653432cf"
+ },
+ "centroids": {
+  "moods": 12,
+  "sha256": "92fa6b629f2e60c0630347466a74a8b88e0514c016701ee4bfcd12c863a99e82"
+ },
+ "cards": {
+  "films": 12586,
+  "sha256": "acd9767ac7d40b41bac843d5abda7648b8219a5773d14e6e99867070ea8d6c1b"
+ },
+ "requests": [
+  [
+   "q01",
+   "34e6d2cd3382b6e46f9575fc3e0440951229d71442953f6e8f616ab013bcfba3"
+  ],
+  [
+   "q02",
+   "6c5614da3ff308e0d30bae1825212b522c329f9eaabc436b1b06aa1ab5b43df8"
+  ],
+  [
+   "q03",
+   "59aadc12e682b5057ac4ce6bd4f4ae35b6d2d4f97b938377337ed66367870134"
+  ],
+  [
+   "q04",
+   "3ad5cc90e579237f763eb36559029c6dd2282f26303b6a09ba765993c8db3562"
+  ],
+  [
+   "q05",
+   "dfd227fb5d1fec6b244618408758669108dde163de7362f21504b232a6d6125e"
+  ],
+  [
+   "q06",
+   "edfd0686f5f0c6fd30e9f338d6ba87d2efac02fa8d78d9537ab12d3321162d0b"
+  ],
+  [
+   "q07",
+   "fe5d476ac2d35d45adcf5390170d267a70485091102f2e0e9856bdfb8cdb2c7c"
+  ],
+  [
+   "q08",
+   "d499f1a9558b715f96841df28640e5546ea6ebaa583ca95dcf22e4faa3d1f256"
+  ],
+  [
+   "q09",
+   "f8e0f78121ea8a7bfa9398fcf1d906f5202e93b91cdda3c4c5b48c588ab484a4"
+  ],
+  [
+   "q10",
+   "040797c20019fbdde5a5e7ca45e22fe7ff31710aa1ccc0e71e154afd9c8292cf"
+  ],
+  [
+   "q11",
+   "52e8a7482d205e73a97bc87fe009fcc3cdf37ab7f63ff10ed5418c860195d3c3"
+  ],
+  [
+   "q12",
+   "7663896c45df06b08cc88c0e71bc704c1438042af140681ed10d2f5e9e00c1d7"
+  ],
+  [
+   "q13",
+   "88500e5de630876d31689c83eece6c883c271fcc8d4be1779b5968287b4d34ee"
+  ],
+  [
+   "q14",
+   "6abf5dc5a5bdcd94c84c38d7b334c46771a92bca28828885db87ca94c4561483"
+  ],
+  [
+   "q15",
+   "d0304545426eba5fce3f1e302fa8506d56e665f1db4d4468b09958c2b1ffc638"
+  ],
+  [
+   "q16",
+   "a8d0959e148b5f8485613eba1d3eec7a53fb6403bd6147678d1599520b9de7dc"
+  ],
+  [
+   "q17",
+   "adcfcbb6e11a4fd468ac77f92b25468bc7ffdb4e66e1d9977855ee6acf5977e4"
+  ],
+  [
+   "q18",
+   "e4b8ed86f692decc4bb85c41f7ed025de71f08127fa5957083996d9b94e79d3f"
+  ],
+  [
+   "q19",
+   "ae8270ccdfee03c1447f3ca2da4253926e02ac20b755b55c28ba9d19da091012"
+  ],
+  [
+   "q20",
+   "5573fa34adf08bc9768a5b9b783c4b9cf0f49eb973f72974747c7f2a5d569711"
+  ],
+  [
+   "q21",
+   "5f2d6e5f57c18709875202d24b835c06ace3c298d427d896dc500a474a257ac4"
+  ],
+  [
+   "q22",
+   "a73aa89f3bf0ef849212170dfe4c46a355726f51b25eab144b4cbe1a33ad573c"
+  ],
+  [
+   "q23",
+   "ac48fc3d66372299052b972068997cde4dc89ab3e02c744ecfebeb4ea65a836e"
+  ],
+  [
+   "q24",
+   "387150403b955d48af8f68d7fa78fe2374760f36966e921b41d5dd6758cf25a0"
+  ],
+  [
+   "q25",
+   "086e8eea4b8986e4f29b923af82b5dab8eee15d7a85c2618301089162e12b200"
+  ],
+  [
+   "q26",
+   "ce1d6ecfd340d51539d27ff873be36300947e15068f7fa69c6c5e1b6cab175cf"
+  ],
+  [
+   "q27",
+   "b481b192bf1c04dd7410135d2ebbdaf41d1f6b9a6dbe5f48769f2d7927fc858c"
+  ],
+  [
+   "q28",
+   "477193bb3acf700552aaf86253e0ce96da029ae08e3e64dff2e07133a82b7df0"
+  ],
+  [
+   "q29",
+   "8928b3cfeba24a6ca6c3d6c73ab6b1cc8a57f101b812e6a162d32b052df08575"
+  ],
+  [
+   "q30",
+   "5d3fe408a07e093faf84bf4dd67149668b49f5460b5c2f6faeb9b6e4249d9785"
+  ],
+  [
+   "q31",
+   "eaad65d1362f30f7f792879b7b96d94c0d76f588b15a8ab1a9e2e33781f8f3d0"
+  ],
+  [
+   "q32",
+   "21eea7d557144cfb53e8f601f5b2cd4badfb1085d6c20f1a0193daa04dba5014"
+  ],
+  [
+   "q33",
+   "309785020ba0e95a7ba2a6ea5a828cfa440c161d5a2f8957b6b9894954ee1f96"
+  ],
+  [
+   "q34",
+   "6643c062854a3ce1b1af528f5a24ea2b811feaaa19c32e052fc154ed8f2f81d6"
+  ],
+  [
+   "q35",
+   "afac9a75ad9d8c2c49bd852e25baf0bd754d86715710db393e12ae53c18c7864"
+  ],
+  [
+   "q36",
+   "13f29d049c3b05dbe7f18d6a955d733d19c65fe35cf0e27a1cbe36605e93cf88"
+  ],
+  [
+   "q37",
+   "ebc8a038c01c405d4c00bc34f951c635d7e328ddafcc258d27ac9fa6fbe94a5c"
+  ],
+  [
+   "q38",
+   "4d7a44cfd3f44c74b676d9cd3df7578ca2c43a3d2a534ec1ef0c8d8e4c3001ad"
+  ],
+  [
+   "q39",
+   "0c7dcd9c704edca1c4caf0bc0e5bc5a0325b158ebf336b6deadc96e63c7f0d10"
+  ],
+  [
+   "q40",
+   "4b5c7253288bd1dece01055dae6b385e67e1a880f7be02ff568199b8c904c693"
+  ],
+  [
+   "q41",
+   "36c75f09c290743c499f10a31de01087674e1aad6d29c8cc4a9002a4e44a773b"
+  ],
+  [
+   "q42",
+   "78920455a6a002782e6c4142041792515850f42a9997b66c432479e5304b8787"
+  ],
+  [
+   "q43",
+   "d6fbb11ced3666f9e2bc22e1a96c8585914873cafb323c99bf75a223a91b7b23"
+  ],
+  [
+   "q44",
+   "40edcde693d0a57a7ba15e05a7a15ed0318ec201507bfc0e729768e2a63514fa"
+  ],
+  [
+   "q45",
+   "4e30cf9bd940f3aa1dd510737e41cd32e3abfc89e10caaf7be7f59bf64968188"
+  ],
+  [
+   "q46",
+   "33eb27a4b4034215b8df446462632a34c73852ad01625a1db104a49f3c4db71a"
+  ],
+  [
+   "q47",
+   "b12291a1c0e2fad329808ef2855995108c3e370a4cbde17aaa1cb69a69596068"
+  ],
+  [
+   "q48",
+   "e6a5ec91f1a2023632e653bcb6648ac66cfe07c49ceb40ac2b8a345f77676bca"
+  ],
+  [
+   "r01",
+   "2a6f578812222de965d2e776ebb31fce57e2af8a1d068de53c23b78255fa7511"
+  ],
+  [
+   "r02",
+   "7bdfcac2a3830118985374345ccc252ce308efa7e85a7eca520469d0c07a0d89"
+  ],
+  [
+   "r03",
+   "9747294d25c43dbe987fb6edd785c3190758f0350fc5551e386844a6919ce0ba"
+  ],
+  [
+   "r04",
+   "bc6fb4c6279c1937e8307b3aecafe7880c373aef9474e771fd870e31ef7a9fb0"
+  ],
+  [
+   "r05",
+   "b3b8fdfd82c42f1e295e663824a5109ee302390e968ad911f6c0b8e8e518f9f8"
+  ],
+  [
+   "r06",
+   "2c80d7cf52d7e5c2866fc7ef74a9613101d9ee095f01f58e080a495135aa7792"
+  ],
+  [
+   "r07",
+   "6b4afd59c1ef35dd5d4f3b48cf6b7d29118de71d4ed9d1944f46010d2720c884"
+  ],
+  [
+   "r08",
+   "934295a9a02f4d01a365a60735af49bfea78d274849acafc97431b122b5b5c8d"
+  ],
+  [
+   "r09",
+   "8e16ee18636b908e66dfe9e645d3372ad217ab7e16ca2340d12e5108459856f5"
+  ],
+  [
+   "r10",
+   "c231ba27097ecd8eaa2123e34d0311d3433287df68ba4599189f7d940d617755"
+  ],
+  [
+   "r11",
+   "ed8b6b217ed98d5468464d6d19e29fec3a68c83d8ee3e850f91d1ae17b79cfda"
+  ],
+  [
+   "r12",
+   "260f4973ae9cd939a7493343509381208018a8aa9eec851968f5e02430b746a4"
+  ],
+  [
+   "r13",
+   "b56a360b0fe49b80657956e61999660becf7e4e571865866c07ef0590c47fef5"
+  ],
+  [
+   "r14",
+   "cda5b21639faa400f785b2fb92dd4ce51fc6cdbdc05af4ba62c35d7568341c0d"
+  ],
+  [
+   "r15",
+   "687925e56723c06421c25719f3f45dccaf16002ec571b5aeb0c2adbc106880dc"
+  ],
+  [
+   "r16",
+   "1b199c912db9a626d162bb387290b914c4cfffd5dde2e3c52b3a73c9dea402c0"
+  ],
+  [
+   "r17",
+   "167a862aa9736970bb5a23c5a95a54113cb503794d7de76f7ddad6aa00a4c3b3"
+  ],
+  [
+   "r18",
+   "ad177d754f3913b61b0c8289a14cdac2df47ed90e1502ca8205bcf41ec8f2809"
+  ],
+  [
+   "r19",
+   "08869bd13727eb975c0f5b292774884a038fe3e6ab2a3cb933748bdf2c34a415"
+  ],
+  [
+   "r20",
+   "f2b83a93f6659d07d132d3b3d327f541d97653ca6450d40027032213f726d9e4"
+  ],
+  [
+   "m01",
+   "46c2de2c0bf65d1a7f1dfdad3eccc26aba0d97ad4b95791bfc3d84e2e8c95f8c"
+  ],
+  [
+   "m02",
+   "1701806eb75c2fe089c7fb889b9b32a92c7fe4b21331bc95988ad72034af3238"
+  ],
+  [
+   "m03",
+   "3ad5cc90e579237f763eb36559029c6dd2282f26303b6a09ba765993c8db3562"
+  ],
+  [
+   "m04",
+   "7dd4801bac84263abe0b7d7d5a1aff980f47487564844e871de9669c2de7f36c"
+  ],
+  [
+   "m05",
+   "4e30cf9bd940f3aa1dd510737e41cd32e3abfc89e10caaf7be7f59bf64968188"
+  ],
+  [
+   "m06",
+   "9f84ffd13c8dcbc65c45af21d5e06c55663c67db20a65a59f81fe26b14790048"
+  ],
+  [
+   "m07",
+   "fe5d476ac2d35d45adcf5390170d267a70485091102f2e0e9856bdfb8cdb2c7c"
+  ],
+  [
+   "m08",
+   "92c1fc2ff46d1bd4c6d2cfeda9083481bae3cbb84c41d8f95697178e5fce11e6"
+  ],
+  [
+   "m09",
+   "f8e0f78121ea8a7bfa9398fcf1d906f5202e93b91cdda3c4c5b48c588ab484a4"
+  ],
+  [
+   "m10",
+   "bcce4b3b3bfdd086dd6ea56f4c3ff094a3623cc0c679d0b0e3dd6bb3d47a8b7d"
+  ],
+  [
+   "m11",
+   "0a0c3e3afacee24bf3b78f03d659dd2d5d6c88b3161395bebce3aeede010eaea"
+  ],
+  [
+   "m12",
+   "ae9d845532da39700283b7ebdac0f0865afbabdf89b019621ad4ab413b482fa8"
+  ],
+  [
+   "m13",
+   "88500e5de630876d31689c83eece6c883c271fcc8d4be1779b5968287b4d34ee"
+  ],
+  [
+   "m14",
+   "481a15eade0b9fd1a43ce8b5d8de22eb3b32f8aea70e62595e7f61f5f69cfa7d"
+  ],
+  [
+   "m15",
+   "d0304545426eba5fce3f1e302fa8506d56e665f1db4d4468b09958c2b1ffc638"
+  ],
+  [
+   "m16",
+   "21b22becb08c32d491c985f91d4b07b18c20aef2f78e48adac1d60dd4cfac83d"
+  ],
+  [
+   "m17",
+   "adcfcbb6e11a4fd468ac77f92b25468bc7ffdb4e66e1d9977855ee6acf5977e4"
+  ],
+  [
+   "m18",
+   "775084cd560615f707ed701ebb7a8fdf08003765a7bf901e2f5d0d60365ba363"
+  ],
+  [
+   "m19",
+   "ae8270ccdfee03c1447f3ca2da4253926e02ac20b755b55c28ba9d19da091012"
+  ],
+  [
+   "m20",
+   "6add1eb7d6059b1b6513504975befbb26880fcd114eab1430f0bcd50e6905d2c"
+  ],
+  [
+   "m21",
+   "5f2d6e5f57c18709875202d24b835c06ace3c298d427d896dc500a474a257ac4"
+  ],
+  [
+   "m22",
+   "f71505b30f28d9fac92c40df53208832cb6467c47eb71ab4777d138a62cccb17"
+  ],
+  [
+   "m23",
+   "ac48fc3d66372299052b972068997cde4dc89ab3e02c744ecfebeb4ea65a836e"
+  ],
+  [
+   "m24",
+   "5bb6f5019a5f136ea8f18cfc9fd55744b98e2bfd23975da39abf1a7a8d0b739a"
+  ],
+  [
+   "n01",
+   "46c2de2c0bf65d1a7f1dfdad3eccc26aba0d97ad4b95791bfc3d84e2e8c95f8c"
+  ],
+  [
+   "n02",
+   "7f3c5d539ed901fd530f6b93e6e2f86a36940e60e3db58d71e0cdda05f702e74"
+  ],
+  [
+   "n03",
+   "dfd227fb5d1fec6b244618408758669108dde163de7362f21504b232a6d6125e"
+  ],
+  [
+   "n04",
+   "b102316c5e7d398146aed5aad8dc041afe62ce474fffa8755fbf7b05366799c1"
+  ],
+  [
+   "n05",
+   "f8e0f78121ea8a7bfa9398fcf1d906f5202e93b91cdda3c4c5b48c588ab484a4"
+  ],
+  [
+   "n06",
+   "52e8a7482d205e73a97bc87fe009fcc3cdf37ab7f63ff10ed5418c860195d3c3"
+  ],
+  [
+   "n07",
+   "88500e5de630876d31689c83eece6c883c271fcc8d4be1779b5968287b4d34ee"
+  ],
+  [
+   "n08",
+   "d0304545426eba5fce3f1e302fa8506d56e665f1db4d4468b09958c2b1ffc638"
+  ],
+  [
+   "n09",
+   "adcfcbb6e11a4fd468ac77f92b25468bc7ffdb4e66e1d9977855ee6acf5977e4"
+  ],
+  [
+   "n10",
+   "ae8270ccdfee03c1447f3ca2da4253926e02ac20b755b55c28ba9d19da091012"
+  ],
+  [
+   "n11",
+   "5f2d6e5f57c18709875202d24b835c06ace3c298d427d896dc500a474a257ac4"
+  ],
+  [
+   "n12",
+   "ac48fc3d66372299052b972068997cde4dc89ab3e02c744ecfebeb4ea65a836e"
+  ],
+  [
+   "n13",
+   "404c2e427c97453faae4c0b58172fbde5bb81ff642a2958ad5241b9b11fe4dda"
+  ],
+  [
+   "n14",
+   "8c1f6503610828eb4d0040594712e19fcea0af984633b09bfcb0c2516dca057a"
+  ],
+  [
+   "n15",
+   "03c37b84a1fed0de962e13f520bf6961a847b1ad5a31104c1fb15edff61ff55e"
+  ],
+  [
+   "n16",
+   "1942457b9c95a69b348a94a0258317c8f2725eb771e127a515e45cb76f3e1daf"
+  ],
+  [
+   "n17",
+   "1f1297724cd18abe6a29bbf07b0a1679c1570d442c95d6d64c67f10b044d655f"
+  ],
+  [
+   "n18",
+   "223b3483ac2c80474929560544591fddc3b13280b3372e74b52397dfeaac3a90"
+  ],
+  [
+   "n19",
+   "8739cdb190e737b16df17f94a9abc64b1fc4c3f7d99ba051545768f8fa0a5823"
+  ],
+  [
+   "n20",
+   "758647ed9a8bd39f30d6ee24082fc46db8ffd55348bb6734573da592d16ff1f6"
+  ],
+  [
+   "n21",
+   "e9b6b80ef2c303cbe0893db3888d75528b8f31721b53be76323895ecf136789d"
+  ],
+  [
+   "n22",
+   "a065218046900ee87cd4e93d4f52adb3189b40a7c018e5fd791a5ecfd242fc53"
+  ],
+  [
+   "n23",
+   "85174dff5f4b7c62ae8e1334846d942875f3ddc60e3324019c6790db83d4c766"
+  ],
+  [
+   "n24",
+   "42c942d150ba3a5eb80aeb71aedecd9c72557e39848ddaa5f0a51836031fff09"
+  ],
+  [
+   "kids-cozy",
+   "33eb27a4b4034215b8df446462632a34c73852ad01625a1db104a49f3c4db71a"
+  ],
+  [
+   "kids-funny",
+   "32a67444792b5e7ff713078e22f9a7d381dce737577b310f60d1c231b12d2e2c"
+  ],
+  [
+   "kids-feel_good",
+   "4e30cf9bd940f3aa1dd510737e41cd32e3abfc89e10caaf7be7f59bf64968188"
+  ],
+  [
+   "kids-romantic",
+   "ba0ce7c5d04c5af73168454c04e64a099ba0bee52991d0c3fe097fda5acd1101"
+  ],
+  [
+   "kids-adrenaline",
+   "788ac8703224e4e9e69c13d2f11eda4cee3f9d58090e8b60730f323bc702b777"
+  ],
+  [
+   "kids-tense",
+   "f7417b75581a908c2e270fbfd3dfa43310e1a586c98265debc05844fa0870770"
+  ],
+  [
+   "kids-scary",
+   "636c7897bfbfa95e17ab1b4c46c648d752b9f1de0ff6d6fc48bee5b3dfbca9a0"
+  ],
+  [
+   "kids-mind_bending",
+   "52a56dc62fc07318c11297ff051a0e70cc2f5fcbcf9bbb801b3dc8d7d36d5ebf"
+  ],
+  [
+   "kids-moving",
+   "6d606a8c728f1aab0bd914d4d9225424bfaa6d247775a3fed632525e71576f53"
+  ],
+  [
+   "kids-dark_gritty",
+   "d2650bc3fcfe46488a4460bec3781fb9755296287a9b4d33e77fb75fba09fdc8"
+  ],
+  [
+   "kids-epic",
+   "d6fbb11ced3666f9e2bc22e1a96c8585914873cafb323c99bf75a223a91b7b23"
+  ],
+  [
+   "kids-calm_beautiful",
+   "89eb37474ffa43fb6ea9a964df67efcc9d58f98fcdf16401dcb13ffdf60eb2b0"
+  ],
+  [
+   "age9-cozy",
+   "271726fd0d7ada6ef4650ffa09fea9b3a7558d87d48d25d859b2b32b97a54d0a"
+  ],
+  [
+   "age9-funny",
+   "95bec7686df99f7844adaafc9d6db8ebe1a722acd2b14fa1ac982c8f196e491f"
+  ],
+  [
+   "age9-feel_good",
+   "1b08ef41ceb3822697582fa58d405e1405fc8da0389a50f352d7db166ccd45a3"
+  ],
+  [
+   "age9-romantic",
+   "a2538c3cfbbff3a02fc37c4d1f75e0d3e604fe831ce6b9fd66f85029f5e60fef"
+  ],
+  [
+   "age9-adrenaline",
+   "b931bd42b9fefa67e5f714407c193fcf93119359dd00ad841dfeebe4b50f2720"
+  ],
+  [
+   "age9-tense",
+   "88f3fa4d55cc8cf98d4682cc2aeb39eac250fa2147c9957f0afe3416c1f9f450"
+  ],
+  [
+   "age9-scary",
+   "2f1043e1fb708be9a94b1d9945b86ae14705afcea833a821df2d2e3e7aa0953d"
+  ],
+  [
+   "age9-mind_bending",
+   "1dd5ae328adf238da18945ce34b285c7c21975ea9e8ce3c08c6affee0f13e89c"
+  ],
+  [
+   "age9-moving",
+   "6d70ad7833b41145262da59991560c4092332594de72c3924af7dd06c2f71b3f"
+  ],
+  [
+   "age9-dark_gritty",
+   "04f449ccccb413253251df09200a7bffc73dca352fa366941c627b02732cfa7f"
+  ],
+  [
+   "age9-epic",
+   "207ef069d241cb07ec4387dbe153f889a80a2e75164e3a066fbef7b93f354bfb"
+  ],
+  [
+   "age9-calm_beautiful",
+   "0b79d4f893725d8f8baec1b9cc7a102fe3954bc1be2882ce9564679e4701986c"
+  ],
+  [
+   "age14-cozy",
+   "e320cf788dfeb172eceae59d060ad9c8372378591f948cd3d1d36efe95db0022"
+  ],
+  [
+   "age14-funny",
+   "9662fee79bc5a6d2aa29f9791e5d107a9d7d267e25b987fe0303d8218b2d5d93"
+  ],
+  [
+   "age14-feel_good",
+   "2634c15e62c7aece0fed90ea33e30e752f00947078748919346129ee6d58af1b"
+  ],
+  [
+   "age14-romantic",
+   "6c7d3b775a4239610cecd75bfe9ab1493e4cd0e127867777308a08c210d7b46c"
+  ],
+  [
+   "age14-adrenaline",
+   "75b084cbba682736cd27d9c4248015e61e2a7d4bc67b35ecdf4b2155d92d2b45"
+  ],
+  [
+   "age14-tense",
+   "b2f83f19e35ca9e5662eea8df75dccf9cac25c35cd4401c38c7fcbd70b124e7b"
+  ],
+  [
+   "age14-scary",
+   "d4ce702c9c2eae9d26dc1c2b851409d8b1aef8c9722ea2ef702ebbf0eac1782c"
+  ],
+  [
+   "age14-mind_bending",
+   "0c41d93cc534a85c073b8b27f02f2c41b5cf02a4d37915ed1768e57dae0bbc3c"
+  ],
+  [
+   "age14-moving",
+   "257b937a5468b5ddb4b72177298a7595d0ce3b34b4343b31663ac2d5a0c1a2c3"
+  ],
+  [
+   "age14-dark_gritty",
+   "0b0619e43ffdc05b0c52dcf5b15a86615ba8f3125ea7eb007455d949afa58c45"
+  ],
+  [
+   "age14-epic",
+   "3726422f55cd1c99a17242649ddb824d725b2bf92a99b1414fa5db2840d0584c"
+  ],
+  [
+   "age14-calm_beautiful",
+   "e7fd13d10a432473cdc3d132a1c1be61ba69ff998ef1ad5204be9bb6d48a14b0"
+  ],
+  [
+   "age17-cozy",
+   "bbbb5fb66d029f4358063fe60616c6b1a153c1c1f106640f34275b7d39ab20d9"
+  ],
+  [
+   "age17-funny",
+   "ddb461351bd57542c55c421269b5a1935e5c862d56c2a222c545b7df9a9624c2"
+  ],
+  [
+   "age17-feel_good",
+   "666102aaf9880ac44910648d15fa1673d1c98a302b9343b5cf230c19bed1da2a"
+  ],
+  [
+   "age17-romantic",
+   "465109ad10e1a54f009d013117f0ada38bcab0069d8cbdd0609083574dfada0c"
+  ],
+  [
+   "age17-adrenaline",
+   "4ed3d3ce33a9390f8ae0326b3ee59818c0c52918de033aa01955df12e64d7487"
+  ],
+  [
+   "age17-tense",
+   "87c646e6cef68047457a467e6770759dd2f888c1dd20a17c8fccfafde8cff187"
+  ],
+  [
+   "age17-scary",
+   "91f96b77237b017800d4e5f33574f6a0344d1186296d27b21c287d4e63d4f04f"
+  ],
+  [
+   "age17-mind_bending",
+   "2e7f67ff97242ca538b52154d54ce868c64aba602a2125ddfa6912d4fd5e64f4"
+  ],
+  [
+   "age17-moving",
+   "6ad129c3a12f5ae771fb28dff85a6cfc4470c0d0a5765ca2c8bfc5f1be8b2a12"
+  ],
+  [
+   "age17-dark_gritty",
+   "10a7969b074eb7e6c279a9f8385b43400e7666b09ae1c892e3074cc18d0eb118"
+  ],
+  [
+   "age17-epic",
+   "7979e0bdbaa57c895f6bd348e100930ffeac7da44b6bdbe85b0ca03cae02103a"
+  ],
+  [
+   "age17-calm_beautiful",
+   "a9b57a9fcb986902ad60a61f2c44a04be97903591595f47d85ca5818df095709"
+  ]
+ ],
+ "files": {
+  "eval/arms/A.json": "d2fd02b686c065f1a190baf7b1aefa6f7817c6f40f060d0514bfd60f1c68b4f8",
+  "eval/arms/A.top20.json": "08a8a48148e5177718d44b5837e7804cac6dafd0546b49847bc7297b9f6a424e",
+  "eval/arms/B.json": "70479cecb51c161eb2de9244f2c11d2f3a13fa3d8af72ea8b0e7bb63fbb50377",
+  "eval/arms/B.top20.json": "0d12f502c35d19acb10a23f8795488b3f97464f588549da795645a7b8e88ea6c",
+  "eval/arms/C.json": "a5d538e06016eea3b7d2af30c871d63289136636f65bd8b2c9ce3ccbfea988a7",
+  "eval/arms/C.top20.json": "0b6d6c833a2a69055ac16328b348b3e1caeca4e56e2ab9a5cb0ec712c345db0b",
+  "eval/arms/D.json": "40b94cf53ec2400f9fe1bd723689b727117f805b26ef52b7713e560d8c426791",
+  "eval/arms/D.top20.json": "3170e3bcabfdef2a7cca97ca03a6707a95768c000d1aa050a05c12df1d0374eb",
+  "eval/arms/E.json": "6871aac358a47d1901438530a39906d24e26ebee021da7255faebed7dbc34043",
+  "eval/arms/E.top20.json": "4e3bc56758d9fc404eb252bed47cf80bff2b2ca39459e3a24fb4ba11c15b213e",
+  "eval/arms/F-taste0.json": "077a4b102e014cdc8a498bc0aae23fb4e5a395260d443a8f03dc61f1e182db83",
+  "eval/arms/F-taste0.top20.json": "66baa9feac0a8f62f4137c146f67023b3ff7b023a9cc994d245f9565d172e094",
+  "eval/arms/F-taste2.json": "df5453d6850a33c5e7230d6db74594b67902a8de06b8699686ad60aa1e9490b4",
+  "eval/arms/F-taste2.top20.json": "be699210d6f8ef002b76534889d5d0d0271854b3113677b9025cc82fd7341ed2",
+  "eval/arms/F.json": "301b807df18685f36803036fd9b281038d23818d83b16e6f8bf62658d028756e",
+  "eval/arms/F.top20.json": "6cc0f90f346a149838d2488428e769f15440cc25d556c3350fb515db709b2a1d",
+  "eval/arms/fresh-rule.json": "83f63d2f582e16872a42d3e4361c566e9a14480beac4188ef30dcbb52e44b032",
+  "eval/arms/g-controls.json": "cc52fbd49a87310b85a2922316d110a4e7a783aabc82e4b80415d0cd4a59f998",
+  "eval/arms/pool-key-2.json": "7e238183a1acfdc4711671fbc370095b695d74b8fe53f5705518166f092ca9a1",
+  "eval/arms/pool-key-3.json": "851e0268a6c39725451b165da64cccb051d16fa772d0e38794b2b5329315aea5",
+  "eval/arms/pool-key-4.json": "e004f5a9126911870ca95fe29e4cece6e5932efe8271e72276b270adb06774d9",
+  "eval/arms/pool-key.json": "85ceaa750b715549bf507afe8c95add3c76ac0510fc0f106b12084fb8d7847bd",
+  "eval/golden/labels.jsonl": "b36f5016559a303a5101d7cc103e939784fe20f71489f02c82e251d027e3d629",
+  "eval/golden/mood-labels.jsonl": "1484148d6c66a8e292dee9862da940cbcf1187c807e9b76fde0905cfe4d19839",
+  "eval/golden/mood-new-queries.jsonl": "6f90a3e37e4a9756d746527d12765414766e664019bd2918d3d0f086a476abae",
+  "eval/golden/mood-queries.jsonl": "ffe7206c343a8e9ecf2ab0e2c746278c78e1ff63468aead9e06bdac2bc8c457d",
+  "eval/golden/queries.jsonl": "6a779611d0663b574e4624bf983f5765be6b9e26d472b741d9b070e422dbc8ad",
+  "eval/golden/relevance-labels.jsonl": "5d05042b977c31f73304b561f45377e0f132828c95e5301a59e5b57fb3eb1b8c",
+  "eval/golden/relevance-queries.jsonl": "e6a1841861064ce66fbf43fee22a50785738b220f3dfe68f73354483eef99bb8"
+ },
+ "contract": {
+  "seeds": {
+   "draw": 50,
+   "secondControls": 47,
+   "poolOrder": 45,
+   "bootstrap": 46
+  },
+  "bootstrap": {
+   "iterations": 10000,
+   "bounds": [
+    250,
+    9750
+   ],
+   "tolerance": 1e-9
+  },
+  "limits": {
+   "identical": {
+    "queries": 116,
+    "children": 48
+   },
+   "freshMoods": {
+    "min": 10,
+    "of": 12,
+    "required": "funny"
+   },
+   "judgedShareMin": 0.95,
+   "controls": {
+    "min": 48,
+    "of": 60
+   },
+   "newSetLowerBound": -0.05,
+   "mainSetLowerBound": -0.05,
+   "relevanceSetMean": -0.03
+  },
+  "judging": {
+   "partSize": 75,
+   "retriesPerPart": 1,
+   "rounds": 2,
+   "replyMinutes": 30
+  }
+ },
+ "judge": {
+  "settings": "57472290f56b12a669196e5dd9cdd25a78e5e1ad861ceba422fe14cafcf983a5",
+  "prompt": "For each row, decide whether the film is a good answer to the request, as the person who typed it would see it. fit: you would be glad to see it among five picks. miss: it ignores or contradicts the request: wrong mood, wrong length when a length is named, wrong era when an era is named, not for children when the request is with kids, or not what 'like <film>' asks for. Use the card and what you know about the film. Do not judge popularity or quality alone. Answer every row. Read no other file.\n\nInput: part-<n>.jsonl, one row per line: {\"k\", \"request\", \"film\": {\"title\", \"year\", \"runtime\", \"genres\", \"directors\", \"about\"}}.\nOutput: part-<n>.out.jsonl, one row per input row, in the same order: {\"k\":\"j0412\",\"label\":\"fit\"} or {\"k\":\"j0412\",\"label\":\"miss\"}.\n",
+  "wrapper": "The content of part-<n>.jsonl follows. Reply with the content of part-<n>.out.jsonl only.",
+  "limit": "Every tag in the catalogue, for the ranked films and for the fresh card alike, comes from the first tagger; the judge belongs to the line of the second tagger, which only rated samples and ages for checks and wrote no tag that picks a film, so the judge does not share the line of the tags in either arm, but it may share the line of the models that wrote the earlier labels, so agreement with the controls does not prove that it is right."
+ },
+ "source": {
+  "parent": "c7e9b6a3b7476921834ff2b13a3ef8ba1e9e3da3",
+  "files": {
+   "src/engine/about.ts": "97c0c72e25a67c8cf81c4c76df04db07b6a6a8ae6f93a7e74ec6a8e66d02d238",
+   "src/engine/age.ts": "4993b1cf950c3e8c9b3b66c8ff7f4b39b97732808090d58529f243629533138f",
+   "src/engine/filters.ts": "76d5b973f4382e1876ce85e9e5106dc4f9605b71171146c6c061bd1411e33a61",
+   "src/engine/fresh.ts": "058637bb9d0a82172d385d6894621b5855f7b47978b7e6a8afdeb1a14d43b665",
+   "src/engine/mmr.ts": "7e0bb868b1265b4bdb046b94a3e96a4854ff15858948a7d24abe7a986c2f1d4d",
+   "src/engine/moods.ts": "f6736d5d4d12d4a2790b344f0084feb09ba5a4a5386df5ca4fd62af7109604c6",
+   "src/engine/reasons.ts": "a3dd3f0dadf13136a779bda6724e0762cfe02590c03c4cacdb63a09a14281eeb",
+   "src/engine/scale.ts": "16a2e68a4899e82ebf139f4f294019d76c7f28f085a5111ebf1705fae9146883",
+   "src/engine/score.ts": "e0f060eb2327f84fa10c7510b5c474739eb5fdedd26236e00b2d9e5f9496b725",
+   "src/engine/vector.ts": "a7233e8e97c73c30ebd5200a2611a81b27984ec37309c540e14ca7d9d738884c",
+   "src/engine/weights.ts": "2cc678a2d01766e1e4e78a3f47e75d82f53852b834ba2085b968565dcaf4ddbf",
+   "src/server/parse-text.ts": "45502a632652590ab9fb91e6fb208dbe0c5bde4ebf745f38d632dd5a5f5c912f",
+   "src/server/text-names.ts": "0af2290542dd78b2392be528c062e6a275137aafc3ef9a829c7136066f0250be",
+   "src/server/search.ts": "705263bd72459db1c0eaf958559a76d4922e67d91c1a9f9276c5225ea00b3c54",
+   "src/server/theme-ids.ts": "bef659a29142b8df2e415206a1a8009dd61f38d66c16564ea3827c19b6433300",
+   "src/server/profile.ts": "2bcb79ad8a5665d8bac7eadae8af1285d7d4c55a00288a2f52cbea26da7b9477",
+   "src/eval/arms.ts": "29671ed68b7e2086f4a791df1d09512dbc77853f5bd92889e7c56f429afe19cd",
+   "src/eval/fresh.ts": "3fa80110bc31d09e83a204656ef841d282093893ef50a9ad5623397ab1fca16e",
+   "src/eval/golden.ts": "60193b5da84d573f627ac3eb08e04425715b6ce3e8012f8248eec7f7fa6d1009",
+   "src/eval/metrics.ts": "d53118c11ed4b14a2215b1e8500bf8313aadc8110a09b6b3c348646e4ea9c704",
+   "src/eval/prng.ts": "a261b3d05c4b4f3153b71da21bab0c9bc1b477d2c9a51675e28b7079382d0681",
+   "src/eval/run.ts": "0691478c2877f2874876818e989e01b63c5bf8bdb5bc038bb143c189fd3288c8",
+   "src/data/axes/zero-shot.ts": "1918ebb29a8aac4d0bc26f8f2da78f67b9ffd371a65682c2d889b2d1d192e3d7",
+   "src/data/embed/model.ts": "8fcfa1d43996c1f770b7d04c7eab95a63b91fcbf2fcb1302d267ae6913bfb016"
+  }
+ }
+}
