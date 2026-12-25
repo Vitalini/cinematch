@@ -69,13 +69,15 @@ export function useRatings({
     const deletion = lastDeletion();
     const failure = await queue.set(film.id, next, before, async (from) => {
       let summary = await (next?.rating != null ? sendReaction(film.id, 'seen', { rating: next.rating, ...extra }) : rateFilm(film.id, levelOf(next), extra));
-      if (relist) {
+      // Without an old rating the mark is still stored under the one that went, with its date and its line.
+      if (relist && next) {
         // One tap saves twice: a deletion between the two must not start a new profile.
         assertNotDeletedSince(deletion);
         summary = await sendReaction(film.id, 'watchlist', extra);
       }
       onChanged?.(film.id, from, next);
-      relist?.();
+      // The mark must not hide a rating chosen meanwhile.
+      if (!queue.waits(film.id)) relist?.();
       rememberSummary(summary);
       onSaved?.(summary);
     });

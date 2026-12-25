@@ -2,6 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { readFixture } from '../src/db/load-fixture.ts';
 import { t } from '../src/i18n/index.ts';
 import { openRow, searchRow } from './lists.ts';
+import { settled } from './paint.ts';
 import { startProfile } from './profile-helpers.ts';
 
 const field = (page: Page) => page.getByRole('searchbox', { name: t.search.fieldLabel });
@@ -118,6 +119,9 @@ test('Undo of the first rating of a film leaves it with no rating and off the li
 test('Undo of a rating puts a film without an old rating back on the list', async ({ page }) => {
   await startProfile(page);
   expect((await page.request.post('/api/v1/reactions', { data: { filmId: 'Q190525', kind: 'watchlist' } })).ok()).toBe(true);
+  const saved = async () => (await (await page.request.get('/api/v1/profile/lists')).json()).watchlist.map((entry: { at: string }) => entry.at) as string[];
+  const before = await saved();
+  expect(before).toHaveLength(1);
   await page.goto('/search?q=memento');
   const row = searchRow(page, 'Memento');
   const line = row.getByTestId('row-line');
@@ -128,8 +132,44 @@ test('Undo of a rating puts a film without an old rating back on the list', asyn
   await row.getByRole('button', { name: t.actions.undo, exact: true }).click();
   await expect(page.getByTestId('lists-status')).toHaveText(t.actions.undoneOnly);
   await expect(line).toHaveText(t.search.onList);
+  // The same mark is back, not a new one: it keeps its date, and the line of the card it came from.
+  expect(await saved()).toEqual(before);
   await page.reload();
   await expect(line).toHaveText(t.search.onList);
+});
+
+test('a rating chosen while Undo puts the list mark back stays on the row', async ({ page }) => {
+  await startProfile(page);
+  expect((await page.request.post('/api/v1/reactions', { data: { filmId: 'Q190525', kind: 'watchlist' } })).ok()).toBe(true);
+  await page.goto('/search?q=memento');
+  const row = searchRow(page, 'Memento');
+  const line = row.getByTestId('row-line');
+  await openRow(row);
+  await row.getByRole('radio', { name: t.rating.ok, exact: true }).click();
+  await expect(message(page)).toContainText(t.rating.saved('Memento', t.rating.ok));
+
+  let endUndo!: () => void;
+  let endRating!: () => void;
+  const holds = { DELETE: new Promise<void>((r) => (endUndo = r)), POST: new Promise<void>((r) => (endRating = r)) };
+  const sent: string[] = [];
+  await page.route('**/api/v1/reactions', async (route) => {
+    const method = route.request().method() as keyof typeof holds;
+    sent.push(method);
+    await holds[method];
+    await route.continue();
+  });
+  await row.getByRole('button', { name: t.actions.undo, exact: true }).click();
+  await expect.poll(() => sent).toEqual(['DELETE']);
+  await row.getByRole('radio', { name: t.rating.loved, exact: true }).click();
+  await expect(line).toContainText(t.search.rated.loved);
+  endUndo();
+  // The save of the new rating starts when the Undo has ended.
+  await expect.poll(() => sent).toEqual(['DELETE', 'POST']);
+  await settled(page);
+  await expect(line).toContainText(t.search.rated.loved);
+  endRating();
+  await expect(message(page)).toContainText(t.rating.saved('Memento', t.rating.loved));
+  await expect(line).toContainText(t.search.rated.loved);
 });
 
 test('a hidden film leaves its row, which keeps Undo', async ({ page }) => {
