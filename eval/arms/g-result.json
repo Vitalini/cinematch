@@ -1,5 +1,102 @@
 {
- "stage": "judging",
+ "stage": "verdict",
+ "verdict": "fail",
+ "gates": {
+  "1": {
+   "met": true,
+   "value": {
+    "G0": {
+     "main": 1,
+     "relevance": "N/A",
+     "new": 1
+    },
+    "G": {
+     "main": 1,
+     "relevance": "N/A",
+     "new": 1
+    }
+   }
+  },
+  "2": {
+   "met": true,
+   "value": {
+    "agree": 51,
+    "of": 60
+   }
+  },
+  "3": {
+   "met": false,
+   "value": {
+    "mean": -0.06666666666666667,
+    "lo": -0.10833333333333334,
+    "hi": -0.03333333333333333
+   }
+  },
+  "4": {
+   "met": true,
+   "value": {
+    "mean": -0.024999999999999998,
+    "lo": -0.049999999999999996,
+    "hi": 0
+   }
+  },
+  "5": {
+   "met": true,
+   "value": {
+    "mean": 0,
+    "lo": 0,
+    "hi": 0
+   }
+  },
+  "6": {
+   "met": true,
+   "value": [
+    "identical items for 116 of 116 queries (main 48 of 48, relevance 20 of 20, mood 24 of 24, new 24 of 24)",
+    "identical items for 48 of 48 requests of the children block"
+   ]
+  },
+  "7": {
+   "met": true,
+   "value": {
+    "queries": 116,
+    "children": 48,
+    "of": {
+     "queries": 116,
+     "children": 48
+    },
+    "differ": []
+   }
+  },
+  "9": {
+   "met": true,
+   "value": {
+    "differ": []
+   }
+  },
+  "8a": {
+   "met": true,
+   "value": {
+    "moods": 12,
+    "of": 12,
+    "funny": true,
+    "missed": []
+   }
+  },
+  "8b": {
+   "met": false,
+   "value": {
+    "moods": 8,
+    "of": 12,
+    "funny": true,
+    "missed": [
+     "n01",
+     "n06",
+     "n09",
+     "n12"
+    ]
+   }
+  }
+ },
  "attempts": [
   {
    "round": 1,
@@ -70,5 +167,455 @@
     }
    }
   }
+ ],
+ "reported": {
+  "effects": {
+   "main": {
+    "mean": -0.024999999999999998,
+    "lo": -0.049999999999999996,
+    "hi": 0
+   },
+   "relevance": {
+    "mean": 0,
+    "lo": 0,
+    "hi": 0
+   },
+   "new": {
+    "mean": -0.06666666666666667,
+    "lo": -0.10833333333333334,
+    "hi": -0.03333333333333333
+   }
+  },
+  "sixCards": {
+   "G0": {
+    "main": 0.9037037037037037,
+    "relevance": "N/A",
+    "new": 0.9083333333333333
+   },
+   "G": {
+    "main": 0.8703703703703703,
+    "relevance": "N/A",
+    "new": 0.8680555555555556
+   }
+  },
+  "firstFive": {
+   "G0": {
+    "main": 0.9037037037037037,
+    "relevance": "N/A",
+    "new": 0.9083333333333333
+   },
+   "G": {
+    "main": 0.8592592592592593,
+    "relevance": "N/A",
+    "new": 0.8416666666666667
+   }
+  },
+  "firstTwo": {
+   "G0": {
+    "main": 0.9259259259259259,
+    "relevance": "N/A",
+    "new": 0.9583333333333334
+   },
+   "G": {
+    "main": 0.8333333333333334,
+    "relevance": "N/A",
+    "new": 0.8333333333333334
+   }
+  },
+  "freshCards": {
+   "bySet": {
+    "main": {
+     "fit": 19,
+     "cards": 27,
+     "requests": 48
+    },
+    "relevance": {
+     "fit": "N/A",
+     "cards": 0,
+     "requests": 20
+    },
+    "new": {
+     "fit": 16,
+     "cards": 24,
+     "requests": 24
+    }
+   },
+   "byHalf": {
+    "bare": {
+     "fit": 8,
+     "cards": 12,
+     "requests": 12
+    },
+    "profile": {
+     "fit": 8,
+     "cards": 12,
+     "requests": 12
+    }
+   },
+   "bySetSize": {
+    "30": {
+     "fit": 35,
+     "cards": 46,
+     "requests": 92
+    },
+    "90": {
+     "fit": 0,
+     "cards": 5,
+     "requests": 92
+    }
+   }
+  },
+  "newSetByMood": {
+   "mean": -0.06666666666666667,
+   "lo": -0.11666666666666665,
+   "hi": -0.016666666666666666
+  },
+  "controlErrors": {
+   "main": {
+    "stricter": 0,
+    "moreLenient": 3,
+    "of": 40
+   },
+   "relevance": {
+    "stricter": 4,
+    "moreLenient": 0,
+    "of": 10
+   },
+   "mood": {
+    "stricter": 2,
+    "moreLenient": 0,
+    "of": 10
+   }
+  },
+  "bareMoods": [
+   {
+    "id": "n01",
+    "moodId": "cozy",
+    "filmId": "Q135713425",
+    "title": "Focker-in-Law",
+    "year": 2026,
+    "label": "miss"
+   },
+   {
+    "id": "n02",
+    "moodId": "funny",
+    "filmId": "Q125908027",
+    "title": "The Naked Gun",
+    "year": 2025,
+    "label": "fit",
+    "firstCard": {
+     "filmId": "Q318428",
+     "title": "Wallace & Gromit: The Curse of the Were-Rabbit",
+     "year": 2005
+    }
+   },
+   {
+    "id": "n03",
+    "moodId": "feel_good",
+    "filmId": "Q135713425",
+    "title": "Focker-in-Law",
+    "year": 2026,
+    "label": "fit"
+   },
+   {
+    "id": "n04",
+    "moodId": "romantic",
+    "filmId": "Q125726790",
+    "title": "Materialists",
+    "year": 2025,
+    "label": "fit"
+   },
+   {
+    "id": "n05",
+    "moodId": "adrenaline",
+    "filmId": "Q113244935",
+    "title": "Spider-Man: Brand New Day",
+    "year": 2026,
+    "label": "fit"
+   },
+   {
+    "id": "n06",
+    "moodId": "tense",
+    "filmId": "Q134114136",
+    "title": "The Only Living Pickpocket In New York",
+    "year": 2026,
+    "label": "miss"
+   },
+   {
+    "id": "n07",
+    "moodId": "scary",
+    "filmId": "Q136163067",
+    "title": "Obsession",
+    "year": 2025,
+    "label": "fit"
+   },
+   {
+    "id": "n08",
+    "moodId": "mind_bending",
+    "filmId": "Q126683577",
+    "title": "Disclosure Day",
+    "year": 2026,
+    "label": "fit"
+   },
+   {
+    "id": "n09",
+    "moodId": "moving",
+    "filmId": "Q128502486",
+    "title": "Josephine",
+    "year": 2026,
+    "label": "miss"
+   },
+   {
+    "id": "n10",
+    "moodId": "dark_gritty",
+    "filmId": "Q134114136",
+    "title": "The Only Living Pickpocket In New York",
+    "year": 2026,
+    "label": "fit"
+   },
+   {
+    "id": "n11",
+    "moodId": "epic",
+    "filmId": "Q123058740",
+    "title": "Wildwood",
+    "year": 2026,
+    "label": "fit"
+   },
+   {
+    "id": "n12",
+    "moodId": "calm_beautiful",
+    "filmId": "Q137652478",
+    "title": "Fjord",
+    "year": 2026,
+    "label": "miss"
+   }
+  ],
+  "filmsLeft": {
+   "q01": [
+    3,
+    4
+   ],
+   "q02": [
+    0,
+    1
+   ],
+   "q03": [
+    8,
+    24
+   ],
+   "q04": [
+    1,
+    9
+   ],
+   "q05": [
+    6,
+    10
+   ],
+   "q06": [
+    8,
+    12
+   ],
+   "q07": [
+    4,
+    14
+   ],
+   "q08": [
+    5,
+    10
+   ],
+   "q09": [
+    18,
+    70
+   ],
+   "q10": [
+    30,
+    30
+   ],
+   "q11": [
+    13,
+    32
+   ],
+   "q12": [
+    9,
+    31
+   ],
+   "q13": [
+    25,
+    37
+   ],
+   "q14": [
+    7,
+    8
+   ],
+   "q15": [
+    5,
+    25
+   ],
+   "q16": [
+    7,
+    15
+   ],
+   "q17": [
+    4,
+    26
+   ],
+   "q18": [
+    4,
+    26
+   ],
+   "q19": [
+    8,
+    23
+   ],
+   "q20": [
+    3,
+    30
+   ],
+   "q21": [
+    6,
+    48
+   ],
+   "q22": [
+    6,
+    48
+   ],
+   "q23": [
+    0,
+    12
+   ],
+   "q24": [
+    2,
+    11
+   ],
+   "q28": [
+    0,
+    1
+   ],
+   "q47": [
+    3,
+    3
+   ],
+   "q48": [
+    4,
+    5
+   ],
+   "n01": [
+    3,
+    4
+   ],
+   "n02": [
+    8,
+    24
+   ],
+   "n03": [
+    6,
+    10
+   ],
+   "n04": [
+    4,
+    14
+   ],
+   "n05": [
+    18,
+    70
+   ],
+   "n06": [
+    13,
+    32
+   ],
+   "n07": [
+    25,
+    37
+   ],
+   "n08": [
+    5,
+    25
+   ],
+   "n09": [
+    4,
+    26
+   ],
+   "n10": [
+    8,
+    23
+   ],
+   "n11": [
+    6,
+    48
+   ],
+   "n12": [
+    0,
+    12
+   ],
+   "n13": [
+    3,
+    4
+   ],
+   "n14": [
+    8,
+    24
+   ],
+   "n15": [
+    6,
+    45
+   ],
+   "n16": [
+    4,
+    14
+   ],
+   "n17": [
+    18,
+    70
+   ],
+   "n18": [
+    13,
+    32
+   ],
+   "n19": [
+    25,
+    37
+   ],
+   "n20": [
+    5,
+    25
+   ],
+   "n21": [
+    4,
+    26
+   ],
+   "n22": [
+    8,
+    23
+   ],
+   "n23": [
+    6,
+    48
+   ],
+   "n24": [
+    0,
+    12
+   ]
+  },
+  "bareWinners": {
+   "films": 10,
+   "mostMoodsOfOneFilm": 2,
+   "leadBelowPopularityLead": 6,
+   "withRunnerUp": 12
+  },
+  "withoutAboutText": {
+   "fresh": 0,
+   "ranked": 0
+  },
+  "rankedFreshWithoutTag": [],
+  "oldMoodQueriesWithCard": 23
+ },
+ "notMeasured": [
+  "The 12 moods are not new intents.",
+  "The new set is solo and without a limit.",
+  "The judge sees no profile.",
+  "No control is a film from 2025 or 2026.",
+  "The second age ratings of the picks for children were not checked again.",
+  "The year in a row can show the judge that a film is new.",
+  "A pass says that the text fit of the displayed five did not fall below the line on this catalogue. It does not say that people like the picks more."
  ]
 }
