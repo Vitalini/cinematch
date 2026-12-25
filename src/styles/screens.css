@@ -1970,6 +1970,11 @@ html:has(.about-bar) {
   margin-top: var(--space-7);
 }
 
+/* Picks that load are at least as high as the screen, so the shelf under them is not seen to move. */
+:has(> .card-film > .card-scene.skeleton) {
+  min-height: 100vh;
+}
+
 .release-shelf > div > p {
   color: var(--ink-muted);
   font-size: var(--text-xs);
