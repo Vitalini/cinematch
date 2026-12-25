@@ -1,4 +1,4 @@
-import { saveFailure, type SaveFailure } from './api-client.ts';
+import { assertNotDeletedSince, saveFailure, type SaveFailure } from './api-client.ts';
 import { lastDeletion } from './visitor.ts';
 
 export interface SaveQueue<V> {
@@ -11,7 +11,7 @@ export interface SaveQueue<V> {
    * still waits when the person deletes the profile is not sent, and fails.
    */
   set(id: string, next: V | null, before: V | null, save: (saved: V | null) => Promise<unknown>): Promise<SaveFailure | null>;
-  /** Resolves once every queued save has finished: false when a title went back to its last saved value meanwhile. */
+  /** Resolves once no save is left, also of taps made while it waits: false when a title went back to its last saved value meanwhile. */
   settled(): Promise<boolean>;
 }
 
@@ -29,7 +29,7 @@ export function createSaveQueue<V>(show: (id: string, value: V | null) => void):
     const deletion = lastDeletion();
     const run = tail.then(async (): Promise<SaveFailure | null> => {
       try {
-        if (lastDeletion() !== deletion) throw new Error('The profile was deleted after this tap.');
+        assertNotDeletedSince(deletion);
         await save(saved.get(id) ?? null);
         saved.set(id, next);
         return null;
@@ -47,9 +47,14 @@ export function createSaveQueue<V>(show: (id: string, value: V | null) => void):
     return run;
   };
 
-  const settled = () => {
+  const settled = async () => {
     const before = lost;
-    return tail.then(() => lost === before);
+    let last;
+    do {
+      last = tail;
+      await last;
+    } while (last !== tail);
+    return lost === before;
   };
   return { set, settled };
 }

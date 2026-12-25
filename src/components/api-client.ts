@@ -132,6 +132,11 @@ export function inProfileLock<T>(run: () => Promise<T>, signal?: AbortSignal): P
   return navigator.locks.request('cinematch.profile', { signal }, run) as Promise<T>;
 }
 
+/** Ends a save whose tap came before a deletion: `deletion` is what `lastDeletion` gave at the tap. */
+export function assertNotDeletedSince(deletion: string | null): void {
+  if (lastDeletion() !== deletion) throw new ApiError('no_profile', t.errors.generic);
+}
+
 /** Settles with `promise`, or rejects when `signal` aborts; the promise itself runs on for its other callers. */
 function waitFor(promise: Promise<unknown>, signal: AbortSignal | undefined): Promise<void> {
   return new Promise((resolve, reject) => {
@@ -142,10 +147,18 @@ function waitFor(promise: Promise<unknown>, signal: AbortSignal | undefined): Pr
   });
 }
 
-/** Starts the profile of this browser, once for all saves that wait for it. The server keeps a profile that exists. */
-async function ensureProfile(signal: AbortSignal | undefined): Promise<void> {
+/**
+ * Starts the profile of this browser, once for all saves that wait for it. The server keeps a profile that
+ * exists. `check` throws when the save must start none; it runs after the wait for the other tabs.
+ */
+async function ensureProfile(signal: AbortSignal | undefined, check: () => void): Promise<void> {
   if (blocked || !keepsCookies()) throw cookieBlocked();
-  starting ??= within(undefined, START_LIMIT_MS, (limit) => inProfileLock(() => send('/api/v1/session', { method: 'POST', body: {} }, limit), limit))
+  const start = (limit: AbortSignal | undefined) =>
+    inProfileLock(async () => {
+      check();
+      await send('/api/v1/session', { method: 'POST', body: {} }, limit);
+    }, limit);
+  starting ??= within(undefined, START_LIMIT_MS, start)
     .then(() => void started++)
     .finally(() => {
       starting = null;
@@ -156,8 +169,8 @@ async function ensureProfile(signal: AbortSignal | undefined): Promise<void> {
 /**
  * Calls the CineMatch API and throws an `ApiError` with a dictionary message on failure. A write that
  * the server refuses because this browser has no profile starts one and is sent once more. A write made
- * before the person deleted the profile fails instead: it must not bring a profile back. Nothing else is
- * repeated: after a lost answer the write may have been saved.
+ * before the person deleted the profile fails instead, at each step: it must not bring a profile back.
+ * Nothing else is repeated: after a lost answer the write may have been saved.
  */
 export function api<T>(path: string, init: ApiInit = {}): Promise<T> {
   const deletion = lastDeletion();
@@ -166,10 +179,13 @@ export function api<T>(path: string, init: ApiInit = {}): Promise<T> {
     try {
       return await send<T>(path, init, signal);
     } catch (err) {
-      if (!refusedForNoProfile(err) || lastDeletion() !== deletion) throw err;
+      if (!refusedForNoProfile(err)) throw err;
     }
+    const check = () => assertNotDeletedSince(deletion);
+    check();
     // A start that ended while this write was on its way serves it too.
-    if (started === before) await ensureProfile(signal);
+    if (started === before) await ensureProfile(signal, check);
+    check();
     try {
       return await send<T>(path, init, signal);
     } catch (err) {

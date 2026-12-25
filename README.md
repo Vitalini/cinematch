@@ -533,6 +533,11 @@ cookie. `cookie: true` in that answer means that the cookie is valid and its pro
 request that only removes something answers 200 and removes nothing; a PATCH that only clears is one. At
 most once an hour, a new start also deletes the profiles that hold nothing and were not seen for a day.
 
+Known limit: a save that crosses a reset made in another tab, within the time of one request, can be lost
+with the old profile. It can also start one more profile, for example when the browser has no room to store
+the mark of the reset. When the browser refuses only the cookie of the profile, two saves close together can
+start two empty profiles. Nothing of this reaches another person.
+
 A proxy must pass the `Host` of the browser with its port, or name it in `X-Forwarded-Host`. With another
 host, `POST /api/v1/session` can answer 403 `cross_origin`, and a new browser cannot save.
 

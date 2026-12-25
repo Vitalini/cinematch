@@ -3,6 +3,7 @@ import { t } from '../src/i18n/index.ts';
 import { EMPTY_ABOUT } from '../src/server/about-answers.ts';
 import { listRow, openRow, searchRow } from './lists.ts';
 import { askMood, pickCards } from './pick-helpers.ts';
+import { startProfile } from './profile-helpers.ts';
 import { openTaste, ratingOf, tasteRows } from './taste.ts';
 
 const SESSION = '**/api/v1/session';
@@ -13,6 +14,13 @@ const deviceCookie = async (context: BrowserContext) => (await context.cookies()
 const savedTitles = async (page: Page) => ((await (await page.request.get('/api/v1/profile/lists')).json()) as { watchlist: { film: { title: string } }[] }).watchlist.map((e) => e.film.title);
 const addButton = (page: Page, title: string) => searchRow(page, title).locator('[data-action="watchlist"]');
 const message = (page: Page) => page.getByTestId('inline-message');
+
+/** Deletes the profile on "Your data", past the confirmation. */
+async function confirmReset(page: Page) {
+  const reset = page.getByTestId('reset');
+  await reset.getByRole('button', { name: t.reset.action }).click();
+  await reset.getByRole('alertdialog').getByRole('button', { name: t.reset.action }).click();
+}
 
 /** Counts the starts the pages of a browser ask for. */
 function countStarts(context: BrowserContext) {
@@ -171,6 +179,51 @@ test('a save still on its way when the profile is deleted fails and starts no pr
   await message(other).getByRole('button', { name: t.actions.tryAgain }).click();
   await expect.poll(() => savedTitles(page)).toEqual(['Amélie']);
   expect(await profileCount(page)).toBe(before);
+});
+
+test('films chosen in the About you form start no profile when the profile is deleted while the answers are saved', async ({ page, context }) => {
+  await startProfile(page);
+  const before = await profileCount(page);
+  await page.goto('/onboarding');
+  await page.getByTestId('about-film-search').fill('Memento');
+  await page.getByRole('button', { name: t.aboutYou.films.addLabel('Memento'), exact: true }).click();
+  let release!: () => void;
+  const held = new Promise<void>((r) => (release = r));
+  await page.route('**/api/v1/profile', async (route) => {
+    if (route.request().method() === 'PATCH') await held;
+    await route.continue();
+  });
+  const sent = page.waitForRequest((r) => r.method() === 'PATCH');
+  await page.getByTestId('about-continue').click();
+  await sent;
+
+  const other = await context.newPage();
+  await other.goto('/you/data');
+  await confirmReset(other);
+  await expect(other.getByTestId('reset').getByText(t.reset.done)).toBeVisible();
+  release();
+  await expect(page.getByTestId('about-status')).toHaveText(t.aboutYou.filmsFailed);
+  expect(await profileCount(page)).toBe(before - 1);
+});
+
+test('a reset that the server refuses ends no save that waits', async ({ page, context }) => {
+  await startProfile(page);
+  const rows = await openTaste(page);
+  let release!: () => void;
+  const held = new Promise<void>((r) => (release = r));
+  await page.route('**/api/v1/reactions', async (route) => {
+    await held;
+    await route.continue();
+  });
+  for (const n of [0, 1]) await ratingOf(rows.nth(n), t.rating.ok).click();
+  const other = await context.newPage();
+  await other.route('**/api/v1/profile', (route) => (route.request().method() === 'DELETE' ? route.fulfill({ status: 503, json: { error: { code: 'maintenance', message: 'x' } } }) : route.continue()));
+  await other.goto('/you/data');
+  await confirmReset(other);
+  await expect(other.getByTestId('reset').getByText(t.reset.failed)).toBeVisible();
+  release();
+  await expect.poll(async () => ((await (await page.request.get('/api/v1/profile/lists')).json()) as { history: unknown[] }).history.length).toBe(2);
+  await expect(message(page)).toHaveCount(0);
 });
 
 test('a form of answers sent empty starts no profile', async ({ page, context }) => {

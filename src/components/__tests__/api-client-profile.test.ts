@@ -141,6 +141,37 @@ describe('the first save of a browser', () => {
     expect(await outcome(save(client, 'Q2'))).toBe('saved');
     expect(srv.state.profiles).toBe(1);
   });
+
+  it('starts no profile for a save that waited for the other tabs while the profile was deleted', async () => {
+    const srv = server();
+    const client = await page();
+    const { noteDeletion } = await import('../visitor.ts');
+    let leave!: () => void;
+    const other = client.inProfileLock(() => new Promise<void>((r) => (leave = r)));
+    const waiting = outcome(save(client, 'Q1'));
+    await new Promise((r) => setTimeout(r, 20));
+    noteDeletion();
+    leave();
+    await other;
+    expect(await waiting).toBe('no_profile');
+    expect(srv.state.calls).toEqual([SAVE]);
+  });
+
+  it('does not send a save again when the profile was deleted before the start answered', async () => {
+    const srv = server();
+    let answer!: (r: Response) => void;
+    srv.state.answer = (path) => (path === START ? new Promise<Response>((r) => (answer = r)) : undefined);
+    const client = await page();
+    const { noteDeletion } = await import('../visitor.ts');
+    const late = outcome(save(client, 'Q1'));
+    await vi.waitFor(() => expect(answer).toBeDefined());
+    noteDeletion();
+    // Another tab started the next profile meanwhile.
+    srv.state.profile = true;
+    answer(Response.json({ started: true }));
+    expect(await late).toBe('no_profile');
+    expect(srv.state.saved).toEqual([]);
+  });
 });
 
 describe('a save that stays refused', () => {

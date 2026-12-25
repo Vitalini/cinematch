@@ -636,6 +636,8 @@ export const en = {
     scalesTitle: 'Where your taste sits',
     lastRated: 'Last rated',
     wellKnown: 'Well-known',
+    /** A failed save of a film without a row on the page; the title comes first. */
+    unsaved: (title: string, reason: string) => `${title}: ${reason}`,
     packError: 'That pack did not load. Try again.',
     searchOpen: 'Find a film',
     searchLabel: 'Add a film you know',

@@ -184,6 +184,8 @@ no releases yet.
 - The first marks of a new browser stay in one profile when several are saved at once. Only two tabs that
   save first at the same moment on an address without HTTPS can still start two.
 - A failed save says when the browser blocks the cookie that keeps the marks.
+- On Taste, a rating that was not saved is named over the films when its own row is no longer there, and
+  "Show my picks" also waits for the ratings made after it was pressed.
 - A deleted profile leaves no line in the request log, also when picks arrive at the same moment.
 - The file `data/secret` is written in one step, and several processes that start at once read the same
   secret. A damaged file stops the start with an error that names it, and is not replaced.

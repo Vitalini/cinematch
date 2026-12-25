@@ -98,6 +98,55 @@ test('"Show my picks" stays on the page when the rating it waits for is not save
   await expect(page).toHaveURL(/\/$/);
 });
 
+test('a rating made while "Show my picks" waits also keeps the page when it is not saved', async ({ page }) => {
+  await startProfile(page);
+  const rows = await openTaste(page);
+  let release!: () => void;
+  const held = new Promise<void>((r) => (release = r));
+  let sent = 0;
+  await page.route('**/api/v1/reactions', async (route) => {
+    if (++sent > 1) return route.abort();
+    await held;
+    await route.continue();
+  });
+  await ratingOf(rows.nth(0), t.rating.loved).click();
+  await page.getByTestId('onboarding-continue').click();
+  await ratingOf(rows.nth(1), t.rating.ok).click();
+  release();
+  await expect(rows.nth(1).getByTestId('inline-message')).toContainText(t.actions.failed);
+  await expect(page.getByTestId('onboarding-continue')).toHaveText(t.onboarding.continue);
+  await expect(page).toHaveURL(/\/onboarding$/);
+});
+
+test('a failed save of a film that left the page with its pack is named over the films, and can be sent again', async ({ page }) => {
+  await startProfile(page);
+  const rows = await openTaste(page);
+  let release!: () => void;
+  const held = new Promise<void>((r) => (release = r));
+  await page.route('**/api/v1/reactions', async (route) => {
+    await held;
+    await route.abort();
+  });
+  const id = (await rows.nth(0).getAttribute('data-film-id'))!;
+  const title = (await rows.nth(0).getByRole('heading').textContent())!;
+  await ratingOf(rows.nth(0), t.rating.loved).click();
+  for (const pack of ['drama', 'animation', 'horror', 'comedy']) {
+    await choosePack(page, pack);
+    await expect(page.locator('.taste-rows')).toHaveAttribute('aria-busy', 'false');
+    if ((await page.locator(`[data-film-id="${id}"]`).count()) === 0) break;
+  }
+  await expect(page.locator(`[data-film-id="${id}"]`)).toHaveCount(0);
+  release();
+  const message = page.getByTestId('inline-message');
+  await expect(message).toHaveText(`${t.onboarding.unsaved(title, t.actions.failed)}${t.actions.tryAgain}`);
+  await expect(page.getByTestId('progress')).toHaveText(`0 ${t.onboarding.total(0)}`);
+  await page.unroute('**/api/v1/reactions');
+  await message.getByRole('button', { name: t.actions.tryAgain }).click();
+  await expect(page.getByRole('heading', { level: 1 })).toBeFocused();
+  await expect(page.getByTestId('progress')).toHaveText(`1 ${t.onboarding.total(1)}`);
+  await expect(message).toHaveCount(0);
+});
+
 test('ratings of a row count at once, and the chosen part takes its rating back', async ({ page }) => {
   const rows = await openTaste(page);
   for (let i = 0; i < 6; i++) await ratingOf(rows.nth(i), i < 3 ? t.rating.loved : t.rating.ok).click();

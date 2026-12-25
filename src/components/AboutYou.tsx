@@ -7,14 +7,14 @@ import { t } from '../i18n/index.ts';
 import { EMPTY_ABOUT, MAX_LOVED_FILMS, MAX_LOVED_GENRES, type AboutYou as Answers, type GenreTheme } from '../server/about-answers.ts';
 import type { FilmView } from '../server/films.ts';
 import { GENRE_THEME_IDS } from '../server/theme-ids.ts';
-import { api, saveFailure } from './api-client.ts';
+import { api, assertNotDeletedSince, saveFailure } from './api-client.ts';
 import { birthYearError, type BirthYearError } from './birth-year.ts';
 import { ChoiceChips } from './ChoiceChips.tsx';
 import { rateFilm } from './feedback-client.ts';
 import { FilmSearch } from './FilmSearch.tsx';
 import { RadioGroup } from './RadioGroup.tsx';
 import { Theatre } from './Theatre.tsx';
-import { markAboutAsked, rememberSummary, type Summary } from './visitor.ts';
+import { lastDeletion, markAboutAsked, rememberSummary, type Summary } from './visitor.ts';
 
 export type AboutYouResult = 'saved' | 'skipped' | 'cancelled';
 type Status = 'idle' | 'saving' | 'failed' | 'filmsFailed' | 'cookieBlocked';
@@ -89,6 +89,8 @@ export function AboutYou({ initial, mode, onDone }: { initial: { birthYear: numb
     }
     const typed = year.trim();
     setStatus('saving');
+    // One tap saves the answers and then the films: a deletion between them ends the rest.
+    const deletion = lastDeletion();
     try {
       rememberSummary(await api<Summary>('/api/v1/profile', { method: 'PATCH', body: { birthYear: typed ? Number(typed) : null, about: answers } }));
       patched.current = true;
@@ -98,6 +100,7 @@ export function AboutYou({ initial, mode, onDone }: { initial: { birthYear: numb
     }
     for (const film of films) {
       try {
+        assertNotDeletedSince(deletion);
         rememberSummary(await rateFilm(film.id, 'loved'));
         setFilms((fs) => fs.filter((f) => f.id !== film.id));
       } catch (err) {

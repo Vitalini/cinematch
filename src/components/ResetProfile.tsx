@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
 import { joinWords, t } from '../i18n/index.ts';
-import { api } from './api-client.ts';
+import { api, ApiError } from './api-client.ts';
 import { fetchLists, type ProfileListsData } from './feedback-client.ts';
 import { LOAD_LIMIT_MS } from './LoadState.tsx';
 import { forgetSearches } from './recent-searches.ts';
@@ -52,7 +52,7 @@ export function ResetProfile() {
   const remove = async () => {
     go('working');
     // Before the request: a save made earlier, here or in another tab, then starts no new profile.
-    noteDeletion();
+    const takeBack = noteDeletion();
     try {
       await api('/api/v1/profile', { method: 'DELETE' });
       forgetAboutAsked();
@@ -61,7 +61,9 @@ export function ResetProfile() {
       forgetSearches();
       forgetVisits();
       go('done');
-    } catch {
+    } catch (err) {
+      // After a lost answer the profile may be gone, so the mark stays.
+      if (err instanceof ApiError && err.code !== 'network') takeBack();
       go('failed');
     }
   };

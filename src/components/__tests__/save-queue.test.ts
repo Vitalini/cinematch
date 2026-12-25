@@ -43,6 +43,17 @@ describe('the rating save queue', () => {
     expect(await queue.settled()).toBe(true);
   });
 
+  it('waits also for a save made while it waits, and tells when that one is lost', async () => {
+    const { queue } = setup();
+    const log: string[] = [];
+    const a = controlled(log, 'Q1');
+    queue.set('Q1', 'loved', null, a.save);
+    const settled = queue.settled();
+    queue.set('Q2', 'ok', null, () => Promise.reject(new Error('offline')));
+    a.settle(true);
+    expect(await settled).toBe(false);
+  });
+
   it('does not send a save that still waits when the profile is deleted, and sends one made after', async () => {
     const store = new Map<string, string>();
     vi.stubGlobal('localStorage', { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => store.set(k, v) });

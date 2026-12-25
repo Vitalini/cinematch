@@ -394,6 +394,10 @@
   color: var(--danger);
 }
 
+.taste-films > .inline-message {
+  margin-top: var(--space-3);
+}
+
 .taste-side {
   display: none;
 }
