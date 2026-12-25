@@ -31,6 +31,7 @@
   --cta: light-dark(#ae3717, #ff9269);
   --cta-ink: light-dark(#ffffff, #291110);
   --cta-hover: light-dark(#842810, #ffa887);
+  --cta-off: light-dark(#994a36, #db9479);
 
   /* The focus ring, and the marks of a scale. The track fails 3:1 on a fill: scales stand on a surface. */
   --focus: light-dark(#993615, #ffae83);
@@ -104,7 +105,7 @@
   --weight-control: 620;
   --weight-heading: 700;
   --weight-semibold: 700;
-  --weight-current: 720;
+  --weight-current: 700;
   --weight-brand: 760;
   /* Tracking is only ever negative. */
   --tracking-text: -0.015em;
@@ -217,6 +218,7 @@
     --cta: #ae3717;
     --cta-ink: #ffffff;
     --cta-hover: #842810;
+    --cta-off: #994a36;
     --focus: #993615;
     --track: #8b8990;
     --signal: #651d09;
@@ -256,6 +258,7 @@
       --cta: #ff9269;
       --cta-ink: #291110;
       --cta-hover: #ffa887;
+      --cta-off: #db9479;
       --focus: #ffae83;
       --track: #696979;
       --signal: #ffb693;
@@ -295,6 +298,7 @@
     --cta: #ff9269;
     --cta-ink: #291110;
     --cta-hover: #ffa887;
+    --cta-off: #db9479;
     --focus: #ffae83;
     --track: #696979;
     --signal: #ffb693;

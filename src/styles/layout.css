@@ -179,7 +179,8 @@ main {
 }
 
 /* Text over a picture (tokens.css, the night colours). The start of Tonight has its header on the
-   picture at every width, and from the laptop width the limits and the notes too. */
+   picture at every width, and from the laptop width the limits and the notes too. Open limits push the
+   notes below the picture. */
 .on-night,
 .site-header:has(~ main .ask:not([data-folded])) :is(.wordmark, .theme-button) {
   --ink: var(--night-ink);
@@ -191,7 +192,8 @@ main {
 }
 
 @media (min-width: 1000px) {
-  .ask:not([data-folded]) :is(.limits-row, .ask-notes) {
+  .ask:not([data-folded]) .limits-row,
+  .ask:not([data-folded], [data-limits]) .ask-notes {
     --ink: var(--night-ink);
     --ink-muted: var(--night-ink);
     --accent: var(--night-accent);
@@ -283,6 +285,22 @@ main {
   }
 }
 
+/* Taste, My list and Search start near the top, and stay in reach of the eye on a wide screen. */
+.library {
+  max-width: 1200px;
+  margin: 0 auto;
+}
+
+.library .hero {
+  padding-top: var(--space-4);
+}
+
+@media (min-width: 1000px) {
+  .library .hero {
+    padding-top: 33px;
+  }
+}
+
 /* A compact head on a phone, for a screen whose work starts right below it (Taste, Search). */
 @media (max-width: 639px) {
   .hero-compact {
@@ -298,21 +316,14 @@ main {
   }
 }
 
-/* Not found: the same street as a strip above the words. */
-.not-found .theatre {
-  position: relative;
-  z-index: auto;
+/* Not found: a taller strip of the street. */
+.not-found > .theatre-strip {
   height: 160px;
   margin-bottom: var(--space-5);
-  border-radius: var(--radius-l);
-}
-
-.not-found .theatre::after {
-  content: none;
 }
 
 @media (min-width: 1000px) {
-  .not-found .theatre {
+  .not-found > .theatre-strip {
     height: 260px;
   }
 }
@@ -354,7 +365,7 @@ main {
   background: var(--night);
 }
 
-.theatre img {
+:is(.theatre, .theatre-strip) img {
   display: block;
   width: 100%;
   height: 100%;
@@ -362,25 +373,55 @@ main {
 }
 
 /* The night stays to the lower edge in both themes, so the page colour never lies on the street like
-   fog. The ellipse holds the question where it crosses the moon. */
+   fog. The lit sign stays clear of it; a shade behind the question alone holds its words. */
+.theatre::before,
 .theatre::after {
   content: '';
   position: absolute;
   inset: 0;
-  background:
-    linear-gradient(
-      color-mix(in srgb, var(--night) 71%, transparent),
-      transparent 33%,
-      transparent 44%,
-      color-mix(in srgb, var(--night) 58%, transparent) 62%,
-      color-mix(in srgb, var(--night) 94%, transparent) 85%,
-      var(--night)
-    ),
-    radial-gradient(
-      ellipse 70% 29% at 22% 56%,
-      color-mix(in srgb, var(--night) 76%, transparent) 65%,
-      transparent
-    );
+}
+
+.theatre::before {
+  top: 118px;
+  background: color-mix(in srgb, var(--night) 75%, transparent);
+  mask: linear-gradient(transparent, #000 20px), linear-gradient(90deg, #000 66%, transparent 92%);
+  mask-composite: intersect;
+}
+
+.theatre::after {
+  background: linear-gradient(
+    color-mix(in srgb, var(--night) 71%, transparent),
+    transparent 33%,
+    transparent 42%,
+    color-mix(in srgb, var(--night) 40%, transparent) 62%,
+    color-mix(in srgb, var(--night) 94%, transparent) 85%,
+    var(--night)
+  );
+}
+
+/* A crop of the same street in the page: above a title, or beside it where there is room. */
+.theatre-strip {
+  overflow: hidden;
+  height: 96px;
+  margin-bottom: var(--space-4);
+  border-radius: var(--radius-l);
+  background: var(--night);
+}
+
+@media (min-width: 1100px) {
+  .opening {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 32%;
+    grid-template-rows: auto auto 1fr;
+    column-gap: var(--space-6);
+  }
+
+  .opening > .theatre-strip {
+    grid-row: 1 / span 3;
+    grid-column: 2;
+    height: 180px;
+    margin-bottom: 0;
+  }
 }
 
 .hero-tonight {
@@ -402,6 +443,10 @@ main {
 @media (min-width: 1000px) {
   .theatre {
     height: 535px;
+  }
+
+  .theatre::before {
+    content: none;
   }
 
   /* From the left, under the words. The page colour comes in only under the car. */
@@ -461,7 +506,7 @@ main {
   clip-path: inset(50%);
 }
 
-.ask[data-folded] :is(.moods, .text-form, .ask-notes, .taste-neutral),
+.ask[data-folded] :is(.moods, .text-form, .ask-notes, .taste),
 .ask[data-folded]:not([data-limits]) .limits {
   display: none;
 }

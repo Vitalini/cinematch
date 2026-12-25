@@ -19,6 +19,7 @@ import { FilmSearch } from './FilmSearch.tsx';
 import type { CardMessage } from './InlineMessage.tsx';
 import { packIds, packName, PackChips, PackProgressLine, type PackProgress } from './PackChips.tsx';
 import { TasteRow } from './TasteRow.tsx';
+import { Theatre } from './Theatre.tsx';
 import { noteRating } from './tonight-session.ts';
 import { storedRating, useRatings, type StoredRating } from './useRatings.ts';
 import { aboutAsked, showAboutStep } from './visitor.ts';
@@ -157,7 +158,8 @@ export function Onboarding({ editing = false }: { editing?: boolean }) {
   const head = editing ? (
     <>
       <BackLink to="you" />
-      <div className="hero hero-compact about-head">
+      <div className="hero hero-compact about-head opening">
+        <Theatre strip />
         <h1 className="page-title">{t.aboutYou.editTitle}</h1>
       </div>
     </>

@@ -192,7 +192,7 @@ test('each part of a sentence is a chip, and a tap takes back that part only', a
   await expect(marks).toHaveText(['Close to Arrival', 'Released 2017 or later']);
   await expect(page.getByTestId('folded-name')).toHaveText('“like Arrival but newer, under two hours”');
   await expect(page.getByTestId('folded-request')).toContainText('Solo · Any length');
-  await expect(page.getByRole('heading', { name: t.tonight.resultsTitle })).toBeFocused();
+  await expect(page.getByRole('heading', { name: t.tonight.resultsTitle(5) })).toBeFocused();
 
   // A length chosen now holds; the one the text named stays taken back.
   await page.getByTestId('request-change').click();

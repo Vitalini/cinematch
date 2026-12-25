@@ -1,13 +1,13 @@
 'use client';
 
-import { Bookmark, ChevronDown, Eye, History, SlidersHorizontal } from 'lucide-react';
+import { ArrowDownUp, Bookmark, ChevronDown, Eye, History } from 'lucide-react';
 import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
-import { genreLabel, t } from '../i18n/index.ts';
+import { t } from '../i18n/index.ts';
 import { seriesLevel, type RatingLevel } from '../server/rating.ts';
 import { api, isAbort } from './api-client.ts';
 import { fetchLists, removeFromList, sendReaction, type ListEntry, type ProfileListsData } from './feedback-client.ts';
-import { shownGenre } from './film-label.ts';
+import { filmFacts } from './film-label.ts';
 import { FilmDetail } from './FilmDetail.tsx';
 import { FilmRow } from './FilmRow.tsx';
 import { Marked, type CardMessage } from './InlineMessage.tsx';
@@ -82,7 +82,7 @@ export function ProfileLists({ view }: { view: ListView }) {
   if (isEmpty(load.lists) && load.marked === 0)
     return (
       <div className="state" data-testid="no-profile">
-        <SlidersHorizontal className="state-icon" aria-hidden="true" />
+        <Bookmark className="state-icon" aria-hidden="true" />
         <p>{t.lists.noProfile}</p>
         <div className="banner-actions">
           <Link className="button" href="/onboarding">
@@ -109,11 +109,6 @@ function EmptyView({ icon: Icon, text, action, href }: { icon: typeof Bookmark; 
   );
 }
 
-const savedFacts = ({ runtimeMin, year, ...film }: ListEntry['film']) => {
-  const genre = shownGenre(film);
-  return [runtimeMin != null && t.card.minutes(runtimeMin), genre && genreLabel(genre), year].filter(Boolean).join(' · ');
-};
-
 function Saved({ films }: { films: readonly ListEntry[] }) {
   const [order, setOrder] = useState<ListOrder>('newest');
   const changes = useRowChanges();
@@ -139,13 +134,16 @@ function Saved({ films }: { films: readonly ListEntry[] }) {
         <>
           <div className="lists-head">
             <p data-testid="saved-count">{t.lists.count(films.filter((e) => !changes.gone.has(e.film.id)).length)}</p>
-            <select className="select" aria-label={t.lists.orderLabel} value={order} onChange={(e) => setOrder(e.target.value as ListOrder)}>
-              {LIST_ORDERS.map((o) => (
-                <option key={o} value={o}>
-                  {t.lists.orders[o]}
-                </option>
-              ))}
-            </select>
+            <span className="lists-order">
+              <ArrowDownUp className="icon" aria-hidden="true" />
+              <select className="select" aria-label={t.lists.orderLabel} value={order} onChange={(e) => setOrder(e.target.value as ListOrder)}>
+                {LIST_ORDERS.map((o) => (
+                  <option key={o} value={o}>
+                    {t.lists.orders[o]}
+                  </option>
+                ))}
+              </select>
+            </span>
           </div>
           <ul className="film-rows film-rows-scenes">
             {inOrder(films, order).map((e) => (
@@ -196,7 +194,7 @@ function SavedRow({ entry, level, onRate, onRemove, message, gone }: RowState & 
       title={film.title}
       art={film}
       scene
-      facts={savedFacts(film)}
+      facts={filmFacts(film)}
       line={why && panel !== 'rating' && <Marked text={why} mark={whyTitle} />}
       action={
         <button type="button" className="button button-small film-row-seen" aria-label={t.lists.seenLabel(film.title)} aria-expanded={panel === 'rating'} onClick={() => toggle('rating')}>
@@ -362,7 +360,7 @@ function NotThis({ films, changes }: { films: readonly ListEntry[]; changes: Row
             testId="list-film"
             title={film.title}
             art={film}
-            facts={savedFacts(film)}
+            facts={filmFacts(film)}
             action={
               <button
                 type="button"

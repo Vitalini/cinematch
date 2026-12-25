@@ -8,7 +8,7 @@ export const metadata: Metadata = { title: t.notFound.pageTitle };
 export default function NotFound() {
   return (
     <section className="hero not-found" aria-labelledby="not-found-title">
-      <Theatre />
+      <Theatre strip />
       <h1 className="page-title" id="not-found-title">
         {t.notFound.title}
       </h1>

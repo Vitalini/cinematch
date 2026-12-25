@@ -49,7 +49,7 @@ describe('the token values', () => {
       tab: '0.75rem', control: '0.875rem', facts: '0.9375rem', mood: '0.90625rem', reason: '1.25rem', row: '1.25rem', brand: '1.3125rem', question: 'clamp(3rem, 13.1vw, 3.1875rem)', film: 'clamp(2.5rem, 13.8vw, 3.375rem)', 'film-long': '1.875rem',
     });
     expect(family('leading')).toEqual({ xs: '1.43', s: '1.42', m: '1.42', l: '1.2', xl: '1.06', heading: '1.06' });
-    expect(family('weight')).toEqual({ regular: '400', reason: '540', medium: '550', control: '620', heading: '700', semibold: '700', current: '720', brand: '760' });
+    expect(family('weight')).toEqual({ regular: '400', reason: '540', medium: '550', control: '620', heading: '700', semibold: '700', current: '700', brand: '760' });
     expect(family('tracking')).toEqual({ text: '-0.015em', heading: '-0.045em', brand: '-0.055em', question: '-0.062em' });
   });
 
@@ -75,7 +75,7 @@ describe('the token values', () => {
       bg: ['#f6f5f3', '#0e0e15'], surface: ['#ffffff', '#1b1b25'], 'surface-2': ['#e9e7e7', '#262630'], 'surface-3': ['#dcdadb', '#33333c'],
       ink: ['#16141e', '#fffaf7'], 'ink-muted': ['#565460', '#c0bdc9'], rule: ['#d9d7d8', '#32323d'], 'rule-strong': ['#7d7b83', '#757586'],
       accent: ['#a53318', '#ff9e79'], 'accent-ink': ['#ffffff', '#291110'], 'accent-soft': ['#f7e4dc', '#3a2522'], 'accent-strong': ['#842810', '#ffb99d'],
-      cta: ['#ae3717', '#ff9269'], 'cta-ink': ['#ffffff', '#291110'], 'cta-hover': ['#842810', '#ffa887'],
+      cta: ['#ae3717', '#ff9269'], 'cta-ink': ['#ffffff', '#291110'], 'cta-hover': ['#842810', '#ffa887'], 'cta-off': ['#994a36', '#db9479'],
       focus: ['#993615', '#ffae83'], track: ['#8b8990', '#696979'], signal: ['#651d09', '#ffb693'],
       danger: ['#a8123f', '#ff8fa3'], 'danger-ink': ['#ffffff', '#2b0713'], inverse: ['#16141e', '#fffaf7'], 'inverse-ink': ['#f6f5f3', '#0e0e15'],
     });
@@ -140,14 +140,8 @@ const rulesFor = (selector: string) => parsed.flatMap(({ rules }) => rules.filte
 describe('two chosen states and little accent', () => {
   const style = (selector: string) => Object.fromEntries(rulesFor(selector).flatMap((r) => r.declarations.map((d) => [d.property, d.value])));
 
-  /** A chosen view, answer or filter: the inverse fill. */
-  const VIEWS = [
-    ".choice-chip[aria-pressed='true']",
-    ".theme-chip[aria-pressed='true']",
-  ];
-
-  it.each(VIEWS)('fills %s with the inverse colour', (selector) => {
-    expect(style(selector)).toMatchObject({ background: 'var(--inverse)', color: 'var(--inverse-ink)', 'font-weight': 'var(--weight-semibold)' });
+  it('fills the chosen pack with the inverse colour', () => {
+    expect(style(".theme-chip[aria-pressed='true']")).toMatchObject({ background: 'var(--inverse)', color: 'var(--inverse-ink)', 'font-weight': 'var(--weight-semibold)' });
   });
 
   it.each(['.segment input:checked + span', ".view-switch a[aria-current='page']"])('lifts the chosen %s off its grey track, with a line that is not colour alone', (selector) => {
@@ -161,8 +155,7 @@ describe('two chosen states and little accent', () => {
 
   it('shows a chosen value in the accent', () => {
     expect(style(".mood-grid .mood[aria-pressed='true']")).toMatchObject({ background: 'var(--accent-soft)', 'border-color': 'var(--accent)' });
-    expect(style(".chip-toggle[aria-pressed='true']")).toMatchObject({ background: 'var(--accent-soft)', 'border-color': 'var(--accent)', 'font-weight': 'var(--weight-semibold)' });
-    for (const s of [".action-primary[aria-pressed='true']", ".action-seen[aria-pressed='true']"])
+    for (const s of [".choice-chip[aria-pressed='true']", ".chip-toggle[aria-pressed='true']", ".action-primary[aria-pressed='true']", ".action-seen[aria-pressed='true']"])
       expect(style(s)).toMatchObject({ background: 'var(--accent-soft)', 'border-color': 'var(--accent)', 'font-weight': 'var(--weight-semibold)' });
   });
 

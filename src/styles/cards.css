@@ -46,6 +46,23 @@
   height: 347px;
 }
 
+/* The sky with no film in it: while a pick loads, and when none came. */
+.dusk,
+.card-scene.skeleton > .skeleton-block {
+  background: linear-gradient(105deg, var(--night) 35%, color-mix(in srgb, var(--night-accent) 34%, var(--night)));
+}
+
+/* With no film it is only a band behind the folded request. */
+@media (max-width: 999px) {
+  .dusk {
+    height: 66px;
+  }
+
+  .dusk::after {
+    content: none;
+  }
+}
+
 .card-scene > .film-art {
   left: -28%;
   width: 130%;
@@ -90,6 +107,8 @@
   gap: 0 var(--space-3);
   color: var(--ink-muted);
   font-size: var(--text-facts);
+  font-weight: var(--weight-medium);
+  font-variant-numeric: tabular-nums;
   line-height: var(--leading-s);
 }
 
@@ -336,7 +355,8 @@
     gap: 17px;
   }
 
-  .pick-thumb[aria-current='true'] {
+  .pick-thumb[aria-current='true'],
+  .pick-thumbs.skeleton > :first-child {
     display: none;
   }
 
@@ -471,12 +491,17 @@
   gap: 16px 24px;
 }
 
+.card-film :is(.feel, .feel-scales) {
+  max-width: none;
+}
+
 .feel-words {
   display: flex;
   justify-content: space-between;
   gap: var(--space-2);
   color: var(--ink-muted);
   font-size: var(--text-2xs);
+  font-weight: var(--weight-medium);
   line-height: var(--leading-xs);
 }
 
@@ -568,19 +593,22 @@
   }
 }
 
-.card-excerpt {
-  line-height: var(--leading-s);
+/* The words of a film as a reading column. */
+.card-excerpt,
+.card-reasons {
+  max-width: 62ch;
+  font-size: var(--text-s);
 }
 
-.film-like {
-  justify-self: start;
+.card-excerpt {
+  line-height: 1.53;
 }
 
 .card-source {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0 var(--space-4);
+  gap: var(--space-1) 20px;
 }
 
 .card-source a {
@@ -923,13 +951,18 @@
     linear-gradient(60deg, color-mix(in srgb, var(--night) 40%, transparent), transparent);
 }
 
+/* At least 64 px of the scene stay above the words, whatever their length. */
+.scene-row .scene-text {
+  margin-top: 47px;
+}
+
 /* The shade of the text is whole up to 16 px past it, as everywhere; above that it fades slowly, so the
    picture has no edge across it. */
 .scene-row .scene-text::before {
-  top: -88px;
+  top: -64px;
   mask-image:
     linear-gradient(to right, transparent, #000 16px calc(100% - 16px), transparent),
-    linear-gradient(to bottom, transparent, #000 72px calc(100% - 16px), transparent);
+    linear-gradient(to bottom, transparent, #000 48px calc(100% - 16px), transparent);
 }
 
 .scene-row-title {
@@ -940,6 +973,8 @@
 .scene-row-facts {
   margin-top: 5px;
   font-size: var(--text-2xs);
+  font-variant-numeric: tabular-nums;
+  line-height: 1.4;
 }
 
 .scene-row .rating-choice-options {

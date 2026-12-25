@@ -1,6 +1,6 @@
 'use client';
 
-import { Check, Plus, SearchX } from 'lucide-react';
+import { ArrowRight, Check, Plus, Search, SearchX } from 'lucide-react';
 import Link from 'next/link';
 import { useEffect, useId, useLayoutEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { t } from '../i18n/index.ts';
@@ -107,9 +107,11 @@ export function SearchResults({ initial, person, loved }: { initial: SearchAnswe
           {t.search.fieldLabel}
         </label>
         <div className="text-row">
+          <Search className="icon" aria-hidden="true" />
           <input id={id} ref={field} name="q" className="search-input" type="search" value={q} placeholder={t.search.fieldLabel} autoComplete="off" enterKeyHint="search" onChange={(e) => type(e.target.value)} />
           <button type="submit" className="button">
             {t.search.submit}
+            <ArrowRight className="icon" aria-hidden="true" />
           </button>
         </div>
         <p className="help">{t.search.help}</p>

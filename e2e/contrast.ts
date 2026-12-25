@@ -12,8 +12,7 @@ export async function faint(page: Page, scene = '.card-scene'): Promise<string[]
     while (walk.nextNode()) {
       const text = walk.currentNode.textContent!.trim();
       const el = walk.currentNode.parentElement!;
-      // A control that is off has no contrast to keep.
-      if (!text || el.closest('.skip-link, script, style, :disabled') || !el.checkVisibility({ visibilityProperty: true, opacityProperty: true })) continue;
+      if (!text || el.closest('.skip-link, script, style') || !el.checkVisibility({ visibilityProperty: true, opacityProperty: true })) continue;
       // Text for a screen reader only stands in a box of one pixel.
       let box: HTMLElement | null = el;
       while (box && !(box.offsetWidth <= 1 && getComputedStyle(box).overflow === 'hidden')) box = box.parentElement;

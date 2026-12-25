@@ -22,7 +22,7 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
   const [person, loved] = await Promise.all([personId ? searchPerson(rt, profileId, personId) : null, lovedSeeds(rt, profileId)]);
   const answer = person ? { query: '', results: person.results, people: [], closest: false } : await searchTitles(rt, profileId, cleanQuery(one(params.q)));
   return (
-    <>
+    <div className="library">
       <section className="hero hero-compact" aria-labelledby="search-title">
         <h1 className="page-title" id="search-title">
           {t.search.title}
@@ -30,6 +30,6 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
       </section>
       {/* Every visit starts anew: the address of the open page changes as the person types. */}
       <SearchResults key={randomUUID()} initial={answer} person={person?.person} loved={loved} />
-    </>
+    </div>
   );
 }

@@ -313,7 +313,7 @@ for (const colorScheme of ['light', 'dark'] as const) {
         }
       }
     });
-    test('the About you head is no taller than the Taste head it replaces', async ({ page }) => {
+    test('the About you head is taller than the Taste head it replaces by its picture and one line of title at most', async ({ page }) => {
       // The form replaces the Taste head shown with the skeleton, so the Taste data is held until that head is measured.
       let release!: () => void;
       const held = new Promise<void>((resolve) => (release = resolve));
@@ -326,8 +326,12 @@ for (const colorScheme of ['light', 'dark'] as const) {
       const taste = (await page.locator('.hero').boundingBox())!;
       release();
       await expect(page.getByTestId('about-step')).toBeVisible();
-      const head = (await page.getByTestId('about-step').locator('.hero').boundingBox())!;
-      expect(head.height).toBeLessThanOrEqual(taste.height);
+      const hero = page.getByTestId('about-step').locator('.hero');
+      const head = (await hero.boundingBox())!;
+      // The picture with the gap under it: 96 px and 16 px.
+      const picture = 112;
+      const line = await hero.getByRole('heading', { level: 1 }).evaluate((h1) => parseFloat(getComputedStyle(h1).lineHeight));
+      expect(head.height).toBeLessThanOrEqual(taste.height + picture + line);
       expect(head.width).toBeLessThanOrEqual(390);
     });
   });

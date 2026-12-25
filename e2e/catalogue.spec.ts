@@ -39,7 +39,7 @@ test('With kids and Funny labels the fill and keeps every card in the family poo
   await expect(pickTitles(page).first()).toHaveText('Paddington 2');
   const totoro = cards(page).filter({ has: page.locator('h3:text-is("My Neighbor Totoro")') });
   await expect(totoro).toContainText(t.reasons.closeMood('Cozy'));
-  await expect(totoro.locator('.card-head .card-facts')).toHaveText(/ · Animation$/);
+  await expect(totoro.locator('.card-head .card-facts')).toHaveText(/ ·\sAnimation$/);
   for (const title of await titlesOf(page)) {
     expect(familyTitles).toContain(title);
   }

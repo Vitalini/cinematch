@@ -1,16 +1,15 @@
 'use client';
 
 import { useEffect, useRef } from 'react';
-import { genreLabel } from '../i18n/index.ts';
 import type { FilmView } from '../server/films.ts';
 import type { RatingLevel } from '../server/rating.ts';
-import { cardGenre } from './film-label.ts';
+import { filmFacts } from './film-label.ts';
 import { FilmArt } from './FilmArt.tsx';
 import { InlineMessage, type CardMessage } from './InlineMessage.tsx';
 import { RatingChoice } from './RatingChoice.tsx';
 
 /**
- * One film on Taste: its scene with the title, the year and genre, and the three ratings on it. What
+ * One film on Taste: its scene with the title, the facts, and the three ratings on it. What
  * the last save said stands under the scene, on the page colour.
  */
 export function TasteRow({ film, level, message, onRate }: { film: FilmView; level: RatingLevel | null; message?: CardMessage; onRate(next: RatingLevel | null): void }) {
@@ -21,7 +20,6 @@ export function TasteRow({ film, level, message, onRate }: { film: FilmView; lev
     if (acted.current) row.current?.querySelector<HTMLElement>('[role="radio"][tabindex="0"]')?.focus();
     acted.current = false;
   }, [message]);
-  const genre = cardGenre(film);
   return (
     <li ref={row} className="taste-row" data-level={level ?? undefined} data-testid="onboarding-film" data-film-id={film.id}>
       <div className="scene-row on-night">
@@ -30,7 +28,7 @@ export function TasteRow({ film, level, message, onRate }: { film: FilmView; lev
         </div>
         <div className="scene-text">
           <h3 className="scene-row-title">{film.title}</h3>
-          <p className="scene-row-facts">{[film.year, genre && genreLabel(genre)].filter(Boolean).join(' · ')}</p>
+          <p className="scene-row-facts">{filmFacts(film)}</p>
         </div>
         <RatingChoice title={film.title} value={level} onChange={onRate} />
       </div>

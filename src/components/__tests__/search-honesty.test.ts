@@ -6,7 +6,7 @@ import type { SearchAnswer, SearchHit, SeedFilm } from '../../server/api.ts';
 import type { FilmView } from '../../server/films.ts';
 import type { PersonHit } from '../../server/search.ts';
 import { AddedStatus, FilmSearch } from '../FilmSearch.tsx';
-import { titleAndYear } from '../film-label.ts';
+import { filmFacts, titleAndYear } from '../film-label.ts';
 import { SearchResults } from '../SearchResults.tsx';
 
 const film = (id: string, title: string, year: number): FilmView => ({ id, title, year, runtimeMin: 116, genres: ['science_fiction'], primaryGenre: 'science_fiction', excerpt: null, wikipediaUrl: null, directors: [], criticScore: null, awardWins: 0 });
@@ -105,6 +105,6 @@ describe('films of one title', () => {
     const frozen = [film('Q246283', 'Frozen', 2013), film('Q887961', 'Frozen', 2010)];
     expect(frozen.map(titleAndYear)).toEqual(['Frozen · 2013', 'Frozen · 2010']);
     const html = search({ query: 'frozen', results: frozen.map(hit) });
-    for (const f of frozen) expect(html).toContain(`>${f.year} · ${t.card.minutes(116)}`);
+    for (const f of frozen) expect(html).toContain(`>${filmFacts({ ...f, runtimeMin: 116 })}`);
   });
 });

@@ -80,7 +80,7 @@ test('free text with a runtime limit returns films inside the limit', async ({ p
   await expect(cards.first()).toBeVisible({ timeout: 30_000 });
   await expect(page.getByRole('list', { name: t.tonight.understood })).toContainText('Genre: Thriller');
   for (const meta of await page.locator('.card-head .card-facts').allTextContents()) {
-    expect(Number(meta.match(/(\d+) min/)![1])).toBeLessThanOrEqual(120);
+    expect(Number(meta.match(/(\d+)\s+min/)![1])).toBeLessThanOrEqual(120);
   }
 });
 

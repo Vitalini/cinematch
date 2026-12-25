@@ -252,25 +252,25 @@ export function Tonight({ like = null, unknown = false }: { like?: SeedFilm | nu
                 {t.tonight.firstRunLater}
               </button>
             </p>
-            <div className="taste" data-testid="taste">
-              <p className="taste-note">
-                <span suppressHydrationWarning>{tasteFilms > 0 ? t.tonight.tasteNote(tasteFilms) : ''}</span>
-                {serverHtml && <script dangerouslySetInnerHTML={{ __html: TASTE_NOTE_SCRIPT }} />}{' '}
-                <Link className="tap-link" href="/onboarding">
-                  {t.tonight.tasteEdit}
-                </Link>
-              </p>
-            </div>
           </div>
         </div>
         <MoodPicker ref={moodsRef} value={query?.kind === 'mood' ? query.moodId : null} onPick={(moodId) => void ask({ kind: 'mood', moodId })} />
-        <p className="help taste taste-neutral" data-testid="taste-neutral">
-          {t.tonight.tasteNeutral}
-        </p>
+        <div className="taste">
+          <p className="taste-note" data-testid="taste">
+            <span suppressHydrationWarning>{tasteFilms > 0 ? t.tonight.tasteNote(tasteFilms) : ''}</span>
+            {serverHtml && <script dangerouslySetInnerHTML={{ __html: TASTE_NOTE_SCRIPT }} />}{' '}
+            <Link className="tap-link" href="/onboarding">
+              {t.tonight.tasteEdit}
+            </Link>
+          </p>
+          <p className="help" data-testid="taste-neutral">
+            {t.tonight.tasteNeutral}
+          </p>
+        </div>
         {query && (
           <section className="results" aria-labelledby="results-title" aria-busy={view.status === 'loading'}>
             <h2 className="visually-hidden" id="results-title" ref={resultsRef} tabIndex={-1}>
-              {t.tonight.resultsTitle}
+              {t.tonight.resultsTitle(view.status === 'done' ? view.items.length : PICKS_K)}
             </h2>
             <PickList
               view={view}

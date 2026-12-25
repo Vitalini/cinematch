@@ -27,8 +27,8 @@ export function FoldedRequest({ query, limits, position, onChange }: { query: Qu
         </button>
       </div>
       {position && (
-        <p className="folded-position" data-testid="pick-position">
-          {position}
+        <p className="folded-position" data-testid="pick-position" data-short={position.match(/\d+/g)?.join('/')}>
+          <span>{position}</span>
         </p>
       )}
       <p className="folded-limits">{limits}</p>

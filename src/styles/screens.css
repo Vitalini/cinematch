@@ -19,25 +19,29 @@
   align-items: center;
   justify-content: center;
   column-gap: var(--space-3);
+  /* Its targets reach past the words, which leaves the moods where a first visit needs them. */
+  margin-bottom: calc(-1 * var(--space-2));
 }
 
 .first-run .link-button {
   color: var(--ink-muted);
 }
 
-/* The taste line runs as text, so "Edit" follows its last word instead of taking a line. */
-.taste-note {
-  font-weight: var(--weight-medium);
-  line-height: 20px;
+/* What the picks are tuned on, under the moods on the page itself. */
+.taste {
+  margin-top: var(--space-4);
 }
 
-/* The target reaches past its line, so two lines on a phone stay 40 px high. */
+/* The line runs as text, so "Edit" follows its last word instead of taking a line. */
+.taste-note {
+  color: var(--ink-muted);
+  font-size: var(--text-control);
+  line-height: 1.5;
+}
+
+/* The target reaches past its line, so the text keeps its own height. */
 .taste-note .tap-link {
   margin-block: -12px;
-}
-
-.taste-neutral {
-  margin-top: var(--space-4);
 }
 
 .ask-notes .help {
@@ -128,6 +132,32 @@
   color: var(--ink-muted);
 }
 
+/* A very narrow phone says "3/5", so the name and the way back keep their room. */
+@media (max-width: 359px) {
+  .folded {
+    gap: 6px;
+    padding-right: 50px;
+  }
+
+  .folded-pill,
+  .folded-position {
+    padding-inline: var(--space-2);
+  }
+
+  .folded-position::before {
+    content: attr(data-short);
+    content: attr(data-short) / '';
+  }
+
+  .folded-position > span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+}
+
 @media (min-width: 1000px) {
   .folded {
     justify-content: flex-start;
@@ -203,9 +233,9 @@
   width: 100%;
   min-height: var(--tap);
   padding: var(--space-2) var(--space-3);
-  border: 1px solid var(--rule-strong);
+  border: 0;
   border-radius: var(--radius-m);
-  background: var(--surface);
+  background: var(--surface-2);
   color: var(--ink);
   font-size: var(--text-s);
   font-weight: var(--weight-medium);
@@ -216,7 +246,7 @@
 
 @media (hover: hover) {
   .filters-toggle:hover {
-    background: var(--surface-2);
+    background: var(--surface-3);
   }
 }
 
@@ -526,9 +556,9 @@ html:has(.about-bar) {
   gap: 6px;
   min-height: var(--tap);
   padding: 0 var(--space-4);
-  border: 1px solid var(--rule-strong);
+  border: 1px solid transparent;
   border-radius: var(--radius-m);
-  background: var(--surface);
+  background: var(--surface-2) border-box;
   color: var(--ink);
   font-size: var(--text-s);
   font-weight: var(--weight-medium);
@@ -538,11 +568,12 @@ html:has(.about-bar) {
 
 @media (hover: hover) {
   .theme-chip:hover {
-    border-color: var(--ink);
+    background: var(--surface-3) border-box;
   }
 }
 
-.theme-chip[aria-pressed='true'] {
+.theme-chip[aria-pressed='true'],
+.theme-chip[aria-pressed='true']:hover {
   border-color: var(--inverse);
   background: var(--inverse);
   color: var(--inverse-ink);
@@ -575,11 +606,8 @@ html:has(.about-bar) {
   padding-bottom: 0;
 }
 
-/* The title stays on one line of a phone, so the form starts where the head of Taste ended. */
-@media (max-width: 639px) {
-  .about-head .page-title {
-    font-size: var(--text-xl);
-  }
+.about-head .page-title {
+  text-wrap: balance;
 }
 
 .about-form {
@@ -845,6 +873,32 @@ html:has(.about-bar) {
   gap: var(--space-2) var(--space-4);
 }
 
+/* The order is a quiet control: it changes how the list reads, not what is in it. */
+.lists-order {
+  display: inline-flex;
+  align-items: center;
+  color: var(--accent);
+}
+
+.lists-order > .icon {
+  width: 17px;
+  height: 17px;
+}
+
+.lists-order > .select {
+  padding: 0 var(--space-1);
+  border-color: transparent;
+  background: transparent;
+  color: inherit;
+  font-size: var(--text-control);
+  font-weight: var(--weight-control);
+}
+
+.lists-order option {
+  background: var(--surface);
+  color: var(--ink);
+}
+
 .lists-month {
   padding-bottom: var(--space-2);
   font-family: var(--font-sans);
@@ -954,6 +1008,7 @@ html:has(.about-bar) {
 .film-row-meta {
   color: var(--ink-muted);
   font-size: var(--text-xs);
+  font-variant-numeric: tabular-nums;
   line-height: var(--leading-s);
 }
 
@@ -994,8 +1049,9 @@ html:has(.about-bar) {
   transform: rotate(180deg);
 }
 
-/* A closed row keeps to two lines of title; it opens to the whole text. */
-.film-row-main:has(> [aria-expanded='false']) .film-row-title {
+/* A closed row of History keeps to two lines of title; it opens to the whole text. A row with a picture
+   does not open, or has the room, so its title is whole. */
+.film-rows:not(.film-rows-crops) .film-row-main:has(> [aria-expanded='false']) .film-row-title {
   display: -webkit-box;
   overflow: hidden;
   -webkit-box-orient: vertical;
@@ -1069,11 +1125,14 @@ html:has(.about-bar) {
 
 .film-rows-crops .film-row-title {
   font-size: var(--text-row);
+  line-height: 1.08;
+  overflow-wrap: anywhere;
 }
 
 .film-rows-crops .film-row-meta {
   margin-top: 5px;
   font-size: var(--text-2xs);
+  line-height: 1.4;
 }
 
 .film-rows-crops .film-row-line {
@@ -1127,6 +1186,10 @@ html:has(.about-bar) {
 .film-row-scene {
   min-height: 216px;
   padding: 22px;
+}
+
+.film-row-scene .scene-text {
+  margin-top: 66px;
 }
 
 .film-row-skeleton {
@@ -1375,23 +1438,19 @@ html:has(.about-bar) {
 /* About: a reading column. */
 .prose {
   display: grid;
-  gap: var(--space-7);
+  gap: var(--space-6);
   max-width: 720px;
-  padding-top: var(--space-6);
 }
 
 .prose section {
   display: grid;
-  gap: var(--space-4);
+  gap: var(--space-3);
 }
 
 .prose p:where(:not(.eyebrow)) {
-  font-size: var(--text-m);
-  line-height: 1.6;
-}
-
-.prose .lead {
-  margin-top: 0;
+  max-width: 62ch;
+  font-size: var(--text-s);
+  line-height: 1.53;
 }
 
 .sources {
@@ -1519,7 +1578,7 @@ html:has(.about-bar) {
 
 .stats-grid {
   display: grid;
-  gap: var(--space-5);
+  gap: var(--space-4);
 }
 
 .stats-section {
@@ -1714,7 +1773,6 @@ html:has(.about-bar) {
     grid-column: 1 / -1;
   }
 
-  .stats-section-wide,
   .stats-low {
     grid-column: 1 / -1;
   }

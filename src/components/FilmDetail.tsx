@@ -48,7 +48,7 @@ export function FilmDetail({ film, reasons = [], shownReason, lovedAxes, childre
           </ul>
         </DetailSection>
       )}
-      {(film.excerpt || facts.length > 0 || film.wikipediaUrl || tmdbRating != null) && (
+      {(film.excerpt || facts.length > 0 || tmdbRating != null) && (
         <DetailSection title={t.detail.about}>
           {film.excerpt && <p className="card-excerpt">{film.excerpt}</p>}
           {facts.length > 0 && (
@@ -61,14 +61,6 @@ export function FilmDetail({ film, reasons = [], shownReason, lovedAxes, childre
               ))}
             </dl>
           )}
-          {film.wikipediaUrl && (
-            <p className="card-source">
-              <a href={film.wikipediaUrl} target="_blank" rel="noopener noreferrer" aria-label={t.card.wikipediaLink(film.title)}>
-                {t.card.readMore}
-                <ArrowUpRight className="icon" aria-hidden="true" />
-              </a>
-            </p>
-          )}
           {tmdbRating != null && (
             <p className="card-tmdb" data-testid="tmdb-credit">
               <span className="card-tmdb-rating">{t.card.tmdbRating(tmdbRating)}</span>
@@ -80,10 +72,18 @@ export function FilmDetail({ film, reasons = [], shownReason, lovedAxes, childre
           )}
         </DetailSection>
       )}
-      <Link className="tap-link film-like" href={`/?like=${film.id}`} aria-label={t.detail.likeThisLabel(film.title)} data-testid="films-like-this">
-        {t.detail.likeThis}
-        <ArrowRight className="icon" aria-hidden="true" />
-      </Link>
+      <p className="card-source">
+        {film.wikipediaUrl && (
+          <a href={film.wikipediaUrl} target="_blank" rel="noopener noreferrer" aria-label={t.card.wikipediaLink(film.title)}>
+            {t.card.readMore}
+            <ArrowUpRight className="icon" aria-hidden="true" />
+          </a>
+        )}
+        <Link href={`/?like=${film.id}`} aria-label={t.detail.likeThisLabel(film.title)} data-testid="films-like-this">
+          {t.detail.likeThis}
+          <ArrowRight className="icon" aria-hidden="true" />
+        </Link>
+      </p>
       {children}
     </>
   );

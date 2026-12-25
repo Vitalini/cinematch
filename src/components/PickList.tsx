@@ -365,6 +365,7 @@ function Picks({
     case 'error':
       return (
         <>
+          <Dusk />
           {notes}
           <LoadError testId="picks-error" message={t.tonight.failed} onRetry={onRetry} />
         </>
@@ -376,6 +377,7 @@ function Picks({
       if (data.items.length === 0 && page === 1)
         return (
           <>
+            <Dusk />
             {notes}
             {error}
             <NoPicks understood={understood} text={request.text} onDidYouMean={onDidYouMean} onDrop={onDrop} />
@@ -384,6 +386,7 @@ function Picks({
       if (data.items.length === 0)
         return (
           <div className="state">
+            <Dusk />
             <SearchX className="state-icon" aria-hidden="true" />
             <p ref={top} tabIndex={-1} data-testid="no-more">
               {t.tonight.noMore}
@@ -442,7 +445,7 @@ function Picks({
               {t.actions.refreshing}
             </p>
           )}
-          <ol className="card-list" start={first + 1} aria-label={t.tonight.resultsTitle} ref={top} tabIndex={-1}>
+          <ol className="card-list" start={first + 1} aria-label={t.tonight.resultsTitle(items.length)} ref={top} tabIndex={-1}>
             {items.map((item, i) => (
               <li key={item.film.id} hidden={i !== open}>
                 {card(item, i, replacing === item.film.id, under)}
@@ -454,6 +457,9 @@ function Picks({
     }
   }
 }
+
+/** The sky behind the folded request while there is no film to show. */
+const Dusk = () => <div className="card-scene dusk" aria-hidden="true" />;
 
 /**
  * Why a request has no picks. A series, a close title and unread text are answered with no picks on

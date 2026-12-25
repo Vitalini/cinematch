@@ -12,7 +12,7 @@ export function PickThumbs({ films, shots, open, onOpen }: { films: readonly Fil
   return (
     <div className="pick-thumbs" role="group" aria-label={t.tonight.yourPicks(films.length)} data-testid="pick-thumbs">
       <p className="pick-thumbs-title" aria-hidden="true">
-        {t.tonight.resultsTitle}
+        {t.tonight.resultsTitle(films.length)}
       </p>
       {films.map((film, i) => (
         <button key={film.id} type="button" className="pick-thumb" aria-label={film.title} aria-current={i === open || undefined} onClick={() => onOpen(i)}>

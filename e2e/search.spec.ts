@@ -116,7 +116,7 @@ test('a search row opens "Films like this", and Back returns to the words', asyn
   await expect(searchRow(page, 'Dune')).toBeVisible();
 });
 
-test('every title takes at most two lines on a phone, beside its picture and its button', async ({ page }) => {
+test('every title is whole on a phone, beside its picture and its button', async ({ page }) => {
   // One answer with every film of the fixture.
   await page.route('**/api/v1/search?*', async (route) => {
     const response = await route.fetch();
@@ -128,16 +128,10 @@ test('every title takes at most two lines on a phone, beside its picture and its
   await field(page).fill('memento');
   await expect(page.getByTestId('search-film')).toHaveCount(readFixture().length);
   await page.evaluate(() => document.fonts.ready);
-  const titles = await page.locator('.film-row-title').evaluateAll((els) =>
-    els.map((el) => ({ name: el.textContent!, lines: Math.round(el.clientHeight / parseFloat(getComputedStyle(el).lineHeight)), whole: el.scrollHeight <= el.clientHeight + 1 && el.scrollWidth <= el.clientWidth })),
+  const cut = await page.locator('.film-row-title').evaluateAll((els) =>
+    els.filter((el) => getComputedStyle(el).overflow !== 'visible' || el.scrollWidth > el.clientWidth).map((el) => el.textContent),
   );
-  expect(titles.filter((title) => title.lines > 2)).toEqual([]);
-  const cut = titles.filter((title) => !title.whole).map((title) => title.name);
-  console.log(`Titles cut at two lines: ${cut.length} of ${titles.length}: ${cut.join(' | ')}`);
-  // Such a title shows all of its words in the open row.
-  const row = searchRow(page, cut[0]!);
-  await openRow(row);
-  expect(await row.getByRole('heading', { level: 3 }).evaluate((el) => el.scrollHeight - el.clientHeight)).toBeLessThanOrEqual(1);
+  expect(cut).toEqual([]);
 });
 
 test.describe('on a desktop', () => {

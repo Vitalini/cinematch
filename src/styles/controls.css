@@ -32,19 +32,27 @@
   }
 }
 
-.button:disabled {
-  opacity: 0.45;
-}
-
+/* A button that is off keeps its words readable: a duller fill, and no arrow beside them. */
+.button:disabled,
 .button:disabled:hover {
-  background: var(--cta) border-box;
+  background: var(--cta-off) border-box;
+  color: var(--cta-ink);
 }
 
-.button-ghost,
-.button-ghost:disabled:hover {
+.text-row > .button:disabled > .icon {
+  display: none;
+}
+
+.button-ghost {
   background: var(--surface-2) border-box;
   color: var(--ink);
   font-weight: var(--weight-control);
+}
+
+.button-ghost:disabled,
+.button-ghost:disabled:hover {
+  background: var(--surface-2) border-box;
+  color: var(--ink-muted);
 }
 
 @media (hover: hover) {
@@ -59,9 +67,15 @@
 }
 
 .button-danger,
-.button-danger:hover {
+.button-danger:hover,
+.button-danger:disabled,
+.button-danger:disabled:hover {
   background: var(--danger) border-box;
   color: var(--danger-ink);
+}
+
+.button-danger:disabled {
+  opacity: 0.45;
 }
 
 .link-button {
@@ -146,52 +160,60 @@ legend {
   border-color: var(--accent);
 }
 
+/* A field with its button inside, 5 px from the right end. */
 .text-row {
+  --field: 54px;
   position: relative;
 }
 
-/* "Find" sits inside the field, at its right end. */
 .text-row > input {
+  min-height: var(--field);
   padding-right: 5.5rem;
 }
 
-.text-row .button {
+.text-row > .button {
   position: absolute;
-  top: calc((var(--tap-main) - var(--tap)) / 2);
-  right: calc((var(--tap-main) - var(--tap)) / 2);
-  min-height: var(--tap);
+  top: 5px;
+  right: 5px;
+  min-height: calc(var(--field) - 10px);
 }
 
-/* The request on Tonight: a spark before the words. */
-.text-form .text-input {
-  padding: 0 6.75rem 0 44px;
-  text-overflow: ellipsis;
-}
-
-.text-form .text-row > .icon {
+/* On Tonight and Search: a mark before the words and an arrow after the button's. */
+.text-row > .icon {
   position: absolute;
-  top: calc((var(--tap-main) - 20px) / 2);
+  top: calc((var(--field) - 20px) / 2);
   left: 16px;
   color: var(--accent);
   pointer-events: none;
 }
 
-.text-form .button .icon {
+.text-row > .icon + input {
+  padding: 0 7rem 0 44px;
+  text-overflow: ellipsis;
+}
+
+.text-row > .button > .icon {
   width: 17px;
   height: 17px;
 }
 
 @media (max-width: 380px) {
-  .text-form .text-input {
-    padding: 0 5rem 0 40px;
-  }
-
-  .text-form .text-row > .icon {
+  .text-row > .icon {
     left: 14px;
   }
 
-  .text-form .button .icon {
+  .text-row > .icon + input {
+    padding: 0 5.25rem 0 40px;
+  }
+
+  .text-row > .button > .icon {
     display: none;
+  }
+}
+
+@media (min-width: 1000px) {
+  .text-row {
+    --field: 60px;
   }
 }
 
@@ -208,7 +230,7 @@ legend {
 
 /* The moods of Tonight: an icon in a colour of its own and the word; from 1180 px a hint under it. */
 .moods {
-  margin-top: var(--space-1);
+  margin-top: var(--space-3);
 }
 
 .moods legend {
@@ -263,7 +285,7 @@ legend {
 
 .mood-label {
   font-size: var(--text-mood);
-  font-weight: var(--weight-medium);
+  font-weight: var(--weight-control);
   line-height: 1.12;
 }
 
@@ -428,8 +450,9 @@ legend {
   box-shadow: var(--focus-halo);
 }
 
-/* Toggle chips that answer a question: they wrap onto more rows, never sideways. A chosen chip
-   takes the inverse fill and shows a check; a live note (a count) sits at the end of the legend's line. */
+/* Toggle chips that answer a question: they wrap onto more rows, never sideways. They stand on the grey
+   fill without a line, so they do not look like fields; a chosen chip takes the accent line and shows
+   a check. A live note (a count) sits at the end of the legend's line. */
 .choice-question legend {
   width: 100%;
 }
@@ -443,19 +466,28 @@ legend {
 .choice-chips {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
+  gap: var(--space-2);
+}
+
+/* A long list stands in even columns where there is room. */
+@media (min-width: 1100px) {
+  .choice-chips-grid {
+    display: grid;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
 }
 
 .choice-chip {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   gap: var(--space-1);
   min-width: var(--tap);
   min-height: var(--tap);
-  padding: 0 var(--space-3);
-  border: 1px solid var(--rule-strong);
+  padding: 0 10px;
+  border: 2px solid transparent;
   border-radius: var(--radius-pill);
-  background: var(--surface);
+  background: var(--surface-2) border-box;
   color: var(--ink);
   font-size: var(--text-s);
   font-weight: var(--weight-medium);
@@ -464,15 +496,14 @@ legend {
 }
 
 @media (hover: hover) {
-  .choice-chip:hover:not(:disabled) {
-    border-color: var(--ink);
+  .choice-chip:hover:not(:disabled, [aria-pressed='true']) {
+    background: var(--surface-3) border-box;
   }
 }
 
 .choice-chip[aria-pressed='true'] {
-  border-color: var(--inverse);
-  background: var(--inverse);
-  color: var(--inverse-ink);
+  border-color: var(--accent);
+  background: var(--accent-soft);
   font-weight: var(--weight-semibold);
 }
 
@@ -484,7 +515,7 @@ legend {
 }
 
 .choice-chip:disabled {
-  border-style: dashed;
+  border: 2px dashed var(--rule-strong);
   color: var(--ink-muted);
 }
 
@@ -495,9 +526,9 @@ legend {
   min-width: var(--tap);
   min-height: var(--tap);
   padding: 0 var(--space-3);
-  border: 1px solid var(--rule-strong);
+  border: 1px solid transparent;
   border-radius: var(--radius-pill);
-  background: var(--surface);
+  background: var(--surface-2) border-box;
   color: var(--ink);
   font-size: var(--text-s);
   font-weight: var(--weight-medium);
@@ -505,7 +536,7 @@ legend {
 
 @media (hover: hover) {
   .chip-toggle:hover {
-    background: var(--surface-2);
+    background: var(--surface-3) border-box;
   }
 }
 
@@ -604,6 +635,19 @@ legend {
   flex-wrap: wrap;
   gap: var(--space-2);
   margin-top: var(--space-2);
+}
+
+/* Outside Admin a state is as wide as a field, and its first words lead. */
+.state:not(.admin *) {
+  width: min(100%, 640px);
+  padding: var(--space-5);
+}
+
+.state:not(.admin *) > :is(.state-title, .state-icon + p) {
+  color: var(--ink);
+  font-size: var(--text-row);
+  font-weight: var(--weight-semibold);
+  line-height: 1.25;
 }
 
 /* Skeletons while picks and lists load. */

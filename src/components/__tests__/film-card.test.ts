@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { t } from '../../i18n/index.ts';
 import type { FilmView } from '../../server/films.ts';
 import type { Pick } from '../../server/recommend-service.ts';
+import { filmFacts } from '../film-label.ts';
 import { FilmCard, type CardControls } from '../FilmCard.tsx';
 import { FilmDetail } from '../FilmDetail.tsx';
 import { PickList } from '../PickList.tsx';
@@ -24,7 +25,9 @@ const film = (over: Partial<FilmView> = {}): FilmView => ({
 });
 
 const idle: CardControls = { listed: false, level: null, busy: false, onList() {}, onNotThis() {}, onRate() {}, onHide() {} };
-const card = (f: FilmView, over: Partial<ComponentProps<typeof FilmCard>> = {}) => renderToStaticMarkup(createElement(FilmCard, { film: f, reasons: ['94% critic score, 6 award wins'], controls: idle, ...over }));
+/** The card as text; a space that keeps a fact whole reads as any other. */
+const card = (f: FilmView, over: Partial<ComponentProps<typeof FilmCard>> = {}) =>
+  renderToStaticMarkup(createElement(FilmCard, { film: f, reasons: ['94% critic score, 6 award wins'], controls: idle, ...over })).replaceAll('\u00a0', ' ');
 
 /** The opening tag of the element that carries `testId`. */
 const tagOf = (html: string, testId: string) => html.match(new RegExp(`<[^>]*data-testid="${testId}"[^>]*>`))?.[0] ?? '';
@@ -55,6 +58,11 @@ describe('the film card', () => {
   it('falls back to the first genre when the film has no primary genre, and to none when it has neither', () => {
     expect(card(film({ primaryGenre: null, genres: ['comedy', 'drama'] }))).toContain('1960 · 125 min · Comedy<');
     expect(card(film({ primaryGenre: null, genres: [] }))).toContain('<span>1960 · 125 min</span>');
+  });
+
+  it('keeps each fact whole and leaves out the ones nobody knows', () => {
+    expect(filmFacts(film({}))).toBe('1960 ·\u00a0125\u00a0min ·\u00a0Romance');
+    expect(filmFacts(film({ runtimeMin: null }))).toBe('1960 ·\u00a0Romance');
   });
 
   it('marks a fresh film, and no other film', () => {
@@ -136,7 +144,7 @@ describe('the detail of a film', () => {
     expect(html).toContain(t.card.readMore);
     const bare = renderToStaticMarkup(createElement(FilmDetail, { film: film({ excerpt: null, wikipediaUrl: null, directors: [], criticScore: null, awardWins: 0 }) }));
     expect(bare).not.toContain('detail-section');
-    expect(bare).toMatch(/^<a[^>]*href="\/\?like=Q\w+"[^>]*data-testid="films-like-this"|^<a[^>]*data-testid="films-like-this"[^>]*href="\/\?like=Q\w+"/);
+    expect(bare).toMatch(/^<p class="card-source"><a[^>]*data-testid="films-like-this"[^>]*href="\/\?like=Q\w+"/);
   });
 });
 

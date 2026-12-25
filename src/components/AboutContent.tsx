@@ -1,5 +1,6 @@
 import { t } from '../i18n/index.ts';
 import { BackLink } from './BackLink.tsx';
+import { Theatre } from './Theatre.tsx';
 
 const WIKIPEDIA = 'https://en.wikipedia.org/';
 const CC_BY_SA = 'https://creativecommons.org/licenses/by-sa/4.0/';
@@ -17,10 +18,13 @@ export function AboutContent({ showTmdb }: { showTmdb: boolean }) {
     <div className="prose">
       <section aria-labelledby="about-title">
         <BackLink to="you" />
-        <h1 className="page-title" id="about-title">
-          {a.title}
-        </h1>
-        <p className="lead">{a.lead}</p>
+        <div className="opening">
+          <Theatre strip />
+          <h1 className="page-title" id="about-title">
+            {a.title}
+          </h1>
+          <p className="lead">{a.lead}</p>
+        </div>
       </section>
       <section aria-labelledby="how-title">
         <h2 className="section-title" id="how-title">

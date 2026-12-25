@@ -13,7 +13,7 @@ describe('a Taste row', () => {
   it('names the film, its year and genre, and has one group with the three words', () => {
     const html = renderToStaticMarkup(createElement(TasteRow, { film, level: 'loved', onRate: () => {} }));
     expect(html.match(/role="radiogroup"/g)).toHaveLength(1);
-    expect(text(html)).toBe('|Groundhog Day|1993 · Comedy|Loved it|It was OK|Not for me|');
+    expect(text(html)).toBe('|Groundhog Day|1993 ·\u00a0Comedy|Loved it|It was OK|Not for me|');
     expect(html).toContain('data-level="loved"');
   });
 

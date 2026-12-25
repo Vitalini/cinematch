@@ -34,7 +34,7 @@ const TEXT: [string, string[]][] = [
   ['accent', ['bg', 'surface', 'surface-2', 'surface-3', 'accent-soft']],
   ['accent-ink', ['accent', 'accent-strong']],
   ['accent-strong', ['bg']],
-  ['cta-ink', ['cta', 'cta-hover']],
+  ['cta-ink', ['cta', 'cta-hover', 'cta-off']],
   ['danger', ['bg', 'surface', 'surface-2']],
   ['danger-ink', ['danger']],
   ['inverse-ink', ['inverse']],

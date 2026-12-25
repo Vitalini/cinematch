@@ -252,7 +252,8 @@ export const en = {
     quoted: (text: string) => `“${text}”`,
     changeMood: 'Change',
     editText: 'Edit',
-    resultsTitle: 'Five for tonight',
+    /** The heading of a set, by its number of films. */
+    resultsTitle: (n: number) => (n > 0 ? `${['One', 'Two', 'Three', 'Four', 'Five'][n - 1]} for tonight` : 'For tonight'),
     /** The pictures that open another film of the set, and which one is open. */
     yourPicks: (n: number) => (n === 5 ? 'Your five picks' : 'Your picks'),
     position: (n: number, of: number) => `Pick ${n} of ${of}`,
@@ -515,7 +516,6 @@ export const en = {
     minutes: (min: number) => `${min} min`,
     /** The mark of a film released in the last 24 months. */
     fresh: 'Fresh',
-    unknownRuntime: 'Runtime unknown',
     whyIntro: 'Why this film: ',
     more: 'More about this film',
     less: 'Less',

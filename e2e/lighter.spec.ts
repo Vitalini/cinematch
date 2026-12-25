@@ -140,12 +140,32 @@ for (const colorScheme of ['light', 'dark'] as const) {
   }
 }
 
+for (const colorScheme of ['light', 'dark'] as const) {
+  test.describe(`the open limits, ${colorScheme}`, () => {
+    test.use({ colorScheme, viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1, contextOptions: { reducedMotion: 'reduce' } });
+
+    test('every word of the page has a contrast of 4.5:1, with the taste note and the button that is off', async ({ page }) => {
+      const rows = await openTaste(page);
+      await Promise.all([
+        page.waitForResponse((r) => r.url().endsWith('/api/v1/reactions') && r.ok()),
+        rows.first().getByRole('radio', { name: t.rating.loved, exact: true }).click(),
+      ]);
+      await page.goto('/');
+      await page.getByTestId('filters-toggle').click();
+      await expect(page.getByTestId('taste')).toBeVisible();
+      await expect(page.getByRole('button', { name: t.tonight.textSubmit })).toBeDisabled();
+      await page.evaluate(() => document.fonts.ready);
+      expect(await faint(page, 'main')).toEqual([]);
+    });
+  });
+}
+
 test('a mood folds the request over the picks, and Change opens it again with the mood in focus', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/');
   await mood(page, 'cozy');
   await page.evaluate(() => document.fonts.ready);
-  await expect(page.getByRole('heading', { name: t.tonight.resultsTitle, exact: true })).toBeFocused();
+  await expect(page.getByRole('heading', { name: t.tonight.resultsTitle(5), exact: true })).toBeFocused();
   await expect(page.getByTestId('picks-status')).toHaveText(t.tonight.arrived(5, t.tonight.forSubject(t.moods.cozy.label)));
   const first = cards(page).first();
   const top = (await first.boundingBox())!.y;
@@ -267,7 +287,7 @@ test('five cards show one genre each, with the detail open under a button that c
     const genre = shownGenre(film);
     expect(genre).toBeDefined();
     await expect(card.locator('.card-head .card-facts > span').first()).toHaveText([
-      film.year, film.runtimeMin == null ? t.card.unknownRuntime : t.card.minutes(film.runtimeMin), genreLabel(genre!),
+      film.year, film.runtimeMin != null && t.card.minutes(film.runtimeMin), genreLabel(genre!),
     ].filter((x) => x != null).join(' · '));
     await expect(card.getByTestId('card-details')).toBeVisible();
     await expect(card.getByTestId('card-more')).toHaveAttribute('aria-expanded', 'true');
