@@ -63,6 +63,7 @@ function Scene({ film, size, shot }: Pick<FilmArtProps, 'film' | 'size' | 'shot'
  */
 function Photo({ box, filmId, kind, tag, scene }: { box: RefObject<HTMLSpanElement | null>; filmId: string; kind: ImageKind; tag: string; scene: ReactNode }) {
   const image = useRef<HTMLImageElement>(null);
+  const load = useRef({ waited: 0, done: () => {} });
   const [address, setAddress] = useState<string | null>(null);
   const [standIn, setStandIn] = useState(false);
   const [shown, setShown] = useState(false);
@@ -71,7 +72,12 @@ function Photo({ box, filmId, kind, tag, scene }: { box: RefObject<HTMLSpanEleme
     // On a phone the box of the open film is wider than what shows of it, so its parent is measured.
     const { clientWidth, clientHeight } = box.current!.parentElement!;
     const next = filmImageAddress(filmId, kind, imageSize(kind, clientWidth, clientHeight, devicePixelRatio), tag);
-    return imageStarts.ask(next, !matchMedia('(min-width: 640px)').matches, () => setAddress(next), () => setStandIn(true));
+    const asked = performance.now();
+    const start = (done: () => void) => {
+      load.current = { waited: performance.now() - asked, done };
+      setAddress(next);
+    };
+    return imageStarts.ask(next, !matchMedia('(min-width: 640px)').matches, start, () => setStandIn(true));
   }, [box, filmId, kind, tag]);
 
   useEffect(() => {
@@ -79,12 +85,14 @@ function Photo({ box, filmId, kind, tag, scene }: { box: RefObject<HTMLSpanEleme
     return followImage(
       () => image.current!.decode(),
       (now) => {
+        if (now !== 'late') load.current.done();
         if (now === 'shown') return setShown(true);
         setStandIn(true);
         if (now === 'late') return;
         imageStarts.fail(address);
         setAddress(null);
       },
+      load.current.waited,
     );
   }, [address]);
 

@@ -2,7 +2,7 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { t } from '../../i18n/index.ts';
-import { createImageStarts, FIRST_STARTS, followImage, imageSize, LATE_MS } from '../film-image.ts';
+import { createImageStarts, FIRST_STARTS, followImage, imageSize, LATE_MS, LOADS_AT_ONCE } from '../film-image.ts';
 import { FilmImages } from '../FilmImages.tsx';
 
 describe('the file for a place', () => {
@@ -31,8 +31,9 @@ describe('the file for a place', () => {
 });
 
 describe('the images that start', () => {
-  const asked = (starts: ReturnType<typeof createImageStarts>, address: string, phone = true) => {
-    const [start, drawn] = [vi.fn(), vi.fn()];
+  /** Asks for an image that is there at once, or with `slow` for one that never comes. */
+  const asked = (starts: ReturnType<typeof createImageStarts>, address: string, phone = true, slow = false) => {
+    const [start, drawn] = [vi.fn((done: () => void) => void (slow || done())), vi.fn()];
     const leave = starts.ask(address, phone, start, drawn);
     return { start, drawn, leave };
   };
@@ -57,6 +58,25 @@ describe('the images that start', () => {
   it('have no limit on a wider screen', () => {
     const starts = createImageStarts();
     for (let i = 0; i <= FIRST_STARTS; i++) expect(asked(starts, `/${i}`, false).start).toHaveBeenCalled();
+  });
+
+  it('are four at a time, and each one that ends or leaves lets the next in line start', () => {
+    vi.useFakeTimers();
+    const starts = createImageStarts();
+    const all = Array.from({ length: LOADS_AT_ONCE + 4 }, (_, i) => asked(starts, `/${i}`, false, true));
+    const started = () => all.flatMap(({ start }, i) => (start.mock.calls.length ? [i] : []));
+    expect(started()).toEqual([0, 1, 2, 3]);
+    const done = all[0]!.start.mock.calls[0]![0];
+    done();
+    done();
+    expect(started()).toEqual([0, 1, 2, 3, 4]);
+    all[5]!.leave();
+    all[1]!.leave();
+    expect(started()).toEqual([0, 1, 2, 3, 4, 6]);
+    // The one still in line gets its scene as soon as a late image does.
+    vi.advanceTimersByTime(LATE_MS);
+    expect(all.flatMap(({ drawn }, i) => (drawn.mock.calls.length ? [i] : []))).toEqual([7]);
+    vi.useRealTimers();
   });
 
   it('do not start again after a failure, until the next page', () => {

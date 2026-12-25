@@ -20,34 +20,79 @@ export function imageSize(kind: ImageKind, width: number, height: number, densit
 /** The images a phone starts on a page before the person does anything. */
 export const FIRST_STARTS = 6;
 
+/** The images that load at one time. A browser opens six connections to one server: the scenes and the taps need the others. */
+export const LOADS_AT_ONCE = 4;
+
+/** An image that takes longer than this gets the scene in its place until it comes. */
+export const LATE_MS = 400;
+
 /**
  * Which images of the page may start. On a phone the first six do, and the others wait for a scroll,
- * a key or a tap. An image that failed is not asked for again on the same page.
+ * a key or a tap. Then each waits for a free load. An image that failed is not asked for again on the same page.
  */
 export function createImageStarts() {
   let left = FIRST_STARTS;
   let acted = false;
+  let loading = 0;
   const waiting = new Set<() => void>();
+  const inLine = new Set<() => void>();
   const failed = new Set<string>();
+  const fill = () => {
+    for (const load of inLine) {
+      if (loading >= LOADS_AT_ONCE) return;
+      inLine.delete(load);
+      loading++;
+      load();
+    }
+  };
   return {
-    /** Runs `start` now, or after the first act; `standIn` says that the scene stands in until then. Returns the way out of the queue. */
-    ask(address: string, phone: boolean, start: () => void, standIn: () => void): () => void {
-      if (!failed.has(address) && (acted || !phone || left > 0)) {
-        left--;
-        start();
+    /**
+     * Runs `start` now, or when its turn comes; `standIn` says that the scene stands in until then. The box
+     * calls the `done` it gets once the image is there or has failed. Returns the way out, for a box that leaves.
+     */
+    ask(address: string, phone: boolean, start: (done: () => void) => void, standIn: () => void): () => void {
+      if (failed.has(address)) {
+        standIn();
         return () => {};
       }
-      standIn();
-      if (failed.has(address)) return () => {};
-      waiting.add(start);
-      return () => waiting.delete(start);
+      let late: ReturnType<typeof setTimeout> | undefined;
+      let holds = false;
+      const done = () => {
+        if (!holds) return;
+        holds = false;
+        loading--;
+        fill();
+      };
+      const load = () => {
+        clearTimeout(late);
+        holds = true;
+        start(done);
+      };
+      const line = () => {
+        late = setTimeout(standIn, LATE_MS);
+        inLine.add(load);
+        fill();
+      };
+      if (acted || !phone || left > 0) {
+        left--;
+        line();
+      } else {
+        standIn();
+        waiting.add(line);
+      }
+      return () => {
+        clearTimeout(late);
+        waiting.delete(line);
+        inLine.delete(load);
+        done();
+      };
     },
     fail: (address: string) => void failed.add(address),
     act() {
       acted = true;
-      const starts = [...waiting];
+      const lines = [...waiting];
       waiting.clear();
-      for (const start of starts) start();
+      for (const line of lines) line();
     },
     newPage() {
       left = FIRST_STARTS;
@@ -59,16 +104,14 @@ export function createImageStarts() {
 
 export const imageStarts = createImageStarts();
 
-/** An image that takes longer than this gets the scene in its place until it comes. */
-export const LATE_MS = 400;
-
 /**
  * Follows one image until it is decoded. `on` hears `late` at most once, then `shown` or `failed`. After the
  * returned function has run it hears nothing, so an image never shows in a box that has moved on to another film.
+ * `waited` is the time the image already stood in line.
  */
-export function followImage(decode: () => Promise<void>, on: (now: 'late' | 'shown' | 'failed') => void): () => void {
+export function followImage(decode: () => Promise<void>, on: (now: 'late' | 'shown' | 'failed') => void, waited = 0): () => void {
   let over = false;
-  const late = setTimeout(() => on('late'), LATE_MS);
+  const late = setTimeout(() => on('late'), Math.max(0, LATE_MS - waited));
   const stop = () => {
     over = true;
     clearTimeout(late);
