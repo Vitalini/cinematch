@@ -484,12 +484,19 @@ main {
   align-content: start;
 }
 
-/* Under the open chooser the picture of the open film starts at the picks, not behind the question. */
-.ask:not([data-folded]) .results {
+/* Under the open chooser the picture of the open film starts at the picks, not behind the question.
+   The words stand as far down on it as under the folded request, because its shade is drawn for that place. */
+.ask:not([data-folded]) > .results {
   position: relative;
   isolation: isolate;
   margin: var(--space-5) calc(-1 * var(--gutter)) 0;
-  padding: 0 var(--gutter);
+  padding: 66px var(--gutter) 0;
+}
+
+@media (min-width: 1000px) {
+  .ask:not([data-folded]) > .results {
+    padding-top: 196px;
+  }
 }
 
 .ask[data-folded] {

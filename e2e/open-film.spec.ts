@@ -164,6 +164,20 @@ for (const colorScheme of ['light', 'dark'] as const) {
           expect.soft(await faint(page), `a ${name} picture`).toEqual([]);
         }
       });
+
+      test('the words keep that contrast when the chooser opens again over the picks', async ({ page }) => {
+        await askMood(page);
+        await page.getByTestId('request-change').click();
+        await expect(page.locator('.mood-grid')).toBeVisible();
+        await page.evaluate(() => document.fonts.ready);
+        for (let i = 0; i < 5; i++) {
+          await showPick(page, i);
+          const scene = page.locator('.card-scene').filter({ visible: true });
+          await expect(scene.locator('img')).toHaveJSProperty('complete', true);
+          await scene.evaluate((el) => el.scrollIntoView({ block: 'start' }));
+          expect.soft(await faint(page), `film ${i + 1}`).toEqual([]);
+        }
+      });
     });
   }
 }
