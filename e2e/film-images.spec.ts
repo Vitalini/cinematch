@@ -324,34 +324,48 @@ test('on a phone the words of the detail start beside the poster and go on under
   });
   await askMood(page);
   const about = page.locator('.detail-about').filter({ visible: true });
-  const boxes = () => Promise.all([about, about.getByTestId('detail-poster'), about.locator('.detail-section'), about.locator('.detail-facts > div').first()].map(async (part) => (await part.boundingBox())!));
-  const [whole, print, , fact] = await boxes();
-  expect([print!.width, print!.height].map(Math.round)).toEqual([76, 114]);
-  const lines = await about.locator('.card-excerpt').evaluate((el) => {
-    const range = document.createRange();
-    range.selectNodeContents(el);
-    return [...range.getClientRects()].map(({ x, y, right }) => ({ x, y, right }));
-  });
-  const [beginning, rest] = [lines.filter((line) => line.y < print!.y + print!.height + 8), lines.filter((line) => line.y >= print!.y + print!.height + 16)];
-  expect(Math.abs(lines[0]!.y - print!.y)).toBeLessThanOrEqual(6);
+  /** The parts and the lines of the text, read in one step: between two steps the page can scroll or lay itself out again. */
+  const measure = async () => {
+    await settled(page);
+    return about.evaluate((el) => {
+      const box = (part: Element) => {
+        const { x, y, width, height } = part.getBoundingClientRect();
+        return { x, y, width, height };
+      };
+      const words = document.createRange();
+      const text = el.querySelector('.card-excerpt');
+      if (text) words.selectNodeContents(text);
+      return {
+        whole: box(el),
+        print: box(el.querySelector('[data-testid="detail-poster"]')!),
+        section: box(el.querySelector('.detail-section')!),
+        fact: box(el.querySelector('.detail-facts > div')!),
+        lines: text ? [...words.getClientRects()].map(({ x, y }) => ({ x, y })) : [],
+      };
+    });
+  };
+  const { whole, print, fact, lines } = await measure();
+  expect([print.width, print.height].map(Math.round)).toEqual([76, 114]);
+  const [beginning, rest] = [lines.filter((line) => line.y < print.y + print.height + 8), lines.filter((line) => line.y >= print.y + print.height + 16)];
+  expect(Math.abs(lines[0]!.y - print.y)).toBeLessThanOrEqual(6);
   expect(beginning.length).toBeGreaterThan(3);
-  for (const line of beginning) expect(line.x).toBeCloseTo(print!.x + 76 + 16, 0);
+  for (const line of beginning) expect(line.x).toBeCloseTo(print.x + 76 + 16, 0);
   expect(rest.length).toBeGreaterThan(1);
-  for (const line of rest) expect(line.x).toBeCloseTo(whole!.x, 0);
-  expect([fact!.x, fact!.width]).toEqual([whole!.x, whole!.width]);
+  for (const line of rest) expect(line.x).toBeCloseTo(whole.x, 0);
+  expect([fact.x, fact.width]).toEqual([whole.x, whole.width]);
   // A short text: the facts start under the poster. No text: they stand beside it.
   for (const [text, x] of [['Two films in one.', 0], [null, 92]] as const) {
     excerpt = text;
     await askMood(page);
-    const [box, art, , first] = await boxes();
-    expect(first!.x - box!.x, String(text)).toBeCloseTo(x, 0);
-    if (text) expect(first!.y - art!.y - art!.height).toBeCloseTo(16, 0);
-    else expect(first!.y).toBeCloseTo(art!.y, 0);
+    const { whole: box, print: art, fact: first } = await measure();
+    expect(first.x - box.x, String(text)).toBeCloseTo(x, 0);
+    if (text) expect(first.y - art.y - art.height).toBeCloseTo(16, 0);
+    else expect(first.y).toBeCloseTo(art.y, 0);
   }
   await page.setViewportSize(LAPTOP);
-  const [, wide, beside] = await boxes();
-  expect(beside!.y).toBeCloseTo(wide!.y, 0);
-  expect(beside!.x).toBeGreaterThan(wide!.x + wide!.width);
+  const { print: wide, section: beside } = await measure();
+  expect(beside.y).toBeCloseTo(wide.y, 0);
+  expect(beside.x).toBeGreaterThan(wide.x + wide.width);
 });
 
 test('a phone starts six images before the first act, and the others after it', async ({ page }) => {
