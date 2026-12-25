@@ -240,8 +240,10 @@ export const en = {
     western: 'Western',
   } as Record<string, string>,
   tonight: {
-    title: 'What fits tonight?',
-    moodLegend: 'Mood',
+    title: 'What fits',
+    /** The second line of the question, in its own colour. */
+    titleEnd: 'tonight?',
+    moodLegend: 'Pick a mood',
     textLabel: 'Or in your own words',
     textPlaceholder: 'like Arrival, but newer',
     textSubmit: 'Find',

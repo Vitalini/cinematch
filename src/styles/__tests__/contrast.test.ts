@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
+import { MOODS } from '../../engine/moods.ts';
 
 const css = readFileSync(new URL('../tokens.css', import.meta.url), 'utf8').split('@supports')[0]!;
 
@@ -51,6 +52,10 @@ const MARKS: [string, string[]][] = [
 const cases = (table: [string, string[]][]) =>
   (['light', 'dark'] as const).flatMap((theme, i) => table.flatMap(([front, backs]) => backs.map((back) => [front, back, theme, i as 0 | 1] as const)));
 
+/** `front` at `share` over `back`, as `color-mix(in srgb)` gives it. */
+const mixed = (front: string, back: string, share: number) =>
+  '#' + [1, 3, 5].map((i) => Math.round(parseInt(front.slice(i, i + 2), 16) * share + parseInt(back.slice(i, i + 2), 16) * (1 - share)).toString(16).padStart(2, '0')).join('');
+
 describe('contrast', () => {
   it('computes the two ends of the scale', () => {
     expect(contrast('#000000', '#ffffff')).toBeCloseTo(21, 5);
@@ -69,10 +74,14 @@ describe('contrast', () => {
     expect(contrast(colour('track', i), colour('surface-2', i))).toBeLessThan(3);
   });
 
+  it.each(MOODS.flatMap(({ id }) => [[id, 0], [id, 1]] as const))('the icon of the mood %s is at least 4.5 on its own tint (theme %i)', (id, i) => {
+    const spot = colour(`mood-${id}`, i);
+    for (const back of ['bg', 'surface']) expect(contrast(spot, mixed(spot, colour(back, i), 0.12)), back).toBeGreaterThanOrEqual(4.5);
+  });
+
   it('text over a picture passes on the shade even where the picture is white', () => {
     const share = Number(css.match(/--night-shade: color-mix\(in srgb, var\(--night\) (\d+)%, transparent\)/)![1]) / 100;
-    const night = colour('night', 0);
-    const shade = '#' + [1, 3, 5].map((i) => Math.round(parseInt(night.slice(i, i + 2), 16) * share + 255 * (1 - share)).toString(16).padStart(2, '0')).join('');
+    const shade = mixed(colour('night', 0), '#ffffff', share);
     for (const text of ['night-ink', 'night-accent']) expect(contrast(colour(text, 0), shade), text).toBeGreaterThanOrEqual(4.5);
   });
 });

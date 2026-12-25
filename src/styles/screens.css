@@ -7,13 +7,18 @@
   display: none;
 }
 
-/* "New here? Teach it your taste  Not now": one line under the limits, each control 44 px high. */
+/* One line between the limits and the moods, each control in it 44 px high. */
+.ask-notes {
+  font-size: var(--text-control);
+  text-align: center;
+}
+
 .first-run {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
+  justify-content: center;
   column-gap: var(--space-3);
-  font-size: var(--text-s);
 }
 
 .first-run .link-button {
@@ -22,12 +27,31 @@
 
 /* The taste line runs as text, so "Edit" follows its last word instead of taking a line. */
 .taste-note {
-  font-size: var(--text-s);
   font-weight: var(--weight-medium);
+  line-height: 20px;
 }
 
-.taste-note + .help {
+/* The target reaches past its line, so two lines on a phone stay 40 px high. */
+.taste-note .tap-link {
+  margin-block: -12px;
+}
+
+.taste-neutral {
+  margin-top: var(--space-4);
+}
+
+.ask-notes .help {
   margin-top: 0;
+}
+
+@media (min-width: 1000px) {
+  .ask-notes {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    column-gap: var(--space-4);
+    text-align: left;
+  }
 }
 
 /* The folded request over the picture: its name with the way back to the chooser, and which pick is open. */
@@ -137,8 +161,23 @@
 .limits-row {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: var(--space-3);
+  justify-content: center;
+  gap: var(--space-2);
+  font-size: var(--text-control);
+}
+
+.limits-row > .icon {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  color: var(--ink-muted);
+}
+
+@media (min-width: 1000px) {
+  .limits-row {
+    justify-content: flex-start;
+    margin-top: var(--space-1);
+  }
 }
 
 .limits-row .link-button {
@@ -154,10 +193,6 @@
 
 .limits-panel[hidden] {
   display: none;
-}
-
-.ask-notes .help {
-  margin-top: 0;
 }
 
 /* The row that opens more questions in About you: its name over a hint. */
@@ -559,6 +594,13 @@ html:has(.about-bar) {
   padding-bottom: 0;
 }
 
+/* The title stays on one line of a phone, so the form starts where the head of Taste ended. */
+@media (max-width: 639px) {
+  .about-head .page-title {
+    font-size: var(--text-xl);
+  }
+}
+
 .about-form {
   display: grid;
   gap: var(--space-5);
@@ -659,8 +701,7 @@ html:has(.about-bar) {
   align-items: center;
   column-gap: var(--space-3);
   padding: var(--space-1) var(--space-4) var(--space-3);
-  border: 1px solid var(--rule);
-  border-radius: var(--radius-m);
+  border-radius: var(--radius-l);
   background: var(--surface);
 }
 
@@ -682,7 +723,7 @@ html:has(.about-bar) {
   min-width: var(--tap);
 }
 
-/* Badges: an icon, the name, what it asks and a meter. An earned badge turns to ink. */
+/* Badges: an icon, the name, what it asks and a meter. An earned badge has a filled icon. */
 .badges {
   display: grid;
   gap: var(--space-3);
@@ -715,8 +756,7 @@ html:has(.about-bar) {
   align-items: center;
   gap: var(--space-3);
   padding: var(--space-3);
-  border: 1px solid var(--rule);
-  border-radius: var(--radius-m);
+  border-radius: var(--radius-l);
   background: var(--surface);
 }
 
@@ -750,14 +790,14 @@ html:has(.about-bar) {
   margin-top: 6px;
   overflow: hidden;
   border-radius: var(--radius-s);
-  background: var(--surface-2);
+  background: var(--track);
 }
 
 .badges-meter span {
   display: block;
   height: 100%;
   border-radius: inherit;
-  background: var(--ink-muted);
+  background: var(--signal);
 }
 
 .badges-end {
@@ -776,10 +816,6 @@ html:has(.about-bar) {
   font-weight: var(--weight-medium);
 }
 
-.badges-item[data-earned='true'] {
-  border-color: var(--ink);
-}
-
 .badges-item[data-earned='true'] .badges-icon {
   background: var(--inverse);
   color: var(--inverse-ink);
@@ -788,10 +824,6 @@ html:has(.about-bar) {
 .badges-item[data-earned='true'] .badges-icon .icon {
   fill: currentColor;
   fill-opacity: 0.3;
-}
-
-.badges-item[data-earned='true'] .badges-meter span {
-  background: var(--ink);
 }
 
 @media (min-width: 640px) {
@@ -1011,11 +1043,10 @@ html:has(.about-bar) {
   padding-bottom: var(--space-3);
 }
 
-/* Panel: a bordered block. */
+/* Panel: a block on surface. */
 .panel {
   padding: var(--space-5);
-  border: 1px solid var(--rule);
-  border-radius: var(--radius-m);
+  border-radius: var(--radius-l);
   background: var(--surface);
 }
 
@@ -1042,7 +1073,7 @@ html:has(.about-bar) {
   font-size: var(--text-l);
 }
 
-/* You: plain lists of rows. */
+/* You: lists of rows, each list a panel. */
 .you {
   display: grid;
   gap: var(--space-7);
@@ -1112,6 +1143,18 @@ html:has(.about-bar) {
   font-size: var(--text-s);
 }
 
+.you .link-rows {
+  margin-top: var(--space-3);
+  padding: var(--space-1) var(--space-4);
+  border: 0;
+  border-radius: var(--radius-l);
+  background: var(--surface);
+}
+
+.you .link-rows > li:last-child {
+  border-bottom: 0;
+}
+
 @media (hover: hover) {
   .link-row:hover .link-row-name {
     text-decoration: underline;
@@ -1137,7 +1180,9 @@ html:has(.about-bar) {
 /* Hidden films: text rows with one action, which gives way to its message. */
 .hidden-films {
   max-width: 44rem;
-  border-top: 1px solid var(--rule);
+  padding: var(--space-1) var(--space-4);
+  border-radius: var(--radius-l);
+  background: var(--surface);
 }
 
 .hidden-film {
@@ -1147,7 +1192,10 @@ html:has(.about-bar) {
   justify-content: space-between;
   gap: var(--space-2) var(--space-4);
   padding: var(--space-3) 0;
-  border-bottom: 1px solid var(--rule);
+}
+
+.hidden-film + .hidden-film {
+  border-top: 1px solid var(--rule);
 }
 
 .hidden-film-title {
@@ -1178,11 +1226,6 @@ html:has(.about-bar) {
   margin-top: 0;
 }
 
-.prose .section-title {
-  padding-bottom: var(--space-2);
-  border-bottom: 1px solid var(--ink);
-}
-
 .sources {
   display: grid;
   gap: var(--space-3);
@@ -1192,6 +1235,9 @@ html:has(.about-bar) {
   display: grid;
   gap: var(--space-2);
   align-content: start;
+  padding: var(--space-4) var(--space-5) var(--space-5);
+  border-radius: var(--radius-l);
+  background: var(--surface);
 }
 
 .source h3 {
@@ -1260,7 +1306,7 @@ html:has(.about-bar) {
   gap: var(--space-4);
 }
 
-/* Stats: a row of headline numbers in the display serif, then the sections in a grid. */
+/* Stats: a row of headline numbers, then the sections in a grid. */
 .stats {
   display: grid;
   gap: var(--space-6);
@@ -1276,8 +1322,7 @@ html:has(.about-bar) {
   align-content: start;
   gap: var(--space-1);
   padding: var(--space-4) var(--space-5);
-  border: 1px solid var(--rule);
-  border-radius: var(--radius-m);
+  border-radius: var(--radius-l);
   background: var(--surface);
 }
 
@@ -1314,14 +1359,11 @@ html:has(.about-bar) {
   align-content: start;
   gap: var(--space-3);
   padding: var(--space-5);
-  border: 1px solid var(--rule);
-  border-radius: var(--radius-m);
+  border-radius: var(--radius-l);
   background: var(--surface);
 }
 
 .stats-section-title {
-  padding-bottom: var(--space-2);
-  border-bottom: 1px solid var(--ink);
   font-size: var(--text-l);
 }
 
@@ -1332,7 +1374,7 @@ html:has(.about-bar) {
 .stats-low {
   padding: var(--space-4) var(--space-5);
   border: 1px dashed var(--rule-strong);
-  border-radius: var(--radius-m);
+  border-radius: var(--radius-l);
 }
 
 /* Upright columns: value on top, bar, label. */
@@ -1384,7 +1426,7 @@ html:has(.about-bar) {
   height: calc(var(--share) * 100%);
   min-height: 2px;
   border-radius: var(--radius-s) var(--radius-s) 0 0;
-  background: var(--ink-muted);
+  background: var(--signal);
 }
 
 .column[data-zero] .column-bar {
@@ -1419,7 +1461,7 @@ html:has(.about-bar) {
 .bar-track {
   height: 12px;
   border-radius: var(--radius-s);
-  background: var(--surface-2);
+  background: var(--track);
 }
 
 .bar {
@@ -1428,7 +1470,7 @@ html:has(.about-bar) {
   min-width: 4px;
   height: 100%;
   border-radius: var(--radius-s);
-  background: var(--ink-muted);
+  background: var(--signal);
 }
 
 .bar-value {
@@ -1516,7 +1558,6 @@ html:has(.about-bar) {
   display: block;
   font-size: var(--text-s);
   font-weight: var(--weight-medium);
-  font-style: italic;
   color: var(--ink-muted);
 }
 
@@ -1555,7 +1596,7 @@ html:has(.about-bar) {
 .time-split-bar {
   height: 12px;
   border-radius: var(--radius-s);
-  background: linear-gradient(to right, var(--ink-muted) calc(var(--share) * 100%), var(--surface-2) 0);
+  background: linear-gradient(to right, var(--signal) calc(var(--share) * 100%), var(--track) 0);
 }
 
 .time-split-value {

@@ -45,6 +45,20 @@
   --inverse: light-dark(#16141e, #fffaf7);
   --inverse-ink: light-dark(#f6f5f3, #0e0e15);
 
+  /* The icon of each mood on a tint of the same colour. The word names the mood, never the colour. */
+  --mood-cozy: light-dark(#a01a40, #ffc066);
+  --mood-funny: light-dark(#a34a1d, #ffea70);
+  --mood-feel_good: light-dark(#006775, #b1ff8b);
+  --mood-romantic: light-dark(#9e165d, #ffa5de);
+  --mood-adrenaline: light-dark(#780e45, #ffa580);
+  --mood-tense: light-dark(#4521bf, #b9e2ff);
+  --mood-scary: light-dark(#322071, #e9b3ff);
+  --mood-mind_bending: light-dark(#2947db, #b4f5ff);
+  --mood-moving: light-dark(#473399, #c6daff);
+  --mood-dark_gritty: light-dark(#23144a, #cad1f4);
+  --mood-epic: light-dark(#9e2753, #ffe0ae);
+  --mood-calm_beautiful: light-dark(#0a4e76, #99ffef);
+
   /* Over a picture: the same in both themes. The shade holds the text whatever the picture is. */
   --night: #090a18;
   --night-ink: #ffffff;
@@ -69,9 +83,10 @@
   --text-tab: 0.75rem;
   --text-control: 0.875rem;
   --text-facts: 0.9375rem;
+  --text-mood: 0.90625rem;
   --text-reason: 1.25rem;
   --text-brand: 1.3125rem;
-  --text-question: 3.1875rem;
+  --text-question: clamp(3rem, 13.1vw, 3.1875rem);
   --text-film: clamp(2.5rem, 13.8vw, 3.375rem);
   --text-film-long: 1.875rem;
   --leading-xs: 1.43;
@@ -140,6 +155,7 @@
     --text-tab: 0.9375rem;
     --text-control: 1rem;
     --text-facts: 1.1875rem;
+    --text-mood: 1.125rem;
     --text-reason: 1.875rem;
     --text-brand: 1.5rem;
     --text-question: clamp(4.625rem, 6.3vw, 6.125rem);
@@ -206,6 +222,18 @@
     --danger-ink: #ffffff;
     --inverse: #16141e;
     --inverse-ink: #f6f5f3;
+    --mood-cozy: #a01a40;
+    --mood-funny: #a34a1d;
+    --mood-feel_good: #006775;
+    --mood-romantic: #9e165d;
+    --mood-adrenaline: #780e45;
+    --mood-tense: #4521bf;
+    --mood-scary: #322071;
+    --mood-mind_bending: #2947db;
+    --mood-moving: #473399;
+    --mood-dark_gritty: #23144a;
+    --mood-epic: #9e2753;
+    --mood-calm_beautiful: #0a4e76;
     --shadow-tint: #16141e;
   }
 
@@ -233,6 +261,18 @@
       --danger-ink: #2b0713;
       --inverse: #fffaf7;
       --inverse-ink: #0e0e15;
+      --mood-cozy: #ffc066;
+      --mood-funny: #ffea70;
+      --mood-feel_good: #b1ff8b;
+      --mood-romantic: #ffa5de;
+      --mood-adrenaline: #ffa580;
+      --mood-tense: #b9e2ff;
+      --mood-scary: #e9b3ff;
+      --mood-mind_bending: #b4f5ff;
+      --mood-moving: #c6daff;
+      --mood-dark_gritty: #cad1f4;
+      --mood-epic: #ffe0ae;
+      --mood-calm_beautiful: #99ffef;
       --shadow-tint: #000000;
     }
   }
@@ -260,6 +300,18 @@
     --danger-ink: #2b0713;
     --inverse: #fffaf7;
     --inverse-ink: #0e0e15;
+    --mood-cozy: #ffc066;
+    --mood-funny: #ffea70;
+    --mood-feel_good: #b1ff8b;
+    --mood-romantic: #ffa5de;
+    --mood-adrenaline: #ffa580;
+    --mood-tense: #b9e2ff;
+    --mood-scary: #e9b3ff;
+    --mood-mind_bending: #b4f5ff;
+    --mood-moving: #c6daff;
+    --mood-dark_gritty: #cad1f4;
+    --mood-epic: #ffe0ae;
+    --mood-calm_beautiful: #99ffef;
     --shadow-tint: #000000;
   }
 }

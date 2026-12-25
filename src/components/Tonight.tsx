@@ -15,6 +15,7 @@ import { PICKS_K } from './pick-chain.ts';
 import { PickList, type DidYouMean } from './PickList.tsx';
 import { companyField, tonightProfile, withTitle, type Preset } from './tonight-request.ts';
 import { hasEarlierRatings, keepRequest, lastRequest, likeQuery, takeEarlierRatings, type Query, type TonightRequest } from './tonight-session.ts';
+import { Theatre } from './Theatre.tsx';
 import { SeedModifiers, type OfferedModifier } from './SeedModifiers.tsx';
 import { FILTERS_TOGGLE, limitsLine, minutesOf, TonightFilters, type Runtime } from './TonightFilters.tsx';
 import { UnderstoodChips } from './UnderstoodChips.tsx';
@@ -222,24 +223,24 @@ export function Tonight({ like = null, unknown = false }: { like?: SeedFilm | nu
 
   return (
     <>
-      <section className="hero hero-compact hero-tonight" aria-labelledby="tonight-title" data-folded={folded || undefined}>
-        <h1 className="page-title" id="tonight-title">
-          {t.tonight.title}
+      <section className="hero hero-tonight" aria-labelledby="tonight-title" data-folded={folded || undefined}>
+        <Theatre />
+        <h1 className="question on-night" id="tonight-title">
+          {t.tonight.title} <span>{t.tonight.titleEnd}</span>
         </h1>
-        {unknown && !query && (
-          <p className="note" data-testid="like-unknown">
-            {t.tonight.unknownFilm}
-          </p>
-        )}
       </section>
 
       <div className="ask" data-folded={folded || undefined} data-limits={limitsOpen || undefined}>
         {query && folded && <FoldedRequest query={query} limits={limits} position={position} onChange={openChooser} />}
-        <MoodPicker ref={moodsRef} value={query?.kind === 'mood' ? query.moodId : null} onPick={(moodId) => void ask({ kind: 'mood', moodId })} />
-        <div className="ask-main">
+        <div className="ask-request">
           <FreeTextInput ref={textRef} text={text} onChange={setText} onSubmit={(typed) => void ask({ kind: 'text', text: typed })} />
           <TonightFilters open={limitsOpen} onOpen={setLimitsOpen} onDone={closeLimits} runtime={runtime} onRuntime={changeRuntime} company={company} onCompany={changeCompany} />
           <div className="ask-notes">
+            {unknown && !query && (
+              <p className="note" data-testid="like-unknown">
+                {t.tonight.unknownFilm}
+              </p>
+            )}
             {/* Both blocks are always rendered; `data-visitor` on <html> shows at most one (screens.css). */}
             <p className="first-run" data-testid="first-run">
               <span>{t.tonight.firstRunTitle}</span>
@@ -258,9 +259,6 @@ export function Tonight({ like = null, unknown = false }: { like?: SeedFilm | nu
                   {t.tonight.tasteEdit}
                 </Link>
               </p>
-              <p className="help" data-testid="taste-neutral">
-                {t.tonight.tasteNeutral}
-              </p>
             </div>
             {presetShown && (
               <p className="help" data-testid="company-preset">
@@ -268,43 +266,47 @@ export function Tonight({ like = null, unknown = false }: { like?: SeedFilm | nu
               </p>
             )}
           </div>
-          {query && (
-            <section className="results" aria-labelledby="results-title" aria-busy={view.status === 'loading'}>
-              <h2 className="visually-hidden" id="results-title" ref={resultsRef} tabIndex={-1}>
-                {t.tonight.resultsTitle}
-              </h2>
-              <PickList
-                view={view}
-                subject={query.kind === 'like' ? t.tonight.likeSubject(query.title, query.year) : t.tonight.forSubject(requestName(query))}
-                lovedAxes={live?.lovedAxes}
-                onRetry={retry}
-                onRated={setLive}
-                onMore={more}
-                onRestart={restart}
-                onReplace={replace}
-                onRestore={restore}
-                onChangeLimits={changeLimits}
-                onDidYouMean={askTitle}
-                onDrop={dropPart}
-                onPosition={setPosition}
-                notes={
-                  <div className="results-notes" ref={notesRef}>
-                    <p className="ratings-line" data-testid="ratings-line" data-waiting={awaitsChanged || undefined}>
-                      {changedLine}
-                    </p>
-                    <UnderstoodChips understood={understood} named={query.kind !== 'text'} onDrop={dropPart}>
-                      {query.kind === 'like' && <SeedModifiers value={query.modifiers} onChange={changeModifiers} />}
-                    </UnderstoodChips>
-                  </div>
-                }
-              />
-              {/* The line itself moves with the open film, so it is read out from here. */}
-              <p className="visually-hidden" role="status">
-                {changedLine}
-              </p>
-            </section>
-          )}
         </div>
+        <MoodPicker ref={moodsRef} value={query?.kind === 'mood' ? query.moodId : null} onPick={(moodId) => void ask({ kind: 'mood', moodId })} />
+        <p className="help taste taste-neutral" data-testid="taste-neutral">
+          {t.tonight.tasteNeutral}
+        </p>
+        {query && (
+          <section className="results" aria-labelledby="results-title" aria-busy={view.status === 'loading'}>
+            <h2 className="visually-hidden" id="results-title" ref={resultsRef} tabIndex={-1}>
+              {t.tonight.resultsTitle}
+            </h2>
+            <PickList
+              view={view}
+              subject={query.kind === 'like' ? t.tonight.likeSubject(query.title, query.year) : t.tonight.forSubject(requestName(query))}
+              lovedAxes={live?.lovedAxes}
+              onRetry={retry}
+              onRated={setLive}
+              onMore={more}
+              onRestart={restart}
+              onReplace={replace}
+              onRestore={restore}
+              onChangeLimits={changeLimits}
+              onDidYouMean={askTitle}
+              onDrop={dropPart}
+              onPosition={setPosition}
+              notes={
+                <div className="results-notes" ref={notesRef}>
+                  <p className="ratings-line" data-testid="ratings-line" data-waiting={awaitsChanged || undefined}>
+                    {changedLine}
+                  </p>
+                  <UnderstoodChips understood={understood} named={query.kind !== 'text'} onDrop={dropPart}>
+                    {query.kind === 'like' && <SeedModifiers value={query.modifiers} onChange={changeModifiers} />}
+                  </UnderstoodChips>
+                </div>
+              }
+            />
+            {/* The line itself moves with the open film, so it is read out from here. */}
+            <p className="visually-hidden" role="status">
+              {changedLine}
+            </p>
+          </section>
+        )}
       </div>
     </>
   );

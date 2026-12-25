@@ -78,7 +78,7 @@ The restyle carries the Afterglow direction into every consumer screen. Function
 | U1 | The font is loaded early | The head script asks for the Latin file with `document.fonts.load` | The build gives the file a new name each time, so a link tag cannot name it |
 | U1 | `screens.css` is not in the file list | Four small edits there | The folded request no longer sits under a sticky bar, and the serif and its italic are gone |
 | U1 | The shell is 1440 px wide | Admin content stays at 1100 px | Admin keeps its layout |
-| U1 | About you head no taller than the Taste head | It is 24 px taller on a phone until U4 | The title now takes two lines. U4 rebuilds both heads and owns this check |
+| U1 | About you head no taller than the Taste head | It was 24 px taller on a phone until U4, which closed it | The title now takes two lines. U4 gives it 29 px there, on one line |
 | U2 | 16 palettes and at least four subjects for each genre family | 16 scene families with 4 compositions each, chosen by genre weights; colours mix the film's genre family and tone with the scene's own | More different pictures: a genre reaches many families, not one |
 | U2 | One node | A box and an image | The grain lies over the picture, and the box keeps its colours until the picture comes |
 | U2 | File list | Also `src/art/colour.ts`, `src/components/film-art.ts`, its test, and exports in `title-block.ts` | One place for the colour mix and for the picture map. The family and depth rules stay in one file |
@@ -93,6 +93,13 @@ The restyle carries the Afterglow direction into every consumer screen. Function
 | U3 | File list | Also `layout.css`, `base.css`, `src/art/scene.ts`, `film-art.ts`, `FilmArt.tsx`, new `e2e/open-film.spec.ts` | The header over the scene, the composition of a list, and the geometry and contrast checks |
 | U3 | Credits and the feel line on the card | Only in the detail, which is open at first | They stand there already, and the first screen keeps its height |
 | U3 | Titles of 54 px on a phone | They go down to 40 px at 320 px | A word of twelve letters would be cut |
+| U4 | Page titles of 38 px on a phone | About you has 29 px there | At 38 px the title takes two lines and the head grows past the Taste head |
+| U4 | The taste line stands on one line | On a phone its sentence takes two lines of 20 px, 40 px in all | The sentence is 57 letters and its words do not change. All twelve moods still end above the dock |
+| U4 | Theatre of 299 px in the light theme; on a laptop it fades from 72% down | 306 px in both. On a phone it ends in night. On a laptop the fade is only the last 9% | The page colour lay on the car like fog in the light theme |
+| U4 | The question's shade is clear at 51 to 85% of its ellipse | Night at 76% up to 65% of the ellipse | The word "fits" crosses the moon and had a contrast of 1.96:1 |
+| U4 | A laptop tile has a tint colour beside the icon colour | The tint is the icon colour at 7% | One colour set for each mood |
+| U4 | The note under the taste line stays there | It stands under the moods | It would push the last moods under the dock |
+| U4 | File list | Also `layout.css`, `admin.css`, new `Theatre.tsx` and `e2e/contrast.ts`, `design-rules.spec.ts`, `narrow.spec.ts` | Theatre and header; Admin keeps its lines and corners; the contrast check is shared; a focus ring over a picture has the night accent |
 
 ---
 

@@ -21,6 +21,7 @@
   --tracking-heading: 0;
   --radius-s: 4px;
   --radius-m: 8px;
+  --radius-l: 8px;
   --tap-main: 48px;
   --focus-offset: 2px;
   --focus-halo: none;
@@ -43,6 +44,20 @@
 }
 
 /* Its buttons and fields keep square corners, and a quiet button keeps its line. */
+/* Its panels and empty states keep their line. */
+:where(.admin) :is(.panel, .stat-tile) {
+  border: 1px solid var(--rule);
+}
+
+:where(.admin) .state:not(.state-error) {
+  border: 1px dashed var(--rule-strong);
+  background: none;
+}
+
+:where(.admin) .state-error {
+  background: none;
+}
+
 :where(.admin) .button {
   padding: 0 var(--space-5);
   border-radius: var(--radius-m);

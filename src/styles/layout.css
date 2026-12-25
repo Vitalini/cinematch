@@ -178,14 +178,27 @@ main {
   }
 }
 
-/* Text over a picture (tokens.css, the night colours). */
-.on-night {
+/* Text over a picture (tokens.css, the night colours). The start of Tonight has its header on the
+   picture at every width, and from the laptop width the limits and the notes too. */
+.on-night,
+.site-header:has(~ main .ask:not([data-folded])) :is(.wordmark, .theme-button) {
   --ink: var(--night-ink);
   --ink-muted: var(--night-ink);
   --accent: var(--night-accent);
   --focus-ring: 3px solid var(--night-accent);
   --focus-halo: 0 0 0 3px var(--night);
   color: var(--ink);
+}
+
+@media (min-width: 1000px) {
+  .ask:not([data-folded]) :is(.limits-row, .ask-notes) {
+    --ink: var(--night-ink);
+    --ink-muted: var(--night-ink);
+    --accent: var(--night-accent);
+    --focus-ring: 3px solid var(--night-accent);
+    --focus-halo: 0 0 0 3px var(--night);
+    color: var(--ink);
+  }
 }
 
 /* The shade belongs to the text box, so it grows with a long title: full to 16 px past each side, then it fades. */
@@ -270,7 +283,7 @@ main {
   }
 }
 
-/* A compact head on a phone, for a screen whose work starts right below it (Taste, Tonight). */
+/* A compact head on a phone, for a screen whose work starts right below it (Taste, Search). */
 @media (max-width: 639px) {
   .hero-compact {
     padding: var(--space-4) 0 var(--space-4);
@@ -282,6 +295,25 @@ main {
 
   .hero-compact .lead {
     margin-top: var(--space-2);
+  }
+}
+
+/* Not found: the same street as a strip above the words. */
+.not-found .theatre {
+  position: relative;
+  z-index: auto;
+  height: 160px;
+  margin-bottom: var(--space-5);
+  border-radius: var(--radius-l);
+}
+
+.not-found .theatre::after {
+  content: none;
+}
+
+@media (min-width: 1000px) {
+  .not-found .theatre {
+    height: 260px;
   }
 }
 
@@ -311,31 +343,111 @@ main {
   }
 }
 
+/* Tonight before a choice: the street with the lit sign from the top of the page, the question over
+   its lower part and the field over its edge. No box around it is positioned, so it takes the whole width. */
+.theatre {
+  position: absolute;
+  inset: 0 0 auto;
+  z-index: -1;
+  overflow: hidden;
+  height: 306px;
+  background: var(--night);
+}
+
+.theatre img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+/* The night stays to the lower edge in both themes, so the page colour never lies on the street like
+   fog. The ellipse holds the question where it crosses the moon. */
+.theatre::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(
+      color-mix(in srgb, var(--night) 71%, transparent),
+      transparent 33%,
+      transparent 44%,
+      color-mix(in srgb, var(--night) 58%, transparent) 62%,
+      color-mix(in srgb, var(--night) 94%, transparent) 85%,
+      var(--night)
+    ),
+    radial-gradient(
+      ellipse 70% 29% at 22% 56%,
+      color-mix(in srgb, var(--night) 76%, transparent) 65%,
+      transparent
+    );
+}
+
+.hero-tonight {
+  min-height: 272px;
+  padding: 149px 0 0;
+}
+
+.question {
+  font-size: var(--text-question);
+  line-height: 0.94;
+  letter-spacing: var(--tracking-question);
+}
+
+.question span {
+  display: block;
+  color: var(--accent);
+}
+
 @media (min-width: 1000px) {
+  .theatre {
+    height: 535px;
+  }
+
+  /* From the left, under the words. The page colour comes in only under the car. */
+  .theatre::after {
+    background:
+      linear-gradient(transparent 91%, var(--bg)),
+      linear-gradient(
+        90deg,
+        color-mix(in srgb, var(--night) 96%, transparent),
+        color-mix(in srgb, var(--night) 79%, transparent) 24%,
+        transparent 55%
+      ),
+      linear-gradient(color-mix(in srgb, var(--night) 62%, transparent), transparent 36%);
+  }
+
   .hero-tonight {
-    padding: var(--space-5) 0 var(--space-4);
+    min-height: 0;
+    padding: 147px 0 30px;
+  }
+
+  .question {
+    line-height: 0.88;
+  }
+
+  .ask:not([data-folded]) .ask-request {
+    max-width: 43%;
+    min-height: 186px;
   }
 }
 
 /* Tonight: the chooser, then the picks. A request folds the chooser into one line over the open film. */
-.ask,
-.ask-main {
+.ask {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: var(--space-4);
   align-content: start;
 }
 
-@media (min-width: 1180px) {
-  .ask:not([data-folded]) {
-    grid-template-columns: 280px minmax(0, 1fr);
-    gap: 2.5rem;
-    align-items: start;
-  }
+/* Under the open chooser the picture of the open film starts at the picks, not behind the question. */
+.ask:not([data-folded]) .results {
+  position: relative;
+  isolation: isolate;
+  margin: var(--space-5) calc(-1 * var(--gutter)) 0;
+  padding: 0 var(--gutter);
 }
 
-.ask[data-folded],
-.ask[data-folded] > .ask-main {
+.ask[data-folded] {
   display: block;
 }
 
@@ -343,12 +455,13 @@ main {
   position: absolute;
   width: 1px;
   height: 1px;
+  min-height: 0;
   padding: 0;
   overflow: hidden;
   clip-path: inset(50%);
 }
 
-.ask[data-folded] :is(.moods, .text-form, .ask-notes),
+.ask[data-folded] :is(.moods, .text-form, .ask-notes, .taste-neutral),
 .ask[data-folded]:not([data-limits]) .limits {
   display: none;
 }
@@ -360,25 +473,35 @@ main {
   background: var(--surface);
 }
 
-/* The header lies on the picture of the open film: a phone keeps only the theme button there. */
-.site-header:has(~ main .ask[data-folded]) {
-  .site-nav,
-  .theme-button {
+/* On Tonight the header lies on the picture. Over an open film a phone keeps only the theme button there. */
+.site-header:has(~ main .ask) {
+  :is(.site-nav, .theme-button, .wordmark) {
     pointer-events: auto;
   }
 
   .theme-button {
     --ink: var(--night-ink);
+    --focus-ring: 3px solid var(--night-accent);
     background: color-mix(in srgb, var(--night) 66%, transparent);
     backdrop-filter: blur(15px);
   }
+}
+
+.site-header:has(~ main .ask:not([data-folded])) {
+  position: absolute;
+  inset: 0 0 auto;
+  /* Over the fade behind the dock: the dock is part of the header. */
+  z-index: 9;
+  max-width: var(--content);
+  margin: 0 auto;
+  padding: 0 var(--gutter);
+  pointer-events: none;
 }
 
 @media (max-width: 999px) {
   .site-header:has(~ main .ask[data-folded]) {
     position: absolute;
     inset: 0 0 auto;
-    /* Over the fade behind the dock: the dock is part of the header. */
     z-index: 9;
     padding: 0 var(--gutter);
     pointer-events: none;
@@ -394,11 +517,12 @@ main {
 }
 
 @media (min-width: 1000px) {
-  .site-header:has(~ main .ask[data-folded]) {
+  .site-header:has(~ main .ask) {
     .site-nav {
       --ink: var(--night-ink);
       --ink-muted: #ebe6ee;
       --accent: var(--night-accent);
+      --focus-ring: 3px solid var(--night-accent);
       --surface-2: #3c3141;
       background: #0c0b18a8;
       backdrop-filter: blur(25px);

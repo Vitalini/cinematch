@@ -115,9 +115,10 @@ test.describe('keyboard focus', () => {
           const el = document.activeElement as HTMLElement | null;
           if (!el || el === document.body) return null;
           // A radio drawn as a segment or a tile shows the ring on its label or on the text beside it.
-          const probe = document.body.appendChild(document.createElement('i'));
-          probe.style.color = 'var(--focus)';
-          const colour = getComputedStyle(probe).color;
+          // Over a picture the ring has the night accent, so the colour is read where the control stands.
+          const probe = el.parentElement!.appendChild(document.createElement('i'));
+          probe.style.outline = getComputedStyle(el).getPropertyValue('--focus-ring');
+          const colour = getComputedStyle(probe).outlineColor;
           probe.remove();
           const shown = [el, el.nextElementSibling, el.closest('label')].find((c) => {
             if (!c) return false;

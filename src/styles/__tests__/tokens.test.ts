@@ -46,7 +46,7 @@ describe('the token values', () => {
   it('has six type sizes and the page title, and a size of its own for each large or small part', () => {
     expect(family('text')).toEqual({
       '2xs': '0.8125rem', xs: '0.875rem', s: '1rem', m: '1.125rem', l: '1.375rem', xl: '1.8125rem', '2xl': 'clamp(2.375rem, 8vw, 4.25rem)',
-      tab: '0.75rem', control: '0.875rem', facts: '0.9375rem', reason: '1.25rem', brand: '1.3125rem', question: '3.1875rem', film: 'clamp(2.5rem, 13.8vw, 3.375rem)', 'film-long': '1.875rem',
+      tab: '0.75rem', control: '0.875rem', facts: '0.9375rem', mood: '0.90625rem', reason: '1.25rem', brand: '1.3125rem', question: 'clamp(3rem, 13.1vw, 3.1875rem)', film: 'clamp(2.5rem, 13.8vw, 3.375rem)', 'film-long': '1.875rem',
     });
     expect(family('leading')).toEqual({ xs: '1.43', s: '1.42', m: '1.42', l: '1.2', xl: '1.06', heading: '1.06' });
     expect(family('weight')).toEqual({ regular: '400', reason: '540', medium: '550', control: '620', heading: '700', semibold: '700', current: '720', brand: '760' });
@@ -65,13 +65,13 @@ describe('the token values', () => {
 
   it('gives a laptop larger one-use sizes', () => {
     expect(values(main.split('@media (min-width: 1000px)')[1]!.split('}')[0]!)).toEqual({
-      'text-tab': '0.9375rem', 'text-control': '1rem', 'text-facts': '1.1875rem', 'text-reason': '1.875rem', 'text-brand': '1.5rem',
+      'text-tab': '0.9375rem', 'text-control': '1rem', 'text-facts': '1.1875rem', 'text-mood': '1.125rem', 'text-reason': '1.875rem', 'text-brand': '1.5rem',
       'text-question': 'clamp(4.625rem, 6.3vw, 6.125rem)', 'text-film': 'clamp(5rem, 7.8vw, 7.125rem)', 'text-film-long': '4.125rem', 'tap-main': '50px',
     });
   });
 
   it('has the interface colours', () => {
-    expect(Object.fromEntries(pairs.flatMap(([n, ...v]) => (n.startsWith('shadow-') ? [] : [[n, v]])))).toEqual({
+    expect(Object.fromEntries(pairs.flatMap(([n, ...v]) => (/^(shadow|mood)-/.test(n) ? [] : [[n, v]])))).toEqual({
       bg: ['#f6f5f3', '#0e0e15'], surface: ['#ffffff', '#1b1b25'], 'surface-2': ['#e9e7e7', '#262630'], 'surface-3': ['#dcdadb', '#33333c'],
       ink: ['#16141e', '#fffaf7'], 'ink-muted': ['#565460', '#c0bdc9'], rule: ['#d9d7d8', '#32323d'], 'rule-strong': ['#7d7b83', '#757586'],
       accent: ['#a53318', '#ff9e79'], 'accent-ink': ['#ffffff', '#291110'], 'accent-soft': ['#f7e4dc', '#3a2522'], 'accent-strong': ['#842810', '#ffb99d'],

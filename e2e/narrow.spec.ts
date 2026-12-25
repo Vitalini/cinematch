@@ -57,6 +57,24 @@ for (const width of [360, 320]) {
       await expectNoOverflow('open limits');
     });
 
+    test('the question takes at most three lines and no word in it is cut', async ({ page }) => {
+      await page.goto('/');
+      await page.evaluate(() => document.fonts.ready);
+      const title = page.getByRole('heading', { level: 1, name: 'What fits tonight?', exact: true });
+      const { lines, left, right } = await title.evaluate((el) => {
+        const range = document.createRange();
+        range.selectNodeContents(el);
+        const box = range.getBoundingClientRect();
+        return { lines: Math.round(el.getBoundingClientRect().height / parseFloat(getComputedStyle(el).lineHeight)), left: box.left, right: box.right };
+      });
+      expect(lines).toBeLessThanOrEqual(3);
+      expect(left).toBeGreaterThanOrEqual(0);
+      expect(right).toBeLessThanOrEqual(width);
+      for (const label of await page.locator('.mood-label').all()) {
+        expect.soft(await label.evaluate((el) => el.scrollWidth - el.clientWidth), (await label.textContent())!).toBeLessThanOrEqual(0);
+      }
+    });
+
     test('a Taste row holds the three whole words and the packs wrap', async ({ page }) => {
       const rows = await openTaste(page);
       await page.evaluate(() => document.fonts.ready);

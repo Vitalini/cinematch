@@ -1,5 +1,6 @@
 'use client';
 
+import { SlidersHorizontal } from 'lucide-react';
 import type { Company } from '../engine/types.ts';
 import { t } from '../i18n/index.ts';
 import { RadioGroup } from './RadioGroup.tsx';
@@ -46,6 +47,7 @@ export function TonightFilters({
   return (
     <div className="limits">
       <div className="limits-row">
+        <SlidersHorizontal className="icon" aria-hidden="true" />
         <p className="limits-line" data-testid="limits-line">
           {limitsLine(minutesOf(runtime), company)}
         </p>

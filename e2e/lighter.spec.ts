@@ -2,6 +2,7 @@ import { expect, test, type Locator, type Page } from '@playwright/test';
 import { shownGenre } from '../src/components/film-label.ts';
 import { genreLabel, t } from '../src/i18n/index.ts';
 import type { FilmView } from '../src/server/films.ts';
+import { faint } from './contrast.ts';
 import { openDetail, pickCards as cards, pickTitles, showPick, titlesOf as titles } from './pick-helpers.ts';
 
 const change = (page: Page) => page.getByTestId('request-change');
@@ -24,25 +25,62 @@ test.beforeEach(() => test.setTimeout(30_000));
 /** The y of an element's bottom edge on the screen. */
 const bottom = async (l: Locator) => { const b = (await l.boundingBox())!; return b.y + b.height; };
 
-test('the first phone screen holds the moods, the text field and the limits above the tab bar', async ({ page }) => {
-  await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto('/');
+/** How many of the twelve moods end above the tab bar; the field and the limits always do. */
+async function moodsAboveTheBar(page: Page) {
   await page.evaluate(() => document.fonts.ready);
   const tiles = page.locator('.mood');
   await expect(tiles).toHaveCount(12);
   const tabBar = (await page.getByRole('navigation').last().boundingBox())!.y;
-  for (const tile of await tiles.all()) {
-    expect((await tile.boundingBox())!.height).toBeGreaterThanOrEqual(48);
-    expect(await bottom(tile)).toBeLessThanOrEqual(tabBar);
-  }
   for (const part of [page.getByLabel(t.tonight.textLabel), page.getByTestId('limits-line'), page.getByTestId('filters-toggle')]) {
     await expect(part).toBeVisible();
     expect(await bottom(part)).toBeLessThanOrEqual(tabBar);
   }
   expect(await page.evaluate(() => scrollY)).toBe(0);
+  let above = 0;
+  for (const tile of await tiles.all()) {
+    expect((await tile.boundingBox())!.height).toBeGreaterThanOrEqual(48);
+    if (await bottom(tile) <= tabBar) above++;
+  }
+  return above;
+}
+
+test('the first phone screen of a new visitor holds the field, the limits, the invitation and ten moods', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/');
   await expect(page.getByTestId('first-run')).toBeVisible();
   expect((await page.getByTestId('first-run').boundingBox())!.height).toBeLessThanOrEqual(48);
+  expect(await moodsAboveTheBar(page)).toBeGreaterThanOrEqual(10);
+  // The last row is one short scroll away, clear of the bar.
+  await page.locator('.mood').last().scrollIntoViewIfNeeded();
+  await page.evaluate(() => scrollTo(0, document.documentElement.scrollHeight));
+  expect(await bottom(page.locator('.mood').last())).toBeLessThanOrEqual((await page.getByRole('navigation').last().boundingBox())!.y);
 });
+
+test('with a rated profile all twelve moods stand above the tab bar of a phone', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const profile = page.waitForResponse((r) => r.url().endsWith('/api/v1/profile'));
+  await page.goto('/');
+  await profile;
+  for (const filmId of ['Q190525', 'Q20382729']) await page.request.post('/api/v1/reactions', { data: { filmId, kind: 'love' } });
+  await page.goto('/');
+  await expect(page.getByText(/^Tuned by 2 films/)).toBeVisible();
+  expect(await moodsAboveTheBar(page)).toBe(12);
+});
+
+for (const colorScheme of ['light', 'dark'] as const) {
+  for (const viewport of [{ width: 390, height: 844 }, { width: 1440, height: 900 }]) {
+    test.describe(`the start, ${colorScheme}, ${viewport.width} px`, () => {
+      test.use({ colorScheme, viewport, deviceScaleFactor: 1, contextOptions: { reducedMotion: 'reduce' } });
+
+      test('every word over the theatre has a contrast of 4.5:1 on the pixels behind it', async ({ page }) => {
+        await page.goto('/');
+        await page.evaluate(() => document.fonts.ready);
+        await expect.poll(() => page.locator('.theatre img').evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth > 0)).toBe(true);
+        expect(await faint(page, '.theatre')).toEqual([]);
+      });
+    });
+  }
+}
 
 test('a mood folds the request over the picks, and Change opens it again with the mood in focus', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
