@@ -1,6 +1,7 @@
 import { t } from '../src/i18n/index.ts';
 import { expect, test, type Page } from '@playwright/test';
 import { openDetail } from './pick-helpers.ts';
+import { openTaste } from './taste.ts';
 
 /** The sum of layout shifts inside Tonight's title and the visitor's line from navigation start until the profile answered. */
 async function heroShift(page: Page): Promise<number> {
@@ -9,12 +10,29 @@ async function heroShift(page: Page): Promise<number> {
   await profile;
   // One more frame, so a shift caused by the answer is recorded.
   await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
-  return page.evaluate(() => {
-    const parts = [...document.querySelectorAll('.hero, .ask-notes')];
+  return shiftInside(page, '.hero, .ask-notes');
+}
+
+/**
+ * The sum of the page's layout shifts so far that moved something inside these elements. Only a buffered
+ * observer gives them: `performance.getEntriesByType` has no layout shifts and would always sum to 0.
+ */
+const shiftInside = (page: Page, selector: string) =>
+  page.evaluate(async (selector) => {
     type Shift = PerformanceEntry & { value: number; sources?: Array<{ node?: Node | null }> };
-    const entries = performance.getEntriesByType('layout-shift') as Shift[];
+    const entries: Shift[] = [];
+    const observer = new PerformanceObserver((list) => entries.push(...(list.getEntries() as Shift[])));
+    observer.observe({ type: 'layout-shift', buffered: true });
+    await new Promise((r) => setTimeout(r, 100));
+    observer.disconnect();
+    const parts = [...document.querySelectorAll(selector)];
     return entries.filter((e) => e.sources?.some((s) => s.node && parts.some((p) => p.contains(s.node!)))).reduce((sum, e) => sum + e.value, 0);
-  });
+  }, selector);
+
+/** Waits until the pictures in view and the font are there, and one more frame. */
+async function rowsPainted(page: Page, rows: string) {
+  await expect.poll(() => page.locator(`${rows} img`).first().evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0);
+  await page.evaluate(() => document.fonts.ready.then(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))));
 }
 
 test('the first-visit banner is in the first paint and nothing below it moves', async ({ page }) => {
@@ -34,6 +52,23 @@ test('the "tuned by" line is in the first paint for a visitor with a profile', a
   await expect(page.getByText(/^Tuned by 2 films/)).toBeVisible();
   await expect(page.getByTestId('first-run')).toBeHidden();
 });
+
+for (const width of [390, 1440]) {
+  test(`the rows of Taste and My list stay still while their pictures load at ${width} px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await openTaste(page);
+    await page.reload();
+    await rowsPainted(page, '.taste-rows');
+    expect(await shiftInside(page, '.taste-rows')).toBe(0);
+    for (const filmId of ['Q190525', 'Q20382729']) expect((await page.request.post('/api/v1/reactions', { data: { filmId, kind: 'watchlist' } })).ok()).toBe(true);
+    await page.goto('/list');
+    await rowsPainted(page, '.film-rows-scenes');
+    expect(await shiftInside(page, '.film-rows-scenes')).toBe(0);
+    // The check sees a row that moves.
+    await page.locator('.film-rows-scenes').evaluate((el) => { el.style.marginTop = '40px'; });
+    await expect.poll(() => shiftInside(page, '.film-rows-scenes')).toBeGreaterThan(0);
+  });
+}
 
 test.describe('on a 1440 px desktop', () => {
   test.use({ viewport: { width: 1440, height: 1000 }, deviceScaleFactor: 1, isMobile: false, hasTouch: false });
