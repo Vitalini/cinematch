@@ -7,7 +7,7 @@ import { admin, errorMessage } from './admin-client.ts';
 import { ConfirmDialog } from './ConfirmDialog.tsx';
 import { DataTable, type Column } from './DataTable.tsx';
 import { refreshJob, useAdminData, useCurrentJob, type JobView } from './hooks.ts';
-import { growCount } from './job-format.ts';
+import { growCount, jobParams } from './job-format.ts';
 import { JobProgress } from './JobProgress.tsx';
 import { AdminHeader, AdminNotice, EmptyState, ErrorState, Field, JobStatusPill, LoadingState, Pill, Switch, type Notice } from './ui.tsx';
 
@@ -80,7 +80,7 @@ export function JobsPanel() {
             {meta?.changesCatalog && <Pill tone="accent">{j.changes}</Pill>}
           </div>
           {kind === 'grow' && <Field label={j.grow} help={j.growHelp} error={growCount(n) == null ? j.growHelp : null}>{(id) => <input id={id} className="text-input" type="number" min={1} max={2000} step={1} value={n} disabled={blocked} onChange={(e) => setN(e.target.value)} />}</Field>}
-          <button className="button" disabled={blocked || !meta || (kind === 'grow' && growCount(n) == null)} onClick={() => void start(kind, { backupFirst, ...(kind === 'grow' ? { n: growCount(n) } : {}) })}>{j.start}</button>
+          <button className="button" disabled={blocked || !meta || (kind === 'grow' && growCount(n) == null)} onClick={() => { if (meta) void start(kind, jobParams(meta, backupFirst, n)); }}>{j.start}</button>
         </section>;
       })}
     </div>

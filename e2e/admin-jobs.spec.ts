@@ -62,3 +62,18 @@ test('the fresh-films job has a card, runs on recorded answers and shows its cou
   await expect(panel.locator('.admin-log')).toContainText('backup: ');
   await expect(panel.locator('.admin-log')).toContainText(`fresh:refresh ${FRESH_DAY}: 0 added`);
 });
+
+test('"Refresh new releases" starts from its card, with the backup switch on', async ({ page }) => {
+  await page.goto('/admin/jobs');
+  // The test reads the body and answers itself, so the job never asks the network.
+  let sent: { kind: string; params: Record<string, unknown> } | undefined;
+  await page.route('**/api/admin/jobs', async (route) => {
+    if (route.request().method() !== 'POST') return route.fallback();
+    sent = route.request().postDataJSON();
+    await route.fulfill({ status: 409, contentType: 'application/json', body: JSON.stringify({ error: { code: 'job_running' } }) });
+  });
+  await expect(page.getByRole('switch').first()).toBeChecked();
+  const card = page.locator('.admin-job-card').filter({ has: page.getByRole('heading', { name: 'Refresh new releases', exact: true }) });
+  await card.getByRole('button', { name: 'Start job', exact: true }).click();
+  await expect.poll(() => sent).toEqual({ kind: 'new-releases-refresh', params: {} });
+});
