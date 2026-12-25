@@ -5,9 +5,10 @@ import { openDb, type DbHandle } from '../../db/client.ts';
 import { loadFixtureCatalog } from '../../db/fixture-catalog.ts';
 import { recommendationLog } from '../../db/schema.ts';
 import { byTitle } from '../../engine/__tests__/fixture-source.ts';
-import { handleChanged, handleProfileDelete, handleReactionDelete, handleReactionPost, handleRecommend } from '../api.ts';
-import { createPgSource } from '../candidates.ts';
-import type { EarlierRating } from '../profile.ts';
+import { minorRule } from '../../engine/age.ts';
+import { handleChanged, handleProfileDelete, handleProfilePatch, handleReactionDelete, handleReactionPost, handleRecommend } from '../api.ts';
+import { admittedIds, createPgSource } from '../candidates.ts';
+import { viewerOf, type EarlierRating } from '../profile.ts';
 import { createRuntime, type Runtime } from '../runtime.ts';
 import { newProfile } from './profiles.ts';
 
@@ -67,6 +68,19 @@ describe('the picks that new ratings changed', () => {
     expect(missing(now, before).length).toBeGreaterThan(0);
     const record = NEW.map((title): EarlierRating => ({ filmId: byTitle(title), kind: 'love', rating: null }));
     expect(await changedOf(cookie, now.requestId, record)).toEqual(missing(now, before));
+  });
+
+  it('name no film that a year of birth set after the request refuses', async () => {
+    const { cookie } = await ask({ moodId: 'tense' });
+    for (const title of NEW) await rate(cookie, title, 'love');
+    const now = await ask({ moodId: 'tense' }, cookie);
+    const setYear = async (age: number) => handleProfilePatch(rt, send('PATCH', '/profile', { birthYear: new Date().getUTCFullYear() - age - 1 }, cookie));
+    for (const age of [15, 10]) {
+      await setYear(age);
+      const allowed = await admittedIds(h.db, minorRule(viewerOf(new Date().getUTCFullYear() - age - 1)));
+      expect(now.ids.some((id) => !allowed.has(id))).toBe(true);
+      expect((await changedOf(cookie, now.requestId, NEW.map(none))).filter((id) => !allowed.has(id))).toEqual([]);
+    }
   });
 
   it('are none when the ratings change no pick', async () => {

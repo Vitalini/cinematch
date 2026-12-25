@@ -139,8 +139,12 @@ async function loggedLines(db: Db, profileId: string, requestIds: readonly strin
   return new Map(rows.flatMap((r) => (r.lines ? [[r.id, r.lines]] : [])));
 }
 
-/** The profile's lists from the latest reaction per film, the newest first. A saved film carries the line of the card it was saved from. */
-export async function profileLists(db: Db, profileId: string): Promise<Lists> {
+/**
+ * The profile's lists from the latest reaction per film, the newest first. A saved film
+ * carries the line of the card it was saved from. Without `titledLines` a line that names a film
+ * is left out: a line saved before a year of birth can name a film the age rule refuses now.
+ */
+export async function profileLists(db: Db, profileId: string, { titledLines = true } = {}): Promise<Lists> {
   const rows = await latestReactions(db, profileId);
   const views = new Map((await filmViews(db, rows.map((r) => r.film_id))).map((v) => [v.id, v]));
   const lines = await loggedLines(db, profileId, [...new Set(rows.flatMap((r) => (r.kind === 'watchlist' && r.request_id ? [r.request_id] : [])))]);
@@ -149,7 +153,8 @@ export async function profileLists(db: Db, profileId: string): Promise<Lists> {
     const film = views.get(r.film_id);
     const list = LISTS.find((l) => LIST_KINDS[l].includes(r.kind));
     if (!film || !list) continue;
-    const saved = list === 'watchlist' && r.request_id ? { requestId: r.request_id, ...lines.get(r.request_id)?.[film.id] } : {};
+    const line = r.request_id ? lines.get(r.request_id)?.[film.id] : undefined;
+    const saved = list === 'watchlist' && r.request_id ? { requestId: r.request_id, ...((titledLines || !line?.whyTitle) && line) } : {};
     lists[list].push({ film, kind: r.kind, rating: r.rating, at: new Date(r.at).toISOString(), ...saved });
   }
   return lists;

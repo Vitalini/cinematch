@@ -88,6 +88,8 @@ export const en = {
     fieldLabel: 'Title, person or a film like it',
     submit: 'Find',
     help: 'All ages and ratings shown.',
+    /** In place of `help` for a profile under 18, on every search: the line does not say that a film was left out. */
+    limited: { child: 'Child-safe titles only', teen: 'Teen-safe titles only' },
     recent: 'Recent',
     clearRecent: 'Clear',
     clearRecentLabel: 'Clear recent searches',

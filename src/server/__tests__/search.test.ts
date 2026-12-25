@@ -132,6 +132,18 @@ describe('queryIndex on the fixture catalog', () => {
     expect(queryPeople(small, 'ana')).toEqual([{ id: 'Q8', name: 'Ana Actor', role: 'cast', films: 3 }]);
   });
 
+  it('counts, ranks and cuts the people by the films in `only`', () => {
+    const film = (n: number): TitleRow => ({ id: `Q${n}`, kind: 'film', title: `Film ${n}`, sitelinks: 100 - n, embedded: true, hidden: false });
+    const credits = (personId: string, name: string, films: number[]): CreditRow[] => films.map((n) => ({ personId, name, filmId: `Q${n}`, role: 'cast' }));
+    const small = buildIndex([1, 2, 3, 4, 5].map(film), [...credits('Q91', 'Ana First', [1, 2, 3, 4]), ...credits('Q92', 'Ana Second', [2, 3, 4]), ...credits('Q93', 'Ana Third', [1, 5])]);
+    const only = new Set(['Q1', 'Q5']);
+    expect(queryPeople(small, 'ana').map((p) => [p.name, p.films])).toEqual([['Ana First', 4], ['Ana Second', 3]]);
+    expect(queryPeople(small, 'ana', only).map((p) => [p.name, p.films])).toEqual([['Ana Third', 2], ['Ana First', 1]]);
+    expect(queryIndex(small, 'ana', { limit: 20, people: true, only }).map((x) => [x.id, x.via?.name])).toEqual([['Q1', 'Ana Third'], ['Q5', 'Ana Third']]);
+    expect(personFilms(small, 'Q91', only)).toMatchObject({ person: { films: 1 }, hits: [{ id: 'Q1' }] });
+    expect(personFilms(small, 'Q92', only)).toBeNull();
+  });
+
   it('returns nothing for no match, a short query and only the first 100 characters', () => {
     expect(search('zzqx')).toEqual([]);
     expect(search('a')).toEqual([]);

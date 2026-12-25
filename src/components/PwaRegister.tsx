@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect } from 'react';
+import './fresh-page.ts';
 
 /** Registers the service worker in production builds, which makes the app installable. */
 export function PwaRegister() {

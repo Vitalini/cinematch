@@ -245,7 +245,7 @@ describe('the clean-up of files', () => {
     put(...ids.flatMap((id) => [file(id, '/p.jpg'), file(id, '/b.jpg', { kind: 'backdrop', size: 'w780' })]));
     writeFileSync(join(root, 'beside'), 'x');
     const store = newStore();
-    const route = filmImageRoute({ on: filmImagesOn, db: async () => h.db, store: () => store });
+    const route = filmImageRoute({ on: filmImagesOn, runtime: async () => rt, store: () => store });
     const status = async () => (await route(new Request('http://localhost/x'), { params: Promise.resolve({ filmId: BOTH, kind: 'poster', size: 'w154' }) })).status;
     expect(await status()).toBe(200);
     const lines: string[] = [];

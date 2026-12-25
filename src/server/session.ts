@@ -46,8 +46,8 @@ export const NO_PROFILE = '00000000-0000-0000-0000-000000000000';
 
 type SessionRuntime = Pick<Runtime, 'db' | 'cookieSecret'>;
 
-/** The id a request's cookie proves, or null. The profile may be gone. */
-export const signedProfileId = (rt: Pick<Runtime, 'cookieSecret'>, req: Request): string | null =>
+/** The id the cookie of a request or of a page's headers proves, or null. The profile may be gone. */
+export const signedProfileId = (rt: Pick<Runtime, 'cookieSecret'>, req: { headers: Pick<Headers, 'get'> }): string | null =>
   verifyProfileId(readCookie(req.headers.get('cookie'), COOKIE_NAME), rt.cookieSecret);
 
 /** Notes that the profile was seen; false when it is not stored. In a transaction this locks the row to its end. */

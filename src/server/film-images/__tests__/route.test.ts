@@ -10,10 +10,12 @@ import { openDb, type DbHandle } from '../../../db/client.ts';
 import { loadFixtureCatalog } from '../../../db/fixture-catalog.ts';
 import { profile, tmdbDisplay } from '../../../db/schema.ts';
 import { byTitle } from '../../../engine/__tests__/fixture-source.ts';
+import { createPgSource } from '../../candidates.ts';
 import { behindGate } from '../../gate.ts';
+import { createRuntime, type Runtime } from '../../runtime.ts';
 import { COOKIE_NAME, signProfileId } from '../../session.ts';
 import { filmImageRoute, type FilmImageDeps } from '../route.ts';
-import { createImageStore, DAY_MS, DOWNLOADS_PER_10_MIN, MIN_FREE_BYTES } from '../store.ts';
+import { createImageStore, DAY_MS, DOWNLOADS_PER_10_MIN, MIN_FREE_BYTES, type ImageStore } from '../store.ts';
 import { fakeImage, imageAnswer, imageHost, type ImageHost } from './helpers.ts';
 
 const BOTH = byTitle('Arrival');
@@ -24,12 +26,14 @@ const NO_ROW = byTitle('Coco');
 const SECRET = 'x'.repeat(32);
 
 let h: DbHandle;
+let rt: Runtime;
 let root: string;
 let host: ImageHost;
 
 beforeAll(async () => {
   h = await openDb('memory:');
   await loadFixtureCatalog(h.db);
+  rt = await createRuntime({ db: h.db, source: createPgSource(h.db), cookieSecret: SECRET, loadEmbedder: () => Promise.reject(new Error('no model')) });
   const row = (filmId: string, posterPath: string | null, backdropPath: string | null, ageDays = 1) => ({ filmId, tmdbId: 1, posterPath, backdropPath, backdropAsked: true, fetchedAt: new Date(Date.now() - ageDays * DAY_MS) });
   await h.db.insert(tmdbDisplay).values([
     row(BOTH, '/poster.jpg', '/backdrop.jpg'),
@@ -54,11 +58,12 @@ afterEach(() => {
 
 const routeWithHost = (deps: FilmImageDeps = {}) => {
   const store = createImageStore({ dir: join(root, 'tmdb-images'), fetch: host as typeof fetch, freeBytes: async () => 2 * MIN_FREE_BYTES, log: () => {} });
-  return filmImageRoute({ on: () => true, db: async () => h.db, store: () => store, ...deps });
+  return filmImageRoute({ on: () => true, runtime: async () => rt, db: async () => h.db, store: () => store, ...deps });
 };
 type Route = ReturnType<typeof routeWithHost>;
 const get = (route: Route, filmId: string, kind = 'poster', size = 'w154', { query = '', headers = {} }: { query?: string; headers?: Record<string, string> } = {}) =>
   route(new Request(`http://localhost/api/v1/film-images/x${query}`, { headers }), { params: Promise.resolve({ filmId, kind, size }) });
+const cookieOf = (id: string) => `${COOKIE_NAME}=${encodeURIComponent(signProfileId(id, SECRET))}`;
 /** Everything a caller can see of an answer. */
 const seen = async (res: Response) => ({ status: res.status, headers: [...res.headers].sort(), body: await res.text() });
 
@@ -145,17 +150,14 @@ describe('the film image route', () => {
     expect(host).not.toHaveBeenCalled();
   });
 
-  it('reads no profile, starts none and sets no cookie: a child, a deleted profile, a forged and no cookie get the same answer', async () => {
-    const [child] = await h.db.insert(profile).values({ birthYear: new Date().getFullYear() - 8 }).returning({ id: profile.id });
-    // No child may be offered this film; Search shows it to every profile, and so does its image.
+  it('reads no profile, starts none and sets no cookie: a deleted profile, a forged and no cookie get the same answer', async () => {
     const adult = byTitle('Seven');
     await h.db.update(tmdbDisplay).set({ posterPath: '/adult.jpg' }).where(eq(tmdbDisplay.filmId, adult));
     const profiles = async () => (await h.db.execute(sql`select id, last_seen_at::text from profile order by id`)).rows;
     const before = await profiles();
     const route = routeWithHost();
     const answers = [];
-    const cookieOf = (id: string) => `${COOKIE_NAME}=${encodeURIComponent(signProfileId(id, SECRET))}`;
-    for (const cookie of [cookieOf(child!.id), cookieOf(randomUUID()), `${COOKIE_NAME}=forged`, '', '', '']) answers.push(await seen(await get(route, adult, 'poster', 'w154', { headers: { cookie } })));
+    for (const cookie of [cookieOf(randomUUID()), `${COOKIE_NAME}=forged`, '', '', '']) answers.push(await seen(await get(route, adult, 'poster', 'w154', { headers: { cookie } })));
     for (const a of answers) {
       expect(a.status).toBe(200);
       // The seconds a browser may keep it are the only part that could move.
@@ -165,6 +167,59 @@ describe('the film image route', () => {
     expect(await profiles()).toEqual(before);
     expect(host).toHaveBeenCalledTimes(1);
     await h.db.update(tmdbDisplay).set({ posterPath: '//other.host/x.jpg' }).where(eq(tmdbDisplay.filmId, adult));
+  });
+
+  describe('follows the age rule of the lookups', () => {
+    const REFUSED = byTitle('Sicario');
+    const ALLOWED = byTitle('Paddington 2');
+    beforeAll(async () => {
+      await h.db.insert(tmdbDisplay).values({ filmId: REFUSED, tmdbId: 1, posterPath: '/refused.jpg', backdropPath: null, backdropAsked: true, fetchedAt: new Date() });
+    });
+    afterAll(async () => {
+      await h.db.delete(tmdbDisplay).where(eq(tmdbDisplay.filmId, REFUSED));
+    });
+    const cookieAt = async (age: number | null) => {
+      const [row] = await h.db.insert(profile).values({ birthYear: age == null ? null : new Date().getUTCFullYear() - age - 1 }).returning({ id: profile.id });
+      return cookieOf(row!.id);
+    };
+
+    it.each([10, 15])('at %s a refused film is an unknown one: nothing is asked for and no kept file is read', async (age) => {
+      const image = vi.fn<ImageStore['image']>(async () => ({ bytes: fakeImage(), type: 'image/jpeg' }));
+      const route = routeWithHost({ store: () => ({ image }) });
+      const headers = { cookie: await cookieAt(age) };
+      const refused = await seen(await get(route, REFUSED, 'poster', 'w154', { headers }));
+      expect(refused.status).toBe(404);
+      expect(refused).toEqual(await seen(await get(route, 'Q123456789', 'poster', 'w154', { headers })));
+      expect(image).not.toHaveBeenCalled();
+      expect((await get(route, ALLOWED, 'poster', 'w154', { headers })).status).toBe(200);
+      expect(image).toHaveBeenCalledOnce();
+    });
+
+    it('refuses the file that an adult brought to the disk, and asks the host for nothing', async () => {
+      const route = routeWithHost();
+      expect((await get(route, REFUSED, 'poster', 'w154', { headers: { cookie: await cookieAt(30) } })).status).toBe(200);
+      host.mockClear();
+      expect((await get(route, REFUSED, 'poster', 'w154', { headers: { cookie: await cookieAt(15) } })).status).toBe(404);
+      expect(host).not.toHaveBeenCalled();
+    });
+
+    it('gives every film to an adult, to a profile with no year and without a profile, for this browser alone', async () => {
+      const route = routeWithHost();
+      for (const cookie of [await cookieAt(30), await cookieAt(null), '']) {
+        const res = await get(route, REFUSED, 'poster', 'w154', { headers: { cookie } });
+        expect([res.status, res.headers.get('cache-control')]).toEqual([200, 'private, max-age=86400']);
+      }
+    });
+
+    it('answers no image when the rule cannot be read', async () => {
+      const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+      const admitted = vi.spyOn(rt, 'admitted').mockRejectedValue(new Error('connection lost'));
+      const res = await get(routeWithHost(), ALLOWED, 'poster', 'w154', { headers: { cookie: await cookieAt(15) } });
+      expect(await seen(res)).toMatchObject({ status: 500, body: '' });
+      expect(host).not.toHaveBeenCalled();
+      admitted.mockRestore();
+      log.mockRestore();
+    });
   });
 
   it('lets a browser keep the image no longer than the row may live', async () => {

@@ -1,5 +1,4 @@
 import { activeNeverGenres, ceilingOf, implicitRequest, requestCompany } from '../engine/about.ts';
-import { minorRule } from '../engine/age.ts';
 import { SHORTER_BY_MIN } from '../engine/filters.ts';
 import { recommend } from '../engine/recommend.ts';
 import type { Axes, CandidateSource, Ceiling, Company, MoodId, RecommendProfile, RecommendRequest, RecommendResult, SeedModifier } from '../engine/types.ts';
@@ -11,6 +10,7 @@ import { cardLines, type CardLine, type CardPick, type TakenLine } from './reaso
 import { askedLevels, renderReasons } from './reason-templates.ts';
 import { limitsOf, readingWithout, takenBack, type RequestPart } from './request-parts.ts';
 import type { SearchIndex } from './search.ts';
+import { suitabilityOf } from './suitability.ts';
 import { textNames } from './text-names.ts';
 
 /** What the core reads of a film: the facts of a card line, and the genres that lift a never genre. */
@@ -51,9 +51,12 @@ export interface CoreInput {
   explicit?: ExplicitFields;
   /**
    * The films an answer for this company may name. A text that names any other film, or a person
-   * with other films only, counts as unread, and then nothing of the text shows.
+   * with other films only, counts as unread, and then nothing of the text shows. Undefined: no
+   * limit. It is asked after `profile`.
    */
-  allowed?(company: Company): Promise<ReadonlySet<string>>;
+  allowed?(company: Company): Promise<ReadonlySet<string> | undefined>;
+  /** Under the limit of `allowed`, a text that names a series counts as unread too. */
+  refuseSeries?: boolean;
 }
 
 /** `years` and `released` replace both date limits of the text; a company gives way only to a text that names children. */
@@ -179,7 +182,7 @@ async function engineRequest(deps: Pick<CoreDeps<CoreFilm>, 'embedder' | 'search
 
 /** True when a film the request or its text names is not in `allowed`, or when the person it names has no film there. */
 function namesOutside(allowed: ReadonlySet<string>, { request, parsed }: EngineRequest): boolean {
-  const films = [request.seed?.filmId, parsed?.didYouMean?.filmId, parsed?.altTitle?.filmId, ...(parsed?.datedTitles ?? [])];
+  const films = [request.seed?.filmId, parsed?.request.seed?.filmId, parsed?.didYouMean?.filmId, parsed?.altTitle?.filmId, ...(parsed?.datedTitles ?? [])];
   return films.some((id) => id != null && !allowed.has(id)) || (parsed?.person != null && !parsed.request.onlyIds?.some((id) => allowed.has(id)));
 }
 
@@ -195,13 +198,13 @@ export const reasonFilms = (items: RecommendResult['items']): string[] =>
  * Answers one request for one engine profile: reads the text, ranks, writes the card lines and says
  * what it understood. It stores and logs nothing; the callers own the profile and the log.
  */
-export async function recommendCore<F extends CoreFilm>(deps: CoreDeps<F>, { body, profile: readProfile, today, explicit, allowed }: CoreInput): Promise<CoreAnswer<F>> {
+export async function recommendCore<F extends CoreFilm>(deps: CoreDeps<F>, { body, profile: readProfile, today, explicit, allowed, refuseSeries }: CoreInput): Promise<CoreAnswer<F>> {
   let asked = await engineRequest(deps, body, today);
   const profile = await readProfile();
   const { viewer, stated } = profile;
   if (explicit) asked.request = withExplicit(asked.request, explicit);
   const only = await allowed?.(requestCompany(asked.request, stated));
-  const outside = only != null && namesOutside(only, asked);
+  const outside = only != null && (namesOutside(only, asked) || (refuseSeries === true && asked.parsed?.series != null));
   // Genres, dates or a company can come from the title itself, so only the form's fields stay.
   if (outside) {
     asked = formRequest({ ...body, seed: undefined });
@@ -256,9 +259,8 @@ export async function recommendCore<F extends CoreFilm>(deps: CoreDeps<F>, { bod
   if (request.includeDocumentaries) understood.includeDocumentaries = true;
   if (request.lesserKnown) understood.lesserKnown = true;
   if (unclear) understood.unclear = true;
-  const rule = minorRule(viewer);
-  if (rule.childAge != null) understood.suitability = 'child';
-  else if (rule.teenAge != null) understood.suitability = 'teen';
+  const suitability = suitabilityOf(viewer);
+  if (suitability) understood.suitability = suitability;
   if (result.kidsFill) understood.kidsFill = result.kidsFill;
   // The never genres this request keeps, then the genres its text leaves out ("Not scary" already says horror).
   const never = stated ? activeNeverGenres(stated, request, (seedId && views.get(seedId)?.genres) || []) : [];

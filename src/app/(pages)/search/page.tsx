@@ -5,7 +5,7 @@ import { SearchResults } from '../../../components/SearchResults.tsx';
 import { t } from '../../../i18n/index.ts';
 import { cleanQuery, lovedSeeds, searchPerson, searchTitles } from '../../../server/api.ts';
 import { getRuntime } from '../../../server/runtime.ts';
-import { COOKIE_NAME, readCookie, verifyProfileId } from '../../../server/session.ts';
+import { signedProfileId } from '../../../server/session.ts';
 
 export const metadata: Metadata = { title: t.meta.searchTitle };
 export const runtime = 'nodejs';
@@ -17,10 +17,10 @@ const one = (raw?: string | string[]) => (Array.isArray(raw) ? raw[0] : raw);
 export default async function SearchPage({ searchParams }: { searchParams: Promise<{ q?: string | string[]; person?: string | string[] }> }) {
   const params = await searchParams;
   const rt = await getRuntime();
-  const profileId = verifyProfileId(readCookie((await headers()).get('cookie'), COOKIE_NAME), rt.cookieSecret);
+  const profileId = signedProfileId(rt, { headers: await headers() });
   const personId = one(params.person);
   const [person, loved] = await Promise.all([personId ? searchPerson(rt, profileId, personId) : null, lovedSeeds(rt, profileId)]);
-  const answer = person ? { query: '', results: person.results, people: [], closest: false } : await searchTitles(rt, profileId, cleanQuery(one(params.q)));
+  const answer = person ? { query: '', results: person.results, people: [], closest: false, suitability: person.suitability } : await searchTitles(rt, profileId, cleanQuery(one(params.q)));
   return (
     <div className="library">
       <section className="hero hero-compact" aria-labelledby="search-title">

@@ -1000,9 +1000,16 @@ beside a server of yours, but not beside the specs. A new state is one entry in 
 - **Catalogue coverage is limited.** The main catalogue requires at least 16 Wikidata sitelinks
   for films and 20 for animated films. The fresh film refresh uses article views instead.
   Films without a runtime on Wikidata are not admitted. A festival date can count as the release.
-- **Films that the refresh added** and that have no tags yet never appear in With kids picks or picks for viewers under 18.
+- **Films that the refresh added** and that have no tags yet never appear in With kids picks, or in picks
+  and Search for viewers under 18.
 - **Age is not a parental control.** The year is self-reported and editable, with no lock or PIN.
-  Search, title pages and History are not age-filtered. Series do not enter the picks.
+  For a profile under 18, Search, the title picker, "Films like this" and a typed request leave out the
+  films the picks refuse, and all series: they carry no age data. My list and History keep the films the
+  profile marked itself.
+- **A new year of birth or another profile loads every open tab again.** Text typed there and not saved
+  goes. A save on its way gets ten seconds to finish; if it then fails, no "Try again" shows. A browser
+  that blocks its storage cannot tell its other tabs, and keeps no request between two screens. When
+  the tab with Admin is closed during a restore, the others load at its start and not at its end.
 - **Suitability data are incomplete.** Ratings do not cover every film. Estimated ages can differ
   from an independent tagger's ages. Known ratings remain part of the suitability check.
 - **About you answers are recommendation inputs, not a parental control.** Never genres and

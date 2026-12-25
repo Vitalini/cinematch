@@ -11,6 +11,7 @@ import { llmParseText } from '../llm/parse-query.ts';
 import { filmViews, type FilmView } from './films.ts';
 import { catalogKnowsAWord } from './parse-text.ts';
 import { loadAboutYou, statedOf } from './about-store.ts';
+import { admittedFor } from './lookup-rule.ts';
 import { loadProfile, viewerOf, type EarlierRating } from './profile.ts';
 import { RATED_KINDS } from './rating.ts';
 import { latestReactions, type LoggedLines } from './reactions.ts';
@@ -114,8 +115,8 @@ const ANSWERED_KEPT = 20;
 
 /**
  * The shown films of an answered request that the same request does not give with the `earlier`
- * ratings; null when the request is not this profile's or is no longer kept. It only ranks: nothing
- * is rendered, stored or logged, and no language model is called.
+ * ratings, without those the age rule refuses by now; null when the request is not this profile's or
+ * is no longer kept. It only ranks: nothing is rendered, stored or logged, and no language model is called.
  */
 export async function changedByRatings(rt: Runtime, profileId: string, requestId: string, earlier: readonly EarlierRating[]): Promise<string[] | null> {
   const answered = rt.answered.get(requestId);
@@ -123,7 +124,8 @@ export async function changedByRatings(rt: Runtime, profileId: string, requestId
   const profile = await engineProfile(rt, profileId, earlier);
   const { items } = await recommend({ request: answered.request, profile, catalogVersion: rt.catalogVersion, today: answered.today }, { source: rt.source });
   const without = new Set(items.map((i) => i.filmId));
-  return answered.filmIds.filter((id) => !without.has(id));
+  const allowed = await admittedFor(rt, profile.viewer, answered.request.company === 'kids');
+  return answered.filmIds.filter((id) => !without.has(id) && (allowed?.has(id) ?? true));
 }
 
 /**
@@ -135,6 +137,7 @@ export async function changedByRatings(rt: Runtime, profileId: string, requestId
 export async function recommendForProfile(rt: Runtime, profileId: string, body: RecommendBody): Promise<RecommendResponse> {
   const today = requestDay();
   const { llm } = rt;
+  let viewer: RecommendProfile['viewer'];
   const { request, result, picks, understood, parsedFirst } = await recommendCore(
     {
       // A catalogue refresh can replace both while the text is read.
@@ -147,10 +150,21 @@ export async function recommendForProfile(rt: Runtime, profileId: string, body: 
       embedder: rt.embedder,
       searchIndex: rt.searchIndex,
       films: (ids) => filmViews(rt.db, ids, today),
-      knowsWord: (words) => catalogKnowsAWord(rt.db, words),
+      knowsWord: (words, only) => catalogKnowsAWord(rt.db, words, only),
       ...(llm && { parseFirst: (text, deps) => llmParseText(text, llm, deps) }),
     },
-    { body, profile: () => engineProfile(rt, profileId), today },
+    {
+      body,
+      async profile() {
+        const profile = await engineProfile(rt, profileId);
+        viewer = profile.viewer;
+        return profile;
+      },
+      today,
+      // The answer names no film that the picks refuse to a viewer under 18.
+      allowed: (company) => admittedFor(rt, viewer, company === 'kids'),
+      refuseSeries: true,
+    },
   );
   // Films on the watchlist keep that mark on their cards.
   const latest = result.items.length ? await latestReactions(rt.db, profileId, result.items.map((i) => i.filmId)) : [];

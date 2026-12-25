@@ -1,4 +1,5 @@
 /** The last searches of this browser, for the start of Search. They never leave it. */
+import { pageHasEnded } from './fresh-page.ts';
 import { readKey, removeKey, writeKey } from './visitor.ts';
 
 const KEY = 'cinematch.recent-searches';
@@ -14,8 +15,9 @@ export function recentSearches(): string[] {
   }
 }
 
-/** Puts `query` first; the same words in another case take its place. */
+/** Puts `query` first; the same words in another case take its place. A page about to load again for another year or profile adds nothing. */
 export function rememberSearch(query: string): void {
+  if (pageHasEnded()) return;
   const same = query.toLowerCase();
   writeKey(KEY, JSON.stringify([query, ...recentSearches().filter((q) => q.toLowerCase() !== same)].slice(0, MAX_RECENT)));
 }

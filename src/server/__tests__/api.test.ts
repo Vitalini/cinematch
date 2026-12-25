@@ -315,8 +315,8 @@ describe('title search', () => {
     for (const [title, kind] of [['Dune', 'love'], ['Sicario', 'seen'], ['Memento', 'love']] as const) await handleReactionPost(rt, post('/reactions', { filmId: byTitle(title), kind }, cookie));
     expect((await lovedSeeds(rt, profileId)).map((f) => f.title)).toEqual(['Memento', 'Dune']);
     expect(await lovedSeeds(rt, profileId, 1)).toHaveLength(1);
-    expect(await seedFilm(rt, byTitle('Dune'))).toEqual({ id: byTitle('Dune'), title: 'Dune', year: 2021 });
-    expect(await seedFilm(rt, 'Q1')).toBeNull();
+    expect(await seedFilm(rt, profileId, byTitle('Dune'))).toEqual({ id: byTitle('Dune'), title: 'Dune', year: 2021 });
+    expect(await seedFilm(rt, profileId, 'Q1')).toBeNull();
   });
 
   it('checks the limit and answers a short query with no results', async () => {

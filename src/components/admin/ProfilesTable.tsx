@@ -1,10 +1,12 @@
 'use client';
 
 import { Users } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { t } from '../../i18n/index.ts';
 import type { AgeBand } from '../../server/admin/profiles.ts';
-import { inProfileLock } from '../api-client.ts';
+import { inProfileLock, mayBeStored } from '../api-client.ts';
+import { forgetProfile } from '../forget-visit.ts';
+import { loadAfresh, takeNote } from '../fresh-page.ts';
 import { admin, errorMessage } from './admin-client.ts';
 import { ConfirmDialog } from './ConfirmDialog.tsx';
 import { DataTable, type Column } from './DataTable.tsx';
@@ -32,6 +34,22 @@ export function ProfilesTable() {
   const [fileError, setFileError] = useState<string | null>(null);
   const [summary, setSummary] = useState<string | null>(null);
   const [notice, setNotice] = useState<Notice | null>(null);
+  useEffect(() => {
+    const switched = takeNote();
+    if (switched) setNotice(switched === 'done' ? { text: p.deviceDone } : { text: switched, tone: 'error' });
+  }, []);
+  /** Another profile on this device loads the page in full, also after a lost answer. */
+  const switchTo = async (id: string) => {
+    let note = 'done';
+    try {
+      await inProfileLock(() => admin.post(`${pathOf(id)}/device`));
+    } catch (err) {
+      if (!mayBeStored(err)) throw err;
+      note = errorMessage(err);
+    }
+    forgetProfile();
+    await loadAfresh(undefined, note);
+  };
   const mutate = async (run: () => Promise<unknown>, text: string) => {
     setBusy(true); setDialogError(null); setNotice(null);
     try {
@@ -75,7 +93,7 @@ export function ProfilesTable() {
     { key: 'actions', label: p.actions, render: (row) => <div className="admin-actions">
       <button className="button button-ghost button-small" disabled={busy} onClick={() => { setEditing(row.id); setLabel(row.label ?? ''); }}>{p.rename}</button>
       <a className="button button-ghost button-small" href={`/api/admin${pathOf(row.id)}/marks`} download>{p.export}</a>
-      <button className="button button-ghost button-small" disabled={busy} onClick={() => void mutate(() => inProfileLock(() => admin.post(`${pathOf(row.id)}/device`)), p.deviceDone)}>{p.device}</button>
+      <button className="button button-ghost button-small" disabled={busy} onClick={() => void mutate(() => switchTo(row.id), p.deviceDone)}>{p.device}</button>
       {(['reset', 'delete'] as const).map((action) => <button key={action} className="button button-ghost button-small" disabled={busy} onClick={() => { setDialogError(null); setConfirm({ profile: row, action }); }}>{p[action]}</button>)}
     </div> },
   ];

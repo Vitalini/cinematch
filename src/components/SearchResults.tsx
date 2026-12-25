@@ -35,19 +35,27 @@ const personLine = (p: PersonHit) => `${t.search.role[p.role]} · ${t.search.fil
 const likeHref = (film: SeedFilm) => `/?like=${film.id}`;
 
 /**
+ * Under an age rule, words of the address that find nothing can be a search of before the rule, for
+ * example after Back: the screen starts without them. Words typed here stay.
+ */
+const namesRefused = ({ suitability, results, people }: SearchAnswer) => !!suitability && results.length + people.length === 0;
+
+/**
  * The search screen: a field that searches as you type and keeps the address in step. Before
  * typing it offers the recent searches of this browser and three loved films (`loved`); after, the
  * films, the series and the people that match, as rows that open in place. The first answer
  * (`initial`) comes from the server; with `person` it is that person's films.
  */
-export function SearchResults({ initial, person, loved }: { initial: SearchAnswer; person?: PersonHit; loved: readonly SeedFilm[] }) {
+export function SearchResults({ initial: first, person, loved }: { initial: SearchAnswer; person?: PersonHit; loved: readonly SeedFilm[] }) {
   const id = useId();
+  const [initial] = useState(person || !namesRefused(first) ? first : { ...first, query: '' });
   const [q, setQ] = useState(initial.query);
   const [load, setLoad] = useState<Load>(person || initial.query.length >= MIN_QUERY ? { status: 'done', answer: initial } : { status: 'idle' });
   const [recent, setRecent] = useState<readonly string[]>([]);
   const inFlight = useRef<AbortController | null>(null);
   const field = useRef<HTMLInputElement>(null);
   const query = q.trim();
+  const { suitability } = load.status === 'done' ? load.answer : initial;
   /** The person whose films show, until another search takes their place. */
   const shownPerson = load.status === 'done' && load.answer === initial ? person : undefined;
 
@@ -92,11 +100,13 @@ export function SearchResults({ initial, person, loved }: { initial: SearchAnswe
   useEffect(() => {
     // The browser's Back returns to the page as it first came, with the words typed since in the address.
     const typed = new URLSearchParams(window.location.search).get('q')?.trim() ?? '';
-    if (!person && typed !== initial.query) {
+    if (initial !== first && typed === first.query) search('');
+    else if (!person && typed !== initial.query) {
       setQ(typed);
       search(typed);
     }
-    remember(typed);
+    // Under an age rule the address can hold a search of before it, for example after Back: it is not taken up again.
+    if (!suitability) remember(typed);
     return () => inFlight.current?.abort();
   }, []);
 
@@ -114,7 +124,9 @@ export function SearchResults({ initial, person, loved }: { initial: SearchAnswe
             <ArrowRight className="icon" aria-hidden="true" />
           </button>
         </div>
-        <p className="help">{t.search.help}</p>
+        <p className="help" data-testid="search-scope">
+          {suitability ? t.search.limited[suitability] : t.search.help}
+        </p>
       </form>
 
       {load.status === 'idle' && recent.length > 0 && (

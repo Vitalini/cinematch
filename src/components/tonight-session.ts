@@ -1,14 +1,14 @@
 /**
  * The last request on Tonight and the ratings Taste changed, for this visit. They live in module
  * memory beside the films already shown (`session-picks.ts`): moving between screens keeps them, a
- * reload or "Reset profile" clears them, and nothing is stored in the browser. Tonight opens folded
- * with the request and asks for its picks, so another screen can open Tonight with a request by
- * keeping one first.
+ * page load clears them, and the browser stores neither. Tonight opens folded with the request and
+ * asks for its picks, so another screen can open Tonight with a request by keeping one first.
  */
 import type { Company, MoodId } from '../engine/types.ts';
 import type { SeedFilm } from '../server/api.ts';
 import type { EarlierRating } from '../server/profile.ts';
 import type { RequestPart } from '../server/request-parts.ts';
+import { pageIsCurrent } from './fresh-page.ts';
 import type { OfferedModifier } from './SeedModifiers.tsx';
 import type { Preset } from './tonight-request.ts';
 import type { Runtime } from './TonightFilters.tsx';
@@ -34,21 +34,17 @@ export interface TonightRequest {
 
 let last: TonightRequest | null = null;
 
-export const lastRequest = (): TonightRequest | null => last;
+/** None once the year or the profile has changed: the page is then about to load again. */
+export const lastRequest = (): TonightRequest | null => (pageIsCurrent() ? last : null);
 
 /** The request for films like `film`. When the last request is for the same film, its modifiers stay. */
 export function likeQuery({ id, title, year }: SeedFilm): LikeQuery {
-  const kept = last?.query;
+  const kept = lastRequest()?.query;
   return { kind: 'like', filmId: id, title, year, modifiers: kept?.kind === 'like' && kept.filmId === id ? kept.modifiers : [] };
 }
 
 export function keepRequest(request: TonightRequest | null) {
   last = request;
-}
-
-export function forgetRequest() {
-  last = null;
-  earlier.clear();
 }
 
 /** The films whose rating Taste changed since the last set of picks, with the rating each had before (null: none). */

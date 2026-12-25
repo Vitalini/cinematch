@@ -11,7 +11,7 @@ import { compareQids } from '../engine/filters.ts';
 import type { CandidateSource, RecommendRequest } from '../engine/types.ts';
 import { llmFromEnv, type Llm } from '../llm/client.ts';
 import { fromRoot } from '../paths.ts';
-import { createCandidateSource } from './candidates.ts';
+import { admittedIds, createCandidateSource } from './candidates.ts';
 import { trySweepFilmImages } from './film-images/sweep.ts';
 import { filmVectors, likedFilmIds } from './profile.ts';
 import { createScaleCache, type ScaleCache } from './scale-cache.ts';
@@ -52,9 +52,11 @@ export interface Runtime {
   searchIndex(): Promise<SearchIndex>;
   /** The titles per theme under a suitability rule, counted on first use and again after `invalidateIndex`. */
   themeCounts(rule: Suitability): Promise<ThemeCounts>;
+  /** The films the picks admit under a suitability rule (`admittedIds`), kept for the last few rules until `invalidateIndex`. */
+  admitted(rule: Suitability): Promise<ReadonlySet<string>>;
   /** Counts the calls of `invalidateIndex`, so a cache elsewhere can tell that the catalog changed. */
   readonly revision: number;
-  /** Marks the title index and the theme counts stale after a title was added, edited, hidden or deleted. */
+  /** Marks the title index, the theme counts and the admitted films stale after a title was added, edited, hidden or deleted. */
   invalidateIndex(): void;
   /** Follows a catalog change: a new catalog version, a fresh index and, for the memory backend, a new source. */
   refreshCatalog(): Promise<void>;
@@ -67,6 +69,34 @@ export interface Runtime {
 /** Drops the answered requests of a profile that is reset or deleted. */
 export function forgetAnswers(rt: Pick<Runtime, 'answered'>, profileId: string): void {
   for (const [requestId, a] of rt.answered) if (a.profileId === profileId) rt.answered.delete(requestId);
+}
+
+/** How many rules the runtime keeps the admitted films of: a home has few ages, and each set holds most of the catalog. */
+const ADMITTED_KEPT = 4;
+
+/**
+ * Keeps what `load` gives per rule, for the last `max` rules used. A failed load is not kept, and
+ * takes nothing with it that came after a `clear`.
+ */
+function cachedByRule<T>(load: (rule: Suitability) => Promise<T>, max = Infinity) {
+  const kept = new Map<string, Promise<T>>();
+  return {
+    clear: () => kept.clear(),
+    get(rule: Suitability): Promise<T> {
+      const key = `${rule.kids}:${rule.childAge}:${rule.teenAge}:${rule.untaggedBefore ?? ''}`;
+      const hit =
+        kept.get(key) ??
+        load(rule).catch((err: unknown) => {
+          if (kept.get(key) === hit) kept.delete(key);
+          throw err;
+        });
+      // The map keeps its order of insertion, so the rule used last goes to the end.
+      kept.delete(key);
+      kept.set(key, hit);
+      if (kept.size > max) kept.delete(kept.keys().next().value!);
+      return hit;
+    },
+  };
 }
 
 const readVersion = async (db: Db) => (await db.execute<{ v: string | null }>(sql`select max(catalog_version) as v from film`)).rows[0]?.v ?? 'unknown';
@@ -109,24 +139,14 @@ export async function createRuntime(opts: {
       index = null;
       throw err;
     }));
-  const counts = new Map<string, Promise<ThemeCounts>>();
-  const cachedCounts = (rule: Suitability) => {
-    const key = `${rule.kids}:${rule.childAge}:${rule.teenAge}`;
-    let hit = counts.get(key);
-    if (!hit) {
-      hit = themeCounts(opts.db, rule).catch((err: unknown) => {
-        counts.delete(key);
-        throw err;
-      });
-      counts.set(key, hit);
-    }
-    return hit;
-  };
+  const counts = cachedByRule((rule) => themeCounts(opts.db, rule));
+  const admitted = cachedByRule((rule): Promise<ReadonlySet<string>> => admittedIds(opts.db, rule), ADMITTED_KEPT);
   let revision = 0;
   const invalidateIndex = () => {
     revision++;
     index = null;
     counts.clear();
+    admitted.clear();
   };
   return {
     db: opts.db,
@@ -146,14 +166,19 @@ export async function createRuntime(opts: {
     embedder,
     modelState: () => state,
     searchIndex,
-    themeCounts: cachedCounts,
+    themeCounts: counts.get,
+    admitted: admitted.get,
     invalidateIndex,
     answered: new Map(),
     scaleCache: opts.scaleCache ?? null,
     async refreshCatalog() {
-      version = await readVersion(opts.db);
-      if (opts.rebuildSource) source = await opts.rebuildSource();
-      invalidateIndex();
+      try {
+        version = await readVersion(opts.db);
+        if (opts.rebuildSource) source = await opts.rebuildSource();
+      } finally {
+        // Also when a read fails: the films an age rule admitted before the change must not stay.
+        invalidateIndex();
+      }
     },
   };
 }

@@ -274,7 +274,8 @@ test('the strip counts the films since the visit before, and after Close only a 
   await expect(page.getByTestId('reset').getByRole('alertdialog')).toBeVisible();
   await page.getByTestId('reset').getByRole('button', { name: t.reset.action, exact: true }).click();
   await expect(page.getByTestId('reset')).toContainText(t.reset.done);
-  expect(await page.evaluate(() => ['cinematch.visits', 'cinematch.releases-closed'].map((k) => localStorage.getItem(k)))).toEqual([null, null]);
+  // The page has loaded in full since: at most a first visit has begun.
+  expect(await page.evaluate(() => [JSON.parse(localStorage.getItem('cinematch.visits') ?? 'null')?.before ?? null, localStorage.getItem('cinematch.releases-closed')])).toEqual([null, null]);
 });
 
 test('a first visit has no strip and no mark', async ({ page }) => {

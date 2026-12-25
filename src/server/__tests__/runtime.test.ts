@@ -55,6 +55,45 @@ describe('the runtime follows catalog changes', () => {
     expect(queryIndex(await rt.searchIndex(), 'Zyzzyva Nights', { limit: 5 }).map((x) => x.id)).toEqual(['Q999000777']);
   });
 
+  it('keeps the admitted films of the last four rules, until the catalog changes', async () => {
+    const rt = await runtime();
+    const teen = (teenAge: number) => ({ kids: false, childAge: null, teenAge });
+    const first = rt.admitted(teen(12));
+    expect(rt.admitted(teen(12))).toBe(first);
+    expect((await first).size).toBeGreaterThan(0);
+    const second = rt.admitted(teen(13));
+    await Promise.all([14, 15].map((age) => rt.admitted(teen(age))));
+    // Used again, so the fifth rule takes the place of the second one.
+    expect(rt.admitted(teen(12))).toBe(first);
+    await rt.admitted(teen(16));
+    expect(rt.admitted(teen(12))).toBe(first);
+    expect(rt.admitted(teen(13))).not.toBe(second);
+    await rt.refreshCatalog();
+    const fresh = rt.admitted(teen(12));
+    expect(fresh).not.toBe(first);
+    expect(rt.admitted({ ...teen(12), untaggedBefore: '1990-01-01' })).not.toBe(fresh);
+    const failing = vi.spyOn(h.db, 'execute').mockRejectedValueOnce(new Error('connection lost'));
+    await expect(rt.refreshCatalog()).rejects.toThrow('connection lost');
+    failing.mockRestore();
+    expect(rt.admitted(teen(12))).not.toBe(fresh);
+  });
+
+  it('keeps no failed load of the admitted films, and drops no newer one with it', async () => {
+    const rt = await runtime();
+    const rule = { kids: false, childAge: null, teenAge: 15 };
+    const failing = vi.spyOn(h.db, 'execute').mockRejectedValueOnce(new Error('connection lost'));
+    const failed = rt.admitted(rule);
+    rt.invalidateIndex();
+    const next = rt.admitted(rule);
+    await expect(failed).rejects.toThrow('connection lost');
+    expect(rt.admitted(rule)).toBe(next);
+    failing.mockRejectedValueOnce(new Error('connection lost'));
+    rt.invalidateIndex();
+    await expect(rt.admitted(rule)).rejects.toThrow('connection lost');
+    expect((await rt.admitted(rule)).size).toBeGreaterThan(0);
+    failing.mockRestore();
+  });
+
   it('marks jobs left running as interrupted', async () => {
     await h.db.insert(adminJob).values({ kind: 'sleep', status: 'running' });
     expect(await interruptRunningJobs(h.db)).toBe(1);

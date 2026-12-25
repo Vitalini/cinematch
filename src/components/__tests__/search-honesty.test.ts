@@ -48,6 +48,16 @@ describe('search says when it shows only the closest titles', () => {
 });
 
 describe('the start and the rows of Search', () => {
+  it('says which titles a profile under 18 finds, before a search, with results, with none and for a person', () => {
+    const scope = (html: string) => /data-testid="search-scope">([^<]*)</.exec(html)?.[1];
+    const results = [hit(film('Q1', 'Arrival', 2016))];
+    for (const suitability of ['child', 'teen'] as const) {
+      const line = t.search.limited[suitability];
+      for (const html of [search({ suitability }), search({ suitability, query: 'arrival', results }), search({ suitability, query: 'zzzz' }), search({ suitability, results }, { person: villeneuve })]) expect(scope(html)).toBe(line);
+    }
+    expect(scope(search({ query: 'zzzz' }))).toBe(t.search.help);
+  });
+
   it('offers the loved films before a search, and nothing for a new profile', () => {
     const html = search({}, { loved: [{ id: 'Q1', title: 'Arrival', year: 2016 }] });
     expect(html).toContain(t.search.loved);

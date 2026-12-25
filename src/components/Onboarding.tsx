@@ -16,6 +16,7 @@ import { BackLink } from './BackLink.tsx';
 import { badgeName, newlyEarned, type Badge } from './Badges.tsx';
 import { FeelScales } from './FeelScales.tsx';
 import { FilmSearch } from './FilmSearch.tsx';
+import { takeNote } from './fresh-page.ts';
 import { InlineMessage, type CardMessage } from './InlineMessage.tsx';
 import { packIds, packName, PackChips, PackProgressLine, type PackProgress } from './PackChips.tsx';
 import { TasteRow } from './TasteRow.tsx';
@@ -58,6 +59,8 @@ export function Onboarding({ editing = false }: { editing?: boolean }) {
   const router = useRouter();
   const [load, setLoad] = useState<Load>({ status: 'loading' });
   const [attempt, setAttempt] = useState(0);
+  /** The failure that a save of another year left for the form. */
+  const [note, setNote] = useState<string | null>(null);
   const [films, setFilms] = useState<FilmView[]>([]);
   /** Films added from search, the latest first; they lead the rows. */
   const [added, setAdded] = useState<FilmView[]>([]);
@@ -119,6 +122,11 @@ export function Onboarding({ editing = false }: { editing?: boolean }) {
       badgeTimer.current = setTimeout(() => void loadBadges(), BADGES_DELAY_MS);
     },
   });
+
+  useEffect(() => {
+    const left = takeNote();
+    if (left) setNote(left);
+  }, []);
 
   useEffect(() => {
     const ctrl = new AbortController();
@@ -223,9 +231,8 @@ export function Onboarding({ editing = false }: { editing?: boolean }) {
       showFilms(next.films);
       setLovedAxes(next.lovedAxes);
     } catch {
-      setLoad({ status: 'ready', taste: data, view: 'films' });
-      showFilms(data.films);
-      setLoadFailure(t.onboarding.error);
+      // The films at hand follow the old answers, so none of them shows.
+      setLoad({ status: 'error' });
     }
   };
   /** From the form of a first visit to the films, at the top with the focus on its head. */
@@ -236,12 +243,13 @@ export function Onboarding({ editing = false }: { editing?: boolean }) {
     else setLoad({ ...load, view: 'films' });
   };
 
-  if (load.view === 'about-first') return <AboutYou initial={data} mode="first" onDone={leaveForm} />;
+  const form = { initial: data, note };
+  if (load.view === 'about-first') return <AboutYou {...form} mode="first" onDone={leaveForm} />;
   if (load.view === 'about-edit')
     return (
       <>
         <BackLink to="you" />
-        <AboutYou initial={data} mode="edit" onDone={() => router.replace('/you')} />
+        <AboutYou {...form} mode="edit" onDone={() => router.replace('/you')} />
       </>
     );
 
