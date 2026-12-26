@@ -780,6 +780,13 @@ An independent review of PR B gave 11 more findings, before any run. Each has it
 | U5b, U7 | A typed "for the kids" is the part `company`, the form's "With kids" is `form_company`, and `understood.typedKids` says that the text asks for it. | One tap took both away. The limit of length and the one of fame are two items already. |
 | U5b, U7 | The closed line of limits shows the smallest length that holds, the seed's included. | It said "Any length" while "shorter" kept the films under the seed's length. |
 | U7 | 1d asks through `answerRequest`. | It called the core itself and passed the age rule on its own, so it could not see a route that loses the viewer. |
+| U8 | "Stream" holds the subscription services, the free ones and those with advertisements. | The plan names three groups. Without the free services the page would say "No service known" about a film that one of them streams. |
+| U8 | An answer without the part `watch/providers` writes no row; only an answer with an empty list writes an empty row. | An empty row says "no service known". Nothing is known when the part is missing. |
+| U8 | A link that is no film page of TMDB is stored as no link, and a region without a service keeps none. | The link becomes an address on the page, so only the one expected host passes. |
+| U8 | The regular clean-up deletes watch data past 30 days too, and "deleted" and "dropped" count the rows of both tables. | The clean-up already runs at the start of the server and with the layer off. |
+| U8 | The Admin overview has one new line with the two days, only while the layer is on. | KTD10 asks for it, and no other unit names that page. |
+| U8 | The import ban now also covers `conditions`, `text-words`, `releases` and `release-list`. | They choose films or read the text of a request, and the list did not have them. |
+| U8 | The terms were not read again in this unit. It is a step before the first live fetch. | The unit was done without a request to TMDB. |
 
 ## Result
 

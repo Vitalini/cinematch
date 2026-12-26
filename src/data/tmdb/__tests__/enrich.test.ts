@@ -11,7 +11,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 import { FilmCard } from '../../../components/FilmCard.tsx';
 import { openDb, type DbHandle } from '../../../db/client.ts';
 import { loadFixtureCatalog } from '../../../db/fixture-catalog.ts';
-import { film, profile, reaction, tmdbDisplay } from '../../../db/schema.ts';
+import { film, profile, reaction, tmdbDisplay, tmdbWatch } from '../../../db/schema.ts';
 import { removeServerMarker, writeServerMarker } from '../../../db/server-marker.ts';
 import { byTitle, fixtureVector, input } from '../../../engine/__tests__/fixture-source.ts';
 import { recommend } from '../../../engine/recommend.ts';
@@ -28,9 +28,12 @@ import { RateLimitError } from '../../wikidata/client.ts';
 import { createTmdbClient, tmdbImagePath } from '../client.ts';
 import { enrichCommand, enrichTmdb, skipReason } from '../enrich.ts';
 import { purgeCommand, purgeTmdb } from '../purge.ts';
+import { parseWatch, WATCH_REGIONS } from '../watch.ts';
 
+/** The watch part of a body, with made-up services: a film with an odd id has none. */
+const watchPart = (id: number) => ({ id, results: id % 2 ? {} : { CA: { link: `https://www.themoviedb.org/movie/${id}/watch?locale=CA`, flatrate: [{ provider_id: 1, provider_name: 'Service A', logo_path: '/logo.jpg' }] } } });
 /** A TMDB movie body as the client reads it. Values are made up for the tests. */
-const movieBody = (id: number) => ({ id, title: `Movie ${id}`, poster_path: `/poster-${id}.jpg`, backdrop_path: id % 2 ? null : `/backdrop-${id}.jpg`, vote_average: 5 + (id % 40) / 10, vote_count: 100 + id });
+const movieBody = (id: number) => ({ 'watch/providers': watchPart(id), id, title: `Movie ${id}`, poster_path: `/poster-${id}.jpg`, backdrop_path: id % 2 ? null : `/backdrop-${id}.jpg`, vote_average: 5 + (id % 40) / 10, vote_count: 100 + id });
 
 interface Call {
   url: string;
@@ -45,7 +48,7 @@ function mockFetch(script: Array<{ status: number; headers?: Record<string, stri
     calls.push({ url: u, auth: new Headers(init?.headers).get('authorization') });
     const step = script.shift();
     if (step && step.status !== 200) return new Response('{}', { status: step.status, headers: step.headers });
-    const id = Number(u.split('/').pop());
+    const id = Number(new URL(u).pathname.split('/').pop());
     if (known && !known.has(id)) return new Response('{"status_code":34}', { status: 404 });
     return Response.json(body(id));
   }) as typeof fetch;
@@ -71,8 +74,8 @@ describe('TMDB client', () => {
     const f = mockFetch();
     const c = clock();
     const client = createTmdbClient({ token: 'test-token', fetch: f.fn, ...c });
-    expect(await client.movie(603)).toEqual({ posterPath: '/poster-603.jpg', backdropPath: null, voteAverage: 5 + 3 / 10, voteCount: 703 });
-    expect(f.calls[0]).toEqual({ url: 'https://api.themoviedb.org/3/movie/603', auth: 'Bearer test-token' });
+    expect(await client.movie(603)).toEqual({ posterPath: '/poster-603.jpg', backdropPath: null, voteAverage: 5 + 3 / 10, voteCount: 703, watch: {} });
+    expect(f.calls[0]).toEqual({ url: 'https://api.themoviedb.org/3/movie/603?append_to_response=watch/providers', auth: 'Bearer test-token' });
   });
 
   it('keeps to 20 requests per second', async () => {
@@ -113,6 +116,43 @@ describe('an image path', () => {
 
   it('a plain JPEG or PNG name stays as it is', () => {
     expect(['/aB_9-x.jpg', '/x.png'].map(tmdbImagePath)).toEqual(['/aB_9-x.jpg', '/x.png']);
+  });
+});
+
+describe('the services of a film', () => {
+  const service = (provider_name: unknown) => ({ provider_id: 1, provider_name, logo_path: '/logo.jpg', display_priority: 1 });
+
+  it('keeps the names by region under stream, rent and buy, once each, and no logo', () => {
+    const link = 'https://www.themoviedb.org/movie/7-made-up/watch?locale=CA';
+    const parsed = parseWatch({
+      results: {
+        CA: { link, flatrate: [service('Service A'), service('Service B')], ads: [service('Service A'), service('Free C')], free: [service(' Free D ')], rent: [service('Shop E')], buy: [service('Shop E'), service('Shop F')] },
+        FR: { link: 'https://other.host/movie/7', buy: [service('Shop E')] },
+      },
+    });
+    expect(parsed).toEqual({
+      CA: { link, stream: ['Service A', 'Service B', 'Free D', 'Free C'], rent: ['Shop E'], buy: ['Shop E', 'Shop F'] },
+      FR: { link: null, stream: [], rent: [], buy: ['Shop E'] },
+    });
+  });
+
+  it('drops a region without a service, a key that is no region, and a name that is no name', () => {
+    const named = { flatrate: [service('Service A')] };
+    expect(parseWatch({ results: { CA: { link: null }, DE: { rent: [service(''), service(7), service('x'.repeat(81)), null] }, ZZ: named, ca: named, __proto__x: named, GB: 'none' } })).toEqual({});
+  });
+
+  it.each([undefined, null, 'x', [], {}, { results: null }, { results: [] }])('%j says nothing, and that is not "no service"', (part) => {
+    expect(parseWatch(part)).toBeNull();
+    expect(parseWatch({ results: {} })).toEqual({});
+  });
+
+  it.each(['javascript:alert(1)', 'http://www.themoviedb.org/movie/7', 'https://www.themoviedb.org.other.host/movie/7', 'https://www.themoviedb.org/movie/7\n"x'])('%j is no link', (link) => {
+    expect(parseWatch({ results: { CA: { link, buy: [service('Shop E')] } } })!.CA!.link).toBeNull();
+  });
+
+  it('knows 250 region codes, and none of a former state or a group', () => {
+    expect(WATCH_REGIONS.size).toBe(250);
+    expect(['SU', 'DD', 'YU', 'CS', 'EU', 'ZZ', 'UK'].filter((code) => WATCH_REGIONS.has(code))).toEqual([]);
   });
 });
 
@@ -169,6 +209,7 @@ describe('TMDB enrichment', () => {
     };
     /** A row as it was before the backdrops: rated, and never asked for one. */
     const oldRow = (title: string, days = 10) => ({ filmId: byTitle(title), tmdbId: tmdbIds.get(byTitle(title))!, posterPath: '/old.jpg', voteAverage: 9.5, voteCount: 1, fetchedAt: daysAgo(days) });
+    const watchRow = (title: string, days: number) => ({ filmId: byTitle(title), tmdbId: tmdbIds.get(byTitle(title))!, regions: {}, fetchedAt: daysAgo(days) });
     const rows = async () => new Map((await h.db.select().from(tmdbDisplay)).map((r) => [r.filmId, r]));
 
     it('stores the backdrop, or null and asked when the film has none', async () => {
@@ -198,12 +239,13 @@ describe('TMDB enrichment', () => {
 
     it('asks again for a row of 151 days without a delete, and deletes a row of 181 days first', async () => {
       await h.db.insert(tmdbDisplay).values([{ ...oldRow('Arrival', 151), backdropAsked: true }, { ...oldRow('Seven', 181), backdropAsked: true }, { ...oldRow('Paddington 2', 149), backdropAsked: true }]);
+      await h.db.insert(tmdbWatch).values(watchRow('Paddington 2', 10));
       const { client: tmdb, calls } = counted();
       let atStart: string[] | undefined;
       const r = await enrichTmdb(h.db, { ...tmdb, movie: async (id) => ((atStart ??= [...(await rows()).keys()]), tmdb.movie(id)) }, { now });
       expect(r).toMatchObject({ dropped: 1, fetched: 4 });
       expect(atStart!.sort()).toEqual([byTitle('Arrival'), byTitle('Paddington 2')].sort());
-      expect(calls.some((c) => c.url.endsWith('/1001'))).toBe(false);
+      expect(calls.some((c) => c.url.includes('/1001?'))).toBe(false);
       expect((await rows()).get(byTitle('Arrival'))!.fetchedAt).toEqual(now);
     });
 
@@ -221,10 +263,56 @@ describe('TMDB enrichment', () => {
       expect(new Set([...first.calls, ...second.calls].map((c) => c.url)).size).toBe(5);
     });
 
-    it('removes the row of a film that TMDB no longer knows', async () => {
+    it('removes the rows of a film that TMDB no longer knows', async () => {
       await h.db.insert(tmdbDisplay).values(oldRow('Arrival'));
+      await h.db.insert(tmdbWatch).values(watchRow('Arrival', 10));
       expect(await enrichTmdb(h.db, counted(new Set()).client, { now })).toMatchObject({ unknown: 5, stored: 0 });
       expect((await rows()).size).toBe(0);
+      expect(await h.db.$count(tmdbWatch)).toBe(0);
+    });
+
+    const watchRows = async () => new Map((await h.db.select().from(tmdbWatch)).map((r) => [r.filmId, r]));
+
+    it('stores the services from the same one request, and an empty row for a film without any', async () => {
+      const { client: tmdb, calls } = counted();
+      await enrichTmdb(h.db, tmdb, { now });
+      expect(calls).toHaveLength(5);
+      const stored = await watchRows();
+      expect(stored.size).toBe(5);
+      expect(stored.get(byTitle('Arrival'))).toEqual({
+        filmId: byTitle('Arrival'),
+        tmdbId: 1000,
+        regions: { CA: { link: 'https://www.themoviedb.org/movie/1000/watch?locale=CA', stream: ['Service A'], rent: [], buy: [] } },
+        fetchedAt: now,
+      });
+      expect(stored.get(byTitle('Paddington 2'))!.regions).toEqual({});
+    });
+
+    it('asks for a film without services data or with data of 26 days, and not for one of 25 days', async () => {
+      await enrichTmdb(h.db, counted().client, { now });
+      await h.db.delete(tmdbWatch).where(eq(tmdbWatch.filmId, EXTRA[0]!));
+      const age = (title: string, days: number) => h.db.update(tmdbWatch).set({ fetchedAt: daysAgo(days) }).where(eq(tmdbWatch.filmId, byTitle(title)));
+      await age('Arrival', 26);
+      await age('Seven', 25);
+      const { client: tmdb, calls } = counted();
+      expect(await enrichTmdb(h.db, tmdb, { now })).toMatchObject({ fetched: 2, stored: 2, dropped: 0 });
+      expect(calls.map((c) => new URL(c.url).pathname).sort()).toEqual(['/3/movie/1000', '/3/movie/2000']);
+      expect((await watchRows()).get(byTitle('Arrival'))!.fetchedAt).toEqual(now);
+    });
+
+    it('deletes services data of 31 days and of a changed TMDB id first, and keeps 30 days', async () => {
+      await h.db.insert(tmdbWatch).values([watchRow('Arrival', 31), { ...watchRow('Seven', 1), tmdbId: 9 }, watchRow('Paddington 2', 30)]);
+      const { client: tmdb } = counted();
+      let atStart: string[] | undefined;
+      const r = await enrichTmdb(h.db, { ...tmdb, movie: async (id) => ((atStart ??= [...(await watchRows()).keys()]), tmdb.movie(id)) }, { now });
+      expect(r).toMatchObject({ dropped: 2 });
+      expect(atStart).toEqual([byTitle('Paddington 2')]);
+    });
+
+    it('stores no row when the answer does not hold the services', async () => {
+      const f = mockFetch([], undefined, (id) => ({ ...movieBody(id), 'watch/providers': undefined }));
+      expect(await enrichTmdb(h.db, createTmdbClient({ token: 't', fetch: f.fn, ...clock() }), { now })).toMatchObject({ stored: 5 });
+      expect((await watchRows()).size).toBe(0);
     });
   });
 
@@ -233,7 +321,7 @@ describe('TMDB enrichment', () => {
     await enrichTmdb(h.db, client(), { now: new Date(now.getTime() - 181 * 86_400_000) });
     await h.db.execute(sql`update tmdb_display set tmdb_id = 9 where film_id = ${byTitle('Seven')}`);
     const r = await enrichTmdb(h.db, client(), { now });
-    expect(r).toMatchObject({ dropped: 3, stored: 3 });
+    expect(r).toMatchObject({ dropped: 6, stored: 3 });
     const rows = await h.db.select().from(tmdbDisplay);
     expect(rows.every((x) => x.fetchedAt.getTime() === now.getTime())).toBe(true);
     expect(rows.find((x) => x.filmId === byTitle('Seven'))!.tmdbId).toBe(1002);
@@ -249,11 +337,13 @@ describe('TMDB enrichment', () => {
 
   it('purges every row', async () => {
     await enrichTmdb(h.db, client());
-    expect(await purgeTmdb(h.db)).toBe(3);
+    expect(await h.db.$count(tmdbWatch)).toBe(3);
+    expect(await purgeTmdb(h.db)).toBe(6);
+    expect(await h.db.$count(tmdbWatch)).toBe(0);
     expect(await tmdbShown(h.db)).toBe(false);
   });
 
-  describe('invariant 9: filling or emptying tmdb_display does not change any result', () => {
+  describe('invariant 9: filling or emptying the TMDB tables does not change any result', () => {
     const stubEmbedder: Embedder = {
       model: 'stub',
       dim: EMBEDDING_DIM,
@@ -297,6 +387,7 @@ describe('TMDB enrichment', () => {
       const empty = await snapshot();
       await enrichTmdb(h.db, client());
       expect(await tmdbShown(h.db)).toBe(true);
+      expect(await h.db.$count(tmdbWatch)).toBe(3);
       const filled = await snapshot();
       expect(filled).toEqual(empty);
       await purgeTmdb(h.db);
@@ -380,7 +471,7 @@ describe('the commands', () => {
 
 describe('TMDB stays display-only', () => {
   /** What feeds or words a pick, beside the candidates and the reasons. */
-  const PICK_CODE = ['recommend-service', 'build-profile', 'profile', 'themes', 'theme-ids', 'scale-cache', 'search', 'parse-text', 'kids-words', 'text-names', 'request-parts', 'rating', 'overrides'];
+  const PICK_CODE = ['recommend-service', 'build-profile', 'profile', 'themes', 'theme-ids', 'scale-cache', 'search', 'parse-text', 'kids-words', 'text-names', 'request-parts', 'rating', 'overrides', 'conditions', 'text-words', 'releases', 'release-list'];
   const RANKING_CODE = [...PICK_CODE.map((name) => `src/server/${name}.ts`), 'src/engine', 'src/server/candidates.ts', 'src/server/recommend-core.ts', 'src/server/reason-line.ts', 'src/server/reason-templates.ts', 'src/eval', 'src/data/axes', 'src/data/embed', 'src/llm', 'src/server/public', 'src/app/api/public'];
   const files = (path: string): string[] => {
     const full = fromRoot(path);
@@ -390,7 +481,7 @@ describe('TMDB stays display-only', () => {
 
   it('ranking, reason, evaluation, tagging, LLM and public API code never names the TMDB table, a TMDB field or a module', () => {
     for (const file of RANKING_CODE.flatMap(files)) {
-      expect(readFileSync(fromRoot(file), 'utf8'), file).not.toMatch(/tmdb_display|tmdbDisplay|data\/tmdb|poster_path|backdrop_path|backdrop_asked|backdropPath|vote_average|film-images|filmImage|TMDB_DISPLAY|FILM_IMAGES|\btmdb\b|\bimages\b/);
+      expect(readFileSync(fromRoot(file), 'utf8'), file).not.toMatch(/tmdb_display|tmdbDisplay|tmdb_watch|tmdbWatch|\/watch\.ts|watchRoute|justwatch|data\/tmdb|poster_path|backdrop_path|backdrop_asked|backdropPath|vote_average|film-images|filmImage|TMDB_DISPLAY|FILM_IMAGES|\btmdb\b|\bimages\b/);
     }
   });
 
@@ -400,6 +491,9 @@ describe('TMDB stays display-only', () => {
     expect(await rules(`import { tmdbDisplay } from '../db/schema.ts';\nexport const x = tmdbDisplay;\n`, 'src/llm/x.ts')).toContain('no-restricted-imports');
     expect(await rules(`import { tmdbImagePath } from '../data/tmdb/client.ts';\nexport const x = tmdbImagePath;\n`, 'src/server/candidates.ts')).toContain('no-restricted-imports');
     expect(await rules(`import { tmdbDisplay } from '../../db/schema.ts';\nexport const x = tmdbDisplay;\n`, 'src/data/axes/x.ts')).toContain('no-restricted-imports');
+    for (const file of ['src/engine/x.ts', 'src/eval/x.ts', 'src/server/public/x.ts', 'src/server/candidates.ts']) {
+      expect(await rules(`import { tmdbWatch } from '../db/schema.ts';\nexport const x = tmdbWatch;\n`, file), file).toContain('no-restricted-imports');
+    }
     // The files of the film images are under the same ban, and the public API may not serve them either.
     const banned = [
       ['src/engine/x.ts', '../server/film-images/store.ts'],
@@ -418,6 +512,19 @@ describe('TMDB stays display-only', () => {
       ['src/data/wikipedia/x.ts', '../tmdb/images.ts'],
       ['src/data/wikidata/x.ts', '../tmdb/images.ts'],
       ...PICK_CODE.map((name) => [`src/server/${name}.ts`, './film-images/layer.ts'] as const),
+      // The services of a film are under it too: the server module, its route and the part of the TMDB layer.
+      ['src/engine/x.ts', '../server/watch.ts'],
+      ['src/eval/x.ts', '../server/watch.ts'],
+      ['src/llm/x.ts', '../server/watch.ts'],
+      ['src/data/axes/x.ts', '../../server/watch.ts'],
+      ['src/data/embed/x.ts', '../tmdb/watch.ts'],
+      ['src/data/wikidata/x.ts', '../tmdb/watch.ts'],
+      ['src/server/candidates.ts', './watch.ts'],
+      ['src/server/recommend-core.ts', './watch.ts'],
+      ['src/server/public/x.ts', '../watch.ts'],
+      ['src/server/public/runtime.ts', '../watch.ts'],
+      ['src/app/api/public/v1/x/route.ts', '../../../../v1/films/[id]/watch/route.ts'],
+      ...PICK_CODE.map((name) => [`src/server/${name}.ts`, './watch.ts'] as const),
     ] as const;
     for (const [file, module] of banned) expect(await rules(`import * as x from '${module}';\nexport const y = x;\n`, file), file).toContain('no-restricted-imports');
   });

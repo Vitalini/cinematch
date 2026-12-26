@@ -903,6 +903,8 @@ export const en = {
       hidden: 'Hidden',
       edited: 'Edited',
       added: 'Added by hand',
+      watch: 'Where to watch',
+      watchDays: (last: string | null, until: string | null) => (last && until ? `Last fetched ${calendarDay(last)}. Shows until ${calendarDay(until)}.` : 'No data that may show. Run the TMDB job.'),
       filmCoverage: 'Film coverage',
       seriesCoverage: 'Series coverage',
       coverageNote: 'Share of titles that have each field.',

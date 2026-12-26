@@ -2,6 +2,7 @@ import { readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { sql } from 'drizzle-orm';
 import type { Runtime } from '../runtime.ts';
+import { watchDays, watchOn } from '../watch.ts';
 import { currentJob, type JobView } from './jobs.ts';
 
 export interface Overview {
@@ -17,6 +18,8 @@ export interface Overview {
   /** Bytes under the PGlite folder; null for memory and Postgres. */
   dataBytes: number | null;
   lastJob: JobView | null;
+  /** The days of the data on where to watch; absent while that layer is off. */
+  watch?: Awaited<ReturnType<typeof watchDays>>;
 }
 
 const pct = (n: number, of: number) => (of === 0 ? 0 : Math.round((1000 * n) / of) / 10);
@@ -70,5 +73,6 @@ export async function overview(rt: Runtime): Promise<Overview> {
     admin: { hidden: r.hidden!, edited: r.edited!, added: r.added! },
     dataBytes: dir ? folderBytes(dir) : null,
     lastJob: currentJob(),
+    ...(watchOn() && { watch: await watchDays(rt.db) }),
   };
 }
