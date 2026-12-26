@@ -6,8 +6,8 @@ import tseslint from 'typescript-eslint';
  */
 const TMDB_BAN = {
   patterns: [
-    { group: ['**/data/tmdb', '**/data/tmdb/*', '**/tmdb/*', '**/film-images', '**/film-images/**'], message: 'TMDB data is display-only and must not reach ranking, tagging or LLM code.' },
-    { group: ['**/db/schema*'], importNames: ['tmdbDisplay'], message: 'TMDB data is display-only and must not reach ranking, tagging or LLM code.' },
+    { group: ['**/data/tmdb', '**/data/tmdb/*', '**/tmdb/*', '**/film-images', '**/film-images/**', '**/watch', '**/watch.ts'], message: 'TMDB data is display-only and must not reach ranking, tagging or LLM code.' },
+    { group: ['**/db/schema*'], importNames: ['tmdbDisplay', 'tmdbWatch'], message: 'TMDB data is display-only and must not reach ranking, tagging or LLM code.' },
   ],
 };
 
@@ -61,8 +61,9 @@ export default tseslint.config(
   {
     // The engine and the public API have their own blocks. This one: what feeds or words a pick, and the text and facts behind it.
     files: [
-      'src/server/{candidates,reason-line,reason-templates,recommend-service,build-profile,profile,themes,theme-ids,scale-cache,search,parse-text,kids-words,text-names,request-parts,rating,overrides}.ts',
-      'src/data/{wikidata,wikipedia}/**/*.ts',
+      'src/server/{candidates,reason-line,reason-templates,recommend-service,build-profile,profile,themes,theme-ids,scale-cache,search,parse-text,kids-words,text-names,request-parts,rating,overrides,conditions,text-words,negation-scope,refusals,refused-titles,releases,release-list,genre-order,suitability,lookup-rule,film-marks,about-answers,series}.ts',
+      'src/data/{wikidata,wikipedia,releases}/**/*.ts',
+      'src/data/{derive,film-facts}.ts',
       'src/eval/**/*.ts',
       'src/data/axes/**/*.ts',
       'src/data/embed/**/*.ts',

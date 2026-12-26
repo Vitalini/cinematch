@@ -19,6 +19,7 @@ import {
   vector,
 } from 'drizzle-orm/pg-core';
 import { EMBEDDING_DIM } from '../data/embed/model.ts';
+import type { WatchByRegion } from '../data/tmdb/watch.ts';
 import type { FilmLane } from '../engine/types.ts';
 import type { AboutYou } from '../server/about-answers.ts';
 
@@ -175,6 +176,15 @@ export const tmdbDisplay = pgTable('tmdb_display', {
   backdropAsked: boolean('backdrop_asked').notNull().default(false),
   voteAverage: real('vote_average'),
   voteCount: integer('vote_count'),
+  fetchedAt: timestamp('fetched_at', { withTimezone: true }).notNull().defaultNow(),
+});
+
+/** Display-only: the services that show a film, by region code. The engine and candidate queries never read it. */
+export const tmdbWatch = pgTable('tmdb_watch', {
+  filmId: text('film_id').primaryKey().references(() => film.id, { onDelete: 'cascade' }),
+  tmdbId: integer('tmdb_id').notNull(),
+  /** `{}`: TMDB was asked, and no service has the film. */
+  regions: jsonb('regions').$type<WatchByRegion>().notNull(),
   fetchedAt: timestamp('fetched_at', { withTimezone: true }).notNull().defaultNow(),
 });
 

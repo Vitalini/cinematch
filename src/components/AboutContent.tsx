@@ -94,6 +94,7 @@ export function AboutContent({ showTmdb, showImages = false }: { showTmdb: boole
                 </a>
               ))}
               <p>{a.tmdbUse}</p>
+              <p>{a.tmdbWatch}</p>
               {showImages && <p>{a.tmdbImages}</p>}
               {showImages && <p>{a.tmdbSees}</p>}
               <p>{a.tmdbToken}</p>

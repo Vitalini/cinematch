@@ -6,7 +6,7 @@ import { EMBEDDING_DIM, type Embedder } from '../../data/embed/model.ts';
 import { openDb, type Db, type DbHandle } from '../../db/client.ts';
 import { loadFixtureCatalog } from '../../db/fixture-catalog.ts';
 import { loadFixtureReleases, readFixtureSeries } from '../../db/load-fixture.ts';
-import { profile, profileTaste, reaction, tvSeriesWatch } from '../../db/schema.ts';
+import { film, profile, profileTaste, reaction, tmdbDisplay, tmdbWatch, tvSeriesWatch } from '../../db/schema.ts';
 import { byTitle } from '../../engine/__tests__/fixture-source.ts';
 import { EMPTY_ABOUT } from '../about-answers.ts';
 import * as api from '../api.ts';
@@ -352,6 +352,32 @@ describe('POST /api/v1/session', () => {
     later(1);
     await start();
     expect(await stored(today)).toBe(false);
+    vi.useRealTimers();
+  });
+
+  it('deletes the old TMDB rows on a read of the app too, at most once an hour', async () => {
+    const [one] = await h.db.select({ filmId: film.id }).from(film).limit(1);
+    const cookie = await newProfile(rt);
+    const old = async (days: number) => {
+      const fetchedAt = new Date(Date.now() - days * 86_400_000);
+      await h.db.insert(tmdbDisplay).values({ ...one!, tmdbId: 1, fetchedAt });
+      await h.db.insert(tmdbWatch).values({ ...one!, tmdbId: 1, regions: {}, fetchedAt });
+    };
+    const left = async () => [await h.db.$count(tmdbDisplay), await h.db.$count(tmdbWatch)];
+    const read = () => api.handleLists(rt, new Request('http://localhost/api/v1/profile/lists', { headers: { cookie } }));
+
+    later(8);
+    await old(31);
+    expect((await read()).status).toBe(200);
+    expect(await left()).toEqual([1, 0]);
+    await h.db.delete(tmdbDisplay);
+    await old(181);
+    later(0.5);
+    await read();
+    expect(await left()).toEqual([1, 1]);
+    later(1);
+    await read();
+    expect(await left()).toEqual([0, 0]);
     vi.useRealTimers();
   });
 });

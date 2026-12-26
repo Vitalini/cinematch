@@ -11,6 +11,7 @@ import { conditionFields, lessKnownPhrase, LIMIT_RE, limitMinutes, minutesItem, 
 import { KIDS_RE, kidsPhrase } from './kids-words.ts';
 import { negationScopes, REFUSED, SPEAKER } from './negation-scope.ts';
 import { readRefusals, type Refusals } from './refusals.ts';
+import { SERVICE_WORDS } from './service-words.ts';
 import type { TextNames, TitleHit } from './text-names.ts';
 import { AXIS_WORDS, COMPANY_RULES, DECADE_WORDS, ERA_RE, LESSER_KNOWN_RE, MOOD_CUE_RE, NAMED_ONLY, NEW_WORDS, paint, PROTECTED, ROMCOM, SHORT_RE, TEXT_GENRES, type Span } from './text-words.ts';
 import { GENRE_THEME_IDS, type GenreTheme } from './theme-ids.ts';
@@ -744,7 +745,7 @@ const UNKNOWN_TRAITS = [
   String.raw`(?:with\s+(?:\p{L}+\s+)?)?(?:subtitles|subs)|subtitled`,
   String.raw`dubbed`,
   String.raw`black[- ](?:and|&)[- ]white|b\s?&\s?w`,
-  String.raw`(?:on\s+)?(?:netflix|hulu|prime\s+video|disney\s?(?:\+|plus)|hbo(?:\s+max)?|apple\s+tv(?:\+)?|paramount(?:\+|\s+plus)|mubi)|on\s+peacock`,
+  SERVICE_WORDS,
   String.raw`(?:in\s+)?(?:4k|uhd|hdr|imax|3d|blu-?ray|dolby(?:\s+(?:vision|atmos))?)`,
 ];
 const UNKNOWN_RE = new RegExp(String.raw`(?<![\p{L}\p{N}])(?:${UNKNOWN_TRAITS.join('|')})(?![\p{L}\p{N}])`, 'giu');

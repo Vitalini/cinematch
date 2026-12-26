@@ -1,13 +1,15 @@
 import { parseArgs } from 'node:util';
 import { isMain, runCli } from '../../cli.ts';
 import { DEFAULT_DATABASE_URL, openDb, type Db } from '../../db/client.ts';
-import { tmdbDisplay } from '../../db/schema.ts';
+import { tmdbDisplay, tmdbWatch } from '../../db/schema.ts';
 import { filmImageStore, type ImageStore } from '../../server/film-images/store.ts';
 import { runOnLiveServer, type CommandIo } from '../server-job.ts';
 
 /** Deletes every stored TMDB row and every film image file, as the TMDB terms require when API use ends. Needs no token. */
 export async function purgeTmdb(db: Db, log: (line: string) => void = () => {}, store: Pick<ImageStore, 'sweep'> = filmImageStore()): Promise<number> {
-  const deleted = (await db.delete(tmdbDisplay).returning({ id: tmdbDisplay.filmId })).length;
+  const display = await db.delete(tmdbDisplay).returning({ id: tmdbDisplay.filmId });
+  const watch = await db.delete(tmdbWatch).returning({ id: tmdbWatch.filmId });
+  const deleted = display.length + watch.length;
   // The rows go first: without them no request can ask for a file again.
   const files = await store.sweep(new Set());
   log(`tmdb: ${deleted} rows and ${files} image files deleted`);

@@ -17,6 +17,9 @@ const withYear = (title: string, year: number | null) => (year == null ? title :
 /** "a comedy", "an action film", "an 87-minute drama": numbers read aloud from 8, 11 and 18 take "an". */
 const withArticle = (words: string, capital = false) => `${capital ? 'A' : 'a'}${/^([aeiou]|8|1[18]\b)/i.test(words) ? 'n' : ''} ${words}`;
 
+/** The name of a region after "in": "Canada", but "the United States". */
+const inRegion = (name: string) => (/^(?:United |U\.S\. |(?:Caribbean )?Netherlands$|Philippines$|Bahamas$|Gambia$|Maldives$|Comoros$|Seychelles$|Central African|Dominican Republic|Isle of)| Islands$| Territor/.test(name) ? `the ${name}` : name);
+
 /** A release or refresh day (`YYYY-MM-DD`), the same in every time zone: "4 December 2026", or "4 December". */
 const calendarDay = (day: string, year = true) => new Date(`${day}T00:00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', ...(year && { year: 'numeric' }), timeZone: 'UTC' });
 
@@ -449,6 +452,8 @@ export const en = {
     ceiling: { gentle: 'Gentle only', some_tension: 'Some tension at most' } satisfies Record<Ceiling, string>,
     /** Words that ask for something the catalog has no fact about. */
     notUsed: (words: readonly string[]) => `Not used: ${words.map((w) => `“${w}”`).join(', ')} as a limit. CineMatch does not know this about its films.`,
+    /** Instead of `notUsed`, for a service such as Netflix, when the panel of a film can name its services. */
+    service: (words: readonly string[]) => `Not used: ${words.map((w) => `“${w}”`).join(', ')} as a limit. CineMatch does not filter by service. “More about this film” shows where to watch a film, when that is known.`,
     /** A phrase that was read and left out, with the reason; `other` is the earlier word a conflicting one loses to. */
     dropped: {
       needs_film: (p: string) => `Not used: “${p}”. It needs a film to compare with: type “like”, the title, then “but ${p}”.`,
@@ -608,6 +613,14 @@ export const en = {
     expected: (day: string) => `Expected ${calendarDay(day)}`,
     expectedDays: 'Expected release days',
     cinemaOnly: 'Cinema releases',
+    /** Films with a stated streaming, television or video release somewhere. It names no service and no country. */
+    homeOnly: 'At home',
+    noHome: 'No releases at home in this list',
+    noHomeText: 'None of these films has a stated streaming, television or video release.',
+    noBoth: 'No film in this list has both',
+    noBothText: 'None of these films has a cinema release and a stated streaming, television or video release.',
+    /** Beside "At home": the films it leaves out because nothing is known, not because they are not there. */
+    unstated: (n: number) => (n === 0 ? 'Every film in this list has a stated channel.' : `${n} ${n === 1 ? 'film states' : 'films state'} no channel, so ${n === 1 ? 'it is' : 'they are'} not shown.`),
     channels: { cinema: 'Cinema release', streaming: 'Streaming', tv: 'Television', video: 'Home video' } satisfies Record<ReleaseChannel, string>,
     days: 'Release days',
     day: (day: string) => calendarDay(day),
@@ -656,6 +669,22 @@ export const en = {
     lovedFilms: 'Films you loved, on average',
     /** Read in place of the five drawn steps. */
     step: (axis: string, word: string, step: number, loved: number | null) => `${axis}: ${word}, step ${step} of 5.${loved == null ? '' : ` Films you loved: step ${loved} of 5.`}`,
+  },
+  /** Where to watch a film. The names come from JustWatch, so its credit stands beside them; no text says that a film is not available. */
+  watch: {
+    title: 'Where to watch',
+    chooseRegion: 'Choose your region',
+    changeRegion: 'Change region',
+    noRegion: 'No region chosen',
+    kinds: { stream: 'Stream', rent: 'Rent', buy: 'Buy' },
+    none: (region: string) => `No service known in ${inRegion(region)}.`,
+    checked: (day: string) => `Checked on ${calendarDay(day, false)}.`,
+    all: 'Show all',
+    fewer: 'Show fewer',
+    loading: 'Looking for services…',
+    failed: 'Couldn’t load the services.',
+    credit: 'Watch data by JustWatch, through TMDB',
+    creditLink: (title: string) => `Watch data by JustWatch, through TMDB: ${title} (opens in a new tab)`,
   },
   onboarding: {
     title: 'Taste',
@@ -822,6 +851,7 @@ export const en = {
     tmdbTitle: 'TMDB',
     tmdb: 'This product uses TMDB and the TMDB APIs but is not endorsed, certified, or otherwise approved by TMDB.',
     tmdbUse: 'Optional, and off without a TMDB token. The rating in the film details comes from TMDB. TMDB data is shown only: it never reaches a model or the public API, and never affects which films are picked.',
+    tmdbWatch: 'The services in “Where to watch” are data of JustWatch, which this app gets through TMDB. They are shown only: they choose no film. The region you choose stays in this browser and goes only to this server.',
     tmdbToken: 'Whoever runs this copy uses their own token, under their own agreement with TMDB.',
     tmdbTerms: 'TMDB API terms of use',
     tmdbStaff: ['TMDB staff on machine learning', 'TMDB staff on image copies'],
@@ -903,6 +933,8 @@ export const en = {
       hidden: 'Hidden',
       edited: 'Edited',
       added: 'Added by hand',
+      watch: 'Where to watch',
+      watchDays: (last: string | null, until: string | null) => (last && until ? `Last fetched ${calendarDay(last)}. Shows until ${calendarDay(until)}.` : 'No data that may show. Run the TMDB job.'),
       filmCoverage: 'Film coverage',
       seriesCoverage: 'Series coverage',
       coverageNote: 'Share of titles that have each field.',

@@ -217,6 +217,18 @@ describe('words the catalogue does not know', () => {
     expect((await parseText(text, { embedder: stubEmbedder, names })).unused ?? []).toEqual(unknown);
   });
 
+  it.each([
+    ['something funny, nothing on Netflix', 'nothing on Netflix'],
+    ['a funny film, not on Hulu', 'not on Hulu'],
+    ["a funny film that isn't on Disney+", "isn't on Disney+"],
+  ])('read no wish in a refused service: "%s"', async (text, phrase) => {
+    const { understood } = await ask({ text });
+    expect(understood).not.toHaveProperty('unknown');
+    expect(understood).toMatchObject({ dropped: [{ phrase, reason: 'not_supported' }] });
+    const { rest, wish } = await parseText(text, { embedder: stubEmbedder, names });
+    for (const read of [rest, wish]) expect(read).not.toMatch(/netflix|hulu|disney/i);
+  });
+
   it('only names them: the request keeps its year, its genre and its text', async () => {
     const { understood } = await ask({ text: 'a silent western from 2024' });
     expect(understood).toMatchObject({ unknown: ['silent'], genres: ['western'], era: { from: 2024, to: 2024 } });

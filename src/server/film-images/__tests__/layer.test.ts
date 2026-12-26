@@ -9,7 +9,7 @@ import { purgeTmdb } from '../../../data/tmdb/purge.ts';
 import { openDb, type DbHandle } from '../../../db/client.ts';
 import { loadFixtureCatalog } from '../../../db/fixture-catalog.ts';
 import { loadFixtureReleases } from '../../../db/load-fixture.ts';
-import { film, profile, tmdbDisplay } from '../../../db/schema.ts';
+import { film, profile, tmdbDisplay, tmdbWatch } from '../../../db/schema.ts';
 import { byTitle } from '../../../engine/__tests__/fixture-source.ts';
 import { handleFresh, handleHealth, handleLists, handleOnboardingGet, handleProfileFresh, handleRecommend, handleSearch, handleTitleSearch } from '../../api.ts';
 import { createPgSource } from '../../candidates.ts';
@@ -213,6 +213,15 @@ describe('the clean-up of files', () => {
     expect(await sweepFilmImages(h.db, { store: newStore() })).toMatchObject({ rows: 1 });
     expect(stored()).toEqual([good]);
     expect((await h.db.select().from(tmdbDisplay)).map((r) => r.filmId)).toEqual([BOTH]);
+  });
+
+  it('deletes services data of 31 days and keeps 29 days, also with the layer off', async () => {
+    setSwitches({ token: '' });
+    const watch = (filmId: string, days: number) => ({ filmId, tmdbId: 1, regions: {}, fetchedAt: new Date(Date.now() - days * DAY_MS) });
+    await h.db.insert(tmdbWatch).values([watch(BOTH, 29), watch(OLD, 31)]);
+    expect(await sweepFilmImages(h.db, { store: newStore() })).toMatchObject({ rows: 1 });
+    expect((await h.db.select().from(tmdbWatch)).map((r) => r.filmId)).toEqual([BOTH]);
+    await h.db.delete(tmdbWatch);
   });
 
   it('runs at the start of the server', async () => {

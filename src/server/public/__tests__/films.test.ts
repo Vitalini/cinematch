@@ -1,7 +1,7 @@
 import { eq, inArray, sql } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { DbHandle } from '../../../db/client.ts';
-import { film, filmMood, filmText, person, titleOverride, tmdbDisplay } from '../../../db/schema.ts';
+import { film, filmMood, filmText, person, titleOverride, tmdbDisplay, tmdbWatch } from '../../../db/schema.ts';
 import { byTitle } from '../../../engine/__tests__/fixture-source.ts';
 import { getRuntime } from '../../runtime.ts';
 import { factsResponse, searchResponse, similarResponse } from '../schemas.ts';
@@ -52,6 +52,7 @@ beforeAll(async () => {
   const films = await h.db.select({ id: film.id }).from(film);
   await h.db.delete(tmdbDisplay);
   await h.db.insert(tmdbDisplay).values(films.map(({ id }, i) => ({ filmId: id, tmdbId: 772000000 + i, posterPath: '/quokkaposter.jpg', backdropPath: '/quokkabackdrop.jpg', backdropAsked: true, voteAverage: 7.7125, voteCount: 773001 })));
+  await h.db.insert(tmdbWatch).values(films.map(({ id }, i) => ({ filmId: id, tmdbId: 772000000 + i, regions: { CA: { link: null, stream: ['Quokkaservice'], rent: [], buy: [] } } })));
 }, 120_000);
 beforeEach(async () => void vi.mocked(getRuntime).mockResolvedValue(await runtimeOn(h)));
 afterAll(async () => {
@@ -271,5 +272,6 @@ it('puts no TMDB value, no plot and no embedding text into any answer, and answe
   const withRows = await answers();
   withRows.forEach((text, i) => expect(text, calls[i]![0]).not.toMatch(/tmdb|quokka|77[123]0\d{2}|7\.71|"images"/i));
   await h.db.delete(tmdbDisplay);
+  await h.db.delete(tmdbWatch);
   expect(await answers()).toEqual(withRows);
 });

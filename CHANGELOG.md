@@ -80,6 +80,12 @@ no releases yet.
 
 ### Added
 
+- "Where to watch" in the film details, with the optional TMDB layer: the services that stream, rent or sell the
+  film in the region you choose, the day of the data and the credit of JustWatch. The region stays in
+  your browser. The services never choose a film: for "on Netflix" in a request, the page says so and says
+  where the services are. Run `npm run tmdb:enrich` once more to get the data, then every 25 days.
+- "At home" on New releases: films with a stated streaming, TV or video release. The page also says how many
+  films state no channel.
 - New releases and Coming soon: films first released worldwide in the last 8 weeks, and films expected in
   the next 90 days, from open data. Tonight shows three of them, marks the films that are new since the last
   visit, and links to the full lists at `/new-releases`. A film opens in place, or beside the list on a wide

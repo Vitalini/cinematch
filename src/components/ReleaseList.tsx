@@ -23,7 +23,19 @@ const STEP = 20;
 const LONG_TITLE = 28;
 
 type Group = { title?: string; items: readonly ProfileReleaseItem[] };
+type Channel = 'cinema' | 'home';
 type Profile = { minor: boolean; hasTaste: boolean };
+
+/** A film with a stated release that a person can watch at home. A film that states no channel is left out: nothing is known. */
+const atHome = (item: ProfileReleaseItem) => item.channels.some((c) => c !== 'cinema');
+
+/** What the list says when no film passes the filters that are on. */
+const noMatchOf = (cinema: boolean, home: boolean) =>
+  cinema && home
+    ? { id: 'no-both', title: t.releases.noBoth, text: t.releases.noBothText }
+    : home
+      ? { id: 'no-home', title: t.releases.noHome, text: t.releases.noHomeText }
+      : { id: 'no-cinema', title: t.releases.noCinema, text: t.releases.noCinemaText };
 
 /** The films to come under the month of their release; they arrive in the order of their days. */
 function byMonth(items: readonly ProfileReleaseItem[]): Group[] {
@@ -65,20 +77,21 @@ export function ReleaseList({ view, company }: { view: ReleaseListWindow; compan
   const [order, setOrder] = useState<ReleaseOrder>('views');
   const [limit, setLimit] = useState(STEP);
   const [selected, setSelected] = useState<string | null>(null);
-  const [cinema, setCinema] = useState(useSearchParams().get('channel') === 'cinema');
-  const cinemaOnly = cinema && !soon;
+  const [channels, setChannels] = useState<readonly Channel[]>(useSearchParams().getAll('channel').filter((c) => c === 'cinema' || c === 'home'));
+  const cinemaOnly = channels.includes('cinema') && !soon;
+  const homeOnly = channels.includes('home') && !soon;
   const releases = useReleases(profile != null, { window: view, order, company });
   const before = useVisitBefore();
   const saves = useReleaseSaves();
   const wide = useWide();
   const listBox = useRef<HTMLDivElement>(null);
-  const cinemaBox = useRef<HTMLInputElement>(null);
+  const filters = useRef<HTMLDivElement>(null);
 
   const list = releases.status === 'done' ? releases.list : null;
   const loading = !failed && releases.status === 'loading';
   const restricted = profile?.minor || list?.company === 'kids';
   const all = list && !(soon && restricted) ? list.items : [];
-  const matches = (items: readonly ProfileReleaseItem[]) => (cinemaOnly ? items.filter((i) => i.cinemaRelease) : items);
+  const matches = (items: readonly ProfileReleaseItem[]) => items.filter((i) => (!cinemaOnly || i.cinemaRelease) && (!homeOnly || atHome(i)));
   const found = matches(all);
   const items = soon ? found.slice(0, limit) : found;
   const byTaste = order === 'taste' && !soon;
@@ -86,12 +99,12 @@ export function ReleaseList({ view, company }: { view: ReleaseListWindow; compan
   const groups: Group[] = soon ? byMonth(items) : byTaste ? [{ items: compared }, { title: t.releases.notCompared, items: found.slice(compared.length) }] : [{ items }];
   const current = items.find((i) => i.id === selected) ?? items[0];
 
-  /** The filter stands in the address, so a reload and Back keep it. */
-  const filter = (on: boolean) => {
-    setCinema(on);
+  /** The filters stand in the address, so a reload and Back keep them. */
+  const filter = (next: readonly Channel[]) => {
+    setChannels(next);
     const url = new URL(window.location.href);
-    if (on) url.searchParams.set('channel', 'cinema');
-    else url.searchParams.delete('channel');
+    url.searchParams.delete('channel');
+    for (const channel of next) url.searchParams.append('channel', channel);
     window.history.replaceState(null, '', url);
   };
   const showMore = () => {
@@ -119,13 +132,14 @@ export function ReleaseList({ view, company }: { view: ReleaseListWindow; compan
   else if (list && all.length === 0) state = <State id="no-match" title={soon ? t.releases.noSoon : t.releases.noMatch} text={restricted ? t.releases.ratedOnly : undefined} />;
   else if (list && items.length === 0)
     state = (
-      <State id="no-cinema" title={t.releases.noCinema} text={t.releases.noCinemaText}>
+      <State {...noMatchOf(cinemaOnly, homeOnly)}>
         <button
           type="button"
           className="button"
           onClick={() => {
-            filter(false);
-            cinemaBox.current?.focus();
+            const first = cinemaOnly ? 0 : 1;
+            filter([]);
+            filters.current?.querySelectorAll('input')[first]?.focus();
           }}
         >
           {t.releases.clearFilter}
@@ -164,11 +178,20 @@ export function ReleaseList({ view, company }: { view: ReleaseListWindow; compan
         {tools && (
           <div className="lists-head release-tools">
             {!soon && (
-              <label className="release-filter">
-                <input ref={cinemaBox} type="checkbox" checked={cinemaOnly} onChange={(e) => filter(e.target.checked)} />
-                {cinemaOnly ? <SquareCheck className="icon release-box" aria-hidden="true" /> : <Square className="icon release-box" aria-hidden="true" />}
-                {t.releases.cinemaOnly}
-              </label>
+              <div ref={filters} className="release-filters">
+                {(
+                  [
+                    ['cinema', t.releases.cinemaOnly, cinemaOnly],
+                    ['home', t.releases.homeOnly, homeOnly],
+                  ] satisfies Array<[Channel, string, boolean]>
+                ).map(([channel, label, on]) => (
+                  <label key={channel} className="release-filter">
+                    <input type="checkbox" checked={on} onChange={() => filter(on ? channels.filter((c) => c !== channel) : [...channels, channel])} />
+                    {on ? <SquareCheck className="icon release-box" aria-hidden="true" /> : <Square className="icon release-box" aria-hidden="true" />}
+                    {label}
+                  </label>
+                ))}
+              </div>
             )}
             <span className="lists-order" data-asking={asking || undefined}>
               <ArrowDownUp className="icon" aria-hidden="true" />
@@ -184,6 +207,11 @@ export function ReleaseList({ view, company }: { view: ReleaseListWindow; compan
               {!choice && <span>{soon ? t.releases.byDay : t.releases.order}</span>}
             </span>
           </div>
+        )}
+        {homeOnly && tools && (
+          <p className="release-count" data-testid="releases-unstated">
+            {list ? t.releases.unstated(all.filter((i) => i.channels.length === 0).length) : '\u00a0'}
+          </p>
         )}
         {list?.stale && list.empty !== 'stale' && (
           <p className="release-note" data-testid="releases-stale">

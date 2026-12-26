@@ -63,6 +63,12 @@ export function Overview() {
                   {o.hidden} {t.admin.count(data.admin.hidden)} · {o.edited} {t.admin.count(data.admin.edited)} · {o.added} {t.admin.count(data.admin.added)}
                 </dd>
               </div>
+              {data.watch && (
+                <div>
+                  <dt>{o.watch}</dt>
+                  <dd>{o.watchDays(data.watch.lastFetched, data.watch.showsUntil)}</dd>
+                </div>
+              )}
             </dl>
           </section>
 

@@ -1,5 +1,6 @@
 import { sql, type SQL } from 'drizzle-orm';
 import { tmdbImagePath } from '../data/tmdb/client.ts';
+import { oldestWatch } from '../data/tmdb/watch.ts';
 import type { Db } from '../db/client.ts';
 import { ERA_IDS, ERA_YEARS } from '../engine/about.ts';
 import { NO_RULE, type Suitability } from '../engine/age.ts';
@@ -41,6 +42,8 @@ export interface FilmView {
   tmdb?: { voteAverage: number | null; voteCount: number | null };
   /** The images the film has, each with the tag for its address (`filmImageAddress`). Present only while film images are on. */
   images?: { poster?: string; backdrop?: string };
+  /** The server can say where to watch the film, by region (`GET /api/v1/films/{id}/watch`). Present only while that may show. */
+  watch?: true;
 }
 
 type FilmViewRow = {
@@ -65,6 +68,7 @@ type FilmViewRow = {
   complexity: number | null;
   critic_scores: Array<{ value: number }> | null;
   award_wins: number;
+  watch: boolean;
   directors: string[];
 };
 
@@ -72,6 +76,7 @@ type FilmViewRow = {
 interface Shown {
   rating: boolean;
   images: boolean;
+  watch: boolean;
 }
 
 function imageTags(r: FilmViewRow): FilmView['images'] {
@@ -102,8 +107,12 @@ function toView(r: FilmViewRow, today: string, shown: Shown): FilmView {
   if (shown.rating && r.tmdb_id != null) view.tmdb = { voteAverage: r.vote_average, voteCount: r.vote_count };
   const images = shown.images && imageTags(r);
   if (images) view.images = images;
+  if (shown.watch && r.watch) view.watch = true;
   return view;
 }
+
+/** The films without the mark `watch` on those that the age rule refuses (`only`: the films it admits): their section would stay empty. */
+export const watchOnlyOf = (views: readonly FilmView[], only: ReadonlySet<string> | undefined): FilmView[] => views.map((v) => (only?.has(v.id) === false ? { ...v, watch: undefined } : v));
 
 /** The most director names a card names. */
 const MAX_DIRECTORS = 2;
@@ -111,14 +120,16 @@ const MAX_DIRECTORS = 2;
 /** Film views by id, in the order of `ids`; unknown ids are skipped. */
 export async function filmViews(db: Db, ids: readonly string[], today = requestDay()): Promise<FilmView[]> {
   if (ids.length === 0) return [];
+  const now = Date.now();
   const res = await db.execute<FilmViewRow>(sql`
     select f.id, f.title, f.year, f.release_date::text as release_date, f.runtime_min, f.genre_buckets, f.primary_genre, f.description, f.enwiki_title, t.lead_excerpt,
       d.tmdb_id, d.poster_path, d.backdrop_path, d.vote_average, d.vote_count, m.tone, m.pace, m.intensity, m.complexity, f.critic_scores, f.award_wins,
+      exists (select 1 from tmdb_watch w where w.film_id = f.id and w.tmdb_id = f.tmdb_id and w.fetched_at >= ${oldestWatch(now)}) as watch,
       array(select p.name from unnest(f.director_qids) with ordinality as q(person_id, n) join person p on p.id = q.person_id order by q.n limit ${MAX_DIRECTORS}) as directors
     from ${filmEffective} f left join film_text t on t.film_id = f.id left join ${moodEffective} m on m.film_id = f.id
-      left join (select * from tmdb_display where ${freshRows(Date.now())}) d on d.film_id = f.id
+      left join (select * from tmdb_display where ${freshRows(now)}) d on d.film_id = f.id
     where f.id = any(${textArray(ids)})`);
-  const shown = { rating: tmdbDisplayOn(), images: filmImagesOn() };
+  const shown = { rating: tmdbDisplayOn(), images: filmImagesOn(), watch: tmdbDisplayOn() };
   const byId = new Map(res.rows.map((r) => [r.id, toView(r, today, shown)]));
   return ids.flatMap((id) => byId.get(id) ?? []);
 }

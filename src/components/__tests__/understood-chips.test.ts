@@ -12,6 +12,25 @@ const removable = (testId: string, text: string, value = '') =>
 const render = (understood: Understood, props: Partial<Parameters<typeof UnderstoodChips>[0]> = {}) => renderToStaticMarkup(createElement(UnderstoodChips, { understood, onDrop: () => {}, ...props }));
 const notUsed = (understood: Understood) => renderToStaticMarkup(createElement(NotUsed, { understood }));
 
+describe('the words that are not used', () => {
+  const line = (unknown: string[], watch?: boolean) => renderToStaticMarkup(createElement(NotUsed, { understood: { company: 'solo', unknown }, watch }));
+
+  it('send a person who typed a service to the panel of a film, only when the panel can name services', () => {
+    for (const name of ['on Netflix', 'Disney+', 'hbo max', 'on Peacock']) {
+      expect(line([name], true), name).toBe(`<ul class="dropped-list"><li class="note" data-testid="understood-service">${t.understood.service([name])}</li></ul>`);
+      expect(line([name])).toBe(`<ul class="dropped-list"><li class="note" data-testid="understood-unknown">${t.understood.notUsed([name])}</li></ul>`);
+    }
+    expect(line(['subtitled', 'in 4k'], true)).toBe(line(['subtitled', 'in 4k']));
+  });
+
+  it('say of a service only that it sets no limit, and of the other words that nothing is known', () => {
+    const html = line(['in 4k', 'on Netflix', 'Hulu'], true);
+    expect(html).toContain(`>${t.understood.notUsed(['in 4k'])}<`);
+    expect(html).toContain(`>${t.understood.service(['on Netflix', 'Hulu'])}<`);
+    expect(t.understood.service(['on Netflix'])).not.toContain('does not know');
+  });
+});
+
 describe('understood chips', () => {
   it('names the never genres and the ceiling that apply', () => {
     const html = render({ company: 'solo', moodId: 'scary', without: ['horror', 'thriller'], ceiling: 'gentle' });

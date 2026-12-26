@@ -10,7 +10,7 @@ import type { Row, WikidataClient } from '../../../data/wikidata/client.ts';
 import { refreshFacts } from '../../../data/wikidata/refresh.ts';
 import { openDb, type DbHandle } from '../../../db/client.ts';
 import { loadFixtureCatalog } from '../../../db/fixture-catalog.ts';
-import { film, filmMood, filmText, newRelease, tmdbDisplay } from '../../../db/schema.ts';
+import { film, filmMood, filmText, newRelease, tmdbDisplay, tmdbWatch } from '../../../db/schema.ts';
 import { jobParams } from '../../../components/admin/job-format.ts';
 import { t } from '../../../i18n/index.ts';
 import { createPgSource } from '../../candidates.ts';
@@ -180,7 +180,7 @@ describe('catalog job kinds', () => {
         fetch: (async (url: string) => {
           asked.push(String(url));
           onAsk();
-          return Response.json({ poster_path: '/p.jpg', backdrop_path: '/b.jpg', vote_average: 7, vote_count: 9 });
+          return Response.json({ poster_path: '/p.jpg', backdrop_path: '/b.jpg', vote_average: 7, vote_count: 9, 'watch/providers': { results: {} } });
         }) as typeof fetch,
       });
       vi.stubEnv('TMDB_API_TOKEN', 'test-token');
@@ -211,16 +211,22 @@ describe('catalog job kinds', () => {
     it('purges every row with its backdrop', async () => {
       expect(await h.db.$count(tmdbDisplay, sql`backdrop_path is not null`)).toBe(5);
       strayImage();
-      expect(await run('tmdb-purge')).toMatchObject({ status: 'done', result: { deleted: 5 } });
+      expect(await run('tmdb-purge')).toMatchObject({ status: 'done', result: { deleted: 10 } });
       expect(images()).toEqual([]);
       expect(await h.db.$count(tmdbDisplay)).toBe(0);
+      expect(await h.db.$count(tmdbWatch)).toBe(0);
     });
 
-    it('ends with SKIP and no request without a token', async () => {
-      vi.stubEnv('TMDB_API_TOKEN', '');
+    it.each([
+      ['TMDB_API_TOKEN', '', 'TMDB_API_TOKEN not set'],
+      ['TMDB_DISPLAY', 'off', 'TMDB_DISPLAY is off'],
+    ])('ends with SKIP, no request and no row with %s=%s', async (name, value, reason) => {
+      vi.stubEnv('TMDB_API_TOKEN', 'test-token');
+      vi.stubEnv(name, value);
       const before = asked.length;
-      expect(await run('tmdb-enrich')).toMatchObject({ status: 'done', log: ['SKIP: TMDB_API_TOKEN not set'] });
+      expect(await run('tmdb-enrich')).toMatchObject({ status: 'done', log: [`SKIP: ${reason}`] });
       expect(asked).toHaveLength(before);
+      expect((await h.db.$count(tmdbDisplay)) + (await h.db.$count(tmdbWatch))).toBe(0);
     });
   });
 

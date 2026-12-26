@@ -780,6 +780,27 @@ An independent review of PR B gave 11 more findings, before any run. Each has it
 | U5b, U7 | A typed "for the kids" is the part `company`, the form's "With kids" is `form_company`, and `understood.typedKids` says that the text asks for it. | One tap took both away. The limit of length and the one of fame are two items already. |
 | U5b, U7 | The closed line of limits shows the smallest length that holds, the seed's included. | It said "Any length" while "shorter" kept the films under the seed's length. |
 | U7 | 1d asks through `answerRequest`. | It called the core itself and passed the age rule on its own, so it could not see a route that loses the viewer. |
+| U8 | "Stream" holds the subscription services, the free ones and those with advertisements. | The plan names three groups. Without the free services the page would say "No service known" about a film that one of them streams. |
+| U8 | An answer without the part `watch/providers` writes no row; only an answer with an empty list writes an empty row. | An empty row says "no service known". Nothing is known when the part is missing. |
+| U8 | No link is stored. The credit links to the page of the film at TMDB, built from its id, and not to the page of that film and country (KTD10). | The page of a country names the region in its address, so a click would tell it to TMDB. |
+| U8 | The regular clean-up deletes watch data past 30 days too, and "deleted" and "dropped" count the rows of both tables. | The clean-up already runs at the start of the server and with the layer off. |
+| U8 | The Admin overview has one new line with the two days, only while the layer is on. | KTD10 asks for it, and no other unit names that page. |
+| U8 | The import ban now also covers `conditions`, `text-words`, `releases` and `release-list`. | They choose films or read the text of a request, and the list did not have them. |
+| U8 | The terms were not read again in this unit. It is a step before the first live fetch. | The unit was done without a request to TMDB. |
+| U9 | Each film view that the server sends carries `watch: true` when its services can show now. The section and the sentence about a typed service depend on it. | A film that was never fetched, or whose data is too old, then has no section from the first paint, and no request is needed to find that out. |
+| U9 | The browser asks for the services when the section comes on the screen, not when the page loads. | A page holds the closed details of many films. |
+| U9 | A load that fails shows "Couldn't load the services." with Try again. | To remove the section would move the text under it. |
+| U9 | A list longer than three lines is cut, with "Show all". | The place of the answer is reserved before it comes, so its height must be known. |
+| U9 | "Cinema releases" keeps its name. "At home" stands beside it, and both together mean both kinds of release. | "In cinemas" would say that a film is there now, and no source holds showtimes. |
+| U9 | Reset profile does not clear the region. | It is a setting of the browser, as the theme is, and not part of the profile. |
+| U8 | The job renews services older than 15 days, not 25. | Rows of exactly 25 days were skipped by the run on day 25 and went out of date on day 30, before the next run. |
+| U8 | Each row has the time of its own answer, not the start of the run. | "Checked on" names a day, and a run can pass midnight. |
+| U8 | The job asks for nothing while `TMDB_DISPLAY=off`, also not for ratings and images. | One request fills both tables, and nothing of it may show. |
+| U8 | The hourly clean-up of empty profiles now also deletes old TMDB rows, and runs on a read of a profile, not only when one starts. | A browser that keeps its profile never starts one, so old rows would stay until a restart. |
+| U8 | The import ban also covers the order of genres, the age rules, the marks, the answers, the series and the release data. | They shape picks or lists, and the ban did not have them. |
+| U9 | A film that the age rule refuses now has no `watch: true` in the lists and the rated films. | The section showed the choice of a region, then went away. |
+| U9 | Details opened again ask again. | A page left open would keep an answer past its last day. |
+| U9 | With the layer on, a typed service has its own sentence in place of "CineMatch does not know this about its films". | The details of the film name its services, so that sentence was wrong. |
 
 ## Result
 

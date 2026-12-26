@@ -17,7 +17,7 @@ export async function admittedFor(rt: Pick<Runtime, 'admitted'>, viewer: Viewer 
   return anyRule(rule) ? rt.admitted({ ...rule, kids }) : undefined;
 }
 
-export const profileViewer = async (rt: Pick<Runtime, 'db'>, profileId: string | null): Promise<Viewer | undefined> =>
+const profileViewer = async (rt: Pick<Runtime, 'db'>, profileId: string | null): Promise<Viewer | undefined> =>
   profileId ? viewerOf((await loadAboutYou(rt.db, profileId)).birthYear) : undefined;
 
 /**

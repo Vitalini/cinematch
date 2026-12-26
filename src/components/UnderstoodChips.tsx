@@ -5,6 +5,7 @@ import { axisWords, eitherOf, genreLabel, joinWords, t } from '../i18n/index.ts'
 import type { Understood } from '../server/recommend-core.ts';
 import type { RecommendBody } from '../server/recommend-service.ts';
 import type { Removal } from '../server/request-parts.ts';
+import { namesService } from '../server/service-words.ts';
 
 /** One chip: its text, the part of the request it takes back when it has a remove mark, and what a test picks it out by. */
 interface Chip {
@@ -111,15 +112,22 @@ export function UnderstoodChips({
   );
 }
 
-/** The words of the request that set nothing: those the catalogue knows nothing about, then each phrase that was read and left out, with the reason. */
-export function NotUsed({ understood }: { understood?: Understood }) {
+/** The words of the request that set nothing: those the catalogue knows nothing about, then each phrase that was read and left out, with the reason. `watch`: the picks can say where to watch them. */
+export function NotUsed({ understood, watch = false }: { understood?: Understood; watch?: boolean }) {
   const { unknown = [], dropped = [] } = understood ?? {};
   if (unknown.length + dropped.length === 0) return null;
+  const services = watch ? unknown.filter(namesService) : [];
+  const rest = unknown.filter((words) => !services.includes(words));
   return (
     <ul className="dropped-list">
-      {unknown.length > 0 && (
+      {rest.length > 0 && (
         <li className="note" data-testid="understood-unknown">
-          {t.understood.notUsed(unknown)}
+          {t.understood.notUsed(rest)}
+        </li>
+      )}
+      {services.length > 0 && (
+        <li className="note" data-testid="understood-service">
+          {t.understood.service(services)}
         </li>
       )}
       {dropped.map((d) => (

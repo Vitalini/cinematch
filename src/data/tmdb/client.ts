@@ -1,5 +1,6 @@
 import { realSleep } from '../http-cache.ts';
 import { RateLimitError, retryAfterMs } from '../wikidata/client.ts';
+import { parseWatch, type WatchByRegion } from './watch.ts';
 
 export const TMDB_API = 'https://api.themoviedb.org/3';
 /** TMDB allows about 40 requests per second; the client stays at half of that. */
@@ -11,6 +12,8 @@ export interface TmdbMovie {
   backdropPath: string | null;
   voteAverage: number | null;
   voteCount: number | null;
+  /** The services by region, or null when the answer does not hold that part. */
+  watch: WatchByRegion | null;
 }
 
 export interface TmdbClientOptions {
@@ -61,7 +64,7 @@ export function createTmdbClient(opts: TmdbClientOptions): TmdbClient {
       stats.requests++;
       let res: Response;
       try {
-        res = await doFetch(`${TMDB_API}/movie/${tmdbId}`, {
+        res = await doFetch(`${TMDB_API}/movie/${tmdbId}?append_to_response=watch/providers`, {
           headers: { Authorization: `Bearer ${opts.token}`, Accept: 'application/json' },
           signal: AbortSignal.timeout(timeoutMs),
         });
@@ -82,7 +85,13 @@ export function createTmdbClient(opts: TmdbClientOptions): TmdbClient {
       if (res.status === 404) return null;
       if (res.ok) {
         const body = (await res.json()) as Record<string, unknown>;
-        return { posterPath: tmdbImagePath(body.poster_path), backdropPath: tmdbImagePath(body.backdrop_path), voteAverage: num(body.vote_average), voteCount: num(body.vote_count) };
+        return {
+          posterPath: tmdbImagePath(body.poster_path),
+          backdropPath: tmdbImagePath(body.backdrop_path),
+          voteAverage: num(body.vote_average),
+          voteCount: num(body.vote_count),
+          watch: parseWatch(body['watch/providers']),
+        };
       }
       if (res.status < 500 || ++failures > maxRetries) throw new Error(`TMDB HTTP ${res.status} for movie ${tmdbId}`);
       await sleep(2 ** failures * 1000);
