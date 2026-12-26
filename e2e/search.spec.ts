@@ -30,6 +30,32 @@ test('a new profile starts with the field alone; a title typed without its accen
   await expect(amelie.getByTestId('row-line')).toContainText(t.search.rated.ok);
 });
 
+test('a title typed with its year is the film itself, not the closest one', async ({ page }) => {
+  await page.goto('/search');
+  await field(page).fill('Memento (2000)');
+  await expect(page.getByTestId('search-film').first()).toContainText('Memento');
+  await expect(page.getByTestId('search-closest')).toHaveCount(0);
+  // No film of that title is from this year: the closest titles, as for any other miss.
+  await field(page).fill('Memento (1987)');
+  await expect(page.getByTestId('search-closest')).toHaveText(t.search.closest);
+  await expect(searchRow(page, 'Memento')).toBeVisible();
+});
+
+test('Find with nothing, spaces or one letter says what the field needs', async ({ page }) => {
+  await page.goto('/search');
+  const line = page.getByTestId('search-scope');
+  for (const text of ['', '   ', 'm']) {
+    await field(page).fill(text);
+    await expect(line).toHaveText(t.search.help);
+    await page.getByRole('button', { name: t.search.submit, exact: true }).click();
+    await expect(line).toHaveText(t.search.short);
+    await expect(field(page)).toBeFocused();
+  }
+  await field(page).fill('memento');
+  await expect(line).toHaveText(t.search.help);
+  await expect(searchRow(page, 'Memento')).toBeVisible();
+});
+
 test('the start offers the recent searches and the films this profile loved', async ({ page }) => {
   await page.goto('/search?q=memento');
   await expect(searchRow(page, 'Memento')).toBeVisible();
@@ -81,25 +107,31 @@ test('Undo of a new rating puts back the list mark and the old rating under it',
   const list = row.locator('[data-action="watchlist"]');
   await expect(line).toContainText(t.search.rated.loved);
   await list.click();
-  await expect(line).toHaveText(t.search.onList);
+  const both = `${t.search.rated.loved} · ${t.search.onList}`;
+  await expect(line).toHaveText(both);
   await expect.poll(stored).toBe(true);
 
   await openRow(row);
   await row.getByRole('radio', { name: t.rating.ok, exact: true }).click();
-  await expect(line).toContainText(t.search.rated.ok);
+  await expect(line).toHaveText(t.search.rated.ok);
   await expect(message(page)).toContainText(t.rating.saved('Memento', t.rating.ok));
   expect(await stored()).toBe(false);
 
   await row.getByRole('button', { name: t.actions.undo, exact: true }).click();
   await expect(page.getByTestId('lists-status')).toHaveText(t.actions.undoneOnly);
-  await expect(line).toHaveText(t.search.onList);
+  await expect(line).toHaveText(both);
   await expect(list).toHaveText(t.actions.onList);
   expect(await stored()).toBe(true);
-  // Taken off the list, the film has the rating it had before.
-  await list.click();
-  await expect(line).toContainText(t.search.rated.loved);
+  // A cleared rating leaves the list mark, and its Undo puts the rating back under it.
+  await row.getByRole('radio', { name: t.rating.loved, exact: true }).click();
+  await expect(line).toHaveText(t.search.onList);
+  await row.getByRole('button', { name: t.actions.undo, exact: true }).click();
+  await expect(line).toHaveText(both);
+  await expect(page.getByTestId('lists-status')).toHaveText(t.actions.undoneOnly);
   await page.reload();
-  await expect(line).toContainText(t.search.rated.loved);
+  await expect(line).toHaveText(both);
+  await list.click();
+  await expect(line).toHaveText(t.search.rated.loved);
 });
 
 test('Undo of the first rating of a film leaves it with no rating and off the list', async ({ page }) => {
@@ -170,6 +202,33 @@ test('a rating chosen while Undo puts the list mark back stays on the row', asyn
   endRating();
   await expect(message(page)).toContainText(t.rating.saved('Memento', t.rating.loved));
   await expect(line).toContainText(t.search.rated.loved);
+});
+
+test('a film keeps its waiting rating through a new search, and the marks are saved in the order of the taps', async ({ page }) => {
+  await startProfile(page);
+  await page.goto('/search?q=villeneuve');
+  let answer = () => {};
+  const held = new Promise<void>((resolve) => (answer = resolve));
+  await page.route('**/api/v1/reactions', async (route) => {
+    await held;
+    await route.continue();
+  });
+  for (const title of ['Dune', 'Arrival']) {
+    await openRow(searchRow(page, title));
+    await searchRow(page, title).getByRole('radio', { name: t.rating.loved, exact: true }).click();
+  }
+  await field(page).fill('arrival');
+  const row = searchRow(page, 'Arrival');
+  await expect(searchRow(page, 'Dune')).toHaveCount(0);
+  await expect(row.getByTestId('row-line')).toContainText(t.search.rated.loved);
+  await row.locator('[data-action="watchlist"]').click();
+  const saved = page.waitForResponse((r) => r.request().postDataJSON()?.kind === 'watchlist');
+  answer();
+  expect((await saved).ok()).toBe(true);
+  const both = `${t.search.rated.loved} · ${t.search.onList}`;
+  await expect(row.getByTestId('row-line')).toContainText(both);
+  await page.reload();
+  await expect(row.getByTestId('row-line')).toContainText(both);
 });
 
 test('a hidden film leaves its row, which keeps Undo', async ({ page }) => {

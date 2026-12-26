@@ -8,8 +8,8 @@ import type { SearchAnswer, SearchHit, SeedFilm } from '../server/api.ts';
 import type { RatingLevel } from '../server/rating.ts';
 import type { PersonHit } from '../server/search.ts';
 import { api, isAbort } from './api-client.ts';
-import { removeFromList, sendReaction } from './feedback-client.ts';
 import { filmFacts } from './film-label.ts';
+import { marksOf } from './film-taps.ts';
 import { DetailSection, FilmDetail } from './FilmDetail.tsx';
 import { FilmRow } from './FilmRow.tsx';
 import { LinkRow } from './LinkRow.tsx';
@@ -18,7 +18,7 @@ import { RatingChoice } from './RatingChoice.tsx';
 import { forgetSearches, recentSearches, rememberSearch } from './recent-searches.ts';
 import { SeriesRow } from './SeriesCard.tsx';
 import { noteRating } from './tonight-session.ts';
-import { storedRating, useRatings } from './useRatings.ts';
+import { usePageMarks, useRatings, type PageMarks } from './useRatings.ts';
 import { useRowChanges, type RowChanges } from './useRowChanges.tsx';
 
 type FilmHit = Extract<SearchHit, { kind: 'film' }>;
@@ -52,7 +52,10 @@ export function SearchResults({ initial: first, person, loved }: { initial: Sear
   const [q, setQ] = useState(initial.query);
   const [load, setLoad] = useState<Load>(person || initial.query.length >= MIN_QUERY ? { status: 'done', answer: initial } : { status: 'idle' });
   const [recent, setRecent] = useState<readonly string[]>([]);
+  /** A search for fewer letters than it needs was sent; the next change of the field clears it. */
+  const [short, setShort] = useState(false);
   const inFlight = useRef<AbortController | null>(null);
+  const page = usePageMarks();
   const field = useRef<HTMLInputElement>(null);
   const query = q.trim();
   const { suitability } = load.status === 'done' ? load.answer : initial;
@@ -72,6 +75,7 @@ export function SearchResults({ initial: first, person, loved }: { initial: Sear
     inFlight.current = ctrl;
     const timer = setTimeout(() => {
       setLoad({ status: 'loading' });
+      page.forget();
       api<SearchAnswer>(`/api/v1/search?q=${encodeURIComponent(text)}`, { signal: ctrl.signal })
         .then((answer) => setLoad({ status: 'done', answer }))
         .catch((err) => !isAbort(err) && setLoad({ status: 'error' }));
@@ -80,11 +84,16 @@ export function SearchResults({ initial: first, person, loved }: { initial: Sear
   };
   const type = (text: string) => {
     setQ(text);
+    setShort(false);
     if (text.trim() !== query) search(text.trim(), DEBOUNCE_MS);
   };
   const submit = (e: FormEvent) => {
     e.preventDefault();
-    if (query.length < MIN_QUERY) return;
+    if (query.length < MIN_QUERY) {
+      setShort(true);
+      field.current?.focus();
+      return;
+    }
     remember(query);
     if (load.status !== 'done' || load.answer.query !== query) search(query);
   };
@@ -124,8 +133,8 @@ export function SearchResults({ initial: first, person, loved }: { initial: Sear
             <ArrowRight className="icon" aria-hidden="true" />
           </button>
         </div>
-        <p className="help" data-testid="search-scope">
-          {suitability ? t.search.limited[suitability] : t.search.help}
+        <p className="help" aria-live="polite" data-testid="search-scope">
+          {short && query.length < MIN_QUERY ? t.search.short : suitability ? t.search.limited[suitability] : t.search.help}
         </p>
       </form>
 
@@ -173,7 +182,7 @@ export function SearchResults({ initial: first, person, loved }: { initial: Sear
       {load.status === 'done' && (
         // A press in the results says the search was worth keeping.
         <div className="search-groups" onClickCapture={() => remember(query)}>
-          <Answer key={load.answer.query} answer={load.answer} person={shownPerson} />
+          <Answer key={load.answer.query} answer={load.answer} person={shownPerson} page={page} />
         </div>
       )}
     </div>
@@ -219,47 +228,30 @@ function Found({ answer: { query, results, people, closest } }: { answer: Search
   );
 }
 
-/** The groups of one answer, or one person's films. The changes made in the rows live as long as it shows. */
-function Answer({ answer, person }: { answer: SearchAnswer; person?: PersonHit }) {
+/** The groups of one answer, or one person's films. The messages in the rows live as long as it shows, the saves on their way as long as the page. */
+function Answer({ answer, person, page }: { answer: SearchAnswer; person?: PersonHit; page: PageMarks }) {
   const changes = useRowChanges();
-  /** The films whose list mark changed here: on the list or not. */
-  const [listed, setListed] = useState<ReadonlyMap<string, boolean>>(new Map());
-  /** The films put on the list here over a rating, which the mark hides until it goes. */
-  const [unrated, setUnrated] = useState<ReadonlySet<string>>(new Set());
-  const hideRating = (id: string, on: boolean) => setUnrated((s) => new Set(on ? [...s, id] : [...s].filter((x) => x !== id)));
-  const ratings = useRatings({
-    say: changes.say,
-    onChanged: (id, from, to) => {
-      noteRating(id, from, to);
-      if (to) hideRating(id, false);
-    },
-  });
+  const ratings = useRatings({ page, say: changes.say, onChanged: (id, from, to) => noteRating(id, from.rating, to.rating) });
   const films = answer.results.filter((h) => h.kind === 'film');
   const series = answer.results.filter((h) => h.kind === 'series');
   const top = films.find((h) => !h.via)?.film;
 
   const filmRow = (hit: FilmHit) => {
-    const { film, state } = hit;
-    const stored = storedRating(state.seenKind, state.rating);
-    const level = unrated.has(film.id) ? null : ratings.levelOf(film.id, stored);
-    const marked = listed.get(film.id) ?? state.onList;
-    const onList = marked && !level;
-    const show = (on: boolean) => () => {
-      setListed((m) => new Map(m).set(film.id, on));
-      hideRating(film.id, on);
-    };
-    const add = { save: () => sendReaction(film.id, 'watchlist'), show: show(true) };
-    const take = { save: () => removeFromList(film.id, 'watchlist'), show: show(false) };
+    const { film } = hit;
+    const initial = marksOf(hit.state);
+    const { rating, onList } = ratings.marksOf(film.id, initial);
     return (
       <SearchFilmRow
         key={film.id}
         film={film}
         reason={person ? undefined : reasonOf(hit)}
-        level={level}
+        level={ratings.levelOf(film.id, initial)}
+        seen={rating != null}
         onList={onList}
-        changes={changes}
-        onToggleList={() => (onList ? changes.change(film.id, t.actions.removed(film.title), take, add) : changes.change(film.id, t.actions.added(film.title), add, take))}
-        onRate={(next) => void ratings.rate(film, next, stored, onList ? () => hideRating(film.id, true) : undefined)}
+        row={changes.row(film.id)}
+        onToggleList={() => void ratings.mark(film, onList ? { list: 'watchlist' } : { kind: 'watchlist' }, { initial, text: (onList ? t.actions.removed : t.actions.added)(film.title) })}
+        onRate={(next) => void ratings.rate(film, next, initial)}
+        onHide={() => void ratings.mark(film, { kind: 'hide' }, { initial, text: t.actions.hidden(film.title), done: (hidden) => changes.mark(film.id, hidden) })}
       />
     );
   };
@@ -305,29 +297,26 @@ function SearchFilmRow({
   film,
   reason,
   level,
+  seen,
   onList,
-  changes,
+  row,
   onToggleList,
   onRate,
+  onHide,
 }: {
   film: FilmHit['film'];
   reason?: string;
   level: RatingLevel | null;
+  /** Marked as seen, rated or not. */
+  seen: boolean;
   onList: boolean;
-  changes: RowChanges;
+  row: ReturnType<RowChanges['row']>;
   onToggleList(): void;
   onRate(next: RatingLevel | null): void;
+  onHide(): void;
 }) {
   const [open, setOpen] = useState(false);
   const listAction = onList ? t.actions.onList : t.actions.watchlist;
-  const state = level ? t.search.rated[level] : onList && t.search.onList;
-  const hide = () =>
-    changes.leave(
-      film.id,
-      t.actions.hidden(film.title),
-      () => sendReaction(film.id, 'hide'),
-      () => removeFromList(film.id, 'hidden'),
-    );
   return (
     <FilmRow
       id={film.id}
@@ -335,7 +324,7 @@ function SearchFilmRow({
       title={film.title}
       art={film}
       facts={filmFacts(film)}
-      line={[state, reason].filter(Boolean).join(' · ')}
+      line={[level ? t.search.rated[level] : seen && t.search.seen, onList && t.search.onList, reason].filter(Boolean).join(' · ')}
       action={
         <button type="button" className="button button-ghost button-small film-row-action" aria-pressed={onList} aria-label={t.search.actionLabel(listAction, film.title)} onClick={onToggleList} data-action="watchlist">
           {onList ? <Check className="icon" aria-hidden="true" /> : <Plus className="icon" aria-hidden="true" />}
@@ -344,14 +333,20 @@ function SearchFilmRow({
       }
       open={open}
       onOpen={() => setOpen((o) => !o)}
-      {...changes.row(film.id)}
+      {...row}
     >
       {open && (
         <FilmDetail film={film}>
           <DetailSection title={t.detail.seen}>
             <RatingChoice title={film.title} value={level} onChange={onRate} />
+            {/* A tap on the checked level takes a rated film off History; a film with no rating has no such level. */}
+            {seen && !level && (
+              <button type="button" className="link-button" onClick={() => onRate(null)} data-action="not_seen">
+                {t.actions.notSeen}
+              </button>
+            )}
           </DetailSection>
-          <button type="button" className="link-button film-row-remove" onClick={hide} data-action="hide">
+          <button type="button" className="link-button film-row-remove" onClick={onHide} data-action="hide">
             {t.actions.hide}
           </button>
         </FilmDetail>

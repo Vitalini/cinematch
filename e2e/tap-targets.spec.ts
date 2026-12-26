@@ -64,6 +64,8 @@ test('every control is at least 44 px in its smaller side on a 390 px phone', as
   await page.getByTestId('onboarding-continue').click();
   await expect(page).toHaveURL(/\/$/);
 
+  await expect(page.getByTestId('film-card')).toHaveCount(5);
+  await page.getByTestId('request-change').click();
   await expect(page.locator('.taste-note')).toBeVisible();
   await page.getByRole('button', { name: /^Cozy/ }).click();
   const cards = page.getByTestId('film-card');

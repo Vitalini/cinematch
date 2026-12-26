@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 import { startProfile } from './profile-helpers.ts';
 import { openPacks, showAllFilms } from './taste.ts';
 import { t } from '../src/i18n/index.ts';
@@ -35,6 +35,12 @@ async function save(page: Page) {
   await page.getByTestId('about-continue').click();
   await expect(page.getByTestId('about-step')).toHaveCount(0);
   await expect(page.getByTestId('onboarding-film').first()).toBeVisible();
+}
+/** `above` is in full on the screen and ends over `below`. */
+async function expectNoOverlap(above: Locator, below: Locator) {
+  await expect(above).toBeInViewport({ ratio: 1 });
+  const [a, b] = [(await above.boundingBox())!, (await below.boundingBox())!];
+  expect(a.y + a.height).toBeLessThanOrEqual(b.y);
 }
 /** Opens the form from its row on You. */
 async function edit(page: Page) {
@@ -167,6 +173,7 @@ test('Enter in the film search does not send the form', async ({ page }) => {
   await page.goto('/onboarding');
   const writes: string[] = [];
   page.on('request', (r) => { if (['PATCH', 'POST'].includes(r.method())) writes.push(r.url()); });
+  await page.getByTestId('about-more').click();
   await page.getByTestId('about-film-search').fill('Paddington');
   await expect(page.getByRole('button', { name: t.aboutYou.films.addLabel('Paddington 2'), exact: true })).toBeVisible();
   await page.getByTestId('about-film-search').press('Enter');
@@ -195,6 +202,7 @@ test('genres are disjoint in both directions and at most five can be loved', asy
 
 test('three favourite films become Loved it ratings and a fourth cannot be added', async ({ page }) => {
   await page.goto('/onboarding');
+  await page.getByTestId('about-more').click();
   for (const title of ['Paddington 2', 'Arrival', 'Memento']) await addFilm(page, title, title);
   await expect(page.getByTestId('about-film')).toHaveCount(3);
   await page.getByTestId('about-film-search').fill('Taxi Driver');
@@ -202,6 +210,25 @@ test('three favourite films become Loved it ratings and a fourth cannot be added
   await save(page);
   expect(await profile(page)).toMatchObject({ marked: 3, about: null });
   await expectInHistory(page, { 'Paddington 2': t.rating.loved, Arrival: t.rating.loved, Memento: t.rating.loved });
+});
+
+test('a favourite film sent again after its answer was lost is the same change', async ({ page }) => {
+  await page.goto('/onboarding');
+  await startProfile(page);
+  await page.getByTestId('about-more').click();
+  await addFilm(page, 'Arrival', 'Arrival');
+  const sent: string[] = [];
+  await page.route('**/api/v1/reactions', async (route) => {
+    sent.push(route.request().postDataJSON().tapId);
+    if (sent.length > 1) return route.continue();
+    await route.fetch();
+    await route.abort();
+  });
+  await page.getByTestId('about-continue').click();
+  await expect(page.getByTestId('about-status')).toHaveText(t.aboutYou.filmsFailed);
+  await save(page);
+  expect(sent).toEqual([expect.any(String), sent[0]]);
+  await expectInHistory(page, { Arrival: t.rating.loved });
 });
 
 test('edit pre-fills all answers, saves changes and orders the Taste themes', async ({ page }) => {
@@ -315,6 +342,7 @@ for (const colorScheme of ['light', 'dark'] as const) {
           await expect(page.getByTestId('about-bar')).toBeInViewport({ ratio: 1 });
           await expect(page.getByTestId('about-continue')).toBeInViewport({ ratio: 1 });
           await expect(page.getByTestId('about-skip')).toBeInViewport({ ratio: 1 });
+          if (!populated) await expectNoOverlap(page.getByTestId('about-more'), page.getByTestId('about-bar'));
         }
       }
     });

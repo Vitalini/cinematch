@@ -64,7 +64,7 @@ export function StatsView({ load, onRetry }: { load: StatsLoad; onRetry(): void 
     );
 
   const s = load.stats;
-  if (s.rated === 0)
+  if (s.rated === 0 && s.seen.films === 0)
     return (
       <div className="state" data-testid="stats-empty">
         <BarChart3 className="state-icon" aria-hidden="true" />
@@ -104,7 +104,7 @@ export function StatsView({ load, onRetry }: { load: StatsLoad; onRetry(): void 
       </dl>
 
       <div className="stats-grid">
-        <RatingSplit levels={s.levels.films} title={t.stats.filmRatings} testId="stats-film-ratings" />
+        {ratedAny(s.levels.films) && <RatingSplit levels={s.levels.films} title={t.stats.filmRatings} testId="stats-film-ratings" />}
         {ratedAny(s.levels.series) && <RatingSplit levels={s.levels.series} title={t.stats.seriesRatings} testId="stats-series-ratings" />}
       </div>
 

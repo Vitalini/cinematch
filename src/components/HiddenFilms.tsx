@@ -4,7 +4,7 @@ import { EyeOff } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { t } from '../i18n/index.ts';
 import { isAbort, saveFailure } from './api-client.ts';
-import { fetchLists, removeFromList, sendReaction, type ListEntry } from './feedback-client.ts';
+import { fetchLists, newTapId, sendMark, undoTap, type ListEntry } from './feedback-client.ts';
 import { filmFacts } from './film-label.ts';
 import { FilmArt } from './FilmArt.tsx';
 import { InlineMessage, messageOf, type CardMessage } from './InlineMessage.tsx';
@@ -77,16 +77,19 @@ function HiddenRow({ film, say }: { film: ListEntry['film']; say(text: string): 
     changed.current = false;
   }, [hidden, failed]);
 
-  const setTo = async (next: boolean) => {
+  /** The tap on "Show again". It keeps its id when it is sent again, and its Undo names it. */
+  const tap = useRef('');
+  const setTo = async (next: boolean, again = false) => {
     if (busy.current) return;
     busy.current = true;
     try {
-      await (next ? sendReaction(film.id, 'hide') : removeFromList(film.id, 'hidden'));
+      if (!next && !again) tap.current = newTapId();
+      await (next ? undoTap(tap.current) : sendMark(film.id, { list: 'hidden' }, tap.current));
       setHidden(next);
       setFailed(null);
       say(next ? t.actions.hidden(film.title) : t.hidden.shown(film.title));
     } catch (err) {
-      setFailed(messageOf({ text: t.actions[saveFailure(err)], tone: 'error' as const, onRetry: () => void setTo(next) }));
+      setFailed(messageOf({ text: t.actions[saveFailure(err)], tone: 'error' as const, onRetry: () => void setTo(next, true) }));
     } finally {
       changed.current = true;
       busy.current = false;

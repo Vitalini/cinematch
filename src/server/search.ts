@@ -83,6 +83,8 @@ export type TitleRow = {
   id: string;
   kind: TitleKind;
   title: string;
+  /** The release year of a film, the first year of a series; null or none: not known. */
+  year?: number | null;
   sitelinks: number;
   /** The stored acclaim of a film (`film.quality`); none for a series. */
   quality?: number | null;
@@ -224,6 +226,30 @@ function tierOf(e: TitleEntry, qk: string, qb: string, qGrams: Set<string>): { t
   return { tier: -1, sim: 0 };
 }
 
+/** A key that ends in a year of the cinema, after more than an article: "the conversation 1974". */
+const DATED_RE = /^(?!(?:the|a|an) \d+$)(.+) ((?:18|19|20)\d\d)$/;
+
+/**
+ * The titles a key names with their year: "the conversation 1974" is The Conversation of 1974. A
+ * title must be the words before the year, or start with them at a word end, and have exactly that
+ * year. A title can itself end in a number ("Blade Runner 2049", "1917"), so a caller asks this
+ * only when the whole key names no title.
+ */
+export function datedTitles(entries: readonly TitleEntry[], key: string, wanted: (e: TitleEntry) => boolean = () => true): Array<{ e: TitleEntry; tier: number }> {
+  const [, title, year] = key.match(DATED_RE) ?? [];
+  if (!title) return [];
+  const keys = [title, bareOf(title)];
+  const is = (k: string) => keys.includes(k);
+  const starts = (k: string) => keys.some((q) => k.startsWith(`${q} `));
+  return entries.flatMap((e) => {
+    if (e.year !== Number(year) || !wanted(e)) return [];
+    const own = [e.key, e.bare];
+    const alts = e.alts.flatMap((a) => [a.key, a.bare]);
+    const tier = own.some(is) ? EXACT : own.some(starts) ? PREFIX : alts.some(is) ? ALT_EXACT : alts.some(starts) ? ALT_PREFIX : -1;
+    return tier < 0 ? [] : [{ e, tier }];
+  });
+}
+
 /** The people with their films in `only`, without those who have none there; all as they are without `only`. */
 const peopleIn = (people: readonly PersonEntry[], only?: ReadonlySet<string>): readonly PersonEntry[] =>
   only ? people.map((p) => ({ ...p, films: p.films.filter(({ entry }) => only.has(entry.id)) })).filter((p) => p.films.length > 0) : people;
@@ -270,6 +296,8 @@ export function personFilms(index: SearchIndex, id: string, only?: ReadonlySet<s
  * Titles that match `q`, ranked by match tier (fuzzy hits by similarity), then by popularity
  * (`rankTitles`). The best-known films of up to two people whose name matches come after the title
  * hits and before the fuzzy ones: a name typed in full is a stronger match than a title one typo away.
+ * A query that no title starts with is also read as a title and its year (`datedTitles`); those
+ * films lead, and the closest titles stay after them.
  */
 export function queryIndex(index: SearchIndex, q: string, opts: QueryOptions): Hit[] {
   const qk = queryKey(q);
@@ -278,12 +306,16 @@ export function queryIndex(index: SearchIndex, q: string, opts: QueryOptions): H
   const stripped = bareOf(qk);
   const qb = stripped.length < MIN_QUERY ? qk : stripped;
   const qGrams = trigrams(qb);
-  const wanted = (e: TitleEntry) => (!opts.embeddedOnly || e.embedded) && (!e.hidden || opts.includeHidden) && (!opts.only || opts.only.has(e.id));
-  const found: Array<{ e: TitleEntry; tier: number; sim: number }> = [];
+  const wanted = (e: TitleEntry) => (!opts.embeddedOnly || e.embedded) && (!e.hidden || !!opts.includeHidden) && (!opts.only || opts.only.has(e.id));
+  let found: Array<{ e: TitleEntry; tier: number; sim: number }> = [];
   for (const e of index.titles) {
     if (!wanted(e)) continue;
     const { tier, sim } = tierOf(e, qk, qb, qGrams);
     if (tier >= 0) found.push({ e, tier, sim });
+  }
+  if (!found.some((f) => f.tier <= ALT_PREFIX)) {
+    const dated = new Map(datedTitles(index.titles, qk, wanted).map(({ e, tier }) => [e.id, { e, tier, sim: 1 }]));
+    found = [...dated.values(), ...found.filter((f) => !dated.has(f.e.id))];
   }
   found.sort((a, b) => a.tier - b.tier || b.sim - a.sim || byRank(a.e, b.e));
   const fuzzyFrom = found.findIndex((f) => MATCH_TIERS[f.tier] === 'fuzzy');
@@ -323,10 +355,10 @@ export const onlyClosest = (hits: ReadonlyArray<Pick<Hit, 'match'>>): boolean =>
 export async function loadIndex(db: Db): Promise<SearchIndex> {
   const [titles, credits] = await Promise.all([
     db.execute<TitleRow>(sql`
-      select f.id, 'film' as kind, f.title, f.sitelinks, f.quality, (e.film_id is not null) as embedded, f.hidden, f.alt_keys as "altKeys"
+      select f.id, 'film' as kind, f.title, f.year, f.sitelinks, f.quality, (e.film_id is not null) as embedded, f.hidden, f.alt_keys as "altKeys"
       from ${filmEffective} f left join film_embedding e on e.film_id = f.id
       union all
-      select id, 'series', title, sitelinks, null, false, hidden, null from ${seriesEffective} s`),
+      select id, 'series', title, start_year, sitelinks, null, false, hidden, null from ${seriesEffective} s`),
     db.execute<CreditRow>(sql`
       select p.id as "personId", p.name, c.film_id as "filmId", c.role from (
         select id as film_id, unnest(director_qids) as person_id, 'director' as role from film

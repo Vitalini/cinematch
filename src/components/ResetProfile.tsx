@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
 import { joinWords, t } from '../i18n/index.ts';
+import { ratingLevel } from '../server/rating.ts';
 import { api, mayBeStored } from './api-client.ts';
 import { fetchLists, type ProfileListsData } from './feedback-client.ts';
 import { forgetProfile } from './forget-visit.ts';
@@ -15,7 +16,7 @@ type Step = 'idle' | 'confirm' | 'working' | 'done' | 'failed';
 /** Names what a deletion takes, with the counts that are not zero. */
 export function deletionText({ history, series, watchlist, hidden }: Pick<ProfileListsData, 'history' | 'series' | 'watchlist' | 'hidden'>): string {
   const r = t.reset;
-  const ratings = history.length + series.filter((e) => e.rating != null).length;
+  const ratings = history.filter((e) => ratingLevel(e.kind, e.rating)).length + series.filter((e) => e.rating != null).length;
   const counts = [ratings > 0 && r.ratings(ratings), watchlist.length > 0 && r.saved(watchlist.length), hidden.length > 0 && r.hidden(hidden.length)].filter((c): c is string => !!c);
   return counts.length > 0 ? r.confirmNamed(joinWords([...counts, r.rest])) : r.confirmBody;
 }

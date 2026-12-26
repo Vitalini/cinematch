@@ -4,10 +4,24 @@ import { ArrowLeft } from 'lucide-react';
 import { t } from '../i18n/index.ts';
 import type { Query } from './tonight-session.ts';
 
-/** The request as one line: the mood's name, the film the picks are like, or the typed sentence in quotation marks. */
-export function requestName(q: Query): string {
-  if (q.kind === 'mood') return t.moods[q.moodId].label;
-  return q.kind === 'like' ? t.understood.like(q.title, q.year) : t.tonight.quoted(q.text);
+/** The request as one line: the mood's name, the film the picks are like, the typed sentence in quotation marks, or where a taste list comes from. */
+function requestName(q: Query): string {
+  switch (q.kind) {
+    case 'mood':
+      return t.moods[q.moodId].label;
+    case 'like':
+      return t.understood.like(q.title, q.year);
+    case 'text':
+      return t.tonight.quoted(q.text);
+    case 'taste':
+      return t.tonight.fromTaste;
+  }
+}
+
+/** The request after "Five films" in the line read out when the picks arrive. */
+export function subjectOf(q: Query): string {
+  if (q.kind === 'like') return t.tonight.likeSubject(q.title, q.year);
+  return q.kind === 'taste' ? t.tonight.tasteSubject : t.tonight.forSubject(requestName(q));
 }
 
 /**

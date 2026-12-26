@@ -6,16 +6,16 @@ import { film, profile, reaction, tvSeries } from '../db/schema.ts';
 import { filmViews, lovedAverage, onboardingFilms, type FilmView } from './films.ts';
 import { minorRule, NO_RULE, TEEN_AGE, type Suitability } from '../engine/age.ts';
 import { aboutSchema, loadAboutYou, normaliseAbout } from './about-store.ts';
-import { lookupRule, profileViewer } from './lookup-rule.ts';
+import { admittedFor, lookupRule, profileViewer } from './lookup-rule.ts';
 import { loadProfile, viewerOf } from './profile.ts';
-import { RATED_KINDS, ratingLevel, type RatedKind, type RatingLevel } from './rating.ts';
-import { addReaction, latestReactions, profileLists, reactionBody, rebuildTaste, removeBody, removeFromList, titleStates, type TitleState } from './reactions.ts';
+import { RATED_KINDS, ratingLevel, SEEN_KINDS, type RatedKind, type RatingLevel } from './rating.ts';
+import { addReaction, profileLists, profileMarks, reactionBody, rebuildTaste, removeBody, removeFromList, titleStates, undoTap, type TapWork, type TitleState } from './reactions.ts';
 import { RELEASE_WINDOWS, releaseList } from './release-list.ts';
 import { profileReleaseList, RELEASE_COMPANIES, RELEASE_ORDERS } from './releases.ts';
 import { requestDay } from './request-day.ts';
 import { changedBody, changedByRatings, recommendBody, recommendForProfile } from './recommend-service.ts';
 import { routeWith } from './route.ts';
-import { forgetAnswers, getRuntime, type Runtime } from './runtime.ts';
+import { forgetAnswers, getRuntime, tapKey, type Runtime } from './runtime.ts';
 import { MAX_QUERY, onlyClosest, personFilms, queryIndex, queryPeople, type Hit, type PersonHit } from './search.ts';
 import { removeWatch, seriesStates, seriesViews, setWatch, UNSEEN_SERIES, unwatchBody, watchBody, watchedSeries, watchedView, type SeriesState, type SeriesView } from './series.ts';
 import { loadStats } from './stats.ts';
@@ -26,7 +26,7 @@ import { suitabilityOf, type LookupSuitability } from './suitability.ts';
 /** Rated films a profile needs before onboarding counts as done. */
 export const ONBOARDING_MIN_MARKS = 10;
 
-export type ErrorCode = 'invalid_json' | 'invalid_request' | 'unknown_film' | 'unknown_series' | 'unknown_theme' | 'unknown_request' | 'no_pack' | 'model_unavailable' | 'no_profile' | 'cross_origin' | 'unsupported_media_type' | 'maintenance' | 'server_error';
+export type ErrorCode = 'invalid_json' | 'invalid_request' | 'unknown_film' | 'unknown_series' | 'unknown_theme' | 'unknown_request' | 'unknown_tap' | 'removed_since' | 'no_pack' | 'model_unavailable' | 'no_profile' | 'cross_origin' | 'unsupported_media_type' | 'maintenance' | 'server_error';
 
 const json = (body: unknown, status = 200, headers: Record<string, string> = {}) =>
   new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json', 'cache-control': 'no-store', ...headers } });
@@ -54,9 +54,9 @@ async function readBody<T>(req: Request, schema: z.ZodType<T>): Promise<{ ok: tr
 /** The level a rating shows, and what its row stores: old rows hold a 1-10 rating. */
 export type FilmRating = { filmId: string; level: RatingLevel; kind: RatedKind; rating: number | null };
 
-/** The rating of every film a profile has rated, on any screen, from the latest reaction per film. */
+/** The rating of every film a profile has rated, on any screen, also of a film that is on the list. */
 async function ratingsOf(rt: Runtime, profileId: string): Promise<FilmRating[]> {
-  return (await latestReactions(rt.db, profileId)).flatMap((r) => {
+  return (await profileMarks(rt.db, profileId)).flatMap((r) => {
     const level = ratingLevel(r.kind, r.rating);
     return level ? [{ filmId: r.film_id, level, kind: r.kind as RatedKind, rating: r.rating }] : [];
   });
@@ -183,7 +183,7 @@ export async function lovedSeeds(rt: Runtime, profileId: string | null, n = 3): 
   const rule = await lookupRule(rt, profileId);
   const { titles } = await rt.searchIndex();
   const usable = new Set(titles.filter((e) => e.embedded && !e.hidden && (!rule || rule.only.has(e.id))).map((e) => e.id));
-  const loved = (await latestReactions(rt.db, profileId)).filter((r) => usable.has(r.film_id) && ratingLevel(r.kind, r.rating) === 'loved');
+  const loved = (await profileMarks(rt.db, profileId)).filter((r) => usable.has(r.film_id) && ratingLevel(r.kind, r.rating) === 'loved');
   return (await filmViews(rt.db, loved.slice(0, n).map((r) => r.film_id))).map(({ id, title, year }) => ({ id, title, year }));
 }
 
@@ -227,13 +227,15 @@ export async function handleTitleSearch(rt: Runtime, req: Request): Promise<Resp
 /**
  * `GET /api/v1/onboarding`: films to rate, with the profile's ratings so far from any screen, its year
  * of birth and its "About you" answers. The films, the theme order and the packs follow the answers.
+ * `refused` holds the ids of the films that stand there only for their rating: the age rule refuses them.
  */
 export async function handleOnboardingGet(rt: Runtime, req: Request): Promise<Response> {
   const pack = new URL(req.url).searchParams.get('pack');
   if (pack != null && !isThemeId(pack)) return fail(400, 'unknown_theme', `Unknown theme: ${pack}`);
   const profileId = await readSession(rt, req);
   const [ratings, { birthYear, about }] = await Promise.all([ratingsOf(rt, profileId), loadAboutYou(rt.db, profileId)]);
-  const rule = minorRule(viewerOf(birthYear));
+  const viewer = viewerOf(birthYear);
+  const rule = minorRule(viewer);
   const [catalog, forViewer] = await Promise.all([rt.themeCounts(NO_RULE), rt.themeCounts(rule)]);
   const themes = orderThemes(themeOffers(catalog, forViewer), about);
   if (pack != null) {
@@ -244,8 +246,9 @@ export async function handleOnboardingGet(rt: Runtime, req: Request): Promise<Re
   }
   const films = await onboardingFilms(rt.db, rule, about);
   const shown = new Set(films.map((f) => f.id));
-  const [extra, { lovedAxes }] = await Promise.all([filmViews(rt.db, ratings.map((m) => m.filmId).filter((id) => !shown.has(id))), profileSummary(rt, profileId)]);
-  return json({ films: [...films, ...extra], ratings, lovedAxes, minMarks: ONBOARDING_MIN_MARKS, birthYear, about, themes });
+  const [extra, { lovedAxes }, admitted] = await Promise.all([filmViews(rt.db, ratings.map((m) => m.filmId).filter((id) => !shown.has(id))), profileSummary(rt, profileId), admittedFor(rt, viewer)]);
+  const refused = admitted ? extra.flatMap((f) => (admitted.has(f.id) ? [] : f.id)) : [];
+  return json({ films: [...films, ...extra], refused, ratings, lovedAxes, minMarks: ONBOARDING_MIN_MARKS, birthYear, about, themes });
 }
 
 /** `GET /api/v1/badges`: two badges per visible theme, counted from the profile's ratings. */
@@ -276,7 +279,7 @@ export async function handleOnboardingPost(rt: Runtime, req: Request): Promise<R
   const marked = new Set(ids);
   const cleared = body.value.cleared.filter((id) => !marked.has(id));
   const store = async (tx: Db, profileId: string) => {
-    if (cleared.length) await tx.delete(reaction).where(and(eq(reaction.profileId, profileId), inArray(reaction.filmId, cleared), inArray(reaction.kind, [...RATED_KINDS])));
+    if (cleared.length) await tx.delete(reaction).where(and(eq(reaction.profileId, profileId), inArray(reaction.filmId, cleared), inArray(reaction.kind, [...SEEN_KINDS])));
     if (marks.length) await tx.insert(reaction).values(marks.map((m) => ({ profileId, filmId: m.filmId, kind: m.kind })));
     await rebuildTaste(tx, profileId);
   };
@@ -287,19 +290,69 @@ async function knownFilm(rt: Runtime, filmId: string): Promise<boolean> {
   return (await rt.db.select({ id: film.id }).from(film).where(eq(film.id, filmId))).length > 0;
 }
 
-/** `POST /api/v1/reactions`: one reaction to a film; the latest reaction per film wins. */
+/** How many taps the runtime keeps. An Undo stands on the screen of its tap, so only the latest ones are asked for. */
+const TAPS_KEPT = 2000;
+type MarkWrite = { work: TapWork; state: TitleState };
+const NO_MARKS: TitleState = { seen: false, rating: null, seenKind: null, onList: false };
+
+/** Every write to the marks of a film answers what the film has now, so a screen never has to guess it. `changed` is false when there was nothing to do. */
+const marksAnswer = async (rt: Runtime, profileId: string, { work, state }: MarkWrite | { work: null; state: TitleState }) =>
+  json({ ...(await profileSummary(rt, profileId)), state, changed: work != null && (work.added != null || work.removed.length > 0) });
+
+/** Runs one tap on a film. A tap that was done before is not done again. */
+async function writeTap(rt: Runtime, req: Request, { filmId, tapId }: { filmId: string; tapId?: string }, run: (tx: Db, profileId: string) => Promise<TapWork>): Promise<Written<MarkWrite>> {
+  const written = await writeProfile(rt, req, async (tx, id) => {
+    const work = (tapId && rt.taps.get(tapKey(id, tapId))) || (await run(tx, id));
+    return { work, state: (await titleStates(tx, id, [filmId])).get(filmId)! };
+  });
+  if (written.ok && tapId) {
+    rt.taps.set(tapKey(written.profileId, tapId), written.value.work);
+    if (rt.taps.size > TAPS_KEPT) rt.taps.delete(rt.taps.keys().next().value!);
+  }
+  return written;
+}
+
+/** `POST /api/v1/reactions`: one reaction to a film (`film-marks.ts` tells which ones count). */
 export async function handleReactionPost(rt: Runtime, req: Request): Promise<Response> {
   const body = await readBody(req, reactionBody);
   if (!body.ok) return body.res;
   if (!(await knownFilm(rt, body.value.filmId))) return fail(400, 'unknown_film', `Unknown film: ${body.value.filmId}`);
-  return saved(rt, await writeProfile(rt, req, (tx, profileId) => addReaction(tx, profileId, body.value)));
+  const written = await writeTap(rt, req, body.value, (tx, id) => addReaction(tx, id, body.value));
+  return written.ok ? marksAnswer(rt, written.profileId, written.value) : noProfile(written);
 }
 
-/** `DELETE /api/v1/reactions`: takes a film off one list (watchlist, history, hidden, not this). */
+/** Why an Undo is not done. */
+const UNDO_REFUSED = {
+  unknown_tap: [404, 'This change is not known any more, so it cannot be taken back.'],
+  removed_since: [409, 'A later change removed this mark. Take that change back first.'],
+} as const;
+
+/**
+ * Takes back what one tap did, once: from then on the tap is known as one that did nothing. While a
+ * later removal holds its row the Undo is refused, because that removal would bring the row back.
+ */
+async function undoOnce(rt: Runtime, req: Request, tapId: string): Promise<Written<MarkWrite | keyof typeof UNDO_REFUSED>> {
+  const written = await writeProfile(rt, req, async (tx, id) => {
+    const work = rt.taps.get(tapKey(id, tapId));
+    if (!work) return 'unknown_tap';
+    if (work.added != null && [...rt.taps.values()].some((w) => w.removed.some((r) => r.id === work.added))) return 'removed_since';
+    await undoTap(tx, id, work);
+    return { work, state: (await titleStates(tx, id, [work.filmId])).get(work.filmId)! };
+  });
+  if (written.ok && typeof written.value === 'object') rt.taps.set(tapKey(written.profileId, tapId), { filmId: written.value.work.filmId, added: null, removed: [] });
+  return written;
+}
+
+/** `DELETE /api/v1/reactions`: takes a film off one list (watchlist, history, hidden, not this), or takes back what one tap did. */
 export async function handleReactionDelete(rt: Runtime, req: Request): Promise<Response> {
   const body = await readBody(req, removeBody);
   if (!body.ok) return body.res;
-  return json(await profileSummary(rt, await removeFrom(rt, req, (tx, profileId) => removeFromList(tx, profileId, body.value))));
+  const remove = body.value;
+  const written = 'undo' in remove ? await undoOnce(rt, req, remove.undo) : await writeTap(rt, req, remove, (tx, id) => removeFromList(tx, id, remove));
+  if (!written.ok) return marksAnswer(rt, NO_PROFILE, { work: null, state: NO_MARKS });
+  if (typeof written.value === 'object') return marksAnswer(rt, written.profileId, written.value);
+  const [status, message] = UNDO_REFUSED[written.value];
+  return fail(status, written.value, message);
 }
 
 /** `GET /api/v1/profile/lists`: watchlist, history, hidden and "not this" films, and the watched series, the newest first. */

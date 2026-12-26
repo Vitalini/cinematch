@@ -3,8 +3,9 @@ import type { Db } from '../db/client.ts';
 import type { ReactionKind } from '../db/schema.ts';
 import { titleOverride, tvSeries, tvSeriesWatch } from '../db/schema.ts';
 import { textArray } from './candidates.ts';
+import { filmMarkRows } from './film-marks.ts';
 import { applySeriesOverride, filmEffective, seriesOverrideJoin } from './overrides.ts';
-import { ratingLevel, seriesLevel, type RatingLevel } from './rating.ts';
+import { ratingLevel, SEEN_KINDS, seriesLevel, type RatingLevel } from './rating.ts';
 import { seriesTime, toSeriesView } from './series.ts';
 
 /** Seen titles a profile needs before the favourites show, and rated titles before the most-loved genres do. */
@@ -15,9 +16,9 @@ export const MIN_RATED = 3;
 export const MIN_PERSON_FILMS = 2;
 const TOP = 5;
 const TIMELINE_MONTHS = 12;
-const SEEN_KINDS: readonly ReactionKind[] = ['seen', 'love', 'dislike'];
+const isSeen = (r: { kind: ReactionKind }) => (SEEN_KINDS as readonly ReactionKind[]).includes(r.kind);
 
-/** One film of the profile: its latest reaction and the catalog facts the stats read. */
+/** One mark of a film of the profile (a list mark is one of its own) and the catalog facts the stats read. */
 export interface StatsRow {
   filmId: string;
   kind: ReactionKind;
@@ -166,12 +167,12 @@ const seriesAsTitle = (s: SeriesStatsRow): StatsRow => ({
 });
 
 /**
- * Every number of the Stats screen, from the latest reaction per film and the watched series of one
+ * Every number of the Stats screen, from the marks of the films and the watched series of one
  * profile. Ratings, genres, actors, decades and the timeline span films and series; directors are films only.
  * All times are UTC.
  */
 export function computeStats(rows: readonly StatsRow[], names: ReadonlyMap<string, string>, now: Date, series: readonly SeriesStatsRow[] = []): Stats {
-  const films = rows.filter((r) => SEEN_KINDS.includes(r.kind));
+  const films = rows.filter(isSeen);
   const seen = [...films, ...series.map(seriesAsTitle)];
   const filmTitles = films.map((r) => ({ genres: r.genres, level: ratingLevel(r.kind, r.rating) }));
   const seriesTitles = series.map((s) => ({ genres: s.genres, level: seriesLevel(s.rating) }));
@@ -262,17 +263,13 @@ async function loadSeriesRows(db: Db, profileId: string): Promise<SeriesStatsRow
 /** Reads the profile's films and series and the names of their people, then computes the stats. */
 export async function loadStats(db: Db, profileId: string, now = new Date()): Promise<Stats> {
   const res = await db.execute<Row>(sql`
-    with latest as (
-      select distinct on (film_id) film_id, kind, rating from reaction
-      where profile_id = ${profileId}
-      order by film_id, created_at desc, id desc
-    ), first_seen as (
+    with first_seen as (
       select film_id, min(created_at) as seen_at from reaction
-      where profile_id = ${profileId} and kind in ('seen', 'love', 'dislike')
+      where profile_id = ${profileId} and kind = any(${textArray(SEEN_KINDS)})
       group by film_id
     )
     select l.film_id, l.kind, l.rating, s.seen_at, f.runtime_min, f.year, f.genre_buckets, f.director_qids, f.cast_qids
-    from latest l join ${filmEffective} f on f.id = l.film_id left join first_seen s on s.film_id = l.film_id`);
+    from ${filmMarkRows(sql`profile_id = ${profileId}`)} l join ${filmEffective} f on f.id = l.film_id left join first_seen s on s.film_id = l.film_id`);
   const rows: StatsRow[] = res.rows.map((r) => ({
     filmId: r.film_id,
     kind: r.kind,
@@ -285,7 +282,7 @@ export async function loadStats(db: Db, profileId: string, now = new Date()): Pr
     cast: r.cast_qids,
   }));
   const series = await loadSeriesRows(db, profileId);
-  const ids = [...new Set([...rows.filter((r) => SEEN_KINDS.includes(r.kind)).flatMap((r) => [...r.directors, ...r.cast]), ...series.flatMap((s) => s.cast)])];
+  const ids = [...new Set([...rows.filter(isSeen).flatMap((r) => [...r.directors, ...r.cast]), ...series.flatMap((s) => s.cast)])];
   const names = ids.length ? await db.execute<{ id: string; name: string }>(sql`select id, name from person where id = any(${textArray(ids)})`) : { rows: [] };
   return computeStats(rows, new Map(names.rows.map((n) => [n.id, n.name])), now, series);
 }

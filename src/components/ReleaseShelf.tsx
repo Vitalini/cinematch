@@ -6,6 +6,7 @@ import { t } from '../i18n/index.ts';
 import { LinkRow } from './LinkRow.tsx';
 import { LoadError } from './LoadState.tsx';
 import { ReleaseRow, ReleaseSkeleton, useReleaseSaves } from './ReleaseRow.tsx';
+import type { PageMarks } from './useRatings.ts';
 import { releasesHref } from './releases-href.ts';
 import { focusReleases, RELEASES_TITLE, type Releases } from './useReleases.ts';
 import { isNewSince } from './visits.ts';
@@ -53,8 +54,8 @@ export const ReleaseEntry = ({ releases }: { releases: Releases }) => releases.s
  * "New releases" under Tonight: the three most read films of the last 8 weeks that this profile may
  * see, then the ways to the whole lists. `minor`: an age rule applies, null while that is not known.
  */
-export function ReleaseShelf({ releases, company, minor, before }: { releases: Releases; company: Company | undefined; minor: boolean | null; before: number | null }) {
-  const saves = useReleaseSaves();
+export function ReleaseShelf({ releases, company, minor, before, pageMarks }: { releases: Releases; company: Company | undefined; minor: boolean | null; before: number | null; pageMarks?: PageMarks }) {
+  const saves = useReleaseSaves(pageMarks);
   if (releases.status === 'none') return null;
   const list = releases.status === 'done' ? releases.list : null;
   const kids = list?.company === 'kids';

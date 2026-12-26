@@ -1,111 +1,67 @@
 'use client';
 
 import { useState } from 'react';
-import type { ReactionKind } from '../db/schema.ts';
 import { t } from '../i18n/index.ts';
-import { levelKind, RATED_KINDS, ratingLevel, type RatedKind, type RatingLevel } from '../server/rating.ts';
-import { assertNotDeletedSince } from './api-client.ts';
-import { rateFilm, sendReaction } from './feedback-client.ts';
+import { ratingLevel, type RatingLevel, type StoredRating } from '../server/rating.ts';
+import { filmTaps, NO_MARKS, ratingMark, type FilmMarks, type FilmTapsOptions, type FilmTapsState } from './film-taps.ts';
 import { createSaveQueue } from './save-queue.ts';
-import { messageOf, type CardMessage } from './InlineMessage.tsx';
-import { lastDeletion, rememberSummary, type Summary } from './visitor.ts';
 
-/** What the latest row of a rated film stores: the kind, and a 1-10 rating in old rows. */
-export interface StoredRating {
-  kind: RatedKind;
-  rating: number | null;
-}
+export { storedRating, type FilmMarks } from './film-taps.ts';
+export type { StoredRating } from '../server/rating.ts';
 
-const isRated = (kind: ReactionKind): kind is RatedKind => (RATED_KINDS as readonly ReactionKind[]).includes(kind);
-
-/** The stored rating of a film from its latest kind, or null when that kind rates nothing (a watchlist mark). */
-export const storedRating = (kind: ReactionKind | null, rating: number | null): StoredRating | null => (kind && isRated(kind) ? { kind, rating } : null);
-
-/** The level a stored rating shows: an old 1-10 rating shows as its band. */
+/** The level a stored rating shows: an old 1-10 rating shows as its band, and a film seen without a rating has none. */
 export const levelOf = (s: StoredRating | null): RatingLevel | null => (s ? ratingLevel(s.kind, s.rating) : null);
-
-/** The stored form of a level chosen now: its kind with no rating. */
-export const storedLevel = (level: RatingLevel | null): StoredRating | null => (level ? { kind: levelKind(level), rating: null } : null);
 
 type Titled = { id: string; title: string };
 
-/**
- * The ratings of a set of film cards or rows. A tap shows the new level at once and saves it
- * through one queue, so saves run in tap order; a failed save puts the level back and shows an
- * error that can send it again. Where `confirms` allows it, a save says so (`savedText`, else the film and
- * its level) with an undo that restores the row as it was, its kind and any old 1-10 rating included, and the list
- * mark over the old rating (`relist`). Every save keeps the profile summary for the next
- * first paint and passes it to `onSaved`.
- */
+/** The marks changed on a page and the queue of their saves. Two lists of the page that share it show the same marks of a film. */
+export function usePageMarks() {
+  const [shown, setShown] = useState<ReadonlyMap<string, FilmMarks>>(new Map());
+  const [state] = useState<FilmTapsState>(() => ({ queue: createSaveQueue((id, v) => setShown((m) => new Map(m).set(id, v))), standing: new Map() }));
+  /** Before the server is read again: only the films with a save on its way keep their marks. */
+  const forget = () => {
+    const known = state.queue.forget();
+    setShown((m) => new Map([...m].filter(([id]) => !known.has(id))));
+  };
+  return { shown, state, forget };
+}
+export type PageMarks = ReturnType<typeof usePageMarks>;
+
+/** The marks of a set of film cards or rows, and the taps that change them (`filmTaps`). `initial` is what the server sent for a film. */
 export function useRatings({
-  say,
-  requestIdOf,
-  onSaved,
-  onChanged,
+  page,
   confirms = () => true,
   savedText,
   clearedText,
-}: {
-  say(m: CardMessage, filmId: string): void;
-  /** The pick request that brought a film's card, saved with its rating. */
-  requestIdOf?(filmId: string): string | undefined;
-  onSaved?(s: Summary): void;
-  /** A save changed the stored rating of a film. */
-  onChanged?(filmId: string, from: StoredRating | null, to: StoredRating | null): void;
-  /** Which films get a message with Undo after a save; every film when left out. */
+  ...options
+}: FilmTapsOptions & {
+  /** The marks that this list shares with others; its own when left out. */
+  page?: PageMarks;
+  /** Which films get a message with Undo after a rating; every film when left out. */
   confirms?(filmId: string): boolean;
+  /** Said when a rating is saved, else the film and its level. */
   savedText?: string;
   /** Said when a rating is taken away, else the film and its history. */
   clearedText?: string;
 }) {
-  const [shown, setShown] = useState<ReadonlyMap<string, StoredRating | null>>(new Map());
-  const [queue] = useState(() => createSaveQueue<StoredRating>((id, v) => setShown((m) => new Map(m).set(id, v))));
-
-  const valueOf = (id: string, initial: StoredRating | null) => (shown.has(id) ? shown.get(id)! : initial);
-
-  /** Shows `next` and saves it, answering the message of a failure; an old 1-10 rating goes back as a rated "seen", which the server stores by its band. */
-  const save = async (film: Titled, next: StoredRating | null, before: StoredRating | null, requestId = requestIdOf?.(film.id), relist?: () => void) => {
-    const extra = requestId ? { requestId } : {};
-    const deletion = lastDeletion();
-    const failure = await queue.set(film.id, next, before, async (from) => {
-      let summary = await (next?.rating != null ? sendReaction(film.id, 'seen', { rating: next.rating, ...extra }) : rateFilm(film.id, levelOf(next), extra));
-      // Without an old rating the mark is still stored under the one that went, with its date and its line.
-      if (relist && next) {
-        // One tap saves twice: a deletion between the two must not start a new profile.
-        assertNotDeletedSince(deletion);
-        summary = await sendReaction(film.id, 'watchlist', extra);
-      }
-      onChanged?.(film.id, from, next);
-      // The mark must not hide a rating chosen meanwhile.
-      if (!queue.waits(film.id)) relist?.();
-      rememberSummary(summary);
-      onSaved?.(summary);
-    });
-    return failure ? messageOf({ text: t.actions[failure], tone: 'error' }) : null;
-  };
-
-  /** `relist` is there when the film is on the list, which a rating ends: Undo puts the mark back, then calls it. */
-  const rate = async (film: Titled, level: RatingLevel | null, initial: StoredRating | null = null, relist?: () => void): Promise<void> => {
-    const before = valueOf(film.id, initial);
-    const next = storedLevel(level);
-    const requestId = requestIdOf?.(film.id);
-    const failed = await save(film, next, before, requestId);
-    if (failed) return say({ ...failed, onRetry: () => void rate(film, level, initial, relist) }, film.id);
-    if (!confirms(film.id)) return;
-    const undo = async () => {
-      const kept = await save(film, before, next, requestId, relist);
-      say(kept ? { ...kept, onRetry: () => void undo() } : messageOf({ text: t.actions.undoneOnly }), film.id);
-    };
-    say(messageOf({ text: level ? (savedText ?? t.rating.saved(film.title, t.rating[level])) : (clearedText ?? t.rating.cleared(film.title)), onUndo: () => void undo() }), film.id);
-  };
+  const own = usePageMarks();
+  const { shown, state } = page ?? own;
+  /** The marks a film shows: the last change made here, else what the server sent. */
+  const marksOf = (id: string, initial: FilmMarks = NO_MARKS): FilmMarks => shown.get(id) ?? initial;
+  const taps = filmTaps(state, marksOf, options);
 
   return {
-    /** The level a film shows: the last change made here, else `initial`, what the server sent. */
-    levelOf: (id: string, initial: StoredRating | null = null) => levelOf(valueOf(id, initial)),
-    rate,
+    ...taps,
+    marksOf,
+    levelOf: (id: string, initial?: FilmMarks) => levelOf(marksOf(id, initial).rating),
+    rate: (film: Titled, level: RatingLevel | null, initial?: FilmMarks): Promise<void> => {
+      const text = level ? (savedText ?? t.rating.saved(film.title, t.rating[level])) : (clearedText ?? t.rating.cleared(film.title));
+      return taps.mark(film, ratingMark(level), { initial, text: confirms(film.id) ? text : undefined });
+    },
+    /** "Seen it" on a film with no such mark: it is saved at once, and a rating can follow. */
+    see: (film: Titled, initial?: FilmMarks): Promise<void> => taps.mark(film, { kind: 'watched' }, { initial, text: t.rating.seen }),
     /** The levels shown now: of the films changed here, and of those in `initial` that were not. */
-    levels: (initial: ReadonlyMap<string, StoredRating | null>): RatingLevel[] =>
-      [...new Set([...initial.keys(), ...shown.keys()])].flatMap((id) => levelOf(valueOf(id, initial.get(id) ?? null)) ?? []),
-    settled: queue.settled,
+    levels: (initial: ReadonlyMap<string, FilmMarks>): RatingLevel[] => [...new Set([...initial.keys(), ...shown.keys()])].flatMap((id) => levelOf(marksOf(id, initial.get(id)).rating) ?? []),
+    settled: state.queue.settled,
   };
 }

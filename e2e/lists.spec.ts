@@ -67,6 +67,114 @@ test('the detail ends with "Remove from list", and Undo puts the film back', asy
   await expect(row).toHaveCount(1);
 });
 
+test('a film rated "Not for me" can be saved: it keeps its rating, stands on the list and stays out of the picks', async ({ page }) => {
+  await startProfile(page);
+  const picks = async () => {
+    const res = await page.request.post('/api/v1/recommend', { data: { moodId: 'cozy', k: 5 } });
+    expect(res.ok()).toBe(true);
+    return ((await res.json()).items as Array<{ film: { id: string; title: string } }>).map((i) => i.film);
+  };
+  const film = (await picks())[0]!;
+  await page.goto(`/search?q=${encodeURIComponent(film.title)}`);
+  const found = page.getByTestId('search-film').filter({ has: page.getByText(film.title, { exact: true }) }).first();
+  await openRow(found);
+  await found.getByRole('radio', { name: t.rating.not_for_me, exact: true }).click();
+  await expect(found.getByTestId('inline-message')).toContainText(t.rating.saved(film.title, t.rating.not_for_me));
+  await found.locator('[data-action="watchlist"]').click();
+  await expect(found.getByTestId('inline-message')).toContainText(t.actions.added(film.title));
+  const both = `${t.search.rated.not_for_me} · ${t.search.onList}`;
+  await expect(found.getByTestId('row-line')).toHaveText(both);
+  await page.reload();
+  await expect(found.getByTestId('row-line')).toHaveText(both);
+
+  await page.goto('/list?view=history');
+  await expect(listRow(page, 'history', film.title).getByTestId('row-rating')).toHaveText(t.rating.not_for_me);
+  await page.goto('/list');
+  await expect(listRow(page, 'watchlist', film.title)).toBeVisible();
+  expect((await picks()).map((f) => f.id)).not.toContain(film.id);
+
+  // "Seen it" opens the ratings with the present one, and open and close send nothing.
+  const sent: string[] = [];
+  page.on('request', (r) => r.url().endsWith('/api/v1/reactions') && sent.push(r.method()));
+  const row = listRow(page, 'watchlist', film.title);
+  const seen = row.getByRole('button', { name: t.lists.seenLabel(film.title) });
+  await seen.click();
+  await expect(row.getByRole('radio', { name: t.rating.not_for_me, exact: true })).toHaveAttribute('aria-checked', 'true');
+  await seen.click();
+  await expect(row.getByTestId('rating-choice')).toHaveCount(0);
+  await page.reload();
+  await expect(row).toBeVisible();
+  expect(sent).toEqual([]);
+  await expectInHistory(page, { [film.title]: t.rating.not_for_me });
+  expect((await picks()).map((f) => f.id)).not.toContain(film.id);
+});
+
+test('"Seen it" on a saved film moves it to History without a rating, and Undo brings it back', async ({ page }) => {
+  await startProfile(page);
+  expect((await page.request.post('/api/v1/reactions', { data: ARRIVAL })).ok()).toBe(true);
+  await page.goto('/list');
+  const row = listRow(page, 'watchlist', 'Arrival');
+  const seen = row.getByRole('button', { name: t.lists.seenLabel('Arrival') });
+  const message = row.getByTestId('inline-message');
+  // A mark that is not saved leaves the film as it was, and can be sent again.
+  await page.route('**/api/v1/reactions', (route) => route.abort());
+  await seen.click();
+  await expect(row.getByRole('alert')).toHaveText(t.actions.failed);
+  await expect(page.getByTestId('saved-count')).toHaveText(t.lists.count(1));
+  await page.unroute('**/api/v1/reactions');
+  await row.getByRole('button', { name: t.actions.tryAgain, exact: true }).click();
+  await expect(message).toContainText(t.rating.seen);
+  await expect(row.getByRole('radio', { checked: true })).toHaveCount(0);
+  await expect(page.getByTestId('saved-count')).toHaveText(t.lists.count(0));
+  await seen.click();
+  await expect(message).toContainText(t.lists.moved);
+  await expect(seen).toHaveCount(0);
+  await row.getByRole('button', { name: t.actions.undo, exact: true }).click();
+  await expect(seen).toBeVisible();
+  await expect(page.getByTestId('saved-count')).toHaveText(t.lists.count(1));
+  await seen.click();
+  await expect(message).toContainText(t.rating.seen);
+  await page.reload();
+  await expect(page.getByTestId('watchlist')).toContainText(t.lists.savedEmpty);
+
+  // History takes it away, and Undo puts the mark back as it was.
+  await expectInHistory(page, { Arrival: t.rating.unrated });
+  const kept = listRow(page, 'history', 'Arrival');
+  await openRow(kept);
+  await kept.getByRole('button', { name: t.lists.removeSeen, exact: true }).click();
+  await kept.getByRole('button', { name: t.actions.undo, exact: true }).click();
+  await expect(kept.getByTestId('row-rating')).toHaveText(t.rating.unrated);
+  await expectInHistory(page, { Arrival: t.rating.unrated });
+});
+
+test('two films of one title tell apart in History by the year', async ({ page }) => {
+  await startProfile(page);
+  expect((await page.request.post('/api/v1/reactions', { data: { ...ARRIVAL, kind: 'love' } })).ok()).toBe(true);
+  await page.route('**/api/v1/profile/lists', async (route) => {
+    const response = await route.fetch();
+    const lists = await response.json();
+    const [first] = lists.history;
+    await route.fulfill({ response, json: { ...lists, history: [2018, 2021].map((year) => ({ ...first, film: { ...first.film, id: `Q${year}`, title: 'The Guilty', year } })) } });
+  });
+  await page.goto('/list?view=history');
+  await expect(page.getByTestId('history').getByRole('heading', { level: 3 })).toHaveText(['The Guilty · 2018', 'The Guilty · 2021']);
+});
+
+test('the Undo of a save keeps "Loved it" on the film', async ({ page }) => {
+  await startProfile(page);
+  expect((await page.request.post('/api/v1/reactions', { data: { ...ARRIVAL, kind: 'love' } })).ok()).toBe(true);
+  await page.goto('/search?q=arrival');
+  const row = page.getByTestId('search-film').filter({ has: page.getByText('Arrival', { exact: true }) }).first();
+  await row.locator('[data-action="watchlist"]').click();
+  await row.getByRole('button', { name: t.actions.undo, exact: true }).click();
+  await expect(page.getByTestId('lists-status')).toHaveText(t.actions.undoneOnly);
+  await expect(row.getByTestId('row-line')).toHaveText(t.search.rated.loved);
+  await page.goto('/list?view=history');
+  await expect(listRow(page, 'history', 'Arrival').getByTestId('row-rating')).toHaveText(t.rating.loved);
+  await page.goto('/list');
+  await expect(page.getByTestId('watchlist')).toContainText(t.lists.savedEmpty);
+});
+
 test('the saved films sort by the chosen order', async ({ page }) => {
   await startProfile(page);
   for (const filmId of ['Q20382729', 'Q190525', 'Q190908']) expect((await page.request.post('/api/v1/reactions', { data: { filmId, kind: 'watchlist' } })).ok()).toBe(true);

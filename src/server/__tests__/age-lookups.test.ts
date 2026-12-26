@@ -115,6 +115,19 @@ describe('a lookup names no film that the picks refuse', () => {
     expect(new Set((await lists(p)).history.map(idOf))).toEqual(marked);
   }, 120_000);
 
+  it.each([10, 15])('no reason names a film loved before the year of birth was given, age %s', async (age) => {
+    const p = await person(null);
+    const allowed = await admittedIds(h.db, minorRule(viewerOf(yearOf(age))));
+    const refused = new Map((await rt.searchIndex()).titles.filter((f) => f.kind === 'film' && !allowed.has(f.id)).map((f) => [f.id, f.title]));
+    for (const filmId of refused.keys()) await handleReactionPost(rt, send('POST', '/reactions', p.cookie, { filmId, kind: 'love' }));
+    await handleProfilePatch(rt, send('PATCH', '/profile', p.cookie, { birthYear: yearOf(age) }));
+    const { items } = await ask(p, { company: 'solo', k: 10 });
+    const releases = await read(await handleProfileFresh(rt, send('GET', '/profile/fresh?window=now&order=taste', p.cookie)));
+    const said = [...items, ...releases.items].flatMap((i: { why?: string; whyKey?: string; reasons?: string[] }) => [i.why, i.whyKey, ...(i.reasons ?? [])]).join('\n');
+    expect(items.length).toBeGreaterThan(0);
+    expect([...refused].filter(([id, title]) => said.includes(title) || said.includes(`loved:${id}`))).toEqual([]);
+  });
+
   it('leaves the answers of an adult and of a profile with no year as they were', async () => {
     const admitted = vi.spyOn(rt, 'admitted');
     const titlesOf = (hits: Array<{ film?: { title: string }; series?: { title: string } }>) => hits.map((r) => (r.film ?? r.series)!.title);
@@ -247,6 +260,17 @@ describe('My list and History under an age rule', () => {
 
     await handleProfilePatch(rt, send('PATCH', '/profile', p.cookie, { birthYear: yearOf(30) }));
     expect(await saved(titled.film.id)).toMatchObject(line);
+  });
+
+  it('names to Taste the rated films that the age rule refuses, and no film of an adult', async () => {
+    for (const [age, refused] of [[15, [byTitle('Seven')]], [30, []]] as const) {
+      const p = await person(age);
+      for (const title of ['Seven', 'Paddington 2']) await react(p, title, 'love');
+      const taste = async () => read(await handleOnboardingGet(rt, send('GET', '/onboarding', p.cookie)));
+      expect((await taste()).refused).toEqual(refused);
+      await handleReactionDelete(rt, send('DELETE', '/reactions', p.cookie, { filmId: byTitle('Seven'), list: 'history' }));
+      expect((await taste()).refused).toEqual([]);
+    }
   });
 
   it('keeps the own rating of a refused film, and lets it go', async () => {

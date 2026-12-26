@@ -73,6 +73,7 @@ describe('the start and the rows of Search', () => {
     expect(listed).toContain(`data-testid="row-line">${t.search.onList}<`);
     expect(listed).toMatch(/aria-pressed="true"[^>]*data-action="watchlist"/);
     expect(row({ seen: true, seenKind: 'love' })).toContain(`data-testid="row-line">${t.search.rated.loved}<`);
+    expect(row({ seen: true, seenKind: 'watched' })).toContain(`data-testid="row-line">${t.search.seen}<`);
     const found = row({}, { personId: 'Q5', role: 'director', name: 'Denis Villeneuve' });
     expect(found).toContain(t.search.directedBy('Denis Villeneuve'));
     expect(found).not.toContain('search-like');

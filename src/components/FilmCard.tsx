@@ -16,12 +16,15 @@ import { RatingChoice } from './RatingChoice.tsx';
 /** The state of a card's actions and what each one does. */
 export interface CardControls {
   listed: boolean;
+  /** Marked as seen, rated or not. */
+  seen: boolean;
   level: RatingLevel | null;
   /** This card is saving: every action but the rating waits. */
   busy: boolean;
   /** Another card is being replaced: "Not this" and "Hide" wait. */
   locked?: boolean;
   onList(): void;
+  onSeen(): void;
   onNotThis(): void;
   onRate(level: RatingLevel | null): void;
   onHide(): void;
@@ -35,8 +38,8 @@ const SHORT_TITLE = 11;
 
 /**
  * A film as the open pick: its picture across the page, `before`, then the title, the facts, the reason and
- * the actions, then `under` (the row of the five films), `after` and the detail. "Seen it" puts the rating in
- * place of the actions. The detail is open at first; "Less" closes it. The rating is there too,
+ * the actions, then `under` (the row of the five films), `after` and the detail. "Seen it" saves that at
+ * once and puts the rating in place of the actions. The detail is open at first; "Less" closes it. The rating is there too,
  * unless the row already shows it, so a card has one rating control. `message` shows where its
  * action was. A card of the list that is not the open one (`shown` is false) stays mounted without
  * its picture. A card being replaced (`replacing`) keeps its height under a skeleton. The heading
@@ -73,8 +76,9 @@ export function FilmCard({
   under?: ReactNode;
   after?: ReactNode;
 }) {
-  const { listed, level, busy, locked } = controls;
+  const { listed, seen, level, busy, locked } = controls;
   const [open, setOpen] = useState(true);
+  /** The row keeps the ratings after a tap that clears the checked one. */
   const [asking, setAsking] = useState(false);
   /** A rating chosen in the open detail stays there until the detail closes. */
   const [ratedInDetail, setRatedInDetail] = useState(false);
@@ -89,7 +93,7 @@ export function FilmCard({
     focusNext.current = null;
   });
 
-  const rowRates = asking || (level != null && !ratedInDetail);
+  const rowRates = asking || (seen && !ratedInDetail);
   const act = (at: Place, run: () => void) => () => {
     setPlace(at);
     run();
@@ -102,14 +106,16 @@ export function FilmCard({
     // The detail above the button's place is gone: keep the button on screen.
     requestAnimationFrame(() => button.scrollIntoView({ block: 'nearest' }));
   };
-  const ask = () => {
-    setAsking(true);
+  const see = () => {
+    setPlace('row');
+    setRatedInDetail(false);
+    if (!seen) controls.onSeen();
     focusNext.current = '[role="radio"]';
   };
   const unsee = () => {
     setAsking(false);
     setPlace('row');
-    if (level != null) controls.onRate(null);
+    if (seen) controls.onRate(null);
     focusNext.current = '[data-action="seen"]';
   };
   const rating = (at: Place) => (
@@ -118,7 +124,7 @@ export function FilmCard({
       value={level}
       onChange={(next) => {
         setPlace(at);
-        if (at === 'row') setAsking(true);
+        if (at === 'row') setAsking(next == null);
         else setRatedInDetail(true);
         controls.onRate(next);
       }}
@@ -175,7 +181,7 @@ export function FilmCard({
                 {listed ? <Check className="icon" aria-hidden="true" /> : <Plus className="icon" aria-hidden="true" />}
                 <span>{listed ? t.actions.onList : t.actions.watchlist}</span>
               </button>
-              <button type="button" className="action" disabled={busy} onClick={ask} data-action="seen">
+              <button type="button" className="action" disabled={busy} onClick={see} data-action="seen">
                 <Eye className="icon" aria-hidden="true" />
                 <span>{t.actions.seen}</span>
               </button>

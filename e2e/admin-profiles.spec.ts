@@ -6,7 +6,7 @@ import { confirmTyped, createProfile, mutation, profileRow } from './admin-helpe
 import { searchRow } from './lists.ts';
 import { pickTitles } from './pick-helpers.ts';
 import { startProfile } from './profile-helpers.ts';
-import { openTaste, showAllFilms } from './taste.ts';
+import { openTaste, ratingOf, showAllFilms, tasteRows } from './taste.ts';
 
 test('rename, export, reset, import, switch device and delete a profile with typed confirmation', async ({ page, baseURL }, testInfo) => {
   const id = await createProfile(page.request, baseURL!, 'Admin marks fixture');
@@ -104,6 +104,41 @@ test('after "Use on this device" Tonight and Search start with nothing of the pr
     await tab(t.nav.tonight);
     await expect(page.locator('[data-mood="cozy"]')).toBeVisible();
     await expect(page.getByTestId('folded-name')).toHaveCount(0);
+  } finally {
+    expect((await mutation(page.request, baseURL!, `/profiles/${id}`, {}, 'DELETE')).ok()).toBe(true);
+  }
+});
+
+test('a rating that still waits in another tab does not go to the profile chosen with "Use on this device"', async ({ page, baseURL }) => {
+  const name = 'Waiting rating fixture';
+  const id = await createProfile(page.request, baseURL!, name);
+  try {
+    await startProfile(page);
+    const other = await page.context().newPage();
+    await openTaste(other);
+    let release!: () => void;
+    const held = new Promise<void>((r) => (release = r));
+    let sent = 0;
+    await other.route('**/api/v1/reactions', async (route) => {
+      sent++;
+      const response = await route.fetch();
+      await held;
+      await route.fulfill({ response });
+    });
+    for (const n of [0, 1]) await ratingOf(tasteRows(other).nth(n), t.rating.loved).click();
+    await expect.poll(() => sent).toBe(1);
+    await page.goto('/admin/profiles');
+    await profileRow(page, name).getByRole('button', { name: t.admin.profiles.device }).click();
+    await expect(page.getByTestId('admin-notice')).toContainText(t.admin.profiles.deviceDone);
+    // The other tab loads again when its saves have ended.
+    const loaded = other.waitForEvent('load');
+    release();
+    await loaded;
+    expect(sent).toBe(1);
+    // Only the mark that `createProfile` gave it.
+    const { history } = await (await page.request.get('/api/v1/profile/lists')).json();
+    expect(history.map((e: { film: { title: string } }) => e.film.title)).toEqual(['Arrival']);
+    await other.close();
   } finally {
     expect((await mutation(page.request, baseURL!, `/profiles/${id}`, {}, 'DELETE')).ok()).toBe(true);
   }

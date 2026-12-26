@@ -500,11 +500,14 @@ test.describe('laptop', () => {
   });
 });
 
-test('More questions hides never genres and eras until opened and a saved era reopens it', async ({ page }) => {
+test('More questions hides the last four questions until opened and a saved era reopens it', async ({ page }) => {
   await page.goto('/onboarding');
   await expect(page.getByTestId('about-step')).toHaveAttribute('data-mode', 'first');
   await expect(page.getByTestId('about-never')).toHaveCount(0);
   await expect(page.getByTestId('about-eras')).toHaveCount(0);
+  await expect(page.getByTestId('about-intensity')).toHaveCount(0);
+  await expect(page.getByTestId('about-films')).toHaveCount(0);
+  await expect(page.getByTestId('about-more')).toContainText(t.aboutYou.moreHint);
   await page.getByTestId('about-more').click();
   await expect(page.getByTestId('about-never').getByTestId('about-chip').first()).toBeVisible();
   await expect(page.getByTestId('about-eras').getByTestId('about-chip').first()).toBeVisible();
@@ -538,6 +541,7 @@ test('film-only stats omit the series split and count Not for me in time watched
 
 test('favourite search results end above the sticky About you bar', async ({ page }) => {
   await page.goto('/onboarding');
+  await page.getByTestId('about-more').click();
   // Toy Story is absent from the browser fixture. Use its existing family film instead.
   await page.getByTestId('about-film-search').fill('Paddington');
   await expect(page.getByTestId('about-film-add')).toHaveCount(1);

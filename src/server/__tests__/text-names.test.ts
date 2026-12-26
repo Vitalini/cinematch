@@ -39,6 +39,18 @@ const credits: CreditRow[] = [
 const names = textNames(buildIndex(titles, credits));
 
 describe('the title rule', () => {
+  it('takes a title with its year, after the phrase as a whole, and only the film of that year', () => {
+    const old = film('Suspiria', 90, { year: 1977 });
+    const remake = film('Suspiria', 40, { year: 2018 });
+    const runner = film('Blade Runner', 200, { year: 1982 });
+    const sequel = film('Blade Runner 2049', 60, { year: 2017 });
+    const dated = textNames(buildIndex([old, remake, runner, sequel], []));
+    expect(dated.title('Suspiria (2018)')?.id).toBe(remake.id);
+    expect(dated.title('Suspiria 1977')?.id).toBe(old.id);
+    expect(dated.title('Blade Runner 2049')?.id).toBe(sequel.id);
+    expect(dated.title('Suspiria 1999')).toBeNull();
+  });
+
   it('takes an exact title, ignoring case, punctuation and a leading article', () => {
     expect(names.title('godfather')).toEqual({ kind: 'film', id: godfather.id, title: 'The Godfather' });
     expect(names.title('the Godfather')?.id).toBe(godfather.id);

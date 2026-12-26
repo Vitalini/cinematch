@@ -1,0 +1,2 @@
+ALTER TABLE "reaction" DROP CONSTRAINT "reaction_kind_valid";--> statement-breakpoint
+ALTER TABLE "reaction" ADD CONSTRAINT "reaction_kind_valid" CHECK (kind in ('love', 'dislike', 'not_seen', 'watchlist', 'watch_now', 'seen', 'watched', 'not_this', 'hide'));

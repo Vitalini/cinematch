@@ -11,6 +11,16 @@ export type RatingLevel = (typeof RATING_LEVELS)[number];
 export const RATED_KINDS = ['love', 'seen', 'dislike'] as const satisfies readonly ReactionKind[];
 export type RatedKind = (typeof RATED_KINDS)[number];
 
+/** The reaction kinds that mark a film as seen: the ratings, and `watched`, which holds no opinion. A stored `seen` means It was OK. */
+export const SEEN_KINDS = [...RATED_KINDS, 'watched'] as const satisfies readonly ReactionKind[];
+export type SeenKind = (typeof SEEN_KINDS)[number];
+
+/** What the row that marks a film as seen stores: the kind, and a 1-10 rating in old rows. */
+export interface StoredRating {
+  kind: SeenKind;
+  rating: number | null;
+}
+
 const KIND_OF: Record<RatingLevel, RatedKind> = { loved: 'love', ok: 'seen', not_for_me: 'dislike' };
 
 /** The kind a level is stored as, with a null rating. */

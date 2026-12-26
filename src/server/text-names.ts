@@ -1,5 +1,5 @@
 import type { Db } from '../db/client.ts';
-import { bareOf, buildIndex, byRank, jaccard, loadIndex, normalizeTitle, trigrams, type SearchIndex, type TitleEntry } from './search.ts';
+import { bareOf, buildIndex, byRank, datedTitles, jaccard, loadIndex, normalizeTitle, trigrams, type SearchIndex, type TitleEntry } from './search.ts';
 
 /**
  * The titles and people a typed request can name, read from the search index. A seed phrase
@@ -29,8 +29,9 @@ export interface PersonHit {
 export interface TextNames {
   /**
    * The film, else the series, whose title is the phrase; else the film whose alternate title is;
-   * else the same two by a title that starts with the phrase at a word boundary. Never a close
-   * spelling of an alternate title.
+   * else the same two by a title that starts with the phrase at a word boundary; else the title
+   * the phrase names with its year ("The Conversation (1974)"). Never a close spelling of an
+   * alternate title.
    */
   title(phrase: string): TitleHit | null;
   /** The title the phrase is, whole, or what `altTitle` reads. A lookup, not a scan: a text can ask it hundreds of times. */
@@ -166,7 +167,8 @@ export function textNames(index: SearchIndex): TextNames {
         const e = find();
         if (e) return titleHit(e);
       }
-      return null;
+      const [dated] = datedTitles(titles, normalizeTitle(phrase)).sort((a, b) => a.tier - b.tier);
+      return dated ? titleHit(dated.e) : null;
     },
     wholeTitle(phrase) {
       const e = tiers(phrase)[0]?.();

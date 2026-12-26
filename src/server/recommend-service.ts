@@ -13,8 +13,8 @@ import { catalogKnowsAWord } from './parse-text.ts';
 import { loadAboutYou, statedOf } from './about-store.ts';
 import { admittedFor } from './lookup-rule.ts';
 import { loadProfile, viewerOf, type EarlierRating } from './profile.ts';
-import { RATED_KINDS } from './rating.ts';
-import { latestReactions, type LoggedLines } from './reactions.ts';
+import { SEEN_KINDS } from './rating.ts';
+import { profileMarks, type LoggedLines } from './reactions.ts';
 import { KEY_RE, opening, type TitleMark } from './reason-line.ts';
 import { recommendCore, type Understood } from './recommend-core.ts';
 import { requestDay } from './request-day.ts';
@@ -61,7 +61,7 @@ export const changedBody = z
   .object({
     requestId: z.uuid(),
     ratingsBefore: z
-      .array(z.object({ filmId: qid, kind: z.enum(RATED_KINDS).nullable(), rating: z.number().int().min(1).max(10).nullable() }).strict())
+      .array(z.object({ filmId: qid, kind: z.enum(SEEN_KINDS).nullable(), rating: z.number().int().min(1).max(10).nullable() }).strict())
       .min(1)
       .max(100),
   })
@@ -167,8 +167,8 @@ export async function recommendForProfile(rt: Runtime, profileId: string, body: 
     },
   );
   // Films on the watchlist keep that mark on their cards.
-  const latest = result.items.length ? await latestReactions(rt.db, profileId, result.items.map((i) => i.filmId)) : [];
-  const listed = new Set(latest.filter((r) => r.kind === 'watchlist').map((r) => r.film_id));
+  const marks = result.items.length ? await profileMarks(rt.db, profileId, result.items.map((i) => i.filmId)) : [];
+  const listed = new Set(marks.filter((r) => r.kind === 'watchlist').map((r) => r.film_id));
   const items = picks.map(({ film, line, reasons, score }): Pick => ({ film, why: line.why, whyKey: line.key, ...(line.title && { whyTitle: line.title }), reasons, score, onList: listed.has(film.id) }));
   // With the optional LLM on, a card line is reworded when the reworded line keeps its lead and
   // passes the fact check. A line that carries the viewer's own answers is never sent.

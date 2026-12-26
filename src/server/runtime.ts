@@ -17,6 +17,7 @@ import { filmVectors, likedFilmIds } from './profile.ts';
 import { createScaleCache, type ScaleCache } from './scale-cache.ts';
 import { behindGate } from './gate.ts';
 import { parseText } from './parse-text.ts';
+import type { TapWork } from './reactions.ts';
 import { loadIndex, type SearchIndex } from './search.ts';
 import { NO_NAMES } from './text-names.ts';
 import { themeCounts, type ThemeCounts } from './themes.ts';
@@ -62,13 +63,19 @@ export interface Runtime {
   refreshCatalog(): Promise<void>;
   /** The latest answered requests by id, in memory only, so one can be ranked again (`changedByRatings`). */
   readonly answered: Map<string, Answered>;
+  /** What the latest taps on films did, by `tapKey`, in memory only: for a tap that is sent again, and for its Undo. */
+  readonly taps: Map<string, TapWork>;
   /** The similarity scales the pg source keeps in memory; null for the memory backend and in tests without one. */
   readonly scaleCache: ScaleCache | null;
 }
 
-/** Drops the answered requests of a profile that is reset or deleted. */
-export function forgetAnswers(rt: Pick<Runtime, 'answered'>, profileId: string): void {
+/** The key of a tap in `taps`: the id comes from a browser, so it is only good within its profile. */
+export const tapKey = (profileId: string, tapId: string) => `${profileId} ${tapId}`;
+
+/** Drops the answered requests and the taps of a profile that is reset or deleted. */
+export function forgetAnswers(rt: Pick<Runtime, 'answered' | 'taps'>, profileId: string): void {
   for (const [requestId, a] of rt.answered) if (a.profileId === profileId) rt.answered.delete(requestId);
+  for (const key of rt.taps.keys()) if (key.startsWith(tapKey(profileId, ''))) rt.taps.delete(key);
 }
 
 /** How many rules the runtime keeps the admitted films of: a home has few ages, and each set holds most of the catalog. */
@@ -170,6 +177,7 @@ export async function createRuntime(opts: {
     admitted: admitted.get,
     invalidateIndex,
     answered: new Map(),
+    taps: new Map(),
     scaleCache: opts.scaleCache ?? null,
     async refreshCatalog() {
       try {

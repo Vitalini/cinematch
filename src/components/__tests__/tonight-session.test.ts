@@ -3,7 +3,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Tonight } from '../Tonight.tsx';
 import { en as t } from '../../i18n/en.ts';
-import { hasEarlierRatings, keepRequest, lastRequest, likeQuery, noteRating, takeEarlierRatings } from '../tonight-session.ts';
+import { hasEarlierRatings, keepRequest, lastRequest, likeQuery, markShown, noteRating, requestBody, takeEarlierRatings, tasteRequest, wasShown } from '../tonight-session.ts';
 
 // The page keeps a request only where the storage works; the module reads it as it loads.
 vi.hoisted(() => {
@@ -57,6 +57,19 @@ describe('the last request of a visit', () => {
     expect(lastRequest()).toBeNull();
   });
 
+  it('says that a taste list comes from the answers and ratings, and keeps the limits of the last request', () => {
+    expect(tasteRequest()).toEqual({ query: { kind: 'taste' }, runtime: 'any', company: null, preset: null, drop: [] });
+    keepRequest({ query: { kind: 'text', text: 'no space films' }, runtime: '120', company: 'couple', preset: null, drop: ['company'] });
+    expect(tasteRequest()).toEqual({ query: { kind: 'taste' }, runtime: '120', company: 'couple', preset: null, drop: [] });
+    expect(requestBody(tasteRequest())).toEqual({ company: 'couple', k: 5, maxRuntimeMin: 120 });
+    keepRequest(tasteRequest());
+    const html = render();
+    expect(html).toContain('data-testid="folded-name">From your answers and ratings<');
+    expect(html).toMatch(/<h2[^>]*id="results-title"[^>]*>Five for tonight, from your answers and ratings</);
+    expect(html).toContain('>Change<');
+    expect(html).not.toMatch(/aria-pressed="true"[^>]*data-mood=/);
+  });
+
   it('opens the chooser with a note for a film the catalog does not hold', () => {
     const html = renderToStaticMarkup(createElement(Tonight, { unknown: true }));
     expect(html).toContain(t.tonight.unknownFilm);
@@ -92,17 +105,22 @@ describe('the ratings Taste changed', () => {
     expect(hasEarlierRatings()).toBe(false);
   });
 
-  it('holds the place of the line from the first render only when a rating changed', () => {
-    keepRequest({ query: { kind: 'mood', moodId: 'cozy' }, runtime: 'any', company: null, preset: null, drop: [] });
-    expect(render()).not.toContain('data-waiting');
+  it('holds the place of the line from the first render only when a rating changed since this request was on screen', () => {
+    const cozy = { query: { kind: 'mood', moodId: 'cozy' }, runtime: 'any', company: null, preset: null, drop: [] } as const;
+    keepRequest(cozy);
     noteRating('Q1', null, loved);
+    expect(wasShown(requestBody(cozy))).toBe(false);
+    expect(render()).not.toContain('data-waiting');
+    markShown(requestBody(cozy));
     expect(render()).toMatch(/data-testid="ratings-line" data-waiting="true"><\/p>/);
+    takeEarlierRatings();
+    expect(render()).not.toContain('data-waiting');
+    expect(wasShown(requestBody({ ...cozy, runtime: '90' }))).toBe(false);
   });
 
-  it('has its own sentence for a set the ratings did not change', () => {
+  it('counts the changed films, and says nothing for a set the ratings did not change', () => {
     expect(t.tonight.changedByRatings(2, 5)).toBe('Your ratings changed 2 of these 5 picks.');
     expect(t.tonight.changedByRatings(1, 1)).toBe('Your ratings changed this pick.');
-    expect(t.tonight.changedByRatings(0, 5)).toBe('These five are the same as before your new ratings.');
-    expect(t.tonight.changedByRatings(0, 3)).toBe('This set is the same as before your new ratings.');
+    expect(t.tonight.changedByRatings(0, 5)).toBe('');
   });
 });

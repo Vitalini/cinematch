@@ -9,7 +9,7 @@ import type { SeedFilm } from '../server/api.ts';
 import { KIDS_RE } from '../server/kids-words.ts';
 import type { RequestPart } from '../server/request-parts.ts';
 import { api } from './api-client.ts';
-import { FoldedRequest, requestName } from './FoldedRequest.tsx';
+import { FoldedRequest, subjectOf } from './FoldedRequest.tsx';
 import { FreeTextInput } from './FreeTextInput.tsx';
 import { MoodPicker } from './MoodPicker.tsx';
 import { PICKS_K } from './pick-chain.ts';
@@ -17,12 +17,13 @@ import { PickList, type DidYouMean } from './PickList.tsx';
 import { ReleaseEntry, ReleaseLine, ReleasePill, ReleaseShelf, showReleases } from './ReleaseShelf.tsx';
 import { ReleaseStrip } from './ReleaseStrip.tsx';
 import { companyField, keptCompany, tonightProfile, withTitle, type Preset } from './tonight-request.ts';
-import { hasEarlierRatings, keepRequest, lastRequest, likeQuery, takeEarlierRatings, type Query, type TonightRequest } from './tonight-session.ts';
+import { hasEarlierRatings, keepRequest, lastRequest, likeQuery, markShown, requestBody, takeEarlierRatings, wasShown, withLastLimits, type Query, type TonightRequest } from './tonight-session.ts';
 import { Theatre } from './Theatre.tsx';
 import { SeedModifiers, type OfferedModifier } from './SeedModifiers.tsx';
 import { FILTERS_TOGGLE, limitsLine, minutesOf, TonightFilters, type Runtime } from './TonightFilters.tsx';
 import { UnderstoodChips } from './UnderstoodChips.tsx';
 import { usePicks } from './usePicks.ts';
+import { usePageMarks } from './useRatings.ts';
 import { useReleases, useVisitBefore } from './useReleases.ts';
 import { dismissFirstRun, parseSummary, storedSummary, TASTE_NOTE_SCRIPT, type Summary } from './visitor.ts';
 
@@ -30,8 +31,7 @@ const noSubscribe = () => () => {};
 
 /** The request Tonight opens with: the film of the address with the limits of the last request, else that last request. */
 function openingRequest(like: SeedFilm | null): TonightRequest | null {
-  const last = lastRequest();
-  return like ? { runtime: 'any', company: null, preset: null, ...last, drop: [], query: likeQuery(like) } : last;
+  return like ? withLastLimits(likeQuery(like)) : lastRequest();
 }
 
 /**
@@ -54,10 +54,12 @@ export function Tonight({ like = null, unknown = false }: { like?: SeedFilm | nu
   const [query, setQuery] = useState<Query | null>(kept?.query ?? null);
   const [folded, setFolded] = useState(kept !== null);
   const { view, run: request, more, restart, retry, replace, restore, clear } = usePicks();
-  /** The line over the first set after Taste. Its place is held from the start, so it moves no card. */
-  const [awaitsChanged, setAwaitsChanged] = useState(hasEarlierRatings);
+  /** The line over the first set after Taste, for a request that was on screen before. Its place is held from the start, so it moves no card. */
+  const [awaitsChanged, setAwaitsChanged] = useState(() => kept !== null && hasEarlierRatings() && wasShown(requestBody(kept)));
   const [changed, setChanged] = useState<{ requestId: string; count: number } | null>(null);
   const [live, setLive] = useState<Summary | null>(null);
+  /** One film can stand in the picks and on the shelf. */
+  const pageMarks = usePageMarks();
   /** The profile has answered or failed: the new releases ask after it, with the age rule it gave. */
   const [settled, setSettled] = useState(false);
   /** An age rule applies to the viewer; null while it is not known. */
@@ -98,28 +100,28 @@ export function Tonight({ like = null, unknown = false }: { like?: SeedFilm | nu
   // The second ranking is a request of its own, sent once the cards are on screen: they never wait for it.
   const answer = view.status === 'done' && !view.failed && !view.refreshing && view.items.length > 0 ? view.data : null;
   useEffect(() => {
-    if (!answer || !hasEarlierRatings()) return;
+    if (!answer || view.status !== 'done') return;
+    const again = wasShown(view.request);
+    markShown(view.request);
+    if (!hasEarlierRatings()) return;
+    const ratingsBefore = takeEarlierRatings();
     const answered = answer.requestId;
-    // Picks of a browser without a profile have no record to compare, so the line has nothing to say.
-    if (!answered) {
-      takeEarlierRatings();
-      return setAwaitsChanged(false);
-    }
-    api<{ changedByRatings: string[] }>('/api/v1/recommend/changed', { method: 'POST', body: { requestId: answered, ratingsBefore: takeEarlierRatings() } })
+    // A first set has no set before it to differ from, and picks of a browser without a profile have no record.
+    if (!again || !answered) return setAwaitsChanged(false);
+    api<{ changedByRatings: string[] }>('/api/v1/recommend/changed', { method: 'POST', body: { requestId: answered, ratingsBefore } })
       .then((r) => setChanged({ requestId: answered, count: r.changedByRatings.length }))
       .catch(() => {})
       .finally(() => setAwaitsChanged(false));
   }, [answer]);
   // A replaced card is not one of the picks the line counts.
-  const changedLine =
-    changed && view.status === 'done' && view.items.every((i) => i.requestId === changed.requestId) ? t.tonight.changedByRatings(changed.count, view.items.length) : '';
+  const compared = changed && view.status === 'done' && view.items.every((i) => i.requestId === changed.requestId);
+  const changedLine = compared ? t.tonight.changedByRatings(changed.count, view.items.length) : '';
 
   const run = async (q: Query, rt: Runtime, co: Company | null, without: readonly RequestPart[]) => {
     setDrop(without);
-    keepRequest({ query: q, runtime: rt, company: co, preset, drop: without });
-    const asked = q.kind === 'mood' ? { moodId: q.moodId } : q.kind === 'text' ? { text: q.text } : { seed: { filmId: q.filmId, modifiers: [...q.modifiers] } };
-    const body = { ...asked, ...companyField(co, preset?.company ?? null, without.includes('company')), k: PICKS_K, ...(rt !== 'any' ? { maxRuntimeMin: Number(rt) } : {}), ...(without.length ? { drop: [...without] } : {}) };
-    const ok = await request(body, { slowModel: q.kind === 'text' && !modelReady.current });
+    const asked: TonightRequest = { query: q, runtime: rt, company: co, preset, drop: without };
+    keepRequest(asked);
+    const ok = await request(requestBody(asked), { slowModel: q.kind === 'text' && !modelReady.current });
     if (ok && q.kind === 'text') modelReady.current = true;
     return ok;
   };
@@ -239,6 +241,7 @@ export function Tonight({ like = null, unknown = false }: { like?: SeedFilm | nu
   const chosen = companyField(typedKids ? 'kids' : company, preset?.company ?? null, drop.includes('company')).company;
   const releases = useReleases(settled, { window: 'now', order: 'views', company: chosen });
   const visitBefore = useVisitBefore();
+  const picksShown = view.status === 'done' ? view.items.length : PICKS_K;
   const presetShown = preset?.fromAnswer === true && company === preset.company;
 
   return (
@@ -292,11 +295,12 @@ export function Tonight({ like = null, unknown = false }: { like?: SeedFilm | nu
         {query && (
           <section className="results" aria-labelledby="results-title" aria-busy={view.status === 'loading'} data-request={query.kind}>
             <h2 className="visually-hidden" id="results-title" ref={resultsRef} tabIndex={-1}>
-              {t.tonight.resultsTitle(view.status === 'done' ? view.items.length : PICKS_K)}
+              {query.kind === 'taste' ? t.tonight.tasteTitle(picksShown) : t.tonight.resultsTitle(picksShown)}
             </h2>
             <PickList
               view={view}
-              subject={query.kind === 'like' ? t.tonight.likeSubject(query.title, query.year) : t.tonight.forSubject(requestName(query))}
+              pageMarks={pageMarks}
+              subject={subjectOf(query)}
               lovedAxes={live?.lovedAxes}
               onRetry={retry}
               onRated={setLive}
@@ -310,7 +314,7 @@ export function Tonight({ like = null, unknown = false }: { like?: SeedFilm | nu
               onPosition={setPosition}
               notes={
                 <div className="results-notes" ref={notesRef}>
-                  <p className="ratings-line" data-testid="ratings-line" data-waiting={awaitsChanged || undefined}>
+                  <p className="ratings-line" data-testid="ratings-line" data-waiting={awaitsChanged || (compared && !changedLine) || undefined}>
                     {changedLine}
                   </p>
                   <UnderstoodChips understood={understood} named={query.kind !== 'text'} onDrop={dropPart}>
@@ -328,7 +332,7 @@ export function Tonight({ like = null, unknown = false }: { like?: SeedFilm | nu
           </section>
         )}
       </div>
-      <ReleaseShelf releases={releases} company={chosen} minor={minor} before={visitBefore} />
+      <ReleaseShelf releases={releases} company={chosen} minor={minor} before={visitBefore} pageMarks={pageMarks} />
     </>
   );
 }

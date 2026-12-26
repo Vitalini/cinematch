@@ -194,6 +194,10 @@ const unclearText = async (deps: Pick<CoreDeps<CoreFilm>, 'source' | 'knowsWord'
 export const reasonFilms = (items: RecommendResult['items']): string[] =>
   items.flatMap((i) => i.reasons.flatMap((f) => (f.kind === 'similar_to_liked' ? f.filmIds : f.kind === 'similar_to_seed' ? [f.filmId] : [])));
 
+/** The picks without the reasons that name a loved film outside `only`: a rating may be older than the year of birth. */
+export const admittedReasons = (items: RecommendResult['items'], only: ReadonlySet<string> | undefined): RecommendResult['items'] =>
+  only ? items.map((i) => ({ ...i, reasons: i.reasons.filter((f) => f.kind !== 'similar_to_liked' || f.filmIds.every((id) => only.has(id))) })) : items;
+
 /**
  * Answers one request for one engine profile: reads the text, ranks, writes the card lines and says
  * what it understood. It stores and logs nothing; the callers own the profile and the log.
@@ -218,6 +222,7 @@ export async function recommendCore<F extends CoreFilm>(deps: CoreDeps<F>, { bod
   const input = { request, profile, catalogVersion: deps.catalogVersion, today };
   const result: Omit<RecommendResult, 'inputHash'> =
     named || unclear ? { items: [], engineVersion: ENGINE_VERSION, weights: DEFAULT_WEIGHTS, catalogVersion: deps.catalogVersion } : await recommend(input, { source: deps.source });
+  result.items = admittedReasons(result.items, only);
 
   const seedId = request.seed?.filmId;
   const close = named ? parsed?.didYouMean : undefined;

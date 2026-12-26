@@ -1,6 +1,6 @@
 import { readFixture } from '../src/db/load-fixture.ts';
 import { t } from '../src/i18n/index.ts';
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 import { choosePack, openSearch, openTaste, packProgress, ratingOf, showAllFilms, tasteRows } from './taste.ts';
 import { startProfile } from './profile-helpers.ts';
 
@@ -22,11 +22,12 @@ test('an un-mark made through "Edit" is kept at once, even under ten marks', asy
   for (let i = 0; i < 10; i++) await rows.nth(i).getByRole('radio', { name: i < 3 ? t.rating.loved : t.rating.ok, exact: true }).click();
   await page.getByTestId('onboarding-continue').click();
   await expect(page).toHaveURL(/\/$/);
+  await page.getByTestId('request-change').click();
   await expect(page.getByText(t.tonight.tasteNote(3))).toBeVisible();
   // A client render of Tonight adds no script tag (development React logs an error for one).
   await expect(page.locator('.taste-note script')).toHaveCount(0);
 
-  await page.getByRole('link', { name: 'Edit' }).click();
+  await page.getByRole('link', { name: 'Edit', exact: true }).click();
   await expect(page).toHaveURL(/\/onboarding$/);
   const first = rows.nth(0);
   const title = (await first.getByRole('heading').textContent())!;
@@ -52,7 +53,8 @@ test('a mark made again while its un-mark is still being saved is kept by "Show 
   await page.getByTestId('onboarding-continue').click();
   await expect(page).toHaveURL(/\/$/);
 
-  await page.getByRole('link', { name: 'Edit' }).click();
+  await page.getByTestId('request-change').click();
+  await page.getByRole('link', { name: 'Edit', exact: true }).click();
   const first = rows.nth(0);
   const title = (await first.getByRole('heading').textContent())!;
   const love = first.getByRole('radio', { name: t.rating.loved, exact: true });
@@ -219,7 +221,7 @@ test('a film found by search is the first row with its rating in focus, and Undo
   await expect(rows).toHaveCount(6);
 });
 
-test('with a mood chosen before, Tonight asks again only after the last save', async ({ page }) => {
+test('"Show my picks" asks for the picks only after the last save', async ({ page }) => {
   await startProfile(page);
   await openTaste(page);
   await page.getByRole('link', { name: t.nav.tonight, exact: true }).click();
@@ -241,7 +243,7 @@ test('with a mood chosen before, Tonight asks again only after the last save', a
   expect(order).toEqual(['saved', 'asked']);
 });
 
-test('the first set after new ratings says how many of its picks they changed, and the next set does not', async ({ page }) => {
+test('the same request after new ratings says how many of its picks they changed, and the next set does not', async ({ page }) => {
   const answers: Array<{ requestId: string | null; ids: string[] }> = [];
   let compared = 0;
   page.on('response', async (r) => {
@@ -264,7 +266,8 @@ test('the first set after new ratings says how many of its picks they changed, a
   await loved(0).click();
   await expect(page.getByTestId('progress')).toHaveText(`1 ${t.onboarding.total(1)}`);
   await loved(0).click();
-  await page.getByTestId('onboarding-continue').click();
+  await expect(page.getByTestId('progress')).toHaveText(`0 ${t.onboarding.total(0)}`);
+  await page.getByRole('link', { name: t.nav.tonight, exact: true }).click();
   await expect(page.getByTestId('film-card')).toHaveCount(5);
   await expect.poll(() => answers.length).toBe(2);
   await expect(line).toBeEmpty();
@@ -273,13 +276,14 @@ test('the first set after new ratings says how many of its picks they changed, a
   // The comparison is held back: the cards do not wait for it, and its line moves none of them.
   await page.getByRole('link', { name: t.nav.taste, exact: true }).click();
   for (let i = 0; i < 3; i++) await loved(i).click();
+  await expect(page.getByTestId('progress')).toHaveText(`3 ${t.onboarding.total(3)}`);
   let release!: () => void;
   const held = new Promise<void>((r) => (release = r));
   await page.route('**/api/v1/recommend/changed', async (route) => {
     await held;
     await route.continue();
   });
-  await page.getByTestId('onboarding-continue').click();
+  await page.getByRole('link', { name: t.nav.tonight, exact: true }).click();
   const cards = page.getByTestId('film-card');
   await expect(cards).toHaveCount(5);
   await expect(line).toBeEmpty();
@@ -291,6 +295,7 @@ test('the first set after new ratings says how many of its picks they changed, a
   // The same request without the ratings is the set of the visit before them.
   const [, without, now] = answers;
   const changed = now!.ids.filter((id) => !without!.ids.includes(id)).length;
+  expect(changed).toBeGreaterThan(0);
   await expect(line).toHaveText(t.tonight.changedByRatings(changed, 5));
   expect(await top()).toBe(before);
   expect(compared).toBe(1);
@@ -299,4 +304,101 @@ test('the first set after new ratings says how many of its picks they changed, a
   await expect.poll(() => answers.length).toBe(4);
   await expect(line).toBeEmpty();
   expect(compared).toBe(1);
+});
+
+test('"Show my picks" with no rating and no answer opens the moods, not the last request', async ({ page }) => {
+  await openTaste(page);
+  await page.getByRole('link', { name: t.nav.tonight, exact: true }).click();
+  await page.getByRole('button', { name: /^Cozy/ }).click();
+  await expect(page.getByTestId('film-card')).toHaveCount(5);
+  await page.getByRole('link', { name: t.nav.taste, exact: true }).click();
+  await page.getByTestId('onboarding-continue').click();
+  await expect(page).toHaveURL(/\/$/);
+  await expect(page.locator('[data-mood="cozy"]')).toBeVisible();
+  await expect(page.getByTestId('film-card')).toHaveCount(0);
+});
+
+const showMyPicks = async (page: Page) => {
+  await page.getByTestId('onboarding-continue').click();
+  await expect(page).toHaveURL(/\/$/);
+};
+
+test('"Show my picks" after three ratings shows five films from them, and only a later set is compared', async ({ page }) => {
+  let compared = 0;
+  page.on('request', (r) => void (r.url().endsWith('/api/v1/recommend/changed') && compared++));
+  const line = page.getByTestId('ratings-line');
+  const cards = page.getByTestId('film-card');
+  const titles = () => cards.locator('h3').allTextContents();
+  const rows = await openTaste(page);
+  for (let i = 0; i < 3; i++) await ratingOf(rows.nth(i), t.rating.loved).click();
+  await showMyPicks(page);
+  await expect(cards).toHaveCount(5);
+  await expect(page.getByTestId('folded-name')).toHaveText(t.tonight.fromTaste);
+  await expect(page.getByRole('heading', { name: t.tonight.tasteTitle(5) })).toBeAttached();
+  await expect(line).toBeEmpty();
+  await expect(line).not.toHaveAttribute('data-waiting');
+  expect(compared).toBe(0);
+  const first = await titles();
+
+  // The same list with no rating in between: nothing to say.
+  await page.getByRole('link', { name: t.nav.taste, exact: true }).click();
+  await showMyPicks(page);
+  await expect(cards).toHaveCount(5);
+  await expect.poll(titles).toEqual(first);
+  await expect(line).toBeEmpty();
+  expect(compared).toBe(0);
+
+  // The same list after two of its films are rated, which also ends an earlier request for a mood.
+  await page.getByTestId('request-change').click();
+  await page.getByRole('button', { name: /^Cozy/ }).click();
+  await expect(page.getByTestId('folded-name')).toHaveText(t.moods.cozy.label);
+  await expect(cards).toHaveCount(5);
+  await page.getByRole('link', { name: t.nav.taste, exact: true }).click();
+  await showAllFilms(page);
+  const mine = (await rows.getByRole('heading').allTextContents()).filter((title) => first.includes(title)).slice(0, 2);
+  expect(mine).toHaveLength(2);
+  for (const title of mine) await ratingOf(rows.filter({ has: page.getByRole('heading', { name: title, exact: true }) }), t.rating.loved).click();
+  await showMyPicks(page);
+  await expect(page.getByTestId('folded-name')).toHaveText(t.tonight.fromTaste);
+  await expect(line).not.toBeEmpty();
+  expect(compared).toBe(1);
+  const now = await titles();
+  const changed = now.filter((title) => !first.includes(title)).length;
+  expect(changed).toBeGreaterThanOrEqual(2);
+  await expect(line).toHaveText(t.tonight.changedByRatings(changed, 5));
+});
+
+test('"Show my picks" gives picks after answers alone, and the moods after nothing', async ({ page }) => {
+  await openTaste(page);
+  await showMyPicks(page);
+  await expect(page.locator('.mood').first()).toBeVisible();
+  await expect(page.getByTestId('folded-request')).toHaveCount(0);
+
+  await page.goto('/onboarding?about=edit');
+  await page.getByTestId('about-loved').locator('[data-value="comedy"]').click();
+  await page.getByTestId('about-continue').click();
+  await expect(page.getByTestId('about-step')).toHaveCount(0);
+  await page.goto('/onboarding');
+  await expect(tasteRows(page)).toHaveCount(6);
+  await showMyPicks(page);
+  await expect(page.getByTestId('film-card')).toHaveCount(5);
+  await expect(page.getByTestId('folded-name')).toHaveText(t.tonight.fromTaste);
+});
+
+test('the Taste search takes a title with its year, and says what it needs when it has too little', async ({ page }) => {
+  await openTaste(page);
+  await openSearch(page);
+  const field = page.getByRole('searchbox', { name: t.onboarding.searchLabel, exact: true });
+  const short = page.getByTestId('film-search-short');
+  for (const text of ['', '  ', 'm']) {
+    await field.fill(text);
+    await expect(short).toHaveCount(0);
+    await page.getByRole('button', { name: t.onboarding.searchFind, exact: true }).click();
+    await expect(short).toHaveText(t.search.short);
+    await expect(field).toBeFocused();
+  }
+  await field.fill('Memento (2000)');
+  await expect(short).toHaveCount(0);
+  await expect(page.getByRole('button', { name: t.onboarding.searchAddLabel('Memento'), exact: true })).toBeVisible();
+  await expect(page.getByTestId('film-search-closest')).toHaveCount(0);
 });

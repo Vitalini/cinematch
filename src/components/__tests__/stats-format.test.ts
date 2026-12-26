@@ -44,7 +44,8 @@ describe('Stats formatting and screen', () => {
   });
   it('shows saved answers even before the first rating', () => {
     const about: AboutYou = { ...EMPTY_ABOUT, intensity: 'gentle' };
-    const html = render({ status: 'ready', stats: { ...stats(), rated: 0 }, badges: [], about });
+    const s = stats();
+    const html = render({ status: 'ready', stats: { ...s, rated: 0, seen: { ...s.seen, films: 0 } }, badges: [], about });
     expect(html).toContain('data-testid="stats-empty"');
     expect(html).toContain(aboutSentence(about));
   });
@@ -64,6 +65,13 @@ describe('Stats formatting and screen', () => {
     expect(html).toContain('href="/onboarding"');
     expect(html).toContain('Rate films you know');
     expect(html).not.toContain('data-testid="stats"');
+  });
+  it('shows the numbers of films seen without a rating, and no split of ratings', () => {
+    const none = { loved: 0, ok: 0, notForMe: 0 };
+    const html = ready({ ...stats(), rated: 0, levels: { films: none, series: none } });
+    expect(html).toContain('data-testid="stat-films"');
+    expect(html).not.toContain('data-testid="stats-film-ratings"');
+    expect(html).not.toContain(t.stats.emptyTitle);
   });
   it('shows separate ordered film and series levels, counts and percentages', () => {
     const html = ready();

@@ -25,7 +25,7 @@ const film = (over: Partial<FilmView> = {}): FilmView => ({
   ...over,
 });
 
-const idle: CardControls = { listed: false, level: null, busy: false, onList() {}, onNotThis() {}, onRate() {}, onHide() {} };
+const idle: CardControls = { listed: false, seen: false, level: null, busy: false, onList() {}, onSeen() {}, onNotThis() {}, onRate() {}, onHide() {} };
 /** The card as text; a space that keeps a fact whole reads as any other. */
 const card = (f: FilmView, over: Partial<ComponentProps<typeof FilmCard>> = {}) =>
   renderToStaticMarkup(createElement(FilmCard, { film: f, reasons: ['94% critic score, 6 award wins'], controls: idle, ...over })).replaceAll('\u00a0', ' ');
@@ -91,11 +91,19 @@ describe('the film card', () => {
   });
 
   it('shows the rating in place of the actions once the film is rated, one rating control on the card', () => {
-    const html = card(film(), { controls: { ...idle, level: 'loved' } });
+    const html = card(film(), { controls: { ...idle, seen: true, level: 'loved' } });
     expect(html.match(/data-testid="rating-choice"/g)).toHaveLength(1);
     expect(html).not.toContain('data-action="watchlist"');
     expect(html).toContain(`data-action="not_seen">${t.actions.notSeen}<`);
     expect(html).not.toContain(t.detail.seen);
+  });
+
+  it('offers the three ratings, none chosen, and "Not seen" for a film marked as seen', () => {
+    const html = card(film(), { controls: { ...idle, seen: true } });
+    expect(html.match(/data-testid="rating-choice"/g)).toHaveLength(1);
+    expect(html).not.toContain('aria-checked="true"');
+    expect(html).not.toContain('data-action="watchlist"');
+    expect(html).toContain(`data-action="not_seen">${t.actions.notSeen}<`);
   });
 
   it('shows a failure in the row as an alert with a way to try again, and a change silently', () => {

@@ -63,9 +63,11 @@ describe('the About you form', () => {
 
   const questions = (html: string) => [...html.matchAll(/data-testid="(about-(?:year|watch|loved|more|never|eras|intensity|films))"/g)].map((m) => m[1]);
 
-  it('asks five questions on one screen and keeps the never genres and the eras behind "More questions"', () => {
+  it('asks three questions on one screen and names the other four in one row above Continue', () => {
     const html = form('first');
-    expect(questions(html)).toEqual(['about-year', 'about-watch', 'about-loved', 'about-more', 'about-intensity', 'about-films']);
+    expect(questions(html)).toEqual(['about-year', 'about-watch', 'about-loved', 'about-more']);
+    expect(`${t.aboutYou.more} ${t.aboutYou.moreHint}`).toBe('More questions: eras, intensity, films you love');
+    expect(html.indexOf('data-testid="about-more"')).toBeLessThan(html.indexOf('data-testid="about-continue"'));
     expect(chipsOf(html, 'about-loved')).toHaveLength(11);
     const more = html.match(/<button[^>]*data-testid="about-more"[^>]*>/)![0];
     expect(more).toContain('aria-expanded="false"');
@@ -77,7 +79,7 @@ describe('the About you form', () => {
   });
 
   it('opens "More questions" by itself when a saved answer is in it, with the seven questions in order', () => {
-    for (const about of [{ ...EMPTY_ABOUT, eras: ['classics'] }, { ...EMPTY_ABOUT, neverGenres: ['horror'] }] as AboutYou[]) {
+    for (const about of [{ ...EMPTY_ABOUT, eras: ['classics'] }, { ...EMPTY_ABOUT, neverGenres: ['horror'] }, { ...EMPTY_ABOUT, intensity: 'gentle' }] as AboutYou[]) {
       const html = form('edit', null, about);
       expect(questions(html)).toEqual(['about-year', 'about-watch', 'about-loved', 'about-more', 'about-never', 'about-eras', 'about-intensity', 'about-films']);
       const more = html.match(/<button[^>]*data-testid="about-more"[^>]*>/)![0];
@@ -85,8 +87,10 @@ describe('the About you form', () => {
       expect(html).toMatch(new RegExp(`<div class="about-more-panel" id="${more.match(/aria-controls="([^"]+)"/)![1]}" data-testid="about-more-panel">`));
       expect(chipsOf(html, 'about-eras').map((c) => c.value)).toEqual(['classics', '1970s_80s', '1990s_2000s', '2010s_now']);
     }
+    // A film that was not saved is asked for again, so its field shows.
+    expect(renderToStaticMarkup(createElement(AboutYouForm, { initial: { birthYear: 1990, about: null }, mode: 'first', note: 'filmsFailed', onDone: () => {} }))).toContain('data-testid="about-films"');
     // Loved genres and other answers alone leave it closed.
-    expect(form('edit', 1990, { ...EMPTY_ABOUT, lovedGenres: ['drama'], watchWith: ['kids'], intensity: 'gentle' })).toContain('aria-expanded="false"');
+    expect(form('edit', 1990, { ...EMPTY_ABOUT, lovedGenres: ['drama'], watchWith: ['kids'] })).toContain('aria-expanded="false"');
   });
 
   it('has Continue and Skip on the first visit, Save and Cancel in edit mode', () => {

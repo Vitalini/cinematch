@@ -88,6 +88,8 @@ export const en = {
     fieldLabel: 'Title, person or a film like it',
     submit: 'Find',
     help: 'All ages and ratings shown.',
+    /** In place of the line under a search field, after a search for fewer than two letters. */
+    short: 'Type a title or a name, at least two letters.',
     /** In place of `help` for a profile under 18, on every search: the line does not say that a film was left out. */
     limited: { child: 'Child-safe titles only', teen: 'Teen-safe titles only' },
     recent: 'Recent',
@@ -108,6 +110,7 @@ export const en = {
     /** The name of a row's button: what it says, then the title. */
     actionLabel: (action: string, title: string) => `${action}: ${title}`,
     onList: 'On your list',
+    seen: 'You have seen it',
     rated: { loved: 'You loved it', ok: 'You said it was OK', not_for_me: 'Not for you' } satisfies Record<RatingLevel, string>,
     count: (n: number, q: string) => `${n} ${n === 1 ? 'result' : 'results'} for “${q}”`,
     directedBy: (name: string) => `Directed by ${name}`,
@@ -192,6 +195,10 @@ export const en = {
     prompt: 'Seen it? Rate it',
     /** Under the rating of a pick on Tonight; the next request asks with it. */
     savedNext: 'Saved. Your next five will lean this way.',
+    /** After "Seen it", over the three ratings. */
+    seen: 'Marked as seen. Rate it if you like.',
+    /** In place of the rating of a film that is seen and not rated. */
+    unrated: 'Seen',
     saved: (title: string, level: string) => `Rated ${title}: ${level}.`,
     cleared: (title: string) => `Took ${title} off your history.`,
     seriesCleared: (title: string) => `Cleared your rating of ${title}.`,
@@ -264,20 +271,21 @@ export const en = {
       mood: (name: string) => `Change the mood: ${name}`,
       like: (name: string) => `Change the request: ${name}`,
       text: (name: string) => `Edit the request: ${name}`,
+      taste: (name: string) => `Change the request: ${name}`,
     },
     /** The heading of a set, by its number of films. */
     resultsTitle: (n: number) => (n > 0 ? `${['One', 'Two', 'Three', 'Four', 'Five'][n - 1]} for tonight` : 'For tonight'),
+    /** The list "Show my picks" opens: its name in the folded request, its heading and its place in `arrived`. */
+    fromTaste: 'From your answers and ratings',
+    tasteTitle: (n: number): string => `${en.tonight.resultsTitle(n)}, from your answers and ratings`,
+    tasteSubject: 'from your answers and ratings',
     /** The pictures that open another film of the set, and which one is open. */
     yourPicks: (n: number) => (n === 5 ? 'Your five picks' : 'Your picks'),
     position: (n: number, of: number) => `Pick ${n} of ${of}`,
-    /** Over the first set after Taste: how many of its `shown` films the new ratings brought in. */
+    /** Over the first set after Taste: how many of its `shown` films the new ratings brought in; nothing for none. */
     changedByRatings: (n: number, shown: number) =>
-      n > 0
-        ? shown === 1 ? 'Your ratings changed this pick.' : `Your ratings changed ${n} of these ${shown} picks.`
-        : shown === 5
-          ? 'These five are the same as before your new ratings.'
-          : 'This set is the same as before your new ratings.',
-    /** Read out when the picks arrive; `subject` is `forSubject` or `likeSubject`. */
+      n === 0 ? '' : shown === 1 ? 'Your ratings changed this pick.' : `Your ratings changed ${n} of these ${shown} picks.`,
+    /** Read out when the picks arrive; `subject` is `forSubject`, `likeSubject` or `tasteSubject`. */
     arrived: (n: number, subject?: string) => `${filmCount(n)}${subject ? ` ${subject}` : ''}`,
     forSubject: (name: string) => `for ${name}`,
     likeSubject: (title: string, year: number | null) => `like ${withYear(title, year)}`,
@@ -360,8 +368,8 @@ export const en = {
     historyEmpty: 'No ratings here. Rate a film on Taste.',
     historyHint: 'Tap a film to change its rating or remove it.',
     removeRating: 'Remove this rating',
-    /** A series leaves with its seasons, so the words name more than the rating. */
-    removeSeries: 'Remove from History',
+    /** For a film without a rating, and for a series, which leaves with its seasons: the words name more than the rating. */
+    removeSeen: 'Remove from History',
     notThisTitle: 'Films you sent away with Not this',
     notThisLead: 'They still appear in your picks, lower down.',
     showAgain: 'Show as usual',
@@ -718,8 +726,8 @@ export const en = {
     lovedCount: (n: number, max: number) => `${n} of ${max} chosen`,
     neverLegend: 'Genres you never want',
     erasLegend: 'Eras you like',
-    more: 'More questions',
-    moreHint: 'Genres you never want, eras',
+    more: 'More questions:',
+    moreHint: 'eras, intensity, films you love',
     eras: {
       classics: { label: 'Classics (before 1970)', phrase: 'classics from before 1970' },
       '1970s_80s': { label: '1970s–80s', phrase: 'the 1970s and 80s' },

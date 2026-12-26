@@ -9,14 +9,17 @@ import type { SeedFilm } from '../server/api.ts';
 import type { EarlierRating } from '../server/profile.ts';
 import type { RequestPart } from '../server/request-parts.ts';
 import { pageIsCurrent } from './fresh-page.ts';
+import { PICKS_K, requestKey } from './pick-chain.ts';
 import type { OfferedModifier } from './SeedModifiers.tsx';
-import type { Preset } from './tonight-request.ts';
+import { companyField, type Preset } from './tonight-request.ts';
 import type { Runtime } from './TonightFilters.tsx';
 import { levelOf, type StoredRating } from './useRatings.ts';
 
 export type Query =
   | { kind: 'mood'; moodId: MoodId }
   | { kind: 'text'; text: string }
+  /** No mood, text or film: the picks come from the answers and the ratings alone. */
+  | { kind: 'taste' }
   /** "Films like this": the film the picks are close to, and how they differ from it. */
   | { kind: 'like'; filmId: string; title: string; year: number | null; modifiers: readonly OfferedModifier[] };
 export type LikeQuery = Extract<Query, { kind: 'like' }>;
@@ -42,6 +45,40 @@ export function likeQuery({ id, title, year }: SeedFilm): LikeQuery {
   const kept = lastRequest()?.query;
   return { kind: 'like', filmId: id, title, year, modifiers: kept?.kind === 'like' && kept.filmId === id ? kept.modifiers : [] };
 }
+
+/** A request with the limits of the last one, and with every part of its own. */
+export const withLastLimits = (query: Query): TonightRequest => ({ runtime: 'any', company: null, preset: null, ...lastRequest(), drop: [], query });
+
+/** "Show my picks": the taste list, inside the limits of the last request. */
+export const tasteRequest = (): TonightRequest => withLastLimits({ kind: 'taste' });
+
+/** What the request says about the films, as the API reads it; a taste list says nothing. */
+function askedFor(q: Query) {
+  switch (q.kind) {
+    case 'mood':
+      return { moodId: q.moodId };
+    case 'text':
+      return { text: q.text };
+    case 'like':
+      return { seed: { filmId: q.filmId, modifiers: [...q.modifiers] } };
+    case 'taste':
+      return {};
+  }
+}
+
+/** The body of the request to the API. */
+export const requestBody = ({ query, runtime, company, preset, drop }: TonightRequest) => ({
+  ...askedFor(query),
+  ...companyField(company, preset?.company ?? null, drop.includes('company')),
+  k: PICKS_K,
+  ...(runtime !== 'any' ? { maxRuntimeMin: Number(runtime) } : {}),
+  ...(drop.length ? { drop: [...drop] } : {}),
+});
+
+/** The requests whose picks were on screen in this visit: only their next set can be compared with an earlier one. */
+const shown = new Set<string>();
+export const markShown = (body: object) => void shown.add(requestKey(body));
+export const wasShown = (body: object): boolean => shown.has(requestKey(body));
 
 export function keepRequest(request: TonightRequest | null) {
   last = request;

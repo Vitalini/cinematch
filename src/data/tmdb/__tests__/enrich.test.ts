@@ -430,7 +430,7 @@ describe('TMDB stays display-only', () => {
 
 describe('film card', () => {
   const film = { id: 'Q1', title: 'A Film', year: 2001, runtimeMin: 99, genres: ['drama'], primaryGenre: 'drama', excerpt: null, wikipediaUrl: null, directors: [], criticScore: null, awardWins: 0 };
-  const controls = { listed: false, level: null, busy: false, onList() {}, onNotThis() {}, onRate() {}, onHide() {} };
+  const controls = { listed: false, seen: false, level: null, busy: false, onList() {}, onSeen() {}, onNotThis() {}, onRate() {}, onHide() {} };
   const render = (f: typeof film & { tmdb?: unknown }) => renderToStaticMarkup(createElement(FilmCard, { film: f as never, reasons: ['why'], controls }));
 
   it('shows the rating with the TMDB credit when a row has one', () => {

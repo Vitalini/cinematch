@@ -1,6 +1,7 @@
 import type { ReactionKind } from '../db/schema.ts';
 import type { RecommendProfile } from '../engine/types.ts';
 import { normalize } from '../engine/vector.ts';
+import { filmMarks } from './film-marks.ts';
 
 export interface Reaction {
   filmId: string;
@@ -27,23 +28,21 @@ export function tasteWeight(r: Reaction): number {
   }
 }
 
-const EXCLUDING: ReadonlySet<ReactionKind> = new Set(['seen', 'hide', 'dislike']);
+const EXCLUDING: ReadonlySet<ReactionKind> = new Set(['seen', 'watched', 'hide', 'dislike']);
 
 /**
- * Builds the engine profile from reactions in time order; the latest reaction per film wins.
+ * Builds the engine profile from reactions in time order; the latest reaction per film wins,
+ * and a rating counts also under a list mark (`filmMarks`).
  * Taste is the normalised weighted sum of the film vectors (null when no weight is left).
  * `ratedCount` counts films with a non-zero taste weight.
  */
 export function buildProfile(reactions: readonly Reaction[], vectors: ReadonlyMap<string, Float32Array>): RecommendProfile {
-  const latest = new Map<string, Reaction>();
-  for (const r of reactions) latest.set(r.filmId, r);
-
   const excludeIds = new Set<string>();
   const notThisIds = new Set<string>();
   const likedIds = new Set<string>();
   let sum: Float32Array | null = null;
   let ratedCount = 0;
-  for (const r of [...latest.values()].sort((a, b) => (a.filmId < b.filmId ? -1 : 1))) {
+  for (const r of [...filmMarks(reactions).values()].map((m) => m.mark).sort((a, b) => (a.filmId < b.filmId ? -1 : 1))) {
     if (EXCLUDING.has(r.kind)) excludeIds.add(r.filmId);
     if (r.kind === 'not_this') notThisIds.add(r.filmId);
     const w = tasteWeight(r);
