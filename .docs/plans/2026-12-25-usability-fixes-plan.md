@@ -738,3 +738,30 @@ An independent review of PR B gave 11 more findings, before any run. Each has it
 | U6 | Films that share a mood with the seed stand first among those that keep its genres. | It is the order of today, kept inside the first group. |
 | U6 | The rows with a seed in the frozen answers are checked by property: a full page, every filter, the films with the genres first. The files do not change. | Their order changed by design. U5a did the same for "lesser known". |
 | U6 | The property test of the caps knows the close moods of a kids list. | It failed in some runs, also on the code before this unit: such a list takes films of close moods past a cap before any other film, as the code says. |
+| U5, U7 | A refusal binds its whole list, through "or", "nor", "and" and commas, up to a new wish. Rows c39 to c60 are added to table T. | An independent review found texts whose second refused word was asked for: "no westerns, musicals or horror" gave horror films. The new rows make the registered table stricter; no row changed. |
+| U5, U7 | A length that is not an upper limit ("no shorter than two hours", "not short", "minimum 90 minutes") is named as not used. | It was read as an upper limit, the contrary of the text. |
+| U5, U7 | "Without anything frightening" and its synonyms set "not scary". "Crime family" and "saga" no longer mean "with kids". | Same review. |
+| U5, U7 | Typed alone, "less widely known" gives no meaning to rank by. Beside a topic it stays in the embedded text. | The typed words must answer as the control does (f1). Cutting them out of every text changed the frozen reading of q35, and check 1b failed; that part was taken back. |
+| U5b, U7 | A typed limit and the same limit of the form are two items with two remove marks. The part of the form is `familiarity`. | Taking one away also took the other away, against h6. |
+| U5b, U7 | A typed "With kids" has a remove mark on a full page too. This replaces the row above on its chip. | Without it the typed company could not be taken back at all. |
+| U5b, U7 | The line of a filled kids page says "Close ones follow" only when a film that follows fits a close mood, else "Other films for kids follow". | It promised close films when none fitted a close mood. |
+| U6, U7 | When the first read of neighbours cannot fill five cards with films that keep the genres of the seed, the engine reads on, four times as far each time, through the closest tenth. | g1 and KTD6 promise such films first. A seed with many near films of other genres ended before them. |
+| U6, U7 | The look at the room under the caps stops at a bound. | When the caps cannot be met, it looked at every combination of the pool. |
+| U6, U7 | A kids page filled from close moods keeps the lead of the "About you" answers. | The fill dropped the lead rule on a page where the lead exists. |
+| U7 | The set Q of 1d asks every name the grammar knows, not one name for each code. The written expectation of the age rule replaces the engine's own filter, a refused film may stand nowhere in an answer, and `--picks-only` fails on a page without a card. | The check used the code it checks. Stricter only. |
+| U7 | f2 saves the marks as a tap does and reads them as a request does. | With an invented exclude list the row passed when marks were ignored. |
+| U7 | `npm run recommend` asks through `answerRequest`, the path of the app. `scripts/__tests__/recommend-parity.test.ts` compares the three ways in. | The command line had a reading of its own: no unread text, no age rule for names, no day. |
+
+## Result
+
+One run of all checks on commit `1c142ec`, engine `engine-5`, catalogue `wd-2026-12-23`. All numbers are in
+`eval/usability/result.json`. No part was removed: fame, eras and seeds all ship.
+
+| Check | Result |
+| --- | --- |
+| 1a. No change outside the 19 touched queries (top 20 and five picks) | 0 differences |
+| 1b. The evaluation gate | passes; the 35 frozen readings are unchanged; Precision@5 0.838 |
+| 1c. Every row of the tables and scenarios | 60 rows with conditions, 18 without, all scenario rows hold |
+| 1d. No pick breaks a condition | 857 requests, 1711 pages, 6,409 picks: 0 broken conditions, 0 picks that the age rule refuses, 0 wrong numbers of cards |
+
+Precision@5 went from 0.854 to 0.838 on the main set and from 0.740 to 0.730 on the relevance set; the mood set stays at 0.933. All of it comes from the queries whose rule changed on purpose. Their 95 picks have 25 films without a label, none before, and an unlabelled film counts as a miss. No label was added after the picks were seen.

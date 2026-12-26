@@ -52,12 +52,18 @@ no releases yet.
 - A film image follows the same age rule: a profile gets no image of a film that its rule refuses.
 - A typed request shows each part it read as a chip, and a tap on a chip takes that part back. Words for
   facts the catalog does not hold, such as "silent", are named.
-- When no film fits, Tonight names each limit with the number of films that fit without it.
+- With fewer than five films, Tonight shows those that fit, says how many they are and offers each limit
+  for removal. A limit in the text and the same limit in the form are two items.
+- A refusal holds for its whole list ("no westerns, musicals or horror"), and a refused word never asks for
+  its contrary.
 - A typed country, language, left-out genre, time limit and "less widely known" are hard conditions: no
   pick breaks one. Each is one item of `understood.conditions` with an id, and `drop` with that id takes
   back that one only. "Under 90 minutes" now means 89 at most.
 - Until the countries and languages are loaded (`npm run setup -- --only origin`), a request that needs them
   gives no picks, and `understood.notReady` names those conditions.
+- Loved eras choose the lead and at least four of the first five picks, and "Some tension" opens with a calm
+  film, when enough films fit. "Like X" puts films that keep half of the genres of X first.
+- `npm run recommend` answers as the app does, with the same picks for the same request.
 - The optional LLM parser reads the feel, the seed and the company of a text. It no longer sets a limit.
 - The public API answers with `understood.conditions`, `understood.unused` and `understood.notReady`.
 - About says where a profile is kept: on the server, opened by an anonymous cookie.

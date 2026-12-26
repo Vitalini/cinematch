@@ -157,6 +157,8 @@ With "Some tension" the lead is a calm film (intensity levels 1–3) when those 
 The caps on an era, a genre and a series give way, in that order, before a page holds fewer than five films.
 "Like X" uses shared moods and audience age for tagged seeds; its similarity share is 0.35.
 Films that keep at least half of the genres of X stand first, drama left out unless it is the only one; other close films fill the list.
+When the first read of neighbours holds too few of them for five cards, the engine reads on through the
+closest tenth of the catalogue.
 
 Mood axes, moods, a family flag and a minimum age come from offline tagging.
 The tagger used its own knowledge and the stored Wikipedia excerpt. No human reviewed these tags.
@@ -192,12 +194,15 @@ romcoms") leaves that genre out of the picks; its chip says Without.
 
 **A typed condition holds.** A country ("from Japan", "nothing American"), a language ("in French"), a
 genre left out, a time limit and "less widely known" are read by one fixed grammar, and no pick breaks
-one. Each is an item of its own that can be taken back alone. "Under 90 minutes" means 89 at most. A film
+one. Each is an item of its own that can be taken back alone. A refusal holds for its whole list: "no
+westerns, musicals or horror" leaves out three genres. A limit in the text and the same limit in the
+form are two items. "Under 90 minutes" means 89 at most. "Less widely known"
+is a control of the filters too, and after 20 rated films it is offered under the picks. A film
 without a stored country or language passes no condition on it. "Russian" includes the Soviet Union,
 and the chip says so.
 
-**When no film fits, the page says why.** It names each limit of the request with the films that fit
-without it ("Any year · 9 films"). A tap on a row asks again without that limit. No limit leaves
+**When fewer than five films fit, the page says so.** It shows the films that fit, says how many they are and
+names each limit of the request. A tap on a limit asks again without it. No limit leaves
 without a tap, and the age rules and never genres of a profile are never offered.
 
 **A request folds over its films.** On a phone the moods, the text field and the limits fold into one
@@ -262,6 +267,14 @@ the stricter tag-age rule removed the two films before the final score.
 The judging rounds covered 637 pairs plus 60 controls, then 13 pairs plus the same controls.
 Control agreement was 53 of 60 (binding); round 2 was 51 of 60 (report-only).
 See [Evaluation as built](.docs/plans/2026-12-03-catalogue-axes-plan.md#evaluation-as-built).
+
+### Typed conditions, eras and seeds
+
+Precision@5 went from 0.854 to 0.838 on the main set and from 0.740 to 0.730 on the relevance set; the mood set stays at 0.933.
+All of it comes from the queries whose rule changed on purpose.
+Their 95 picks have 25 films without a label, none before, and an unlabelled film counts as a miss.
+No label was added after the picks were seen.
+The checks of this change are in `eval/usability/result.json`.
 
 ### Fresh films
 
@@ -355,10 +368,18 @@ The word lists are fixed: "a new Lisbon thriller" sets no limit.
 
 A request goes again with `drop`, the parts to leave out: the server reads the same text, then
 takes those parts away (`src/server/request-parts.ts`). An id of `understood.conditions`, such as
-`country_in:JP`, takes away that one condition (`src/server/conditions.ts`). A length or a company sent in its own field stays. The embedded text does not change. A length
-chosen in the form is cleared in the form itself. When fewer than five films pass, the page shows them, says
-how many they are, and offers each limit for removal (`understood.limits`); no limit leaves by itself. The words the catalog knows nothing about are a fixed list in `parse-text.ts`: they
-are only named and change no pick.
+`country_in:JP`, takes away that one condition (`src/server/conditions.ts`). A length, a company or a
+`familiarity` sent in its own field stays. The embedded text does not change. A limit chosen in the form is
+cleared in the form itself. When fewer than five films pass, the page shows them, says how many they are,
+and offers each limit for removal (`understood.limits`); no limit leaves by itself. The words the catalog
+knows nothing about are a fixed list in `parse-text.ts`: they are only named and change no pick.
+
+The app, the public API and `npm run recommend` answer the same request with the same picks. `--text` is
+read as in the app, so a company in the text wins over `--company`.
+
+`npm run eval:usability` holds the registered checks of the typed conditions on a copy of the catalogue:
+`--guard` compares the picks with the frozen lists, and `--check` asks 857 requests and tests every pick
+against the stored facts. The last numbers are in `eval/usability/result.json`.
 
 `eval:text` uses fixed labels. X1–X7 block `npm run eval:gate`; X8 reports the cinephile requests.
 These are measured readings, not a claim that every request is understood.
@@ -1036,8 +1057,18 @@ beside a server of yours, but not beside the specs. A new state is one entry in 
   goes. A save on its way gets ten seconds to finish; if it then fails, no "Try again" shows. A browser
   that blocks its storage cannot tell its other tabs, and keeps no request between two screens. When
   the tab with Admin is closed during a restore, the others load at its start and not at its end.
-- **Country and language are not stored** for the films of the catalogue, so "a new French comedy" cannot
-  look for French films.
+- **Country and language come from Wikidata.** Every film has a country and 99.6% have a language. They say
+  who made a film and what is spoken in it, not where it is set. A co-production counts for each of its
+  countries.
+- **Typed conditions follow a fixed grammar.** After "no horror, thriller" the thriller is a wish, because a
+  comma alone starts a new one; "no horror or thriller" refuses both. "Nothing new and scary" leaves out
+  new films only. "No violence", "at least 90 minutes" and "between 90 and 120 minutes" are named as not used.
+- **"Less widely known" beside other words** also ranks by the words themselves. The control in the form
+  only sets the bound, so the order can differ.
+- **With kids and an adult's own words.** An adult who turns "With kids" on can type a film that is not for
+  children: its title is shown, the picks stay suitable for children. The public API refuses such a title.
+- **With loved eras, a page can hold two films of one series or genre more than usual**, when the eras have few
+  films that fit. A short page with one genre can show fewer films of the loved eras than the catalogue has.
 - **Suitability data are incomplete.** Ratings do not cover every film. Estimated ages can differ
   from an independent tagger's ages. Known ratings remain part of the suitability check.
 - **About you answers are recommendation inputs, not a parental control.** Never genres and
