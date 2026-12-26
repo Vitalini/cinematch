@@ -13,6 +13,8 @@ export type Caps = Weights & { seedSeries?: string | null };
 /** A "like X" request with a tagged seed takes at most this many films of the seed's series or franchise. */
 export const SEED_SERIES_MAX = 1;
 
+/** What the caps read of a film. */
+type Capped = Pick<Scored, 'candidate'>;
 /** The era cap holds per this many picks: 2 of 5, so a list of 10 takes up to 4 films of one band and its first 5 at most 2. */
 export const ERA_CAP_PICKS = 5;
 
@@ -21,7 +23,7 @@ export const ERA_CAP_PICKS = 5;
  * second film of the seed's series, or more than `maxPerEra` films of one release band per
  * `ERA_CAP_PICKS` picks.
  */
-export function breaksCap(s: Scored, picked: readonly Scored[], weights: Caps): boolean {
+export function breaksCap(s: Capped, picked: readonly Capped[], weights: Caps): boolean {
   const series = seriesCapKey(s.candidate);
   const genre = s.candidate.primaryGenre;
   const era = eraOf(s.candidate.year);
@@ -272,8 +274,26 @@ export const CALM_MAX = 0.5;
 /** True for a film whose intensity is known and calm. */
 const isCalm = ({ candidate }: Scored) => (candidate.mood?.axes.intensity ?? Infinity) <= CALM_MAX;
 
+/** Never fewer films than fit: what each cap alone lets through, so `roomFor` can stop when it finds that many. */
+function roomBound(picked: readonly Capped[], open: readonly Capped[], want: number, caps: Caps): number {
+  const eraMax = caps.maxPerEra * Math.ceil((picked.length + want) / ERA_CAP_PICKS);
+  const through = (key: (c: Candidate) => string | null, max: (key: string) => number) => {
+    const counts = new Map<string | null, number>();
+    for (const { candidate } of open) counts.set(key(candidate), (counts.get(key(candidate)) ?? 0) + 1);
+    let room = 0;
+    for (const [k, n] of counts) room += k == null ? n : Math.min(n, max(k) - picked.filter((p) => key(p.candidate) === k).length);
+    return room;
+  };
+  return Math.min(
+    want,
+    through((c) => c.primaryGenre, () => caps.maxPerGenre),
+    through((c) => eraOf(c.year), () => eraMax),
+    through(seriesCapKey, (series) => (series === caps.seedSeries ? SEED_SERIES_MAX : caps.maxPerSeries)),
+  );
+}
+
 /** The most films of `pool`, `want` at most, that keep the caps beside `picked`: an exact search. */
-export function roomFor(picked: readonly Scored[], pool: readonly Scored[], want: number, caps: Caps): number {
+export function roomFor(picked: readonly Capped[], pool: readonly Capped[], want: number, caps: Caps): number {
   if (want <= 0) return 0;
   const open = pool.filter((s) => !breaksCap(s, picked, caps));
   // Films alike to every cap leave the same room, so one of them stands for all. A series with one
@@ -281,6 +301,7 @@ export function roomFor(picked: readonly Scored[], pool: readonly Scored[], want
   const inSeries = new Map<string | null, number>();
   for (const { candidate } of open) inSeries.set(seriesCapKey(candidate), (inSeries.get(seriesCapKey(candidate)) ?? 0) + 1);
   const seen = new Set<string>();
+  const bound = roomBound(picked, open, want, caps);
   let most = 0;
   for (const [i, s] of open.entries()) {
     const series = seriesCapKey(s.candidate);
@@ -288,7 +309,7 @@ export function roomFor(picked: readonly Scored[], pool: readonly Scored[], want
     if (seen.has(alike)) continue;
     seen.add(alike);
     most = Math.max(most, 1 + roomFor([...picked, s], open.slice(i + 1), want - 1, caps));
-    if (most === want) break;
+    if (most === bound) break;
   }
   return most;
 }

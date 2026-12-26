@@ -13,7 +13,7 @@ import { parseTagFile, readTagFile } from '../data/axes/tagfile.ts';
 import { getEmbedder } from '../data/embed/model.ts';
 import { openDb, type Db } from '../db/client.ts';
 import { createMemorySource } from '../engine/memory-source.ts';
-import { candidateQuery, fetchScales, rank, recommend } from '../engine/recommend.ts';
+import { candidateQuery, fetchScales, moreKeeping, rank, recommend } from '../engine/recommend.ts';
 import type { Scales } from '../engine/scale.ts';
 import type { Candidate, CandidateSource, RecommendInput, RecommendRequest, RecommendResult } from '../engine/types.ts';
 import { DEFAULT_WEIGHTS, type Weights } from '../engine/weights.ts';
@@ -138,8 +138,11 @@ export interface CachedQuery {
 export async function cacheCandidates(prepared: readonly PreparedQuery[], catalog: EvalCatalog, weights: Weights = DEFAULT_WEIGHTS): Promise<Map<string, CachedQuery>> {
   const out = new Map<string, CachedQuery>();
   for (const p of prepared) {
-    const candidates = await catalog.source.candidates(await candidateQuery(p.input, weights, p.seed, catalog.source));
-    out.set(p.query.id, { candidates, scales: await fetchScales(catalog.source, p.input, p.seed, p.liked) });
+    const query = await candidateQuery(p.input, weights, p.seed, catalog.source);
+    const candidates = await catalog.source.candidates(query);
+    const scales = await fetchScales(catalog.source, p.input, p.seed, p.liked);
+    if (p.seed) candidates.push(...(await moreKeeping(candidates, p.seed, scales.seed!, query, p.input, weights, catalog.source)));
+    out.set(p.query.id, { candidates, scales });
   }
   return out;
 }

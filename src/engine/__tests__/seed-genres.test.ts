@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { eraOf } from '../about.ts';
-import { keepsGenres, seedGenres } from '../mmr.ts';
-import { rank } from '../recommend.ts';
+import { keepsGenres, roomFor, seedGenres } from '../mmr.ts';
+import { createMemorySource } from '../memory-source.ts';
+import { rank, recommend } from '../recommend.ts';
 import type { Candidate, RecommendRequest } from '../types.ts';
-import { fixtureTaggedCandidates, input } from './fixture-source.ts';
+import { DEFAULT_WEIGHTS } from '../weights.ts';
+import { fixtureCentroids, fixtureTaggedCandidates, input } from './fixture-source.ts';
 
 /** The rows g1, g2, g3, g5 and g6 of the registered scenarios: a seed prefers the films that keep half of its genres. */
 
@@ -94,6 +96,35 @@ describe('the genres of a seed', () => {
     const half = film(CLOSER, ['crime', 'mystery'], 0.1);
     expect(keepsGenres({ genres })({ candidate: half })).toBe(true);
     expect(like(genres, [...several(6, NEAR, ['drama', 'crime'], 1), half])[0]).toBe(half);
+  });
+
+  it('g1: reads past the first 200 neighbours while the closest tenth can still fill the page', async () => {
+    const seed = film(1, ['comedy']);
+    const others = several(200, 0.8, ['war'], 1);
+    const keeping = several(5, 0.75, ['comedy'], 0.1);
+    const outside = several(5, 0.6, ['comedy'], 1);
+    const of = async (films: readonly Candidate[]) => {
+      const memory = createMemorySource([seed, ...films], fixtureCentroids);
+      const reads: number[] = [];
+      const source = { ...memory, similarityScales: async () => [scale], candidates: (q: Parameters<typeof memory.candidates>[0]) => (reads.push(q.limit), memory.candidates(q)) };
+      const { items } = await recommend(input({ seed: { filmId: seed.id, modifiers: [] } }), { source });
+      return { list: items.map((i) => i.filmId), reads };
+    };
+    const { list, reads } = await of([...others, ...keeping, ...outside]);
+    expect(list.sort()).toEqual(ids(keeping));
+    expect(reads).toEqual([200, 800]);
+    // A film outside the closest tenth is not read for its genre, and a page that is full reads once.
+    expect((await of([...others, ...outside])).list.some((id) => outside.some((c) => c.id === id))).toBe(false);
+    expect((await of([...several(5, NEAR, ['comedy']), ...others])).reads).toEqual([200]);
+  });
+
+  it('counts the room under the caps without a search through every group of films', () => {
+    const films = Array.from({ length: 200 }, (_, n) => film(NEAR, ['crime'], 0.5, { primaryGenre: n % 2 ? 'crime' : 'thriller', seriesQid: `Q${900_000 + (n >> 2)}`, year: 1950 + ((n * 7) % 80) }));
+    const started = performance.now();
+    expect(like(['crime'], films)).toHaveLength(5);
+    const caps = { ...DEFAULT_WEIGHTS, seedSeries: null };
+    expect(roomFor([], films.map((candidate) => ({ candidate })), 5, caps)).toBe(4);
+    expect(performance.now() - started).toBeLessThan(500);
   });
 
   it('gives every place to such films in 200 invented sets where a full search finds five', () => {

@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import { implicitRequest, statedPrior } from './about.ts';
 import { childrenRule } from './age.ts';
 import { buildFilters, compareQids, familyFilm, passesFilters } from './filters.ts';
-import { type Admits, byScore, CLOSE_MOODS, closeMoodFill, fillUnder, fitsMood, fullestOver, givingWay, inEras, type Caps, keepTastePick, keepsGenres, KIDS_FILL_BELOW, LEAD_POOL, moodFitSets, requestCaps, seedGenres, selectDiverse, sharedGenreFirst, sharedMoodFirst, sharesMood, STATED_ERA_MIN, statedStart, wellFitting } from './mmr.ts';
+import { type Admits, byScore, CLOSE_MOODS, closeMoodFill, fillUnder, fitsMood, fullestOver, givingWay, inEras, type Caps, keepTastePick, keepsGenres, KIDS_FILL_BELOW, LEAD_POOL, moodFitSets, requestCaps, roomFor, seedGenres, selectDiverse, sharedGenreFirst, sharedMoodFirst, sharesMood, STATED_ERA_MIN, statedStart, wellFitting } from './mmr.ts';
 import { closeToLiked, reasonFacts } from './reasons.ts';
 import { catalogScale, type Scales, type SimilarityScale } from './scale.ts';
 import { requestTarget, scoreCandidate, scoringContext, seedRules, type Scored, type ScoringContext } from './score.ts';
@@ -110,6 +110,8 @@ function choose(eligible: readonly Candidate[], input: RecommendInput, filters: 
         fits.push(...fillUnder(taken(), allFitting, size, loose));
         fill.push(...closeMoodFill(taken(), all, moodId, size, loose));
       }
+      // With no film of the mood and none of a close one there is no order to keep: the list of any request, so the stated answers choose its lead.
+      if (taken().length === 0) return { ...pick(eligible, input, weights, refs), fill: { fit: 0, close: new Map() } };
       const close = new Map(fill.map((f) => [f.scored.candidate.id, f.moodId]));
       const { loose, size } = steps.at(-1)!;
       return { picked: [...taken(), ...fillUnder(taken(), all, size, loose)], ctx: first.ctx, fill: { fit: fits.length, close } };
@@ -255,6 +257,28 @@ export async function candidateQuery(input: RecommendInput, weights: Weights, se
   };
 }
 
+/** How many times more neighbours each further read of `moreKeeping` asks for. */
+const READ_FURTHER = 4;
+/**
+ * The films of the seed's closest tenth that keep its genres (`keepsGenres`) and stand behind the
+ * first read, read only while the films so far cannot fill the first page under the caps.
+ */
+export async function moreKeeping(candidates: readonly Candidate[], seed: Candidate, scale: SimilarityScale, query: CandidateQuery, input: RecommendInput, weights: Weights, source: CandidateSource): Promise<Candidate[]> {
+  if (seedGenres(seed).length === 0) return [];
+  const [caps, keeps] = [requestCaps(input, weights, seed), keepsGenres(seed)];
+  const want = Math.min(requestK(input), DEFAULT_K);
+  const closest = (films: readonly Candidate[]) => films.filter((c) => dot(c.embedding, seed.embedding) >= scale.p90);
+  const fills = (films: readonly Candidate[]) => roomFor([], films.map((candidate) => ({ candidate })).filter(keeps), want, caps) === want;
+  let films = candidates;
+  // A short answer, or one that left the closest tenth, has nothing behind it.
+  for (let limit = query.limit; !fills(films) && films.length >= limit && closest(films).length === films.length; ) {
+    limit *= READ_FURTHER;
+    films = await source.candidates({ ...query, limit });
+  }
+  const read = new Set(candidates.map((c) => c.id));
+  return closest(films).filter((candidate) => !read.has(candidate.id) && keeps({ candidate }));
+}
+
 /** Fetches candidates from `source` and ranks them. */
 export async function recommend(input: RecommendInput, deps: { source: CandidateSource; weights?: Weights }): Promise<RecommendResult> {
   const { source } = deps;
@@ -269,6 +293,10 @@ export async function recommend(input: RecommendInput, deps: { source: Candidate
   const candidates = [...(await source.candidates(query)), ...(kids ? await source.candidates({ ...query, filters: { ...query.filters, kids: true } }) : [])];
   const likedFilms = liked.filter((l) => profile.likedIds.has(l.id));
   const refs = { seed: seed ?? null, liked: likedFilms, scales: await fetchScales(source, input, seed ?? null, likedFilms) };
+  if (seed) {
+    const more = await moreKeeping(candidates, seed, refs.scales.seed!, query, input, weights, source);
+    if (more.length > 0) return rank([...candidates, ...more], input, weights, refs);
+  }
   const result = rank(candidates, input, weights, refs);
   if (!result.kidsFill || !request.moodId) return result;
   // The kids fill ranks films that fit the close moods: fetch the films nearest to each of them too.
