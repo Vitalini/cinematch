@@ -27,12 +27,14 @@ function fragment(source: string, kind: TitleKind, columns: string[], replaced: 
 
 const genreOverride = { genre_buckets: 'coalesce(o.genre_buckets, s.genre_buckets)', primary_genre: 'coalesce(o.genre_buckets[1], s.primary_genre)' };
 
-/** `film` with title, year, runtime and genres overridden; the primary genre follows the first overridden genre. */
+/** `film` with title, year, runtime and genres overridden; the primary genre follows the first overridden genre, and overridden genres stand alone, without the kinds of the source. */
 export const filmEffective = fragment('film', 'film', columnsOf(film), {
   title: 'coalesce(o.title, s.title)',
   year: 'coalesce(o.year, s.year)',
   runtime_min: 'coalesce(o.runtime_min, s.runtime_min)',
   ...genreOverride,
+  kind_buckets: 'case when o.genre_buckets is null then s.kind_buckets end',
+  lead_kinds: 'case when o.genre_buckets is null then s.lead_kinds end',
 });
 
 /** `film_mood` with each axis overridden on its own; the mood fits stay as derived. */

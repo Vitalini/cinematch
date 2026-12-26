@@ -37,6 +37,8 @@ type FilmRow = {
   franchise_qid: string | null;
   primary_genre: string | null;
   genre_buckets: string[];
+  kind_buckets: string[] | null;
+  lead_kinds: string[] | null;
   country_codes: string[] | null;
   language_codes: string[] | null;
   documentary: boolean;
@@ -59,7 +61,7 @@ type FilmRow = {
 };
 
 /** Columns of one candidate. Reads only `film`, `film_embedding`, `film_mood` and the overrides, never the TMDB display table. */
-const COLUMNS = sql.raw(`f.id, e.embedding::text as v, f.runtime_min, f.year, f.release_date::text as release_date, f.lane, f.min_age, f.series_qid, f.franchise_qid, f.primary_genre, f.genre_buckets, f.country_codes, f.language_codes,
+const COLUMNS = sql.raw(`f.id, e.embedding::text as v, f.runtime_min, f.year, f.release_date::text as release_date, f.lane, f.min_age, f.series_qid, f.franchise_qid, f.primary_genre, f.genre_buckets, f.kind_buckets, f.lead_kinds, f.country_codes, f.language_codes,
   'documentary' = any(f.genre_buckets) as documentary, f.quality_pct, f.pop_pct, f.award_wins, f.critic_scores, m.film_id is not null as has_mood,
   m.tone, m.pace, m.intensity, m.complexity, m.moods, m.mood_fits, m.family_ok, m.family, m.tag_min_age, m.known`);
 const RAW_FROM = sql.raw('film f join film_embedding e on e.film_id = f.id left join film_mood m on m.film_id = f.id');
@@ -91,6 +93,7 @@ export function toCandidate(r: FilmRow): Candidate {
     franchiseQid: r.franchise_qid,
     primaryGenre: r.primary_genre,
     genres: r.genre_buckets ?? [],
+    kinds: [...(r.kind_buckets ?? []), ...(r.lead_kinds ?? [])],
     countryCodes: r.country_codes,
     languageCodes: r.language_codes,
     documentary: r.documentary,
@@ -162,8 +165,9 @@ export function suitabilitySql(rule: Suitability): SQL {
   return sql.join(parts, sql` and `);
 }
 
-/** The never genres as SQL over `f` (it mirrors `neverOk`): no active never genre. */
-export const neverSql = (f: Pick<Filters, 'neverGenres'>): SQL => (f.neverGenres ? sql`not (f.genre_buckets && ${textArray(f.neverGenres)})` : sql`true`);
+/** The never genres as SQL over `f` (it mirrors `neverOk`): no active never genre among the genres and the wider kinds. */
+export const neverSql = (f: Pick<Filters, 'neverGenres'>): SQL =>
+  f.neverGenres ? sql`not ((f.genre_buckets || coalesce(f.kind_buckets, '{}') || coalesce(f.lead_kinds, '{}')) && ${textArray(f.neverGenres)})` : sql`true`;
 
 /** `true` when a film has none of the given never genres. */
 export const withoutNeverSql = (never: readonly string[] = []): SQL => neverSql({ neverGenres: never.length ? new Set(never) : null });

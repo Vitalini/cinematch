@@ -199,6 +199,9 @@ export async function loadFixture(db: Db, films: FixtureFilm[] = readFixture()):
         ...(f.alt_keys && { altKeys: f.alt_keys }),
         countryCodes: f.country_codes,
         languageCodes: f.language_codes,
+        // The fixture has no genre items and no article.
+        kindBuckets: [],
+        leadKinds: [],
         catalogVersion: FIXTURE_CATALOG_VERSION,
       };
       await tx.insert(film).values(row).onConflictDoUpdate({ target: film.id, set: row });

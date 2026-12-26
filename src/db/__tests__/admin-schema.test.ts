@@ -25,7 +25,7 @@ const checksums = async () => {
   for (const table of TABLES) {
     // Columns that later migrations add are null on the old rows; the comparison leaves them out.
     const res = await db.execute<{ h: string | null }>(
-      sql`select md5(string_agg(r, ',' order by r)) as h from (select (to_jsonb(x) - array['family', 'tag_min_age', 'known', 'alt_keys', 'lane', 'views_30d', 'views_day', 'added_at', 'country_codes', 'language_codes'])::text r from ${sql.identifier(table)} x) t`,
+      sql`select md5(string_agg(r, ',' order by r)) as h from (select (to_jsonb(x) - array['family', 'tag_min_age', 'known', 'alt_keys', 'lane', 'views_30d', 'views_day', 'added_at', 'country_codes', 'language_codes', 'kind_buckets', 'lead_kinds'])::text r from ${sql.identifier(table)} x) t`,
     );
     out[table] = res.rows[0]!.h ?? '';
   }
@@ -48,9 +48,9 @@ beforeAll(async () => {
   await migrate(db, { migrationsFolder: tmp });
   // The fixture loader names every film column of today's schema; the later film columns exist only
   // while the fixture loads, so the full migration below runs as on an old database.
-  await db.execute(sql`alter table film add column alt_keys text[], add column lane text, add column views_30d integer, add column views_day date, add column added_at timestamptz, add column country_codes text[], add column language_codes text[]`);
+  await db.execute(sql`alter table film add column alt_keys text[], add column lane text, add column views_30d integer, add column views_day date, add column added_at timestamptz, add column country_codes text[], add column language_codes text[], add column kind_buckets text[], add column lead_kinds text[]`);
   await loadFixture(db);
-  await db.execute(sql`alter table film drop column alt_keys, drop column lane, drop column views_30d, drop column views_day, drop column added_at, drop column country_codes, drop column language_codes`);
+  await db.execute(sql`alter table film drop column alt_keys, drop column lane, drop column views_30d, drop column views_day, drop column added_at, drop column country_codes, drop column language_codes, drop column kind_buckets, drop column lead_kinds`);
   await loadFixtureSeries(db);
   // Raw SQL: the typed insert would name the new column, which does not exist yet.
   await db.execute(sql`with p as (insert into profile default values returning id) insert into reaction (profile_id, film_id, kind) select id, 'Q190525', 'love' from p`);

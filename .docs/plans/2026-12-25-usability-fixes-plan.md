@@ -153,7 +153,7 @@ The cause of each problem, in the code of `main` at `2d7dd80`:
 | country out | text | none of its codes matches | fails |
 | language in | text | one of its codes matches | fails |
 | language out | text | none of its codes matches | fails |
-| genre out | text | it does not have the genre | passes, as today |
+| genre out | text | neither its ranking genres nor its wider kinds have the genre (see Deviations, unit D2) | passes, as today |
 | time limit | text, form | its runtime is at or under the limit | fails, as today |
 | less widely known | text, form | its `pop_pct` is at or under .75 (KTD2) | fails |
 
@@ -278,6 +278,7 @@ This section is the registration. It is written before any run of PR B. No row, 
 **1a. Guard: nothing else moves.** A request is *touched* when at least one of these holds:
 
 - its text sets an item of KTD1, except one time limit with an inclusive word or the word "short", or one left-out genre that no other word of the text asks for;
+- it leaves out a genre (see Deviations, unit D2);
 - its form asks for "Less widely known", or says "With kids" while the text names another company;
 - it has a seed with at least one genre;
 - it has a mood or nothing and no topic, and its profile has chosen eras or "some tension";
@@ -369,6 +370,14 @@ T holds every expected field of the reading: items, genres asked for (either one
 | c72 | No non-American films. | "No non-American films" is named as not used |
 | c73 | I don't want a film without horror. | "don't want a film without horror" is named as not used |
 | c74 | No horror and a comedy. | no horror; "a comedy" is named as not used |
+| c75 | A thriller from Japan, not animated, under 90 minutes | JP; thriller; no animation; at most 89 |
+| c76 | No romance, just a comedy | comedy; no romance |
+| c77 | A comedy, no horror | comedy; no horror |
+| c78 | A drama, no comedy | drama; no comedy |
+| c79 | A drama, no romance, under 100 minutes | drama; no romance; at most 99 |
+| c80 | A science fiction film, not animated | science fiction; no animation |
+| c81 | A superhero film, not animated | no animation |
+| c82 | A comedy about vampires, no horror | comedy; no horror |
 
 Set N, each with no country and no language as a limit. Outside a title the word is named as not used: "a drama about a French teacher"; "French New Wave films"; "Spanish Civil War drama"; "Russian spy thriller"; "The Italian Job"; "An American Werewolf in London"; "like The French Connection"; "a film about the American Dream"; "American football comedy"; "a thriller set in Japan"; "The English Patient"; "a road movie across America"; "Greek mythology adventure"; "Dutch angle noir"; "an Irish immigrant story"; "Chinese food comedy"; "a comedy about a man who dreams in French"; "English thriller".
 
@@ -410,6 +419,8 @@ Scenario rows. "Pass" means: meets every item, the age rule and the limits of to
 | d3 | c61 for a viewer of 12, with a dated, a lower-case and a capitalised title in the refusal | cards as for "a comedy"; neither the title nor the id of a film the age rule refuses is anywhere in the answer; an adult reads the phrase as typed |
 | d4 | c62; and every fixed text of the interface | no hint, example or placeholder names a film |
 | d5 | check 1d on an answer path that does not pass the viewer on | the check fails |
+| d6 | a film without the genre animation, romance, horror or comedy, whose class, compound genre or article names it; a request, or "About you", leaves that genre out | the film is in no list, in both filters; a request that asks for the genre does not get it for that; ranking genres, text and hash are those of before |
+| h14 | c76 with "on Netflix" and with a phrase that was left out; fewer than five films pass; then no more films | the line does not say "all your limits"; it names only the limits that were applied. With every word used the line is the one of before |
 
 **1d. No pick breaks a condition.** The request set Q, for the first and the second five:
 
@@ -419,7 +430,7 @@ Scenario rows. "Pass" means: meets every item, the age rule and the limits of to
 - the 17 golden seeds with the text "a hidden gem, not American";
 - the rows of T again with the form at "With kids", and again for a viewer of 12.
 
-The requests go through `answerRequest`, the path of the app, with a test profile that carries the age, so a viewer who is not passed on fails the check (d5). A separate query on the stored facts, which does not use the filter code, checks each pick against every item. The result is 0 broken items and 0 films that the age rule refuses. The number of cards is the smaller of five and the films that pass, by the same query. The file of the run lists the number of requests and the number of short lists.
+The requests go through `answerRequest`, the path of the app, with a test profile that carries the age, so a viewer who is not passed on fails the check (d5). A separate query on the stored facts, which does not use the filter code, checks each pick against every item. A genre left out is checked against the ranking genres and the wider kinds. The result is 0 broken items and 0 films that the age rule refuses. The number of cards is the smaller of five and the films that pass, by the same query. The file of the run lists the number of requests and the number of short lists.
 
 When the age rule refuses the film a text or a form names as a seed, the whole request is refused. The check then asserts three things: no cards, a reading marked as not read, and an answer in which neither the title nor the id of that film stands (d2). The stored facts themselves are checked by d1, because a query on facts that lost a value agrees with a pick that is wrong.
 
@@ -801,6 +812,13 @@ An independent review of PR B gave 11 more findings, before any run. Each has it
 | U9 | A film that the age rule refuses now has no `watch: true` in the lists and the rated films. | The section showed the choice of a region, then went away. |
 | U9 | Details opened again ask again. | A page left open would keep an answer past its last day. |
 | U9 | With the layer on, a typed service has its own sentence in place of "CineMatch does not know this about its films". | The details of the film name its services, so that sentence was wrong. |
+| D2 | The touched rule has one more case: the request leaves out a genre. | A genre left out is now checked against wider kinds, so these lists change on purpose. No golden query leaves out a genre, so check 1a keeps its list of 19. |
+| D2 | Two columns, `film.kind_buckets` and `film.lead_kinds`, and a setup step `kinds`. | The ranking genres shape scores, texts and hashes, so they stay as they are. The first column comes from the genre items and the class of the film, the second from the first sentence of its article; each has its own writer. Until the step is done, a genre left out is checked against the ranking genres alone. |
+| D2 | The genres left out in the profile, the Taste grid and the theme packs follow the same rule. | They share one filter, and the promise is the same. |
+| D2 | Genres set in Admin stand alone: the wider kinds of that film are not read. | An operator who corrects the genres must be able to correct this too. |
+| D2 | The class of animated films is asked with the present query, without the rarer subclasses. | The first sentence of the article names those as animated. |
+| D2 | With words not used, a short list says "Only 3 films here meet the limits CineMatch used." The limits are named by the chips under "Understood as". | A list of limits in the sentence would repeat the chips. |
+| D2 | The lists of coming releases keep their own genres. | A release has only the genres of its feed, and no typed condition reaches it. |
 
 ## Result
 

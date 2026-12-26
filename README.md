@@ -190,7 +190,11 @@ the rest of the sentence stays. Words the catalog has no fact about, such as "si
 subtitles", are named as not used, and so are dropped phrases. Series get a search link, not film
 picks. Text that was not understood gets a search link; a near title offers a correction instead of
 silently choosing a film. Other words can match by meaning. A negated genre ("not a western", "no
-romcoms") leaves that genre out of the picks; its chip says Without.
+romcoms") leaves that genre out of the picks; its chip says Without. It is checked against what the film is, not only
+against its ranking genres: a "romantic comedy" is a romance too, and a film that Wikidata or the first
+sentence of its article calls animated is animated. The `kinds` step of the setup stores these wider kinds;
+in a catalog from before it, run `npm run setup -- --only kinds`. They only leave films out. They never
+rank a film or bring one in.
 
 **A typed condition holds.** A country ("from Japan", "nothing American"), a language ("in French"), a
 genre left out, a time limit and "less widely known" are read by one fixed grammar, and no pick breaks

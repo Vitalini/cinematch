@@ -82,6 +82,10 @@ export const film = pgTable(
     countryCodes: text('country_codes').array(),
     /** Every original language, by the same rule. */
     languageCodes: text('language_codes').array(),
+    /** The kinds that the stored genre items and the item's class name (`src/data/kinds.ts`). Only a condition that leaves a genre out reads them. Null: not read yet. */
+    kindBuckets: text('kind_buckets').array(),
+    /** The kinds that the first sentence of the article names, by the same rule. */
+    leadKinds: text('lead_kinds').array(),
     /** `fresh` when the refresh of new films added it; null for the main build. */
     lane: text('lane').$type<FilmLane>(),
     /** English Wikipedia views of the 30 full days up to `viewsDay`; null when never read. */

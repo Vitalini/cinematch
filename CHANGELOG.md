@@ -63,6 +63,11 @@ no releases yet.
 - A typed country, language, left-out genre, time limit and "less widely known" are hard conditions: no
   pick breaks one. Each is one item of `understood.conditions` with an id, and `drop` with that id takes
   back that one only. "Under 90 minutes" now means 89 at most.
+- A genre left out is checked against what the film is: "not animated" leaves out an animated film without
+  the genre animation, and "no romance" leaves out a romantic comedy. The genres left out in the profile
+  follow the same rule.
+- When some words of a request were not used, the line of a short list says that the films meet the limits
+  CineMatch used, not all your limits.
 - Until the countries and languages are loaded (`npm run setup -- --only origin`), a request that needs them
   gives no picks, and `understood.notReady` names those conditions.
 - Loved eras choose the lead and at least four of the first five picks, and "Some tension" opens with a calm
