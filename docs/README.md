@@ -1,29 +1,29 @@
-# CineMatch documentation
+# CineMatch docs
 
 [Back to the front page](../README.md)
 
 ## Watch
 
-- [Guide](guide.md): use every screen, from a mood to your stats.
-- [Limitations](limitations.md): see what the parser, the data and the age rules can miss.
+- [Use every screen](guide.md)
+- [Check what it can miss](limitations.md)
 
 ## Run
 
-- [Setup](setup.md): start the 48-film demo or build the full catalogue.
-- [Configuration](configuration.md): turn on TMDB or LLM layers, and see what they send and store.
-- [Release lists and fresh films](releases.md): keep new films up to date.
-- [Admin](admin.md): edit titles, run jobs, and back up or restore the database.
+- [Start the demo or build the full catalogue](setup.md)
+- [Configure optional layers and storage](configuration.md)
+- [Keep new films up to date](releases.md)
+- [Edit titles, run jobs and restore backups](admin.md)
 
 ## Build
 
-- [Public API](api.md): ask for films from your own program, and decide who may call.
-- [OpenAPI description](openapi/public-v1.json): generate a client.
-- [MCP server](mcp.md): connect an assistant host to a running app.
-- [App API](app-api.md): read the routes the screens use.
-- [Development](development.md): run the checks and find your way in the code.
+- [Call the public API](api.md)
+- [Read the OpenAPI description](openapi/public-v1.json)
+- [Connect an MCP host](mcp.md)
+- [Read the routes of the screens](app-api.md)
+- [Find the code and run the checks](development.md)
 
 ## Verify
 
-- [Ranking and explanations](algorithm.md): follow a request to its picks.
-- [Evaluation](evaluation.md): read the scores, the coverage and the failed experiments.
-- [Data and licences](data.md): see where each fact comes from and what you may do with it.
+- [Follow a request to its picks](algorithm.md)
+- [Read the scores and failed experiments](evaluation.md)
+- [Check data sources and licences](data.md)

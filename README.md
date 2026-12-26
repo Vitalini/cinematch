@@ -8,7 +8,7 @@ No account or API key needed for local picks.
 [![Code: MIT](https://img.shields.io/badge/Code-MIT-555?style=flat)](LICENSE)
 [![Node.js ≥22.13](https://img.shields.io/badge/Node.js-%E2%89%A522.13-555?style=flat)](package.json)
 
-[Quick start](#quick-start) · [API and MCP](#api-and-mcp) · [Documentation](docs/README.md) · [Changelog](CHANGELOG.md)
+[48-film demo](docs/setup.md#quick-demo) · [Full setup](#quick-start) · [API and MCP](#api-and-mcp) · [Docs](docs/README.md)
 
 <p align="center">
   <a href=".github/assets/hero-dark.webp">
@@ -32,7 +32,8 @@ Start in a clone of this repository, at its root.
 
 [Try the small demo first](docs/setup.md#quick-demo): it has 48 films and skips the long build.
 
-For the full catalogue:
+For the full catalogue, plan for about 45 minutes for the article fetch alone and about 700 MB of disk.
+The build downloads a model and takes its facts from Wikidata and English Wikipedia.
 
 ```sh
 npm ci
@@ -40,15 +41,14 @@ npm run setup
 npm run dev -- -H 127.0.0.1
 ```
 
-First run downloads a model and builds the catalogue from Wikidata and English Wikipedia.
-The article fetch alone can take about 45 minutes.
-Rerun setup to resume.
+If setup stops, rerun it to resume.
 
 Open [CineMatch](http://127.0.0.1:4310), choose **Cozy**, then open another pick.
 
 The evaluated catalogue holds about 12,500 films. Your own build can differ, because Wikidata changes.
 
-Setup also fills the lists of new releases once. They need a daily refresh to stay current.
+Setup tries to fill the release lists once.
+If it reports `not refreshed`, run `npm run releases:refresh` later. Refresh daily to keep the lists current.
 See [setup](docs/setup.md) and [refreshes](docs/releases.md).
 
 ## Features
@@ -96,19 +96,17 @@ Save a film for later, revisit History or check your watch time in Stats.
 Optional **Where to watch** shows regional listings when known. Services never filter picks.
 
 [Explore the screens](docs/guide.md) or read [what the parser can miss](docs/limitations.md#typed-requests).
-The grammar is fixed, and the page names the words it did not use.
+The grammar is fixed. Some phrases it does not support appear under **Not used**.
+They set no hard limit but can still affect text matching.
 
 ## How it works
 
 ```mermaid
 flowchart TD
-  A["Mood or English request"] --> B["Read the request and its limits"]
-  B --> C["Filter by limits, suitability and seen or hidden films"]
-  D["Local catalogue and film vectors"] --> C
-  C --> E["Rank for fit and taste"]
-  F["Ratings and saved films"] --> E
-  E --> G["Select for variety"]
-  G --> H["Up to five picks with reasons"]
+  A["Read request"] --> B["Filter local catalogue"]
+  B --> C["Rank by fit and taste"]
+  C --> D["Diversify"]
+  D --> E["Explain up to five picks"]
 ```
 
 Setup builds local embeddings and stores them in embedded PostgreSQL (PGlite with pgvector).
@@ -122,9 +120,14 @@ The default path needs no hosted model.
 Local callers only by default. No key, profile or cookie. Send taste with each request.
 
 ```sh
-curl -s http://127.0.0.1:4310/api/public/v1/recommend \
+API=http://127.0.0.1:4310/api/public/v1
+curl -s "$API/recommend" \
   -H 'Content-Type: application/json' \
-  -d '{"mood":"cozy","maxRuntimeMin":120,"ageBand":"adult"}'
+  -d '{
+    "mood": "cozy",
+    "maxRuntimeMin": 120,
+    "ageBand": "adult"
+  }'
 ```
 
 Without `ageBand` the API assumes `16_17`.
@@ -139,7 +142,10 @@ Have a stdio host launch this from the repository root, then ask it to use `reco
     "cinematch": {
       "command": "npm",
       "args": ["run", "--silent", "mcp"],
-      "env": { "CINEMATCH_URL": "http://127.0.0.1:4310" }
+      "env": {
+        "CINEMATCH_URL":
+          "http://127.0.0.1:4310"
+      }
     }
   }
 }
@@ -153,7 +159,7 @@ Do not expose the app port. The screens have no login.
 
 ## Quality and evaluation
 
-Precision@5 measures how many of the first five picks match the labels, on average.
+Precision@5 averages the number of labelled fits in the first five slots divided by five.
 
 **Main 0.838 · Relevance 0.730 · Mood 0.933**
 
@@ -162,7 +168,7 @@ These are regression checks, not viewer approval ratings.
 
 The numbers come from one [recorded run](eval/usability/result.json) on 12,584 films.
 
-`npm run eval:gate` checks your own catalogue.
+`npm run eval:gate` checks your own catalogue. Stop the app first: one process can hold the database.
 Main must beat the popularity and genre baselines, and coverage and rule checks also block.
 Relevance and mood scores are reported separately.
 
@@ -181,7 +187,7 @@ See [Optional connections and storage](docs/configuration.md).
 - [Wikidata](https://www.wikidata.org/wiki/Wikidata:Licensing) facts and Wikimedia article views: CC0 1.0.
 - English Wikipedia contributors: [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/).
   Keep article links, credit and modification notes with excerpts.
-- Posters, ratings and regional listings are optional display data, not ranking inputs.
+- TMDB posters, TMDB ratings and regional listings are optional display data. They do not rank films.
   They are off by default and for non-commercial use.
   You need your own TMDB token and agreement: read the [TMDB terms](https://www.themoviedb.org/api-terms-of-use).
 
@@ -207,6 +213,7 @@ Open an issue before you change the ranking, and measure the result before and a
 
 - [Contributing guide](CONTRIBUTING.md)
 - [Local checks](docs/development.md#checks)
+- [Changelog](CHANGELOG.md)
 - [Code of conduct](CODE_OF_CONDUCT.md)
 - [Report a security issue in private](SECURITY.md)
 
