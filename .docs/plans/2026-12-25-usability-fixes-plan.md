@@ -819,6 +819,7 @@ An independent review of PR B gave 11 more findings, before any run. Each has it
 | D2 | The class of animated films is asked with the present query, without the rarer subclasses. | The first sentence of the article names those as animated. |
 | D2 | With words not used, a short list says "Only 3 films here meet the limits CineMatch used." The limits are named by the chips under "Understood as". | A list of limits in the sentence would repeat the chips. |
 | D2 | The lists of coming releases keep their own genres. | A release has only the genres of its feed, and no typed condition reaches it. |
+| D2 | The result table below is from before this unit. With it: 1a 0 differences, 1b passes with Precision@5 0.838, 1d 923 requests, 1842 pages, 7,010 picks and 0 broken conditions. | Eight rows are new (c75 to c82). |
 
 ## Result
 

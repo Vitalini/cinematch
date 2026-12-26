@@ -396,7 +396,7 @@ The app, the public API and `npm run recommend` answer the same request with the
 read as in the app, so a company in the text wins over `--company`.
 
 `npm run eval:usability` holds the registered checks of the typed conditions on a copy of the catalogue:
-`--guard` compares the picks with the frozen lists, and `--check` asks 899 requests and tests every pick
+`--guard` compares the picks with the frozen lists, and `--check` asks 923 requests and tests every pick
 against the stored facts. It asks through the path of the app, with a test profile. The last numbers are in `eval/usability/result.json`.
 
 `eval:text` uses fixed labels. X1–X7 block `npm run eval:gate`; X8 reports the cinephile requests.
