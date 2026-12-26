@@ -68,6 +68,9 @@ no releases yet.
   follow the same rule, in the lists of new releases too.
 - When some words of a request were not used, the line of a short list says that the films meet the limits
   CineMatch used, not all your limits.
+- Each country or language left out has its own chip, so one can come back while the others stay out.
+- A changed limit or a chosen company starts at the first five films of its list. The same request again gives
+  the next five.
 - Until the countries and languages are loaded (`npm run setup -- --only origin`), a request that needs them
   gives no picks, and `understood.notReady` names those conditions.
 - Loved eras choose the lead and at least four of the first five picks, and "Some tension" opens with a calm
