@@ -107,7 +107,7 @@ One film in all four sizes is about 0.48 MB; the two backdrop sizes rest on one 
 
 ### Key decisions
 
-The two marked decisions carry the rest. They got an independent recheck before U1 (last section).
+The two marked decisions carry the rest. "The published texts behind KTD1 and KTD2" quotes the terms they rest on.
 
 #### KTD1 (check first). The server fetches an image once and serves it from its own address
 
@@ -465,18 +465,18 @@ No money and no new account are needed. The token of the live folder is enough.
 | The releases branch still changes `FilmArt` and `FilmRow` | PR 2 starts from the merged branch |
 | Two servers with one cache folder | not supported, as for the database folder. A file that is gone is fetched again |
 
-**For the independent check, in this order:** E7 against KTD2; E2, E3 and E4 against KTD1; a request that makes the route call an address that is not in the table; a path by which a file or a row outlives 180 days.
+**Check in this order:** E7 against KTD2; E2, E3 and E4 against KTD1; a request that makes the route call an address that is not in the table; a path by which a file or a row outlives 180 days.
 
-## Independent recheck and decision (2026-12-25)
+## The published texts behind KTD1 and KTD2 (2026-12-25)
 
-Independent recheck of KTD1 and KTD2 against the published texts. Each quotation stands word for word on its page. The API terms are at `https://www.themoviedb.org/api-terms-of-use`.
+Each quotation stands word for word on its page. The API terms are at `https://www.themoviedb.org/api-terms-of-use`.
 
 | Point | What the text says | What TMDB staff said in public (support forum, marked STAFF) | Decision |
 |---|---|---|---|
 | KTD2, the ML/AI clause | API terms (last updated 2023-10-20), 1.C: no use "in connection with, including for training, a machine learning (ML) or artificial intelligence (AI) based Application"; 1.A reserves the same to TMDB. No definition of such an application. Read literally, the clause covers the whole application, display-only use and a personal token included. | 2026-10-14: "This clause is meant for people using our data to train models" (`https://www.themoviedb.org/talk/6ac6e8dcdb64b82dfdf5eba7`). 2026-11-06, on an app that makes AI suggestions and then fetches TMDB titles and artwork: "That should be fine. The language in our terms is more around us not permitting the use of TMDB when training AI models." (`https://www.themoviedb.org/talk/6ac52980139e3595c9d6817c`) 2026-06-08, on semantic search over embedded overviews: "You are good to go." (`https://www.themoviedb.org/talk/6a15289d321e33029fc21e56`) | The text is open; the staff reading covers this use, which is narrower than the accepted cases (no TMDB value enters a model, an embedding, the ranking or a prompt). The work goes on for personal, non-commercial, display-only use. The rule that keeps TMDB data out of every model path is now a condition of the terms, not only of design: its lint rule and test may never be relaxed. |
 | KTD1, local copies | 1.C: no caching "for longer than 6 months" of "any information"; image files are not named. Serving a cached image from another address is not stated. | 2018-04-10, on proxying posters and backdrops through one's own server with a cache: "ya, you're free to have a local cache." (`https://www.themoviedb.org/talk/5accf23b0e0a267f9a00fc6d`; older than the current terms) | Keep KTD1: one fetch per image, at most 150 days on disk, files follow the rows on purge. |
 
-Remaining risk, stated to the owner: no statement by TMDB names this application; staff statements on a forum are not a licence change. An optional step for the owner (free): ask on the TMDB support forum for this application by name.
+Remaining risk: no statement by TMDB names this application; staff statements on a forum are not a licence change. An optional step for the owner (free): ask on the TMDB support forum for this application by name.
 
 Consequences for the units:
 - README and the About page state: the layer is optional and off by default; each person uses their own token under their own agreement with TMDB; TMDB data is display only and never reaches a model; the links to the terms and to the staff statements.
@@ -504,9 +504,9 @@ Consequences for the units:
 | U3 | The sweep is `src/server/film-images/sweep.ts`, the age rule `rows.ts`, the logo path `src/data/tmdb/logo.ts` | the page bundle does not pull in the commands |
 | U3 | A sweep also stops the storing of a download that still waited for its turn (a defect of U2) | after a purge such a file would stay without a row |
 | U3 | The unit tests use their own cache folder (`vitest.config.ts`) | a purge in a test would empty the image folder of the install |
-| U1-U3 (review) | An image folder that cannot be read fails the purge; before, the command said "0 files" and ended well. A file is served for less than 150 days, and not at all when its day is still to come | a purge must not pass for done; "at most 150 days" |
-| U1-U3 (review) | The lint ban and the source test also cover the profile, search, theme and text modules of `src/server` and the Wikidata and Wikipedia readers | they feed or word a pick too |
-| U1-U3 (review) | About links the terms only. The links to the staff statements and the hint of taste are in README; both come to About in U4 | no screen shows an image yet, so the server fetches none for a person who only uses the pages |
+| U1-U3 | An image folder that cannot be read fails the purge; before, the command said "0 files" and ended well. A file is served for less than 150 days, and not at all when its day is still to come | a purge must not pass for done; "at most 150 days" |
+| U1-U3 | The lint ban and the source test also cover the profile, search, theme and text modules of `src/server` and the Wikidata and Wikipedia readers | they feed or word a pick too |
+| U1-U3 | About links the terms only. The links to the staff statements and the hint of taste are in README; both come to About in U4 | no screen shows an image yet, so the server fetches none for a person who only uses the pages |
 | U4 | On a laptop the backdrop of the open film takes the right 68% of the whole 675 px scene, with a soft left edge; the planned size is 979×540 | the present shades end at 675 px. At 540 px the picture would end in a line above the page colour. The file is the same, `w1280` |
 | U4 | A file may be 6% narrower than its target | the size table gives `w780` for a target of 800 and 826 |
 | U4 | The open film of New releases stays a scene (`drawn` on `FilmArt`) | the scope leaves those screens as they are, and no contrast was measured there |
@@ -518,5 +518,5 @@ Consequences for the units:
 | U6 | The fixture rows with images also have a TMDB rating | without a rating, "no rating with the layer off" would prove nothing |
 | U6 | On a phone narrower than 379 px and no higher than 600 px the gap over the choices is 9 px, not 22 px | the portrait choices ended 13 px lower than before images. They now end no lower. They ended under the top of the dock before images too; that is left for a later fix |
 | U6 | With text at 200%, the pill over the open film shows only the way back and "1/5", and a fact of the details stands under its name | "Change" left its pill and stood on the picture; the details beside the poster were wider than the phone. The words of the three actions are cut at 200% with and without images; that is left for a later fix |
-| U4-U6 (review) | At most four images load at one time; the others stand in line, with their scene after 400 ms | a browser opens six connections to one server. With an image host that hung for 8 s, six images held them all: a tap was answered after 6.5 s, and no scene could come |
-| U4-U6 (review) | In the lists of new releases a message under a row starts where the text of the row starts, also without a token | the place came from the wider pictures of the other lists, so the message stood 23 px (phone) or 54 px (laptop) too far to the right |
+| U4-U6 | At most four images load at one time; the others stand in line, with their scene after 400 ms | a browser opens six connections to one server. With an image host that hung for 8 s, six images held them all: a tap was answered after 6.5 s, and no scene could come |
+| U4-U6 | In the lists of new releases a message under a row starts where the text of the row starts, also without a token | the place came from the wider pictures of the other lists, so the message stood 23 px (phone) or 54 px (laptop) too far to the right |

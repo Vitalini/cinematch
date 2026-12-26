@@ -38,12 +38,12 @@ A kept place that reads only the present 30 best films would therefore almost ne
 
 ### Key Decisions
 
-- **One large pull request holds origin PR1, PR2, PR3 and the typed recency words.** (session-settled: user-directed — chosen over several small pull requests: one review at the end)
-- **One kept place for a fresh film in the first two cards, only from films that fit the mood well.** (session-settled: user-directed — chosen over a recency weight: one checkable property)
-- **A fresh film without committed tags is hidden from minors and With-kids requests; the With-kids rules stay untouched.** (session-settled: user-directed — chosen over a change of the kids rules: they were validated)
-- **Thresholds and the judging method are fixed before any new pick exists; golden labels are never edited.** (session-settled: user-directed — chosen over tuning after the picks: the verdict must be independent)
-- **Films with equal titles are ordered by popularity.** (session-settled: user-directed — chosen over the item number: the known film comes first) KTD10 records a conflict with the example given for this rule.
-- **TypeScript stays at 6 and no major version changes.** (session-settled: user-directed — chosen over TypeScript 7: the linter does not support it)
+- **One large pull request holds origin PR1, PR2, PR3 and the typed recency words.** (chosen over several small pull requests: one review at the end)
+- **One kept place for a fresh film in the first two cards, only from films that fit the mood well.** (chosen over a recency weight: one checkable property)
+- **A fresh film without committed tags is hidden from minors and With-kids requests; the With-kids rules stay untouched.** (chosen over a change of the kids rules: they were validated)
+- **Thresholds and the judging method are fixed before any new pick exists; golden labels are never edited.** (chosen over tuning after the picks: the verdict must be independent)
+- **Films with equal titles are ordered by popularity.** (chosen over the item number: the known film comes first) KTD10 records a conflict with the example given for this rule.
+- **TypeScript stays at 6 and no major version changes.** (chosen over TypeScript 7: the linter does not support it)
 
 ### Requirements
 
@@ -576,7 +576,7 @@ flowchart TB
 
 ### U16. Tag age for minors
 
-- **Goal:** a viewer under 18 never gets a film with a tag age above their own, whatever its rating and intensity. The review of this pull request found the gap; it is older than this work.
+- **Goal:** a viewer under 18 never gets a film with a tag age above their own, whatever its rating and intensity. The gap is older than this work.
 - **Dependencies:** U6
 - **Files:** `src/engine/filters.ts`, `src/server/candidates.ts` and their tests, `README.md`, `CHANGELOG.md`
 - **Approach:** one condition, `tagAgeFits` in the engine and `tagAgeSql` in SQL, in front of the teen rule and the child rule. Both rules only become stricter. A row without a tag age keeps its behaviour. The With-kids rule and the untagged guard do not change.
@@ -666,7 +666,7 @@ G4 is strict: with 24 mood queries it passes when about 3 or fewer of the brough
 - **The success line is not met in this pull request.** G10 asks for a fresh film in the first two cards on at least 10 of 12 bare moods. The ranking that ships shows one on 0 of 12. On a mood tap a fresh film appears only when its score alone brings it in; typed recency words and search reach the fresh films directly.
 - G7, G8, G9 and G11 are OK for the ranking that ships; G7 now covers every golden query, and G8 covers the picks of E and F. G6 tested the removed rule and is no longer printed. `--score` still ends with `gate: FAIL`, because it reads G4 from the frozen arm F.
 - The files of F, F-taste0 and F-taste2 and the labels of rounds 3 and 4 stay as the record. The tool refuses to freeze or guard these arms, because the engine no longer holds their rule. Commit `8c91ed3` holds the first freeze and `1577a47` the second.
-- After the review of this pull request the parser also reads adjectives between "new" and the genre, and sets no bound for a refused year or refused new films. `eval:text` on `cat-e`: X4 77/77 phrases, X5 181/181 picks of 38 bound cases, X7 35/35 with no new allowed difference.
+- The parser also reads adjectives between "new" and the genre, and sets no bound for a refused year or refused new films. `eval:text` on `cat-e`: X4 77/77 phrases, X5 181/181 picks of 38 bound cases, X7 35/35 with no new allowed difference.
 - Future work: another rule for fresh films on mood requests, with its thresholds fixed in its own plan before any pick is seen.
 
 The rest of this section is the record of the experiment.

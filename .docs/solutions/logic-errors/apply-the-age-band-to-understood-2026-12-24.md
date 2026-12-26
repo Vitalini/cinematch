@@ -17,7 +17,7 @@ tags: [privacy, age-band, parsing]
 **Lesson:** check every field that tells the caller what the server recognised. Hiding the film from the picks is not enough.
 
 ## Cause
-A word found only in a hidden film made a request look familiar. The first fix excluded hidden films from the word lookup. A second review, limited to privacy and age, found five ways to recognise a film outside the band: a person, an alternate title, a title with a date, a word and a match by meaning.
+A word found only in a hidden film made a request look familiar. The first fix excluded hidden films from the word lookup. Five ways to recognise a film outside the band remained: a person, an alternate title, a title with a date, a word and a match by meaning.
 
 ## Fix
 - Use the same admitted films for recognition and for picks. When only a refused film explains the text, answer `unclear`. Keep only fields the caller supplied in `understood`. Even a year inferred from a title or a list of dropped words gives information away.

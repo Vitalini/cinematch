@@ -589,12 +589,12 @@ The worktree has `node_modules`. Targeted tests: `node_modules/.bin/vitest run <
   - `CHANGELOG.md`, `## [Unreleased]`: Added (About you screen, starting-point sentence on Taste and Stats, never genres, intensity ceiling, stated priors, `eval:about`); Changed (the year step became part of About you; the Taste screen's year field moved into the form).
   - `.github/assets/about-phone.webp` (new) and `.github/assets/taste-phone.webp` (replaced).
 - **Screenshot setup:**
-  - Copy the full catalog: `cp -R data/pglite-full /tmp/cm-shots-db` (no server holds it).
-  - `npm run build` and `npm run start` with `PORT=4337`, `NEXT_DIST_DIR=.next-shots`, `DATABASE_URL=pglite:/tmp/cm-shots-db`.
+  - Copy the full catalog: `cp -R data/pglite-full data/cm-shots-db` (no server holds it).
+  - `npm run build` and `npm run start` with `PORT=4337`, `NEXT_DIST_DIR=.next-shots`, `DATABASE_URL=pglite:data/cm-shots-db`.
   - Viewport 390×844, device scale 2, light theme, WebP.
   - `about-phone.webp`: a fresh profile on `/onboarding`, with Partner, Comedy and Drama loved, Horror never, 1990s–2000s and Some tension chosen, scrolled to the top.
   - `taste-phone.webp`: the same profile after Continue, with the summary block and the first tiles visible.
-  - Stop the server and delete `/tmp/cm-shots-db` and `.next-shots` afterwards.
+  - Stop the server and delete `data/cm-shots-db` and `.next-shots` afterwards.
 - **Test expectation:** none — documentation and images only.
 - **Verification:** `bash scripts/gate.sh` prints `PASS` (it includes the PII scan). Every number in the README "About you" table matches `eval/reports/about.json`.
 

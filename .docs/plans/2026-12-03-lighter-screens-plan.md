@@ -885,7 +885,7 @@ Animation, first 10. No answers: Avatar, The Three Caballeros, Mary Poppins, Who
 12. To reach 1,000 px, About you hides its eyebrow on a phone (as Tonight does) and its lead is one line. Found on the captures (1,034 px) and fixed.
 13. The no-replacement capture is simulated: the answers after the tap came back with no items. No real request in the catalogue runs dry at five.
 
-## Review fixes (U18)
+## Changes after U17
 
 These change items of the deviation lists above.
 

@@ -522,7 +522,7 @@ npm run tags:assemble -- --retry data/plan-b/tagging-retry
 
 ### Retry rules fixed before any retry tagging (2026-12-03)
 
-Fixed after an independent methodology check and committed before any retry tagging; the section above is the code that follows them.
+Fixed and committed before any retry tagging; the section above is the code that follows them.
 
 - **Batches.** As in the first run: 38 films and 2 hidden anchors, formed by a shuffle of the retry films with seed 42. No batches sized by words. The checker is version 2 and unchanged byte for byte, its R3 and R4 constants included (R3: an axis mean at most 0.6 from the reference mean, batches 1-10 against their pooled mean; R4: one level on at most 70% of a batch and at least 3 levels per axis).
 - **Scope.** By the letter of KTD8, as the first paragraph below states. The 963 films whose retry input is their first-run input keep the stored text and get the input code that is true for what they see, `p250`.
