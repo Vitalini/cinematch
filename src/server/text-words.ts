@@ -15,9 +15,6 @@ export const COMPANY_RULES: Array<[Company, RegExp]> = [
   ['solo', /\b(?:alone|by myself|on my own|solo)\b/i],
 ];
 
-/** Words that refuse what follows: "no films from 2025", "I don't want new movies", "anything but new films". Not "why not a new comedy". */
-export const REFUSED = String.raw`(?:(?<!\bwhy\s+)\bnot|\b(?:no|nothing|without|never|neither|nor|avoid|skip|hate|dislike|except(?:\s+for)?|excluding|(?:any|every)thing\s+but|(?:other|rather)\s+than|instead\s+of|(?:do\s+not|don['’]?t)\s+(?:want|like|need|show(?:\s+me)?)))(?:\s+(?:an?|any|anything|the|more|into|really|particularly|especially|too|very|so|overly|to\s+(?:see|watch)))*`;
-
 /** Words in free text that name a genre bucket: a topic, not a mood. */
 export const TEXT_GENRES: Array<[RegExp, string]> = [
   [/\bhorror\b/i, 'horror'],
@@ -93,7 +90,8 @@ export const NUMBERS: Readonly<Record<string, number>> = { an: 1, a: 1, one: 1, 
 export const COUNT = String.raw`(?:\d+(?:[.,]\d+)?|(?:a\s+|one\s+)?hundred|${Object.keys(NUMBERS).join('|')})`;
 /** Between a number and its unit: "90min", but never the "a" and "m" of "I am". */
 export const TO_UNIT = String.raw`(?:(?<=\d)[\s-]*|[\s-]+)`;
-const LENGTH = String.raw`${COUNT}${TO_UNIT}(?:minutes?|mins?|hours?|hrs?|h)\b`;
+/** A length in one unit: "90 minutes", "two hours". */
+export const LENGTH = String.raw`${COUNT}${TO_UNIT}(?:minutes?|mins?|hours?|hrs?|h)\b`;
 /** The words after "about" name what the film is about, up to the end of the clause. "How about a comedy" and "about 2 hours" name no subject. */
 const SUBJECT_RE = new RegExp(String.raw`(?<!\b(?:how|what)\s+)\babout\s+(?!${LENGTH})(?:(?!\bbut\b)[^,.;!?])+`, 'gi');
 export const withoutSubject = (text: string) => paint(text, [...text.matchAll(SUBJECT_RE)].map((m) => [m.index, m.index + m[0].length]), PROTECTED);

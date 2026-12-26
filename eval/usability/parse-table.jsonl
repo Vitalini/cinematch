@@ -58,3 +58,17 @@
 {"id": "c58", "text": "No American horror or westerns.", "expect": {"items": [{"kind": "country_out", "codes": ["US"]}, {"kind": "genre_out", "genre": "western"}]}, "needs": null}
 {"id": "c59", "text": "A US comedy.", "expect": {"items": [{"kind": "country_in", "codes": ["US"]}], "genres": ["comedy"]}, "needs": null}
 {"id": "c60", "text": "Short, max 3 hours.", "expect": {"items": [{"kind": "minutes", "max": 180}, {"kind": "minutes", "max": 100}]}, "needs": null}
+{"id": "c61", "text": "A comedy, nothing like Parasite (2019).", "expect": {"items": [], "genres": ["comedy"], "unused": ["nothing like Parasite (2019)"], "refusedFilm": {"filmId": "Q61448040", "title": "Parasite"}}, "needs": null}
+{"id": "c62", "text": "A newer comedy.", "expect": {"items": [], "genres": ["comedy"]}, "needs": null}
+{"id": "c63", "text": "A comedy for the kids.", "form": {"company": "kids"}, "expect": {"items": [], "genres": ["comedy"], "company": "kids"}, "needs": null}
+{"id": "c64", "text": "Something not scary from Japan.", "expect": {"items": [{"kind": "country_in", "codes": ["JP"]}, {"kind": "genre_out", "genre": "horror"}]}, "needs": null}
+{"id": "c65", "text": "A drama, nothing that's under two hours.", "expect": {"items": [], "genres": ["drama"], "unused": ["nothing that's under two hours"]}, "needs": null}
+{"id": "c66", "text": "No horror or psychological thrillers.", "expect": {"items": [{"kind": "genre_out", "genre": "horror"}], "unused": ["psychological thrillers"]}, "needs": null}
+{"id": "c67", "text": "I'm not in the mood for horror.", "expect": {"items": [{"kind": "genre_out", "genre": "horror"}]}, "needs": null}
+{"id": "c68", "text": "A thriller, but not by Alfred Hitchcock.", "expect": {"items": [], "genres": ["thriller"], "unused": ["not by Alfred Hitchcock"]}, "needs": null}
+{"id": "c69", "text": "Like Arrival but shorter.", "expect": {"items": [], "seed": {"filmId": "Q20382729", "title": "Arrival", "year": 2016, "modifiers": ["shorter"]}}, "needs": null}
+{"id": "c70", "text": "Something not scary under 90 minutes.", "expect": {"items": [{"kind": "genre_out", "genre": "horror"}, {"kind": "minutes", "max": 89}]}, "needs": null}
+{"id": "c71", "text": "A comedy no longer than 90 minutes from Japan.", "expect": {"items": [{"kind": "country_in", "codes": ["JP"]}, {"kind": "minutes", "max": 90}], "genres": ["comedy"]}, "needs": null}
+{"id": "c72", "text": "No non-American films.", "expect": {"items": [], "unused": ["No non-American films"]}, "needs": null}
+{"id": "c73", "text": "I don't want a film without horror.", "expect": {"items": [], "unused": ["don't want a film without horror"]}, "needs": null}
+{"id": "c74", "text": "No horror and a comedy.", "expect": {"items": [{"kind": "genre_out", "genre": "horror"}], "unused": ["a comedy"]}, "needs": null}

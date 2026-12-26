@@ -15,8 +15,16 @@ const TITLES: Array<[string, string, number]> = [
   ['Q3', 'The French Connection', 1971],
   ['Q4', 'The English Patient', 1996],
   ['Q5', 'A Serbian Film', 2010],
+  ['Q6', 'Rear Window', 1954],
+  ['Q7', 'Vertigo', 1958],
+  ['Q8', 'Psycho', 1960],
 ];
-const names = textNames(buildIndex(TITLES.map(([id, title, year]) => ({ id, kind: 'film' as const, title, year, sitelinks: 100, embedded: true, hidden: false })), []));
+const names = textNames(
+  buildIndex(
+    TITLES.map(([id, title, year]) => ({ id, kind: 'film' as const, title, year, sitelinks: 100, embedded: true, hidden: false })),
+    ['Q6', 'Q7', 'Q8'].map((filmId) => ({ personId: 'Q7374', name: 'Alfred Hitchcock', filmId, role: 'director' as const })),
+  ),
+);
 const read = (text: string) => parseText(text, { embedder, names });
 const itemOf = ({ id: _, ...c }: Condition) => ('names' in c ? { kind: c.kind, codes: c.codes } : c);
 /** The words an answer names as not used. */
@@ -76,10 +84,10 @@ describe('the conditions of a text', () => {
   });
 
   it.each([
-    ['anything but a French film', ['French']],
-    ["I don't want an American film", ['American']],
+    ['anything but a French film', ['anything but a French film']],
+    ["I don't want an American film", ["don't want an American film"]],
     ['Hollywood drama', ['Hollywood']],
-    ['a drama, not Hollywood', ['Hollywood']],
+    ['a drama, not Hollywood', ['not Hollywood']],
     ['a European thriller', ['European']],
     ['a foreign film', ['foreign']],
     ['a Korean War drama', ['Korean']],
@@ -139,15 +147,27 @@ describe('a refusal', () => {
 
   it.each([
     ['no horror, thriller', ['not_scary'], ['thriller']],
-    ['no horror and a comedy', ['not_scary'], ['comedy']],
-    ['not scary and funny', ['not_scary'], ['comedy']],
-    ['no horror Japanese films', ['country_in:JP', 'not_scary'], undefined],
-    ['not dark French comedy', ['country_in:FR'], ['comedy']],
+    ['no horror; a comedy', ['not_scary'], ['comedy']],
+    ['not scary but funny', ['not_scary'], ['comedy']],
+    ['not scary from Japan', ['country_in:JP', 'not_scary'], undefined],
     ['a not too long Japanese film', ['country_in:JP'], undefined],
     ['why not a comedy', [], ['comedy']],
   ])('"%s" keeps the wish next to it', async (text, want, genres) => {
     expect(await ids(text)).toEqual(want);
     expect((await read(text)).request.genres).toEqual(genres);
+  });
+
+  // "And" keeps a list inside the refusal, so these words can be a wish or a second refusal.
+  it.each([
+    ['no horror and a comedy', ['not_scary'], ['a comedy']],
+    ['not scary and funny', ['not_scary'], ['funny']],
+    ['no horror Japanese films', ['not_scary'], ['Japanese films']],
+    ['not dark French comedy', [], ['French comedy']],
+  ])('"%s" names the unclear words as not used and asks for none of them', async (text, want, unused) => {
+    const r = await read(text);
+    expect(await ids(text)).toEqual(want);
+    expect(r.request.genres).toBeUndefined();
+    expect(unusedOf(r)).toEqual(unused);
   });
 
   it.each([

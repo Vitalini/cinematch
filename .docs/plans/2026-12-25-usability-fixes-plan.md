@@ -354,6 +354,20 @@ T holds every expected field of the reading: items, genres asked for (either one
 | c58 | No American horror or westerns. | country_out US; no western |
 | c59 | A US comedy. | country_in US; asks for comedy |
 | c60 | Short, max 3 hours. | max 180 min; max 100 min |
+| c61 | A comedy, nothing like Parasite (2019). | asks for comedy; "nothing like Parasite (2019)" is named as not used; no seed |
+| c62 | A newer comedy. | asks for comedy; "newer" sets nothing (d4) |
+| c63 | A comedy for the kids. Form: with kids. | asks for comedy; with kids, as two items (h12) |
+| c64 | Something not scary from Japan. | country_in JP; no horror |
+| c65 | A drama, nothing that's under two hours. | asks for drama; "nothing that's under two hours" is named as not used |
+| c66 | No horror or psychological thrillers. | no horror; "psychological thrillers" is named as not used |
+| c67 | I'm not in the mood for horror. | no horror |
+| c68 | A thriller, but not by Alfred Hitchcock. | asks for thriller; "not by Alfred Hitchcock" is named as not used; no person |
+| c69 | Like Arrival but shorter. | seed Arrival, shorter (h13) |
+| c70 | Something not scary under 90 minutes. | no horror; max 89 min |
+| c71 | A comedy no longer than 90 minutes from Japan. | country_in JP; asks for comedy; max 90 min |
+| c72 | No non-American films. | "No non-American films" is named as not used |
+| c73 | I don't want a film without horror. | "don't want a film without horror" is named as not used |
+| c74 | No horror and a comedy. | no horror; "a comedy" is named as not used |
 
 Set N, each with no country and no language as a limit. Outside a title the word is named as not used: "a drama about a French teacher"; "French New Wave films"; "Spanish Civil War drama"; "Russian spy thriller"; "The Italian Job"; "An American Werewolf in London"; "like The French Connection"; "a film about the American Dream"; "American football comedy"; "a thriller set in Japan"; "The English Patient"; "a road movie across America"; "Greek mythology adventure"; "Dutch angle noir"; "an Irish immigrant story"; "Chinese food comedy"; "a comedy about a man who dreams in French"; "English thriller".
 
@@ -372,6 +386,8 @@ Scenario rows. "Pass" means: meets every item, the age rule and the limits of to
 | h9 | the step `origin` is not done; c10; take away one item, then the other | no picks, no picks, then picks |
 | h10 | a film with US and FR | passes "French", fails "not American" |
 | h11 | a film with no country, no language, no runtime or no `pop_pct` | fails the item, in and out, in both filters |
+| h12 | c63, and the same with the form at no company | the typed "for the kids" and the form's "With kids" are two items; taking the typed one away leaves the form's, taking the form's away leaves the typed one, and no single tap clears both |
+| h13 | c69; a limit of the form above and below the limit of the seed | the closed row of limits says the smaller of the two, never "Any length" |
 | f1 | the bound, at `pop_pct` .75 and .7501, and a fresh film | in, out, out; the button and the typed words give the same list |
 | f2 | "Make me think", Solo, up to 100 minutes, less widely known. The first 32 films that this request gives, page after page, are then marked: rated and seen in turn | none of the 32 is on the first two pages; every pick is at or under .75 |
 | f3 | 19 and 20 rated films | no button under the list, then the button; no change before the tap |
@@ -390,6 +406,9 @@ Scenario rows. "Pass" means: meets every item, the age rule and the limits of to
 | g6 | a seed with drama, crime, mystery, thriller and romance, and a film that shares only crime and mystery | S has four genres, `keep` is .5, and the film is in the first group |
 | d1 | a film with two original languages, recorded in both orders | the stored set holds both, whichever comes first, in the data step and in every import; "not in English" refuses it when one is English |
 | d2 | c27 for a viewer of 12; the named film is rated 17 and no other film passes | no cards, the text counts as not read, and neither the title nor the id of that film is anywhere in the answer |
+| d3 | c61 for a viewer of 12, with a dated, a lower-case and a capitalised title in the refusal | cards as for "a comedy"; neither the title nor the id of a film the age rule refuses is anywhere in the answer; an adult reads the phrase as typed |
+| d4 | c62; and every fixed text of the interface | no hint, example or placeholder names a film |
+| d5 | check 1d on an answer path that does not pass the viewer on | the check fails |
 
 **1d. No pick breaks a condition.** The request set Q, for the first and the second five:
 

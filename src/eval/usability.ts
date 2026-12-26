@@ -84,6 +84,8 @@ const expectSchema = z
     pace: z.literal('slow').optional(),
     /** The words the answer names as not used. */
     unused: z.array(z.string()).optional(),
+    /** A film the text names inside a refusal. A viewer the age rule refuses it to never reads its title. */
+    refusedFilm: z.object({ filmId: z.string().regex(/^Q\d+$/), title: z.string() }).strict().optional(),
   })
   .strict();
 export type Expect = z.infer<typeof expectSchema>;

@@ -7,11 +7,12 @@ import { MOOD_GENRES, MOODS } from '../engine/moods.ts';
 import type { Axes, CandidateSource, MoodId, RecommendRequest, SeedModifier } from '../engine/types.ts';
 import { dot, meanUnit } from '../engine/vector.ts';
 import { textArray } from './candidates.ts';
-import { conditionFields, lessKnownPhrase, LIMIT_RE, limitMinutes, minutesItem, OTHER_LENGTH_RE, readOrigins, type Condition, type OriginReading } from './conditions.ts';
+import { conditionFields, lessKnownPhrase, LIMIT_RE, limitMinutes, minutesItem, OTHER_LENGTH_RE, readOrigins, refusedLimits, type Condition, type OriginReading } from './conditions.ts';
 import { KIDS_RE, kidsPhrase } from './kids-words.ts';
+import { negationScopes, REFUSED, SPEAKER } from './negation-scope.ts';
 import { readRefusals, type Refusals } from './refusals.ts';
 import type { TextNames, TitleHit } from './text-names.ts';
-import { AXIS_WORDS, COMPANY_RULES, DECADE_WORDS, ERA_RE, LESSER_KNOWN_RE, MOOD_CUE_RE, NAMED_ONLY, NEW_WORDS, paint, PROTECTED, REFUSED, ROMCOM, SHORT_RE, TEXT_GENRES, type Span } from './text-words.ts';
+import { AXIS_WORDS, COMPANY_RULES, DECADE_WORDS, ERA_RE, LESSER_KNOWN_RE, MOOD_CUE_RE, NAMED_ONLY, NEW_WORDS, paint, PROTECTED, ROMCOM, SHORT_RE, TEXT_GENRES, type Span } from './text-words.ts';
 import { GENRE_THEME_IDS, type GenreTheme } from './theme-ids.ts';
 
 /** "short" with no number means at most this many minutes. */
@@ -39,6 +40,8 @@ export interface ParsedText {
   request: Partial<Omit<RecommendRequest, 'k'>>;
   /** Text left after the rules, embedded into `queryVector` when it carries content. */
   rest: string;
+  /** The text outside its negations, for a reader other than the rules; absent when it refuses nothing. */
+  wish?: string;
   /** The rule words the request applies, in reading order; absent when none. */
   applied?: AppliedWord[];
   /** The phrases the rules understood and left out; absent when none. */
@@ -110,6 +113,9 @@ function trimTitle(title: string): string {
   return ws.join(' ');
 }
 
+/** The words a title candidate ends at: a new clause or a negation, as in "Arrival without the ending". */
+const TITLE_END_RE = new RegExp(String.raw`${CLAUSE_RE.source}|\s+${REFUSED}\b.*$`, 'iu');
+
 interface SeedPhrase {
   /** Title candidates, the longest first. */
   titles: string[];
@@ -136,7 +142,7 @@ function parseSeed(text: string): SeedPhrase | null {
   const seed = cleaned.match(SEED_RE);
   if (!seed) return null;
   const full = trimTitle(seed[1]!.trim());
-  const clipped = trimTitle(full.replace(CLAUSE_RE, '').trim());
+  const clipped = trimTitle(full.replace(TITLE_END_RE, '').trim());
   const titles = [full, clipped].filter((t, i, all) => t && all.indexOf(t) === i && mayBeTitle(t));
   if (titles.length === 0) return null;
   return {
@@ -356,11 +362,11 @@ export const wordAxes = (text: string): Partial<Axes> | null => readFeel(text).a
 
 /** What the negations and the countries of a text say. */
 export interface Negations extends Pick<OriginReading, 'unused' | 'read'> {
-  /** The text without its negated phrases. */
+  /** The text outside its negations. */
   text: string;
   /** The rule words the negations apply. */
   applied: AppliedWord[];
-  /** The negated phrases no rule applies. */
+  /** The words inside a negation that no rule applies. */
   dropped: DroppedPhrase[];
   /** The country and language conditions, then each genre left out. */
   conditions: Condition[];
@@ -369,24 +375,45 @@ export interface Negations extends Pick<OriginReading, 'unused' | 'read'> {
 /** Spaces and the commas a removed phrase leaves behind: "funny, , short" is "funny, short". */
 const tidy = (text: string) => text.replace(/\s+/g, ' ').replace(/\s*[,;](?:\s*[,;])+/g, ',').replace(/^[\s,;]+|[\s,;]+$/g, '');
 
+/** The parts of `spans` that no span of `taken` covers. */
+const uncovered = (spans: readonly Span[], taken: readonly Span[]): Span[] =>
+  taken.reduce<Span[]>((left, [from, to]) => left.flatMap(([a, b]): Span[] => (to <= a || from >= b ? [[a, b]] : [...(a < from ? [[a, from] as const] : []), ...(to < b ? [[to, b] as const] : [])])), [...spans]);
+
+/** Words around a refused wish that name nothing: "films that are", "at all, please". */
+const REFUSED_FILLER = new Set(['films', 'movies', 'ones', 'stuff', 'any', 'anything', 'that', "that's", 'is', 'are', "it's", 'be', 'in', 'mood', 'at', 'all', 'of', 'too', 'so', 'very', 'really', 'thanks', "i'm", 'am', 'we', 'would']);
+const JOINING_RE = /^[\s,;/&]*(?:(?:and|or|nor)\b[\s,;/&]*)*|(?:[\s,;/&]+(?:and|or|nor|please|tonight))*[\s,;/&]*$/gi;
+const SPEAKER_RE = new RegExp(String.raw`^\s*${SPEAKER}`, 'i');
+const HEADS_RE = new RegExp(REFUSED, 'giu');
+/** The part of a text a note names, without the joining words around it; null when it names nothing. */
+function refusedPhrase(text: string, [from, to]: Span): string | null {
+  const phrase = text.slice(from, to).replace(SPEAKER_RE, '').replace(JOINING_RE, '');
+  return contentWords(phrase.replace(HEADS_RE, ' ')).some((w) => !REFUSED_FILLER.has(w)) ? phrase : null;
+}
+
 /**
- * Reads and removes the negations of a text: the words after them set nothing, and the embedded
- * text drops them (embeddings do not read "not"). A negated country, language or genre rules it
- * out, a negated dark or scary word applies a rule, and any other negated phrase is dropped
- * (`readRefusals`). The words of `titles` are no negations and name no country.
+ * Reads and removes the negations of a text. Nothing inside the scope of one is read as a wish, and
+ * the embedded text drops it (embeddings do not read "not"). A negated country, language or genre
+ * rules it out, a negated dark or scary word applies a rule, "no more than two hours" stays as a
+ * time limit, and every other word of the scope is named as not used. The words of `titles` are no
+ * negations and name no country.
  */
 export function readNegations(text: string, titles: readonly Span[] = []): Negations {
   const untitled = paint(text, titles, PROTECTED);
+  const limits = refusedLimits(untitled);
+  const scopes = uncovered(negationScopes(untitled), limits);
   let refusals: Refusals | undefined;
-  const { conditions, unused, read, negated } = readOrigins(untitled, (refused) => (refusals = readRefusals(untitled, refused)).spans);
-  const { applied, genres, unread, spans } = refusals!;
-  const left = paint(untitled, [...negated, ...spans], ' ');
+  const { conditions, unused, read, negated } = readOrigins(untitled, (origins) => [...(refusals = readRefusals(untitled, origins)).spans, ...scopes]);
+  const { applied, genres, spans } = refusals!;
+  const refused = [...negated, ...spans];
   if (applied.includes('not_scary')) conditions.push({ id: 'not_scary', kind: 'genre_out', genre: 'horror' });
   for (const genre of [...new Set(genres)].sort()) conditions.push({ id: `genre_out:${genre}`, kind: 'genre_out', genre });
   return {
-    text: tidy(left.replace(/#/g, (_, at: number) => text[at]!)),
+    text: tidy(paint(untitled, [...refused, ...scopes], ' ').replace(/#/g, (_, at: number) => text[at]!)),
     applied: [...new Set(applied)],
-    dropped: unread.map((span) => ({ phrase: text.slice(...span), reason: 'not_supported' })),
+    dropped: uncovered(scopes, refused).flatMap((span): DroppedPhrase[] => {
+      const phrase = refusedPhrase(text, span);
+      return phrase ? [{ phrase, reason: 'not_supported' }] : [];
+    }),
     conditions,
     unused,
     read,
@@ -486,7 +513,7 @@ const NOT_A_FILM_KIND = 'a|an|the|and|or|but|to|in|at|on|for|with|of|from|by|as|
  */
 const NEW_FILM_RE = new RegExp(
   [
-    String.raw`(?<!${REFUSED}\s+)${NOT_ASKED}(?<new>${NEW_WORDS})${NOT_NEW}(?:\s*,|\s+and\b)?(?=\s+(?:`,
+    String.raw`${NOT_ASKED}(?<new>${NEW_WORDS})${NOT_NEW}(?:\s*,|\s+and\b)?(?=\s+(?:`,
     String.raw`(?:(?:critically\s+|really\s+|very\s+)?(?:${FILM_ADJECTIVES})(?:[- ]language)?(?:\s*,\s*(?:and\s+)?|\s+(?:and\s+)?))*(?:(?:${FILM_NOUNS})\s+)?`,
     `(?:${[FILM_WORDS, ROMCOM, MOOD_CUE_RE.source, ERA_RE.source, ...[...TEXT_GENRES, ...NAMED_ONLY, ...AXIS_WORDS].map(([re]) => re.source)].join('|')})`,
     String.raw`|(?<kind>(?!(?:${NOT_A_FILM_KIND})\b)[\p{L}'’-]+)\s+${FILM_WORDS}))`,
@@ -495,19 +522,19 @@ const NEW_FILM_RE = new RegExp(
 );
 /** "something new", "anything new" and "what's new", which name no film word. Not "new to me": that film may be old. */
 const ASKED_NEW_RE = new RegExp(
-  String.raw`(?:(?<=\b(?:something|anything)\s+)(?<!${REFUSED}\s+(?:something|anything)\s+)${NEW_WORDS}|\bwhat(?:['’]?s|\s+is)\s+new\b)${NOT_NEW}(?!\s+to\s+(?:me|us|him|her|them)\b)`,
+  String.raw`(?:(?<=\b(?:something|anything)\s+)${NEW_WORDS}|\bwhat(?:['’]?s|\s+is)\s+new\b)${NOT_NEW}(?!\s+to\s+(?:me|us|him|her|them)\b)`,
   'gi',
 );
 /**
  * A year from 1920, "this year" or "last year", with the words that join it. The groups before and
  * after it say when it is no single release year: a setting or a subject ("set in 1944", "about
  * the 2008 crisis", "the war of 1944", "born in 2015"), one end of a range ("before 2010", "2015 or
- * later") or a year that is not wanted ("no films from 2025").
+ * later").
  */
 const DATE_RE = new RegExp(
   [
     String.raw`(?<setting>\b(?:(?:set|place|happens|happening)\s+(?:in|during|around)|about|born\s+in|(?:war|crisis|revolution|uprising|battle|spring|summer|autumn|fall|winter)\s+of)\s+(?:the\s+)?(?:year\s+)?)?`,
-    String.raw`(?<from>(?:\b(?:before|after|since|until|till|than|by|pre|post|up\s+to|through|prior\s+to)|${REFUSED}(?:\s+${NEW_WORDS})?(?:\s+${FILM_WORDS})?)(?:\s+(?:from|in))?[\s-]+)?`,
+    String.raw`(?<from>(?:\b(?:before|after|since|until|till|than|by|pre|post|up\s+to|through|prior\s+to))(?:\s+(?:from|in))?[\s-]+)?`,
     String.raw`(?:\b(?:released|from|in|of|the\s+year)\s+)*`,
     String.raw`(?:(?<![\w'’$£€])(?<!\d[.,])(?<year>19[2-9]\d|20\d\d)(?![\w'’])|(?<!\bthe\s+)\b(?<word>this|last)\s+year(?:['’]s)?\b(?!\s+of\b))`,
     String.raw`(?<onwards>\s*(?:\+|onwards?\b|(?:or|and)\s+(?:later|newer|after|older|earlier|before)\b))?`,
@@ -534,7 +561,8 @@ const asksOrigin = (phrase: string) => /\s(?:films?|movies?)$/.test(phrase) && r
 /** The titles whose words ask for nothing. An alternate title that is the whole text is read by the rules first (`parseText`). */
 function titlesIn(text: string, names: TextNames): Span[] {
   const { seed, whole } = titleSpans(text, names);
-  return [seed, whole && asksOrigin(text.slice(...whole)) ? null : whole].filter((span) => span != null && !names.altTitle(text.slice(...span))) as Span[];
+  const read = whole && !asksOrigin(text.slice(...whole)) && !names.altTitle(text.slice(...whole)) ? whole : null;
+  return [seed, read].filter((span) => span != null);
 }
 
 /**
@@ -614,12 +642,13 @@ export function withReleaseBound(parsed: ParsedText, today: string): ParsedText 
 export async function parseText(text: string, deps: ParseDeps): Promise<ParsedText> {
   const plain = await readText(text, deps);
   const alt = deps.names.altTitle(text);
-  if (!alt || readsStructure(plain)) return plain;
-  return { ...(await readText(alt.title, deps)), altTitle: { filmId: alt.id, title: alt.title } };
+  if (!alt || readsStructure(plain, text)) return plain;
+  const { wish: _, ...read } = await readText(alt.title, deps);
+  return { ...read, altTitle: { filmId: alt.id, title: alt.title } };
 }
 
-/** True when the rules read a mood, genre, era, recency word, person, company, condition or negation from the text. */
-function readsStructure(parsed: ParsedText): boolean {
+/** True when the rules read a mood, genre, era, recency word, person, company, condition or negation from the text. A text that is one refused phrase and also a title ("Nothing New") is the title. */
+function readsStructure(parsed: ParsedText, text: string): boolean {
   const r = parsed.request;
   return Boolean(
     r.moodId ||
@@ -631,7 +660,7 @@ function readsStructure(parsed: ParsedText): boolean {
       r.company ||
       parsed.conditions?.length ||
       parsed.applied?.includes('not_dark') ||
-      parsed.dropped?.some((d) => d.reason === 'not_supported'),
+      parsed.dropped?.some((d) => d.reason === 'not_supported' && d.phrase !== text.trim()),
   );
 }
 
@@ -640,7 +669,7 @@ async function readText(text: string, deps: ParseDeps): Promise<ParsedText> {
   const titles = titlesIn(text, deps.names);
   const negations = readNegations(text, titles);
   const { text: undated, dropped: undatable = [], recency, datedTitles } = readRecency(negations.text, deps.names);
-  const out: ParsedText = { ...parseRules(undated, deps.names), ...(recency != null && { recency }), ...(datedTitles && { datedTitles }) };
+  const out: ParsedText = { ...parseRules(undated, deps.names), ...(negations.text !== tidy(text) && { wish: negations.text }), ...(recency != null && { recency }), ...(datedTitles && { datedTitles }) };
   readTopic(undated, out.request);
   if (!out.series && !out.didYouMean) readPerson(out, deps.names, negations.read);
   // A genre word inside the seed's title or the person's name ("like Space Jam") names no genre: it lifts no never genre.
@@ -679,7 +708,7 @@ async function readText(text: string, deps: ParseDeps): Promise<ParsedText> {
     out.conditions = conditions;
     Object.assign(out.request, conditionFields(conditions));
   }
-  const unused = [...unknownTraits(text, titles), ...negations.unused, ...(out.unused ?? [])];
+  const unused = [...unknownTraits(negations.text, titlesIn(negations.text, deps.names)), ...negations.unused, ...(out.unused ?? [])];
   if (unused.length) out.unused = unused;
   boundAxes(out.request, applied);
   if (applied.length) out.applied = applied;
@@ -713,7 +742,6 @@ export function withFirstReading(rules: ParsedText, { request: first, rest }: Fi
 /** What people ask for and the catalogue holds no fact about: sound, dialogue, subtitles, colour, where a film streams and its picture format. */
 const UNKNOWN_TRAITS = [
   String.raw`silent`,
-  String.raw`(?:no|without(?:\s+any)?)\s+dialog(?:ue)?`,
   String.raw`(?:with\s+(?:\p{L}+\s+)?)?(?:subtitles|subs)|subtitled`,
   String.raw`dubbed`,
   String.raw`black[- ](?:and|&)[- ]white|b\s?&\s?w`,

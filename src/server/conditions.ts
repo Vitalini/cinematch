@@ -6,7 +6,8 @@
  */
 import { codesOf, countryName, LANGUAGES, languageName, PLACES, REGIONS } from '../data/wikidata/origin-table.ts';
 import type { OriginLimit, RecommendRequest } from '../engine/types.ts';
-import { AXIS_WORDS, COUNT, ERA_RE, LESSER_KNOWN_RE, MOOD_CUE_RE, NAMED_ONLY, NEW_WORDS, NUMBERS, paint, REFUSED, ROMCOM, type Span, TEXT_GENRES, TO_UNIT, withoutSubject } from './text-words.ts';
+import { isDoubled, negationScopes, REFUSED } from './negation-scope.ts';
+import { AXIS_WORDS, COUNT, ERA_RE, LESSER_KNOWN_RE, MOOD_CUE_RE, NAMED_ONLY, NEW_WORDS, NUMBERS, paint, ROMCOM, type Span, TEXT_GENRES, TO_UNIT, withoutSubject } from './text-words.ts';
 
 export type Condition =
   /** `names`: the countries or languages of `codes`, in the same order. */
@@ -51,6 +52,9 @@ const NOT_OVER = String.raw`${REFUSED}\s+(?:(?:films?|movies?)\s+)?(?:(?:more|lo
 const INCLUSIVE = String.raw`at\s+most|${NOT_OVER}|up\s+to|within|max(?:imum)?(?:\s+of)?`;
 /** A time limit with its number, before or after it: "under 90 minutes", "90 minutes or less". */
 export const LIMIT_RE = new RegExp(String.raw`\b(?:${STRICT}|${INCLUSIVE})\s+${LENGTH}|${LENGTH}\s+(?:or\s+(?:less|shorter|under)|max(?:imum)?|tops|at\s+most)\b`, 'i');
+const REFUSED_LIMIT_RE = new RegExp(String.raw`${NOT_OVER}\s+${LENGTH}`, 'giu');
+/** Where a refusal is a time limit: "no more than two hours", "nothing over 1h 30m". */
+export const refusedLimits = (text: string): Span[] => [...text.matchAll(REFUSED_LIMIT_RE)].filter((m) => !isDoubled(text, m.index)).map((m) => [m.index, m.index + m[0].length]);
 /** Any other length, which is no upper limit: "about 2 hours", "over 90 minutes", "90 minutes or more". */
 export const OTHER_LENGTH_RE = new RegExp(
   String.raw`(?:\b(?:about|around|roughly|approximately|nearly|almost|over|above|at\s+least|min(?:imum)?(?:\s+of)?|(?:more|longer)\s+than|between\s+\d+\s+and)\s+)?${LENGTH}(?:\s+or\s+(?:more|longer)\b)?`,
@@ -150,7 +154,8 @@ const LANGUAGE_AFTER = starts(LANGUAGE_TAIL);
 const NO = String.raw`(?<!\bwhy\s+)\b(?:but\s+)?(?:not|no|nothing|never|without)`;
 const NOT_A = ends(String.raw`${NO}(?:\s+(?:an?|any))?\s+`);
 const NON = ends(String.raw`\bnon[-\s]\s*`);
-const FILMS = String.raw`(?:(?:${READ}|${FILM}|\b(?:an?|any|anything|something|ones?))\s+)*`;
+/** What may stand before "from": a kind of film. "Not scary from Japan" refuses the feel, not the country. */
+const FILMS = String.raw`(?:(?:${KIND}|${TOPIC}|${FILM}|\b(?:an?|any|anything|something|ones?))\s+)*`;
 const FROM = String.raw`\bfrom\s+(?:the\s+)?`;
 const IN = String.raw`\bin\s+(?:the\s+)?`;
 const NOT_FROM = ends(String.raw`${NO}\s+${FILMS}${FROM}`);
@@ -161,10 +166,6 @@ const FILMS_IN = ends(HEAD + IN);
 const BARE_FROM = ends(FROM);
 const BARE_IN = ends(IN);
 
-/** A negation that stands before a word in its clause and that no rule reads: the word after it is never asked for. */
-const REFUSAL_RE =
-  /(?<!\bwhy\s+)\b(?:not|nothing|never|without|neither|nor|avoid|skip|hate|except|excluding|dislike|(?:other|rather)\s+than|instead\s+of)\b|\bno\b(?!\s+(?:more|longer|less|shorter)\s+than)|n['’]t\b/i;
-const ANYTHING_BUT_RE = /\b(?:any|every)thing\s+but\s+(?:an?\s+)?$/i;
 /** Where the clause of a position starts. */
 const clauseStart = (text: string, at: number) => Math.max(0, ...[...text.slice(0, at).matchAll(/[,.;:!?(]|\bbut\b/gi)].map((m) => m.index + m[0].length));
 /** Words that ask for nothing beside the only condition of a clause: "something Korean, please". */
@@ -225,10 +226,9 @@ export interface OriginReading {
 /**
  * The country and language conditions of a text. Negated phrases are read first and taken out, so
  * "no American films" is never also "American films". `named` has its titles painted over.
- * `refusals` reads the other refused phrases of the text, given these; a country is not refused by
- * the "not" of "a not too scary Japanese thriller".
+ * `refusedParts` gives every other part of the text where nothing is asked for, given these phrases.
  */
-export function readOrigins(named: string, refusals: (refused: readonly Span[]) => readonly Span[] = () => []): OriginReading {
+export function readOrigins(named: string, refusedParts: (negated: readonly Span[]) => readonly Span[] = () => negationScopes(named)): OriginReading {
   const text = withoutSubject(named);
   const conditions: Array<Condition & { at: number }> = [];
   const negated: Span[] = [];
@@ -241,25 +241,26 @@ export function readOrigins(named: string, refusals: (refused: readonly Span[]) 
     if (kind.endsWith('_out')) negated.push([from, to]);
   };
 
+  const single = (m: RegExpExecArray | null) => (m && !isDoubled(text, m.index) ? m : null);
   const all = tokens(text);
   for (const [i, first] of all.entries()) {
     if (isUsed(first)) continue;
     const before = text.slice(0, first.start);
     const spanOf = (list: Token[]) => ({ list, end: list.at(-1)!.end, after: text.slice(list.at(-1)!.end) });
     const languages = first.word.language && spanOf(listFrom(text, all, i, 'language', false, []));
-    const refused = NON.exec(before) ?? NOT_A.exec(before);
+    const refused = single(NON.exec(before) ?? NOT_A.exec(before));
     if (languages && refused && LANGUAGE_AFTER.test(languages.after)) {
       const tail = LANGUAGE_AFTER.exec(languages.after)![0].length;
       const noun = NON.test(before) ? null : NOUN_WHOLE.exec(languages.after.slice(tail));
       take('language_out', languages.list, 'language', refused.index, languages.end + tail + (noun?.[0].length ?? 0));
       continue;
     }
-    const notIn = languages && NOT_IN.exec(before);
+    const notIn = languages && single(NOT_IN.exec(before));
     if (notIn && (FOLLOWED.test(languages.after) || LANGUAGE_AFTER.test(languages.after))) {
       take('language_out', languages.list, 'language', notIn.index, languages.end + (LANGUAGE_AFTER.exec(languages.after)?.[0].length ?? 0));
       continue;
     }
-    const notFrom = first.word.country && NOT_FROM.exec(before);
+    const notFrom = first.word.country && single(NOT_FROM.exec(before));
     if (notFrom) {
       const { list, end } = spanOf(listFrom(text, all, i, 'country', false, []));
       take('country_out', list, 'country', notFrom.index, end);
@@ -272,16 +273,13 @@ export function readOrigins(named: string, refusals: (refused: readonly Span[]) 
     if (noun || FOLLOWED.test(after)) take('country_out', list, 'from', refused.index, end + (NON.test(before) ? 0 : (noun?.[0].length ?? 0)));
   }
 
-  const cuts = [...negated, ...refusals(negated)];
+  const cuts = [...negated, ...refusedParts(negated)];
   used.push(...cuts);
   const left = paint(text, cuts, ' ');
-  /** Listed behind a refused phrase: "no horror or American films". */
-  const listed = (at: number) => cuts.some(([, end]) => end <= at && /^(?:\s+(?:films?|movies?))?\s*(?:,\s*)?(?:or|nor|and|&)\s+(?:(?:an?|any|the|from|in)\s+)*$/i.test(left.slice(end, at)));
   for (const [i, first] of all.entries()) {
     if (isUsed(first)) continue;
     const before = left.slice(0, first.start);
     const clause = clauseStart(left, first.start);
-    if (REFUSAL_RE.test(before.slice(clause)) || ANYTHING_BUT_RE.test(before) || listed(first.start)) continue;
     const spanOf = (field: keyof Word) => {
       const list = listFrom(left, all, i, field, true, cuts);
       return { list, end: list.at(-1)!.end, after: left.slice(list.at(-1)!.end) };
