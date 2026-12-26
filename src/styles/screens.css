@@ -701,33 +701,6 @@ html:has(.about-bar) {
   }
 }
 
-/* Closed, the row stays over the bar while the form scrolls: the questions behind it are named
-   before Continue. A low screen keeps its height for the form. */
-@media (min-height: 700px) {
-  .about-more:not(:has(.about-more-panel)) {
-    position: sticky;
-    bottom: calc(var(--tabbar) + 80px + env(safe-area-inset-bottom));
-    z-index: 19;
-    border-radius: var(--radius-m);
-    /* A rim of the page: the chips that pass below have the colour of the row. */
-    outline: var(--space-2) solid var(--bg);
-  }
-
-  html:has(.about-bar):not(:has(.about-more-panel)) {
-    scroll-padding-bottom: calc(var(--tabbar) + 176px + env(safe-area-inset-bottom));
-  }
-}
-
-@media (min-width: 1000px) and (min-height: 700px) {
-  .about-more:not(:has(.about-more-panel)) {
-    bottom: 88px;
-  }
-
-  html:has(.about-bar):not(:has(.about-more-panel)) {
-    scroll-padding-bottom: 176px;
-  }
-}
-
 /* The year error sits beside the field and within its height, so showing it when the field is
    left moves nothing below it (a tap on the next question still lands where it was aimed). */
 .about-year {

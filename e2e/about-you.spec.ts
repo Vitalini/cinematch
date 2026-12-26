@@ -5,6 +5,7 @@ import { t } from '../src/i18n/index.ts';
 import { aboutShort } from '../src/components/about-sentence.ts';
 import { EMPTY_ABOUT, type AboutYou } from '../src/server/about-answers.ts';
 import { expectInHistory } from './lists.ts';
+import { settled, shiftInside } from './paint.ts';
 import { inTheme } from './theme.ts';
 
 const answers: AboutYou = {
@@ -323,6 +324,36 @@ test('an existing profile sees the films rather than a forced form', async ({ pa
   await expect(page.getByTestId('about-step')).toHaveCount(0);
 });
 
+for (const [width, height] of [[320, 740], [390, 844]] as const) {
+  test(`the closed "More questions" row covers nothing at ${width}x${height}`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await page.goto('/onboarding');
+    const more = page.getByTestId('about-more');
+    const loved = page.getByTestId('about-loved');
+    await expect(more).toHaveAttribute('aria-expanded', 'false');
+    await settled(page);
+    const end = await page.evaluate(() => document.documentElement.scrollHeight - window.innerHeight);
+    // The row keeps its place in the page, under the last choice, wherever the page stands.
+    for (const y of [0, end / 3, (2 * end) / 3, end]) {
+      await page.evaluate((y) => window.scrollTo(0, y), y);
+      const [row, choices] = [(await more.boundingBox())!, (await loved.boundingBox())!];
+      expect(row.y).toBeGreaterThanOrEqual(choices.y + choices.height);
+    }
+    await expectNoOverlap(more, page.getByTestId('about-bar'));
+    const heading = loved.locator('legend');
+    for (const target of [heading, ...(await loved.getByTestId('about-chip').all())]) {
+      await target.scrollIntoViewIfNeeded();
+      const onTop = await target.evaluate((el) => {
+        const { left, right, top, bottom } = el.getBoundingClientRect();
+        const hit = document.elementFromPoint((left + right) / 2, (top + bottom) / 2);
+        return hit != null && (el.contains(hit) || hit.contains(el));
+      });
+      expect(onTop, `${await target.textContent()} is not covered`).toBe(true);
+    }
+    expect(await shiftInside(page, 'main')).toBe(0);
+  });
+}
+
 for (const colorScheme of ['light', 'dark'] as const) {
   test.describe(`${colorScheme} phone`, () => {
     inTheme(colorScheme);
@@ -342,7 +373,7 @@ for (const colorScheme of ['light', 'dark'] as const) {
           await expect(page.getByTestId('about-bar')).toBeInViewport({ ratio: 1 });
           await expect(page.getByTestId('about-continue')).toBeInViewport({ ratio: 1 });
           await expect(page.getByTestId('about-skip')).toBeInViewport({ ratio: 1 });
-          if (!populated) await expectNoOverlap(page.getByTestId('about-more'), page.getByTestId('about-bar'));
+          if (!populated && end === 'bottom') await expectNoOverlap(page.getByTestId('about-more'), page.getByTestId('about-bar'));
         }
       }
     });
