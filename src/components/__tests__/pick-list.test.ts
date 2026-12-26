@@ -25,6 +25,7 @@ const render = ({
   more = false,
   replacing = null,
   failed,
+  around,
 }: {
   understood?: Partial<Understood>;
   request?: RecommendRequestBody;
@@ -35,6 +36,8 @@ const render = ({
   more?: boolean;
   replacing?: string | null;
   failed?: 'request' | 'page';
+  /** What the page puts around the cards. */
+  around?: { unread: string; notes: string };
 }) =>
   renderToStaticMarkup(
     createElement(PickList, {
@@ -56,6 +59,7 @@ const render = ({
       onRestore: () => false,
       onChangeLimits: () => {},
       onDidYouMean: () => {},
+      ...around,
     }),
   );
 const answer = (understood: Partial<Understood>, request?: RecommendRequestBody) => render({ understood, request });
@@ -212,6 +216,13 @@ describe('pages of picks', () => {
     expect(html).toContain('data-testid="without-genres"');
     expect(html).toContain('data-testid="picks-restart"');
     expect(html).not.toContain('data-testid="empty"');
+  });
+
+  it('keeps the chips and the words that were not used over the end of the list', () => {
+    const around = { unread: 'Not used: on Netflix', notes: 'Without romance' };
+    const html = render({ items: [], page: 2, understood: { limits: ['genre_out:romance'] }, around });
+    for (const line of Object.values(around)) expect(html.indexOf(line), line).toBeGreaterThan(-1);
+    expect(html.indexOf(around.notes)).toBeLessThan(html.indexOf('data-testid="no-more"'));
   });
 });
 

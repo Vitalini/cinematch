@@ -386,18 +386,22 @@ function Picks({
         );
       if (data.items.length === 0)
         return (
-          <div className="state">
-            <Dusk />
-            <SearchX className="state-icon" aria-hidden="true" />
-            <p ref={top} tabIndex={-1} data-testid="no-more">
-              {t.tonight.noMore(limitsMet)}
-            </p>
-            <LimitRows understood={understood} onDrop={onDrop} />
-            {error}
-            <button type="button" className="button button-ghost" onClick={onRestart} data-testid="picks-restart">
-              {t.tonight.restart}
-            </button>
-          </div>
+          <>
+            {unread}
+            {notes}
+            <div className="state">
+              <Dusk />
+              <SearchX className="state-icon" aria-hidden="true" />
+              <p ref={top} tabIndex={-1} data-testid="no-more">
+                {t.tonight.noMore(limitsMet)}
+              </p>
+              <LimitRows understood={understood} onDrop={onDrop} />
+              {error}
+              <button type="button" className="button button-ghost" onClick={onRestart} data-testid="picks-restart">
+                {t.tonight.restart}
+              </button>
+            </div>
+          </>
         );
       const first = (page - 1) * PICKS_K;
       const under = (
