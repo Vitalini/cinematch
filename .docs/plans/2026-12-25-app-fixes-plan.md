@@ -13,7 +13,7 @@ execution: code
 
 - **Objective:** close the known defects of the app. A first mark is never lost. A person under 18 does not meet a film outside the picks that the picks refuse. Undo in Search restores what was there. Nothing moves when the profile arrives. The checks that guard the look can fail.
 - **Means:** one endpoint starts a profile, and no other request can (KTD1). The app's lookups use the age rule of the picks (KTD2). The rest is small and local.
-- **Authority:** the owner decisions below, then the project's hard rules, then this plan.
+- **Authority:** the product decisions below, then the project's hard rules, then this plan.
 - **Start:** PR A can start now. PR B can start when PR A is merged; its U5 waits for the "New releases" screens. PR C starts after those screens are on `main`. See "Order with the parallel work".
 - **Shape:** 7 units in 3 pull requests. PR A (U1, U2, U3) is the start and the end of a profile. PR B (U4, U5) is the age rule. PR C (U6, U7) is the screens, the checks and the Admin job button.
 - **Stop conditions:** a unit needs a migration, a new stored field, or a change in `src/engine/`, `src/server/candidates.ts` or `src/server/public/` (tests excepted); the ranking guard differs; an adult answer changes. Stop and report. Do not work around it.
@@ -22,7 +22,7 @@ execution: code
 
 ## Product Contract
 
-### Owner decisions, already taken
+### Product decisions
 
 - The profile is anonymous. The device cookie is the only thing that binds it. There is no tracking and no sign-in.
 - The year of birth and the "About you" answers never leave the machine. They are not kept in the browser.

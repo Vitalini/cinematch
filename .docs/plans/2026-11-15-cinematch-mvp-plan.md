@@ -464,7 +464,7 @@ Token assumptions (estimates): the tagging system prompt is 1,800 tokens, the to
 
 The repository will become public with its whole history. The rules hold from the first commit (R19) and land in PR1, U1. `main` already holds one commit (the plan and the ignore rules). U1 scans that commit as well.
 
-**`.gitignore`.** The existing file already covers `.env*` (except `.env.example`), `node_modules/`, `.next/`, `data/`, `.data/`, `.docs/journal.md`, `.docs/todo.md`, `.worktrees/`, `.claude/`, `.compound-engineering/` (and with it `config.local.yaml`), `.DS_Store`, `playwright-report/` and `test-results/`. U1 adds `.cache/`, `.gate-logs/`, `eval/reports/`, `.pii-denylist`, `.vscode/`, `.idea/`, `*.dump`.
+**`.gitignore`.** The existing file already covers `.env*` (except `.env.example`), `node_modules/`, `.next/`, `data/`, `.data/`, `.docs/journal.md`, `.docs/todo.md`, the folders of local tooling, `.DS_Store`, `playwright-report/` and `test-results/`. U1 adds `.cache/`, `.gate-logs/`, `eval/reports/`, `.pii-denylist`, `.vscode/`, `.idea/`, `*.dump`.
 
 **Secrets.** Secrets come only from environment variables, validated in `src/config/env.ts` (zod). Every variable is optional. `.env.example` lists the names with empty values: `DATABASE_URL`, `VECTOR_BACKEND`, `COOKIE_SECRET`, `TMDB_API_TOKEN`, `ANTHROPIC_API_KEY`, `LLM_ENABLED`, `LLM_DAILY_CALL_CAP`.
 

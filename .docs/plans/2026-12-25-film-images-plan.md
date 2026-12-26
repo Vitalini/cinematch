@@ -12,7 +12,7 @@ execution: code
 
 - **Objective:** a person who has set up the optional TMDB layer sees the film's real backdrop on the open film and its real poster in the small choices and rows. A person who has not sees today's screens, unchanged.
 - **Means:** the server fetches an image once, keeps the file on disk and serves it from its own address (KTD1). The browser never talks to TMDB. One new column holds the backdrop path (KTD3). One component decides what a box shows (KTD8).
-- **Authority:** the owner decisions below, then the TMDB terms, then the project's hard rules, then this plan, then the image design. The design's values that this plan accepts stand in the tables here. Where the design conflicts with a rule or the terms, the rule wins, and the text says so.
+- **Authority:** the product decisions below, then the TMDB terms, then the project's hard rules, then this plan, then the image design. The design's values that this plan accepts stand in the tables here. Where the design conflicts with a rule or the terms, the rule wins, and the text says so.
 - **Start:** after the "New releases" branch (units 5 and 6 of `.docs/plans/2026-12-24-new-releases-plan.md`) is merged.
 - **Shape:** 6 units in 2 pull requests. PR 1 (U1 to U3) is the server and shows nothing new. PR 2 (U4 to U6) is the screens.
 - **Stop conditions:** a unit needs a change in `src/engine/`, `src/server/candidates.ts`, `src/llm/`, `src/data/axes/`, `src/data/embed/` or `src/server/public/`; a pick changes; a screen without a token changes by one pixel or one request; the independent check of KTD1 or KTD2 rejects it. Stop and report. Do not work around it.
@@ -21,7 +21,7 @@ execution: code
 
 ## Product Contract
 
-### Owner decisions, already taken
+### Product decisions
 
 - Images are display only, optional, and off without a token. With no token, or with the layer switched off, every screen is exactly as today.
 - No real image is committed. README pictures keep the drawn scenes.
@@ -414,7 +414,7 @@ A failed browser check is run once more alone. Then it is reported, not repeated
 
 ## Definition of Done
 
-- Six commits in unit order, two pull requests, each with one review. Nobody merges without an explicit instruction.
+- Six commits in unit order, two pull requests.
 - R1 to R11 each have a check above that failed before its unit.
 - Without a token no screen, request or test changed.
 - The documents name the switch, the cap, the purge, what TMDB can see and what is only our reading of the terms.

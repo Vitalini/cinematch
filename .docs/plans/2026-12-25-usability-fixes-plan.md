@@ -13,7 +13,7 @@ execution: code
 
 - **Objective:** a person who types a condition gets only films that meet it, or is told how few there are. A person who knows the famous films can ask for less widely known ones. "Films like X" prefers films that share the genres of X. A rating is never lost by saving a film. A person can see where a film streams in their country.
 - **Means:** two open-data columns and one list of hard conditions (KTD1), a fame ceiling that the person turns on (KTD2), two separate marks per film (KTD3), genre overlap first for seeds (KTD6), and provider names inside the optional TMDB layer (KTD10).
-- **Authority:** the owner decisions below, then the project's hard rules, then this plan.
+- **Authority:** the product decisions below, then the project's hard rules, then this plan.
 - **Shape:** 9 units in 3 pull requests, in order. PR A (U1 to U3): defects and small words. PR B (U4 to U7): the algorithm. PR C (U8, U9): where to watch.
 - **Start:** U1 can start now.
 - **Stop conditions:** the ranking guard of PR A differs; a frozen file would have to be written twice; a table, a query list or a bound of KTD9 would have to change after a run; provider data would have to enter `src/engine/`, `src/eval/` or `src/server/public/`. Stop and report. Do not work around it.
@@ -26,7 +26,7 @@ execution: code
 
 A usability test found 20 problems, and one defect was known before. Twenty of these 21 are confirmed in the code. One is by design. The largest group is the algorithm: typed conditions are dropped, every list leans to famous films, and a "like X" list loses the genre of X. The most frequent single wish is to know where a film can be watched.
 
-### Owner decisions, already taken
+### Product decisions
 
 - The algorithm is the main thing.
 - The look stays. A change that needs a new layout needs a design first and gets no unit here.
@@ -673,7 +673,7 @@ One rollout per merged pull request.
 | New picks of the touched golden queries have no label, and the gate can fail | 1b states the allowance. The part is removed, and no label is added. |
 | Provider data is wrong or old | 30 days, the day of the check, and the link to the source page. |
 | TMDB or JustWatch terms change | The layer can be turned off with one switch, and the purge removes the data. U8 reads the terms again before it starts. |
-| U5 is the largest unit | Two dispatches with a fixed split. A dispatch that ends early leaves a finished commit, and the next one goes on from it. |
+| U5 is the largest unit | Two parts with a fixed split. Each part ends with a finished commit. |
 | Does the public API get "less widely known" as a field? | No. Its typed words use the new bound. A field can follow when somebody asks. |
 
 ## Recheck of 2026-12-25

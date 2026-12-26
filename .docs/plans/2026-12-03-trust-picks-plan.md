@@ -13,8 +13,8 @@ execution: code
 
 - **Objective:** every pick and every line on Tonight is true. A never genre never appears unless the person names that genre. "With kids" shows only films made for children or families. The About-you company sets the Watching chip. A typed request is read, or the screen says what was not read. "Five more" gives the next five. Search says when it shows the closest titles instead of the film asked for.
 - **Means:** one strict never rule (KTD1); one family signal for the chip, the under-13 rule and the Kids lean (KTD2); a company preset with a lean that counts once (KTD4); a text reader with word lists, a person rule, a title rule and a mood confidence rule, every one measured (KTD5-KTD9); a stateless exclude list for Five more (KTD10); a `closest` flag on both search endpoints (KTD11).
-- **Authority:** the director decisions T1-T7 below win on product behaviour, except where "Deviations from the decisions" says otherwise. The KTDs win on mechanism. Fixed and not touched: the golden labels under `eval/golden/`, the About-you privacy rules, the teen rule, the age weights, `tasteWeight`.
-- **Execution profile:** one pull request on branch `feat/trust-picks`. Fifteen units in the order below. U1-U9 are Opus part A (engine, parser, API, evals). U10-U12 are Opus part B (UI). U13-U15 are OpenClaw (mechanical). Each unit ends with `bash scripts/gate.sh` printing `PASS` and one checkpoint commit `fix(trust): U<n> <title>`. A resumed run reads `git log --oneline origin/main..` and starts at the first unit with no commit. Browser specs are written in U13 and run once in U15. One review with fixes (Opus) after U15. Nobody merges; the owner merges.
+- **Authority:** the product decisions T1-T7 below win on product behaviour, except where "Deviations from the decisions" says otherwise. The KTDs win on mechanism. Fixed and not touched: the golden labels under `eval/golden/`, the About-you privacy rules, the teen rule, the age weights, `tasteWeight`.
+- **Execution profile:** one pull request on branch `feat/trust-picks`. Fifteen units in the order below. U1-U9 are part A (engine, parser, API, evals). U10-U12 are part B (UI). U13-U15 are part C (specs, documents, full run). Each unit ends with `bash scripts/gate.sh` printing `PASS` and one checkpoint commit `fix(trust): U<n> <title>`. A resumed run reads `git log --oneline origin/main..` and starts at the first unit with no commit. Browser specs are written in U13 and run once in U15.
 - **Stop conditions:** stop and report if an identity-test row without the kids rule changes (D1); if a golden P@5 differs from the expected values in "Measured facts" after the unit that owns it; if the engine stops beating a baseline; if no `aboutKids` value in the tuning range passes both A10 and A13 (KTD3); if eval:text X3 keeps a wrong mood; if any About-you answer appears in a request log, local storage, a cookie or the URL.
 
 ---
@@ -25,7 +25,7 @@ execution: code
 
 Six fixes from the critics' reports (`data/critics/*.md`), all on the picks the person sees: never genres are strict, "With kids" is a hard family filter, the About-you company presets the chip, typed requests are read or reported, "Five more" pages through a request, and search admits when it shows only close titles.
 
-### Director decisions (owner decisions already taken, do not revisit)
+### Product decisions
 
 - T1. Never genres are strict. D2 of the About-you plan is revoked. Only naming that genre (text or genre filter) lifts it; a seed lifts only its own genres. The "Without …" chip is true for every pick. eval:about A1 covers typed requests that name a different genre; blocking; share 0. Governs R1-R3.
 - T2. One strict signal "made for children or families": a family or animation genre bucket, or rated G; never horror or war; never tone or intensity level 4 or more; never rated above PG. Used for the Tonight "With kids" chip as a hard filter, for the About-you Kids lean, its extra candidate group and its reason line, and (decided here with numbers) for the under-13 rule. Fewer than five picks show the existing "Only N films fit every limit you set." line. Blocking properties: no With-kids pick lacks the signal; no kids reason line without it. Governs R4-R9.
@@ -287,7 +287,7 @@ eval:text prints one gate line in the eval:age style: `text X1-X7: OK` or `text:
 
 Each unit: `bash scripts/gate.sh` prints `PASS`, then one commit `fix(trust): U<n> <title>`. Evaluation commands run on `--dir data/pglite-full` (read-only). Never start a server on port 4310.
 
-### Part A (Opus)
+### Part A
 
 #### U1. Strict never genres
 - **Goal:** R1-R3, KTD1.
@@ -342,7 +342,7 @@ Each unit: `bash scripts/gate.sh` prints `PASS`, then one commit `fix(trust): U<
 - **Steps:** run golden main, relevance and mood; eval:about; eval:age; eval:text; `npm run eval:gate` with `DATABASE_URL=pglite:data/pglite-full`. Append a section "API and engine as built (part A)" to this plan with the numbers, the final `aboutKids` value and any parse test whose expectation changed.
 - **Acceptance:** golden 0.650 / 0.560 / 0.433; every blocking property OK; engine beats both baselines.
 
-### Part B (Opus)
+### Part B
 
 #### U10. Tonight: preset chip and honest Understood
 - **Goal:** R11, R14-R18, R20, R23 on screen.
@@ -362,7 +362,7 @@ Each unit: `bash scripts/gate.sh` prints `PASS`, then one commit `fix(trust): U<
 - **Tests:** a `closest: true` response renders the line above the hits; adding Amélie shows "Added Amélie (2001)." and the Undo button; Undo removes it and the form stays open.
 - **Acceptance:** gate PASS.
 
-### OpenClaw (mechanical; everything needed is in this plan)
+### Part C
 
 #### U13. Playwright specs
 - **File:** `e2e/trust.spec.ts` (new). Reuse the `seed(page, about)` and `profile(page)` helpers pattern from `e2e/about-you.spec.ts` and `EMPTY_ABOUT` from `src/server/about-answers.ts`. Fixture facts: the five family films are Paddington 2, My Neighbor Totoro, Kiki's Delivery Service, Coco, The Straight Story; Denis Villeneuve directed Prisoners, Sicario, Arrival, Dune; Breaking Bad is a fixture series.
@@ -387,7 +387,7 @@ Each unit: `bash scripts/gate.sh` prints `PASS`, then one commit `fix(trust): U<
 
 #### U15. One full test run
 - **Command:** `DATABASE_URL=pglite:data/pglite-full PW_PORT=4317 bash scripts/gate.sh --full` once, when nothing else runs. Port 4310 is a live server; do not use it.
-- **Report:** PASS, or each failed step with `grep -nE "✘|Error|expected" <log> | head -40`. Re-run each failed spec alone once and sort into pass / flake / real. Do not fix anything; real failures go back to Opus as a fix brief naming the test.
+- **Report:** PASS, or each failed step with `grep -nE "✘|Error|expected" <log> | head -40`. Re-run each failed spec alone once and sort into pass / flake / real. Only real failures need a fix, each with the name of its test.
 
 ---
 
@@ -401,7 +401,7 @@ Each unit: `bash scripts/gate.sh` prints `PASS`, then one commit `fix(trust): U<
 ## Definition of Done
 
 - R1-R32 hold, each by a unit test, an eval property or a spec named above.
-- The PR on `feat/trust-picks` is green, reviewed once by Opus with fixes applied, and not merged.
+- The PR on `feat/trust-picks` is green and reviewed, with the fixes applied.
 - This plan carries the "as built (part A)" numbers.
 
 ## Risks

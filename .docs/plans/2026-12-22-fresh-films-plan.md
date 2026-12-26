@@ -251,7 +251,7 @@ flowchart TB
 
 - U1 to U9 land the tools. U10 and U11 build the data and freeze arm E on the unchanged ranking. U12 and U13 change the parser and the engine. U14 scores. U15 writes the documents.
 - Arm E is frozen before U13, so its picks cannot depend on the new rule.
-- One agent does one unit, runs the quiet gate, commits and returns. Units run one after another; none runs in parallel.
+- Each unit ends with the quiet gate and a commit. Units run one after another; none runs in parallel.
 
 ---
 
@@ -672,7 +672,7 @@ G4 is strict: with 24 mood queries it passes when about 3 or fewer of the brough
 The rest of this section is the record of the experiment.
 
 - Guards before each freeze: D (`--checksum-apart`) and strict E identical.
-- The record of the earlier rounds calls the judge only "small agent" and names no model. The judge here is a larger model that is neither the first nor the second tagger, with the unchanged instructions. Labels of this round and of the earlier ones may differ in strictness for that reason.
+- The record of the earlier rounds calls the judge only a small language model and does not name it. The judge here is a larger model that is neither the first nor the second tagger, with the unchanged instructions. Labels of this round and of the earlier ones may differ in strictness for that reason.
 - The judge got a neutral folder with the instructions and its rows only: two sessions for round 3, one for round 4.
 - Round 3: 69 pairs, controls 52 of 60 (binding). Round 4: 24 pairs, the same 60 controls, 50 of 60. New rows: 93 (main 45, relevance 2, mood 46). No earlier row changed.
 - The second-tagger ages of the earlier evaluation were no longer on disk, so the second tagger aged all With-kids picks of D and F again: 127 films, 67 of them picks. The second freeze added no pick without an age.
@@ -834,7 +834,7 @@ gate: FAIL
 
 ### Full gate
 
-One separate agent on the smallest model runs it once on the final branch, after the review fixes: `DATABASE_URL=pglite:data/fresh/cat-e PW_PORT=4317 bash scripts/gate.sh --full`.
+It runs once on the final branch, after the review fixes: `DATABASE_URL=pglite:data/fresh/cat-e PW_PORT=4317 bash scripts/gate.sh --full`.
 It uses ports 4317 and 4318 and refuses a busy port.
 A failed spec runs once more alone; the report says pass, flake or real.
 

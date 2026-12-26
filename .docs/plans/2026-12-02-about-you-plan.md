@@ -13,8 +13,8 @@ execution: code
 
 - **Objective:** a new viewer tells CineMatch about themselves in under 40 seconds on one optional screen, and every answer visibly shapes what they get: their first films to rate, their bare-mood picks, the genres they never see and a one-sentence starting point they can edit. A viewer who answers nothing gets exactly what they get today.
 - **Means:** questions 2-6 are one validated `about` value on the profile row (KTD1); the engine reads them as an optional `stated` field (KTD5); never-genres and the intensity ceiling are hard filters with an SQL mirror (KTD6, KTD7); loved genres, eras and watch company are small score terms on implicit requests that fade with ratings (KTD8, KTD9); loved films are ordinary "Loved it" ratings (R7).
-- **Authority:** the director decisions A1-A10 (`.docs/todo.md`, section "Director decisions of 2026-12-02") win on product behaviour, except where "Deviations from the decisions" says otherwise; the Requirements restate them as testable rules; the KTDs win on mechanism. Fixed and not touched: the golden sets under `eval/golden/`, the age weights and rules of `src/engine/age.ts`, `tasteWeight` and `EXCLUDING` in `src/server/profile.ts`, the optional LLM modules (except the one parser line in U3).
-- **Execution profile:** one pull request on branch `feat/about-you` (A10). Twelve units in the order below. U1-U6 are Opus part A, U7-U8 Opus part B, U9-U12 OpenClaw (mechanical). Each unit ends with `bash scripts/gate.sh` printing `PASS` and one checkpoint commit `feat(about): U<n> <title>`. A resumed run reads `git log --oneline origin/main..` and starts at the first unit with no commit. Browser specs are written in U10 and run once in U11. One review with fixes (Opus) after U12. Nobody merges; the owner merges.
+- **Authority:** the product decisions A1-A10 (`.docs/todo.md`, section of 2026-12-02) win on product behaviour, except where "Deviations from the decisions" says otherwise; the Requirements restate them as testable rules; the KTDs win on mechanism. Fixed and not touched: the golden sets under `eval/golden/`, the age weights and rules of `src/engine/age.ts`, `tasteWeight` and `EXCLUDING` in `src/server/profile.ts`, the optional LLM modules (except the one parser line in U3).
+- **Execution profile:** one pull request on branch `feat/about-you` (A10). Twelve units in the order below. U1-U6 are the engine and the API, U7-U8 the screen, U9-U12 the Stats block, the specs, the full run and the documents. Each unit ends with `bash scripts/gate.sh` printing `PASS` and one checkpoint commit `feat(about): U<n> <title>`. A resumed run reads `git log --oneline origin/main..` and starts at the first unit with no commit. Browser specs are written in U10 and run once in U11.
 - **Stop conditions:** stop and report if either identity snapshot (R25) fails at any unit; if a golden P@5 moves from 0.642 / 0.560 / 0.433 with empty answers; if any answer value appears in local storage, a cookie, `recommendation_log`, a marks export, an LLM payload, a server log line or an admin response; if eval property A1, A5 or A9 fails at any weight; if A4 fails at both tuning bounds.
 
 ---
@@ -29,9 +29,9 @@ A fresh profile opens `/onboarding` on one scrolling "About you" screen with sev
 
 The first thing a new viewer sees is a lone "Your year of birth" field. It asks for personal data before the app has shown any value, and it collects only one fact. The owner wants a get-acquainted step instead: a few taps that tell the app what the person likes and avoids, so that the first picks and the first films to rate already fit. Today a viewer who hates horror still gets horror on "Scary" and in the Taste grid, and a viewer who loves comedies gets nothing from saying so until they have rated many films.
 
-### Director decisions (A1-A10, owner decisions already taken)
+### Product decisions (A1-A10)
 
-Source: `.docs/todo.md`, section "Director decisions of 2026-12-02: "About you" screen (owner request)". Restated in one line each; the Requirements below make them testable.
+Source: `.docs/todo.md`, section of 2026-12-02 about the "About you" screen. Restated in one line each; the Requirements below make them testable.
 
 - A1. First step of `/onboarding` for a fresh profile: one scrolling "About you" screen replacing the lone year step; every question optional; sticky Continue (never disabled) and Skip; chips and one-tap controls except the film search; under 40 seconds. Governs R1-R3.
 - A2. Seven questions in a fixed order (year, watch with, loved genres ≤ 5, never genres, eras, intensity, up to three loved films). Governs R4-R7.
@@ -42,7 +42,7 @@ Source: `.docs/todo.md`, section "Director decisions of 2026-12-02: "About you" 
 - A7. A stated reason line only when the stated term decided the pick. Governs R19.
 - A8. `npm run eval:about` with fixed properties and one gate line; golden sets unchanged with empty answers. Governs R26-R27.
 - A9. Existing profiles: no forced screen; the summary block invites them. Governs R24.
-- A10. One large PR; Opus for plan, engine, API, screen and review; OpenClaw for Stats block, browser specs, docs, screenshots and the full run. Governs the Goal Capsule execution profile.
+- A10. One large PR. Governs the Goal Capsule execution profile.
 
 ### Deviations from the decisions
 
@@ -350,26 +350,25 @@ The section is `data-testid="about-step"` with `data-mode="first" | "edit"` and 
 
 ## Implementation Units
 
-| U-ID | Title | Executor | Key files | Depends on |
-|---|---|---|---|---|
-| U1 | Answer shape, migration 0005, identity snapshot | Opus part A | `src/engine/about.ts`, `src/server/about-answers.ts`, `src/server/about-store.ts`, `src/server/theme-ids.ts`, `src/db/schema.ts`, `drizzle/0005_about_you.sql` | — |
-| U2 | Profile API, admin, privacy | Opus part A | `src/server/api.ts`, `src/server/admin/profiles.ts`, `ProfilesTable.tsx` | U1 |
-| U3 | Never genres, named genres, intensity ceiling | Opus part A | `src/engine/filters.ts`, `src/engine/about.ts`, `src/server/candidates.ts`, `src/server/parse-text.ts`, `src/llm/parse-query.ts` | U1 |
-| U4 | Stated priors, company lean, reasons, chips, engine-4 | Opus part A | `src/engine/score.ts`, `recommend.ts`, `reasons.ts`, `weights.ts`, `src/server/recommend-service.ts` | U2, U3 |
-| U5 | Taste data from the answers | Opus part A | `src/server/films.ts`, `src/server/themes.ts`, `src/server/api.ts` | U3 |
-| U6 | `eval:about` | Opus part A | `eval/about/queries.jsonl`, `src/eval/about.ts`, `src/eval/gate.ts` | U4 |
-| U7 | Shared UI pieces and copy | Opus part B | `FilmSearch.tsx`, `ChoiceChips.tsx`, `about-sentence.ts`, `AboutSummary.tsx`, `en.ts` | U2 |
-| U8 | About you screen, edit mode, Taste integration | Opus part B | `AboutYou.tsx`, `Onboarding.tsx`, `visitor.ts`, `screens.css` | U5, U7 |
-| U9 | Stats block | OpenClaw | `src/components/Stats.tsx` | U7 |
-| U10 | Playwright specs | OpenClaw | `e2e/*.spec.ts` | U4, U8, U9 |
-| U11 | The one full test run | OpenClaw | none (report only) | U1-U10 |
-| U12 | README, CHANGELOG, screenshots | OpenClaw | `README.md`, `CHANGELOG.md`, `.github/assets/*.webp` | U11 |
+| U-ID | Title | Key files | Depends on |
+|---|---|---|---|
+| U1 | Answer shape, migration 0005, identity snapshot | `src/engine/about.ts`, `src/server/about-answers.ts`, `src/server/about-store.ts`, `src/server/theme-ids.ts`, `src/db/schema.ts`, `drizzle/0005_about_you.sql` | — |
+| U2 | Profile API, admin, privacy | `src/server/api.ts`, `src/server/admin/profiles.ts`, `ProfilesTable.tsx` | U1 |
+| U3 | Never genres, named genres, intensity ceiling | `src/engine/filters.ts`, `src/engine/about.ts`, `src/server/candidates.ts`, `src/server/parse-text.ts`, `src/llm/parse-query.ts` | U1 |
+| U4 | Stated priors, company lean, reasons, chips, engine-4 | `src/engine/score.ts`, `recommend.ts`, `reasons.ts`, `weights.ts`, `src/server/recommend-service.ts` | U2, U3 |
+| U5 | Taste data from the answers | `src/server/films.ts`, `src/server/themes.ts`, `src/server/api.ts` | U3 |
+| U6 | `eval:about` | `eval/about/queries.jsonl`, `src/eval/about.ts`, `src/eval/gate.ts` | U4 |
+| U7 | Shared UI pieces and copy | `FilmSearch.tsx`, `ChoiceChips.tsx`, `about-sentence.ts`, `AboutSummary.tsx`, `en.ts` | U2 |
+| U8 | About you screen, edit mode, Taste integration | `AboutYou.tsx`, `Onboarding.tsx`, `visitor.ts`, `screens.css` | U5, U7 |
+| U9 | Stats block | `src/components/Stats.tsx` | U7 |
+| U10 | Playwright specs | `e2e/*.spec.ts` | U4, U8, U9 |
+| U11 | The one full test run | none (report only) | U1-U10 |
+| U12 | README, CHANGELOG, screenshots | `README.md`, `CHANGELOG.md`, `.github/assets/*.webp` | U11 |
 
 The worktree has `node_modules`. Targeted tests: `node_modules/.bin/vitest run <files>`, all passed. Every unit ends with `bash scripts/gate.sh` printing exactly `PASS`.
 
 ### U1. Answer shape, migration 0005, identity snapshot
 
-- **Executor:** Opus part A.
 - **Goal:** the answer type, its validation, the column, and the frozen identity proof before any engine change.
 - **Requirements:** R6, R8, R25; KTD1-KTD3, KTD14.
 - **Dependencies:** none.
@@ -391,7 +390,6 @@ The worktree has `node_modules`. Targeted tests: `node_modules/.bin/vitest run <
 
 ### U2. Profile API, admin, privacy
 
-- **Executor:** Opus part A.
 - **Goal:** read, write and remove the answers through the API, with the privacy boundary enforced on the server.
 - **Requirements:** R2 (server side), R8-R11; KTD4; PR1, PR3, PR5-PR7.
 - **Dependencies:** U1.
@@ -410,7 +408,6 @@ The worktree has `node_modules`. Targeted tests: `node_modules/.bin/vitest run <
 
 ### U3. Never genres, named genres, intensity ceiling
 
-- **Executor:** Opus part A.
 - **Goal:** the two hard rules in the engine and its SQL mirror, and the parser field that lifts a never genre.
 - **Requirements:** R12-R14, R18; KTD6, KTD7; D1, D2.
 - **Dependencies:** U1.
@@ -432,7 +429,6 @@ The worktree has `node_modules`. Targeted tests: `node_modules/.bin/vitest run <
 
 ### U4. Stated priors, company lean, reasons, chips, engine-4
 
-- **Executor:** Opus part A.
 - **Goal:** the soft answers in the score, the reason lines, the chips, and the answers passed from the profile.
 - **Requirements:** R15-R17, R19, R20, R25; KTD5, KTD8-KTD10, KTD14, KTD15; PR2, PR4.
 - **Dependencies:** U2, U3.
@@ -458,7 +454,6 @@ The worktree has `node_modules`. Targeted tests: `node_modules/.bin/vitest run <
 
 ### U5. Taste data from the answers
 
-- **Executor:** Opus part A.
 - **Goal:** the Taste grid, packs and chip order follow the answers.
 - **Requirements:** R21, R22; KTD11, KTD12.
 - **Dependencies:** U3.
@@ -474,7 +469,6 @@ The worktree has `node_modules`. Targeted tests: `node_modules/.bin/vitest run <
 
 ### U6. `eval:about`
 
-- **Executor:** Opus part A.
 - **Goal:** the fixed evaluation of R26, run on the full copy, with the golden check.
 - **Requirements:** R26, R27; "Evaluation `npm run eval:about`".
 - **Dependencies:** U4.
@@ -491,7 +485,6 @@ The worktree has `node_modules`. Targeted tests: `node_modules/.bin/vitest run <
 
 ### U7. Shared UI pieces and copy
 
-- **Executor:** Opus part B.
 - **Goal:** the reusable parts the screen, Taste and Stats need.
 - **Requirements:** R3, R7, R23, R24; KTD13.
 - **Dependencies:** U2.
@@ -511,7 +504,6 @@ The worktree has `node_modules`. Targeted tests: `node_modules/.bin/vitest run <
 
 ### U8. About you screen, edit mode, Taste integration
 
-- **Executor:** Opus part B.
 - **Goal:** the screen of R1-R7 in both modes, and its place on the Taste page.
 - **Requirements:** R1-R7, R21-R24, R28; KTD16, KTD17.
 - **Dependencies:** U5, U7.
@@ -529,7 +521,6 @@ The worktree has `node_modules`. Targeted tests: `node_modules/.bin/vitest run <
 
 ### U9. Stats block (mechanical)
 
-- **Executor:** OpenClaw. Needs only this unit and the repo.
 - **Goal:** the starting-point sentence on Stats (R23, R24).
 - **Dependencies:** U7 (`AboutSummary` exists in `src/components/AboutSummary.tsx`).
 - **Files:** `src/components/Stats.tsx`, `src/components/__tests__/stats-format.test.ts`.
@@ -546,7 +537,6 @@ The worktree has `node_modules`. Targeted tests: `node_modules/.bin/vitest run <
 
 ### U10. Playwright specs (mechanical)
 
-- **Executor:** OpenClaw. Needs only this unit and the repo.
 - **Goal:** browser specs for the new behaviour. Write and type-check them here; do not run the browser suite in this unit (it runs once in U11).
 - **Dependencies:** U4, U8, U9.
 - **Inputs:**
@@ -571,7 +561,7 @@ The worktree has `node_modules`. Targeted tests: `node_modules/.bin/vitest run <
 
 ### U11. The one full test run (mechanical)
 
-- **Executor:** OpenClaw. Run once, with nothing else running on the machine.
+- **When:** run once, with nothing else running on the machine.
 - **Goal:** one full proof of the branch.
 - **Dependencies:** U1-U10 committed.
 - **Steps:**
@@ -579,13 +569,13 @@ The worktree has `node_modules`. Targeted tests: `node_modules/.bin/vitest run <
   2. For each failed e2e spec, run it alone once: `PW_PORT=4327 bash scripts/e2e.sh e2e/<file>.spec.ts`.
   3. Read logs only with `grep -nE "✘|Error|expected" <log> | head -40`.
   4. `npm run eval:about -- --dir data/pglite-full` and the three golden commands of the evaluation section; keep their printed tables.
-- **Report** (to the orchestrator, not a file): the `PASS` line or three buckets: pass, flake (passes alone), real (fails alone, with the test name and its first error line); the about table and gate line; the three golden P@5 values.
+- **Report** (not a file): the `PASS` line or three buckets: pass, flake (passes alone), real (fails alone, with the test name and its first error line); the about table and gate line; the three golden P@5 values.
 - **Test expectation:** none — this unit runs checks and changes no file.
-- **Verification:** the report exists; only "real" failures go back to Opus as a fix brief naming the test.
+- **Verification:** the report exists; only "real" failures need a fix, each with the name of its test.
 
 ### U12. README, CHANGELOG, screenshots (mechanical)
 
-- **Executor:** OpenClaw. Runs after U11 passes.
+- **When:** runs after U11 passes.
 - **Goal:** documentation matches the shipped behaviour and the measured numbers.
 - **Dependencies:** U11.
 - **Inputs:** `eval/reports/about.json` from U11; the tuned weights (or the defaults 0.1 / 0.1 / 0.04 / 10) from "Deviations"; the measured facts of this plan (intensity on all 12,000 films, Gentle keeps 4,800 and Some tension 9,600, the genre and era counts).
@@ -656,7 +646,7 @@ The worktree has `node_modules`. Targeted tests: `node_modules/.bin/vitest run <
 
 ## Sources
 
-- `.docs/todo.md`, section "Director decisions of 2026-12-02": A1-A10 (outside the worktree, main checkout).
+- `.docs/todo.md`, section of 2026-12-02: A1-A10 (local notes, not in the repository).
 - `.docs/plans/2026-11-29-taste-ratings-badges-age-plan.md`: the year step, `PATCH /api/v1/profile`, `namesTopic` (its "Deviations"), the age priors, `eval:age`, the identity snapshot pattern and the UI hooks reused here.
 - `.docs/solutions/logic-errors/request-first-taste-second-2026-11-16.md`: why stated terms touch `score` and never `fitScore` (KTD8).
 - `.docs/solutions/best-practices/add-a-new-title-kind-without-moving-scores-2026-11-25.md`: checksum and identity pattern (U1).
