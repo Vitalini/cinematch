@@ -207,10 +207,11 @@ export function originAsks(): Ask[] {
     asks.push({ id: `in ${id}`, body: { text: texts[0] }, expect: { items: [{ kind: `${what}_in`, codes: list }] } });
     asks.push({ id: `out ${id}`, body: { text: texts[1] }, expect: { items: [{ kind: `${what}_out`, codes: list }] } });
   };
-  const adjectives = new Set(PLACES.map((p) => p.adjectives[0]!));
+  const adjectives = new Set(PLACES.flatMap((p) => p.adjectives));
   for (const word of adjectives) both(word, [`${article(word)} ${word} film`, `a film, not ${word}`], 'country', codesOf(PLACES.filter((p) => p.adjectives.includes(word))));
   for (const [word, list] of Object.entries(REGIONS)) both(word, [`${article(word)} ${word} film`, `a film, not ${word}`], 'country', [...list]);
-  for (const { names, ...row } of LANGUAGES) both(`the language ${names[0]}`, [`a film in ${names[0]}`, `a film, not in ${names[0]}`], 'language', codesOf([row]));
+  for (const name of new Set(LANGUAGES.flatMap((l) => l.names)))
+    both(`the language ${name}`, [`a film in ${name}`, `a film, not in ${name}`], 'language', codesOf(LANGUAGES.filter((l) => l.names.includes(name))));
   return asks;
 }
 

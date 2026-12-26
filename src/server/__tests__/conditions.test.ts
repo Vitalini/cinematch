@@ -21,6 +21,8 @@ const read = (text: string) => parseText(text, { embedder, names });
 const itemOf = ({ id: _, ...c }: Condition) => ('names' in c ? { kind: c.kind, codes: c.codes } : c);
 /** The words an answer names as not used. */
 const unusedOf = (r: Awaited<ReturnType<typeof read>>) => [...(r.unused ?? []), ...(r.dropped ?? []).flatMap((d) => (d.reason === 'not_supported' ? [d.phrase] : []))];
+/** What a reading asks for by rule, without the embedded rest of the text. */
+const askedOf = ({ request: { queryVector: _, namesTopic: __, ...asked } }: Awaited<ReturnType<typeof read>>) => asked;
 const ids = async (text: string) => ((await read(text)).conditions ?? []).map((c) => c.id);
 
 describe('the parse table', () => {
@@ -112,6 +114,99 @@ describe('the conditions of a text', () => {
     expect((await read('a film about a dog for the kids')).request.company).toBe('kids');
     expect((await read('how about a Danish comedy')).conditions).toMatchObject([{ id: 'country_in:DK' }]);
     expect((await read('not a hidden gem, a comedy')).request.lesserKnown).toBeUndefined();
+  });
+});
+
+describe('a refusal', () => {
+  it.each([
+    ['no westerns, musicals, or horror', ['not_scary', 'genre_out:music', 'genre_out:western']],
+    ['no westerns, musicals', ['genre_out:music', 'genre_out:western']],
+    ['no westerns and musicals', ['genre_out:music', 'genre_out:western']],
+    ['not a war film or a western', ['genre_out:war', 'genre_out:western']],
+    ['I hate musicals', ['genre_out:music']],
+    ["I'm not into horror", ['not_scary']],
+    ['avoid war films', ['genre_out:war']],
+    ['no dramas', ['genre_out:drama']],
+    ['no new films or horror', ['not_scary']],
+    ['no French, Italian films', ['country_out:FR-IT']],
+    ['no US movies', ['country_out:US']],
+    ['a French, not Italian, film', ['country_in:FR', 'country_out:IT']],
+  ])('"%s" leaves out its whole list', async (text, want) => {
+    const { request } = await read(text);
+    expect(await ids(text)).toEqual(want);
+    expect(request.genres).toBeUndefined();
+  });
+
+  it.each([
+    ['no horror, thriller', ['not_scary'], ['thriller']],
+    ['no horror and a comedy', ['not_scary'], ['comedy']],
+    ['not scary and funny', ['not_scary'], ['comedy']],
+    ['no horror Japanese films', ['country_in:JP', 'not_scary'], undefined],
+    ['not dark French comedy', ['country_in:FR'], ['comedy']],
+    ['a not too long Japanese film', ['country_in:JP'], undefined],
+    ['why not a comedy', [], ['comedy']],
+  ])('"%s" keeps the wish next to it', async (text, want, genres) => {
+    expect(await ids(text)).toEqual(want);
+    expect((await read(text)).request.genres).toEqual(genres);
+  });
+
+  it.each([
+    'no short films',
+    'not too short',
+    'no less than 90 minutes',
+    'no films under 2 hours',
+    "I don't want anything under 90 minutes",
+    'not at most 90 minutes',
+    'no family films',
+    'not for date night',
+    'no 80s films',
+    'nothing from the 80s or 90s',
+    'not like The Italian Job',
+    "I don't like The Italian Job",
+    'anything but obscure',
+    'not particularly obscure',
+  ])('"%s" sets nothing and is named as not used', async (text) => {
+    const r = await read(text);
+    expect(askedOf(r)).toEqual({});
+    expect(unusedOf(r)).not.toEqual([]);
+  });
+
+  it('keeps the words beside a refused modifier of a film', async () => {
+    const r = await read('like The Italian Job but not shorter');
+    expect(askedOf(r)).toEqual({ seed: { filmId: 'Q1', modifiers: [] } });
+    expect(unusedOf(r)).toEqual(['not shorter']);
+  });
+});
+
+describe('a length in other words', () => {
+  it.each([
+    ['under 1h 30m', 89],
+    ['not more than 2h 30', 150],
+    ['under 2h30m', 149],
+    ['two hours max', 120],
+    ['maximum of 100 minutes', 100],
+    ['under ninety minutes', 89],
+    ['under 1,5 hours', 89],
+    ['no films over 2 hours', 120],
+    ['short, max 3 hours', 100],
+  ])('"%s" is at most %i minutes', async (text, max) => {
+    expect((await read(text)).request.maxRuntimeMin).toBe(max);
+  });
+
+  it.each(['90 minutes or more', 'minimum 90 minutes', 'between 90 and 120 minutes'])('"%s" is only named', async (text) => {
+    const r = await read(text);
+    expect(askedOf(r)).toEqual({});
+    expect(unusedOf(r)).toEqual([text]);
+  });
+
+  it('reads no length in "I am"', async () => {
+    expect(unusedOf(await read('I am tired'))).toEqual([]);
+  });
+});
+
+describe('either of two countries', () => {
+  it.each(['French films or Italian films', 'something French, or maybe Italian', 'a French or an Italian film', 'French comedy or Italian drama', 'from France or from Italy'])('"%s" is one condition', async (text) => {
+    expect(await ids(text)).toEqual(['country_in:FR-IT']);
   });
 });
 

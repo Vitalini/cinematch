@@ -36,3 +36,25 @@
 {"id": "c36", "text": "A drama, no films from Japan.", "expect": {"items": [{"kind": "country_out", "codes": ["JP"]}], "genres": ["drama"]}, "needs": null}
 {"id": "c37", "text": "A film about American music, not American.", "expect": {"items": [{"kind": "country_out", "codes": ["US"]}], "genres": ["music"], "unused": ["American"]}, "needs": null}
 {"id": "c38", "text": "A film about an obscure family of painters for date night.", "form": {"company": "couple"}, "expect": {"items": [], "company": "couple"}, "needs": null}
+{"id": "c39", "text": "A film in French, not Italian.", "expect": {"items": [{"kind": "language_in", "codes": ["fr"]}, {"kind": "country_out", "codes": ["IT"]}]}, "needs": null}
+{"id": "c40", "text": "No westerns, musicals or horror.", "expect": {"items": [{"kind": "genre_out", "genre": "horror"}, {"kind": "genre_out", "genre": "music"}, {"kind": "genre_out", "genre": "western"}]}, "needs": null}
+{"id": "c41", "text": "A not too scary Japanese thriller.", "expect": {"items": [{"kind": "country_in", "codes": ["JP"]}, {"kind": "genre_out", "genre": "horror"}], "genres": ["thriller"]}, "needs": null}
+{"id": "c42", "text": "A drama, no shorter than two hours.", "expect": {"items": [], "genres": ["drama"], "unused": ["no shorter than two hours"]}, "needs": null}
+{"id": "c43", "text": "A comedy, nothing under 90 minutes.", "expect": {"items": [], "genres": ["comedy"], "unused": ["nothing under 90 minutes"]}, "needs": null}
+{"id": "c44", "text": "A drama, not short.", "expect": {"items": [], "genres": ["drama"], "unused": ["not short"]}, "needs": null}
+{"id": "c45", "text": "A comedy, nothing over 1h 30m.", "expect": {"items": [{"kind": "minutes", "max": 90}], "genres": ["comedy"]}, "needs": null}
+{"id": "c46", "text": "A thriller, 100 minutes or less.", "expect": {"items": [{"kind": "minutes", "max": 100}], "genres": ["thriller"]}, "needs": null}
+{"id": "c47", "text": "A comedy, minimum 90 minutes.", "expect": {"items": [], "genres": ["comedy"], "unused": ["minimum 90 minutes"]}, "needs": null}
+{"id": "c48", "text": "No American films or British films.", "expect": {"items": [{"kind": "country_out", "codes": ["GB", "US"]}]}, "needs": null}
+{"id": "c49", "text": "French films or Italian films.", "expect": {"items": [{"kind": "country_in", "codes": ["FR", "IT"]}]}, "needs": null}
+{"id": "c50", "text": "A film from Japan or a Korean film.", "expect": {"items": [{"kind": "country_in", "codes": ["JP", "KR"]}]}, "needs": null}
+{"id": "c51", "text": "I don't want a western or a musical.", "expect": {"items": [{"kind": "genre_out", "genre": "music"}, {"kind": "genre_out", "genre": "western"}]}, "needs": null}
+{"id": "c52", "text": "Anything but horror.", "expect": {"items": [{"kind": "genre_out", "genre": "horror"}]}, "needs": null}
+{"id": "c53", "text": "Neither a western nor a war film.", "expect": {"items": [{"kind": "genre_out", "genre": "war"}, {"kind": "genre_out", "genre": "western"}]}, "needs": null}
+{"id": "c54", "text": "No horror, a comedy.", "expect": {"items": [{"kind": "genre_out", "genre": "horror"}], "genres": ["comedy"]}, "needs": null}
+{"id": "c55", "text": "Avoid obscure films.", "expect": {"items": [], "unused": ["Avoid obscure"]}, "needs": null}
+{"id": "c56", "text": "A drama, not for kids.", "expect": {"items": [], "genres": ["drama"], "unused": ["not for kids"]}, "needs": null}
+{"id": "c57", "text": "A drama, not from the 1970s.", "expect": {"items": [], "genres": ["drama"], "unused": ["not from the 1970s"]}, "needs": null}
+{"id": "c58", "text": "No American horror or westerns.", "expect": {"items": [{"kind": "country_out", "codes": ["US"]}, {"kind": "genre_out", "genre": "western"}]}, "needs": null}
+{"id": "c59", "text": "A US comedy.", "expect": {"items": [{"kind": "country_in", "codes": ["US"]}], "genres": ["comedy"]}, "needs": null}
+{"id": "c60", "text": "Short, max 3 hours.", "expect": {"items": [{"kind": "minutes", "max": 180}, {"kind": "minutes", "max": 100}]}, "needs": null}

@@ -1,4 +1,4 @@
-import type { Axes } from '../engine/types.ts';
+import type { Axes, Company } from '../engine/types.ts';
 import type { AppliedWord } from './parse-text.ts';
 import type { GenreTheme } from './theme-ids.ts';
 
@@ -6,8 +6,17 @@ import type { GenreTheme } from './theme-ids.ts';
 
 export const SHORT_RE = /\bshort\b/i;
 
-/** Asking for lesser-known films swaps the popularity and novelty weights. */
-export const LESSER_KNOWN_RE = /\b(?:less(?:er)?[- ](?:widely[- ])?known|little[- ]known|hidden gems?|obscure|underrated|under the radar)\b/i;
+/** Asking for lesser-known films swaps the popularity and novelty weights. "Less obscure" asks for the contrary. */
+export const LESSER_KNOWN_RE = /(?<!\bless\s+)\b(?:less(?:er)?[- ](?:widely[- ])?known|little[- ]known|hidden gems?|obscure|underrated|under the radar)\b/i;
+
+/** Words that name who watches. "With kids" has rules of its own (`kids-words.ts`). */
+export const COMPANY_RULES: Array<[Company, RegExp]> = [
+  ['couple', /\b(?:for two|for the two of us|date(?: night)?|couple|with my (?:partner|girlfriend|boyfriend|wife|husband))\b/i],
+  ['solo', /\b(?:alone|by myself|on my own|solo)\b/i],
+];
+
+/** Words that refuse what follows: "no films from 2025", "I don't want new movies", "anything but new films". Not "why not a new comedy". */
+export const REFUSED = String.raw`(?:(?<!\bwhy\s+)\bnot|\b(?:no|nothing|without|never|neither|nor|avoid|skip|hate|dislike|except(?:\s+for)?|excluding|(?:any|every)thing\s+but|(?:other|rather)\s+than|instead\s+of|(?:do\s+not|don['’]?t)\s+(?:want|like|need|show(?:\s+me)?)))(?:\s+(?:an?|any|anything|the|more|into|really|particularly|especially|too|very|so|overly|to\s+(?:see|watch)))*`;
 
 /** Words in free text that name a genre bucket: a topic, not a mood. */
 export const TEXT_GENRES: Array<[RegExp, string]> = [
@@ -17,12 +26,12 @@ export const TEXT_GENRES: Array<[RegExp, string]> = [
   [/\bmusic(?:al)?s?\b/i, 'music'],
   [/\bdocumentar(y|ies)\b/i, 'documentary'],
   [/\bheist\b|\bcrime\b|\bgangsters?\b/i, 'crime'],
-  [/\bcourtroom\b|\btrial\b|\bdrama\b/i, 'drama'],
+  [/\bcourtroom\b|\btrial\b|\bdramas?\b/i, 'drama'],
   [/\bspace\b|\bsci[- ]?fi\b|\bscience fiction\b/i, 'science_fiction'],
   [/\bfunny\b|\bcomed(y|ies)\b/i, 'comedy'],
-  [/\broman(ce|tic)\b/i, 'romance'],
+  [/\broman(ces?|tic)\b/i, 'romance'],
   [/\bthrillers?\b/i, 'thriller'],
-  [/\badventure\b|\broad trip\b/i, 'adventure'],
+  [/\badventures?\b|\broad trip\b/i, 'adventure'],
   [/\bmyster(y|ies)\b/i, 'mystery'],
   [/\bwesterns?\b/i, 'western'],
   [/\bfantasy\b/i, 'fantasy'],
@@ -79,7 +88,12 @@ export const paint = (text: string, spans: readonly Span[], ch: string) => spans
 /** Stands for a protected word: it is no word, no space and no end of a clause. */
 export const PROTECTED = '#';
 
-const LENGTH = String.raw`(?:\d+(?:\.\d+)?|an?|one|two|three)[\s-]*(?:minutes?|mins?|hours?|hrs?|h)\b`;
+export const NUMBERS: Readonly<Record<string, number>> = { an: 1, a: 1, one: 1, two: 2, three: 3, four: 4, five: 5, sixty: 60, seventy: 70, eighty: 80, ninety: 90, hundred: 100 };
+/** A typed number: "90", "1.5", "two", "a hundred". */
+export const COUNT = String.raw`(?:\d+(?:[.,]\d+)?|(?:a\s+|one\s+)?hundred|${Object.keys(NUMBERS).join('|')})`;
+/** Between a number and its unit: "90min", but never the "a" and "m" of "I am". */
+export const TO_UNIT = String.raw`(?:(?<=\d)[\s-]*|[\s-]+)`;
+const LENGTH = String.raw`${COUNT}${TO_UNIT}(?:minutes?|mins?|hours?|hrs?|h)\b`;
 /** The words after "about" name what the film is about, up to the end of the clause. "How about a comedy" and "about 2 hours" name no subject. */
 const SUBJECT_RE = new RegExp(String.raw`(?<!\b(?:how|what)\s+)\babout\s+(?!${LENGTH})(?:(?!\bbut\b)[^,.;!?])+`, 'gi');
 export const withoutSubject = (text: string) => paint(text, [...text.matchAll(SUBJECT_RE)].map((m) => [m.index, m.index + m[0].length]), PROTECTED);

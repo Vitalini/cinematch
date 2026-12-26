@@ -14,7 +14,7 @@ const without = (...parts: Part[]) => new Set(parts);
 
 describe('the registered rows', () => {
   it('holds every row the plan names, and leaves out those of a removed part', () => {
-    expect([parseTable(), noConditionTexts(), scenarios(), touchedQueries()].map((rows) => rows.length)).toEqual([38, 18, 29, 19]);
+    expect([parseTable(), noConditionTexts(), scenarios(), touchedQueries()].map((rows) => rows.length)).toEqual([60, 18, 29, 19]);
     expect([without('fame'), without('eras'), without('seeds')].map((w) => staying(touchedQueries(), w).length)).toEqual([18, 19, 2]);
     expect(staying(scenarios(), without('fame', 'eras', 'seeds')).map((r) => r.id[0])).toEqual([...Array<string>(11).fill('h'), 'd', 'd']);
   });
@@ -27,7 +27,7 @@ describe('the registered rows', () => {
   it('asks for every place and language in and out, and one id names one request', () => {
     const asks = askSet();
     expect(new Set(asks.map((a) => a.id)).size).toBe(asks.length);
-    expect(asks).toHaveLength(3 * 38 + originAsks().length + 24 + 17);
+    expect(asks).toHaveLength(3 * 60 + originAsks().length + 24 + 17);
     expect(originAsks().find((a) => a.id === 'out Danish')).toEqual({ id: 'out Danish', body: { text: 'a film, not Danish' }, expect: { items: [{ kind: 'country_out', codes: ['DK'] }] } });
     // Only the core of U5b knows the field, so the first half of U5 leaves these out.
     expect(askSet(without(), true)).toHaveLength(asks.length - 24);

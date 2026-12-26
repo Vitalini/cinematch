@@ -332,6 +332,28 @@ T holds every expected field of the reading: items, genres asked for (either one
 | c36 | A drama, no films from Japan. | not JP; drama |
 | c37 | A film about American music, not American. | not US, and no country asked for; the genre music as today; the first "American" not used |
 | c38 | A film about an obscure family of painters for date night. (form: couple) | couple, not with kids; no bound on fame |
+| c39 | A film in French, not Italian. | language_in fr; country_out IT |
+| c40 | No westerns, musicals or horror. | no horror; no music; no western |
+| c41 | A not too scary Japanese thriller. | country_in JP; no horror; asks for thriller |
+| c42 | A drama, no shorter than two hours. | asks for drama; "no shorter than two hours" is named as not used |
+| c43 | A comedy, nothing under 90 minutes. | asks for comedy; "nothing under 90 minutes" is named as not used |
+| c44 | A drama, not short. | asks for drama; "not short" is named as not used |
+| c45 | A comedy, nothing over 1h 30m. | max 90 min; asks for comedy |
+| c46 | A thriller, 100 minutes or less. | max 100 min; asks for thriller |
+| c47 | A comedy, minimum 90 minutes. | asks for comedy; "minimum 90 minutes" is named as not used |
+| c48 | No American films or British films. | country_out GB/US |
+| c49 | French films or Italian films. | country_in FR/IT |
+| c50 | A film from Japan or a Korean film. | country_in JP/KR |
+| c51 | I don't want a western or a musical. | no music; no western |
+| c52 | Anything but horror. | no horror |
+| c53 | Neither a western nor a war film. | no war; no western |
+| c54 | No horror, a comedy. | no horror; asks for comedy |
+| c55 | Avoid obscure films. | "Avoid obscure" is named as not used |
+| c56 | A drama, not for kids. | asks for drama; "not for kids" is named as not used |
+| c57 | A drama, not from the 1970s. | asks for drama; "not from the 1970s" is named as not used |
+| c58 | No American horror or westerns. | country_out US; no western |
+| c59 | A US comedy. | country_in US; asks for comedy |
+| c60 | Short, max 3 hours. | max 180 min; max 100 min |
 
 Set N, each with no country and no language as a limit. Outside a title the word is named as not used: "a drama about a French teacher"; "French New Wave films"; "Spanish Civil War drama"; "Russian spy thriller"; "The Italian Job"; "An American Werewolf in London"; "like The French Connection"; "a film about the American Dream"; "American football comedy"; "a thriller set in Japan"; "The English Patient"; "a road movie across America"; "Greek mythology adventure"; "Dutch angle noir"; "an Irish immigrant story"; "Chinese food comedy"; "a comedy about a man who dreams in French"; "English thriller".
 

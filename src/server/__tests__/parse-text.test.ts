@@ -63,10 +63,6 @@ describe('the word list', () => {
   it('leaves horror out on a negated scary word, and the word names no genre', async () => {
     for (const text of ['not scary', 'no horror please', 'nothing too creepy', 'without anything frightening', 'never spooky']) {
       const r = await parse(text, 'scary');
-      if (text.includes('anything')) {
-        expect(r.applied, text).toBeUndefined();
-        continue;
-      }
       expect(r.applied, text).toEqual(['not_scary']);
       expect(r.request.withoutGenres, text).toEqual(['horror']);
       expect(r.request.genres, text).toBeUndefined();
