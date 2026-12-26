@@ -85,7 +85,7 @@ const ask = (body: RecommendRequestBody, exclude: readonly string[], signal: Abo
  * replaces one card in place after "Not this" or "Hide". A place in the pages belongs to one exact
  * request (`requestKey`): the same request again goes on after the films it showed, and a request that
  * differs in any field starts at its first page. A page that loaded `behind` the chooser showed nothing
- * yet. A newer request aborts an older one. A mood request also leaves out the films other moods showed in this visit (`session-picks.ts`). A request that fails
+ * yet, so other moods can still bring its films. A newer request aborts an older one. A mood request also leaves out the films other moods showed in this visit (`session-picks.ts`). A request that fails
  * gives the last good page back, and Try again repeats the failed one.
  */
 export function usePicks() {
@@ -123,7 +123,7 @@ export function usePicks() {
       // An abort while the body was read can still resolve: a newer request owns the view.
       if (ctrl.signal.aborted) return false;
       const items = shownItems(data);
-      if (mood) noteShown(mood, items.map((i) => i.film.id));
+      if (mood && !opts.behind) noteShown(mood, items.map((i) => i.film.id));
       // An Undo while this page loaded let its film back into the chain (`restore`).
       const shown = withPage(last.current.chain, index, items.map((i) => i.film.id));
       const more = canAskMore(shown, items.length);
@@ -145,14 +145,21 @@ export function usePicks() {
   /** "Show five more": the next page of the request on screen. */
   const more = useCallback(() => {
     const prev = last.current;
+    const mood = prev && sessionMood(prev.body);
+    // Who asks for the next five of a list behind the chooser has seen its first five.
+    if (prev?.more && prev.behind && mood) noteShown(mood, prev.items.map((i) => i.film.id));
     return prev?.more ? load(prev.body, prev.chain, prev.chain.pages.length, { refresh: true }) : Promise.resolve(false);
   }, [load]);
 
-  /** Asks for a request: the next page when it is the one on screen and more can come, else its first page. */
+  /**
+   * Asks for a request: the next page when it is the one on screen and more can come, else its first page.
+   * From a control of the limits (`fromLimit`) the request on screen changes nothing: that is no wish for more.
+   */
   const run = useCallback(
-    (body: RecommendRequestBody, opts: { slowModel?: boolean; behind?: boolean } = {}): Promise<boolean> => {
+    (body: RecommendRequestBody, { fromLimit = false, ...opts }: { slowModel?: boolean; behind?: boolean; fromLimit?: boolean } = {}): Promise<boolean> => {
       const key = requestKey(body);
       const prev = last.current?.chain.key === key ? last.current : null;
+      if (prev && fromLimit && !failed.current) return Promise.resolve(false);
       return prev?.more && !failed.current && !prev.behind ? more() : load(body, newChain(key, prev?.chain.rejected), 0, opts);
     },
     [load, more],

@@ -1,4 +1,4 @@
-import { expect, test, type Locator, type Page, type Request } from '@playwright/test';
+import { expect, test, type Locator, type Page, type Request, type Response } from '@playwright/test';
 import { t } from '../src/i18n/index.ts';
 import { EMPTY_ABOUT, type AboutYou } from '../src/server/about-answers.ts';
 import { faint } from './contrast.ts';
@@ -232,6 +232,57 @@ test('a company the person chose starts at the first page, also when the picks w
   expect(body.company).toBe('solo');
   expect(body.exclude ?? []).toEqual([]);
   await expect(pageLine).toHaveCount(0);
+});
+
+test('a tap on a limit that already holds asks for nothing, and the mood then gives the next five', async ({ page }) => {
+  await seed(page, { ...EMPTY_ABOUT, watchWith: ['kids'] });
+  await page.goto('/');
+  const cozy = page.getByRole('button', { name: /^Cozy/ });
+  const pageLine = page.getByTestId('picks-page');
+  await cozy.click();
+  await page.getByTestId('understood-company').getByRole('button').click();
+  await expect(page.getByTestId('folded-request')).toContainText('Solo');
+  await expect(cards(page)).toHaveCount(5);
+  const first = await titles(page);
+
+  await page.getByTestId('request-change').click();
+  await page.getByTestId('filters-toggle').click();
+  const solo = page.getByRole('radio', { name: 'Solo', exact: true });
+  await expect(solo).toBeChecked();
+  const asked: Request[] = [];
+  page.on('request', (r) => void (RECOMMEND(r) && asked.push(r)));
+  await solo.click();
+  await page.getByTestId('limits-done').click();
+  const next = page.waitForRequest(RECOMMEND);
+  await cozy.click();
+  const { exclude = [] } = (await next).postDataJSON() as { exclude?: string[] };
+  await expect(pageLine).toHaveText('Picks 6–10 for this request');
+  expect(asked).toHaveLength(1);
+  expect(exclude).toHaveLength(5);
+  for (const title of await titles(page)) expect(first).not.toContain(title);
+});
+
+test('films that loaded behind the open chooser are not left out of another mood', async ({ page }) => {
+  type Answer = { items: Array<{ film: { id: string } }> };
+  const idsOf = async (answer: Promise<Response>) => ((await (await answer).json()) as Answer).items.map((i) => i.film.id);
+  const answered = () => page.waitForResponse((r) => RECOMMEND(r.request()));
+  await page.goto('/');
+  const seen = answered();
+  await page.getByRole('button', { name: /^Cozy/ }).click();
+  const shown = await idsOf(seen);
+  await expect(cards(page)).toHaveCount(5);
+  await page.getByTestId('request-change').click();
+  await page.getByTestId('filters-toggle').click();
+  const changed = answered();
+  await page.getByRole('radio', { name: t.familiarity.less, exact: true }).check();
+  const hidden = (await idsOf(changed)).filter((id) => !shown.includes(id));
+  expect(hidden.length).toBeGreaterThan(0);
+  await expect(page.locator('.results[data-request]')).toHaveAttribute('aria-busy', 'false');
+  await page.getByTestId('limits-done').click();
+  const asked = page.waitForRequest(RECOMMEND);
+  await page.getByRole('button', { name: /^Feel good/ }).click();
+  const { exclude = [] } = (await asked).postDataJSON() as { exclude?: string[] };
+  expect([...exclude].sort()).toEqual([...shown].sort());
 });
 
 test('two countries left out are two chips, and one can come back alone', async ({ page }) => {
