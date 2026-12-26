@@ -263,7 +263,7 @@ test('a request of one letter says what it needs, and asks for no picks', async 
   await page.goto('/');
   const field = page.getByLabel(t.tonight.textLabel);
   const short = page.getByTestId('text-short');
-  for (const text of ['m', '  m ']) {
+  for (const text of ['m', '  m ', 'e\u0301']) {
     await ask(page, text);
     await expect(short).toHaveText(t.tonight.textShort);
     await expect(field).toBeFocused();

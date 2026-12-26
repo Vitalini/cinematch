@@ -6,6 +6,8 @@ import { t } from '../i18n/index.ts';
 
 /** One letter says nothing about a film. */
 const MIN_TEXT = 2;
+/** The letters a person sees: "é" is one, also when it is typed as a letter and a mark. */
+const lettersIn = (text: string) => [...new Intl.Segmenter().segment(text)].length;
 
 /** The free-text request: "a dark thriller under 2 hours", "like Arrival but lighter". The page holds the text. */
 export function FreeTextInput({ text, onChange, onSubmit, ref }: { text: string; onChange(text: string): void; onSubmit(text: string): void; ref?: Ref<HTMLInputElement> }) {
@@ -14,7 +16,7 @@ export function FreeTextInput({ text, onChange, onSubmit, ref }: { text: string;
   const submit = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     const typed = text.trim();
-    if (typed.length >= MIN_TEXT) return onSubmit(typed);
+    if (lettersIn(typed) >= MIN_TEXT) return onSubmit(typed);
     if (!typed) return;
     setShort(true);
     e.currentTarget.querySelector('input')?.focus();
