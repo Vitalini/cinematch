@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import { statedPrior } from './about.ts';
 import { childrenRule } from './age.ts';
 import { buildFilters, compareQids, familyFilm, passesFilters } from './filters.ts';
-import { byScore, CLOSE_MOODS, closeMoodFill, fillUnder, fitsMood, fullestOver, givingWay, type Caps, keepStatedEras, keepTastePick, KIDS_FILL_BELOW, moodFitSets, requestCaps, selectDiverse, sharedMoodFirst, wellFitting } from './mmr.ts';
+import { byScore, CLOSE_MOODS, closeMoodFill, fillUnder, fitsMood, fullestOver, givingWay, inEras, type Caps, keepTastePick, KIDS_FILL_BELOW, LEAD_POOL, moodFitSets, requestCaps, selectDiverse, sharedMoodFirst, STATED_ERA_MIN, statedStart, wellFitting } from './mmr.ts';
 import { closeToLiked, reasonFacts } from './reasons.ts';
 import { catalogScale, type Scales, type SimilarityScale } from './scale.ts';
 import { requestTarget, scoreCandidate, scoringContext, seedRules, type Scored, type ScoringContext } from './score.ts';
@@ -119,7 +119,8 @@ function choose(eligible: readonly Candidate[], input: RecommendInput, filters: 
 /**
  * The picks of one ranking over the eligible films, and the scoring context they came from. With
  * `fill` (the kids fill has one of its own) the best remaining films complete a list its caps left
- * short, as the caps give way (`fillSteps`).
+ * short, as the caps give way (`fillSteps`), and the stated eras choose the lead and four of the
+ * first five (`statedStart`).
  */
 function pick(eligible: readonly Candidate[], input: RecommendInput, weights: Weights, refs: Known, fill = true): { picked: Scored[]; ctx: ScoringContext } {
   const { scales, liked } = refs;
@@ -132,10 +133,13 @@ function pick(eligible: readonly Candidate[], input: RecommendInput, weights: We
   function* pools(): Generator<Scored[]> {
     for (const films of refs.seed && scales.seed ? seedNeighbourhoods(eligible, refs.seed, scales.seed) : [eligible]) {
       const scored = films.map((c) => scoreCandidate(c, ctx));
-      yield* ctx.focus === 'mood' ? moodFitSets(scored, ctx.stated?.kidsWeight ? familyFilm : undefined) : [scored];
+      yield* ctx.focus === 'mood' ? moodFitSets(scored, familyOf(ctx)) : [scored];
     }
   }
-  const { picked: capped, pool, widest } = fullestOver(pools(), k, (p) => (sharedSeed ? sharedMoodFirst(p, sharedSeed, k, caps) : selectDiverse(p, k, caps)));
+  // Without the weight of the era term the answer has no say: `rank` finds this way what it decided.
+  const eras = fill && ctx.stated && ctx.stated.eraWeight > 0 ? ctx.stated.eras : [];
+  const start = eras.length ? statedStart(leadSet(eligible.map((c) => scoreCandidate(c, ctx)), ctx), eras, k, caps) : [];
+  const { picked: capped, pool, widest } = fullestOver(pools(), k, (p) => (sharedSeed ? sharedMoodFirst(p, sharedSeed, k, caps) : selectDiverse(p, k, caps, start)));
   const diverse = [...capped];
   if (fill) {
     // The films of the pool the picks came from first, then those of the widest pool.
@@ -144,10 +148,17 @@ function pick(eligible: readonly Candidate[], input: RecommendInput, weights: We
   }
   // A request with content keeps its picks on the content; only a bare mood keeps a taste pick,
   // and only one from the same well-fitting set.
-  const picked = ctx.focus === 'mood' ? keepTastePick(diverse, pool, liked, caps, (c, l) => closeToLiked(c, l, scales)) : diverse;
-  // Eras stated in "About you" keep at least three picks on an implicit request, from the same set.
-  return { picked: ctx.stated?.eras.length ? keepStatedEras(picked, pool, ctx.stated.eras, caps) : picked, ctx };
+  const inFirst = (list: readonly Scored[]) => list.slice(0, DEFAULT_K).filter(inEras(eras)).length;
+  const eraPicks = Math.min(STATED_ERA_MIN, inFirst(diverse));
+  // A taste pick takes neither the place of a chosen lead nor one of the four in the eras.
+  const keeps = (next: readonly Scored[]) => start.length === 0 || (next[0] === diverse[0] && inFirst(next) >= eraPicks);
+  return { picked: ctx.focus === 'mood' ? keepTastePick(diverse, pool, liked, caps, (c, l) => closeToLiked(c, l, scales), keeps) : diverse, ctx };
 }
+
+/** The films the lead rule reads: the `LEAD_POOL` that fit the asked mood or feel best (`moodFitSets`), or the best by score when none is asked. */
+const leadSet = (scored: readonly Scored[], ctx: ScoringContext) => (ctx.target ? moodFitSets(scored, familyOf(ctx))[1]! : wellFitting(scored, LEAD_POOL, 'score'));
+/** The family group of the well-fitting sets, for a viewer whose kids lean. */
+const familyOf = (ctx: ScoringContext) => (ctx.stated?.kidsWeight ? familyFilm : undefined);
 
 /** The first well-fitting set `rank` forms for a bare mood request without a seed or liked films, over `candidates`. */
 export function firstWellFitting(candidates: readonly Candidate[], input: RecommendInput, weights: Weights = DEFAULT_WEIGHTS): Scored[] {

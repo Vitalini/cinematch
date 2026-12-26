@@ -63,13 +63,15 @@ export function requestCaps(input: RecommendInput, weights: Weights, seed?: Cand
 /**
  * Maximal marginal relevance over the top `mmrPool` films by score:
  * picks `argmax lambda * score - (1 - lambda) * max cos(e_i, e_picked)`, skipping any film that
- * breaks a cap. Returns fewer than `k` films rather than break a cap.
+ * breaks a cap. Returns fewer than `k` films rather than break a cap. The list starts with `start`;
+ * `admits` may refuse a film next to the films picked so far.
  */
-export function selectDiverse(scored: readonly Scored[], k: number, weights: Caps): Scored[] {
+export function selectDiverse(scored: readonly Scored[], k: number, weights: Caps, start: readonly Scored[] = [], admits: (s: Scored, picked: readonly Scored[]) => boolean = () => true): Scored[] {
   const pool = [...scored].sort(byScore).slice(0, weights.mmrPool);
-  const maxSim = new Array<number>(pool.length).fill(0);
-  const taken = new Array<boolean>(pool.length).fill(false);
-  const picked: Scored[] = [];
+  const picked = [...start];
+  const ids = new Set(start.map((s) => s.candidate.id));
+  const taken = pool.map((s) => ids.has(s.candidate.id));
+  const maxSim = pool.map((s) => start.reduce((max, p) => Math.max(max, dot(s.candidate.embedding, p.candidate.embedding)), 0));
   while (picked.length < k) {
     let best = -1;
     let bestValue = -Infinity;
@@ -77,7 +79,7 @@ export function selectDiverse(scored: readonly Scored[], k: number, weights: Cap
       if (taken[i] || breaksCap(pool[i]!, picked, weights)) continue;
       const value = round6(weights.mmrLambda * pool[i]!.score - (1 - weights.mmrLambda) * maxSim[i]!);
       // Pool order already breaks ties by score, then QID.
-      if (value > bestValue) {
+      if (value > bestValue && admits(pool[i]!, picked)) {
         best = i;
         bestValue = value;
       }
@@ -162,11 +164,11 @@ export function sharedMoodFirst(pool: readonly Scored[], seed: Candidate, k: num
  */
 export const MOOD_FIT_POOL = 30;
 
-/** The films of `scored` that fit the request well: the best `size` by `fitScore`, with ties. */
-export function wellFitting(scored: readonly Scored[], size = MOOD_FIT_POOL): Scored[] {
-  const fits = scored.map((s) => s.fitScore).sort((a, b) => b - a);
-  const floor = fits[Math.min(size, fits.length) - 1] ?? -Infinity;
-  return scored.filter((s) => s.fitScore >= floor);
+/** The films of `scored` that fit the request well: the best `size` by `fitScore`, or by the score, with ties. */
+export function wellFitting(scored: readonly Scored[], size = MOOD_FIT_POOL, by: 'fitScore' | 'score' = 'fitScore'): Scored[] {
+  const values = scored.map((s) => s[by]).sort((a, b) => b - a);
+  const floor = values[Math.min(size, values.length) - 1] ?? -Infinity;
+  return scored.filter((s) => s[by] >= floor);
 }
 
 /**
@@ -176,7 +178,7 @@ export function wellFitting(scored: readonly Scored[], size = MOOD_FIT_POOL): Sc
  */
 export function moodFitSets(scored: readonly Scored[], family?: (c: Candidate) => boolean): Scored[][] {
   const families = family ? scored.filter((s) => family(s.candidate)) : [];
-  const sets = [MOOD_FIT_POOL, 3 * MOOD_FIT_POOL].map((size) => {
+  const sets = [MOOD_FIT_POOL, LEAD_POOL].map((size) => {
     const set = new Set([...wellFitting(scored, size), ...wellFitting(families, size)]);
     return scored.filter((s) => set.has(s));
   });
@@ -193,7 +195,7 @@ export const TASTE_PICK_MIN_LIKED = 3;
  * them (`isClose`), the last pick gives way to the best-scored film of the MMR pool that
  * is that close and keeps the caps. The caller passes only films that may be picked: for a
  * bare mood that is the well-fitting set (`wellFitting`), so a taste pick never trades the
- * mood away. Without such a film the picks stay as they are.
+ * mood away. Without such a film, or when `keeps` refuses the new list, the picks stay as they are.
  */
 export function keepTastePick(
   picked: readonly Scored[],
@@ -201,6 +203,7 @@ export function keepTastePick(
   liked: readonly Candidate[],
   weights: Weights,
   isClose: (c: Candidate, liked: Candidate) => boolean,
+  keeps: (next: readonly Scored[]) => boolean = () => true,
 ): Scored[] {
   if (liked.length < TASTE_PICK_MIN_LIKED || picked.length === 0) return [...picked];
   const close = (s: Scored) => liked.some((l) => l.id !== s.candidate.id && isClose(s.candidate, l));
@@ -209,33 +212,57 @@ export function keepTastePick(
   const swap = [...scored]
     .sort(byScore)
     .slice(0, weights.mmrPool)
-    .find((s) => close(s) && !picked.includes(s) && !breaksCap(s, kept, weights));
+    .find((s) => close(s) && !picked.includes(s) && !breaksCap(s, kept, weights) && keeps([...kept, s]));
   return swap ? [...kept, swap] : [...picked];
 }
 
-/** Picks inside the stated eras an implicit request keeps, when the well-fitting set holds them. */
-export const STATED_ERA_MIN = 3;
+/** Films the lead rule reads: the size of the second well-fitting set. */
+export const LEAD_POOL = 3 * MOOD_FIT_POOL;
+/** Picks of the first five inside the stated eras, the lead included, when enough films fit. */
+export const STATED_ERA_MIN = 4;
+
+/** True for a film of one of `eras`. */
+export const inEras = (eras: readonly EraId[]) => (s: Scored) => {
+  const era = eraOf(s.candidate.year);
+  return era != null && eras.includes(era);
+};
+
+/** The most films of `pool`, `want` at most, that keep the caps beside `picked`: an exact search. */
+export function roomFor(picked: readonly Scored[], pool: readonly Scored[], want: number, caps: Caps): number {
+  if (want <= 0) return 0;
+  const open = pool.filter((s) => !breaksCap(s, picked, caps));
+  // Films alike to every cap leave the same room, so one of them stands for all.
+  const seen = new Set<string>();
+  let most = 0;
+  for (const [i, s] of open.entries()) {
+    const alike = [seriesCapKey(s.candidate), s.candidate.primaryGenre, eraOf(s.candidate.year)].join('|');
+    if (seen.has(alike)) continue;
+    seen.add(alike);
+    most = Math.max(most, 1 + roomFor([...picked, s], open.slice(i + 1), want - 1, caps));
+    if (most === want) break;
+  }
+  return most;
+}
 
 /**
- * The stated-era quota: while fewer than `STATED_ERA_MIN` picks are inside `eras`, the lowest
- * pick outside them gives way to the best-scored film of `pool` (the well-fitting set) inside
- * them that keeps the caps. Stops when no such film is left.
+ * The start of a list for a viewer with stated eras: the lead, then the films of `eras` that
+ * bring the first five to `STATED_ERA_MIN` of them. The lead is the best-scored film of `set` in
+ * the eras. The others are picked by `selectDiverse`, which passes over a film that would leave too
+ * little room under the caps for the rest; when `set` has too few, as many as fit are used.
+ * Empty when no film of `set` can lead by the answers.
  */
-export function keepStatedEras(picked: readonly Scored[], pool: readonly Scored[], eras: readonly EraId[], weights: Weights): Scored[] {
-  const inEra = (s: Scored) => {
-    const era = eraOf(s.candidate.year);
-    return era != null && eras.includes(era);
+export function statedStart(set: readonly Scored[], eras: readonly EraId[], k: number, caps: Caps): Scored[] {
+  const inEra = inEras(eras);
+  const lead = [...set].sort(byScore).find(inEra);
+  if (!lead || k < 1) return [];
+  const others = set.filter((s) => s !== lead && inEra(s));
+  const size = 1 + roomFor([lead], others, Math.min(STATED_ERA_MIN - (inEra(lead) ? 1 : 0), k - 1), caps);
+  const leavesRoom = (s: Scored, picked: readonly Scored[]) => {
+    const next = [...picked, s];
+    const left = size - next.length;
+    return roomFor(next, others.filter((o) => !next.includes(o)), left, caps) === left;
   };
-  const out = [...picked];
-  const ranked = [...pool].sort(byScore).filter(inEra);
-  while (out.filter(inEra).length < Math.min(STATED_ERA_MIN, out.length)) {
-    const at = out.findLastIndex((s) => !inEra(s));
-    const rest = out.filter((_, i) => i !== at);
-    const swap = ranked.find((s) => !out.some((p) => p.candidate.id === s.candidate.id) && !breaksCap(s, rest, weights));
-    if (!swap) break;
-    out[at] = swap;
-  }
-  return out;
+  return selectDiverse(others, size, { ...caps, mmrPool: Infinity }, [lead], leavesRoom);
 }
 
 /** The continuous mood fit at which a film fits a mood under a kids rule. */

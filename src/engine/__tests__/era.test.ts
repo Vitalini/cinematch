@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { ERA_IDS, eraOf } from '../about.ts';
-import { breaksCap, byScore, fullestOver, keepStatedEras, requestCaps, selectDiverse } from '../mmr.ts';
+import { breaksCap, byScore, fullestOver, requestCaps, selectDiverse, STATED_ERA_MIN } from '../mmr.ts';
 import { MOODS } from '../moods.ts';
 import { firstWellFitting, recommend } from '../recommend.ts';
 import type { Scored } from '../score.ts';
@@ -17,7 +17,7 @@ describe('the stated-era quota', () => {
     ['zero-shot', fixtureCandidates, fixtureSource],
     ['tagged', fixtureTaggedCandidates, fixtureTaggedSource],
   ] as const) {
-    it(`gives a "2010 on" profile 3 of 5 from 2010 on in every bare mood whose well-fitting set has 3 (${name} fixture)`, async () => {
+    it(`gives a "2010 on" profile the lead and 4 of 5 from 2010 on in every bare mood whose 30 best-fitting films have 6 (${name} fixture)`, async () => {
       const recent = inEras(['2010s_now']);
       let checked = 0;
       for (const m of MOODS) {
@@ -26,8 +26,9 @@ describe('the stated-era quota', () => {
         const { items } = await recommend(req, { source: source() });
         const byId = new Map(films.map((c) => [c.id, c]));
         const inside = items.filter((i) => recent(byId.get(i.filmId)!.year)).length;
-        if (available >= 3) {
-          expect(inside, m.id).toBeGreaterThanOrEqual(3);
+        if (available >= 6) {
+          expect(inside, m.id).toBeGreaterThanOrEqual(STATED_ERA_MIN);
+          expect(recent(byId.get(items[0]!.filmId)!.year), m.id).toBe(true);
           checked++;
         }
       }
@@ -43,16 +44,6 @@ describe('the stated-era quota', () => {
     const typed = input({ moodId: 'tense', namesTopic: true }, answers(['2010s_now']));
     const typedPlain = input({ moodId: 'tense', namesTopic: true });
     expect((await recommend(typed, { source })).items.map((i) => i.filmId)).toEqual((await recommend(typedPlain, { source })).items.map((i) => i.filmId));
-  });
-
-  it('swaps the lowest picks outside the eras for the best in-era films that keep the caps, and stops when none is left', () => {
-    const at = (id: string, year: number, score: number, primaryGenre = id) => ({ candidate: { ...fixtureCandidates[0]!, id, year, primaryGenre, seriesQid: null, franchiseQid: null }, score }) as Scored;
-    const picked = [at('Q1', 1990, 0.9), at('Q2', 1980, 0.8), at('Q3', 2015, 0.7), at('Q4', 1975, 0.6), at('Q5', 1960, 0.5)];
-    const pool = [...picked, at('Q6', 2012, 0.4, 'Q3'), at('Q7', 2020, 0.3, 'Q3'), at('Q8', 2011, 0.2)];
-    const out = keepStatedEras(picked, pool, ['2010s_now'], requestCaps(input({ moodId: 'tense' }, answers(['2010s_now'])), DEFAULT_WEIGHTS));
-    // Q5 gives way to Q6; Q7 would be a third film of genre Q3, so Q4 gives way to Q8.
-    expect(out.map((s) => s.candidate.id)).toEqual(['Q1', 'Q2', 'Q3', 'Q8', 'Q6']);
-    expect(keepStatedEras(picked, picked, ['2010s_now'], DEFAULT_WEIGHTS).map((s) => s.candidate.id)).toEqual(['Q1', 'Q2', 'Q3', 'Q4', 'Q5']);
   });
 });
 

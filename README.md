@@ -151,7 +151,8 @@ the family signal is required too. Horror, war and intensity level 5 stay out be
 When too few films fit a mood, close moods can fill the list. The note and each fill card say so;
 the family limits stay in force. This is not a parental control.
 
-Stated eras aim for at least 3 of 5 picks when enough films fit; generic picks spread across eras.
+Stated eras choose the lead and at least 4 of the first 5 picks when enough of the 90 best-fitting films
+keep the caps; other generic picks spread across eras.
 The caps on an era, a genre and a series give way, in that order, before a page holds fewer than five films.
 "Like X" uses shared moods and audience age for tagged seeds; its similarity share is 0.35.
 

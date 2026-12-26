@@ -7,7 +7,7 @@ import { ERA_IDS, eraOf, INTENSITIES, requestCompany, WATCH_WITH } from '../abou
 import { minorRule } from '../age.ts';
 import { MOODS } from '../moods.ts';
 import { rank, recommend } from '../recommend.ts';
-import { CLOSE_MOODS, fitsMood, KIDS_FILL_BELOW, MOOD_FIT_POOL, requestCaps, selectDiverse } from '../mmr.ts';
+import { CLOSE_MOODS, fitsMood, KIDS_FILL_BELOW, LEAD_POOL, MOOD_FIT_POOL, requestCaps, selectDiverse } from '../mmr.ts';
 import { axisMatch, scoreCandidate, scoringContext } from '../score.ts';
 import type { Candidate, CandidateSource, RecommendInput, RecommendResult, SeedModifier, StatedTaste } from '../types.ts';
 import { catalogScale } from '../scale.ts';
@@ -84,13 +84,15 @@ function fitFloor(i: RecommendInput, weights = DEFAULT_WEIGHTS): number {
 
 /**
  * Whether a film fits a bare mood well: within the `MOOD_FIT_POOL` best fit scores among the
- * eligible films or, with the kids lean, among the eligible family films.
+ * eligible films or, with the kids lean, among the eligible family films. With stated eras or
+ * "some tension" the lead rule reads the `LEAD_POOL` best instead.
  */
 function fitsWell(i: RecommendInput, weights: typeof DEFAULT_WEIGHTS): (c: Candidate) => boolean {
   const ctx = scoringContext(i, weights);
   const filters = buildFilters(i, null);
   const eligible = fixtureCandidates.filter((c) => passesFilters(c, filters));
-  const floor = (films: readonly Candidate[]) => films.map((c) => scoreCandidate(c, ctx).fitScore).sort((a, b) => b - a)[Math.min(MOOD_FIT_POOL, films.length) - 1] ?? -Infinity;
+  const size = i.profile.stated?.eras.length || i.profile.stated?.intensity === 'some_tension' ? LEAD_POOL : MOOD_FIT_POOL;
+  const floor = (films: readonly Candidate[]) => films.map((c) => scoreCandidate(c, ctx).fitScore).sort((a, b) => b - a)[Math.min(size, films.length) - 1] ?? -Infinity;
   const [mood, family] = [floor(eligible), ctx.stated?.kidsWeight ? floor(eligible.filter(familyFilm)) : Infinity];
   return (c) => scoreCandidate(c, ctx).fitScore >= mood || (familyFilm(c) && scoreCandidate(c, ctx).fitScore >= family);
 }
