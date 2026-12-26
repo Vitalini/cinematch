@@ -5,10 +5,11 @@ import { codesOf, LANGUAGES, PLACES } from '../../data/wikidata/origin-table.ts'
 import { openDb, type DbHandle } from '../../db/client.ts';
 import { loadFixtureCatalog } from '../../db/fixture-catalog.ts';
 import { byTitle } from '../../engine/__tests__/fixture-source.ts';
+import { buildProfile } from '../../server/build-profile.ts';
 import { createPgSource } from '../../server/candidates.ts';
 import { createRuntime } from '../../server/runtime.ts';
 import { readArms, top20Path, type ArmTop20 } from '../arms.ts';
-import { askSet, checkLines, checkPasses, coreAnswers, fitsAudience, guardUsability, noConditionTexts, originAsks, parseTable, runCheck, scenarios, staying, storedFacts, touchedQueries, type AgeFacts, type Answered, type Ask, type Facts, type Frozen, type Part } from '../usability.ts';
+import { appAnswers, askSet, checkLines, checkPasses, fitsAudience, guardUsability, noConditionTexts, originAsks, parseTable, runCheck, scenarios, staying, storedFacts, touchedQueries, type AgeFacts, type Answered, type Ask, type Facts, type Frozen, type Part } from '../usability.ts';
 
 const without = (...parts: Part[]) => new Set(parts);
 
@@ -116,6 +117,16 @@ describe('the check', () => {
     expect(await leaksOf(says(['Q1'], { whole: '{"text":"like hidden name","seed":"Q7"}' }))).toEqual(['it has cards', 'the text counts as read', 'it holds the id Q7', 'it holds the title']);
   });
 
+  it('finds the title of a refused film that the text only rules out (row d3)', async () => {
+    const unlike: Ask = { ...ask, expect: { ...ask.expect, refusedFilm: { filmId: 'Q7', title: 'Typed Name' } } };
+    const leaksOf = async (asked: Ask, whole: string) => (await runCheck([asked], async (_, exclude) => says(exclude.length ? ['Q6'] : five, { whole }), facts)).leaks.map((l) => l.what);
+    for (const whole of ['{"unknown":["nothing like typed name"]}', '{"unknown":["Hidden Name"]}']) {
+      expect(await leaksOf({ ...unlike, age: 12 }, whole)).toEqual(['page 1 holds the title', 'page 2 holds the title']);
+      expect(await leaksOf(unlike, whole)).toEqual([]);
+    }
+    expect(await leaksOf({ ...unlike, age: 12 }, '{"unknown":["nothing like …"]}')).toEqual([]);
+  });
+
   it('finds a refused film anywhere in an answer, and lets an adult with kids read the film the text names', async () => {
     const kids: Ask = { ...ask, expect: { ...ask.expect, company: 'kids' } };
     const naming = async (asked: Ask, whole: string) => (await runCheck([asked], async (_, exclude) => says(exclude.length ? ['Q6'] : five, { whole }), facts)).leaks.map((l) => l.what);
@@ -182,7 +193,7 @@ describe('the check against a catalogue', () => {
     expect(await fails(film, { items: [], seed })).toEqual([]);
   });
 
-  it('asks the shared core as the app does', async () => {
+  it('asks through the path of the app, and fails when the viewer is not passed on (row d5)', async () => {
     const embedder: Embedder = { model: 'stub', dim: EMBEDDING_DIM, embed: async (texts) => texts.map(() => Object.assign(new Float32Array(EMBEDDING_DIM), { 0: 1 })) };
     const rt = await createRuntime({ db: h.db, source: createPgSource(h.db), cookieSecret: 'test-secret-test-secret-test-secret', loadEmbedder: async () => embedder });
     const moods = (['funny', 'tense'] as const).flatMap((moodId): Ask[] => [
@@ -190,8 +201,15 @@ describe('the check against a catalogue', () => {
       { id: `${moodId} with kids`, body: { moodId, company: 'kids' }, expect: { items: [], company: 'kids' } },
       { id: `${moodId} age 12`, body: { moodId }, expect: { items: [] }, age: 12 },
     ]);
-    const result = await runCheck(moods, coreAnswers(rt, TODAY), storedFacts(h.db, TODAY), false);
-    expect(result).toMatchObject({ requests: 12, broken: [], refused: [] });
+    const title = 'Sicario';
+    const asks: Ask[] = [...moods, { id: 'ruled out by title, age 12', body: { text: `A film up to 170 minutes, nothing like ${title}.` }, expect: { items: [{ kind: 'minutes', max: 170 }], refusedFilm: { filmId: byTitle(title), title } }, age: 12 }];
+    const result = await runCheck(asks, appAnswers(rt, TODAY), storedFacts(h.db, TODAY), false);
+    expect(result).toMatchObject({ requests: 14, broken: [], refused: [], cards: [], leaks: [] });
     expect(result.picks).toBeGreaterThan(30);
+    expect(checkPasses(result)).toBe(true);
+    const unaged = await runCheck(asks, appAnswers(rt, TODAY, () => buildProfile([], new Map())), storedFacts(h.db, TODAY), false);
+    expect(unaged.refused.length).toBeGreaterThan(0);
+    expect(JSON.stringify(unaged.leaks)).toContain('holds the title');
+    expect(checkPasses(unaged)).toBe(false);
   });
 });

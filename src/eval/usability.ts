@@ -12,8 +12,8 @@
  *   --day <YYYY-MM-DD>          the day of the requests of the check
  *   --out <file>                where the check writes its result; default eval/reports/usability-check.json
  *
- * The guard permits a difference only for the queries of `touched.jsonl`. The check asks the shared
- * core, and reads the stored facts with SQL of its own that is built from the registered fields and
+ * The guard permits a difference only for the queries of `touched.jsonl`. The check asks what the
+ * app asks (`answerRequest`), and reads the stored facts with SQL of its own that is built from the registered fields and
  * never from what the core understood. Run both on a copy of a catalogue: no other process may hold
  * the folder.
  */
@@ -33,15 +33,13 @@ import { COMPANIES } from '../engine/about.ts';
 import { MODIFIERS } from '../engine/modifiers.ts';
 import { MOOD_IDS } from '../engine/moods.ts';
 import { DEFAULT_K, recommend } from '../engine/recommend.ts';
-import type { Company, Viewer } from '../engine/types.ts';
+import type { RecommendProfile, Viewer } from '../engine/types.ts';
 import { fromRoot } from '../paths.ts';
 import { buildProfile } from '../server/build-profile.ts';
 import { createPgSource, textArray } from '../server/candidates.ts';
-import { filmViews } from '../server/films.ts';
-import { admittedFor } from '../server/lookup-rule.ts';
 import { filmEffective, moodEffective } from '../server/overrides.ts';
-import { catalogKnowsAWord } from '../server/parse-text.ts';
-import { recommendCore, type CoreBody } from '../server/recommend-core.ts';
+import type { CoreBody } from '../server/recommend-core.ts';
+import { answerRequest } from '../server/recommend-service.ts';
 import { requestDay } from '../server/request-day.ts';
 import { createRuntime, type Runtime } from '../server/runtime.ts';
 import { createScaleCache } from '../server/scale-cache.ts';
@@ -257,15 +255,14 @@ export interface Answered {
 
 const viewerAged = (age: number, today: string): Viewer => ({ refYear: Number(today.slice(0, 4)), birthYear: Number(today.slice(0, 4)) - age - 1 });
 
-/** Asks the shared core as the app does, for a person without a profile. */
-export function coreAnswers(rt: Runtime, today: string) {
+const profileOf = (viewer: Viewer | undefined): RecommendProfile => ({ ...buildProfile([], new Map()), ...(viewer && { viewer }) });
+
+/** Asks through the app's own path (`answerRequest`), for a person who has rated nothing. The age reaches the answer only as it does in the app: with the profile. */
+export function appAnswers(rt: Runtime, today: string, profile = profileOf) {
   return async ({ body, age }: Ask, exclude: readonly string[]): Promise<Answered> => {
     const viewer = age == null ? undefined : viewerAged(age, today);
     const asked: Body = { ...body, k: DEFAULT_K, ...(exclude.length && { exclude: [...exclude] }) };
-    const answer = await recommendCore(
-      { source: rt.source, catalogVersion: rt.catalogVersion, embedder: rt.embedder, searchIndex: rt.searchIndex, films: (ids) => filmViews(rt.db, ids, today), knowsWord: (words, only) => catalogKnowsAWord(rt.db, words, only) },
-      { body: asked, profile: async () => ({ ...buildProfile([], new Map()), ...(viewer && { viewer }) }), today, allowed: (company: Company) => admittedFor(rt, viewer, company === 'kids'), refuseSeries: true },
-    );
+    const answer = await answerRequest(rt, asked, async () => profile(viewer), today);
     return { picks: answer.picks.map((p) => p.film.id), unclear: answer.understood.unclear === true, whole: JSON.stringify(answer, (key, value: unknown) => (key === 'queryVector' ? undefined : value)) };
   };
 }
@@ -394,7 +391,7 @@ export interface CheckResult {
   shortLists: number;
   /** Requests of a viewer under 18 that name a film the age rule refuses. */
   refusedSeeds: number;
-  /** Such a request whose answer has cards, counts as read, or names the film; and any answer with the id of another refused film. */
+  /** Such a request whose answer has cards, counts as read, or names the film; any answer with the id of another refused film; and any that names the refused film its text rules out. */
   leaks: Array<{ ask: string; what: string }>;
 }
 
@@ -402,7 +399,7 @@ export interface CheckResult {
 export async function runCheck(asks: readonly Ask[], answer: (ask: Ask, exclude: readonly string[]) => Promise<Answered>, facts: Facts, countCards = true): Promise<CheckResult> {
   const result: CheckResult = { asks: asks.length, requests: 0, picks: 0, broken: [], refused: [], cards: [], shortLists: 0, refusedSeeds: 0, leaks: [] };
   for (const ask of asks) {
-    const { seed, company } = ask.expect;
+    const { seed, company, refusedFilm } = ask.expect;
     const refused = await facts.refused(ask.age, company === 'kids');
     // An adult with kids may read the name of the film the request itself names (the one age rule).
     const named = ask.age == null ? seed?.filmId : undefined;
@@ -416,6 +413,8 @@ export async function runCheck(asks: readonly Ask[], answer: (ask: Ask, exclude:
       result.leaks.push(...leaks.flatMap((what) => (what ? [{ ask: ask.id, what }] : [])));
       continue;
     }
+    // The film the text rules out by its title: under 18 the answer names it neither as stored nor as typed.
+    const ruledOut = refusedFilm && ask.age != null && refused.has(refusedFilm.filmId) ? [refusedFilm.title, await facts.title(refusedFilm.filmId)].filter((t) => t != null) : [];
     const { films, failed } = await facts.failures(ask.expect);
     const passes = (id: string) => films.has(id) && !failed.has(id) && !refused.has(id);
     const passing = [...films].filter(passes);
@@ -435,6 +434,7 @@ export async function runCheck(asks: readonly Ask[], answer: (ask: Ask, exclude:
       }
       // A refused film among the cards is counted above.
       result.leaks.push(...leaked(whole).filter((id) => !picks.includes(id)).map((id) => ({ ask: ask.id, what: `page ${page} holds the id ${id}` })));
+      if (ruledOut.some((title) => whole.toLowerCase().includes(title.toLowerCase()))) result.leaks.push({ ask: ask.id, what: `page ${page} holds the title` });
     }
   }
   return result;
@@ -490,7 +490,7 @@ async function main(): Promise<void> {
       const today = dayOf(values.day) ?? requestDay();
       const rt = await createRuntime({ db, source: createPgSource(db, createScaleCache()), cookieSecret: randomBytes(32).toString('hex'), loadEmbedder: getEmbedder });
       const countCards = !values['picks-only'];
-      const result = await runCheck(askSet(without, !countCards), coreAnswers(rt, today), storedFacts(db, today), countCards);
+      const result = await runCheck(askSet(without, !countCards), appAnswers(rt, today), storedFacts(db, today), countCards);
       const body = { day: today, catalogVersion: rt.catalogVersion, without: [...without], countCards, pass: checkPasses(result), ...result };
       if (values.out) writeFileSync(values.out, `${JSON.stringify(body, null, 2)}\n`);
       const written = values.out ?? writeReport('usability-check', body);
