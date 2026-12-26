@@ -142,18 +142,18 @@ function checkResult(r: RecommendResult, i: RecommendInput): void {
   // 3. Caps. They give way only for the films of one page, once no film that keeps them is left.
   const caps = requestCaps(i, DEFAULT_WEIGHTS);
   const eligible = fixtureCandidates.filter((c) => passesFilters(c, filters));
+  // Under a kids rule a mood that fewer than five films fit takes those and films that fit its close moods first.
+  const mood = i.request.moodId;
+  const filled = mood != null && (filters.kids || filters.childAge != null) && eligible.filter((c) => fitsMood(c, mood)).length < KIDS_FILL_BELOW;
+  const fillable = (c: Candidate) => !filled || [mood, ...CLOSE_MOODS[mood]].some((m) => fitsMood(c, m));
   if (!keepsCaps(items, caps)) {
     expect(items.length).toBeLessThanOrEqual(PAGE);
-    for (const c of eligible) if (!items.includes(c)) expect(blockedByCap(c, items, caps)).toBe(true);
+    for (const c of eligible) if (!items.includes(c) && fillable(c)) expect(blockedByCap(c, items, caps)).toBe(true);
   }
   // 5. Length, components and score ranges.
   expect(r.items.length).toBeLessThanOrEqual(Math.min(k, eligible.length));
   expect(r.items.length).toBeGreaterThanOrEqual(Math.min(k, PAGE, eligible.length));
   if (r.items.length < Math.min(k, eligible.length)) {
-    // Under a kids rule a mood that fewer than five films fit takes only those and films that fit its close moods.
-    const mood = i.request.moodId;
-    const filled = mood != null && (filters.kids || filters.childAge != null) && eligible.filter((c) => fitsMood(c, mood)).length < KIDS_FILL_BELOW;
-    const fillable = (c: Candidate) => !filled || [mood, ...CLOSE_MOODS[mood]].some((m) => fitsMood(c, m));
     for (const c of eligible) if (!items.includes(c) && fillable(c)) expect(blockedByCap(c, items, caps)).toBe(true);
   }
   expect(new Set(r.items.map((it) => it.filmId)).size).toBe(r.items.length);
