@@ -211,14 +211,16 @@ describe('errors', () => {
 describe('the examples', () => {
   const calls = documentedCalls();
 
-  it('cover every operation, and the README has its own', () => {
-    expect(new Set(calls.map(({ from }) => from.split(' ')[0]))).toEqual(new Set([...OPERATIONS.map(({ op }) => op.name), 'README']));
-    expect(calls.filter(({ from }) => from.startsWith('README')).map(({ path }) => path.split('?')[0])).toEqual(['recommend', 'recommend', 'films/search', 'films/Q20382729']);
+  it('cover every operation, and the pages have their own', () => {
+    expect(new Set(calls.map(({ from }) => from.split(' ')[0]))).toEqual(new Set([...OPERATIONS.map(({ op }) => op.name), 'README.md', 'docs/api.md']));
+    const shown = (file: string) => calls.filter(({ from }) => from.startsWith(file)).map(({ path }) => path.split('?')[0]);
+    expect(shown('README.md')).toEqual(['recommend']);
+    expect(shown('docs/api.md')).toEqual(['recommend', 'recommend', 'films/search', 'films/Q20382729']);
   });
 
-  it('stand beside every error code in the README', () => {
-    const readme = readFileSync(fromRoot('README.md'), 'utf8');
-    for (const [code, { status, when }] of Object.entries(ERRORS)) expect(readme).toContain(`| ${status} | \`${code}\` | ${when} |`);
+  it('stand beside every error code in the API page', () => {
+    const page = readFileSync(fromRoot('docs/api.md'), 'utf8');
+    for (const [code, { status, when }] of Object.entries(ERRORS)) expect(page).toContain(`| ${status} | \`${code}\` | ${when} |`);
   });
 
   it.each(calls)('$from finds something', async ({ path, body }) => {

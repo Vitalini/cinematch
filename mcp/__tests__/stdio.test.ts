@@ -16,8 +16,10 @@ import { fixtureApp, listen, type TestApp } from './fixture-app.ts';
 
 vi.mock('../../src/server/runtime.ts', async (original) => ({ ...(await original<typeof import('../../src/server/runtime.ts')>()), getRuntime: vi.fn() }));
 
-/** The configuration the README shows, with the folder of this checkout. */
-const { cinematch } = (JSON.parse(/```json\n([^`]*mcpServers[^`]*)```/.exec(readFileSync(fromRoot('README.md'), 'utf8'))![1]!) as { mcpServers: Record<string, { command: string; args: string[]; env: Record<string, string> }> }).mcpServers;
+/** The server configuration a page shows. */
+const shown = (file: string) => (JSON.parse(/```json\n([^`]*mcpServers[^`]*)```/.exec(readFileSync(fromRoot(file), 'utf8'))![1]!) as { mcpServers: Record<string, { command: string; args: string[]; env: Record<string, string> }> }).mcpServers.cinematch;
+/** The one of the MCP page, with the folder of this checkout. */
+const cinematch = shown('docs/mcp.md');
 const COMMAND = { command: cinematch!.command, args: cinematch!.args.map((arg) => arg.replace('/absolute/path/to/cinematch', fromRoot())), cwd: tmpdir() };
 const ERAS = { modern: { pin: '2026-07-28' }, legacy: 'legacy' } as const;
 
@@ -68,6 +70,11 @@ const CALLS: Array<[tool: string, args: Record<string, unknown>, path: string, b
   ['film_facts', { id: 'Q20382729', ageBand: 'adult' }, 'films/Q20382729?ageBand=adult'],
   ['fresh_films', { cinemaRelease: true, mood: 'feel_good', k: 2 }, 'fresh', { cinemaRelease: true, mood: 'feel_good', k: 2 }],
 ];
+
+it('the README shows the same program, started in the root of the clone', () => {
+  const { command, args } = shown('README.md')!;
+  expect([command, '--prefix', '/absolute/path/to/cinematch', ...args]).toEqual([cinematch!.command, ...cinematch!.args]);
+});
 
 describe('the tools', () => {
   it('match the operations of the API', () => {
