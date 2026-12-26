@@ -643,8 +643,7 @@ export async function parseText(text: string, deps: ParseDeps): Promise<ParsedTe
   const plain = await readText(text, deps);
   const alt = deps.names.altTitle(text);
   if (!alt || readsStructure(plain, text)) return plain;
-  const { wish: _, ...read } = await readText(alt.title, deps);
-  return { ...read, altTitle: { filmId: alt.id, title: alt.title } };
+  return { ...(await readText(alt.title, deps)), wish: undefined, altTitle: { filmId: alt.id, title: alt.title } };
 }
 
 /** True when the rules read a mood, genre, era, recency word, person, company, condition or negation from the text. A text that is one refused phrase and also a title ("Nothing New") is the title. */

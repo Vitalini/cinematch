@@ -92,9 +92,8 @@ const FRAMES: Array<{ wish: string; text: (refusal: (word: string) => string, wo
 
 /** What a reading asks for: everything but what it leaves out, and what it leaves out by a bound. */
 function asked({ request, conditions = [], ...r }: ParsedText) {
-  const { queryVector: _, withoutGenres: __, origins: ___, axisBounds: ____, ...fields } = request;
   return {
-    fields,
+    fields: { ...request, queryVector: undefined, withoutGenres: undefined, origins: undefined, axisBounds: undefined },
     items: conditions.filter((c) => !c.kind.endsWith('_out')).map((c) => c.id),
     applied: (r.applied ?? []).filter((w) => !w.startsWith('not_')),
     recency: r.recency,
