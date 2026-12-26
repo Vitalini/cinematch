@@ -1,0 +1,72 @@
+{
+  "commit": "f8702ff",
+  "engine": "engine-5",
+  "catalogVersion": "wd-2026-12-23",
+  "films": 12584,
+  "catalogSha256": "8926e559e45e8d05211feb1a86206fd0cea8f5c296fb77d524ba77993593652a",
+  "removedParts": [],
+  "guard1a": {
+    "pass": true,
+    "against": "arm E",
+    "differencesOutsideTouched": 0,
+    "touchedQueries": 19
+  },
+  "gate1b": {
+    "pass": true,
+    "frozenReadings": "35/35",
+    "precision5": {
+      "main": {
+        "before": 0.854,
+        "after": 0.838
+      },
+      "relevance": {
+        "before": 0.74,
+        "after": 0.73
+      },
+      "mood": {
+        "before": 0.933,
+        "after": 0.933
+      }
+    }
+  },
+  "rows1c": {
+    "pass": true,
+    "T": 74,
+    "N": 18,
+    "scenarios": "unit tests"
+  },
+  "check1d": {
+    "pass": true,
+    "day": "2026-12-26",
+    "asks": 899,
+    "requests": 1794,
+    "picks": 6805,
+    "shortLists": 491,
+    "brokenConditions": 0,
+    "refusedByAge": 0,
+    "wrongNumberOfCards": 0,
+    "refusedSeedRequests": 4,
+    "refusedSeedShown": 0
+  },
+  "touched": [
+    { "id": "q28", "set": "main", "changedPicks": 0, "picksWithoutLabel": 0 },
+    { "id": "q35", "set": "main", "changedPicks": 3, "picksWithoutLabel": 2 },
+    { "id": "q37", "set": "main", "changedPicks": 5, "picksWithoutLabel": 3 },
+    { "id": "q38", "set": "main", "changedPicks": 1, "picksWithoutLabel": 0 },
+    { "id": "q39", "set": "main", "changedPicks": 2, "picksWithoutLabel": 1 },
+    { "id": "q40", "set": "main", "changedPicks": 3, "picksWithoutLabel": 0 },
+    { "id": "q41", "set": "main", "changedPicks": 3, "picksWithoutLabel": 3 },
+    { "id": "q42", "set": "main", "changedPicks": 3, "picksWithoutLabel": 2 },
+    { "id": "r04", "set": "relevance", "changedPicks": 3, "picksWithoutLabel": 2 },
+    { "id": "r05", "set": "relevance", "changedPicks": 3, "picksWithoutLabel": 3 },
+    { "id": "r06", "set": "relevance", "changedPicks": 5, "picksWithoutLabel": 5 },
+    { "id": "r08", "set": "relevance", "changedPicks": 1, "picksWithoutLabel": 1 },
+    { "id": "r09", "set": "relevance", "changedPicks": 1, "picksWithoutLabel": 1 },
+    { "id": "r10", "set": "relevance", "changedPicks": 3, "picksWithoutLabel": 0 },
+    { "id": "r11", "set": "relevance", "changedPicks": 0, "picksWithoutLabel": 0 },
+    { "id": "r12", "set": "relevance", "changedPicks": 3, "picksWithoutLabel": 1 },
+    { "id": "r13", "set": "relevance", "changedPicks": 1, "picksWithoutLabel": 0 },
+    { "id": "r14", "set": "relevance", "changedPicks": 2, "picksWithoutLabel": 0 },
+    { "id": "r15", "set": "relevance", "changedPicks": 3, "picksWithoutLabel": 1 }
+  ]
+}

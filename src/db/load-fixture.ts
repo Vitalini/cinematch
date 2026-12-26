@@ -35,6 +35,9 @@ export const fixtureFilmSchema = z.object({
   moods_expected: z.array(z.string()).min(1),
   /** Folded original or alternate titles (`film.alt_keys`), for the films that have one. */
   alt_keys: z.array(z.string().min(1)).optional(),
+  /** The codes the `origin` step stores for the film. */
+  country_codes: z.array(z.string().min(1)),
+  language_codes: z.array(z.string().min(1)),
 });
 export type FixtureFilm = z.infer<typeof fixtureFilmSchema>;
 
@@ -194,6 +197,8 @@ export async function loadFixture(db: Db, films: FixtureFilm[] = readFixture()):
         minAge: minAgeFor(f.mpa_rating),
         sitelinks: f.sitelinks,
         ...(f.alt_keys && { altKeys: f.alt_keys }),
+        countryCodes: f.country_codes,
+        languageCodes: f.language_codes,
         catalogVersion: FIXTURE_CATALOG_VERSION,
       };
       await tx.insert(film).values(row).onConflictDoUpdate({ target: film.id, set: row });

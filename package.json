@@ -86,6 +86,7 @@
     "eval:arms": "tsx src/eval/arms.ts",
     "eval:arm-g": "tsx src/eval/arm-g.ts",
     "eval:seeds": "tsx src/eval/seeds.ts",
+    "eval:usability": "tsx src/eval/usability.ts",
     "tmdb:enrich": "tsx src/data/tmdb/enrich.ts",
     "tmdb:purge": "tsx src/data/tmdb/purge.ts",
     "llm:try": "tsx src/llm/try.ts",

@@ -146,6 +146,11 @@
   padding-top: var(--head, var(--over-title));
 }
 
+.card-head > .dropped-list {
+  max-width: 40rem;
+  margin-bottom: var(--space-3);
+}
+
 .card-name {
   font-size: var(--text-film);
   line-height: 0.96;

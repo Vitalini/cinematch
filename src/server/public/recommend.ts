@@ -1,3 +1,4 @@
+import type { Condition } from '../conditions.ts';
 import type { CoreAnswer } from '../recommend-core.ts';
 import { requestDay } from '../request-day.ts';
 import type { PublicFilm } from './films.ts';
@@ -5,7 +6,16 @@ import { rankPublic } from './rank.ts';
 import { commonFields, fail, json } from './respond.ts';
 import type { Operation } from './route.ts';
 import { ModelUnavailable } from './runtime.ts';
-import { DEFAULT_BAND, recommendRequest, type PublicUnderstood, type RecommendAnswer } from './schemas.ts';
+import { DEFAULT_BAND, recommendRequest, type PublicCondition, type PublicUnderstood, type RecommendAnswer } from './schemas.ts';
+
+/** One condition of the text. "Not scary" is a genre left out like any other. */
+const publicCondition = (c: Condition): PublicCondition => ({
+  id: c.id,
+  kind: c.kind,
+  ...('codes' in c && { codes: [...c.codes], names: c.names }),
+  ...(c.kind === 'genre_out' && { genre: c.genre }),
+  ...(c.kind === 'minutes' && { maxRuntimeMin: c.max }),
+});
 
 function understoodOf({ request, understood: u }: CoreAnswer<PublicFilm>): PublicUnderstood {
   return {
@@ -21,6 +31,9 @@ function understoodOf({ request, understood: u }: CoreAnswer<PublicFilm>): Publi
     didYouMean: u.didYouMean && { phrase: u.didYouMean.phrase, id: u.didYouMean.filmId, title: u.didYouMean.title, year: u.didYouMean.year },
     moodFill: u.kidsFill && { fit: u.kidsFill.fit, moods: u.kidsFill.moods },
     dropped: u.dropped && [...new Set(u.dropped.map((d) => d.phrase))],
+    conditions: u.conditions?.map(publicCondition),
+    unused: u.unknown,
+    notReady: u.notReady,
     unclear: u.unclear,
   };
 }

@@ -6,8 +6,8 @@ import { flushSync } from 'react-dom';
 import type { Company } from '../engine/types.ts';
 import { t } from '../i18n/index.ts';
 import type { SeedFilm } from '../server/api.ts';
-import { KIDS_RE } from '../server/kids-words.ts';
-import type { RequestPart } from '../server/request-parts.ts';
+import { kidsPhrase } from '../server/kids-words.ts';
+import type { Removal } from '../server/request-parts.ts';
 import { api } from './api-client.ts';
 import { FoldedRequest, subjectOf } from './FoldedRequest.tsx';
 import { FreeTextInput } from './FreeTextInput.tsx';
@@ -16,12 +16,12 @@ import { PICKS_K } from './pick-chain.ts';
 import { PickList, type DidYouMean } from './PickList.tsx';
 import { ReleaseEntry, ReleaseLine, ReleasePill, ReleaseShelf, showReleases } from './ReleaseShelf.tsx';
 import { ReleaseStrip } from './ReleaseStrip.tsx';
-import { companyField, keptCompany, tonightProfile, withTitle, type Preset } from './tonight-request.ts';
+import { appliedMinutes, companyField, formWithout, isFormPart, keptCompany, tonightProfile, withTitle, type Limits, type Preset } from './tonight-request.ts';
 import { hasEarlierRatings, keepRequest, lastRequest, likeQuery, markShown, requestBody, takeEarlierRatings, wasShown, withLastLimits, type Query, type TonightRequest } from './tonight-session.ts';
 import { Theatre } from './Theatre.tsx';
 import { SeedModifiers, type OfferedModifier } from './SeedModifiers.tsx';
-import { FILTERS_TOGGLE, limitsLine, minutesOf, TonightFilters, type Runtime } from './TonightFilters.tsx';
-import { UnderstoodChips } from './UnderstoodChips.tsx';
+import { FILTERS_TOGGLE, limitsLine, minutesOf, TonightFilters, type Familiarity, type Runtime } from './TonightFilters.tsx';
+import { NotUsed, UnderstoodChips } from './UnderstoodChips.tsx';
 import { usePicks } from './usePicks.ts';
 import { usePageMarks } from './useRatings.ts';
 import { useReleases, useVisitBefore } from './useReleases.ts';
@@ -45,10 +45,12 @@ export function Tonight({ like = null, unknown = false }: { like?: SeedFilm | nu
   // The server never keeps a request, so its HTML and a first load start with the address alone.
   const [kept] = useState(() => openingRequest(like));
   const [runtime, setRuntime] = useState<Runtime>(kept?.runtime ?? 'any');
+  const [familiarity, setFamiliarity] = useState<Familiarity>(kept?.familiarity ?? 'any');
   /** Null until the preset arrives or a company is chosen. */
   const [company, setCompany] = useState<Company | null>(kept?.company ?? null);
+  const [chosen, setChosen] = useState(kept?.chosen ?? false);
   const [preset, setPreset] = useState<Preset | null>(kept?.preset ?? null);
-  const [drop, setDrop] = useState<readonly RequestPart[]>(kept?.drop ?? []);
+  const [drop, setDrop] = useState<readonly Removal[]>(kept?.drop ?? []);
   const [text, setText] = useState(kept?.query.kind === 'text' ? kept.query.text : '');
   const [limitsOpen, setLimitsOpen] = useState(false);
   const [query, setQuery] = useState<Query | null>(kept?.query ?? null);
@@ -78,7 +80,7 @@ export function Tonight({ like = null, unknown = false }: { like?: SeedFilm | nu
   const resultsRef = useRef<HTMLHeadingElement>(null);
 
   useEffect(() => {
-    if (kept) void run(kept.query, kept.runtime, kept.company, kept.drop);
+    if (kept) void run(kept.query, kept, kept.drop);
     // Only the first answer sets the chip, and only while no company is chosen.
     tonightProfile()
       .then((p) => {
@@ -117,9 +119,17 @@ export function Tonight({ like = null, unknown = false }: { like?: SeedFilm | nu
   const compared = changed && view.status === 'done' && view.items.every((i) => i.requestId === changed.requestId);
   const changedLine = compared ? t.tonight.changedByRatings(changed.count, view.items.length) : '';
 
-  const run = async (q: Query, rt: Runtime, co: Company | null, without: readonly RequestPart[]) => {
+  /** The limits on the page and in the next request. */
+  const formLimits: Limits = { runtime, company, chosen, familiarity };
+  const setLimits = ({ runtime, company, chosen, familiarity }: Limits) => {
+    setRuntime(runtime);
+    setCompany(company);
+    setChosen(chosen);
+    setFamiliarity(familiarity);
+  };
+  const run = async (q: Query, form: Limits, without: readonly Removal[]) => {
     setDrop(without);
-    const asked: TonightRequest = { query: q, runtime: rt, company: co, preset, drop: without };
+    const asked: TonightRequest = { query: q, ...form, preset, drop: without };
     keepRequest(asked);
     const ok = await request(requestBody(asked), { slowModel: q.kind === 'text' && !modelReady.current });
     if (ok && q.kind === 'text') modelReady.current = true;
@@ -127,7 +137,7 @@ export function Tonight({ like = null, unknown = false }: { like?: SeedFilm | nu
   };
 
   /** `without`: the parts taken back; a new request has them all again. */
-  const ask = async (q: Query, rt = runtime, co = company, without: readonly RequestPart[] = []) => {
+  const ask = async (q: Query, form: Limits = formLimits, without: readonly Removal[] = []) => {
     const from = document.activeElement;
     // The address names a film only while its picks show.
     if (q.kind !== 'like' && window.location.search) window.history.replaceState(null, '', '/');
@@ -135,7 +145,7 @@ export function Tonight({ like = null, unknown = false }: { like?: SeedFilm | nu
     setFolded(true);
     setLimitsOpen(false);
     requestAnimationFrame(() => window.scrollTo(0, 0));
-    if (!(await run(q, rt, co, without))) return;
+    if (!(await run(q, form, without))) return;
     // The heading takes the focus, unless the person has moved on to another control meanwhile.
     requestAnimationFrame(() => {
       const now = document.activeElement;
@@ -158,10 +168,9 @@ export function Tonight({ like = null, unknown = false }: { like?: SeedFilm | nu
     const before = beforeLike.current;
     beforeLike.current = null;
     if (before) {
-      const co = keptCompany(before, preset?.company ?? company);
-      setRuntime(before.runtime);
-      setCompany(co);
-      return void ask(before.query, before.runtime, co, before.drop);
+      const form: Limits = { runtime: before.runtime, chosen: before.chosen, familiarity: before.familiarity, company: keptCompany(before, preset?.company ?? company) };
+      setLimits(form);
+      return void ask(before.query, form, before.drop);
     }
     keepRequest(null);
     clear();
@@ -183,7 +192,7 @@ export function Tonight({ like = null, unknown = false }: { like?: SeedFilm | nu
     pressed.current = (document.activeElement as HTMLElement | null)?.dataset.modifier ?? null;
     const next = { ...query, modifiers };
     setQuery(next);
-    void run(next, runtime, company, drop);
+    void run(next, formLimits, drop);
   };
   /** The chooser again, with the same values and the focus on what was chosen. */
   const openChooser = () => {
@@ -192,24 +201,26 @@ export function Tonight({ like = null, unknown = false }: { like?: SeedFilm | nu
     if (query?.kind === 'mood') moodsRef.current?.querySelector<HTMLElement>('[aria-pressed="true"]')?.focus();
     else textRef.current?.focus();
   };
-  const changeRuntime = (v: Runtime) => {
-    setRuntime(v);
-    if (query) void run(query, v, company, drop);
-  };
-  const changeCompany = (v: Company) => {
-    setCompany(v);
-    if (query) void run(query, runtime, v, drop);
+  const changeLimit = (change: Partial<Limits>) => {
+    if (change.company && chosen && change.company === company) return;
+    const form = { ...formLimits, ...(change.company && { chosen: true }), ...change };
+    setLimits(form);
+    if (query) void run(query, form, drop);
   };
   /** The same request without one part: a chip's remove mark, or a row of a request no film fits. */
-  const dropPart = (part: RequestPart) => {
+  const dropPart = (part: Removal) => {
     if (!query) return;
-    // The limits panel holds a length and a company of its own, and a film request its modifiers.
-    const rt = part === 'runtime' ? 'any' : runtime;
-    const co = part === 'company' ? 'solo' : company;
-    setRuntime(rt);
-    setCompany(co);
-    if (query.kind === 'like' && query.modifiers.some((m) => m === part)) void ask({ ...query, modifiers: query.modifiers.filter((m) => m !== part) }, rt, co, drop);
-    else void ask(query, rt, co, [...new Set([...drop, part])]);
+    // The form clears its own field, and a film request its modifiers.
+    const form = formWithout(formLimits, part);
+    setLimits(form);
+    if (query.kind === 'like' && query.modifiers.some((m) => m === part)) void ask({ ...query, modifiers: query.modifiers.filter((m) => m !== part) }, form, drop);
+    else void ask(query, form, isFormPart(part) ? drop : [...new Set([...drop, part])]);
+  };
+  const showLessKnown = () => {
+    if (!query) return;
+    const form: Limits = { ...formLimits, familiarity: 'less' };
+    setLimits(form);
+    void ask(query, form, drop);
   };
   /** "Did you mean": the request again, with the title in place of the phrase the catalog lacks. */
   const askTitle = (d: DidYouMean) => {
@@ -218,7 +229,7 @@ export function Tonight({ like = null, unknown = false }: { like?: SeedFilm | nu
     setText(next);
     void ask({ kind: 'text', text: next });
   };
-  /** "Change limits" on a card or under a short set: the limits open under the bar and take the focus. */
+  /** "Change limits" on a card: the limits open under the bar and take the focus. */
   const changeLimits = () => {
     flushSync(() => setLimitsOpen(true));
     document.getElementById(FILTERS_TOGGLE)?.focus();
@@ -232,17 +243,17 @@ export function Tonight({ like = null, unknown = false }: { like?: SeedFilm | nu
   };
   const understood = view.status === 'done' && !view.failed ? view.data.understood : undefined;
   // A sentence can name a length or a company, so its line shows the limits of the answer.
-  const limits = understood && query?.kind === 'text' ? limitsLine(understood.maxRuntimeMin ?? null, understood.company) : limitsLine(minutesOf(runtime), company);
+  const limits = understood && query?.kind === 'text' ? limitsLine(appliedMinutes(understood), understood.company, understood.lesserKnown) : limitsLine(appliedMinutes(understood, minutesOf(runtime)), company, familiarity === 'less');
   // "Something for the kids" sets With kids for its films, so for the new releases too, also while the same request loads again.
   // Until its first answer the words decide; the answer then corrects a title like "The Addams Family".
   const shown = view.status === 'done' ? view : view.status === 'loading' ? view.kept : undefined;
-  const saysKids = query?.kind === 'text' && (shown?.request.text === query.text ? shown.data.understood?.company === 'kids' : KIDS_RE.test(query.text));
+  const saysKids = query?.kind === 'text' && (shown?.request.text === query.text ? shown.data.understood?.typedKids === true : kidsPhrase(query.text) != null);
   const typedKids = saysKids && !drop.includes('company');
-  const chosen = companyField(typedKids ? 'kids' : company, preset?.company ?? null, drop.includes('company')).company;
-  const releases = useReleases(settled, { window: 'now', order: 'views', company: chosen });
+  const shelfCompany = companyField(typedKids ? 'kids' : company, preset?.company ?? null, { dropped: drop.includes('company') }).company;
+  const releases = useReleases(settled, { window: 'now', order: 'views', company: shelfCompany });
   const visitBefore = useVisitBefore();
   const picksShown = view.status === 'done' ? view.items.length : PICKS_K;
-  const presetShown = preset?.fromAnswer === true && company === preset.company;
+  const presetShown = preset?.fromAnswer === true && company === preset.company && !chosen;
 
   return (
     <>
@@ -259,7 +270,7 @@ export function Tonight({ like = null, unknown = false }: { like?: SeedFilm | nu
         {query && folded && <FoldedRequest query={query} limits={limits} position={position} onChange={openChooser} />}
         <div className="ask-request">
           <FreeTextInput ref={textRef} text={text} onChange={setText} onSubmit={(typed) => void ask({ kind: 'text', text: typed })} />
-          <TonightFilters open={limitsOpen} onOpen={setLimitsOpen} onDone={closeLimits} runtime={runtime} onRuntime={changeRuntime} company={company} onCompany={changeCompany} preset={presetShown} />
+          <TonightFilters open={limitsOpen} onOpen={setLimitsOpen} onDone={closeLimits} runtime={runtime} onRuntime={(runtime) => changeLimit({ runtime })} familiarity={familiarity} onFamiliarity={(familiarity) => changeLimit({ familiarity })} company={company} onCompany={(company) => changeLimit({ company })} preset={presetShown} />
           <div className="ask-notes">
             {unknown && !query && (
               <p className="note" data-testid="like-unknown">
@@ -311,17 +322,19 @@ export function Tonight({ like = null, unknown = false }: { like?: SeedFilm | nu
               onChangeLimits={changeLimits}
               onDidYouMean={askTitle}
               onDrop={dropPart}
+              onLessKnown={showLessKnown}
               onPosition={setPosition}
               notes={
                 <div className="results-notes" ref={notesRef}>
                   <p className="ratings-line" data-testid="ratings-line" data-waiting={awaitsChanged || (compared && !changedLine) || undefined}>
                     {changedLine}
                   </p>
-                  <UnderstoodChips understood={understood} named={query.kind !== 'text'} onDrop={dropPart}>
+                  <UnderstoodChips understood={understood} named={query.kind !== 'text'} form={view.status === 'done' ? { ...view.request, company: company ?? undefined } : undefined} onDrop={dropPart}>
                     {query.kind === 'like' && <SeedModifiers value={query.modifiers} onChange={changeModifiers} />}
                   </UnderstoodChips>
                 </div>
               }
+              unread={<NotUsed understood={understood} />}
               before={<ReleasePill releases={releases} />}
               after={<ReleaseEntry releases={releases} />}
             />
@@ -332,7 +345,7 @@ export function Tonight({ like = null, unknown = false }: { like?: SeedFilm | nu
           </section>
         )}
       </div>
-      <ReleaseShelf releases={releases} company={chosen} minor={minor} before={visitBefore} pageMarks={pageMarks} />
+      <ReleaseShelf releases={releases} company={shelfCompany} minor={minor} before={visitBefore} pageMarks={pageMarks} />
     </>
   );
 }

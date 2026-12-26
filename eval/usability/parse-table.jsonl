@@ -1,0 +1,74 @@
+{"id": "c01", "text": "Like The Conversation (1974), but not American. Under 100 minutes.", "expect": {"items": [{"kind": "country_out", "codes": ["US"]}, {"kind": "minutes", "max": 99}], "seed": {"filmId": "Q1009788", "title": "The Conversation", "year": 1974, "modifiers": []}}, "needs": null}
+{"id": "c02", "text": "A quiet Japanese thriller with no dialogue, under 90 minutes. No horror.", "expect": {"items": [{"kind": "country_in", "codes": ["JP"]}, {"kind": "minutes", "max": 89}, {"kind": "genre_out", "genre": "horror"}], "genres": ["thriller"], "pace": "slow", "unused": ["no dialogue"]}, "needs": null}
+{"id": "c03", "text": "recent sci-fi thriller on Netflix", "form": {"company": "couple", "maxRuntimeMin": 120}, "expect": {"items": [{"kind": "minutes", "max": 120}], "genres": ["science_fiction", "thriller"], "released": "new", "company": "couple", "unused": ["Netflix"]}, "needs": null}
+{"id": "c04", "text": "a new French comedy", "expect": {"items": [{"kind": "country_in", "codes": ["FR"]}], "genres": ["comedy"], "released": "new"}, "needs": null}
+{"id": "c05", "text": "recent Korean thriller", "expect": {"items": [{"kind": "country_in", "codes": ["KR"]}], "genres": ["thriller"], "released": "new"}, "needs": null}
+{"id": "c06", "text": "films from Japan", "expect": {"items": [{"kind": "country_in", "codes": ["JP"]}]}, "needs": null}
+{"id": "c07", "text": "Italian horror from the 1970s", "expect": {"items": [{"kind": "country_in", "codes": ["IT"]}], "genres": ["horror"], "years": {"from": 1970, "to": 1979}}, "needs": null}
+{"id": "c08", "text": "a British crime film, less than 120 minutes", "expect": {"items": [{"kind": "country_in", "codes": ["GB"]}, {"kind": "minutes", "max": 119}], "genres": ["crime"]}, "needs": null}
+{"id": "c09", "text": "a Scandinavian drama", "expect": {"items": [{"kind": "country_in", "codes": ["DK", "NO", "SE"]}], "genres": ["drama"]}, "needs": null}
+{"id": "c10", "text": "Nordic thriller, no American films", "expect": {"items": [{"kind": "country_in", "codes": ["DK", "FI", "IS", "NO", "SE"]}, {"kind": "country_out", "codes": ["US"]}], "genres": ["thriller"]}, "needs": null}
+{"id": "c11", "text": "non-American action movie", "expect": {"items": [{"kind": "country_out", "codes": ["US"]}]}, "needs": null}
+{"id": "c12", "text": "a comedy not from the US", "expect": {"items": [{"kind": "country_out", "codes": ["US"]}], "genres": ["comedy"]}, "needs": null}
+{"id": "c13", "text": "a film in Spanish", "expect": {"items": [{"kind": "language_in", "codes": ["es"]}]}, "needs": null}
+{"id": "c14", "text": "French-language drama", "expect": {"items": [{"kind": "language_in", "codes": ["fr"]}], "genres": ["drama"]}, "needs": null}
+{"id": "c15", "text": "a romance, not in English", "expect": {"items": [{"kind": "language_out", "codes": ["en"]}], "genres": ["romance"]}, "needs": null}
+{"id": "c16", "text": "a Soviet science fiction film", "expect": {"items": [{"kind": "country_in", "codes": ["SU"]}], "genres": ["science_fiction"]}, "needs": null}
+{"id": "c17", "text": "German thriller under 100 minutes, not a war film", "expect": {"items": [{"kind": "country_in", "codes": ["DD", "DE"]}, {"kind": "minutes", "max": 99}, {"kind": "genre_out", "genre": "war"}], "genres": ["thriller"]}, "needs": null}
+{"id": "c18", "text": "an Indian musical", "expect": {"items": [{"kind": "country_in", "codes": ["IN"]}], "genres": ["music"]}, "needs": null}
+{"id": "c19", "text": "a Danish or Swedish comedy", "expect": {"items": [{"kind": "country_in", "codes": ["DK", "SE"]}], "genres": ["comedy"]}, "needs": null}
+{"id": "c20", "text": "a hidden gem from Iran", "expect": {"items": [{"kind": "country_in", "codes": ["IR"]}, {"kind": "less_known"}]}, "needs": null}
+{"id": "c21", "text": "Polish drama up to 90 minutes", "expect": {"items": [{"kind": "country_in", "codes": ["PL"]}, {"kind": "minutes", "max": 90}], "genres": ["drama"]}, "needs": null}
+{"id": "c22", "text": "a Mexican horror movie, at most 100 minutes", "expect": {"items": [{"kind": "country_in", "codes": ["MX"]}, {"kind": "minutes", "max": 100}], "genres": ["horror"]}, "needs": null}
+{"id": "c23", "text": "Australian adventure under 80 minutes", "expect": {"items": [{"kind": "country_in", "codes": ["AU"]}, {"kind": "minutes", "max": 79}], "genres": ["adventure"]}, "needs": null}
+{"id": "c24", "text": "Icelandic comedy under 80 minutes, no drama", "expect": {"items": [{"kind": "country_in", "codes": ["IS"]}, {"kind": "minutes", "max": 79}, {"kind": "genre_out", "genre": "drama"}], "genres": ["comedy"]}, "needs": null}
+{"id": "c25", "text": "British but not too slow", "expect": {"items": [{"kind": "country_in", "codes": ["GB"]}], "unused": ["not too slow"]}, "needs": null}
+{"id": "c26", "text": "a funny film, not a comedy", "expect": {"items": [{"kind": "genre_out", "genre": "comedy"}]}, "needs": null}
+{"id": "c27", "text": "something like Parasite (2019) but not Korean", "expect": {"items": [{"kind": "country_out", "codes": ["KR"]}], "seed": {"filmId": "Q61448040", "title": "Parasite", "year": 2019, "modifiers": []}}, "needs": null}
+{"id": "c28", "text": "a Danish film under 1.67 hours", "expect": {"items": [{"kind": "country_in", "codes": ["DK"]}, {"kind": "minutes", "max": 100}]}, "needs": null}
+{"id": "c29", "text": "a comedy, under 120 minutes, under 90 minutes", "expect": {"items": [{"kind": "minutes", "max": 119}, {"kind": "minutes", "max": 89}], "genres": ["comedy"]}, "needs": null}
+{"id": "c30", "text": "a drama, at most 2.05 hours", "expect": {"items": [{"kind": "minutes", "max": 123}], "genres": ["drama"]}, "needs": null}
+{"id": "c31", "text": "a thriller, not French-language", "expect": {"items": [{"kind": "language_out", "codes": ["fr"]}], "genres": ["thriller"]}, "needs": null}
+{"id": "c32", "text": "an adventure, no westerns, no musicals", "expect": {"items": [{"kind": "genre_out", "genre": "western"}, {"kind": "genre_out", "genre": "music"}], "genres": ["adventure"]}, "needs": null}
+{"id": "c33", "text": "a Japanese film for date night", "form": {"company": "kids"}, "expect": {"items": [{"kind": "country_in", "codes": ["JP"]}], "company": "kids"}, "needs": null}
+{"id": "c34", "text": "a hidden gem, not American", "expect": {"items": [{"kind": "less_known"}, {"kind": "country_out", "codes": ["US"]}]}, "needs": null}
+{"id": "c35", "text": "like Arrival but newer, under two hours", "expect": {"items": [{"kind": "minutes", "max": 119}], "seed": {"filmId": "Q20382729", "title": "Arrival", "year": 2016, "modifiers": ["newer"]}}, "needs": null}
+{"id": "c36", "text": "A drama, no films from Japan.", "expect": {"items": [{"kind": "country_out", "codes": ["JP"]}], "genres": ["drama"]}, "needs": null}
+{"id": "c37", "text": "A film about American music, not American.", "expect": {"items": [{"kind": "country_out", "codes": ["US"]}], "genres": ["music"], "unused": ["American"]}, "needs": null}
+{"id": "c38", "text": "A film about an obscure family of painters for date night.", "form": {"company": "couple"}, "expect": {"items": [], "company": "couple"}, "needs": null}
+{"id": "c39", "text": "A film in French, not Italian.", "expect": {"items": [{"kind": "language_in", "codes": ["fr"]}, {"kind": "country_out", "codes": ["IT"]}]}, "needs": null}
+{"id": "c40", "text": "No westerns, musicals or horror.", "expect": {"items": [{"kind": "genre_out", "genre": "horror"}, {"kind": "genre_out", "genre": "music"}, {"kind": "genre_out", "genre": "western"}]}, "needs": null}
+{"id": "c41", "text": "A not too scary Japanese thriller.", "expect": {"items": [{"kind": "country_in", "codes": ["JP"]}, {"kind": "genre_out", "genre": "horror"}], "genres": ["thriller"]}, "needs": null}
+{"id": "c42", "text": "A drama, no shorter than two hours.", "expect": {"items": [], "genres": ["drama"], "unused": ["no shorter than two hours"]}, "needs": null}
+{"id": "c43", "text": "A comedy, nothing under 90 minutes.", "expect": {"items": [], "genres": ["comedy"], "unused": ["nothing under 90 minutes"]}, "needs": null}
+{"id": "c44", "text": "A drama, not short.", "expect": {"items": [], "genres": ["drama"], "unused": ["not short"]}, "needs": null}
+{"id": "c45", "text": "A comedy, nothing over 1h 30m.", "expect": {"items": [{"kind": "minutes", "max": 90}], "genres": ["comedy"]}, "needs": null}
+{"id": "c46", "text": "A thriller, 100 minutes or less.", "expect": {"items": [{"kind": "minutes", "max": 100}], "genres": ["thriller"]}, "needs": null}
+{"id": "c47", "text": "A comedy, minimum 90 minutes.", "expect": {"items": [], "genres": ["comedy"], "unused": ["minimum 90 minutes"]}, "needs": null}
+{"id": "c48", "text": "No American films or British films.", "expect": {"items": [{"kind": "country_out", "codes": ["GB", "US"]}]}, "needs": null}
+{"id": "c49", "text": "French films or Italian films.", "expect": {"items": [{"kind": "country_in", "codes": ["FR", "IT"]}]}, "needs": null}
+{"id": "c50", "text": "A film from Japan or a Korean film.", "expect": {"items": [{"kind": "country_in", "codes": ["JP", "KR"]}]}, "needs": null}
+{"id": "c51", "text": "I don't want a western or a musical.", "expect": {"items": [{"kind": "genre_out", "genre": "music"}, {"kind": "genre_out", "genre": "western"}]}, "needs": null}
+{"id": "c52", "text": "Anything but horror.", "expect": {"items": [{"kind": "genre_out", "genre": "horror"}]}, "needs": null}
+{"id": "c53", "text": "Neither a western nor a war film.", "expect": {"items": [{"kind": "genre_out", "genre": "war"}, {"kind": "genre_out", "genre": "western"}]}, "needs": null}
+{"id": "c54", "text": "No horror, a comedy.", "expect": {"items": [{"kind": "genre_out", "genre": "horror"}], "genres": ["comedy"]}, "needs": null}
+{"id": "c55", "text": "Avoid obscure films.", "expect": {"items": [], "unused": ["Avoid obscure"]}, "needs": null}
+{"id": "c56", "text": "A drama, not for kids.", "expect": {"items": [], "genres": ["drama"], "unused": ["not for kids"]}, "needs": null}
+{"id": "c57", "text": "A drama, not from the 1970s.", "expect": {"items": [], "genres": ["drama"], "unused": ["not from the 1970s"]}, "needs": null}
+{"id": "c58", "text": "No American horror or westerns.", "expect": {"items": [{"kind": "country_out", "codes": ["US"]}, {"kind": "genre_out", "genre": "western"}]}, "needs": null}
+{"id": "c59", "text": "A US comedy.", "expect": {"items": [{"kind": "country_in", "codes": ["US"]}], "genres": ["comedy"]}, "needs": null}
+{"id": "c60", "text": "Short, max 3 hours.", "expect": {"items": [{"kind": "minutes", "max": 180}, {"kind": "minutes", "max": 100}]}, "needs": null}
+{"id": "c61", "text": "A comedy, nothing like Parasite (2019).", "expect": {"items": [], "genres": ["comedy"], "unused": ["nothing like Parasite (2019)"], "refusedFilm": {"filmId": "Q61448040", "title": "Parasite"}}, "needs": null}
+{"id": "c62", "text": "A newer comedy.", "expect": {"items": [], "genres": ["comedy"]}, "needs": null}
+{"id": "c63", "text": "A comedy for the kids.", "form": {"company": "kids"}, "expect": {"items": [], "genres": ["comedy"], "company": "kids"}, "needs": null}
+{"id": "c64", "text": "Something not scary from Japan.", "expect": {"items": [{"kind": "country_in", "codes": ["JP"]}, {"kind": "genre_out", "genre": "horror"}]}, "needs": null}
+{"id": "c65", "text": "A drama, nothing that's under two hours.", "expect": {"items": [], "genres": ["drama"], "unused": ["nothing that's under two hours"]}, "needs": null}
+{"id": "c66", "text": "No horror or psychological thrillers.", "expect": {"items": [{"kind": "genre_out", "genre": "horror"}], "unused": ["psychological thrillers"]}, "needs": null}
+{"id": "c67", "text": "I'm not in the mood for horror.", "expect": {"items": [{"kind": "genre_out", "genre": "horror"}]}, "needs": null}
+{"id": "c68", "text": "A thriller, but not by Alfred Hitchcock.", "expect": {"items": [], "genres": ["thriller"], "unused": ["not by Alfred Hitchcock"]}, "needs": null}
+{"id": "c69", "text": "Like Arrival but shorter.", "expect": {"items": [], "seed": {"filmId": "Q20382729", "title": "Arrival", "year": 2016, "modifiers": ["shorter"]}}, "needs": null}
+{"id": "c70", "text": "Something not scary under 90 minutes.", "expect": {"items": [{"kind": "genre_out", "genre": "horror"}, {"kind": "minutes", "max": 89}]}, "needs": null}
+{"id": "c71", "text": "A comedy no longer than 90 minutes from Japan.", "expect": {"items": [{"kind": "country_in", "codes": ["JP"]}, {"kind": "minutes", "max": 90}], "genres": ["comedy"]}, "needs": null}
+{"id": "c72", "text": "No non-American films.", "expect": {"items": [], "unused": ["No non-American films"]}, "needs": null}
+{"id": "c73", "text": "I don't want a film without horror.", "expect": {"items": [], "unused": ["don't want a film without horror"]}, "needs": null}
+{"id": "c74", "text": "No horror and a comedy.", "expect": {"items": [{"kind": "genre_out", "genre": "horror"}], "unused": ["a comedy"]}, "needs": null}

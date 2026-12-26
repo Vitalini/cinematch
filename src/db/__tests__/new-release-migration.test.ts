@@ -25,7 +25,7 @@ async function checksums(): Promise<unknown[]> {
   const out: unknown[] = [];
   for (const table of FILM_TABLES) {
     const res = await db.execute(
-      sql`select count(*)::int as n, md5(string_agg(t::text, '|' order by t::text)) as sum from ${sql.identifier(table)} t`,
+      sql`select count(*)::int as n, md5(string_agg(r, '|' order by r)) as sum from (select (to_jsonb(x) - array['country_codes', 'language_codes'])::text r from ${sql.identifier(table)} x) t`,
     );
     out.push(res.rows[0]);
   }
@@ -44,7 +44,10 @@ beforeAll(async () => {
   client = new PGlite({ extensions: { vector, pg_trgm } });
   db = drizzle(client, { schema });
   await migrate(db, { migrationsFolder: tmp });
+  // The fixture loader names every film column of today's schema.
+  await db.execute(sql`alter table film add column country_codes text[], add column language_codes text[]`);
   await loadFixture(db);
+  await db.execute(sql`alter table film drop column country_codes, drop column language_codes`);
   await db.execute(sql`
     insert into film_mood (film_id, tone, pace, intensity, complexity, method, method_version)
     select id, 3, 3, 3, 3, 'zero_shot', 'test' from film`);

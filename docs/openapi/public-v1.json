@@ -2273,6 +2273,64 @@
                   "type": "string"
                 }
               },
+              "conditions": {
+                "description": "The hard conditions of the text. Every pick meets all of them, and a film without the fact fails (but for a genre).",
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "description": "Names this one condition. The same words give the same id."
+                    },
+                    "kind": {
+                      "type": "string",
+                      "description": "`country_in`, `country_out`, `language_in`, `language_out`, `genre_out`, `minutes` or `less_known` (the best-known quarter of the films is out). More kinds can follow."
+                    },
+                    "codes": {
+                      "description": "ISO codes of the countries or languages, and of former states. A film with one of them meets an `_in` condition and fails an `_out` one.",
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "names": {
+                      "description": "The English names of `codes`, in the same order.",
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "genre": {
+                      "description": "The genre no pick has.",
+                      "type": "string"
+                    },
+                    "maxRuntimeMin": {
+                      "description": "The longest film this condition admits, in minutes.",
+                      "type": "number"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "kind"
+                  ],
+                  "additionalProperties": {}
+                }
+              },
+              "unused": {
+                "description": "Words of the text that no rule uses as a limit: \"silent\", or a place no condition can name.",
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "notReady": {
+                "description": "The ids of country and language conditions. The server does not have these facts yet, so there are no picks.",
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
               "unclear": {
                 "description": "The text could not be read, or names a film outside the age band or a person with no film in it: there are no picks.",
                 "type": "boolean",

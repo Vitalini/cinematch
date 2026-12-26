@@ -57,6 +57,7 @@ export function FilmCard({
   shown = true,
   shot,
   before,
+  unread,
   under,
   after,
 }: {
@@ -73,6 +74,8 @@ export function FilmCard({
   /** The composition of its picture in this list. */
   shot?: Shot;
   before?: ReactNode;
+  /** Lines over the title. */
+  unread?: ReactNode;
   under?: ReactNode;
   after?: ReactNode;
 }) {
@@ -150,6 +153,7 @@ export function FilmCard({
       )}
       {before}
       <div className="card-head">
+        {unread}
         <h3 className={film.title.length > SHORT_TITLE ? 'card-name card-name-long' : 'card-name'} id={titleId} tabIndex={-1} ref={heading}>
           {film.title}
         </h3>

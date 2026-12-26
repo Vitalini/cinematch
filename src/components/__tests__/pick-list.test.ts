@@ -2,7 +2,6 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { t } from '../../i18n/index.ts';
-import { COUNT_LIMIT } from '../../server/limit-counts.ts';
 import type { Understood } from '../../server/recommend-core.ts';
 import type { Pick } from '../../server/recommend-service.ts';
 import { outOfPicks, PickList } from '../PickList.tsx';
@@ -81,28 +80,50 @@ describe('a request answered with no picks', () => {
     expect(html).toContain('data-testid="unclear-search" href="/search?q=asdfgh">');
   });
 
-  it('names each limit that blocks the request, with the films it frees', () => {
+  it('names each limit of the request, without a number', () => {
     const html = answer({
       genres: ['western'],
-      blocking: [{ part: 'era', films: 9 }, { part: 'genres', films: COUNT_LIMIT }, { part: 'company' }],
+      conditions: [{ id: 'minutes:99', kind: 'minutes', max: 99 }],
+      limits: ['era', 'genres', 'minutes:99', 'company', 'lesser_known'],
     });
-    expect(html).toContain('>No film fits all three</h3>');
+    expect(html).toContain('>No film fits all five</h3>');
     expect(html).toContain('Take one away and look again.');
-    const rows = [...html.matchAll(/data-testid="without-(\w+)"><span class="link-row-text">(.*?)<\/span><svg/g)].map((m) => [m[1], m[2]!.replace(/<[^>]*>/g, '|')]);
+    const rows = [...html.matchAll(/data-testid="without-([\w:]+)"><span class="link-row-text">(.*?)<\/span><svg/g)].map((m) => [m[1], m[2]!.replace(/<[^>]*>/g, '|')]);
     expect(rows).toEqual([
-      ['era', '|Any year||9 films|'],
-      ['genres', '|Any genre||100 or more films|'],
+      ['era', '|Any year|'],
+      ['genres', '|Any genre|'],
+      ['minutes:99', '|Any length|'],
       ['company', '|Without kids|'],
+      ['lesser_known', '|Include better-known films|'],
     ]);
   });
 
   it('says the real number of limits', () => {
-    expect(answer({ blocking: [{ part: 'runtime', films: 0 }] })).toMatch(/>No film fits this<.*>No films</);
-    expect(answer({ blocking: [{ part: 'runtime', films: 3 }, { part: 'not_scary' }] })).toMatch(/>No film fits both<.*>3 films</);
+    expect(answer({ limits: ['runtime'] })).toContain('>No film fits this<');
+    expect(answer({ limits: ['runtime', 'not_scary'] })).toContain('>No film fits both<');
     const none = answer({}, { moodId: 'cozy' });
     expect(none).toContain('>No film fits this<');
     expect(none).toContain(t.nothingFits.other);
     expect(none).not.toContain('link-rows');
+  });
+
+  it('names only the limit a row takes away when another one of its kind stays', () => {
+    const minutes = [99, 60].map((max) => ({ id: `minutes:${max}` as const, kind: 'minutes' as const, max }));
+    const both = answer({ conditions: [...minutes, { id: 'lesser_known', kind: 'less_known' }], limits: ['runtime', 'minutes:99', 'minutes:60', 'lesser_known', 'familiarity'] });
+    for (const row of ['Without the typed limit of 99 min', 'Without the typed limit of 60 min', 'Without the length in the limits', t.nothingFits.typedLesserKnown, t.nothingFits.formLesserKnown]) expect(both).toContain(row);
+    for (const row of [t.nothingFits.runtime, t.nothingFits.lesserKnown]) expect(both).not.toContain(row);
+    const kids = answer({ limits: ['company', 'form_company'] });
+    for (const row of [t.nothingFits.typedCompany, t.nothingFits.formCompany]) expect(kids).toContain(row);
+    expect(kids).not.toContain('>Without kids<');
+    for (const one of ['company', 'form_company'] as const) expect(answer({ limits: [one] })).toContain('Without kids');
+    expect(answer({ limits: ['runtime'] })).toContain('Any length');
+    expect(answer({ limits: ['familiarity'] })).toContain('Include better-known films');
+  });
+
+  it('says that the countries are not read yet, with the way to go on without them', () => {
+    const html = answer({ conditions: [{ id: 'country_out:US', kind: 'country_out', codes: ['US'], names: ['the United States'] }], notReady: ['country_out:US'], limits: ['country_out:US'] });
+    expect(html).toContain(`>${t.nothingFits.notReady}</h3>`);
+    expect(html).toContain('data-testid="without-country_out:US"');
   });
 });
 
@@ -132,20 +153,21 @@ describe('pages of picks', () => {
     expect(html).toMatch(/<ol class="card-list" start="1"/);
   });
 
-  it('says how many films fit a short first page, with the way to the limits and no next page', () => {
+  it('says how many films a short first page shows, with no next page', () => {
     const html = render({ items: range(1, 3), more: false });
     expect(html).not.toContain('more-picks');
     const line = html.slice(html.indexOf('data-testid="short-set"'), html.indexOf('</p>', html.indexOf('data-testid="short-set"')));
-    expect(line.replace(/<[^>]*>/g, '')).toContain('Three films fit. Change limits to see more.');
-    expect(line).toMatch(new RegExp(`<button[^>]*>${t.tonight.changeLimits}</button>`));
-    expect(render({ items: range(1, 1) })).toContain('One film fits.');
+    expect(line.replace(/<[^>]*>/g, '')).toContain('Only 3 films here meet all your limits.');
+    expect(render({ items: range(1, 1) })).toContain('Only 1 film here meets all your limits.');
     expect(render({ items: range(1, 5) })).not.toContain('short-set');
   });
 
   it('says how many films fit the mood with kids of a page filled from close moods, on the first page only', () => {
     const html = render({ items: range(1, 5), understood: { company: 'kids', moodId: 'scary', kidsFill: { fit: 1, moods: ['dark_gritty'] } } });
-    expect(html).toContain(`data-testid="kids-fill">${t.tonight.kidsFill(1)}<`);
-    expect(t.tonight.kidsFill(3)).toBe('Only 3 films fit this mood with kids. Close ones follow.');
+    expect(html).toContain(`data-testid="kids-fill">${t.tonight.kidsFill(1, true)}<`);
+    expect(t.tonight.kidsFill(3, true)).toBe('Only 3 films fit this mood with kids. Close ones follow.');
+    // No film that follows fits a close mood.
+    expect(render({ items: range(1, 5), understood: { company: 'kids', moodId: 'scary', kidsFill: { fit: 0, moods: [] } } })).toContain('No film fits this mood with kids. Other films for kids follow.');
     expect(html.indexOf('kids-fill')).toBeGreaterThan(html.indexOf('data-testid="pick-thumbs"'));
     expect(render({ items: range(6, 10), page: 2, understood: { kidsFill: { fit: 1, moods: ['dark_gritty'] } } })).not.toContain('kids-fill');
     expect(render({ items: range(1, 5) })).not.toContain('kids-fill');
@@ -159,17 +181,24 @@ describe('pages of picks', () => {
     expect(html).toMatch(/<ol class="card-list" start="6"/);
   });
 
-  it('counts a short last page and does not call it fewer than the limits allow', () => {
+  it('says how many more films a short last page shows', () => {
     const html = render({ items: range(11, 12), page: 3, more: false });
     expect(html).toContain('Picks 11–12 for this request');
-    expect(html).not.toContain(t.tonight.fewer(2));
+    expect(html).toContain('data-testid="short-set">2 more films meet all your limits.<');
     expect(html).not.toContain('more-picks');
   });
 
+  it('offers less widely known films under the picks only when the answer says so', () => {
+    const html = render({ items: range(1, 5), understood: { offerLessKnown: true } });
+    expect(html.slice(html.indexOf('data-testid="less-known-offer"')).replace(/<[^>]*>/g, '')).toContain('Know these already? Show less widely known films.');
+    expect(render({ items: range(1, 5) })).not.toContain('less-known-offer');
+  });
+
   it('says when no film is left, with the way back', () => {
-    const html = render({ items: [], page: 2 });
+    const html = render({ items: [], page: 2, understood: { limits: ['genres'] } });
     expect(html).toContain(`data-testid="no-more">${t.tonight.noMore}<`);
-    expect(html).toContain('No more films fit this request. Change the mood, the runtime or the company.');
+    expect(html).toContain('No more films meet all your limits.');
+    expect(html).toContain('data-testid="without-genres"');
     expect(html).toContain('data-testid="picks-restart"');
     expect(html).not.toContain('data-testid="empty"');
   });

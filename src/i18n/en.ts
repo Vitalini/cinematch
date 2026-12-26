@@ -1,5 +1,5 @@
 import type { ReleaseChannel } from '../db/schema.ts';
-import type { Ceiling, Company, EraId, Intensity, MoodId, SeedModifier, WatchWith } from '../engine/types.ts';
+import type { Ceiling, Company, EraId, Intensity, MoodId, OriginLimit, SeedModifier, WatchWith } from '../engine/types.ts';
 import type { ListOrder } from '../components/list-view.ts';
 import type { AppliedWord, DropReason } from '../server/parse-text.ts';
 import type { RatingLevel } from '../server/rating.ts';
@@ -231,6 +231,13 @@ export const en = {
     /** Inside a line. */
     within: (min: number) => `up to ${min} min`,
   },
+  familiarity: {
+    legend: 'How well known',
+    any: 'Any film',
+    less: 'Less widely known',
+    /** Inside a line. */
+    lessWithin: 'less widely known',
+  },
   genres: {
     action: 'Action',
     adventure: 'Adventure',
@@ -259,7 +266,7 @@ export const en = {
     titleEnd: 'tonight?',
     moodLegend: 'Pick a mood',
     textLabel: 'Or in your own words',
-    textPlaceholder: 'like Arrival, but newer',
+    textPlaceholder: 'a quiet drama from Japan',
     textSubmit: 'Find',
     /** The folded request: its name for assistive tech, a typed sentence as it shows, and the way back to the chooser. */
     request: 'Your request',
@@ -305,14 +312,18 @@ export const en = {
     slow: 'This is slow. Still trying.',
     failed: 'That did not work. Check the connection.',
     retry: 'Try again',
-    /** A short set: "Three films fit. [Change limits] to see more." */
-    fewer: (n: number) => `${filmCount(n)} ${n === 1 ? 'fits' : 'fit'}.`,
-    fewerMore: 'to see more.',
-    kidsFill: (n: number) => `${n === 0 ? 'No film fits' : `Only ${n} ${n === 1 ? 'film fits' : 'films fit'}`} this mood with kids. Close ones follow.`,
+    /** A page with fewer than five films; `n` is what this page shows. */
+    short: (n: number) => `Only ${n} ${n === 1 ? 'film here meets' : 'films here meet'} all your limits.`,
+    shortNext: (n: number) => `${n} more ${n === 1 ? 'film meets' : 'films meet'} all your limits.`,
+    /** `close`: some of the films that follow fit a close mood. */
+    kidsFill: (n: number, close: boolean) => `${n === 0 ? 'No film fits' : `Only ${n} ${n === 1 ? 'film fits' : 'films fit'}`} this mood with kids. ${close ? 'Close ones follow.' : 'Other films for kids follow.'}`,
     more: 'Show five more',
     page: (from: number, to: number) => `${from === to ? `Pick ${from}` : `Picks ${from}–${to}`} for this request`,
     restart: 'Back to the first five',
-    noMore: 'No more films fit this request. Change the mood, the runtime or the company.',
+    /** Under the picks of a person with many ratings. */
+    knowThese: 'Know these already?',
+    showLessKnown: 'Show less widely known films.',
+    noMore: 'No more films meet all your limits.',
     replacing: 'Finding another film…',
     noReplacement: 'No other film fits these limits.',
     changeLimits: 'Change limits',
@@ -424,16 +435,23 @@ export const en = {
     applied: { slow: 'Slow pace', fast: 'Fast pace', not_dark: 'Not dark or depressing', not_scary: 'Not scary' } satisfies Record<AppliedWord, string>,
     semantic: 'Other words matched by meaning',
     documentaries: 'Documentaries included',
-    lesserKnown: 'Lesser-known films',
+    lesserKnown: 'Less widely known',
     axes: (words: string) => `Feel: ${words}`,
     suitability: { family: 'Family-safe', child: 'Child-safe', teen: 'Teen-safe' },
     without: (labels: string) => `Without ${labels}`,
+    /** A country or a language the text asks for or rules out. */
+    origin: {
+      country_in: (names: string) => `From ${names}`,
+      country_out: (names: string) => `Not from ${names}`,
+      language_in: (names: string) => `In ${names}`,
+      language_out: (names: string) => `Not in ${names}`,
+    } satisfies Record<OriginLimit['kind'], (names: string) => string>,
     ceiling: { gentle: 'Gentle only', some_tension: 'Some tension at most' } satisfies Record<Ceiling, string>,
     /** Words that ask for something the catalog has no fact about. */
     notUsed: (words: readonly string[]) => `Not used: ${words.map((w) => `“${w}”`).join(', ')} as a limit. CineMatch does not know this about its films.`,
     /** A phrase that was read and left out, with the reason; `other` is the earlier word a conflicting one loses to. */
     dropped: {
-      needs_film: (p: string) => `Not used: “${p}”. It needs a film to compare with, such as “like Arrival but ${p}”.`,
+      needs_film: (p: string) => `Not used: “${p}”. It needs a film to compare with: type “like”, the title, then “but ${p}”.`,
       conflict: (p: string, other: string) => `“${p}” conflicts with “${other}” and was left out`,
       not_supported: (p: string) => `“${p}” cannot be applied yet`,
       series: (p: string) => `Series are not recommended, so “${p}” was left out`,
@@ -441,19 +459,30 @@ export const en = {
     } satisfies Record<DropReason, (phrase: string, other: string) => string>,
   },
   modifiers: { lighter: 'lighter', darker: 'darker', shorter: 'shorter', faster: 'faster', newer: 'newer' } satisfies Record<SeedModifier, string>,
-  /** A request that no film fits: the limits that block it, each with what taking it away gives. */
+  /** A request that no film fits: its limits, each with what taking it away gives. */
   nothingFits: {
     /** `n`: how many limits there are. */
     title: (n: number) => `No film fits ${n < 2 ? 'this' : n === 2 ? 'both' : `all ${['three', 'four', 'five', 'six', 'seven', 'eight', 'nine'][n - 3] ?? n}`}`,
     lead: 'Take one away and look again.',
     /** Without a limit to take away. */
     other: 'Try another mood, or say it in other words.',
-    /** At `limit` the count stops. */
-    films: (n: number, limit: number) => (n === 0 ? 'No films' : n >= limit ? `${limit} or more films` : `${n} ${n === 1 ? 'film' : 'films'}`),
+    /** The countries and languages of the films are still being read. */
+    notReady: 'Country and language data is not ready yet.',
     runtime: 'Any length',
+    /** One of several time limits: the others still hold. */
+    minutes: (min: number) => `Without the typed limit of ${min} min`,
+    formMinutes: 'Without the length in the limits',
     years: 'Any year',
     genres: 'Any genre',
     company: 'Without kids',
+    /** The text and the form both ask for a film with kids. */
+    typedCompany: 'Without the typed “with kids”',
+    formCompany: 'Without “With kids” in the limits',
+    lesserKnown: 'Include better-known films',
+    /** The text and the form both ask for less widely known films. */
+    typedLesserKnown: 'Without the typed “less widely known”',
+    formLesserKnown: 'Without “Less widely known” in the limits',
+    origin: { country_in: 'Any country', language_in: 'Any language' },
     director: 'Any director',
     actor: 'Any actor',
     applied: { slow: 'Any pace', fast: 'Any pace', not_dark: 'Dark films too', not_scary: 'Scary films too' } satisfies Record<AppliedWord, string>,
@@ -735,7 +764,7 @@ export const en = {
       '2010s_now': { label: '2010s–now', phrase: 'films from 2010 on' },
     } satisfies Record<EraId, { label: string; phrase: string }>,
     intensityLegend: 'How intense can a film get?',
-    intensity: { gentle: 'Gentle', some_tension: 'Some tension', anything: 'Anything' } satisfies Record<Intensity, string>,
+    intensity: { gentle: 'Gentle', some_tension: 'Some tension, nothing extreme', anything: 'Anything' } satisfies Record<Intensity, string>,
     films: {
       label: 'Up to three films you love',
       placeholder: 'Search by title',
@@ -949,7 +978,7 @@ export const en = {
       title: 'Titles',
       lead: 'Find a film or a series, fix its facts and mood axes, hide it or delete it.',
       search: 'Search titles',
-      searchPlaceholder: 'Title, e.g. Arrival',
+      searchPlaceholder: 'A film title',
       filters: 'Filters',
       kind: 'Kind',
       kinds: { all: 'All', film: 'Films', series: 'Series' } as Record<string, string>,
@@ -1006,7 +1035,7 @@ export const en = {
       title: 'Add a title',
       lead: 'Search Wikidata by name, or paste a Q-id or an English Wikipedia link. The title is ingested in the running server.',
       label: 'Name, Q-id or Wikipedia link',
-      placeholder: 'e.g. Upstream Color, Q7899323 or a Wikipedia link',
+      placeholder: 'A title, a Wikidata id or a Wikipedia link',
       searching: 'Searching Wikidata…',
       noResults: 'Wikidata has no item with that name.',
       noArticle: 'That link does not lead to an English Wikipedia article with a Wikidata item.',

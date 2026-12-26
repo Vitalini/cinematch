@@ -78,7 +78,7 @@ describe('adding films by id', () => {
   it('writes the new films in chunks, resumes a stopped run at the next chunk and never rewrites a stored film', async () => {
     await addFilms(h.db, [DIE_HARD], { pipeline: 'facts', wikidata: client(), now });
     const dieHard = (await h.db.select().from(film).where(eq(film.id, DIE_HARD)))[0];
-    expect(dieHard).toMatchObject({ title: 'Die Hard', runtimeMin: 131, catalogVersion: 'wd-2026-12-03' });
+    expect(dieHard).toMatchObject({ title: 'Die Hard', runtimeMin: 131, countryCodes: ['US'], languageCodes: ['de', 'en'], catalogVersion: 'wd-2026-12-03' });
 
     // The second chunk fails: the first is kept with its cursor.
     const first = client(LOTR);

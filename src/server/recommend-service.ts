@@ -8,22 +8,32 @@ import type { RecommendProfile } from '../engine/types.ts';
 import { genreLabel } from '../i18n/index.ts';
 import { leadAt, llmExplain, type PickFacts } from '../llm/explain.ts';
 import { llmParseText } from '../llm/parse-query.ts';
+import { originReady } from '../data/wikidata/origin.ts';
+import { isConditionId } from './conditions.ts';
 import { filmViews, type FilmView } from './films.ts';
 import { catalogKnowsAWord } from './parse-text.ts';
 import { loadAboutYou, statedOf } from './about-store.ts';
 import { admittedFor } from './lookup-rule.ts';
 import { loadProfile, viewerOf, type EarlierRating } from './profile.ts';
-import { SEEN_KINDS } from './rating.ts';
+import { RATED_KINDS, SEEN_KINDS } from './rating.ts';
 import { profileMarks, type LoggedLines } from './reactions.ts';
 import { KEY_RE, opening, type TitleMark } from './reason-line.ts';
-import { recommendCore, type Understood } from './recommend-core.ts';
+import { recommendCore, type CoreAnswer, type CoreBody, type Understood } from './recommend-core.ts';
 import { requestDay } from './request-day.ts';
-import { REQUEST_PARTS } from './request-parts.ts';
+import { REQUEST_PARTS, type Removal } from './request-parts.ts';
 import type { Runtime } from './runtime.ts';
 import { withProfile } from './session.ts';
 
 /** A Wikidata QID; the length cap keeps a long digit string out of the regex and the query. */
 const qid = z.string().max(16).regex(/^Q\d+$/, 'expected a Wikidata QID');
+
+/** A part of the request, or one of its conditions by the id that `understood.conditions` gives. */
+const removal = z.union([z.enum(REQUEST_PARTS), z.string().max(320).refine(isConditionId)]) as z.ZodType<Removal>;
+/** Every part, and more conditions than a text of 300 characters can hold. */
+const MAX_DROP = REQUEST_PARTS.length + 60;
+
+/** From this many rated films on, a person has often seen the best-known films already. */
+const OFFER_LESS_KNOWN_FROM = 20;
 
 /** The most film ids one request may exclude: twenty pages of five. */
 export const MAX_EXCLUDE = 100;
@@ -33,9 +43,10 @@ export const MAX_EXCLUDE = 100;
  * form's. Without a company (in the body or the text) the "About you" answers preset it. `exclude`
  * lists the films the client has shown in this chain of pages ("Five more"); the server keeps no
  * chain, so the next page is the same request with every shown film excluded. `drop` lists the
- * parts of the request the person took back: the text is read as before, then those parts are left
- * out; a length or a company the form names stays. `taken` names the cards that stay on the page,
- * and those an Undo can bring back, by the keys of their lines, so a new card says something else.
+ * parts and the conditions of the request the person took back: the text is read as before, then those are left
+ * out; what the form names stays. `familiarity` asks for less widely known films only. `taken`
+ * names the cards that stay on the page, and those an Undo can bring back, by the keys of their
+ * lines, so a new card says something else.
  * It never reaches the engine or the log.
  */
 export const recommendBody = z
@@ -44,10 +55,11 @@ export const recommendBody = z
     text: z.string().trim().min(1).max(300).optional(),
     maxRuntimeMin: z.number().int().min(30).max(400).optional(),
     company: z.enum(COMPANIES).optional(),
+    familiarity: z.literal('less').optional(),
     seed: z.object({ filmId: qid, modifiers: z.array(z.enum(MODIFIERS)).max(4).default([]) }).strict().optional(),
     k: z.number().int().min(1).max(10).default(DEFAULT_K),
     exclude: z.array(qid).max(MAX_EXCLUDE).optional(),
-    drop: z.array(z.enum(REQUEST_PARTS)).max(REQUEST_PARTS.length).optional(),
+    drop: z.array(removal).max(MAX_DROP).optional(),
     taken: z.array(z.object({ filmId: qid, key: z.string().max(64).regex(KEY_RE, 'expected the key of a reason line') }).strict()).max(10).optional(),
   })
   .strict();
@@ -129,16 +141,13 @@ export async function changedByRatings(rt: Runtime, profileId: string, requestId
 }
 
 /**
- * Runs the engine for one profile, renders the reasons and logs the call. The year of birth and
- * the "About you" answers are read here for each call and reach only the engine and the
- * response's reason lines and chips: never the log or the LLM. For `NO_PROFILE`, and for a profile
- * deleted in the meantime, the picks are answered and nothing is kept.
+ * Answers one request over the catalogue of `rt`, under the age rule of its profile: the app and
+ * the command line both ask here, so they give the same picks. It stores and logs nothing.
  */
-export async function recommendForProfile(rt: Runtime, profileId: string, body: RecommendBody): Promise<RecommendResponse> {
-  const today = requestDay();
+export async function answerRequest(rt: Runtime, body: CoreBody, readProfile: () => Promise<RecommendProfile>, today: string): Promise<CoreAnswer<FilmView>> {
   const { llm } = rt;
   let viewer: RecommendProfile['viewer'];
-  const { request, result, picks, understood, parsedFirst } = await recommendCore(
+  return recommendCore(
     {
       // A catalogue refresh can replace both while the text is read.
       get source() {
@@ -151,12 +160,13 @@ export async function recommendForProfile(rt: Runtime, profileId: string, body: 
       searchIndex: rt.searchIndex,
       films: (ids) => filmViews(rt.db, ids, today),
       knowsWord: (words, only) => catalogKnowsAWord(rt.db, words, only),
+      originReady: () => originReady(rt.db),
       ...(llm && { parseFirst: (text, deps) => llmParseText(text, llm, deps) }),
     },
     {
       body,
       async profile() {
-        const profile = await engineProfile(rt, profileId);
+        const profile = await readProfile();
         viewer = profile.viewer;
         return profile;
       },
@@ -166,9 +176,23 @@ export async function recommendForProfile(rt: Runtime, profileId: string, body: 
       refuseSeries: true,
     },
   );
+}
+
+/**
+ * Runs the engine for one profile, renders the reasons and logs the call. The year of birth and
+ * the "About you" answers are read here for each call and reach only the engine and the
+ * response's reason lines and chips: never the log or the LLM. For `NO_PROFILE`, and for a profile
+ * deleted in the meantime, the picks are answered and nothing is kept.
+ */
+export async function recommendForProfile(rt: Runtime, profileId: string, body: RecommendBody): Promise<RecommendResponse> {
+  const today = requestDay();
+  const { llm } = rt;
+  const { request, result, picks, understood, parsedFirst } = await answerRequest(rt, body, () => engineProfile(rt, profileId), today);
   // Films on the watchlist keep that mark on their cards.
-  const marks = result.items.length ? await profileMarks(rt.db, profileId, result.items.map((i) => i.filmId)) : [];
+  const marks = result.items.length ? await profileMarks(rt.db, profileId) : [];
   const listed = new Set(marks.filter((r) => r.kind === 'watchlist').map((r) => r.film_id));
+  const rated = marks.filter((r) => (RATED_KINDS as readonly string[]).includes(r.kind)).length;
+  if (rated >= OFFER_LESS_KNOWN_FROM && !request.lesserKnown && !body.taken) understood.offerLessKnown = true;
   const items = picks.map(({ film, line, reasons, score }): Pick => ({ film, why: line.why, whyKey: line.key, ...(line.title && { whyTitle: line.title }), reasons, score, onList: listed.has(film.id) }));
   // With the optional LLM on, a card line is reworded when the reworded line keeps its lead and
   // passes the fact check. A line that carries the viewer's own answers is never sent.

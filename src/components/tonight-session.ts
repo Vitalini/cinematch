@@ -7,12 +7,12 @@
 import type { Company, MoodId } from '../engine/types.ts';
 import type { SeedFilm } from '../server/api.ts';
 import type { EarlierRating } from '../server/profile.ts';
-import type { RequestPart } from '../server/request-parts.ts';
+import type { Removal } from '../server/request-parts.ts';
 import { pageIsCurrent } from './fresh-page.ts';
 import { PICKS_K, requestKey } from './pick-chain.ts';
 import type { OfferedModifier } from './SeedModifiers.tsx';
 import { companyField, type Preset } from './tonight-request.ts';
-import type { Runtime } from './TonightFilters.tsx';
+import type { Familiarity, Runtime } from './TonightFilters.tsx';
 import { levelOf, type StoredRating } from './useRatings.ts';
 
 export type Query =
@@ -29,10 +29,13 @@ export interface TonightRequest {
   runtime: Runtime;
   /** Null: not chosen, so the About you answer decides. */
   company: Company | null;
+  /** The person chose the company in the limits; false when it only repeats the preset. */
+  chosen: boolean;
+  familiarity: Familiarity;
   /** The preset the company was read against, so the same request goes out before the profile answers. */
   preset: Preset | null;
   /** The parts of the request the person took back. */
-  drop: readonly RequestPart[];
+  drop: readonly Removal[];
 }
 
 let last: TonightRequest | null = null;
@@ -47,7 +50,7 @@ export function likeQuery({ id, title, year }: SeedFilm): LikeQuery {
 }
 
 /** A request with the limits of the last one, and with every part of its own. */
-export const withLastLimits = (query: Query): TonightRequest => ({ runtime: 'any', company: null, preset: null, ...lastRequest(), drop: [], query });
+export const withLastLimits = (query: Query): TonightRequest => ({ runtime: 'any', company: null, chosen: false, familiarity: 'any', preset: null, ...lastRequest(), drop: [], query });
 
 /** "Show my picks": the taste list, inside the limits of the last request. */
 export const tasteRequest = (): TonightRequest => withLastLimits({ kind: 'taste' });
@@ -67,11 +70,12 @@ function askedFor(q: Query) {
 }
 
 /** The body of the request to the API. */
-export const requestBody = ({ query, runtime, company, preset, drop }: TonightRequest) => ({
+export const requestBody = ({ query, runtime, company, chosen, familiarity, preset, drop }: TonightRequest) => ({
   ...askedFor(query),
-  ...companyField(company, preset?.company ?? null, drop.includes('company')),
+  ...companyField(company, preset?.company ?? null, { dropped: drop.includes('company'), chosen }),
   k: PICKS_K,
   ...(runtime !== 'any' ? { maxRuntimeMin: Number(runtime) } : {}),
+  ...(familiarity !== 'any' ? { familiarity } : {}),
   ...(drop.length ? { drop: [...drop] } : {}),
 });
 

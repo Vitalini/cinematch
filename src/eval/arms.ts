@@ -139,7 +139,8 @@ export function readArms(dir: string = ARMS_DIR): ArmFile[] {
 
 const topOf = (m: ReadonlyMap<string, readonly string[]>, k = TOP) => Object.fromEntries([...m].map(([q, ids]) => [q, ids.slice(0, k)]));
 
-const scored = (items: ReadonlyArray<{ filmId: string; score: number }>): Array<[string, number]> => items.map((i) => [i.filmId, i.score]);
+/** A list with its scores, as the top-20 file keeps it. */
+export const scored = (items: ReadonlyArray<{ filmId: string; score: number }>): Array<[string, number]> => items.map((i) => [i.filmId, i.score]);
 
 /**
  * The arm on one catalogue: every golden query's top 5, the main-set baselines and the With-kids

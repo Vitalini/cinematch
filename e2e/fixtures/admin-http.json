@@ -827,6 +827,60 @@
   {
     "method": "POST",
     "url": "https://query.wikidata.org/sparql",
+    "bodyHash": "b5d256316f8ce76c4f61bb0026c9db30de4b5acdd4b627dc8403e74e55cc493f",
+    "status": 200,
+    "body": {
+      "results": {
+        "bindings": [
+          {
+            "film": {
+              "type": "literal",
+              "value": "Q900000601"
+            },
+            "value": {
+              "type": "literal",
+              "value": "Q30"
+            },
+            "kind": {
+              "type": "literal",
+              "value": "country"
+            }
+          },
+          {
+            "film": {
+              "type": "literal",
+              "value": "Q900000601"
+            },
+            "value": {
+              "type": "literal",
+              "value": "Q1860"
+            },
+            "kind": {
+              "type": "literal",
+              "value": "language"
+            }
+          },
+          {
+            "film": {
+              "type": "literal",
+              "value": "Q900000601"
+            },
+            "value": {
+              "type": "literal",
+              "value": "Q188"
+            },
+            "kind": {
+              "type": "literal",
+              "value": "language"
+            }
+          }
+        ]
+      }
+    }
+  },
+  {
+    "method": "POST",
+    "url": "https://query.wikidata.org/sparql",
     "bodyHash": "85a6b24cbc184c1c6a1136cef1d8a7307724894bed22b1ae4c2c135b89bf3346",
     "status": 200,
     "body": {

@@ -12,6 +12,7 @@ import {
   coreQuery,
   genreClosureQuery,
   labelsQuery,
+  originQuery,
   parseAwards,
   parseCore,
   parseLabels,
@@ -25,6 +26,7 @@ import {
   byQid,
   type PoolEntry,
 } from './queries.ts';
+import { parseOrigins } from './origin-table.ts';
 
 export const STEP = 'ingest';
 export const MIN_RUNTIME = 60;
@@ -221,6 +223,7 @@ export async function detailRows(
   const relations = parseRelations(await client.query(relationsQuery(qids)));
   const awards = parseAwards(await client.query(awardsQuery(qids)));
   const reviews = parseReviews(await client.query(reviewsQuery(qids)));
+  const origins = parseOrigins(await client.query(originQuery(qids)), qids);
 
   const rows: FilmRow[] = [];
   for (const e of batch) {
@@ -249,6 +252,7 @@ export async function detailRows(
       awardWins: awards.get(e.id)?.wins ?? 0,
       awardNoms: awards.get(e.id)?.noms ?? 0,
       criticScores: reviews.get(e.id) ?? [],
+      ...origins.get(e.id)!,
       wdRevid: c.wdRevid,
       fetchedAt,
       catalogVersion,
@@ -337,6 +341,8 @@ export function missingProperties(rows: FilmRow[]): string[] {
     ['P166 award received', (r) => (r.awardWins ?? 0) > 0],
     ['P1411 nominated for', (r) => (r.awardNoms ?? 0) > 0],
     ['P444 review score', (r) => (r.criticScores?.length ?? 0) > 0],
+    ['P495 country of origin', (r) => (r.countryCodes?.length ?? 0) > 0],
+    ['P364 original language', (r) => (r.languageCodes?.length ?? 0) > 0],
   ];
   return checks.filter(([, has]) => !rows.some(has)).map(([name]) => name);
 }

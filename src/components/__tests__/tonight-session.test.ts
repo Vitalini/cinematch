@@ -19,14 +19,14 @@ describe('the last request of a visit', () => {
 
   it('is none until one is kept', () => {
     expect(lastRequest()).toBeNull();
-    const request = { query: { kind: 'mood', moodId: 'cozy' }, runtime: '120', company: 'solo', preset: null, drop: [] } as const;
+    const request = { query: { kind: 'mood', moodId: 'cozy' }, runtime: '120', company: 'solo', chosen: false, familiarity: 'any', preset: null, drop: [] } as const;
     keepRequest(request);
     expect(lastRequest()).toEqual(request);
   });
 
   it('opens Tonight folded, with the mood and the limits in the bar', () => {
     expect(render()).not.toContain('folded-request');
-    keepRequest({ query: { kind: 'mood', moodId: 'cozy' }, runtime: '120', company: 'solo', preset: null, drop: [] });
+    keepRequest({ query: { kind: 'mood', moodId: 'cozy' }, runtime: '120', company: 'solo', chosen: false, familiarity: 'any', preset: null, drop: [] });
     const html = render();
     expect(html).toContain('data-testid="folded-name">Cozy<');
     expect(html).toContain('Solo · up to 120 min');
@@ -36,7 +36,7 @@ describe('the last request of a visit', () => {
   });
 
   it('quotes a typed request in the bar and keeps it in the field', () => {
-    keepRequest({ query: { kind: 'text', text: 'like Arrival, but newer' }, runtime: 'any', company: null, preset: null, drop: [] });
+    keepRequest({ query: { kind: 'text', text: 'like Arrival, but newer' }, runtime: 'any', company: null, chosen: false, familiarity: 'any', preset: null, drop: [] });
     const html = render();
     expect(html).toContain('data-testid="folded-name">“like Arrival, but newer”<');
     expect(html).toMatch(/<button[^>]*aria-label="Edit the request: “like Arrival, but newer”"[^>]*data-testid="request-change"/);
@@ -46,7 +46,7 @@ describe('the last request of a visit', () => {
 
   it('names the film in the bar, and keeps its toggles only for the same film', () => {
     const arrival = { id: 'Q1', title: 'Arrival', year: 2016 };
-    keepRequest({ query: { ...likeQuery(arrival), modifiers: ['newer'] }, runtime: 'any', company: null, preset: null, drop: [] });
+    keepRequest({ query: { ...likeQuery(arrival), modifiers: ['newer'] }, runtime: 'any', company: null, chosen: false, familiarity: 'any', preset: null, drop: [] });
     const html = render();
     expect(html).toContain('data-testid="folded-name">Like Arrival (2016)<');
     expect(html).toMatch(/<button[^>]*aria-label="Change the request: Like Arrival \(2016\)"[^>]*data-testid="request-change"/);
@@ -58,10 +58,14 @@ describe('the last request of a visit', () => {
   });
 
   it('says that a taste list comes from the answers and ratings, and keeps the limits of the last request', () => {
-    expect(tasteRequest()).toEqual({ query: { kind: 'taste' }, runtime: 'any', company: null, preset: null, drop: [] });
-    keepRequest({ query: { kind: 'text', text: 'no space films' }, runtime: '120', company: 'couple', preset: null, drop: ['company'] });
-    expect(tasteRequest()).toEqual({ query: { kind: 'taste' }, runtime: '120', company: 'couple', preset: null, drop: [] });
+    expect(tasteRequest()).toEqual({ query: { kind: 'taste' }, runtime: 'any', company: null, chosen: false, familiarity: 'any', preset: null, drop: [] });
+    keepRequest({ query: { kind: 'text', text: 'no space films' }, runtime: '120', company: 'couple', chosen: false, familiarity: 'any', preset: null, drop: ['company'] });
+    expect(tasteRequest()).toEqual({ query: { kind: 'taste' }, runtime: '120', company: 'couple', chosen: false, familiarity: 'any', preset: null, drop: [] });
     expect(requestBody(tasteRequest())).toEqual({ company: 'couple', k: 5, maxRuntimeMin: 120 });
+    // A With kids that the person chose stays known as chosen, so typed words never replace it.
+    const kids = { query: { kind: 'text', text: 'a date night thriller' }, runtime: 'any', company: 'kids', familiarity: 'any', preset: { company: 'kids', fromAnswer: true }, drop: [] } as const;
+    expect(requestBody({ ...kids, drop: [], chosen: true })).toMatchObject({ company: 'kids' });
+    expect(requestBody({ ...kids, drop: [], chosen: false })).not.toHaveProperty('company');
     keepRequest(tasteRequest());
     const html = render();
     expect(html).toContain('data-testid="folded-name">From your answers and ratings<');
@@ -106,7 +110,7 @@ describe('the ratings Taste changed', () => {
   });
 
   it('holds the place of the line from the first render only when a rating changed since this request was on screen', () => {
-    const cozy = { query: { kind: 'mood', moodId: 'cozy' }, runtime: 'any', company: null, preset: null, drop: [] } as const;
+    const cozy = { query: { kind: 'mood', moodId: 'cozy' }, runtime: 'any', company: null, chosen: false, familiarity: 'any', preset: null, drop: [] } as const;
     keepRequest(cozy);
     noteRating('Q1', null, loved);
     expect(wasShown(requestBody(cozy))).toBe(false);

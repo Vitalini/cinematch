@@ -165,6 +165,16 @@ export type FilmFacts = z.infer<typeof filmFacts>;
 /** A range as the request was read. */
 const range = <T extends z.ZodType>(end: T) => z.looseObject({ from: end.describe('The first one, included.'), to: end.describe('The last one, included.') });
 
+const condition = z.looseObject({
+  id: z.string().describe('Names this one condition. The same words give the same id.'),
+  kind: z.string().describe('`country_in`, `country_out`, `language_in`, `language_out`, `genre_out`, `minutes` or `less_known` (the best-known quarter of the films is out). More kinds can follow.'),
+  codes: z.array(z.string()).optional().describe('ISO codes of the countries or languages, and of former states. A film with one of them meets an `_in` condition and fails an `_out` one.'),
+  names: z.array(z.string()).optional().describe('The English names of `codes`, in the same order.'),
+  genre: z.string().optional().describe('The genre no pick has.'),
+  maxRuntimeMin: z.number().optional().describe('The longest film this condition admits, in minutes.'),
+});
+export type PublicCondition = z.infer<typeof condition>;
+
 const understood = z.looseObject({
   mood: z.enum(MOOD_IDS).optional().describe('The mood.'),
   company: z.enum(COMPANIES).optional().describe('Who watches.'),
@@ -195,6 +205,9 @@ const understood = z.looseObject({
     .optional()
     .describe('Few films for children fit the mood: the first `fit` picks do, the rest fit these close moods.'),
   dropped: z.array(z.string()).optional().describe('Phrases of the text that changed nothing.'),
+  conditions: z.array(condition).optional().describe('The hard conditions of the text. Every pick meets all of them, and a film without the fact fails (but for a genre).'),
+  unused: z.array(z.string()).optional().describe('Words of the text that no rule uses as a limit: "silent", or a place no condition can name.'),
+  notReady: z.array(z.string()).optional().describe('The ids of country and language conditions. The server does not have these facts yet, so there are no picks.'),
   unclear: z.literal(true).optional().describe('The text could not be read, or names a film outside the age band or a person with no film in it: there are no picks.'),
 });
 export type PublicUnderstood = z.infer<typeof understood>;

@@ -4,11 +4,15 @@ import type { Db } from '../db/client.ts';
 import { NO_FILTERS } from '../engine/filters.ts';
 import { freshWindow } from '../engine/fresh.ts';
 import { MOOD_GENRES, MOODS } from '../engine/moods.ts';
-import type { Axes, CandidateSource, Company, MoodId, RecommendRequest, SeedModifier } from '../engine/types.ts';
+import type { Axes, CandidateSource, MoodId, RecommendRequest, SeedModifier } from '../engine/types.ts';
 import { dot, meanUnit } from '../engine/vector.ts';
 import { textArray } from './candidates.ts';
-import { KIDS_RE } from './kids-words.ts';
+import { conditionFields, lessKnownPhrase, LIMIT_RE, limitMinutes, minutesItem, OTHER_LENGTH_RE, readOrigins, refusedLimits, type Condition, type OriginReading } from './conditions.ts';
+import { KIDS_RE, kidsPhrase } from './kids-words.ts';
+import { negationScopes, REFUSED, SPEAKER } from './negation-scope.ts';
+import { readRefusals, type Refusals } from './refusals.ts';
 import type { TextNames, TitleHit } from './text-names.ts';
+import { AXIS_WORDS, COMPANY_RULES, DECADE_WORDS, ERA_RE, LESSER_KNOWN_RE, MOOD_CUE_RE, NAMED_ONLY, NEW_WORDS, paint, PROTECTED, ROMCOM, SHORT_RE, TEXT_GENRES, type Span } from './text-words.ts';
 import { GENRE_THEME_IDS, type GenreTheme } from './theme-ids.ts';
 
 /** "short" with no number means at most this many minutes. */
@@ -36,10 +40,16 @@ export interface ParsedText {
   request: Partial<Omit<RecommendRequest, 'k'>>;
   /** Text left after the rules, embedded into `queryVector` when it carries content. */
   rest: string;
+  /** The text outside its negations, for a reader other than the rules; absent when it refuses nothing. */
+  wish?: string;
   /** The rule words the request applies, in reading order; absent when none. */
   applied?: AppliedWord[];
   /** The phrases the rules understood and left out; absent when none. */
   dropped?: DroppedPhrase[];
+  /** The hard conditions of the text, each with its own id; the request fields that enforce them follow from them. Absent when none. */
+  conditions?: Condition[];
+  /** Words that set nothing: a country no rule can place, "about 2 hours", a trait the catalogue does not know. Absent when none. */
+  unused?: string[];
   /** The recency word or the year the text names; absent when none. */
   recency?: Recency;
   /** The embedded text has words no rule reads: the picks also rank by their meaning. */
@@ -62,49 +72,13 @@ export interface ParseDeps {
   names: TextNames;
 }
 
-const WORD_NUMBERS: Record<string, number> = { an: 1, a: 1, one: 1, two: 2, three: 3 };
-const RUNTIME_RE =
-  /\b(?:under|less than|at most|no more than|up to|within|max(?:imum)?|shorter than|below)\s+(\d+(?:\.\d+)?|an?|one|two|three)\s*(minutes?|mins?|hours?|hrs?|h)\b/i;
-const SHORT_RE = /\bshort\b/i;
-const COMPANY_RULES: Array<[Company, RegExp]> = [
-  ['kids', KIDS_RE],
-  ['couple', /\b(?:for two|for the two of us|date(?: night)?|couple|with my (?:partner|girlfriend|boyfriend|wife|husband))\b/i],
-  ['solo', /\b(?:alone|by myself|on my own|solo)\b/i],
-];
 /** Asking for a documentary lets documentaries in; the word stays in the embedded text. */
 const DOCUMENTARY_RE = /\b(?:documentar(?:y|ies)|docs?)\b/i;
-/** Asking for lesser-known films swaps the popularity and novelty weights. */
-const LESSER_KNOWN_RE = /\b(?:lesser[- ]known|little[- ]known|hidden gems?|obscure|underrated|under the radar)\b/i;
-/** Words in free text that name a genre bucket: a topic, not a mood. */
-const TEXT_GENRES: Array<[RegExp, string]> = [
-  [/\bhorror\b/i, 'horror'],
-  [/\bwar\b|\bsoldiers?\b/i, 'war'],
-  [/\bsports?\b/i, 'sport'],
-  [/\bmusic(?:al)?s?\b/i, 'music'],
-  [/\bdocumentar(y|ies)\b/i, 'documentary'],
-  [/\bheist\b|\bcrime\b|\bgangsters?\b/i, 'crime'],
-  [/\bcourtroom\b|\btrial\b|\bdrama\b/i, 'drama'],
-  [/\bspace\b|\bsci[- ]?fi\b|\bscience fiction\b/i, 'science_fiction'],
-  [/\bfunny\b|\bcomed(y|ies)\b/i, 'comedy'],
-  [/\broman(ce|tic)\b/i, 'romance'],
-  [/\bthrillers?\b/i, 'thriller'],
-  [/\badventure\b|\broad trip\b/i, 'adventure'],
-  [/\bmyster(y|ies)\b/i, 'mystery'],
-  [/\bwesterns?\b/i, 'western'],
-  [/\bfantasy\b/i, 'fantasy'],
-];
-
 /** Every genre bucket a free-text request can name. */
 export const TEXT_GENRE_BUCKETS = [...new Set(TEXT_GENRES.map(([, b]) => b))];
 
 /** Genre buckets named in the text. */
 export const textGenres = (text: string) => TEXT_GENRES.filter(([re]) => re.test(text)).map(([, b]) => b);
-
-/** Genre themes the text can name that `TEXT_GENRES` leaves out, so they never become a genre filter. */
-const NAMED_ONLY: Array<[RegExp, GenreTheme]> = [
-  [/\baction\b/i, 'action'],
-  [/\banimat(?:ed|ion)\b|\bcartoons?\b|\banime\b/i, 'animation'],
-];
 
 /** The genre themes a text names, in theme order. They lift a never genre and filter nothing. */
 export function namedGenres(text: string): GenreTheme[] {
@@ -139,6 +113,9 @@ function trimTitle(title: string): string {
   return ws.join(' ');
 }
 
+/** The words a title candidate ends at: a new clause or a negation, as in "Arrival without the ending". */
+const TITLE_END_RE = new RegExp(String.raw`${CLAUSE_RE.source}|\s+${REFUSED}\b.*$`, 'iu');
+
 interface SeedPhrase {
   /** Title candidates, the longest first. */
   titles: string[];
@@ -165,7 +142,7 @@ function parseSeed(text: string): SeedPhrase | null {
   const seed = cleaned.match(SEED_RE);
   if (!seed) return null;
   const full = trimTitle(seed[1]!.trim());
-  const clipped = trimTitle(full.replace(CLAUSE_RE, '').trim());
+  const clipped = trimTitle(full.replace(TITLE_END_RE, '').trim());
   const titles = [full, clipped].filter((t, i, all) => t && all.indexOf(t) === i && mayBeTitle(t));
   if (titles.length === 0) return null;
   return {
@@ -182,13 +159,6 @@ function parseSeed(text: string): SeedPhrase | null {
 const FILLER = new Set(['a', 'an', 'the', 'film', 'movie', 'something', 'me', 'i', 'want', 'watch', 'to', 'tonight', 'please', 'some', 'show', 'give', 'find', 'one', 'with', 'for']);
 
 const cut = (text: string, match: RegExpMatchArray) => (text.slice(0, match.index) + ' ' + text.slice(match.index! + match[0].length)).replace(/\s+/g, ' ').trim();
-
-const DECADE_WORDS: Record<string, number> = { thirties: 1930, forties: 1940, fifties: 1950, sixties: 1960, seventies: 1970, eighties: 1980, nineties: 1990 };
-/**
- * A decade: "1970s" (1920s to 2020s), "'70s" ('20s to '90s), "70s" (30s to 90s, 00s, 10s) or
- * "seventies". After "her", "his", "my" and the like it is an age ("a woman in her 30s"), not a decade.
- */
-const ERA_RE = /(?<!\b(?:her|his|my|their|your|our)\s+)(?<![\w'’])(?:(19[2-9]0|20[0-2]0)s|['’]([2-9]0)s|['’]?(00|10|[3-9]0)s|(thirties|forties|fifties|sixties|seventies|eighties|nineties))\b/i;
 
 /** The years of the decade a text names, or null. Two-digit decades are the 1900s, except 00s and 10s. */
 export function readEra(text: string): { from: number; to: number } | null {
@@ -213,15 +183,17 @@ function firstHit(phrases: readonly string[], look: (phrase: string) => TitleHit
 const escapeRegExp = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 /** Where the catalog title of the text's seed phrase stands in the text, or null. */
-function titleSpan(text: string, names: TextNames): [number, number] | null {
+export function titleSpan(text: string, names: TextNames): [number, number] | null {
   const seed = parseSeed(text);
   const found = seed && firstHit(seed.titles, (t) => names.title(t));
   const m = found && text.match(new RegExp(words(found.phrase).map(escapeRegExp).join('\\s+'), 'i'));
   return m ? [m.index!, m.index! + m[0].length] : null;
 }
 
+/** "like a Danish film" and "like Danish films" describe a film; they name none. */
+const DESCRIBES_RE = /^(?:an?|some|any)\s|\b(?:films?|movies?)$/;
 /** A seed phrase that reads as a title the catalog lacks: a capitalised word, and no genre, feel or mood word. */
-const looksLikeTitle = (phrase: string) => /\p{Lu}/u.test(phrase) && namedGenres(phrase).length === 0 && !wordAxes(phrase) && !MOOD_CUE_RE.test(phrase);
+const looksLikeTitle = (phrase: string) => !DESCRIBES_RE.test(phrase) && /\p{Lu}/u.test(phrase) && namedGenres(phrase).length === 0 && !wordAxes(phrase) && !MOOD_CUE_RE.test(phrase);
 const SHORTER_RE = /\bshorter\b/i;
 const NEWER_RE = /\bnewer\b/i;
 
@@ -240,31 +212,31 @@ export function parseRules(text: string, names: TextNames): ParsedText {
   let title = titleSpan(rest, names);
   const outside = (re: RegExp) => [...rest.matchAll(new RegExp(re.source, 'gi'))].find((m) => !title || m.index + m[0].length <= title[0] || m.index >= title[1]);
 
-  const rt = outside(RUNTIME_RE);
-  if (rt) {
-    const n = Number(rt[1]) || WORD_NUMBERS[rt[1]!.toLowerCase()]!;
-    out.maxRuntimeMin = Math.round(/^h/i.test(rt[2]!) ? n * 60 : n);
-    rest = cut(rest, rt);
-  } else {
-    const short = outside(SHORT_RE);
-    if (short) {
-      out.maxRuntimeMin = SHORT_MIN;
-      rest = cut(rest, short);
-    }
+  const conditions: Condition[] = [];
+  const setMinutes = (max: number) => conditions.some((c) => c.kind === 'minutes' && c.max === max) || conditions.push(minutesItem(max));
+  for (let limit = outside(LIMIT_RE); limit; limit = outside(LIMIT_RE)) {
+    setMinutes(limitMinutes(limit[0]));
+    rest = cut(rest, limit);
+    title = titleSpan(rest, names);
   }
-  if (out.maxRuntimeMin != null && title) title = titleSpan(rest, names);
+  const short = outside(SHORT_RE);
+  if (short) {
+    setMinutes(SHORT_MIN);
+    rest = cut(rest, short);
+    title = titleSpan(rest, names);
+  }
 
-  for (const [company, re] of COMPANY_RULES) {
-    const m = outside(re);
-    if (m) {
-      out.company = company;
-      rest = cut(rest, m);
-      break;
-    }
+  const untitled = title ? paint(rest, [title], PROTECTED) : rest;
+  if (lessKnownPhrase(untitled)) conditions.push({ id: 'lesser_known', kind: 'less_known' });
+  const lengths = [...untitled.matchAll(new RegExp(OTHER_LENGTH_RE.source, 'gi'))].map((m) => m[0]);
+  const companies = [['kids', kidsPhrase(untitled)] as const, ...COMPANY_RULES.map(([company, re]) => [company, untitled.match(re)] as const)];
+  const [company, phrase] = companies.find(([, m]) => m) ?? [];
+  if (phrase) {
+    out.company = company;
+    rest = cut(rest, phrase);
   }
 
   if (DOCUMENTARY_RE.test(rest)) out.includeDocumentaries = true;
-  if (LESSER_KNOWN_RE.test(rest)) out.lesserKnown = true;
   const era = readEra(rest);
   if (era) out.years = era;
 
@@ -281,13 +253,13 @@ export function parseRules(text: string, names: TextNames): ParsedText {
   }
 
   if (!out.seed) {
-    if (SHORTER_RE.test(rest)) out.maxRuntimeMin ??= SHORT_MIN;
+    if (SHORTER_RE.test(rest) && !conditions.some((c) => c.kind === 'minutes')) setMinutes(SHORT_MIN);
     const newer = rest.match(NEWER_RE);
     if (newer) dropped.push({ phrase: newer[0], reason: 'needs_film' });
   }
   for (const phrase of new Set([...rest.matchAll(SERIES_RE)].map((m) => m[0]))) dropped.push({ phrase, reason: 'series' });
 
-  return { request: out, rest, ...answer, ...(dropped.length ? { dropped } : {}) };
+  return { request: { ...out, ...conditionFields(conditions) }, rest, ...answer, ...(conditions.length && { conditions }), ...(lengths.length && { unused: lengths }), ...(dropped.length ? { dropped } : {}) };
 }
 
 /** The words of a text that are not filler, lower-cased. Accented letters stay inside their word ("Amélie"). */
@@ -355,28 +327,6 @@ export function nearestMood(queryVector: Float32Array, moods: ReadonlyArray<{ id
   return first && (!second || first.cos - second.cos >= MOOD_MARGIN) ? first.id : null;
 }
 
-const LOW = 0;
-const HIGH = 1;
-/**
- * Common words for how a film feels, mapped onto the axes, and the rule word some of them apply.
- * Mapping terms through the embedding read "gritty war" as fast and "a clever twist" as fast and
- * easy, so the axes come from these words only. Without a seed, "lighter", "darker" and "faster"
- * read as "light", "dark" and "fast" (with a seed they are its modifiers and leave the text).
- */
-const AXIS_WORDS: Array<[RegExp, Partial<Axes>, AppliedWord?]> = [
-  [/\b(?:gritty|grim|bleak|brutal|dark|darker|grimy|sinister|disturbing|depressing|violent)\b/i, { tone: HIGH }],
-  [/\b(?:sad|heartbreaking|tragic|tear-?jerker|melancholy|melancholic|weepy)\b/i, { tone: 0.75, intensity: HIGH }],
-  [/\b(?:light|lighter|light-?hearted|upbeat|cheerful|happy|sunny|silly|goofy|wholesome|uplifting)\b/i, { tone: LOW }],
-  [/\bslow(?!-burn)\b/i, { pace: LOW }, 'slow'],
-  [/\b(?:quiet|contemplative|meditative|unhurried)\b/i, { pace: LOW }],
-  [/\bslow-burn\b/i, { pace: 0.25 }, 'slow'],
-  [/\bfast[- ]paced\b/i, { pace: HIGH }, 'fast'],
-  [/\b(?:fast(?![- ]paced)|faster|action-packed|frantic|energetic|non-?stop|high-octane)\b/i, { pace: HIGH }],
-  [/\b(?:intense|harrowing|gripping|heavy|devastating|draining)\b/i, { intensity: HIGH }],
-  [/\btired\b|\b(?:relaxing|chill|easy|low-?key|breezy|lazy|undemanding|mindless)\b/i, { intensity: LOW, complexity: LOW }],
-  [/\bmakes? (?:me|you|us) think\b|\b(?:thought-?provoking|cerebral|complex|clever|twist(?:s|y)?|mind-?bending|puzzling|philosophical|smart)\b/i, { complexity: HIGH }],
-  [/\b(?:simple|straightforward|predictable|easy to follow)\b/i, { complexity: LOW }],
-];
 const AXIS_WORD_MATCHERS = AXIS_WORDS.map(([re, axes, applies]) => ({ re: new RegExp(re.source, 'gi'), axes, applies }));
 
 /**
@@ -410,75 +360,64 @@ export function readFeel(text: string): { axes: Partial<Axes> | null; applied: A
 /** The axes named by the feel words of a text (`readFeel`). */
 export const wordAxes = (text: string): Partial<Axes> | null => readFeel(text).axes;
 
-/** "not", "no", "nothing", "without" or "never", then at most one of "a", "an", "too", "very", "overly", "so". */
-const NEG = String.raw`\b(?:not|no|nothing|without|never)(?:\s+(?:a|an|too|very|overly|so))?\s+`;
-/** Negated words that the rules apply: "not depressing" bounds the tone, "no horror" leaves horror out. */
-const NEGATED: Array<[RegExp, AppliedWord]> = [
-  [new RegExp(`${NEG}(?:depressing|sad|bleak|dark|grim|gloomy)\\b`, 'gi'), 'not_dark'],
-  [new RegExp(`${NEG}(?:scary|creepy|spooky|frightening|horror)\\b`, 'gi'), 'not_scary'],
-];
-/** Any other negated feel word: understood, not applied. */
-const NEGATED_UNSUPPORTED = new RegExp(`${NEG}(?:${AXIS_WORDS.map(([re]) => re.source).join('|')})`, 'gi');
-/** "romcom", "rom-com", "romantic comedy" and their plurals: not wanting one leaves romance out and comedy in. */
-const ROMCOM = String.raw`(?:rom[- ]?coms?|romantic\s+comed(?:y|ies))\b`;
-/** Negated genre words ("not a western", "no musicals"): the request leaves that genre out, and the word names nothing. */
-const NEGATED_GENRES: ReadonlyArray<[RegExp, string]> = [
-  [new RegExp(`${NEG}${ROMCOM}`, 'gi'), 'romance'],
-  ...[...TEXT_GENRES, ...NAMED_ONLY].map(([re, genre]): [RegExp, string] => [new RegExp(`${NEG}(?:${re.source})`, 'gi'), genre]),
-];
-
-/** What the negations of a text say: the text without them, the rule words they apply, the phrases left out and the genres they rule out. */
-export interface Negations {
+/** What the negations and the countries of a text say. */
+export interface Negations extends Pick<OriginReading, 'unused' | 'read'> {
+  /** The text outside its negations. */
   text: string;
+  /** The rule words the negations apply. */
   applied: AppliedWord[];
+  /** The words inside a negation that no rule applies. */
   dropped: DroppedPhrase[];
-  /** Each negated genre with its phrase, in the order of `NEGATED_GENRES`. */
-  genres: Array<{ genre: string; phrase: string }>;
+  /** The country and language conditions, then each genre left out. */
+  conditions: Condition[];
 }
 
 /** Spaces and the commas a removed phrase leaves behind: "funny, , short" is "funny, short". */
 const tidy = (text: string) => text.replace(/\s+/g, ' ').replace(/\s*[,;](?:\s*[,;])+/g, ',').replace(/^[\s,;]+|[\s,;]+$/g, '');
 
-/**
- * Reads and removes the negations of a text: the words after them set no axis, genre or mood,
- * and the embedded text drops them (embeddings do not read "not"). A negated dark or scary word
- * applies a rule, a negated genre rules the genre out, and any other negated feel word is dropped.
- */
-export function readNegations(text: string): Negations {
-  const applied: AppliedWord[] = [];
-  let left = text;
-  for (const [re, word] of NEGATED) {
-    left = left.replace(re, () => {
-      if (!applied.includes(word)) applied.push(word);
-      return ' ';
-    });
-  }
-  const dropped = [...left.matchAll(NEGATED_UNSUPPORTED)].map((m): DroppedPhrase => ({ phrase: m[0].trim(), reason: 'not_supported' }));
-  left = left.replace(NEGATED_UNSUPPORTED, ' ');
-  const genres: Negations['genres'] = [];
-  for (const [re, genre] of NEGATED_GENRES) {
-    left = left.replace(re, (phrase) => {
-      genres.push({ genre, phrase: phrase.trim() });
-      return ' ';
-    });
-  }
-  return { text: tidy(left), applied, dropped, genres };
+/** The parts of `spans` that no span of `taken` covers. */
+const uncovered = (spans: readonly Span[], taken: readonly Span[]): Span[] =>
+  taken.reduce<Span[]>((left, [from, to]) => left.flatMap(([a, b]): Span[] => (to <= a || from >= b ? [[a, b]] : [...(a < from ? [[a, from] as const] : []), ...(to < b ? [[to, b] as const] : [])])), [...spans]);
+
+/** Words around a refused wish that name nothing: "films that are", "at all, please". */
+const REFUSED_FILLER = new Set(['films', 'movies', 'ones', 'stuff', 'any', 'anything', 'that', "that's", 'is', 'are', "it's", 'be', 'in', 'mood', 'at', 'all', 'of', 'too', 'so', 'very', 'really', 'thanks', "i'm", 'am', 'we', 'would']);
+const JOINING_RE = /^[\s,;/&]*(?:(?:and|or|nor)\b[\s,;/&]*)*|(?:[\s,;/&]+(?:and|or|nor|please|tonight))*[\s,;/&]*$/gi;
+const SPEAKER_RE = new RegExp(String.raw`^\s*${SPEAKER}`, 'i');
+const HEADS_RE = new RegExp(REFUSED, 'giu');
+/** The part of a text a note names, without the joining words around it; null when it names nothing. */
+function refusedPhrase(text: string, [from, to]: Span): string | null {
+  const phrase = text.slice(from, to).replace(SPEAKER_RE, '').replace(JOINING_RE, '');
+  return contentWords(phrase.replace(HEADS_RE, ' ')).some((w) => !REFUSED_FILLER.has(w)) ? phrase : null;
 }
 
 /**
- * The genres a request leaves out: horror on a negated scary word, and each negated genre unless
- * `text` (what the request asks for) names the same genre. Then the ask wins and the negation is
- * dropped as a conflict with that word: "a funny film, not a comedy" stays a comedy.
+ * Reads and removes the negations of a text. Nothing inside the scope of one is read as a wish, and
+ * the embedded text drops it (embeddings do not read "not"). A negated country, language or genre
+ * rules it out, a negated dark or scary word applies a rule, "no more than two hours" stays as a
+ * time limit, and every other word of the scope is named as not used. The words of `titles` are no
+ * negations and name no country.
  */
-export function leftOutGenres(negations: Negations, text: string): { without: string[]; dropped: DroppedPhrase[] } {
-  const without = new Set<string>(negations.applied.includes('not_scary') ? ['horror'] : []);
-  const dropped: DroppedPhrase[] = [];
-  for (const { genre, phrase } of negations.genres) {
-    const asked = TEXT_GENRES.find(([re, g]) => g === genre && re.test(text));
-    if (asked) dropped.push({ phrase, reason: 'conflict', with: text.match(asked[0])![0] });
-    else without.add(genre);
-  }
-  return { without: [...without].sort(), dropped };
+export function readNegations(text: string, titles: readonly Span[] = []): Negations {
+  const untitled = paint(text, titles, PROTECTED);
+  const limits = refusedLimits(untitled);
+  const scopes = uncovered(negationScopes(untitled), limits);
+  let refusals: Refusals | undefined;
+  const { conditions, unused, read, negated } = readOrigins(untitled, (origins) => [...(refusals = readRefusals(untitled, origins)).spans, ...scopes]);
+  const { applied, genres, spans } = refusals!;
+  const refused = [...negated, ...spans];
+  if (applied.includes('not_scary')) conditions.push({ id: 'not_scary', kind: 'genre_out', genre: 'horror' });
+  for (const genre of [...new Set(genres)].sort()) conditions.push({ id: `genre_out:${genre}`, kind: 'genre_out', genre });
+  return {
+    text: tidy(paint(untitled, [...refused, ...scopes], ' ').replace(/#/g, (_, at: number) => text[at]!)),
+    applied: [...new Set(applied)],
+    dropped: uncovered(scopes, refused).flatMap((span): DroppedPhrase[] => {
+      const phrase = refusedPhrase(text, span);
+      return phrase ? [{ phrase, reason: 'not_supported' }] : [];
+    }),
+    conditions,
+    unused,
+    read,
+  };
 }
 
 /** An axis limit, at level 3 of the 1-5 scale: "slow" keeps pace at most this, "fast-paced" at least. */
@@ -492,7 +431,7 @@ const MOOD_WORDS = new Set([
   ...['cosy', 'fun', 'warm', 'heartwarming', 'sweet', 'gentle', 'tense', 'suspenseful', 'exciting', 'thrilling', 'creepy', 'spooky', 'moving', 'touching', 'emotional', 'inspiring'],
   ...['in', 'mood', 'kind', 'feel', 'feeling', 'really', 'very', 'so', 'quite', 'pretty', 'nice', "i'm", "i'd", 'like'],
 ]);
-const NO_TOPIC_PHRASES = [RUNTIME_RE, SHORT_RE, LESSER_KNOWN_RE, ...COMPANY_RULES.map(([, re]) => re), ...AXIS_WORDS.map(([re]) => re)].map((re) => new RegExp(re.source, 'gi'));
+const NO_TOPIC_PHRASES = [LIMIT_RE, SHORT_RE, LESSER_KNOWN_RE, KIDS_RE, ...COMPANY_RULES.map(([, re]) => re), ...AXIS_WORDS.map(([re]) => re)].map((re) => new RegExp(re.source, 'gi'));
 
 /**
  * True when the text names a topic: a genre, style, era, subject, title or person. Text that
@@ -500,6 +439,7 @@ const NO_TOPIC_PHRASES = [RUNTIME_RE, SHORT_RE, LESSER_KNOWN_RE, ...COMPANY_RULE
  * ("something cozy under 100 minutes", "slow and dark"). Any other word counts as a topic.
  */
 export function namesTopic(text: string): boolean {
+  if (onlyLessKnown(text, NO_TOPIC_PHRASES)) return false;
   const left = NO_TOPIC_PHRASES.reduce((t, re) => t.replace(re, ' '), text);
   return contentWords(left).some((w) => !CONNECTIVES.has(w) && !MOOD_WORDS.has(w));
 }
@@ -511,15 +451,16 @@ export function readTopic(text: string, request: ParsedText['request']): void {
   if (named.length) request.namedGenres = named;
 }
 
-/** Words that ask for a mood. A text needs one of them, a feel word or a genre of the mood to keep a nearest mood. */
-const MOOD_CUE_RE =
-  /\b(?:cozy|cosy|laugh|adrenaline|edge|scary|scare|think|cry|dark|gritty|epic|calm|beautiful|fun|warm|heartwarming|sweet|gentle|tense|suspenseful|exciting|thrilling|creepy|spooky|moving|touching|emotional|inspiring|feel[- ]good)\b/i;
-
 /** Every phrase some rule reads, and the words that ask for nothing: what is left is ranked by meaning. */
 const RULE_PHRASES = [...NO_TOPIC_PHRASES, ERA_RE, SERIES_RE, MODIFIER_RE, DOCUMENTARY_RE, MOOD_CUE_RE, ...TEXT_GENRES.map(([re]) => re), ...NAMED_ONLY.map(([re]) => re)].map(
   (re) => new RegExp(re.source, 'gi'),
 );
 const OTHER_FILLER = new Set(['films', 'movies', 'picture', 'pictures', 'by', 'from', 'directed', 'about']);
+
+const LESS_KNOWN_PHRASES = [new RegExp(LESSER_KNOWN_RE.source, 'gi')];
+/** True when "less widely known films" is all a text holds beside `phrases`: it sets the bound of the form's field, and no meaning to rank by. */
+const onlyLessKnown = (text: string, phrases = LESS_KNOWN_PHRASES) =>
+  LESSER_KNOWN_RE.test(text) && contentWords(phrases.reduce((t, re) => t.replace(re, ' '), text)).every((w) => CONNECTIVES.has(w) || OTHER_FILLER.has(w));
 
 /** The words of a text that no rule reads and that are not filler, lower-cased. */
 export function otherWords(text: string): string[] {
@@ -527,15 +468,18 @@ export function otherWords(text: string): string[] {
   return contentWords(left).filter((w) => !CONNECTIVES.has(w) && !MOOD_WORDS.has(w) && !OTHER_FILLER.has(w));
 }
 
-/** The words of the embedded text that no rule reads: a typed year stays in the text but is read. */
-const unreadWords = (out: ParsedText) => otherWords(out.rest).filter((w) => w !== String(out.recency));
+/** The words of the embedded text that no rule reads: a typed year and the words of a country condition (`places`) stay in the text but are read. */
+const unreadWords = (out: ParsedText, places: readonly string[]) => {
+  const read = new Set(places.flatMap(contentWords));
+  return otherWords(out.rest).filter((w) => w !== String(out.recency) && !read.has(w));
+};
 
 /**
  * Reads the person the rest of a text names (`TextNames.person`): their films become the
  * request's `onlyIds`, and their name and the filler around it leave the embedded text.
  */
-function readPerson(out: ParsedText, names: TextNames): void {
-  const person = names.person(out.rest, unreadWords(out));
+function readPerson(out: ParsedText, names: TextNames, places: readonly string[]): void {
+  const person = names.person(out.rest, unreadWords(out, places));
   if (!person) return;
   out.request.onlyIds = person.filmIds;
   out.person = { id: person.id, name: person.name, role: person.role };
@@ -545,13 +489,10 @@ function readPerson(out: ParsedText, names: TextNames): void {
 
 /** Words that stand for a film. */
 const FILM_WORDS = String.raw`\b(?:(?:short|family|feature)\s+)?(?:films?|movies?|pictures?|flicks?|releases?)\b`;
-const NEW_WORDS = String.raw`\b(?:(?:brand[- ])?new|(?:most\s+)?recent|latest)\b`;
 /** A movement, a season and the places whose names start with "New". */
 const NOT_NEW = String.raw`(?!\s+(?:wave|age|hollywood|years?(?:['’]s)?|york|orleans|zealand|england|jersey|mexico|delhi|guinea|hampshire)\b)`;
 /** Words before "new" that make it a subject or a person: "about a new romance", "I am new, a comedy please". Not "how about a new comedy". */
 const NOT_ASKED = String.raw`(?<!(?<!\b(?:how|what)\s+)\babout\s+(?:an?\s+|the\s+)?|\b(?:am|are|someone|somewhere)\s+|\b(?:i['’]m|we['’]re|you['’]re)\s+)`;
-/** Words that refuse what follows: "no films from 2025", "I don't want new movies", "anything but new films". Not "why not a new comedy". */
-const REFUSED = String.raw`(?:(?<!\bwhy\s+)\bnot|\b(?:no|nothing|without|never|avoid|skip|except(?:\s+for)?|excluding|(?:any|every)thing\s+but|(?:other|rather)\s+than|(?:do\s+not|don['’]?t)\s+(?:want|like|need|show(?:\s+me)?)))(?:\s+(?:an?|any|anything|the|really|too|very|so|overly|to\s+(?:see|watch)))*`;
 /** Adjectives of a film that no other rule reads: where it is from, how good it is, what form it has. */
 const FILM_ADJECTIVES = [
   String.raw`(?:(?:north|south|west|east|latin)\s+)?(?:african|american|asian|european|korean)`,
@@ -572,7 +513,7 @@ const NOT_A_FILM_KIND = 'a|an|the|and|or|but|to|in|at|on|for|with|of|from|by|as|
  */
 const NEW_FILM_RE = new RegExp(
   [
-    String.raw`(?<!${REFUSED}\s+)${NOT_ASKED}(?<new>${NEW_WORDS})${NOT_NEW}(?:\s*,|\s+and\b)?(?=\s+(?:`,
+    String.raw`${NOT_ASKED}(?<new>${NEW_WORDS})${NOT_NEW}(?:\s*,|\s+and\b)?(?=\s+(?:`,
     String.raw`(?:(?:critically\s+|really\s+|very\s+)?(?:${FILM_ADJECTIVES})(?:[- ]language)?(?:\s*,\s*(?:and\s+)?|\s+(?:and\s+)?))*(?:(?:${FILM_NOUNS})\s+)?`,
     `(?:${[FILM_WORDS, ROMCOM, MOOD_CUE_RE.source, ERA_RE.source, ...[...TEXT_GENRES, ...NAMED_ONLY, ...AXIS_WORDS].map(([re]) => re.source)].join('|')})`,
     String.raw`|(?<kind>(?!(?:${NOT_A_FILM_KIND})\b)[\p{L}'’-]+)\s+${FILM_WORDS}))`,
@@ -581,19 +522,19 @@ const NEW_FILM_RE = new RegExp(
 );
 /** "something new", "anything new" and "what's new", which name no film word. Not "new to me": that film may be old. */
 const ASKED_NEW_RE = new RegExp(
-  String.raw`(?:(?<=\b(?:something|anything)\s+)(?<!${REFUSED}\s+(?:something|anything)\s+)${NEW_WORDS}|\bwhat(?:['’]?s|\s+is)\s+new\b)${NOT_NEW}(?!\s+to\s+(?:me|us|him|her|them)\b)`,
+  String.raw`(?:(?<=\b(?:something|anything)\s+)${NEW_WORDS}|\bwhat(?:['’]?s|\s+is)\s+new\b)${NOT_NEW}(?!\s+to\s+(?:me|us|him|her|them)\b)`,
   'gi',
 );
 /**
  * A year from 1920, "this year" or "last year", with the words that join it. The groups before and
  * after it say when it is no single release year: a setting or a subject ("set in 1944", "about
  * the 2008 crisis", "the war of 1944", "born in 2015"), one end of a range ("before 2010", "2015 or
- * later") or a year that is not wanted ("no films from 2025").
+ * later").
  */
 const DATE_RE = new RegExp(
   [
     String.raw`(?<setting>\b(?:(?:set|place|happens|happening)\s+(?:in|during|around)|about|born\s+in|(?:war|crisis|revolution|uprising|battle|spring|summer|autumn|fall|winter)\s+of)\s+(?:the\s+)?(?:year\s+)?)?`,
-    String.raw`(?<from>(?:\b(?:before|after|since|until|till|than|by|pre|post|up\s+to|through|prior\s+to)|${REFUSED}(?:\s+${NEW_WORDS})?(?:\s+${FILM_WORDS})?)(?:\s+(?:from|in))?[\s-]+)?`,
+    String.raw`(?<from>(?:\b(?:before|after|since|until|till|than|by|pre|post|up\s+to|through|prior\s+to))(?:\s+(?:from|in))?[\s-]+)?`,
     String.raw`(?:\b(?:released|from|in|of|the\s+year)\s+)*`,
     String.raw`(?:(?<![\w'’$£€])(?<!\d[.,])(?<year>19[2-9]\d|20\d\d)(?![\w'’])|(?<!\bthe\s+)\b(?<word>this|last)\s+year(?:['’]s)?\b(?!\s+of\b))`,
     String.raw`(?<onwards>\s*(?:\+|onwards?\b|(?:or|and)\s+(?:later|newer|after|older|earlier|before)\b))?`,
@@ -609,9 +550,19 @@ function titleSpans(text: string, names: TextNames): { seed: [number, number] | 
   };
   // A capitalised seed phrase or a bare number is a title also when the catalogue lacks it ("like 1984").
   const unknown = parseSeed(text)?.titles.at(-1);
-  const seed = titleSpan(text, names) ?? (unknown && /\p{Lu}|^\d+$/u.test(unknown) ? spanOf(unknown) : null);
+  const seed = titleSpan(text, names) ?? (unknown && !DESCRIBES_RE.test(unknown) && /\p{Lu}|^\d+$/u.test(unknown) ? spanOf(unknown) : null);
   const alone = [text.trim(), text.replace(MODIFIER_RE, ' ').replace(CLAUSE_RE, '').trim()].find((p) => p !== '' && names.wholeTitle(p));
   return { seed, whole: alone ? spanOf(alone) : null };
+}
+
+/** "a Serbian film" asks for a country, although a film has that title; "A Serbian Film" names it. */
+const asksOrigin = (phrase: string) => /\s(?:films?|movies?)$/.test(phrase) && readOrigins(phrase).conditions.length > 0;
+
+/** The titles whose words ask for nothing. An alternate title that is the whole text is read by the rules first (`parseText`). */
+function titlesIn(text: string, names: TextNames): Span[] {
+  const { seed, whole } = titleSpans(text, names);
+  const read = whole && !asksOrigin(text.slice(...whole)) && !names.altTitle(text.slice(...whole)) ? whole : null;
+  return [seed, read].filter((span) => span != null);
 }
 
 /**
@@ -691,14 +642,13 @@ export function withReleaseBound(parsed: ParsedText, today: string): ParsedText 
 export async function parseText(text: string, deps: ParseDeps): Promise<ParsedText> {
   const plain = await readText(text, deps);
   const alt = deps.names.altTitle(text);
-  if (!alt || readsStructure(text, plain)) return plain;
-  return { ...(await readText(alt.title, deps)), altTitle: { filmId: alt.id, title: alt.title } };
+  if (!alt || readsStructure(plain, text)) return plain;
+  return { ...(await readText(alt.title, deps)), wish: undefined, altTitle: { filmId: alt.id, title: alt.title } };
 }
 
-/** True when the rules read a mood, genre, era, recency word, person, company, length or negation from the text. */
-function readsStructure(text: string, parsed: ParsedText): boolean {
+/** True when the rules read a mood, genre, era, recency word, person, company, condition or negation from the text. A text that is one refused phrase and also a title ("Nothing New") is the title. */
+function readsStructure(parsed: ParsedText, text: string): boolean {
   const r = parsed.request;
-  const negations = readNegations(text);
   return Boolean(
     r.moodId ||
       r.genres?.length ||
@@ -707,32 +657,39 @@ function readsStructure(text: string, parsed: ParsedText): boolean {
       parsed.recency != null ||
       parsed.person ||
       r.company ||
-      r.maxRuntimeMin != null ||
-      negations.applied.length ||
-      negations.dropped.length ||
-      negations.genres.length,
+      parsed.conditions?.length ||
+      parsed.applied?.includes('not_dark') ||
+      parsed.dropped?.some((d) => d.reason === 'not_supported' && d.phrase !== text.trim()),
   );
 }
 
 /** The rules and the embedded rest of one text, as `parseText` describes them. */
 async function readText(text: string, deps: ParseDeps): Promise<ParsedText> {
-  const negations = readNegations(text);
+  const titles = titlesIn(text, deps.names);
+  const negations = readNegations(text, titles);
   const { text: undated, dropped: undatable = [], recency, datedTitles } = readRecency(negations.text, deps.names);
-  const out: ParsedText = { ...parseRules(undated, deps.names), ...(recency != null && { recency }), ...(datedTitles && { datedTitles }) };
+  const out: ParsedText = { ...parseRules(undated, deps.names), ...(negations.text !== tidy(text) && { wish: negations.text }), ...(recency != null && { recency }), ...(datedTitles && { datedTitles }) };
   readTopic(undated, out.request);
-  if (!out.series && !out.didYouMean) readPerson(out, deps.names);
+  if (!out.series && !out.didYouMean) readPerson(out, deps.names, negations.read);
   // A genre word inside the seed's title or the person's name ("like Space Jam") names no genre: it lifts no never genre.
   if (out.request.seed || out.person) {
     const named = namedGenres(out.rest);
     if (named.length) out.request.namedGenres = named;
     else delete out.request.namedGenres;
   }
+  const conditions = [...negations.conditions, ...(out.conditions ?? [])];
+  // A negated genre wins: "a funny film, not a comedy" is no comedy, and "funny" only ranks.
+  const ruledOut = new Set(conditions.flatMap((c) => (c.kind === 'genre_out' ? [c.genre] : [])));
+  if (out.request.namedGenres) {
+    out.request.namedGenres = out.request.namedGenres.filter((g) => !ruledOut.has(g));
+    if (!out.request.namedGenres.length) delete out.request.namedGenres;
+  }
   const applied = [...negations.applied];
   const dropped = [...negations.dropped, ...undatable, ...(out.dropped ?? [])];
-  if (hasContent(out.rest)) {
+  if (hasContent(out.rest) && !onlyLessKnown(out.rest)) {
     const [queryVector] = await deps.embedder.embed([QUERY_PREFIX + out.rest]);
     out.request.queryVector = queryVector!;
-    const genres = textGenres(out.rest).filter((g) => g !== 'documentary');
+    const genres = textGenres(out.rest).filter((g) => g !== 'documentary' && !ruledOut.has(g));
     if (genres.length) out.request.genres = genres;
     const feel = readFeel(out.rest);
     applied.push(...feel.applied);
@@ -744,11 +701,14 @@ async function readText(text: string, deps: ParseDeps): Promise<ParsedText> {
     const topical = genres.length > 0 || out.request.includeDocumentaries === true;
     const cued = topical ? moodId != null && MOOD_GENRES[moodId].some((g) => genres.includes(g)) : MOOD_CUE_RE.test(out.rest) || feel.axes != null;
     if (moodId && cued) out.request.moodId = moodId;
-    if (unreadWords(out).length) out.semantic = true;
+    if (unreadWords(out, negations.read).length) out.semantic = true;
   }
-  const left = leftOutGenres(negations, out.rest);
-  if (left.without.length) out.request.withoutGenres = left.without;
-  dropped.push(...left.dropped);
+  if (conditions.length) {
+    out.conditions = conditions;
+    Object.assign(out.request, conditionFields(conditions));
+  }
+  const unused = [...unknownTraits(negations.text, titlesIn(negations.text, deps.names)), ...negations.unused, ...(out.unused ?? [])];
+  if (unused.length) out.unused = unused;
   boundAxes(out.request, applied);
   if (applied.length) out.applied = applied;
   if (dropped.length) out.dropped = dropped;
@@ -756,7 +716,29 @@ async function readText(text: string, deps: ParseDeps): Promise<ParsedText> {
   return out;
 }
 
-/** What people ask for and the catalogue holds no fact about: sound, subtitles, colour, where a film streams and its picture format. */
+/** What the optional parser may decide: the feel and the seed of a request, and a company other than "with kids". */
+export interface FirstReading {
+  request: Pick<ParsedText['request'], 'queryVector' | 'moodId' | 'axisTarget' | 'seed' | 'includeDocumentaries' | 'company'>;
+  rest: string;
+}
+
+/**
+ * The rules' reading with the feel and the seed the optional parser found. Every condition, a genre
+ * asked for, the dates, the person and "with kids" stay as the rules read them, so both paths keep
+ * the same films out.
+ */
+export function withFirstReading(rules: ParsedText, { request: first, rest }: FirstReading): ParsedText {
+  const { queryVector, moodId, axisTarget, seed, includeDocumentaries } = first;
+  const company = rules.request.company === 'kids' || first.company === 'kids' ? rules.request.company : (first.company ?? rules.request.company);
+  const request = { ...rules.request };
+  for (const key of ['queryVector', 'moodId', 'axisTarget', 'company', 'includeDocumentaries'] as const) delete request[key];
+  Object.assign(request, queryVector && { queryVector }, moodId && { moodId }, axisTarget && { axisTarget: { ...axisTarget } }, seed && { seed }, company && { company }, includeDocumentaries && { includeDocumentaries });
+  boundAxes(request, rules.applied ?? []);
+  const { semantic, series, didYouMean, ...kept } = rules;
+  return { ...kept, request, rest, ...(queryVector && semantic && { semantic }), ...(!seed && { ...(series && { series }), ...(didYouMean && { didYouMean }) }) };
+}
+
+/** What people ask for and the catalogue holds no fact about: sound, dialogue, subtitles, colour, where a film streams and its picture format. */
 const UNKNOWN_TRAITS = [
   String.raw`silent`,
   String.raw`(?:with\s+(?:\p{L}+\s+)?)?(?:subtitles|subs)|subtitled`,
@@ -772,9 +754,8 @@ const UNKNOWN_RE = new RegExp(String.raw`(?<![\p{L}\p{N}])(?:${UNKNOWN_TRAITS.jo
  * only named: the request and the embedded text keep them. A word inside a title ("like Silent
  * Running") asks for nothing.
  */
-export function unknownTraits(text: string, names: TextNames): string[] {
-  const { seed, whole } = titleSpans(text, names);
-  const inTitle = (at: number, end: number) => [seed, whole].some((span) => span && at < span[1] && end > span[0]);
+function unknownTraits(text: string, titles: readonly Span[]): string[] {
+  const inTitle = (at: number, end: number) => titles.some(([from, to]) => at < to && end > from);
   const found = [...text.matchAll(UNKNOWN_RE)].filter((m) => !inTitle(m.index, m.index + m[0].length)).map((m) => m[0]);
   return found.filter((phrase, i) => found.findIndex((p) => p.toLowerCase() === phrase.toLowerCase()) === i);
 }

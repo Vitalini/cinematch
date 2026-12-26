@@ -1,7 +1,7 @@
 import { activeNeverGenres, ceilingOf, implicitRequest, neverOk, requestCompany, withinCeiling } from './about.ts';
 import { anyRule, minorRule } from './age.ts';
 import { releasedIn, yearOnly } from './fresh.ts';
-import type { Axes, Candidate, Filters, RecommendInput, SeedModifier } from './types.ts';
+import type { Axes, Candidate, Filters, OriginLimit, RecommendInput, SeedModifier } from './types.ts';
 
 /** The highest `min_age` of a film for children (PG). */
 export const KIDS_MAX_AGE = 8;
@@ -29,6 +29,8 @@ export const FAMILY_REQUIRED_BELOW = 10;
 export const TEEN_MAX_INTENSITY = 0.5;
 /** The `shorter` modifier asks for at least this many minutes less than the seed. */
 export const SHORTER_BY_MIN = 10;
+/** A less widely known film is at or under this percentile of links to Wikipedia and its sister projects. */
+export const LESS_KNOWN_MAX_POP = 0.75;
 /**
  * Half a step on the 1-5 axis scale, normalised. Axis values are whole steps, so a bound this far
  * past the seed admits every film at least one step lighter, darker or faster, and nothing level.
@@ -104,6 +106,8 @@ export function buildFilters(input: RecommendInput, seed?: Candidate | null): Fi
     genres: request.genres?.length ? new Set(request.genres) : null,
     neverGenres: never.size ? never : null,
     ceiling: profile.stated && implicitRequest(request) ? ceilingOf(profile.stated.intensity) : null,
+    origins: request.origins ?? [],
+    maxPopPct: request.lesserKnown ? LESS_KNOWN_MAX_POP : null,
   };
 }
 
@@ -125,6 +129,8 @@ export const NO_FILTERS: Filters = Object.freeze({
   genres: null,
   neverGenres: null,
   ceiling: null,
+  origins: [],
+  maxPopPct: null,
 });
 
 type Suitable = Pick<Candidate, 'minAge' | 'mood' | 'genres'>;
@@ -214,6 +220,12 @@ function untaggedSince(c: Suitable & Pick<Candidate, 'releaseDate' | 'year'>, da
   return (known ?? (year == null ? day : `${year}-12-31`)) >= day;
 }
 
+/** A film with no stated code fails a limit in either direction: nobody can say that it is met. */
+function meetsOrigin(c: Pick<Candidate, 'countryCodes' | 'languageCodes'>, { kind, codes }: OriginLimit): boolean {
+  const own = (kind.startsWith('country') ? c.countryCodes : c.languageCodes) ?? [];
+  return own.length > 0 && own.some((code) => codes.includes(code)) === kind.endsWith('_in');
+}
+
 /** A film with an unknown runtime fails any runtime limit. */
 export function passesFilters(c: Candidate, f: Filters): boolean {
   if (f.excludeIds.has(c.id)) return false;
@@ -231,6 +243,8 @@ export function passesFilters(c: Candidate, f: Filters): boolean {
   if (f.genres && !c.genres.some((g) => f.genres!.has(g))) return false;
   if (!neverOk(c, f)) return false;
   if (f.ceiling && !withinCeiling(c, f.ceiling)) return false;
+  if (!f.origins.every((limit) => meetsOrigin(c, limit))) return false;
+  if (f.maxPopPct != null && (c.popPct == null || c.popPct > f.maxPopPct || c.lane === 'fresh')) return false;
   for (const [k, min] of Object.entries(f.axisMin)) if (!c.mood || c.mood.axes[k as keyof Axes] < min) return false;
   for (const [k, max] of Object.entries(f.axisMax)) if (!c.mood || c.mood.axes[k as keyof Axes] > max) return false;
   return true;

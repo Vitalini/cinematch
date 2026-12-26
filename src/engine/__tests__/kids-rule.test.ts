@@ -135,7 +135,11 @@ function expectFill(result: RecommendResult, films: readonly Candidate[], moodId
   const { fit, moods } = result.kidsFill!;
   expect(fit).toBe(Math.min(fitting.length, result.items.length));
   for (const item of result.items.slice(0, fit)) expect(fitsMood(byId.get(item.filmId)!, moodId)).toBe(true);
-  const fill = result.items.slice(fit).map((item) => ({ item, close: item.reasons.find((r) => r.kind === 'close_mood') }));
+  const rest = result.items.slice(fit).map((item) => ({ item, close: item.reasons.find((r) => r.kind === 'close_mood') }));
+  // A film that fits no close mood carries no label, and comes after those that do.
+  const fill = rest.filter((r) => r.close);
+  expect(rest.slice(0, fill.length)).toEqual(fill);
+  for (const { item } of rest.slice(fill.length)) expect(CLOSE_MOODS[moodId].some((m) => fitsMood(byId.get(item.filmId)!, m))).toBe(false);
   expect(fill.length).toBeGreaterThan(0);
   for (const { item, close } of fill) {
     expect(close?.kind === 'close_mood' && CLOSE_MOODS[moodId].includes(close.moodId)).toBe(true);
@@ -152,8 +156,25 @@ describe('the kids fill', () => {
     expectFill(await recommend(input({ moodId: 'scary', company: 'kids' }), { source: fixtureSource() }), fixtureCandidates, 'scary');
   });
 
+  it('lets the "About you" answers choose the lead and the eras when no film fits the mood or a close one', async () => {
+    const family = fixtureTaggedCandidates.find((c) => familyFilm(c) && c.mood != null)!;
+    const mood = (intensity: number) => ({ ...family.mood!, fits: {}, axes: { ...family.mood!.axes, intensity } });
+    const told = (n: number, year: number, qualityPct: number, intensity: number): Candidate => ({ ...family, id: `Q70000${n}`, year, qualityPct, primaryGenre: `g${n}`, seriesQid: null, franchiseQid: null, mood: mood(intensity) });
+    const outside = [0, 1, 2, 3, 4].map((n) => told(n, 1940 + n * 10, 0.95, 0.75));
+    const inside = [5, 6, 7, 8].map((n) => told(n, n % 2 ? 2015 : 1995, 0.2, 0.25));
+    const asked = input({ moodId: 'scary', company: 'kids' }, { stated: { watchWith: [], lovedGenres: [], neverGenres: [], eras: ['1990s_2000s', '2010s_now'], intensity: 'some_tension' } });
+    const { items, kidsFill } = await recommend(asked, { source: fixtureSource([...outside, ...inside]) });
+    const ids = items.map((i) => i.filmId);
+    expect(kidsFill).toEqual({ fit: 0, moods: [] });
+    expect(ids).toHaveLength(5);
+    expect(inside.map((c) => c.id)).toContain(ids[0]);
+    expect(ids).toEqual(expect.arrayContaining(inside.map((c) => c.id)));
+  });
+
   it('leaves a request without a kids rule, and a mood with enough fitting films, as it was', async () => {
     expect((await recommend(input({ moodId: 'scary' }), { source: fixtureTaggedSource() })).kidsFill).toBeUndefined();
-    expect((await recommend(input({ moodId: 'cozy', company: 'kids' }, { viewer: { birthYear: 2014, refYear: 2026 } }), { source: fixtureSource() })).kidsFill).toBeUndefined();
+    const cozy = fixtureCandidates.find((c) => familyFilm(c) && fitsMood(c, 'cozy'))!;
+    const five = [1, 2, 3, 4, 5].map((n) => ({ ...cozy, id: `Q90000${n}` }));
+    expect((await recommend(input({ moodId: 'cozy', company: 'kids' }), { source: fixtureSource([...fixtureCandidates, ...five]) })).kidsFill).toBeUndefined();
   });
 });

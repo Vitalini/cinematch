@@ -4,12 +4,13 @@ import { describe, expect, it } from 'vitest';
 import { t } from '../../i18n/index.ts';
 import type { Understood } from '../../server/recommend-core.ts';
 import { SeedModifiers, toggleModifier } from '../SeedModifiers.tsx';
-import { UnderstoodChips } from '../UnderstoodChips.tsx';
+import { NotUsed, UnderstoodChips } from '../UnderstoodChips.tsx';
 
 /** A chip with a remove mark: the button that names what it removes, then the text. */
 const removable = (testId: string, text: string, value = '') =>
   `data-testid="${testId}"${value && ` data-value="${value}"`}><button type="button" class="chip-toggle" aria-label="Remove “${text}”">${text}<svg`;
-const render = (understood: Understood) => renderToStaticMarkup(createElement(UnderstoodChips, { understood, onDrop: () => {} }));
+const render = (understood: Understood, props: Partial<Parameters<typeof UnderstoodChips>[0]> = {}) => renderToStaticMarkup(createElement(UnderstoodChips, { understood, onDrop: () => {}, ...props }));
+const notUsed = (understood: Understood) => renderToStaticMarkup(createElement(NotUsed, { understood }));
 
 describe('understood chips', () => {
   it('names the never genres and the ceiling that apply', () => {
@@ -23,8 +24,20 @@ describe('understood chips', () => {
     expect(html).toContain(`data-testid="understood-without">${t.understood.without(`${t.themes.horror.label} and ${t.genres.western}`)}<`);
     // The words of the request can be taken back, the profile's genres cannot.
     const both = render({ company: 'solo', without: ['horror', 'western'], leftOut: ['western'] });
-    expect(both).toContain(removable('understood-left-out', t.understood.without(t.genres.western!)));
+    expect(both).toContain(removable('understood-left-out', t.understood.without(t.genres.western!), 'western'));
     expect(both).toContain(`data-testid="understood-without">${t.understood.without(t.themes.horror.label)}<`);
+  });
+
+  it('names a country and a language the text limits, each with its own remove mark', () => {
+    const html = render({
+      company: 'solo',
+      conditions: [
+        { id: 'country_in:RU-SU', kind: 'country_in', codes: ['RU', 'SU'], names: ['Russia', 'the Soviet Union'] },
+        { id: 'language_out:en', kind: 'language_out', codes: ['en'], names: ['English'] },
+      ],
+    });
+    expect(html).toContain(removable('understood-origin', 'From Russia or the Soviet Union', 'country_in:RU-SU'));
+    expect(html).toContain(removable('understood-origin', 'Not in English', 'language_out:en'));
   });
 
   it('shows neither without answers that apply', () => {
@@ -92,8 +105,8 @@ describe('understood chips', () => {
     expect(html.match(/understood-applied/g)).toHaveLength(2);
   });
 
-  it('lists each phrase left out with its reason, outside the chips', () => {
-    const html = render({
+  it('lists each phrase left out with its reason', () => {
+    const html = notUsed({
       company: 'solo',
       dropped: [
         { phrase: 'newer', reason: 'needs_film' },
@@ -101,20 +114,52 @@ describe('understood chips', () => {
         { phrase: 'Le Salaire', reason: 'no_title' },
       ],
     });
-    expect(html).toContain('data-testid="understood-dropped" data-reason="needs_film">Not used: “newer”. It needs a film to compare with, such as “like Arrival but newer”.<');
+    expect(html).toContain('data-testid="understood-dropped" data-reason="needs_film">Not used: “newer”. It needs a film to compare with: type “like”, the title, then “but newer”.<');
     expect(html).toContain('data-reason="conflict">“dark” conflicts with “light” and was left out<');
     expect(html).toContain('data-reason="no_title">No film called “Le Salaire” in the catalog<');
-    expect(html.indexOf('understood-dropped')).toBeGreaterThan(html.indexOf('</ul>'));
-    expect(render({ company: 'solo' })).not.toContain('understood-dropped');
+    expect(notUsed({ company: 'solo' })).toBe('');
   });
 
   it('gives each part of a sentence a remove mark, and the company none', () => {
-    const html = render({ company: 'solo', maxRuntimeMin: 120, seed: { filmId: 'Q2', title: 'Arrival', year: 2016, modifiers: ['newer'] }, seedLimits: { fromYear: 2017 } });
+    const html = render({ company: 'solo', maxRuntimeMin: 120, conditions: [{ id: 'minutes:120', kind: 'minutes', max: 120 }], seed: { filmId: 'Q2', title: 'Arrival', year: 2016, modifiers: ['newer'] }, seedLimits: { fromYear: 2017 } });
     expect(html).toContain(removable('understood-seed', 'Close to Arrival'));
     expect(html).toContain(removable('understood-modifier', 'Released 2017 or later', 'newer'));
-    expect(html).toContain(removable('understood-runtime', 'Up to 120 min'));
+    expect(html).toContain(removable('understood-runtime', 'Up to 120 min', 'minutes:120'));
     expect(html).toContain('data-testid="understood-company">Solo<');
     expect(html.match(/<button/g)).toHaveLength(3);
+  });
+
+  it('gives the time limit of the form and the typed one a chip each', () => {
+    const understood: Understood = { company: 'solo', maxRuntimeMin: 99, conditions: [{ id: 'minutes:99', kind: 'minutes', max: 99 }] };
+    const html = render(understood, { form: { maxRuntimeMin: 120 } });
+    expect(html).toContain(removable('understood-runtime', 'Up to 120 min', 'runtime'));
+    expect(html).toContain(removable('understood-runtime', 'Up to 99 min', 'minutes:99'));
+    expect(render({ company: 'solo', maxRuntimeMin: 90 }, { named: true, form: { maxRuntimeMin: 90 } })).toContain(removable('understood-runtime', 'Up to 90 min', 'runtime'));
+  });
+
+  it('gives "less widely known" of the form and the typed one a chip each', () => {
+    const understood: Understood = { company: 'solo', lesserKnown: true, conditions: [{ id: 'lesser_known', kind: 'less_known' }] };
+    const html = render(understood, { form: { familiarity: 'less' } });
+    for (const part of ['familiarity', 'lesser_known']) expect(html).toContain(removable('understood-lesser-known', t.understood.lesserKnown, part));
+    expect(render(understood).match(/understood-lesser-known/g)).toHaveLength(1);
+    expect(render({ company: 'solo', lesserKnown: true }, { form: { familiarity: 'less' } })).toContain('data-value="familiarity"');
+  });
+
+  it('lets a typed With kids leave on a full page too', () => {
+    expect(render({ company: 'kids', typedKids: true })).toContain(removable('understood-company', t.company.kids, 'company'));
+    expect(render({ company: 'kids' })).not.toContain('<button');
+  });
+
+  it('h12: gives With kids of the text and of the form a chip each', () => {
+    const html = render({ company: 'kids', typedKids: true }, { form: { company: 'kids' } });
+    for (const part of ['company', 'form_company']) expect(html).toContain(removable('understood-company', t.company.kids, part));
+    expect(html.match(/understood-company/g)).toHaveLength(2);
+    for (const one of [render({ company: 'kids', typedKids: true }, { form: { company: 'solo' } }), render({ company: 'kids' }, { form: { company: 'kids' } })]) expect(one.match(/understood-company/g)).toHaveLength(1);
+  });
+
+  it('lets With kids leave only while it leaves the page short', () => {
+    expect(render({ company: 'kids', limits: ['form_company'] }, { named: true })).toContain(removable('understood-company', t.company.kids, 'form_company'));
+    expect(render({ company: 'kids' })).toContain(`data-testid="understood-company">${t.company.kids}<`);
   });
 
   it('says how the picks differ from the film when the film has no year or length', () => {
@@ -122,9 +167,8 @@ describe('understood chips', () => {
     for (const text of ['Lighter than Arrival', 'Shorter than Arrival', 'Newer than Arrival']) expect(html).toContain(`>${text}<`);
   });
 
-  it('names the words the catalog knows nothing about, under the chips', () => {
-    const html = render({ company: 'solo', unknown: ['silent', 'with subtitles'] });
+  it('names the words the catalog knows nothing about', () => {
+    const html = notUsed({ company: 'solo', unknown: ['silent', 'with subtitles'] });
     expect(html).toContain('data-testid="understood-unknown">Not used: “silent”, “with subtitles” as a limit. CineMatch does not know this about its films.<');
-    expect(html.indexOf('understood-unknown')).toBeGreaterThan(html.indexOf('</ul>'));
   });
 });

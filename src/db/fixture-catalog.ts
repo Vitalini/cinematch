@@ -1,7 +1,8 @@
 /**
  * Builds a complete fixture catalog in one folder: films, text and embeddings from the committed
  * fixture, the fixture series, zero-shot tags from the committed prompt vectors (no model), the
- * fixture films' rows of the committed tag file over them, and the derived signals. The e2e server
+ * fixture films' rows of the committed tag file over them, the derived signals, and the `origin` step
+ * marked as done. The e2e server
  * runs on it, so it runs the tagged path. The command also fills the release lists, as of today.
  * `--film-images` adds invented image paths and ratings, for the server with film images on.
  *
@@ -11,6 +12,8 @@ import { isMain, runCli } from '../cli.ts';
 import { applyTags, parseTagFile, readTagFile } from '../data/axes/tagfile.ts';
 import { promptSet, tagFilms } from '../data/axes/zero-shot.ts';
 import { derive } from '../data/derive.ts';
+import { writeStep } from '../data/setup-state.ts';
+import { STEP as ORIGIN_STEP } from '../data/wikidata/origin.ts';
 import { openDb, urlFromArgs, type Db } from './client.ts';
 import { decodeVector, loadFixture, loadFixtureReleases, loadFixtureSeries, readFixture, readFixtureEmbeddings } from './load-fixture.ts';
 import { requestDay } from '../server/request-day.ts';
@@ -38,6 +41,7 @@ export async function loadFixtureCatalog(db: Db, opts: { tags?: boolean } = {}):
     if (withoutRow) throw new Error(`catalog/film-tags.jsonl has no row for ${withoutRow} fixture films`);
   }
   await derive(db);
+  await writeStep(db, ORIGIN_STEP, 'done');
   await loadFixtureSeries(db);
   return films.length;
 }

@@ -23,6 +23,11 @@ describe('the limits line', () => {
     expect(limitsLine(90, null)).toBe('Up to 90 min');
   });
 
+  it('says less widely known last', () => {
+    expect(limitsLine(100, 'solo', true)).toBe('Solo · up to 100 min · less widely known');
+    expect(limitsLine(null, null, true)).toBe('Any length · less widely known');
+  });
+
   it('keeps room for the longest company, hidden and out of the line itself', () => {
     const longest = Object.values(t.company).filter((name) => name === t.company.solo || name === t.company.couple || name === t.company.kids).sort((a, b) => b.length - a.length)[0];
     expect(html).toContain(`<span class="limits-room" aria-hidden="true">${longest} · ${t.runtime.any}</span>`);
@@ -42,6 +47,7 @@ describe('the limits line', () => {
     const inside = from('filters-panel');
     expect(inside.indexOf(`<legend>${t.company.legend}</legend>`)).toBeGreaterThan(-1);
     expect(inside.indexOf(`<legend>${t.runtime.legend}</legend>`)).toBeGreaterThan(inside.indexOf(`<legend>${t.company.legend}</legend>`));
+    expect(inside).toContain(`<legend>${t.familiarity.legend}</legend>`);
     expect(inside).toContain(`>${t.tonight.limitsDone}</button>`);
   });
 

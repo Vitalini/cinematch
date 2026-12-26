@@ -103,8 +103,8 @@ describe('API v1', () => {
     expect(res.status).toBe(200);
     const body = await read(res);
     expect(body.items).toHaveLength(5);
-    expect(body.understood).toMatchObject({ company: 'couple', maxRuntimeMin: 120 });
-    for (const item of body.items) expect(item.film.runtimeMin).toBeLessThanOrEqual(120);
+    expect(body.understood).toMatchObject({ company: 'couple', maxRuntimeMin: 119 });
+    for (const item of body.items) expect(item.film.runtimeMin).toBeLessThanOrEqual(119);
   });
 
   it('echoes the decade, the applied words, the dropped phrases and the words ranked by meaning', async () => {
@@ -651,7 +651,7 @@ describe('"About you" answers', () => {
     const ask = async (body: object, cookie?: string) => read(await handleRecommend(rt, post('/recommend', body, cookie)));
     const genresOf = (r: { items: Array<{ film: { genres: string[] } }> }) => r.items.flatMap((i) => i.film.genres);
     const funny = await ask({ text: 'something funny, not a romcom, under 100 minutes' });
-    expect(funny.understood).toMatchObject({ genres: ['comedy'], without: ['romance'], maxRuntimeMin: 100 });
+    expect(funny.understood).toMatchObject({ genres: ['comedy'], without: ['romance'], maxRuntimeMin: 99 });
     expect(funny.items.length).toBeGreaterThan(0);
     expect(genresOf(funny)).not.toContain('romance');
     const thriller = await ask({ text: 'a thriller, no horror' });

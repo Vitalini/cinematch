@@ -1615,5 +1615,72 @@
    "item": "Q102429885",
    "labelEn": "coming-of-age film"
   }
+ ],
+ "origins": [
+  {
+   "film": "Q105598",
+   "value": "Q30",
+   "kind": "country"
+  },
+  {
+   "film": "Q127367",
+   "value": "Q664",
+   "kind": "country"
+  },
+  {
+   "film": "Q127367",
+   "value": "Q30",
+   "kind": "country"
+  },
+  {
+   "film": "Q27590871",
+   "value": "Q142",
+   "kind": "country"
+  },
+  {
+   "film": "Q27590871",
+   "value": "Q145",
+   "kind": "country"
+  },
+  {
+   "film": "Q17738",
+   "value": "Q30",
+   "kind": "country"
+  },
+  {
+   "film": "Q20382729",
+   "value": "Q30",
+   "kind": "country"
+  },
+  {
+   "film": "Q17738",
+   "value": "Q1860",
+   "kind": "language"
+  },
+  {
+   "film": "Q20382729",
+   "value": "Q1860",
+   "kind": "language"
+  },
+  {
+   "film": "Q105598",
+   "value": "Q1860",
+   "kind": "language"
+  },
+  {
+   "film": "Q105598",
+   "value": "Q188",
+   "kind": "language"
+  },
+  {
+   "film": "Q127367",
+   "value": "Q1860",
+   "kind": "language"
+  },
+  {
+   "film": "Q27590871",
+   "value": "Q1860",
+   "kind": "language"
+  }
  ]
 }

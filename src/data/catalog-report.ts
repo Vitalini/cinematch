@@ -4,7 +4,8 @@
  * Read-only numbers of a catalogue: size and tagged share, the 40 named titles, the pass rates of every
  * threshold that reads the axes, the films per mood centroid, the era of the 12 bare moods (empty
  * profile, solo) and the kids pool per mood. On a tagged catalogue it also lists the family-tagged films
- * that the horror or war veto removes.
+ * that the horror or war veto removes. Last come the countries, the languages and the measure behind
+ * "less widely known".
  */
 import { parseArgs } from 'node:util';
 import { sql } from 'drizzle-orm';
@@ -20,9 +21,15 @@ import { DEFAULT_WEIGHTS } from '../engine/weights.ts';
 import { loadEvalCatalog } from '../eval/run.ts';
 import { buildProfile } from '../server/build-profile.ts';
 import { NAMED_TITLES } from './axes/tagfile/lists.ts';
+import { countryName, isUnmapped } from './wikidata/origin-table.ts';
+import { originCoverage } from './wikidata/origin.ts';
 
 /** A film "fits" a mood for the kids pool at this continuous fit. */
 export const KIDS_POOL_FIT = 0.5;
+/** "Less widely known" admits films at or under this `pop_pct`. */
+export const LESS_KNOWN_MAX = 0.75;
+/** Films whose value the bound was checked against: The Butcher (1970), Deep Red (1975), The Guilty (2018) and its remake (2021). */
+const NAMED_FAME = ['Q1196689', 'Q1516994', 'Q30126665', 'Q101666960'];
 const BANDS = ['to 1969', '1970-89', '1990-2009', '2010 on'] as const;
 const bandOf = (year: number) => (year <= 1969 ? BANDS[0] : year <= 1989 ? BANDS[1] : year <= 2009 ? BANDS[2] : BANDS[3]);
 
@@ -33,6 +40,37 @@ function median(xs: readonly number[]): number {
 
 const pct = (n: number, d: number) => `${n.toLocaleString('en-US')} (${((100 * n) / Math.max(d, 1)).toFixed(1)}%)`;
 const level = (x: number) => Math.round(x * 4) + 1;
+
+/** How much of the catalogue has countries and languages, and which values have no code. */
+async function originReport(db: Db, say: (line: string) => void): Promise<void> {
+  const films = (await db.execute<{ title: string; year: number | null; c: string[] | null; l: string[] | null }>(sql`select title, year, country_codes as c, language_codes as l from film order by title, id`)).rows;
+  const o = await originCoverage(db);
+  say(`countries: ${pct(o.with_country, o.films)} of the films have one with a code; languages: ${pct(o.with_language, o.films)}; films never asked: ${o.not_asked}`);
+  const shared = films.filter((f) => f.c?.includes('US') && f.c.length > 1);
+  say(`films of the US and one more country: ${pct(shared.length, films.length)}; of these with an original language other than English: ${pct(shared.filter((f) => f.l?.some((x) => x !== 'en')).length, shared.length)}, without English at all: ${pct(shared.filter((f) => f.l?.length && !f.l.includes('en')).length, shared.length)}`);
+  for (const [name, read] of [['country', (f: (typeof films)[number]) => f.c], ['language', (f: (typeof films)[number]) => f.l]] as const) {
+    const none = films.filter((f) => read(f)?.length === 0);
+    say(`films with no ${name}: ${none.length}${none.length ? ` (${none.map((f) => `${f.title} (${f.year})`).join(', ')})` : ''}`);
+    const unmapped = new Map<string, number>();
+    for (const code of films.flatMap((f) => (read(f) ?? []).filter(isUnmapped))) unmapped.set(code, (unmapped.get(code) ?? 0) + 1);
+    say(`${name} values without a code: ${unmapped.size}${unmapped.size ? ` (${[...unmapped].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).map(([q, n]) => `${q} ${n}`).join(', ')})` : ''}`);
+  }
+  const byCountry = new Map<string, number>();
+  for (const code of films.flatMap((f) => f.c ?? [])) if (!isUnmapped(code)) byCountry.set(code, (byCountry.get(code) ?? 0) + 1);
+  say(`films per country, the ten most: ${[...byCountry].sort((a, b) => b[1] - a[1]).slice(0, 10).map(([code, n]) => `${countryName(code)} ${n.toLocaleString('en-US')}`).join(', ')}`);
+}
+
+/** The measure behind "less widely known": who is over the bound, and what stands at it. */
+async function fameReport(db: Db, say: (line: string) => void): Promise<void> {
+  const { rows } = await db.execute<{ over: number; none: number; films: number; bound: number | null }>(sql`
+    select count(*) filter (where pop_pct > ${LESS_KNOWN_MAX})::int as over, count(*) filter (where pop_pct is null)::int as none, count(*)::int as films,
+      max(pop_pct) filter (where pop_pct <= ${LESS_KNOWN_MAX})::float8 as bound from film`);
+  const { over, none, films, bound } = rows[0]!;
+  const at = (await db.execute<{ links: number; n: number }>(sql`select sitelinks as links, count(*)::int as n from film where pop_pct = (select max(pop_pct) from film where pop_pct <= ${LESS_KNOWN_MAX}) group by sitelinks order by sitelinks`)).rows;
+  say(`less widely known (pop_pct <= ${LESS_KNOWN_MAX}): ${pct(over, films)} are over it, ${none} have no value; the highest value within it is ${bound?.toFixed(4) ?? 'none'}, held by ${at.map((r) => `${r.n} films with ${r.links} links`).join(' and ')}`);
+  const known = (await db.execute<{ title: string; year: number | null; pop: number | null; links: number }>(sql`select title, year, pop_pct::float8 as pop, sitelinks as links from film where id = any(${`{${NAMED_FAME.join(',')}}`}::text[]) order by year`)).rows;
+  say(`pop_pct of named films: ${known.map((f) => `${f.title} (${f.year}) ${f.pop?.toFixed(3) ?? 'no value'}, ${f.links} links`).join('; ')}`);
+}
 
 export async function catalogReport(db: Db, say: (line: string) => void): Promise<void> {
   const cat = await loadEvalCatalog(db);
@@ -112,6 +150,8 @@ export async function catalogReport(db: Db, say: (line: string) => void): Promis
     const titles = (await db.execute<{ title: string; year: number | null }>(sql`select title, year from film where id = any(${`{${ids.join(',')}}`}::text[]) order by title`)).rows;
     say(`family-tagged films the horror or war veto removes: ${vetoed.length}${vetoed.length ? ` (${titles.map((t) => `${t.title} (${t.year})`).join(', ')})` : ''}`);
   }
+  await originReport(db, say);
+  await fameReport(db, say);
 }
 
 async function main() {

@@ -187,6 +187,23 @@ export function altTitlesQuery(qids: readonly string[]): string {
 }`;
 }
 
+/**
+ * Countries of origin (P495) and original languages (P364) as (film, kind, value) rows. Every
+ * statement counts that is not deprecated: `wdt:` would drop the co-producers when one value is preferred.
+ */
+export function originQuery(qids: readonly string[]): string {
+  return `SELECT DISTINCT ?film ?kind ?value WHERE {
+  VALUES ?film { ${values(qids)} }
+  {
+    ?film p:P495 ?st. ?st ps:P495 ?value. BIND("country" AS ?kind)
+  } UNION {
+    ?film p:P364 ?st. ?st ps:P364 ?value. BIND("language" AS ?kind)
+  }
+  FILTER(ISIRI(?value))
+  FILTER NOT EXISTS { ?st wikibase:rank wikibase:DeprecatedRank }
+}`;
+}
+
 /** Single-valued facts per film. Aggregates keep the answer deterministic. */
 export function coreQuery(qids: readonly string[]): string {
   return `SELECT ?film (MIN(?le) AS ?labelEn) (MIN(?lm) AS ?labelMul) (MIN(?de) AS ?description)

@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-const request = { query: { kind: 'like', filmId: 'Q1', title: 'Sicario', year: 2015, modifiers: [] }, runtime: 'any', company: null, preset: null, drop: [] } as const;
+const request = { query: { kind: 'like', filmId: 'Q1', title: 'Sicario', year: 2015, modifiers: [] }, runtime: 'any', company: null, chosen: false, familiarity: 'any', preset: null, drop: [] } as const;
 type Listener = (e: { persisted?: boolean }) => void;
 type Tab = Awaited<ReturnType<typeof openTab>>;
 

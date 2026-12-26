@@ -77,6 +77,10 @@ export const film = pgTable(
     catalogVersion: text('catalog_version'),
     /** Folded original titles and original-language labels that differ from the title's key; null until the `alt-titles` step ran. */
     altKeys: text('alt_keys').array(),
+    /** Every country of origin as a code of `origin-table.ts`, or a Wikidata id without one. Null: not asked yet; empty: the source has none. */
+    countryCodes: text('country_codes').array(),
+    /** Every original language, by the same rule. */
+    languageCodes: text('language_codes').array(),
     /** `fresh` when the refresh of new films added it; null for the main build. */
     lane: text('lane').$type<FilmLane>(),
     /** English Wikipedia views of the 30 full days up to `viewsDay`; null when never read. */

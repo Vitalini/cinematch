@@ -3,6 +3,7 @@ import { NO_RULE, type Suitability } from '../../engine/age.ts';
 import { freshWindow } from '../../engine/fresh.ts';
 import type { SimilarityScale } from '../../engine/scale.ts';
 import type { CandidateSource } from '../../engine/types.ts';
+import { originReady } from '../../data/wikidata/origin.ts';
 import { admittedIds, createPgSource } from '../candidates.ts';
 import { catalogKnowsAWord } from '../parse-text.ts';
 import { releaseList } from '../release-list.ts';
@@ -29,6 +30,8 @@ export interface PublicRuntime {
   details(id: string): Promise<FilmDetails | null>;
   /** True when a film of `only` has one of the words. */
   knowsWord(words: readonly string[], only?: ReadonlySet<string>): Promise<boolean>;
+  /** False until every film was asked for its countries and languages. */
+  originReady(): Promise<boolean>;
   /** The films an answer for `band` may name on `today`: visible, with an embedding, and suitable. */
   admitted(band: AgeBand, today: string): Promise<ReadonlySet<string>>;
   /** The catalogue films of "New releases" that a source reports in cinemas somewhere. `admitted` still decides. */
@@ -146,6 +149,7 @@ export function publicRuntime(catalog: PublicCatalog, work: Work): PublicRuntime
     films: (ids, today) => work.step(() => publicFilms(rt.db, ids, today)),
     details: (id) => work.step(() => publicDetails(rt.db, id)),
     knowsWord: (words, only) => work.step(() => catalogKnowsAWord(rt.db, words, only)),
+    originReady: () => work.step(() => originReady(rt.db)),
     admitted: (band, today) => work.step(() => admittedOf(catalog, band, today)),
     cinemaReleases: (band, today) => work.step(() => cinemaReleasesOf(rt, band, today)),
   };

@@ -12,7 +12,7 @@ import { buildFilters, familyFilm, passesFilters } from '../../engine/filters.ts
 import { freshWindow } from '../../engine/fresh.ts';
 import { createMemorySource } from '../../engine/memory-source.ts';
 import { recommend } from '../../engine/recommend.ts';
-import type { CandidateQuery, CandidateSource, Filters, RecommendInput, StatedTaste } from '../../engine/types.ts';
+import type { Candidate, CandidateQuery, CandidateSource, Filters, RecommendInput, StatedTaste } from '../../engine/types.ts';
 import { moodTarget } from '../../engine/score.ts';
 import { MOOD_GENRES } from '../../engine/moods.ts';
 import { createMemoryBackedSource, createPgSource, vectorLiteral } from '../candidates.ts';
@@ -78,6 +78,45 @@ describe('candidate source: SQL and engine filters agree on the fixture DB', () 
       if (req.profile.viewer) expect(expected.length).toBeLessThan(fixtureCandidates.length);
     });
   }
+
+  it('holds a country, a language and the bound of less widely known, on films that miss the fact too', async () => {
+    const facts: Array<Partial<Candidate>> = [
+      { countryCodes: ['US', 'FR'], languageCodes: ['en'], popPct: 0.75 },
+      { countryCodes: ['FR'], languageCodes: ['fr', 'en'], popPct: 0.7501 },
+      { countryCodes: ['US'], languageCodes: ['en'], popPct: 0 },
+      { countryCodes: ['Q99999999'], languageCodes: ['Q99999998'], popPct: 1 },
+      { countryCodes: [], languageCodes: [], popPct: null },
+      { countryCodes: null, languageCodes: null, popPct: 0.1, runtimeMin: null },
+      { countryCodes: ['FR'], languageCodes: ['fr'], popPct: 0.1, lane: 'fresh' },
+    ];
+    const changed = fixtureCandidates.slice(0, facts.length).map((c, i) => ({ ...c, ...facts[i] }));
+    const own = ids(changed);
+    const saved = await h.db.select({ id: film.id, countryCodes: film.countryCodes, languageCodes: film.languageCodes, popPct: film.popPct, runtimeMin: film.runtimeMin, lane: film.lane }).from(film).where(inArray(film.id, own));
+    const store = (c: { id: string } & Pick<Candidate, 'popPct' | 'runtimeMin' | 'lane' | 'countryCodes' | 'languageCodes'>) =>
+      h.db.update(film).set({ countryCodes: c.countryCodes as string[] | null, languageCodes: c.languageCodes as string[] | null, popPct: c.popPct, runtimeMin: c.runtimeMin, lane: c.lane }).where(eq(film.id, c.id));
+    const cases: Array<[Partial<RecommendInput['request']>, number[]]> = [
+      [{ origins: [{ kind: 'country_in', codes: ['FR'] }] }, [0, 1, 6]],
+      [{ origins: [{ kind: 'country_out', codes: ['US'] }] }, [1, 3, 6]],
+      [{ origins: [{ kind: 'country_in', codes: ['US', 'FR'] }] }, [0, 1, 2, 6]],
+      [{ origins: [{ kind: 'country_in', codes: ['FR'] }, { kind: 'country_out', codes: ['US'] }] }, [1, 6]],
+      [{ origins: [{ kind: 'language_in', codes: ['fr'] }] }, [1, 6]],
+      [{ origins: [{ kind: 'language_out', codes: ['en'] }] }, [3, 6]],
+      [{ lesserKnown: true }, [0, 2, 5]],
+      [{ maxRuntimeMin: 1000 }, [0, 1, 2, 3, 4, 6]],
+    ];
+    try {
+      for (const c of changed) await store(c);
+      for (const [request, at] of cases) {
+        const filters = buildFilters(input({ ...request, onlyIds: own }));
+        const want = at.map((i) => own[i]!).sort();
+        const name = JSON.stringify(request);
+        expect(ids(changed.filter((c) => passesFilters(c, filters))).sort(), `engine: ${name}`).toEqual(want);
+        expect(ids(await pg.candidates({ vector: null, target: null, moodId: null, filters, limit: 1000 })).sort(), `SQL: ${name}`).toEqual(want);
+      }
+    } finally {
+      for (const r of saved) await store(r as Parameters<typeof store>[0]);
+    }
+  });
 
   it('finds the same family films in SQL as the family signal', async () => {
     const filters = buildFilters(input({ company: 'kids' }));
@@ -522,7 +561,7 @@ describe('free-text parser', () => {
 
   it('extracts runtime, company and seed from "under 90 minutes with kids like Paddington"', async () => {
     const r = await parse('under 90 minutes with kids like Paddington');
-    expect(r).toEqual({ request: { maxRuntimeMin: 90, company: 'kids', seed: { filmId: byTitle('Paddington 2'), modifiers: [] }, namesTopic: true }, rest: '' });
+    expect(r).toEqual({ request: { maxRuntimeMin: 89, company: 'kids', seed: { filmId: byTitle('Paddington 2'), modifiers: [] }, namesTopic: true }, rest: '', conditions: [{ id: 'minutes:89', kind: 'minutes', max: 89 }] });
   });
 
   it('marks text that names a topic; mood, feel and constraint words name none', async () => {
@@ -537,7 +576,7 @@ describe('free-text parser', () => {
   });
 
   it('reads hours, "short", couples and seed modifiers', async () => {
-    expect(await parse('a dark thriller less than 2 hours')).toMatchObject({ request: { maxRuntimeMin: 120 }, rest: 'a dark thriller' });
+    expect(await parse('a dark thriller less than 2 hours')).toMatchObject({ request: { maxRuntimeMin: 119 }, rest: 'a dark thriller' });
     expect((await parse('something short for two')).request).toMatchObject({ maxRuntimeMin: 100, company: 'couple' });
     expect((await parse('watching alone tonight')).request).toMatchObject({ company: 'solo' });
     const r = await parse('like Arrival but darker and faster');

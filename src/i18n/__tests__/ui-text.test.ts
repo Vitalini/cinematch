@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { ESLint } from 'eslint';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
@@ -5,6 +6,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { AboutContent } from '../../components/AboutContent.tsx';
 import { openDb, type DbHandle } from '../../db/client.ts';
 import { loadFixture } from '../../db/load-fixture.ts';
+import { fixtureFilms } from '../../engine/__tests__/fixture-source.ts';
 import { tmdbDisplay } from '../../db/schema.ts';
 import { tmdbShown } from '../../server/films.ts';
 import { renderReason } from '../../server/reason-templates.ts';
@@ -23,6 +25,21 @@ describe('UI strings come from the dictionary', () => {
   it('passes lint for dictionary strings and punctuation', async () => {
     const ok = `import { t } from '../i18n/index.ts';\nexport const A = () => <p className="x">{t.app.name} · 1</p>;\n`;
     expect(await lint(ok, 'src/components/Ok.tsx')).toEqual([]);
+  });
+});
+
+describe('d4: a fixed text names no film', () => {
+  const comments = /\/\*[\s\S]*?\*\/|^\s*\/\/.*$/gm;
+  const texts = readFileSync(new URL('../en.ts', import.meta.url), 'utf8').replace(comments, '');
+
+  it('holds no title, as a hint, an example or a placeholder', () => {
+    const named = fixtureFilms.map((f) => f.title).filter((title) => new RegExp(`(?<![\\p{L}\\p{N}])${title.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![\\p{L}\\p{N}])`, 'u').test(texts));
+    expect(named).toEqual([]);
+    expect(texts).not.toMatch(/(?:e\.g\.|such as|\blike)\s+[“"]?\p{Lu}/u);
+  });
+
+  it('says what "newer" needs without a film (row c62)', () => {
+    expect(t.understood.dropped.needs_film('newer')).toBe('Not used: “newer”. It needs a film to compare with: type “like”, the title, then “but newer”.');
   });
 });
 

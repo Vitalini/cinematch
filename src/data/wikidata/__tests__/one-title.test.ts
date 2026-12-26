@@ -16,7 +16,7 @@ describe('fetching one title', () => {
     const [expected] = await detailRows(client, [entry!], await genreClosure(client), now, 'wd-2026-11-20');
     expect(t).toMatchObject({ kind: 'film', enwikiTitle: 'Die Hard', series: null });
     expect(t.film).toEqual({ ...expected, altKeys: ['stirb langsam'] });
-    expect(t.film).toMatchObject({ title: 'Die Hard', year: 1988, runtimeMin: 131, mpaRating: 'R' });
+    expect(t.film).toMatchObject({ title: 'Die Hard', year: 1988, runtimeMin: 131, mpaRating: 'R', countryCodes: ['US'], languageCodes: ['de', 'en'] });
   });
 
   it('builds the series row that the series step builds', async () => {

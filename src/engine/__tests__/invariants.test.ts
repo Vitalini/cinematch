@@ -7,7 +7,7 @@ import { ERA_IDS, eraOf, INTENSITIES, requestCompany, WATCH_WITH } from '../abou
 import { minorRule } from '../age.ts';
 import { MOODS } from '../moods.ts';
 import { rank, recommend } from '../recommend.ts';
-import { CLOSE_MOODS, fitsMood, KIDS_FILL_BELOW, MOOD_FIT_POOL, requestCaps, selectDiverse } from '../mmr.ts';
+import { CLOSE_MOODS, fitsMood, KIDS_FILL_BELOW, LEAD_POOL, MOOD_FIT_POOL, requestCaps, selectDiverse } from '../mmr.ts';
 import { axisMatch, scoreCandidate, scoringContext } from '../score.ts';
 import type { Candidate, CandidateSource, RecommendInput, RecommendResult, SeedModifier, StatedTaste } from '../types.ts';
 import { catalogScale } from '../scale.ts';
@@ -84,13 +84,15 @@ function fitFloor(i: RecommendInput, weights = DEFAULT_WEIGHTS): number {
 
 /**
  * Whether a film fits a bare mood well: within the `MOOD_FIT_POOL` best fit scores among the
- * eligible films or, with the kids lean, among the eligible family films.
+ * eligible films or, with the kids lean, among the eligible family films. With stated eras or
+ * "some tension" the lead rule reads the `LEAD_POOL` best instead.
  */
 function fitsWell(i: RecommendInput, weights: typeof DEFAULT_WEIGHTS): (c: Candidate) => boolean {
   const ctx = scoringContext(i, weights);
   const filters = buildFilters(i, null);
   const eligible = fixtureCandidates.filter((c) => passesFilters(c, filters));
-  const floor = (films: readonly Candidate[]) => films.map((c) => scoreCandidate(c, ctx).fitScore).sort((a, b) => b - a)[Math.min(MOOD_FIT_POOL, films.length) - 1] ?? -Infinity;
+  const size = i.profile.stated?.eras.length || i.profile.stated?.intensity === 'some_tension' ? LEAD_POOL : MOOD_FIT_POOL;
+  const floor = (films: readonly Candidate[]) => films.map((c) => scoreCandidate(c, ctx).fitScore).sort((a, b) => b - a)[Math.min(size, films.length) - 1] ?? -Infinity;
   const [mood, family] = [floor(eligible), ctx.stated?.kidsWeight ? floor(eligible.filter(familyFilm)) : Infinity];
   return (c) => scoreCandidate(c, ctx).fitScore >= mood || (familyFilm(c) && scoreCandidate(c, ctx).fitScore >= family);
 }
@@ -98,22 +100,16 @@ function fitsWell(i: RecommendInput, weights: typeof DEFAULT_WEIGHTS): (c: Candi
 const seedOf = (i: RecommendInput) => (i.request.seed ? (byId.get(i.request.seed.filmId) ?? null) : null);
 const refsOf = (i: RecommendInput) => ({ seed: seedOf(i), liked: [...i.profile.likedIds].map((id) => byId.get(id)!) });
 
-function checkCaps(items: readonly Candidate[], caps: Weights): void {
-  const count = (key: (c: Candidate) => string | null, among: readonly Candidate[] = items) => {
-    const m = new Map<string, number>();
-    for (const c of among) {
-      const k = key(c);
-      if (k != null) m.set(k, (m.get(k) ?? 0) + 1);
-    }
-    return Math.max(0, ...m.values());
-  };
-  expect(count(seriesCapKey)).toBeLessThanOrEqual(DEFAULT_WEIGHTS.maxPerSeries);
-  expect(count((c) => c.primaryGenre)).toBeLessThanOrEqual(caps.maxPerGenre);
-  // The era cap gives way only to fill a list it would leave short, so it is not a hard cap here:
-  // era.test.ts checks that full lists keep it and that a short one fills with the best film left.
+/** The films of one page: a list up to this long is short only when fewer films pass. */
+const PAGE = 5;
+
+function keepsCaps(items: readonly Candidate[], caps: Weights): boolean {
+  const most = (key: (c: Candidate) => string | null) => Math.max(0, ...items.map((c) => (key(c) == null ? 0 : items.filter((o) => key(o) === key(c)).length)));
+  // The era cap gives way first, also past the first page: era.test.ts checks that full lists keep it.
+  return most(seriesCapKey) <= DEFAULT_WEIGHTS.maxPerSeries && most((c) => c.primaryGenre) <= caps.maxPerGenre;
 }
 
-/** A film the picks left out must be blocked by the series or genre cap when the list is short: the era cap never leaves it short. */
+/** Whether the series or the genre cap keeps a film off the list: the era cap never does when the list is short. */
 function blockedByCap(c: Candidate, picked: readonly Candidate[], caps: Weights): boolean {
   const series = seriesCapKey(c);
   return (series != null && picked.filter((p) => seriesCapKey(p) === series).length >= caps.maxPerSeries) || (c.primaryGenre != null && picked.filter((p) => p.primaryGenre === c.primaryGenre).length >= caps.maxPerGenre);
@@ -143,17 +139,21 @@ function checkResult(r: RecommendResult, i: RecommendInput): void {
     if (rule.teenAge != null) expect(teenOk(c, rule.teenAge)).toBe(true);
     if (i.request.genres) expect(c.genres.some((g) => i.request.genres!.includes(g))).toBe(true);
   }
-  // 3. Caps.
+  // 3. Caps. They give way only for the films of one page, once no film that keeps them is left.
   const caps = requestCaps(i, DEFAULT_WEIGHTS);
-  checkCaps(items, caps);
-  // 5. Length, components and score ranges.
   const eligible = fixtureCandidates.filter((c) => passesFilters(c, filters));
+  // Under a kids rule a mood that fewer than five films fit takes those and films that fit its close moods first.
+  const mood = i.request.moodId;
+  const filled = mood != null && (filters.kids || filters.childAge != null) && eligible.filter((c) => fitsMood(c, mood)).length < KIDS_FILL_BELOW;
+  const fillable = (c: Candidate) => !filled || [mood, ...CLOSE_MOODS[mood]].some((m) => fitsMood(c, m));
+  if (!keepsCaps(items, caps)) {
+    expect(items.length).toBeLessThanOrEqual(PAGE);
+    for (const c of eligible) if (!items.includes(c) && fillable(c)) expect(blockedByCap(c, items, caps)).toBe(true);
+  }
+  // 5. Length, components and score ranges.
   expect(r.items.length).toBeLessThanOrEqual(Math.min(k, eligible.length));
+  expect(r.items.length).toBeGreaterThanOrEqual(Math.min(k, PAGE, eligible.length));
   if (r.items.length < Math.min(k, eligible.length)) {
-    // Under a kids rule a mood that fewer than five films fit takes only those and films that fit its close moods.
-    const mood = i.request.moodId;
-    const filled = mood != null && (filters.kids || filters.childAge != null) && eligible.filter((c) => fitsMood(c, mood)).length < KIDS_FILL_BELOW;
-    const fillable = (c: Candidate) => !filled || [mood, ...CLOSE_MOODS[mood]].some((m) => fitsMood(c, m));
     for (const c of eligible) if (!items.includes(c) && fillable(c)) expect(blockedByCap(c, items, caps)).toBe(true);
   }
   expect(new Set(r.items.map((it) => it.filmId)).size).toBe(r.items.length);
@@ -303,10 +303,9 @@ describe('engine scenarios', () => {
     expect(selectDiverse(scored(['fantasy', 'drama', 'family']), 3, DEFAULT_WEIGHTS)).toHaveLength(3);
   });
 
-  it('returns fewer than 5 rather than break the genre cap', () => {
+  it('breaks the genre cap rather than return fewer than 5', () => {
     const allDrama = fixtureCandidates.map((c) => ({ ...c, primaryGenre: 'drama' }));
-    const r = rank(allDrama, input({ moodId: 'cozy' }));
-    expect(r.items).toHaveLength(2);
+    expect(rank(allDrama, input({ moodId: 'cozy' })).items).toHaveLength(5);
   });
 
   it("keeps a person's films only, without the genre cap", () => {
@@ -318,11 +317,16 @@ describe('engine scenarios', () => {
     expect(rank(allDrama, input({ onlyIds: [] })).items).toEqual([]);
   });
 
-  it('returns fewer than 5 rather than break the series cap', () => {
+  it('breaks the series cap last, rather than return fewer than 5', () => {
     const oneSeries = fixtureCandidates.map((c, n) => ({ ...c, seriesQid: 'Q1', primaryGenre: `g${n}` }));
-    expect(rank(oneSeries, input({ moodId: 'epic' })).items).toHaveLength(2);
+    expect(rank(oneSeries, input({ moodId: 'epic' })).items).toHaveLength(5);
     const franchise = fixtureCandidates.map((c, n) => ({ ...c, seriesQid: null, franchiseQid: 'Q2', primaryGenre: `g${n}` }));
-    expect(rank(franchise, input({ moodId: 'epic' })).items).toHaveLength(2);
+    expect(rank(franchise, input({ moodId: 'epic' })).items).toHaveLength(5);
+    // Eight films of one series and one genre, and three of another genre: those three keep the series cap, so they are in.
+    const others = fixtureCandidates.slice(0, 11).map((c, n) => ({ ...c, primaryGenre: n < 8 ? 'crime' : 'drama', seriesQid: n < 8 ? 'Q1' : null, franchiseQid: null }));
+    const ids = rank(others, input({ onlyIds: undefined })).items.map((i) => i.filmId);
+    expect(ids).toHaveLength(5);
+    expect(ids).toEqual(expect.arrayContaining(others.slice(8).filter((c) => !c.documentary).map((c) => c.id)));
   });
 
   it('drops films longer than the seed minus 10 minutes with "shorter"', async () => {
@@ -359,7 +363,7 @@ describe('engine scenarios', () => {
     const r = await recommend(i, { source });
     expect(r.items.length).toBe(5);
     expect(r.items.some((it) => it.reasons.some((f) => f.kind === 'similar_to_liked' && f.filmIds.includes(liked)))).toBe(true);
-    expect(r).toMatchObject({ engineVersion: 'engine-4', catalogVersion: 'fixture-1', weights: DEFAULT_WEIGHTS });
+    expect(r).toMatchObject({ engineVersion: 'engine-5', catalogVersion: 'fixture-1', weights: DEFAULT_WEIGHTS });
     expect(r.inputHash).toMatch(/^[0-9a-f]{64}$/);
     expect((await recommend(i, { source })).inputHash).toBe(r.inputHash);
     expect((await recommend({ ...i, request: { ...i.request, k: 4 } }, { source })).inputHash).not.toBe(r.inputHash);
@@ -469,14 +473,12 @@ describe('engine scenarios', () => {
     expect(eraPicks.length).toBeGreaterThan(0);
   });
 
-  it('keeps kids requests to films made for children or families, with fewer picks rather than others', async () => {
+  it('keeps kids requests to films made for children or families, all of them rather than others', async () => {
     const family = ['Paddington 2', 'My Neighbor Totoro', "Kiki's Delivery Service", 'Coco', 'The Straight Story'].map(byTitle).sort();
     expect(fixtureFilms.filter(familyFilm).map((c) => c.id).sort()).toEqual(family);
     for (const moodId of MOODS.map((m) => m.id)) {
       const r = await recommend(input({ moodId, company: 'kids' }), { source: fixtureSource() });
-      expect(r.items.length).toBeGreaterThan(0);
-      expect(r.items.length).toBeLessThan(5);
-      for (const it of r.items) expect(family).toContain(it.filmId);
+      expect(r.items.map((it) => it.filmId).sort()).toEqual(family);
     }
   });
 });

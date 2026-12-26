@@ -55,6 +55,7 @@ export function answer(q: string): Row[] {
   if (q.includes('BIND("voice"')) return pick(SERIES_RELATIONS, q, 's');
   if (q.includes('BIND("genre"')) return pick(recorded.relations!, q, 'film');
   if (q.includes('p:P166')) return pick(recorded.awards!, q, 'film');
+  if (q.includes('p:P495')) return pick(recorded.origins!, q, 'film');
   if (q.includes('p:P444')) return pick(recorded.reviews!, q, 'film');
   if (q.includes('?firstDate')) return pick(recorded.core!, q, 'film');
   throw new Error(`unexpected query: ${q.slice(0, 80)}`);

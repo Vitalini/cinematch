@@ -15,6 +15,7 @@ import { storeAltTitles, STEP as ALT_TITLES_STEP } from './wikidata/alt-titles.t
 import { createWikidataClient } from './wikidata/client.ts';
 import { addFilms, listHash, readList, STEP as EXTRA_STEP, WIKIDATA_CACHE } from './wikidata/extra.ts';
 import { checkedClosure, ingest } from './wikidata/ingest.ts';
+import { STEP as ORIGIN_STEP, storeOrigins } from './wikidata/origin.ts';
 import { recomputeGenres, STEP as GENRES_STEP } from './wikidata/recompute.ts';
 import { ingestSeries, SERIES_STEP } from './wikidata/series.ts';
 import { createWikipediaClient, type ApiOptions } from './wikipedia/client.ts';
@@ -169,7 +170,7 @@ export const STEPS: Step[] = [
     },
   },
   {
-    // Last: it reads only the film ids, and no film step reads what it writes.
+    // It reads only the film ids, and no film step reads what it writes.
     name: SERIES_STEP,
     data: true,
     async run({ db, target, log }) {
@@ -183,6 +184,17 @@ export const STEPS: Step[] = [
         `${c.untyped_above_min_sitelinks} untyped items above ${c.min_sitelinks} sitelinks; ` +
         `${client.stats.requests} requests, ${client.stats.cacheHits} cached`
       );
+    },
+  },
+  {
+    // Countries and languages of the films stored before the imports filled them; no other step reads them.
+    name: ORIGIN_STEP,
+    data: true,
+    async run({ db, log }) {
+      const client = createWikidataClient({ cacheDir: WIKIDATA_CACHE });
+      const r = await storeOrigins(db, client, { log });
+      const pct = (n: number) => `${n} (${((100 * n) / Math.max(r.films, 1)).toFixed(1)}%)`;
+      return `${r.asked} films asked; of ${r.films}, ${pct(r.with_country)} have a country and ${pct(r.with_language)} a language; ${client.stats.requests} requests, ${client.stats.cacheHits} cached`;
     },
   },
 ];

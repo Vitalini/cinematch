@@ -1,7 +1,7 @@
 import { targetAxes } from './moods.ts';
 import type { Components, RecommendRequest } from './types.ts';
 
-export const ENGINE_VERSION = 'engine-4';
+export const ENGINE_VERSION = 'engine-5';
 
 export interface Weights {
   /** Base component weights; they sum to 1. */

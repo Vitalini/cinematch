@@ -1,14 +1,15 @@
 import { X } from 'lucide-react';
 import type { ReactNode } from 'react';
 import type { SeedModifier } from '../engine/types.ts';
-import { axisWords, genreLabel, joinWords, t } from '../i18n/index.ts';
+import { axisWords, eitherOf, genreLabel, joinWords, t } from '../i18n/index.ts';
 import type { Understood } from '../server/recommend-core.ts';
-import type { RequestPart } from '../server/request-parts.ts';
+import type { RecommendBody } from '../server/recommend-service.ts';
+import type { Removal } from '../server/request-parts.ts';
 
 /** One chip: its text, the part of the request it takes back when it has a remove mark, and what a test picks it out by. */
 interface Chip {
   text: string;
-  part?: RequestPart;
+  part?: Removal;
   testId?: string;
   value?: string;
 }
@@ -23,8 +24,15 @@ function modifierText(m: SeedModifier, title: string, limits: Understood['seedLi
   return t.understood.than[m](title);
 }
 
-/** `named`: the page says the mood or the film and the limits beside the chips, so they are left out. */
-function understoodChips(u: Understood, named: boolean): Chip[] {
+/** The limits of the form, which hold beside the typed ones. */
+type FormLimits = Pick<RecommendBody, 'maxRuntimeMin' | 'familiarity' | 'company'>;
+interface Options {
+  /** The page says the mood or the film, so it is left out. */
+  named?: boolean;
+  form?: Partial<FormLimits>;
+}
+
+function understoodChips(u: Understood, { named = false, form = {} }: Options): Chip[] {
   const chips: Chip[] = [];
   const add = (text: string, chip: Omit<Chip, 'text'> = {}) => chips.push({ text, ...chip });
   if (u.seed && !named) {
@@ -41,77 +49,84 @@ function understoodChips(u: Understood, named: boolean): Chip[] {
   if (u.era) add(u.era.from === u.era.to ? t.understood.year(u.era.from) : t.understood.era(u.era.from), { part: 'era', testId: 'understood-era' });
   if (u.releasedSince) add(t.understood.recent, { part: 'released', testId: 'understood-released' });
   for (const word of u.applied ?? []) add(t.understood.applied[word], { part: word, testId: 'understood-applied', value: word });
-  if (u.maxRuntimeMin != null && !named) add(t.understood.runtime(u.maxRuntimeMin), { part: 'runtime', testId: 'understood-runtime' });
-  // The company changes in the limits, so its chip has no remove mark.
-  if (!named) add(t.company[u.company], { testId: 'understood-company' });
+  if (form.maxRuntimeMin != null) add(t.understood.runtime(form.maxRuntimeMin), { part: 'runtime', testId: 'understood-runtime', value: 'runtime' });
+  for (const c of u.conditions ?? []) if (c.kind === 'minutes') add(t.understood.runtime(c.max), { part: c.id, testId: 'understood-runtime', value: c.id });
+  // A typed With kids has no other control. The company of the form changes in the limits, so its chip leaves only beside the typed one or on a page short of films.
+  if (u.typedKids) add(t.company.kids, { part: 'company', testId: 'understood-company', value: 'company' });
+  const formKids = u.company === 'kids' && (u.limits?.includes('form_company') || (u.typedKids && form.company === 'kids'));
+  if (formKids) add(t.company.kids, { part: 'form_company', testId: 'understood-company', value: 'form_company' });
+  else if (!named && !u.typedKids) add(t.company[u.company], { testId: 'understood-company' });
   if (u.includeDocumentaries) add(t.understood.documentaries, { part: 'documentaries', testId: 'understood-documentaries' });
-  if (u.lesserKnown) add(t.understood.lesserKnown, { part: 'lesser_known', testId: 'understood-lesser-known' });
+  if (form.familiarity) add(t.understood.lesserKnown, { part: 'familiarity', testId: 'understood-lesser-known', value: 'familiarity' });
+  if (u.conditions?.some((c) => c.kind === 'less_known')) add(t.understood.lesserKnown, { part: 'lesser_known', testId: 'understood-lesser-known', value: 'lesser_known' });
   // An answer with no picks by design matched nothing by meaning.
   if (u.semantic && !u.unclear && !u.series && !u.didYouMean) add(t.understood.semantic, { testId: 'understood-semantic' });
   if (u.suitability) add(t.understood.suitability[u.suitability], { testId: 'understood-suitability' });
   // The genres the text rules out can come back; the never genres of the profile cannot.
   const never = u.without?.filter((g) => !u.leftOut?.includes(g));
-  if (u.leftOut) add(t.understood.without(joinWords(u.leftOut.map(withoutLabel))), { part: 'without', testId: 'understood-left-out' });
+  for (const genre of u.leftOut ?? []) add(t.understood.without(withoutLabel(genre)), { part: `genre_out:${genre}`, testId: 'understood-left-out', value: genre });
+  for (const c of u.conditions ?? []) if ('codes' in c) add(t.understood.origin[c.kind](eitherOf(c.names)), { part: c.id, testId: 'understood-origin', value: c.id });
   if (never?.length) add(t.understood.without(joinWords(never.map(withoutLabel))), { testId: 'understood-without' });
   if (u.ceiling) add(t.understood.ceiling[u.ceiling], { testId: 'understood-ceiling' });
   return chips;
 }
 
 /**
- * What the server took from the request, as chips above the cards. A chip with a remove mark takes
- * its part back (`onDrop`). Under them stand the words the catalogue knows nothing about, and each
- * phrase that was read and left out, with the reason. A request that is only a mood has none,
- * unless the profile changed what fits it. `children` are controls that stand first in the list;
+ * What the server took from the request, as chips under the row of films. A chip with a remove mark
+ * takes its part back (`onDrop`). A request that is only a mood has none, unless the form or the
+ * profile limits what fits it. `children` are controls that stand first in the list;
  * they show before the answer too.
  */
 export function UnderstoodChips({
   understood,
-  named = false,
   onDrop,
   children,
-}: {
+  ...options
+}: Options & {
   understood?: Understood;
-  named?: boolean;
-  onDrop(part: RequestPart): void;
+  onDrop(part: Removal): void;
   children?: ReactNode;
 }) {
-  const chips = understood ? understoodChips(understood, named) : [];
+  const chips = understood ? understoodChips(understood, options) : [];
   if (chips.length === 0 && !children) return null;
-  const { unknown = [], dropped = [] } = understood ?? {};
   return (
-    <>
-      <ul className="chips" aria-label={t.tonight.understood}>
-        <li className="chips-label" aria-hidden="true">
-          {t.tonight.understood}
-        </li>
-        {children}
-        {chips.map(({ text, part, testId, value }) => (
-          <li className={part ? undefined : 'chip'} key={testId ? `${testId}:${value ?? ''}` : text} data-testid={testId} data-value={value}>
-            {part ? (
-              <button type="button" className="chip-toggle" aria-label={t.understood.remove(text)} onClick={() => onDrop(part)}>
-                {text}
-                <X className="icon" aria-hidden="true" />
-              </button>
-            ) : (
-              text
-            )}
-          </li>
-        ))}
-      </ul>
-      {unknown.length + dropped.length > 0 && (
-        <ul className="dropped-list">
-          {unknown.length > 0 && (
-            <li className="note" data-testid="understood-unknown">
-              {t.understood.notUsed(unknown)}
-            </li>
+    <ul className="chips" aria-label={t.tonight.understood}>
+      <li className="chips-label" aria-hidden="true">
+        {t.tonight.understood}
+      </li>
+      {children}
+      {chips.map(({ text, part, testId, value }) => (
+        <li className={part ? undefined : 'chip'} key={testId ? `${testId}:${value ?? ''}` : text} data-testid={testId} data-value={value}>
+          {part ? (
+            <button type="button" className="chip-toggle" aria-label={t.understood.remove(text)} onClick={() => onDrop(part)}>
+              {text}
+              <X className="icon" aria-hidden="true" />
+            </button>
+          ) : (
+            text
           )}
-          {dropped.map((d) => (
-            <li className="note" key={`${d.reason}:${d.phrase}`} data-testid="understood-dropped" data-reason={d.reason}>
-              {t.understood.dropped[d.reason](d.phrase, d.with ?? '')}
-            </li>
-          ))}
-        </ul>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/** The words of the request that set nothing: those the catalogue knows nothing about, then each phrase that was read and left out, with the reason. */
+export function NotUsed({ understood }: { understood?: Understood }) {
+  const { unknown = [], dropped = [] } = understood ?? {};
+  if (unknown.length + dropped.length === 0) return null;
+  return (
+    <ul className="dropped-list">
+      {unknown.length > 0 && (
+        <li className="note" data-testid="understood-unknown">
+          {t.understood.notUsed(unknown)}
+        </li>
       )}
-    </>
+      {dropped.map((d) => (
+        <li className="note" key={`${d.reason}:${d.phrase}`} data-testid="understood-dropped" data-reason={d.reason}>
+          {t.understood.dropped[d.reason](d.phrase, d.with ?? '')}
+        </li>
+      ))}
+    </ul>
   );
 }

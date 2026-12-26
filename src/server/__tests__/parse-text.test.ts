@@ -38,7 +38,7 @@ describe('the word list', () => {
   it('reads "short" and, without a seed, "shorter" as a short film', async () => {
     expect((await parse('something short')).request.maxRuntimeMin).toBe(100);
     expect((await parse('something shorter')).request.maxRuntimeMin).toBe(100);
-    expect((await parse('something shorter, under 90 minutes')).request.maxRuntimeMin).toBe(90);
+    expect((await parse('something shorter, under 90 minutes')).request.maxRuntimeMin).toBe(89);
   });
 
   it('reads "lighter", "darker" and "faster" without a seed as feel words, and drops "newer"', async () => {
@@ -63,10 +63,6 @@ describe('the word list', () => {
   it('leaves horror out on a negated scary word, and the word names no genre', async () => {
     for (const text of ['not scary', 'no horror please', 'nothing too creepy', 'without anything frightening', 'never spooky']) {
       const r = await parse(text, 'scary');
-      if (text.includes('anything')) {
-        expect(r.applied, text).toBeUndefined();
-        continue;
-      }
       expect(r.applied, text).toEqual(['not_scary']);
       expect(r.request.withoutGenres, text).toEqual(['horror']);
       expect(r.request.genres, text).toBeUndefined();
@@ -79,7 +75,7 @@ describe('the word list', () => {
     expect(await parse('not violent')).toMatchObject({ dropped: [{ phrase: 'not violent', reason: 'not_supported' }], rest: '' });
     expect(readNegations('a thriller, not too slow').dropped).toEqual([{ phrase: 'not too slow', reason: 'not_supported' }]);
     expect(readNegations('not tonight').dropped).toEqual([]);
-    expect(readNegations('not tonight').genres).toEqual([]);
+    expect(readNegations('not tonight').conditions).toEqual([]);
   });
 
   it('leaves a negated genre out of the request: the word names no genre and filters nothing', async () => {
@@ -108,15 +104,16 @@ describe('the word list', () => {
 
   it('keeps the genres a text asks for next to the ones it leaves out', async () => {
     const funny = await parse('something funny, not a romcom, under 100 minutes', 'funny');
-    expect(funny.request).toMatchObject({ genres: ['comedy'], namedGenres: ['comedy'], withoutGenres: ['romance'], maxRuntimeMin: 100 });
+    expect(funny.request).toMatchObject({ genres: ['comedy'], namedGenres: ['comedy'], withoutGenres: ['romance'], maxRuntimeMin: 99 });
     expect(funny.rest).toBe('something funny,');
     expect((await parse('a comedy, not a romantic comedy')).request).toMatchObject({ genres: ['comedy'], withoutGenres: ['romance'] });
     expect((await parse('a thriller, no horror')).request).toMatchObject({ genres: ['thriller'], withoutGenres: ['horror'] });
-    // The same genre asked and negated: the ask wins, and the negation is a conflict with it.
+    // The same genre asked and negated: the negation wins, and no pick is of that genre.
     const both = await parse('a funny film, not a comedy');
-    expect(both.request.genres).toEqual(['comedy']);
-    expect(both.request.withoutGenres).toBeUndefined();
-    expect(both.dropped).toEqual([{ phrase: 'not a comedy', reason: 'conflict', with: 'funny' }]);
+    expect(both.request.genres).toBeUndefined();
+    expect(both.request.namedGenres).toBeUndefined();
+    expect(both.request.withoutGenres).toEqual(['comedy']);
+    expect(both.dropped).toBeUndefined();
   });
 
   it('keeps the earlier of two feel words that pull one axis apart, and drops the later one', async () => {

@@ -11,6 +11,7 @@ export function RadioGroup<T extends string>({
   options,
   value,
   onChange,
+  onAgain,
   testId,
   note,
 }: {
@@ -18,6 +19,8 @@ export function RadioGroup<T extends string>({
   options: ReadonlyArray<{ value: T; label: string }>;
   value: T | null;
   onChange(v: T): void;
+  /** A tap on the radio that is checked already, for a group where a preset and a choice differ. */
+  onAgain?(v: T): void;
   testId?: string;
   note?: ReactNode;
 }) {
@@ -28,7 +31,7 @@ export function RadioGroup<T extends string>({
       <div className="segmented">
         {options.map((o) => (
           <label key={o.value} className="segment">
-            <input type="radio" name={name} value={o.value} checked={value === o.value} onChange={() => onChange(o.value)} data-value={o.value} />
+            <input type="radio" name={name} value={o.value} checked={value === o.value} onChange={() => onChange(o.value)} onClick={() => value === o.value && onAgain?.(o.value)} data-value={o.value} />
             <span>{o.label}</span>
           </label>
         ))}

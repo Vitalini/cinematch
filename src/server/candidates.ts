@@ -19,7 +19,7 @@ import { createMemorySource } from '../engine/memory-source.ts';
 import { AXES, normalisePoint, targetAxes } from '../engine/moods.ts';
 import { SCALE_QUANTILES, scaleFrom, SELF_COS, type SimilarityScale } from '../engine/scale.ts';
 import { MOOD_AXIS_SHARE } from '../engine/score.ts';
-import type { Axes, Candidate, CandidateQuery, CandidateSource, Ceiling, FilmLane, Filters, MoodId, ReleaseWindow } from '../engine/types.ts';
+import type { Axes, Candidate, CandidateQuery, CandidateSource, Ceiling, FilmLane, Filters, MoodId, OriginLimit, ReleaseWindow } from '../engine/types.ts';
 import { filmEffective, moodEffective } from './overrides.ts';
 import type { ScaleCache, ScaleRef } from './scale-cache.ts';
 
@@ -37,6 +37,8 @@ type FilmRow = {
   franchise_qid: string | null;
   primary_genre: string | null;
   genre_buckets: string[];
+  country_codes: string[] | null;
+  language_codes: string[] | null;
   documentary: boolean;
   quality_pct: number | null;
   pop_pct: number | null;
@@ -57,7 +59,7 @@ type FilmRow = {
 };
 
 /** Columns of one candidate. Reads only `film`, `film_embedding`, `film_mood` and the overrides, never the TMDB display table. */
-const COLUMNS = sql.raw(`f.id, e.embedding::text as v, f.runtime_min, f.year, f.release_date::text as release_date, f.lane, f.min_age, f.series_qid, f.franchise_qid, f.primary_genre, f.genre_buckets,
+const COLUMNS = sql.raw(`f.id, e.embedding::text as v, f.runtime_min, f.year, f.release_date::text as release_date, f.lane, f.min_age, f.series_qid, f.franchise_qid, f.primary_genre, f.genre_buckets, f.country_codes, f.language_codes,
   'documentary' = any(f.genre_buckets) as documentary, f.quality_pct, f.pop_pct, f.award_wins, f.critic_scores, m.film_id is not null as has_mood,
   m.tone, m.pace, m.intensity, m.complexity, m.moods, m.mood_fits, m.family_ok, m.family, m.tag_min_age, m.known`);
 const RAW_FROM = sql.raw('film f join film_embedding e on e.film_id = f.id left join film_mood m on m.film_id = f.id');
@@ -89,6 +91,8 @@ export function toCandidate(r: FilmRow): Candidate {
     franchiseQid: r.franchise_qid,
     primaryGenre: r.primary_genre,
     genres: r.genre_buckets ?? [],
+    countryCodes: r.country_codes,
+    languageCodes: r.language_codes,
     documentary: r.documentary,
     qualityPct: r.quality_pct,
     popPct: r.pop_pct,
@@ -173,6 +177,13 @@ function ceilingSql(ceiling: Ceiling): SQL {
   return sql`(case when m.film_id is not null then (m.intensity - 1) / 4.0 <= ${INTENSITY_MAX[ceiling]} else ${byGenre} end)`;
 }
 
+/** A country or language limit as SQL over `f` (it mirrors `meetsOrigin`). */
+function originSql({ kind, codes }: OriginLimit): SQL {
+  const own = sql.raw(kind.startsWith('country') ? 'f.country_codes' : 'f.language_codes');
+  const match = sql`${own} && ${textArray(codes)}`;
+  return kind.endsWith('_in') ? match : sql`cardinality(${own}) > 0 and not (${match})`;
+}
+
 /** The engine's hard filters as SQL (they mirror `passesFilters`). */
 export function filterSql(f: Filters): SQL {
   const parts: SQL[] = [suitabilitySql(f), neverSql(f)];
@@ -186,6 +197,8 @@ export function filterSql(f: Filters): SQL {
   if (f.excludeDocumentaries) parts.push(sql`not ('documentary' = any(f.genre_buckets))`);
   if (f.requireMood) parts.push(sql`m.film_id is not null`);
   if (f.genres) parts.push(sql`f.genre_buckets && ${textArray(f.genres)}`);
+  for (const limit of f.origins) parts.push(originSql(limit));
+  if (f.maxPopPct != null) parts.push(sql`f.pop_pct <= ${f.maxPopPct} and f.lane is distinct from 'fresh'`);
   // Axis names come from the fixed AXES list, never from the request.
   for (const a of AXES) {
     if (f.axisMin[a] != null) parts.push(sql`(m.${sql.raw(a)} - 1) / 4.0 >= ${f.axisMin[a]}`);

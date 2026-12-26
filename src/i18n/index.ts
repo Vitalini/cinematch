@@ -12,6 +12,9 @@ export function joinWords(words: readonly string[]): string {
   return `${words.slice(0, -1).join(t.reasons.list)}${t.reasons.and}${words.at(-1)}`;
 }
 
+/** "France, Belgium or Canada". */
+export const eitherOf = (words: readonly string[]) => new Intl.ListFormat('en-GB', { type: 'disjunction' }).format(words);
+
 /** The label of a genre bucket; unknown buckets keep their name, spaced. */
 export const genreLabel = (bucket: string) => t.genres[bucket] ?? bucket.replace(/_/g, ' ');
 

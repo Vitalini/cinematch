@@ -1,7 +1,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { EMPTY_ABOUT } from '../../server/about-answers.ts';
 import { LOAD_LIMIT_MS } from '../LoadState.tsx';
-import { companyField, keptCompany, presetOf, tonightProfile, withTitle } from '../tonight-request.ts';
+import { limitsLine } from '../TonightFilters.tsx';
+import { appliedMinutes, companyField, formWithout, isFormPart, keptCompany, presetOf, tonightProfile, withTitle } from '../tonight-request.ts';
 
 describe('the Watching chip preset', () => {
   it('follows one single company answer and falls back to Solo', () => {
@@ -21,14 +22,50 @@ describe('the Watching chip preset', () => {
     expect(companyField('couple', null)).toEqual({ company: 'couple' });
   });
 
+  it('sends a With kids that the person chose, also when the preset says the same', () => {
+    expect(companyField('kids', 'kids', { chosen: true })).toEqual({ company: 'kids' });
+    // Solo and Couple stay unsaid: the "About you" answers lean the picks only then.
+    expect(companyField('solo', 'solo', { chosen: true })).toEqual({});
+  });
+
   it('always sends the chip once the company of the request is taken back', () => {
-    expect(companyField('couple', 'couple', true)).toEqual({ company: 'couple' });
-    expect(companyField(null, 'couple', true)).toEqual({});
+    expect(companyField('couple', 'couple', { dropped: true })).toEqual({ company: 'couple' });
+    expect(companyField(null, 'couple', { dropped: true })).toEqual({});
+  });
+});
+
+describe('a part taken back', () => {
+  const form = { runtime: '120', company: 'kids', chosen: true, familiarity: 'less' } as const;
+
+  it('h12: the typed With kids leaves the form as it is, and the one of the form clears its field alone', () => {
+    expect([formWithout(form, 'company'), isFormPart('company')]).toEqual([form, false]);
+    expect([formWithout(form, 'form_company'), isFormPart('form_company')]).toEqual([{ ...form, company: 'solo', chosen: false }, true]);
+    expect(companyField('kids', 'kids', { dropped: true, chosen: false })).toEqual({ company: 'kids' });
+  });
+
+  it('clears each other field of the form on its own', () => {
+    expect([formWithout(form, 'runtime'), isFormPart('runtime')]).toEqual([{ ...form, runtime: 'any' }, true]);
+    expect([formWithout(form, 'familiarity'), isFormPart('familiarity')]).toEqual([{ ...form, familiarity: 'any' }, true]);
+    for (const part of ['minutes:99', 'lesser_known', 'genres'] as const) expect([formWithout(form, part), isFormPart(part)]).toEqual([form, false]);
+  });
+});
+
+describe('h13: the length on the closed line of limits', () => {
+  it.each<[string, Parameters<typeof appliedMinutes>, number | null]>([
+    ['"shorter" alone says what it comes to', [{ seedLimits: { maxRuntimeMin: 106 } }], 106],
+    ['a longer limit of the form gives way to it', [{ maxRuntimeMin: 120, seedLimits: { maxRuntimeMin: 106 } }], 106],
+    ['a shorter one holds', [{ maxRuntimeMin: 90, seedLimits: { maxRuntimeMin: 106 } }], 90],
+    ['a film request reads the form', [{ seedLimits: { maxRuntimeMin: 106 } }, 120], 106],
+    ['before the answer the form stands', [undefined, 120], 120],
+    ['no limit', [{ seedLimits: { fromYear: 2017 } }], null],
+  ])('%s', (_, args, minutes) => {
+    expect(appliedMinutes(...args)).toBe(minutes);
+    expect(limitsLine(appliedMinutes(...args), 'solo')).toBe(minutes == null ? 'Solo · Any length' : `Solo · up to ${minutes} min`);
   });
 });
 
 describe('the company of a kept request', () => {
-  const kept = (company: 'solo' | 'couple' | 'kids' | null, preset: 'solo' | 'kids' | null, drop: 'company'[] = []) => ({ company, preset: preset && { company: preset, fromAnswer: true }, drop });
+  const kept = (company: 'solo' | 'couple' | 'kids' | null, preset: 'solo' | 'kids' | null, { drop = [], chosen = false }: { drop?: 'company'[]; chosen?: boolean } = {}) => ({ company, chosen, preset: preset && { company: preset, fromAnswer: true }, drop });
 
   it('follows a preset that changed since when it only repeated its own', () => {
     expect(keptCompany(kept('solo', 'solo'), 'kids')).toBe('kids');
@@ -40,7 +77,8 @@ describe('the company of a kept request', () => {
     expect(keptCompany(kept('couple', 'solo'), 'kids')).toBe('couple');
     expect(keptCompany(kept('solo', 'kids'), 'kids')).toBe('solo');
     expect(keptCompany(kept('couple', null), 'kids')).toBe('couple');
-    expect(keptCompany(kept('solo', 'solo', ['company']), 'kids')).toBe('solo');
+    expect(keptCompany(kept('solo', 'solo', { drop: ['company'] }), 'kids')).toBe('solo');
+    expect(keptCompany(kept('kids', 'kids', { chosen: true }), 'solo')).toBe('kids');
   });
 });
 
