@@ -77,7 +77,7 @@ no releases yet.
   gives no picks, and `understood.notReady` names those conditions.
 - Loved eras choose the lead and at least four of the first five picks, and "Some tension" opens with a calm
   film, when enough films fit. "Like X" puts films that keep half of the genres of X first.
-- `npm run recommend` answers as the app does, with the same picks for the same request.
+- `npm run recommend` answers as the app does, with the same picks for the same request, profile and catalogue.
 - The optional LLM parser reads the feel, the seed and the company of a text. It no longer sets a limit.
 - The public API answers with `understood.conditions`, `understood.unused` and `understood.notReady`.
 - About says where a profile is kept: on the server, opened by an anonymous cookie.
@@ -97,15 +97,15 @@ no releases yet.
 - "At home" on New releases: films with a stated streaming, TV or video release. The page also says how many
   films state no channel.
 - New releases and Coming soon: films first released worldwide in the last 8 weeks, and films expected in
-  the next 90 days, from open data. Tonight shows three of them, marks the films that are new since the last
+  the next 90 days, from open data. Tonight shows up to three of them, marks the films that are new since the last
   visit, and links to the full lists at `/new-releases`. A film opens in place, or beside the list on a wide
   screen. The lists can be ordered by article views or by taste and cut to cinema releases. They are not
-  a cinema programme, and the five picks do not change.
+  a cinema programme, and they do not change the ordinary picks of Tonight.
 - `npm run releases:refresh` and the Admin job "Refresh new releases" fill both lists. `GET /api/v1/fresh`
   and `GET /api/v1/profile/fresh` serve them.
 - A public API at `/api/public/v1/` for other applications: picks for a mood or a typed wish, picks like
   one film, a title search, film facts with the licence of each field, and an OpenAPI description. It reads
-  no profile and stores nothing. `PUBLIC_API` says who may call: this machine only by default.
+  no profile and saves no taste or request history. `PUBLIC_API` says who may call: this machine only by default.
 - Picks of new films in the public API: the last two years, or the cinema releases of the last 56 days.
 - An MCP server (`npm run --silent mcp`) with five tools, so an AI assistant can ask a running CineMatch
   for films. The README has the setup.

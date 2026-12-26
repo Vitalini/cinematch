@@ -24,6 +24,8 @@ For another program, use the [public API](api.md).
 | `GET /api/v1/stats` | counts, time on films and series, ratings, favourites, decades and a 12-month timeline |
 | `GET /api/v1/films/search?q=` | up to eight films by title, for the onboarding and seed pickers |
 | `GET`/`POST /api/v1/onboarding` | films, ratings, minMarks, birthYear, about and ordered theme offers; `refused` names the films that stand there only for their rating, because the age rule refuses them; `?pack=<themeId>` loads a pack without never genres; POST saves ratings |
+| `GET /api/v1/films/{id}/watch?region=CA` | the stored regional listings of one film: the services that stream, rent or sell it. It never asks TMDB, and answers 404 while the layer is off. See [Where to watch](configuration.md#where-to-watch) |
+| `GET /api/v1/film-images/{filmId}/{kind}/{size}` | an optional film image: `poster` in `w154` or `w342`, `backdrop` in `w780` or `w1280`. It answers 404 while the layer is off. See [Film images](configuration.md#film-images-from-tmdb) |
 | `GET /api/v1/fresh?window=now\|soon&audience=family\|teen` | films by first reported public release: `now` holds the last 56 days, `soon` the next 90, at most 100 each, with days, countries, channels, article views and an age tag. `now` does not mean that a cinema shows the film today. The same for everybody: no cookie, an `ETag`, cached for 5 minutes |
 | `GET /api/v1/profile/fresh?window=&company=&order=views\|taste` | the same lists for the profile, with its age rule, its lists and its never genres; `company` takes `any` too, and without it the server applies the "About you" preset; `taste` orders the catalogue films of `now` |
 | `GET /api/v1/badges` | rated and loved progress for each visible theme |
@@ -51,7 +53,8 @@ takes those parts away (`src/server/request-parts.ts`). An id of `understood.con
 `familiarity` sent in its own field stays. The embedded text does not change. A limit chosen in the form is
 cleared in the form itself. When fewer than five films pass, the page shows them, says how many they are,
 and offers each limit for removal (`understood.limits`); no limit leaves by itself. The words the catalog
-knows nothing about are a fixed list in `parse-text.ts`: they are only named and change no pick.
+knows nothing about are a fixed list in `parse-text.ts`: they are named and set no limit, but the text match
+still reads them.
 
 ## Known limits
 

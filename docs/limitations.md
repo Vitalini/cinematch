@@ -17,7 +17,7 @@
 - **"Less widely known" beside other words** also ranks by the words themselves. The control in the form
   only sets the bound, so the order can differ.
 - **The line about a typed service knows a fixed list of names**, such as Netflix and Hulu. A request with
-  another service gets no such line.
+  another service gets no such line. The words of both can still affect the text match.
 - **Romanised titles still have gaps.** Alternate-title matching does not resolve every spelling.
 - **A phrase that is exactly a film's alternate title reads as that film.** Typed alone, "Merry
   Christmas" (an alternate title of Joyeux Noël) puts Joyeux Noël first. One Latin-script word, or a

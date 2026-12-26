@@ -35,8 +35,8 @@ flowchart TD
 | Semantic vectors | Every film's text (title, description, genres, directors, plot) is a 768-dimension vector from `bge-base-en-v1.5`, computed on your machine at setup. Retrieval uses pgvector inside PGlite. | `src/data/embed/`, `src/server/candidates.ts` |
 | Mood fit | Four mood axes (tone, pace, intensity, complexity) and mood fits come from `catalog/film-tags.jsonl`. Films without tags use the zero-shot fallback. | `src/data/axes/`, `src/engine/moods.ts` |
 | Taste vector | Loved films, legacy ratings of 8 or more and the watchlist add up to a taste vector; dislikes pull it away. It was OK excludes a film without tuning taste. Taste reaches half its weight at two ratings. | `src/server/profile.ts`, `src/engine/weights.ts` |
-| Ranking | A weighted score of taste, mood, quality, popularity and content similarity, then maximal marginal relevance for variety, with at most two films per series or primary genre. | `src/engine/score.ts`, `src/engine/mmr.ts` |
-| Reasons | Every pick carries structured reason facts ("close to a film you loved", "fits the mood"). Templates turn the strongest one into a line on the card, or two words for how the film feels. No two of the five cards say the same thing. | `src/engine/reasons.ts`, `src/server/reason-line.ts` |
+| Ranking | A weighted score of taste, mood, quality, popularity and content similarity, then maximal marginal relevance for variety, with at most two films per series or primary genre while enough films fit. | `src/engine/score.ts`, `src/engine/mmr.ts` |
+| Reasons | Every pick carries structured reason facts ("close to a film you loved", "fits the mood"). Templates turn the strongest one into a line on the card, or two words for how the film feels. The cards of one page do not repeat a line. | `src/engine/reasons.ts`, `src/server/reason-line.ts` |
 
 The engine in `src/engine/` is pure: no database, model, network, clock or randomness. The same
 input gives the same films. `src/server/recommend-service.ts` wires the parser, the
@@ -61,8 +61,8 @@ A [similarity-scale cache](evaluation.md#performance) makes repeated requests fa
 
 ## Reason lines
 
-**The reason line starts with a film fact:** a film you loved that it resembles, or its director. At
-most two cards share a word set, and no word restates the chosen mood. Open "More about this film"
+**The reason line gives one match of the film.** It may describe how the film feels, relate it to a film you loved
+or explain another match, such as its genre, length or year. At most two cards share a word set, and no word restates the chosen mood. Open "More about this film"
 for the full reasons, plot and sources; "Seen it" asks for a rating. A card names one genre:
 Animation for an animated film, else the primary genre.
 
@@ -71,7 +71,8 @@ Animation for an animated film, else the primary genre.
 Stated eras choose the lead and at least 4 of the first 5 picks when enough of the 90 best-fitting films
 keep the caps; other generic picks spread across eras.
 With "Some tension" the lead is a calm film (intensity levels 1–3) when those 90 hold one, first one in the stated eras.
-The caps on an era, a genre and a series give way, in that order, before a page holds fewer than five films.
+The caps on an era, a genre and a series give way, in that order, before a page holds fewer than five films. So a full page
+can hold more films of one era, genre or series than its cap.
 "Like X" uses shared moods and audience age for tagged seeds; its similarity share is 0.35.
 Films that keep at least half of the genres of X stand first, drama left out unless it is the only one; other close films fill the list.
 When the first read of neighbours holds too few of them for five cards, the engine reads on through the
@@ -144,8 +145,8 @@ on a family film that the lean brought into the picks, never for the With-kids f
 
 **Typed requests show what was read.** People, film titles, series, eras, pace and negation words
 stand as chips under "Understood as". The remove mark of a chip takes that part back and asks again;
-the rest of the sentence stays. Words the catalog has no fact about, such as "silent" or "with
-subtitles", are named as not used, and so are dropped phrases. Series get a search link, not film
+the rest of the sentence stays. The grammar is fixed. Some phrases it does not support, such as "silent"
+or "with subtitles", are named as not used, and so are dropped phrases. They set no limit but can still affect the text match. Series get a search link, not film
 picks. Text that was not understood gets a search link; a near title offers a correction instead of
 silently choosing a film. Other words can match by meaning. A negated genre ("not a western", "no
 romcoms") leaves that genre out of the picks; its chip says Without. It is checked against what the film is, not only
@@ -194,8 +195,8 @@ like …") is shown as "…" (`src/server/refused-titles.ts`). The examples and 
 
 ### One reader for every interface
 
-The app, the public API and `npm run recommend` answer the same request with the same picks. `--text` is
-read as in the app, so a company in the text wins over `--company`.
+The app, the public API and `npm run recommend` use the same reader and the same ranking core. Age rules, the profile,
+the options and the catalogue can change the picks. `--text` is read as in the app, so a company in the text wins over `--company`.
 
 The [app API](app-api.md#requests-again-with-drop) describes how a part of a request is taken back.
 [Limitations](limitations.md#typed-requests) lists what the grammar does not read, and
@@ -203,7 +204,7 @@ The [app API](app-api.md#requests-again-with-drop) describes how a part of a req
 
 ## Short lists and paging
 
-A list can hold fewer than five films. No limit leaves by itself. A full page can offer the next five, with
+A list can hold fewer than five films. No limit leaves by itself. After a full page you can ask for up to five more, with
 no title repeated. The [guide](guide.md#get-a-short-list-or-none) shows both on the screen.
 
 ## No LLM at run time

@@ -6,20 +6,21 @@ Two refreshes exist. They do different work:
 
 | Command | Changes | Effect on the picks |
 |---|---|---|
-| `npm run releases:refresh` | the lists "New releases" and "Coming soon" | none |
+| `npm run releases:refresh` | the lists "New releases" and "Coming soon" | none on ordinary Tonight picks; it can change the cinema-only results of [`POST fresh`](api.md#new-films-paging-and-versions) and of the MCP tool `fresh_films` |
 | `npm run fresh:refresh` | the catalogue: adds much-read films of the last 24 months | the added films can be picked |
 
-A full `npm run setup` fills the release lists once. It never adds fresh films.
+A full `npm run setup` tries to fill the release lists once. If it reports `not refreshed`, run
+`npm run releases:refresh` later. Setup never adds fresh films.
 
 ## New releases and Coming soon
 
-Tonight ends with three new films, and `/new-releases` holds the two full lists: films first released in
+Tonight shows up to three eligible releases, and `/new-releases` holds the two full lists: films first released in
 the last 8 weeks, and films expected in the next 90 days. Both are worldwide and hold at most 100
 films, those with the most English Wikipedia article views over 7 days. They say when a film first came
 out. They are not a cinema programme: no source here holds showtimes, so a film in the list can have left
 the cinemas, and an older one can still be there.
 
-The lists stand beside the catalogue. They do not change the picks, and most of their films are not
+The lists stand beside the catalogue. They do not change ordinary Tonight picks, and most of their films are not
 in the catalogue. Such a film opens a panel of facts with no rating and no reason. "For your taste"
 orders the films that are in the catalogue and says how many were compared.
 
@@ -32,10 +33,11 @@ npm run releases:refresh
 ```
 
 A schedule is up to you. This crontab line runs it at 06:30 on a machine whose clock is in UTC; the
-article views of the day before are ready after about 06:00 UTC:
+article views of the day before are ready after about 06:00 UTC. Set `CINEMATCH_DIR` to the full path of your clone:
 
 ```text
-30 6 * * * cd /path/to/cinematch && npm run releases:refresh
+CINEMATCH_DIR=<full path of your clone>
+30 6 * * * cd "$CINEMATCH_DIR" && npm run releases:refresh
 ```
 
 With the server running, the command submits the job to it. Admin has the same job, **Refresh new
@@ -58,7 +60,7 @@ If a refresh fails, run it again later. A week-old list still works and shows it
 - **Age.** A profile under 18, and With kids, see only films with a suitable age rating, so their list is
   short. "Coming soon" is empty for them, because upcoming films have no age rating yet.
 
-[Where to watch](configuration.md#where-to-watch) is a different thing: it names services of one region today.
+[Where to watch](configuration.md#where-to-watch) is a different thing: it names services of one region as of the data date it shows.
 
 ## Fresh films in the catalogue
 

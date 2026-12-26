@@ -3,7 +3,7 @@
   "info": {
     "title": "CineMatch public API",
     "version": "1",
-    "description": "Film picks for a mood, a wish or a film. A call stores nothing and needs no key.\n\nFacts are from Wikidata (CC0 1.0). Moods, axes, estimated ages and reasons are from CineMatch (CC0 1.0). Only `film.excerpt` is under another licence: CC BY-SA 4.0, with its credit in the answer.\n\nVersion 1 only grows. An answer may get new fields and an enum new values, so ignore what you do not know. An unknown field in a request is an error."
+    "description": "Film picks for a mood, a wish or a film. A call needs no key, and the server saves no taste and no request history. For the rate limit it keeps caller addresses and call times in memory for a minute.\n\nFacts are from Wikidata (CC0 1.0). Moods, axes, estimated ages and reasons are from CineMatch (CC0 1.0). Only `film.excerpt` is under another licence: CC BY-SA 4.0, with its credit in the answer.\n\nVersion 1 only grows. An answer may get new fields and an enum new values, so ignore what you do not know. An unknown field in a request is an error."
   },
   "servers": [
     {

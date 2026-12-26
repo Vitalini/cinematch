@@ -2,10 +2,8 @@
 
 [Front page](../README.md) · [All documentation](README.md)
 
-Genre filters and top-100 lists do not answer the real question: *what fits tonight?* CineMatch
-combines what you like with the mood you are in and the time you have, and it explains every
-pick. It is an algorithm project first: the ranking is measured against labelled sets and
-baselines, and every step runs on your laptop from open data. No account, no API keys, no cloud.
+Use this guide to get a pick, refine it and save what you watched. By default the ranking runs on the
+CineMatch server that you start, with no account and no API key.
 
 You need a running app: see [setup](setup.md). Open <http://127.0.0.1:4310>.
 
@@ -28,12 +26,11 @@ hours". Set a runtime limit and the company (solo, couple, kids). Each pick carr
 
 1. On **Tonight**, tap a mood. The first pick opens with its reason; the other picks stand beside it.
 2. Tap another pick to open it.
-3. On the open pick, tap **Add to list**, **Seen it** or **Not this**. "Not this" brings another film in.
+3. On the open pick, tap **Add to list**, **Seen it** or **Not this**. "Not this" replaces the film if another one fits.
 4. Open **Change limits** for the company, the length and how well known the films should be.
 
-**A request folds over its films.** On a phone the moods, the text field and the limits fold into one
-bar when the films arrive; a tap on it opens them again. A laptop keeps them beside the films. A new limit
-asks again at once, and a failed request leaves the last films on the page.
+**A request folds over its films.** When the films arrive, the moods, the text field and the limits fold into
+one bar, on a phone and on a laptop. Select the folded request to reopen the controls. A new limit asks again at once, and a failed request leaves the last films on the page.
 
 [How the ranking works](algorithm.md) explains the order and the reasons.
 
@@ -42,7 +39,7 @@ asks again at once, and a failed request leaves the last films on the page.
 1. Type the request under **Or in your own words** and press **Find**. For example: "a quiet drama from Japan".
 2. Read the chips under **Understood as**. They show what CineMatch read.
 3. Tap the remove mark of a chip to take that one part back. The rest of the sentence stays.
-4. Look for the words marked **Not used**. They set no limit.
+4. Look for the words marked **Not used**. They set no limit, but can still affect the text match.
 
 "French" means the country a film comes from. "In French" means its language. "Under 90 minutes" means
 89 at most.
@@ -60,7 +57,7 @@ An empty list offers the same: tap one limit to look again without it.
 
 ## Page through more films
 
-**"Show five more" gives the next page.** A full page offers five more films with the same limits and
+**"Show five more" asks for the next page.** It requests up to five more films with the same limits and
 no title repeated from earlier pages. Asking the same request again also advances when a next page
 is available. A changed limit starts at the first five of the new list, also when the chooser is still open. A tap on
 a limit that already holds changes nothing. Back to the first five restarts the request; rejected films stay out. When no film
@@ -151,7 +148,7 @@ Open Stats from **You → Your stats and badges**. The time of series is marked 
 
 ## Browse new releases
 
-Tonight ends with three new films. **New releases** holds the full lists: **Last 8 weeks** and **Coming soon**.
+Tonight ends with up to three new films. **New releases** holds the full lists: **Last 8 weeks** and **Coming soon**.
 
 1. Order the list by article views or **For your taste**.
 2. Use **Cinema releases** or **At home** to keep films with that kind of reported release.
@@ -175,13 +172,13 @@ are known. [Turn it on](configuration.md#where-to-watch). Services never filter 
 
 ## Themes, phone and data
 
-**A drawn scene for every film**, made in the browser from its genre, year and tone. As it comes, the app
-has no posters and downloads no images; [film images from TMDB](configuration.md#film-images-from-tmdb) are an optional layer.
+**A drawn scene for every film**, made in the browser from its genre, year and tone. The browser
+loads the artwork from the CineMatch server. [Film images from TMDB](configuration.md#film-images-from-tmdb) are optional.
 
 **Light and dark themes**, a phone layout, installable as a PWA. In the browser menu of a phone, choose the
 command that adds the page to the home screen. [Open the app on a phone](setup.md#on-a-phone) says how to reach it.
 
-**No account, local data.** The profile is anonymous and bound to a signed cookie on your
+**No account.** The profile is anonymous and bound to a signed cookie on your
 device. The fonts and icons ship with the app, so no page asks another host for anything. The profile itself is stored on the CineMatch server that you use.
 
 **You → Your data** deletes the profile with its ratings, saved films, hidden films and answers.

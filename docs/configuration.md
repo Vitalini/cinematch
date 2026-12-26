@@ -2,8 +2,10 @@
 
 [Front page](../README.md) · [All documentation](README.md)
 
-Copy `.env.example` to `.env`; each variable there has a comment. Without these variables the app
-behaves exactly as with no keys, and each command prints `SKIP: <reason>` and exits 0.
+Copy `.env.example` to `.env`; each variable there has a comment. All external services are optional. Without
+their credentials the TMDB and LLM layers stay off, and the commands that fill them (`npm run tmdb:enrich`,
+`npm run tag:haiku`) print `SKIP: <reason>` and exit 0. `npm run tmdb:purge` needs no token: it deletes the
+stored TMDB rows and images.
 
 - [The optional layers](#the-optional-layers)
 - [TMDB: rules and what it can see](#tmdb-rules-and-what-it-can-see)
@@ -81,7 +83,8 @@ All of them are off by default.
     server prints each request with its region in its own terminal.
   - The section shows the day of the data. After 30 days the data is not shown, so run the command every 25
     days: it renews all services older than 15 days. "No service known" means that the data names none, not that no service has the film.
-  - The services never choose a film. A service name in a typed request sets no limit, and the page says so.
+  - The services never choose a film. A service name in a typed request sets no limit. The page says so for
+    the services of a fixed list. The words can still affect the text match.
 
 ## TMDB data: storage, expiry and removal
 

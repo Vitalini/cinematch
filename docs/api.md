@@ -3,8 +3,9 @@
 [Front page](../README.md) · [All documentation](README.md) · [OpenAPI description](openapi/public-v1.json) · [MCP](mcp.md)
 
 Another program can ask CineMatch for films at `/api/public/v1/`. The answer depends on the request
-alone: the API reads no profile, sets no cookie and stores nothing. It needs no key. Your program
-keeps the ratings of its users and sends them with each request.
+alone: the API needs no key, reads no profile and sets no cookie. It saves no taste and no request history.
+For the [rate limit](#limits), the server keeps caller addresses and call times in memory for a minute. Your
+program keeps the ratings of its users and sends them with each request.
 
 - [Calls and examples](#calls-and-examples)
 - [New films, paging and versions](#new-films-paging-and-versions)
