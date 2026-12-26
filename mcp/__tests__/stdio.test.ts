@@ -18,9 +18,11 @@ vi.mock('../../src/server/runtime.ts', async (original) => ({ ...(await original
 
 /** The server configuration a page shows. */
 const shown = (file: string) => (JSON.parse(/```json\n([^`]*mcpServers[^`]*)```/.exec(readFileSync(fromRoot(file), 'utf8'))![1]!) as { mcpServers: Record<string, { command: string; args: string[]; env: Record<string, string> }> }).mcpServers.cinematch;
-/** The one of the MCP page, with the folder of this checkout. */
+/** The one of the MCP page, started in the root of this checkout. */
 const cinematch = shown('docs/mcp.md');
-const COMMAND = { command: cinematch!.command, args: cinematch!.args.map((arg) => arg.replace('/absolute/path/to/cinematch', fromRoot())), cwd: tmpdir() };
+const COMMAND = { command: cinematch!.command, args: cinematch!.args, cwd: fromRoot() };
+/** The form the MCP page gives for a host that starts programs in another folder. */
+const ELSEWHERE = { ...COMMAND, args: ['--prefix', fromRoot(), ...COMMAND.args], cwd: tmpdir() };
 const ERAS = { modern: { pin: '2026-07-28' }, legacy: 'legacy' } as const;
 
 let h: DbHandle;
@@ -71,9 +73,8 @@ const CALLS: Array<[tool: string, args: Record<string, unknown>, path: string, b
   ['fresh_films', { cinemaRelease: true, mood: 'feel_good', k: 2 }, 'fresh', { cinemaRelease: true, mood: 'feel_good', k: 2 }],
 ];
 
-it('the README shows the same program, started in the root of the clone', () => {
-  const { command, args } = shown('README.md')!;
-  expect([command, '--prefix', '/absolute/path/to/cinematch', ...args]).toEqual([cinematch!.command, ...cinematch!.args]);
+it('the README shows the same program', () => {
+  expect(shown('README.md')).toEqual(cinematch);
 });
 
 describe('the tools', () => {
@@ -214,9 +215,9 @@ describe('CINEMATCH_URL', () => {
   });
 });
 
-it('writes only protocol lines, and ends when its input ends', async () => {
+it('writes only protocol lines from another folder, and ends when its input ends', async () => {
   reply = (res) => res.writeHead(500).end();
-  const child = spawn(COMMAND.command, COMMAND.args, { cwd: COMMAND.cwd, env: { ...process.env, CINEMATCH_URL: stub.url }, stdio: ['pipe', 'pipe', 'inherit'] });
+  const child = spawn(ELSEWHERE.command, ELSEWHERE.args, { cwd: ELSEWHERE.cwd, env: { ...process.env, CINEMATCH_URL: stub.url }, stdio: ['pipe', 'pipe', 'inherit'] });
   const ended = new Promise((done) => child.on('exit', (code, signal) => done({ code, signal })));
   const lines: string[] = [];
   const answered = new Promise<void>((done) => {

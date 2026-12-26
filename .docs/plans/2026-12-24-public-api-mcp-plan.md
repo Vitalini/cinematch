@@ -572,7 +572,7 @@ Waits on: PR A in `main`.
     "mcpServers": {
       "cinematch": {
         "command": "npm",
-        "args": ["--prefix", "/absolute/path/to/cinematch", "run", "--silent", "mcp"],
+        "args": ["--prefix", "<path of the clone>", "run", "--silent", "mcp"],
         "env": { "CINEMATCH_URL": "http://localhost:4310" }
       }
     }
