@@ -65,7 +65,7 @@ no releases yet.
   back that one only. "Under 90 minutes" now means 89 at most.
 - A genre left out is checked against what the film is: "not animated" leaves out an animated film without
   the genre animation, and "no romance" leaves out a romantic comedy. The genres left out in the profile
-  follow the same rule.
+  follow the same rule, in the lists of new releases too.
 - When some words of a request were not used, the line of a short list says that the films meet the limits
   CineMatch used, not all your limits.
 - Until the countries and languages are loaded (`npm run setup -- --only origin`), a request that needs them

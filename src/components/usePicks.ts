@@ -84,8 +84,8 @@ const ask = (body: RecommendRequestBody, exclude: readonly string[], signal: Abo
  * One pick list: asks for picks and pages through them ("Show five more"), keeps the last request, and
  * replaces one card in place after "Not this" or "Hide". A place in the pages belongs to one exact
  * request (`requestKey`): the same request again goes on after the films it showed, and a request that
- * differs in any field starts at its first page. A page that loaded `behind` the chooser showed nothing yet. A newer request aborts an older one. A mood request also
- * leaves out the films other moods showed in this visit (`session-picks.ts`). A request that fails
+ * differs in any field starts at its first page. A page that loaded `behind` the chooser showed nothing
+ * yet. A newer request aborts an older one. A mood request also leaves out the films other moods showed in this visit (`session-picks.ts`). A request that fails
  * gives the last good page back, and Try again repeats the failed one.
  */
 export function usePicks() {

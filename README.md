@@ -191,8 +191,10 @@ subtitles", are named as not used, and so are dropped phrases. Series get a sear
 picks. Text that was not understood gets a search link; a near title offers a correction instead of
 silently choosing a film. Other words can match by meaning. A negated genre ("not a western", "no
 romcoms") leaves that genre out of the picks; its chip says Without. It is checked against what the film is, not only
-against its ranking genres: a "romantic comedy" is a romance too, and a film that Wikidata or the first
-sentence of its article calls animated is animated. The `kinds` step of the setup stores these wider kinds;
+against its ranking genres: a "romantic comedy" is a romance too, and a film that Wikidata calls animated, or
+whose article defines it as one ("is a 1999 American animated film"), is animated. Only that definition in the
+first sentence counts, so a film without such a sentence can miss a kind. The lists of new releases follow the
+same rule; a release outside the catalog has only the genres of its feed. The `kinds` step of the setup stores these wider kinds;
 in a catalog from before it, run `npm run setup -- --only kinds`. They only leave films out. They never
 rank a film or bring one in.
 

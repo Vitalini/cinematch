@@ -206,8 +206,7 @@ export function Tonight({ like = null, unknown = false }: { like?: SeedFilm | nu
     if (change.company && chosen && change.company === company) return;
     const form = { ...formLimits, ...(change.company && { chosen: true }), ...change };
     setLimits(form);
-    if (!query) return;
-    void run(query, form, drop, !folded);
+    if (query) void run(query, form, drop, !folded);
   };
   /** The same request without one part: a chip's remove mark, or a row of a request no film fits. */
   const dropPart = (part: Removal) => {
