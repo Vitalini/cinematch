@@ -1,9 +1,10 @@
 import { createHash } from 'node:crypto';
-import { inArray, sql } from 'drizzle-orm';
+import { eq, inArray, sql } from 'drizzle-orm';
 import { isMain, runCli } from '../../cli.ts';
 import { openDb, urlFromArgs, type Db } from '../../db/client.ts';
 import { film, filmText, genre, person, type TextQuality } from '../../db/schema.ts';
 import { excludedSet } from '../../db/upsert.ts';
+import { leadKinds } from '../kinds.ts';
 import { fmt, noStep, progress, writeStep } from '../setup-state.ts';
 import { byQid } from '../wikidata/queries.ts';
 import { TITLES_PER_REQUEST, type WikipediaClient } from './client.ts';
@@ -165,6 +166,7 @@ export async function buildText(
           target: filmText.filmId,
           set: excludedSet(filmText, ['textEn', 'leadExcerpt', 'wordCount', 'textQuality', 'wpRevid', 'textHash', 'fetchedAt']),
         });
+      for (const [i, r] of rows.entries()) await db.update(film).set({ leadKinds: leadKinds(batch[i]!.title, r.leadExcerpt) }).where(eq(film.id, r.filmId));
     }
     const done = Math.min(i + TITLES_PER_REQUEST, films.length);
     if (done >= 200 && (done % 1000 < TITLES_PER_REQUEST || done === films.length)) log(progress('text', done, films.length, started));

@@ -3,6 +3,7 @@ import type { Db } from '../../db/client.ts';
 import { film, genre, person } from '../../db/schema.ts';
 import { excludedSet } from '../../db/upsert.ts';
 import { minAgeFor } from '../film-facts.ts';
+import { genreKinds } from '../kinds.ts';
 import { fmt, progress, writeStep } from '../setup-state.ts';
 import { QueryTimeoutError, type WikidataClient } from './client.ts';
 import { bucketsFor, filmGenres, GENRE_BUCKETS, GENRE_ROOTS, LIVE_ACTION_ANIMATED, type GenreBucket } from './genres.ts';
@@ -240,6 +241,7 @@ export async function detailRows(
       runtimeMin: e.runtimeMin,
       genreQids: rel?.genreQids ?? [],
       ...filmGenres(rel?.genreQids ?? [], closure, animated.has(e.id)),
+      kindBuckets: genreKinds(rel?.genreQids ?? [], animated.has(e.id)),
       directorQids: rel?.directorQids ?? [],
       castQids: rel?.castQids ?? [],
       seriesQid: rel?.seriesQid ?? null,

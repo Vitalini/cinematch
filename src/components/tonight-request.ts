@@ -35,14 +35,13 @@ export async function tonightProfile(): Promise<{ summary: Summary; preset: Pres
 }
 
 /**
- * The company of a request, sent only when the chip differs from the preset: a named company sets
- * the answers' leans aside. A chip not chosen yet (null) sends nothing, and the server applies the
- * same preset; a chosen chip before the preset is known is sent. Once the request's own company is
- * taken back (`dropped`) no preset applies, so the chip is always sent. With kids is sent when the
- * person `chose` it, also when the preset says the same: a typed company replaces a preset, never a choice.
+ * The company of a request. One the person `chose` is always sent, also when the preset says the same:
+ * a named company sets the answers' leans aside. A chip that only shows the preset sends nothing, and
+ * the server applies the same preset. Once the request's own company is taken back (`dropped`) no
+ * preset applies, so the chip is always sent.
  */
 export const companyField = (chip: Company | null, preset: Company | null, { dropped = false, chosen = false } = {}): { company?: Company } =>
-  chip == null || (chip === preset && !dropped && !(chosen && chip === 'kids')) ? {} : { company: chip };
+  chip == null || (chip === preset && !dropped && !chosen) ? {} : { company: chip };
 
 /**
  * The company of a kept request under the preset of now. A company that only repeated its own preset

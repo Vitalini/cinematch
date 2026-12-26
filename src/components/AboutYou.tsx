@@ -36,7 +36,7 @@ const toggled = <T,>(list: readonly T[], value: T): T[] => (list.includes(value)
 /**
  * The "About you" form: its own page head (the page's one `h1` while it shows), seven optional
  * questions on one scrolling screen and a sticky bar. The never genres, the eras, the intensity and
- * the loved films sit behind "More questions", the last row above the bar, which opens by itself when
+ * the loved films sit behind "More questions", the last row of the form, which opens by itself when
  * a saved answer is in it; closing it keeps the answers. The first visit (`first`) has Continue and Skip; `edit` has Save and Cancel and starts from the stored answers. Continue and Save are never
  * off: they save what was answered with one PATCH, then each chosen film as a "Loved it" rating,
  * one at a time; the questions are out of reach while that runs. A failure keeps every answer on

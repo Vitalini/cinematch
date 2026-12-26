@@ -22,6 +22,7 @@ import { loadEvalCatalog } from '../eval/run.ts';
 import { buildProfile } from '../server/build-profile.ts';
 import { NAMED_TITLES } from './axes/tagfile/lists.ts';
 import { countryName, isUnmapped } from './wikidata/origin-table.ts';
+import { kindsCoverage } from './wikidata/kinds.ts';
 import { originCoverage } from './wikidata/origin.ts';
 
 /** A film "fits" a mood for the kids pool at this continuous fit. */
@@ -58,6 +59,12 @@ async function originReport(db: Db, say: (line: string) => void): Promise<void> 
   const byCountry = new Map<string, number>();
   for (const code of films.flatMap((f) => f.c ?? [])) if (!isUnmapped(code)) byCountry.set(code, (byCountry.get(code) ?? 0) + 1);
   say(`films per country, the ten most: ${[...byCountry].sort((a, b) => b[1] - a[1]).slice(0, 10).map(([code, n]) => `${countryName(code)} ${n.toLocaleString('en-US')}`).join(', ')}`);
+}
+
+/** How much of the catalogue has a kind that its ranking genres lack. */
+async function kindsReport(db: Db, say: (line: string) => void): Promise<void> {
+  const k = await kindsCoverage(db);
+  say(`films with a kind their genres lack: ${pct(k.wider, k.films)}; animation ${k.added_animation}, romance ${k.added_romance}, horror ${k.added_horror}, comedy ${k.added_comedy}; films never asked: ${k.not_asked}`);
 }
 
 /** The measure behind "less widely known": who is over the bound, and what stands at it. */
@@ -151,6 +158,7 @@ export async function catalogReport(db: Db, say: (line: string) => void): Promis
     say(`family-tagged films the horror or war veto removes: ${vetoed.length}${vetoed.length ? ` (${titles.map((t) => `${t.title} (${t.year})`).join(', ')})` : ''}`);
   }
   await originReport(db, say);
+  await kindsReport(db, say);
   await fameReport(db, say);
 }
 

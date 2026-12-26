@@ -1,8 +1,9 @@
+import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { EMBEDDING_DIM, type Embedder } from '../../data/embed/model.ts';
 import { openDb, type DbHandle } from '../../db/client.ts';
 import { loadFixtureCatalog } from '../../db/fixture-catalog.ts';
-import { titleOverride } from '../../db/schema.ts';
+import { film, titleOverride } from '../../db/schema.ts';
 import { byTitle, fixtureVector, input } from '../../engine/__tests__/fixture-source.ts';
 import { buildFilters } from '../../engine/filters.ts';
 import { moodTarget } from '../../engine/score.ts';
@@ -72,6 +73,13 @@ describe('the overrides layer', () => {
     expect(c!.genres).toEqual(['comedy', 'romance']);
     expect(c!.primaryGenre).toBe('comedy');
     expect((await filmViews(h.db, [PRISONERS]))[0]!.genres).toEqual(['comedy', 'romance']);
+  });
+
+  it('sets the kinds of the source aside with its genres', async () => {
+    await h.db.update(film).set({ kindBuckets: ['romance'], leadKinds: ['horror'] }).where(eq(film.id, PRISONERS));
+    expect((await pg.films([PRISONERS]))[0]!.kinds).toEqual(['romance', 'horror']);
+    await writeOverride(h.db, 'film', PRISONERS, { genreBuckets: ['comedy'] });
+    expect((await pg.films([PRISONERS]))[0]!.kinds).toEqual([]);
   });
 
   it('moves an axis and keeps the mood fits', async () => {

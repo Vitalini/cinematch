@@ -14,7 +14,7 @@ describe('the Watching chip preset', () => {
     expect(presetOf(null)).toEqual({ company: 'solo', fromAnswer: false });
   });
 
-  it('sends the company only when the chip differs from the preset', () => {
+  it('sends a company that nobody chose only when it differs from the preset', () => {
     expect(companyField('kids', 'kids')).toEqual({});
     expect(companyField('solo', 'kids')).toEqual({ company: 'solo' });
     expect(companyField('solo', 'solo')).toEqual({});
@@ -22,10 +22,8 @@ describe('the Watching chip preset', () => {
     expect(companyField('couple', null)).toEqual({ company: 'couple' });
   });
 
-  it('sends a With kids that the person chose, also when the preset says the same', () => {
-    expect(companyField('kids', 'kids', { chosen: true })).toEqual({ company: 'kids' });
-    // Solo and Couple stay unsaid: the "About you" answers lean the picks only then.
-    expect(companyField('solo', 'solo', { chosen: true })).toEqual({});
+  it.each(['kids', 'solo', 'couple'] as const)('sends a chosen %s, also when the preset says the same', (company) => {
+    expect(companyField(company, company, { chosen: true })).toEqual({ company });
   });
 
   it('always sends the chip once the company of the request is taken back', () => {

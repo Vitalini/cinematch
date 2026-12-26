@@ -158,6 +158,8 @@ export interface Candidate {
   primaryGenre: string | null;
   /** Genre buckets of the film. */
   genres: readonly string[];
+  /** The kinds that its other stored facts name (`src/data/kinds.ts`). Only a genre left out reads them. */
+  kinds?: readonly string[];
   documentary: boolean;
   /** Its countries of origin and original languages; empty when the source states none, null or absent before they are known. */
   countryCodes?: readonly string[] | null;

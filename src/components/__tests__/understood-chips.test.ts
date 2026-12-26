@@ -8,7 +8,7 @@ import { NotUsed, UnderstoodChips } from '../UnderstoodChips.tsx';
 
 /** A chip with a remove mark: the button that names what it removes, then the text. */
 const removable = (testId: string, text: string, value = '') =>
-  `data-testid="${testId}"${value && ` data-value="${value}"`}><button type="button" class="chip-toggle" aria-label="Remove “${text}”">${text}<svg`;
+  `data-testid="${testId}"${value && ` data-value="${value}"`}><button type="button" class="chip-toggle" aria-label="Remove “${text.replaceAll('\u00a0', ' ')}”">${text}<svg`;
 const render = (understood: Understood, props: Partial<Parameters<typeof UnderstoodChips>[0]> = {}) => renderToStaticMarkup(createElement(UnderstoodChips, { understood, onDrop: () => {}, ...props }));
 const notUsed = (understood: Understood) => renderToStaticMarkup(createElement(NotUsed, { understood }));
 
@@ -55,8 +55,27 @@ describe('understood chips', () => {
         { id: 'language_out:en', kind: 'language_out', codes: ['en'], names: ['English'] },
       ],
     });
-    expect(html).toContain(removable('understood-origin', 'From Russia or the Soviet Union', 'country_in:RU-SU'));
+    expect(html).toContain(removable('understood-origin', 'From Russia or the\u00a0Soviet\u00a0Union', 'country_in:RU-SU'));
     expect(html).toContain(removable('understood-origin', 'Not in English', 'language_out:en'));
+  });
+
+  it('gives each country and language left out a chip of its own, and keeps its name on one line', () => {
+    const html = render({
+      company: 'solo',
+      conditions: [
+        { id: 'country_out:GB-US', kind: 'country_out', codes: ['GB', 'US'], names: ['the United Kingdom', 'the United States'] },
+        // The same country named twice is one chip.
+        { id: 'country_out:US', kind: 'country_out', codes: ['US'], names: ['the United States'] },
+        { id: 'language_out:en-fr', kind: 'language_out', codes: ['en', 'fr'], names: ['English', 'French'] },
+      ],
+    });
+    const texts = [...html.matchAll(/data-testid="understood-origin" data-value="([^"]+)"><button[^>]*aria-label="([^"]+)">([^<]+)</g)].map(([, value, label, text]) => [value, label, text]);
+    expect(texts).toEqual([
+      ['country_out:GB', 'Remove “Not from the United Kingdom”', 'Not from the\u00a0United\u00a0Kingdom'],
+      ['country_out:US', 'Remove “Not from the United States”', 'Not from the\u00a0United\u00a0States'],
+      ['language_out:en', 'Remove “Not in English”', 'Not in English'],
+      ['language_out:fr', 'Remove “Not in French”', 'Not in French'],
+    ]);
   });
 
   it('shows neither without answers that apply', () => {

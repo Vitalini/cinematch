@@ -72,3 +72,11 @@
 {"id": "c72", "text": "No non-American films.", "expect": {"items": [], "unused": ["No non-American films"]}, "needs": null}
 {"id": "c73", "text": "I don't want a film without horror.", "expect": {"items": [], "unused": ["don't want a film without horror"]}, "needs": null}
 {"id": "c74", "text": "No horror and a comedy.", "expect": {"items": [{"kind": "genre_out", "genre": "horror"}], "unused": ["a comedy"]}, "needs": null}
+{"id": "c75", "text": "A thriller from Japan, not animated, under 90 minutes", "expect": {"items": [{"kind": "country_in", "codes": ["JP"]}, {"kind": "genre_out", "genre": "animation"}, {"kind": "minutes", "max": 89}], "genres": ["thriller"]}, "needs": null}
+{"id": "c76", "text": "No romance, just a comedy", "expect": {"items": [{"kind": "genre_out", "genre": "romance"}], "genres": ["comedy"]}, "needs": null}
+{"id": "c77", "text": "A comedy, no horror", "expect": {"items": [{"kind": "genre_out", "genre": "horror"}], "genres": ["comedy"]}, "needs": null}
+{"id": "c78", "text": "A drama, no comedy", "expect": {"items": [{"kind": "genre_out", "genre": "comedy"}], "genres": ["drama"]}, "needs": null}
+{"id": "c79", "text": "A drama, no romance, under 100 minutes", "expect": {"items": [{"kind": "genre_out", "genre": "romance"}, {"kind": "minutes", "max": 99}], "genres": ["drama"]}, "needs": null}
+{"id": "c80", "text": "A science fiction film, not animated", "expect": {"items": [{"kind": "genre_out", "genre": "animation"}], "genres": ["science_fiction"]}, "needs": null}
+{"id": "c81", "text": "A superhero film, not animated", "expect": {"items": [{"kind": "genre_out", "genre": "animation"}]}, "needs": null}
+{"id": "c82", "text": "A comedy about vampires, no horror", "expect": {"items": [{"kind": "genre_out", "genre": "horror"}], "genres": ["comedy"]}, "needs": null}

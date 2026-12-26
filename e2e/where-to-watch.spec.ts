@@ -140,12 +140,86 @@ test.describe('a late answer', () => {
   }
 });
 
+for (const width of [320, 390, 1440]) {
+  test(`the preview ends at a whole name and counts the rest at ${width} px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await keep(page, 'US');
+    await openPick(page, await askPicks(page));
+    const more = answerOf(page).getByRole('button', { name: /^Show \d+ more$/ });
+    await expect(more).toBeVisible();
+    await settled(page);
+    const names = await answerOf(page).locator('.watch-services').evaluate((list) => {
+      const { bottom } = list.getBoundingClientRect();
+      // 24 services to stream and one to buy: each is read with its words, and seen when it ends over the cut.
+      const text = [...list.querySelectorAll('p')].flatMap((p) => p.innerText.replace(/^(Stream|Rent|Buy) /, '').split(', ')).filter(Boolean);
+      const seen = [...list.querySelectorAll<HTMLElement>('[data-service]')].filter((el) => getComputedStyle(el).visibility === 'visible');
+      return { text, inside: seen.every((el) => [...el.getClientRects()].every((r) => r.bottom <= bottom + 1)) };
+    });
+    expect(names.inside).toBe(true);
+    expect(names.text.length).toBeGreaterThan(1);
+    expect(names.text).toEqual(Array.from({ length: names.text.length }, (_, i) => `Invented Channel ${i + 1}`));
+    await expect(more).toHaveText(t.watch.more(25 - names.text.length));
+    expect((await more.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  });
+}
+
+test('a first name longer than the preview is whole, and the rest is counted', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 900 });
+  await keep(page, 'US');
+  const long = 'International Documentary and Independent Cinema Collection of the Invented Channel for Small Screens and Large Rooms, Extended Evening Edition';
+  await page.route(/\/watch\?/, async (route) => {
+    const response = await route.fetch();
+    const { watch } = (await response.json()) as { watch: { stream: string[] } };
+    await route.fulfill({ response, json: { watch: { ...watch, stream: [long, ...watch.stream.slice(0, 2)], rent: [], buy: [] } } });
+  });
+  await openPick(page, await askPicks(page));
+  const more = answerOf(page).getByRole('button', { name: /^Show \d more$/ });
+  await expect(more).toBeVisible();
+  const whole = () =>
+    answerOf(page)
+      .locator('.watch-services')
+      .evaluate((list) => {
+        const ends = [...list.querySelector('[data-service]')!.getClientRects()].map((r) => r.bottom);
+        return { over: new Set(ends.map(Math.round)).size > 3, inside: Math.max(...ends) <= list.getBoundingClientRect().bottom + 1 };
+      });
+  expect(await whole()).toEqual({ over: true, inside: true });
+  await more.click();
+  await answerOf(page).getByRole('button', { name: t.watch.fewer }).click();
+  await expect(more).toBeVisible();
+  expect(await whole()).toEqual({ over: true, inside: true });
+});
+
+test('the credit keeps its last words and the arrow on one line at 320 px', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 740 });
+  await keep(page, 'CA');
+  await openPick(page, await askPicks(page));
+  const link = answerOf(page).getByTestId('watch-credit').getByRole('link');
+  await settled(page);
+  const { words, arrow } = await link.evaluate((el) => {
+    const texts = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+    const range = document.createRange();
+    let last: Node = el;
+    while (texts.nextNode()) last = texts.currentNode;
+    const at = last.textContent!.indexOf('through');
+    range.setStart(last, at);
+    range.setEnd(last, last.textContent!.length);
+    const line = [...range.getClientRects()].map((r) => ({ top: r.top, bottom: r.bottom, right: r.right }));
+    const { top, bottom, left } = el.querySelector('svg')!.getBoundingClientRect();
+    return { words: line, arrow: { middle: (top + bottom) / 2, left } };
+  });
+  expect(words).toHaveLength(1);
+  expect(arrow.middle).toBeGreaterThan(words[0]!.top);
+  expect(arrow.middle).toBeLessThan(words[0]!.bottom);
+  expect(arrow.left - words[0]!.right).toBeLessThan(10);
+  expect((await link.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+});
+
 test('a long list is cut, and the keyboard opens it', async ({ page }) => {
   await keep(page, 'US');
   const picks = await askPicks(page);
   await openPick(page, picks);
   await watchOf(page).evaluate((el) => el.scrollIntoView({ block: 'start' }));
-  const more = answerOf(page).getByRole('button', { name: t.watch.all });
+  const more = answerOf(page).getByRole('button', { name: /^Show \d+ more$/ });
   await expect(more).toHaveAttribute('aria-expanded', 'false');
   const last = answerOf(page).getByText('Paper Reel');
   await expect(last).not.toBeInViewport();

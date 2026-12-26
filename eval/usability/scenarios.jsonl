@@ -11,6 +11,7 @@
 {"id": "h11", "setting": "a film with no country, no language, no runtime or no pop_pct", "property": "fails the item, in and out, in both filters", "needs": null}
 {"id": "h12", "setting": "c63, and the same with the form at no company", "property": "the typed \"for the kids\" and the form's \"With kids\" are two items; taking the typed one away leaves the form's, taking the form's away leaves the typed one, and no single tap clears both", "needs": null}
 {"id": "h13", "setting": "c69; a limit of the form above and below the limit of the seed", "property": "the closed row of limits says the smaller of the two, never \"Any length\"", "needs": null}
+{"id": "h14", "setting": "c76 with \"on Netflix\" and with a phrase that was left out; fewer than five films pass; then no more films", "property": "the line does not say \"all your limits\"; it names only the limits that were applied. With every word used the line is the one of before", "needs": null}
 {"id": "f1", "setting": "the bound, at pop_pct .75 and .7501, and a fresh film", "property": "in, out, out; the button and the typed words give the same list", "needs": "fame"}
 {"id": "f2", "setting": "\"Make me think\", Solo, up to 100 minutes, less widely known. The first 32 films that this request gives, page after page, are then marked: rated and seen in turn", "property": "none of the 32 is on the first two pages; every pick is at or under .75", "needs": "fame"}
 {"id": "f3", "setting": "19 and 20 rated films", "property": "no button under the list, then the button; no change before the tap", "needs": "fame"}
@@ -32,3 +33,4 @@
 {"id": "d3", "setting": "c61 for a viewer of 12, with a dated, a lower-case and a capitalised title in the refusal", "property": "cards as for \"a comedy\"; neither the title nor the id of a film the age rule refuses is anywhere in the answer; an adult reads the phrase as typed", "needs": null}
 {"id": "d4", "setting": "c62; and every fixed text of the interface", "property": "no hint, example or placeholder names a film", "needs": null}
 {"id": "d5", "setting": "check 1d on an answer path that does not pass the viewer on", "property": "the check fails", "needs": null}
+{"id": "d6", "setting": "a film without the genre animation, romance, horror or comedy, whose class, compound genre or article names it; a request, or \"About you\", leaves that genre out", "property": "the film is in no list, in both filters; a request that asks for the genre does not get it for that; ranking genres, text and hash are those of before", "needs": null}

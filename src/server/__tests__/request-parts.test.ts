@@ -50,6 +50,48 @@ async function profileWith(fields: object): Promise<string> {
 const about = (answers: object) => ({ about: { watchWith: [], lovedGenres: [], neverGenres: [], eras: [], intensity: null, ...answers } });
 const LIKE = 'like Arrival but newer, under two hours';
 
+describe('one country of a list left out', () => {
+  const text = 'a comedy, not from the United States or the United Kingdom';
+  const left = async (drop: Removal[], request = text) => (await ask({ text: request, drop })).understood.conditions?.map((c) => c.id) ?? [];
+
+  it('comes back alone, and the other one still holds', async () => {
+    expect(await left([])).toEqual(['country_out:GB-US']);
+    expect(await left(['country_out:US'])).toEqual(['country_out:GB']);
+    expect(await left(['country_out:GB'])).toEqual(['country_out:US']);
+    expect(await left(['country_out:US', 'country_out:GB'])).toEqual([]);
+    expect(await left(['country_out:GB-US'])).toEqual([]);
+  });
+
+  it('is one limit when another condition says the same: one row, one count, one check', async () => {
+    const both = 'a comedy, not from the United States or the United Kingdom, nothing American, under 1 minute';
+    const { understood } = await ask({ text: both, drop: ['country_out:GB'] });
+    expect(understood.conditions?.map((c) => c.id)).toEqual(['country_out:US', 'minutes:0']);
+    expect(understood.limits).toEqual(['genres', 'country_out:US', 'minutes:0']);
+    const { request, conditions } = await parseText(both, { embedder: stubEmbedder, names });
+    expect(withoutParts(request, ['country_out:GB'], { conditions }).origins).toEqual([{ kind: 'country_out', codes: ['US'] }]);
+  });
+
+  it('leaves a separate refusal of one of its countries, when the row of the whole list is taken back', async () => {
+    const both = 'a comedy, not from the United States or the United Kingdom, nothing American, under 1 minute';
+    expect(await left([], both)).toEqual(['country_out:GB-US', 'country_out:US', 'minutes:0']);
+    expect(await left(['country_out:GB-US'], both)).toEqual(['country_out:US', 'minutes:0']);
+    // The chip of one country lets that country in.
+    expect(await left(['country_out:US'], both)).toEqual(['country_out:GB', 'minutes:0']);
+  });
+
+  it('leaves as a whole after one of its countries left', async () => {
+    const three = 'a comedy, not French, American or British';
+    expect(await left(['country_out:US'], three)).toEqual(['country_out:FR-GB']);
+    expect(await left(['country_out:US', 'country_out:FR-GB'], three)).toEqual([]);
+  });
+
+  it('changes what the engine checks, and a list of wanted countries keeps its id', async () => {
+    const { request, conditions } = await parseText('a Danish or Swedish film, not in English or French', { embedder: stubEmbedder, names });
+    const asked = withoutParts(request, ['language_out:fr', 'country_in:SE'], { conditions });
+    expect(asked.origins).toEqual([{ kind: 'country_in', codes: ['DK', 'SE'] }, { kind: 'language_out', codes: ['en'] }]);
+  });
+});
+
 describe('a part of the request taken back', () => {
   it('reads a sentence into parts, with the numbers the seed gives', async () => {
     const { understood } = await ask({ text: `${LIKE} and shorter` });

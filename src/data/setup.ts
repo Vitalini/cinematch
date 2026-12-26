@@ -15,6 +15,7 @@ import { storeAltTitles, STEP as ALT_TITLES_STEP } from './wikidata/alt-titles.t
 import { createWikidataClient } from './wikidata/client.ts';
 import { addFilms, listHash, readList, STEP as EXTRA_STEP, WIKIDATA_CACHE } from './wikidata/extra.ts';
 import { checkedClosure, ingest } from './wikidata/ingest.ts';
+import { STEP as KINDS_STEP, storeKinds } from './wikidata/kinds.ts';
 import { STEP as ORIGIN_STEP, storeOrigins } from './wikidata/origin.ts';
 import { recomputeGenres, STEP as GENRES_STEP } from './wikidata/recompute.ts';
 import { ingestSeries, SERIES_STEP } from './wikidata/series.ts';
@@ -195,6 +196,19 @@ export const STEPS: Step[] = [
       const r = await storeOrigins(db, client, { log });
       const pct = (n: number) => `${n} (${((100 * n) / Math.max(r.films, 1)).toFixed(1)}%)`;
       return `${r.asked} films asked; of ${r.films}, ${pct(r.with_country)} have a country and ${pct(r.with_language)} a language; ${client.stats.requests} requests, ${client.stats.cacheHits} cached`;
+    },
+  },
+  {
+    // The kinds of the films stored before the imports filled them; only a genre left out reads them.
+    name: KINDS_STEP,
+    data: true,
+    async run({ db, log }) {
+      const client = createWikidataClient({ cacheDir: WIKIDATA_CACHE });
+      const r = await storeKinds(db, client, { log });
+      return (
+        `${r.asked} films asked; ${r.wider} of ${r.films} have a kind that their genres lack ` +
+        `(animation ${r.added_animation}, romance ${r.added_romance}, horror ${r.added_horror}, comedy ${r.added_comedy}); ${client.stats.requests} requests, ${client.stats.cacheHits} cached`
+      );
     },
   },
 ];

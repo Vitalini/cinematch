@@ -1,6 +1,6 @@
 import { MODIFIERS } from '../engine/modifiers.ts';
 import type { RecommendRequest } from '../engine/types.ts';
-import { conditionFields, type Condition, type ConditionId } from './conditions.ts';
+import { conditionFields, originItem, type Condition, type ConditionId } from './conditions.ts';
 import { APPLIED_BOUNDS, APPLIED_WORDS, type AppliedWord, type ParsedText } from './parse-text.ts';
 
 /**
@@ -98,14 +98,30 @@ function withoutPart(request: RecommendRequest, part: Removal, applied: readonly
   return next;
 }
 
-/** The conditions left once `parts` are taken back; "runtime" takes every time limit of the text. */
-const conditionsWithout = (conditions: readonly Condition[], parts: readonly Removal[]) => conditions.filter((c) => !parts.includes(c.id) && !(c.kind === 'minutes' && parts.includes('runtime')));
+/**
+ * The conditions without one part, each once: a shortened list can say what another condition says. The
+ * id of a list takes that list alone. One country or language ("country_out:US") leaves every list that
+ * refuses it, and the others of the list stay out. A list of wanted ones is one limit: any of them will
+ * do. "runtime" takes every time limit of the text.
+ */
+function conditionsWithoutPart(conditions: readonly Condition[], part: Removal): Condition[] {
+  const left = conditions.flatMap((c) => {
+    if (c.id === part || (c.kind === 'minutes' && part === 'runtime')) return [];
+    if (c.kind !== 'country_out' && c.kind !== 'language_out') return [c];
+    const codes = c.codes.filter((code) => part !== `${c.kind}:${code}`);
+    return [codes.length === c.codes.length ? c : originItem(c.kind, codes)];
+  });
+  return left.filter((c, i) => left.findIndex((other) => other.id === c.id) === i);
+}
+
+/** The conditions left once `parts` are taken back, in the order the person took them: a row can name a list that a chip made shorter. */
+const conditionsWithout = (conditions: readonly Condition[], parts: readonly Removal[]): Condition[] => parts.reduce<Condition[]>(conditionsWithoutPart, [...conditions]);
 
 /** The request without `parts`; a part it does not have changes nothing. The conditions left are enforced again, so the next time limit holds once the lowest is gone. */
 export function withoutParts(request: RecommendRequest, parts: readonly Removal[], { applied = [], conditions = [] }: Asked = {}): RecommendRequest {
   const next = parts.reduce((r, part) => withoutPart(r, part, applied), { ...request });
   const left = conditionsWithout(conditions, parts);
-  if (left.length === conditions.length) return next;
+  if (left.length === conditions.length && left.every((c, i) => c === conditions[i])) return next;
   for (const field of ['maxRuntimeMin', 'withoutGenres', 'lesserKnown', 'origins'] as const) delete next[field];
   return { ...next, ...conditionFields(left) };
 }

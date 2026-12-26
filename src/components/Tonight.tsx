@@ -127,11 +127,12 @@ export function Tonight({ like = null, unknown = false }: { like?: SeedFilm | nu
     setChosen(chosen);
     setFamiliarity(familiarity);
   };
-  const run = async (q: Query, form: Limits, without: readonly Removal[]) => {
+  /** `behind`: asked for while the chooser stays open over the list. `fromLimit`: asked for by a control of the limits. */
+  const run = async (q: Query, form: Limits, without: readonly Removal[], opts: { behind?: boolean; fromLimit?: boolean } = {}) => {
     setDrop(without);
     const asked: TonightRequest = { query: q, ...form, preset, drop: without };
     keepRequest(asked);
-    const ok = await request(requestBody(asked), { slowModel: q.kind === 'text' && !modelReady.current });
+    const ok = await request(requestBody(asked), { ...opts, slowModel: q.kind === 'text' && !modelReady.current });
     if (ok && q.kind === 'text') modelReady.current = true;
     return ok;
   };
@@ -205,7 +206,7 @@ export function Tonight({ like = null, unknown = false }: { like?: SeedFilm | nu
     if (change.company && chosen && change.company === company) return;
     const form = { ...formLimits, ...(change.company && { chosen: true }), ...change };
     setLimits(form);
-    if (query) void run(query, form, drop);
+    if (query) void run(query, form, drop, { behind: !folded, fromLimit: true });
   };
   /** The same request without one part: a chip's remove mark, or a row of a request no film fits. */
   const dropPart = (part: Removal) => {

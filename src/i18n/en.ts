@@ -271,6 +271,7 @@ export const en = {
     textLabel: 'Or in your own words',
     textPlaceholder: 'a quiet drama from Japan',
     textSubmit: 'Find',
+    textShort: 'Type a mood, a film or a few words, at least two letters.',
     /** The folded request: its name for assistive tech, a typed sentence as it shows, and the way back to the chooser. */
     request: 'Your request',
     quoted: (text: string) => `“${text}”`,
@@ -315,9 +316,11 @@ export const en = {
     slow: 'This is slow. Still trying.',
     failed: 'That did not work. Check the connection.',
     retry: 'Try again',
+    /** What the films of a short page meet. `partly`: some words of the request were not used, so it claims the applied limits only. */
+    limitsMet: (partly: boolean) => (partly ? 'the limits CineMatch used' : 'all your limits'),
     /** A page with fewer than five films; `n` is what this page shows. */
-    short: (n: number) => `Only ${n} ${n === 1 ? 'film here meets' : 'films here meet'} all your limits.`,
-    shortNext: (n: number) => `${n} more ${n === 1 ? 'film meets' : 'films meet'} all your limits.`,
+    short: (n: number, limits: string) => `Only ${n} ${n === 1 ? 'film here meets' : 'films here meet'} ${limits}.`,
+    shortNext: (n: number, limits: string) => `${n} more ${n === 1 ? 'film meets' : 'films meet'} ${limits}.`,
     /** `close`: some of the films that follow fit a close mood. */
     kidsFill: (n: number, close: boolean) => `${n === 0 ? 'No film fits' : `Only ${n} ${n === 1 ? 'film fits' : 'films fit'}`} this mood with kids. ${close ? 'Close ones follow.' : 'Other films for kids follow.'}`,
     more: 'Show five more',
@@ -326,7 +329,7 @@ export const en = {
     /** Under the picks of a person with many ratings. */
     knowThese: 'Know these already?',
     showLessKnown: 'Show less widely known films.',
-    noMore: 'No more films meet all your limits.',
+    noMore: (limits: string) => `No more films meet ${limits}.`,
     replacing: 'Finding another film…',
     noReplacement: 'No other film fits these limits.',
     changeLimits: 'Change limits',
@@ -679,11 +682,14 @@ export const en = {
     kinds: { stream: 'Stream', rent: 'Rent', buy: 'Buy' },
     none: (region: string) => `No service known in ${inRegion(region)}.`,
     checked: (day: string) => `Checked on ${calendarDay(day, false)}.`,
-    all: 'Show all',
+    /** `n`: the services after the cut, counted once per way to watch. */
+    more: (n: number) => `Show ${n} more`,
     fewer: 'Show fewer',
     loading: 'Looking for services…',
     failed: 'Couldn’t load the services.',
     credit: 'Watch data by JustWatch, through TMDB',
+    /** The end of `credit`, which stays on one line with the arrow. */
+    creditEnd: 'through TMDB',
     creditLink: (title: string) => `Watch data by JustWatch, through TMDB: ${title} (opens in a new tab)`,
   },
   onboarding: {

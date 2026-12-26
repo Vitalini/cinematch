@@ -79,6 +79,27 @@ describe('candidate source: SQL and engine filters agree on the fixture DB', () 
     });
   }
 
+  it('d6: leaves a genre out by the wider kinds too, and never asks by them', async () => {
+    const [item, lead, plain] = fixtureCandidates.filter((c) => c.genres.includes('comedy') && !c.genres.includes('romance')).map((c) => c.id) as [string, string, string];
+    const own = [item, lead, plain];
+    const set = (id: string, kinds: { kindBuckets?: string[] | null; leadKinds?: string[] | null }) => h.db.update(film).set(kinds).where(eq(film.id, id));
+    try {
+      await set(item, { kindBuckets: ['comedy', 'romance'] });
+      await set(lead, { leadKinds: ['romance'], kindBuckets: null });
+      await set(plain, { leadKinds: null, kindBuckets: null });
+      for (const source of [createPgSource(h.db), await createMemoryBackedSource(h.db)]) {
+        const found = async (request: Partial<RecommendInput['request']>, stated?: StatedTaste) =>
+          ids(await source.candidates({ vector: fixtureVector(arrival()), target: null, moodId: null, filters: buildFilters(input({ ...request, onlyIds: own }, stated && { stated })), limit: 1000 })).sort();
+        expect(await found({ withoutGenres: ['romance'] })).toEqual([plain]);
+        expect(await found({}, { ...NO_ANSWERS, neverGenres: ['romance'] })).toEqual([plain]);
+        expect(await found({ genres: ['romance'] })).toEqual([]);
+        expect(await found({ genres: ['comedy'] })).toEqual([...own].sort());
+      }
+    } finally {
+      for (const id of own) await set(id, { kindBuckets: [], leadKinds: [] });
+    }
+  });
+
   it('holds a country, a language and the bound of less widely known, on films that miss the fact too', async () => {
     const facts: Array<Partial<Candidate>> = [
       { countryCodes: ['US', 'FR'], languageCodes: ['en'], popPct: 0.75 },

@@ -298,8 +298,8 @@ export function Onboarding({ editing = false }: { editing?: boolean }) {
     const saved = await ratings.settled();
     setLeaving(saved ? 'going' : null);
     if (!saved) return;
-    // The button promises picks: with a rating or an answer Tonight opens with them, also after another request. With neither it asks.
-    keepRequest(levels.length > 0 || data.about || data.birthYear != null ? tasteRequest() : null);
+    // The button promises picks: with a rating or an answer Tonight opens with them, also after another request. With neither, the last request stays, and without one Tonight asks.
+    if (levels.length > 0 || data.about || data.birthYear != null) keepRequest(tasteRequest());
     router.push('/');
   };
 

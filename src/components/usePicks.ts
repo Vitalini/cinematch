@@ -56,7 +56,10 @@ export interface Swap {
 /** How a replacement ended: a swap, or the old card still in place because no other film fits or the request failed. */
 export type Replaced = Swap | 'no-film' | 'failed';
 
-/** The last page asked for: its request, the chain so far, its index in the chain, its cards and the cards replaced on it. */
+/**
+ * The last page asked for: its request, the chain so far, its index in the chain, its cards and the cards
+ * replaced on it. `behind`: it loaded under the open chooser, and nobody asked for it to be shown yet.
+ */
 interface Asked {
   body: RecommendRequestBody;
   chain: Chain;
@@ -64,9 +67,10 @@ interface Asked {
   more: boolean;
   items: ShownItem[];
   swaps: readonly Swap[];
+  behind?: boolean;
 }
 /** The arguments of a request, to repeat it as it was. */
-type Load = [body: RecommendRequestBody, chain: Chain, index: number, opts?: { slowModel?: boolean; refresh?: boolean }];
+type Load = [body: RecommendRequestBody, chain: Chain, index: number, opts?: { slowModel?: boolean; refresh?: boolean; behind?: boolean }];
 
 /** The cards on screen, or the ones a loading request would give back. */
 const keptOf = (v: PicksView): DoneView | undefined => (v.status === 'done' ? v : v.status === 'loading' ? v.kept : undefined);
@@ -78,9 +82,10 @@ const ask = (body: RecommendRequestBody, exclude: readonly string[], signal: Abo
 
 /**
  * One pick list: asks for picks and pages through them ("Show five more"), keeps the last request, and
- * replaces one card in place after "Not this" or "Hide". The same request again is the next page;
- * any other request starts a new chain. A newer request aborts an older one. A mood request also
- * leaves out the films other moods showed in this visit (`session-picks.ts`). A request that fails
+ * replaces one card in place after "Not this" or "Hide". A place in the pages belongs to one exact
+ * request (`requestKey`): the same request again goes on after the films it showed, and a request that
+ * differs in any field starts at its first page. A page that loaded `behind` the chooser showed nothing
+ * yet, so other moods can still bring its films. A newer request aborts an older one. A mood request also leaves out the films other moods showed in this visit (`session-picks.ts`). A request that fails
  * gives the last good page back, and Try again repeats the failed one.
  */
 export function usePicks() {
@@ -107,7 +112,7 @@ export function usePicks() {
   const load = useCallback(async (...asked: Load): Promise<boolean> => {
     const [body, chain, index, opts = {}] = asked;
     const ctrl = start();
-    last.current = { body, chain, index, more: false, items: [], swaps: [] };
+    last.current = { body, chain, index, more: false, items: [], swaps: [], behind: opts.behind };
     failed.current = null;
     setView((v) => (opts.refresh && v.status === 'done' ? { ...v, refreshing: true, failed: undefined } : { status: 'loading', slowModel: opts.slowModel === true, kept: keptOf(v) }));
     const mood = sessionMood(body);
@@ -118,11 +123,11 @@ export function usePicks() {
       // An abort while the body was read can still resolve: a newer request owns the view.
       if (ctrl.signal.aborted) return false;
       const items = shownItems(data);
-      if (mood) noteShown(mood, items.map((i) => i.film.id));
+      if (mood && !opts.behind) noteShown(mood, items.map((i) => i.film.id));
       // An Undo while this page loaded let its film back into the chain (`restore`).
       const shown = withPage(last.current.chain, index, items.map((i) => i.film.id));
       const more = canAskMore(shown, items.length);
-      last.current = good.current = { body, chain: shown, index, more, items, swaps: [] };
+      last.current = good.current = { body, chain: shown, index, more, items, swaps: [], behind: opts.behind };
       setView({ status: 'done', request: body, data, items, page: index + 1, more, refreshing: false });
       return true;
     } catch (err) {
@@ -140,15 +145,22 @@ export function usePicks() {
   /** "Show five more": the next page of the request on screen. */
   const more = useCallback(() => {
     const prev = last.current;
+    const mood = prev && sessionMood(prev.body);
+    // Who asks for the next five of a list behind the chooser has seen its first five.
+    if (prev?.more && prev.behind && mood) noteShown(mood, prev.items.map((i) => i.film.id));
     return prev?.more ? load(prev.body, prev.chain, prev.chain.pages.length, { refresh: true }) : Promise.resolve(false);
   }, [load]);
 
-  /** Asks for a request: the next page when it is the one on screen and more can come, else its first page. */
+  /**
+   * Asks for a request: the next page when it is the one on screen and more can come, else its first page.
+   * From a control of the limits (`fromLimit`) the request on screen changes nothing: that is no wish for more.
+   */
   const run = useCallback(
-    (body: RecommendRequestBody, opts: { slowModel?: boolean } = {}): Promise<boolean> => {
+    (body: RecommendRequestBody, { fromLimit = false, ...opts }: { slowModel?: boolean; behind?: boolean; fromLimit?: boolean } = {}): Promise<boolean> => {
       const key = requestKey(body);
       const prev = last.current?.chain.key === key ? last.current : null;
-      return prev?.more && !failed.current ? more() : load(body, newChain(key, prev?.chain.rejected), 0, opts);
+      if (prev && fromLimit && !failed.current) return Promise.resolve(false);
+      return prev?.more && !failed.current && !prev.behind ? more() : load(body, newChain(key, prev?.chain.rejected), 0, opts);
     },
     [load, more],
   );
@@ -166,7 +178,7 @@ export function usePicks() {
   const retry = useCallback(() => {
     if (!failed.current) return Promise.resolve(false);
     const [body, chain, index, opts] = failed.current;
-    return load(body, retryChain(chain, last.current?.chain ?? chain, index), index, { ...opts, refresh: true });
+    return load(body, retryChain(chain, last.current?.chain ?? chain, index), index, { ...opts, behind: false, refresh: true });
   }, [load]);
 
   /**

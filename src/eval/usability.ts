@@ -27,6 +27,7 @@ import { isMain, runCli } from '../cli.ts';
 import { getEmbedder } from '../data/embed/model.ts';
 import { GENRE_BUCKETS } from '../data/wikidata/genres.ts';
 import { codesOf, LANGUAGES, PLACES, REGIONS } from '../data/wikidata/origin-table.ts';
+import { kindsReady } from '../data/wikidata/kinds.ts';
 import { originReady } from '../data/wikidata/origin.ts';
 import { openDb, type Db } from '../db/client.ts';
 import { COMPANIES } from '../engine/about.ts';
@@ -279,7 +280,7 @@ function itemSql(item: Item): SQL {
     case 'language_out':
       return sql`cardinality(f.language_codes) > 0 and not (f.language_codes && ${textArray(item.codes)})`;
     case 'genre_out':
-      return sql`not (${item.genre} = any(f.genre_buckets))`;
+      return sql`not (${item.genre} = any(f.genre_buckets || coalesce(f.kind_buckets, '{}') || coalesce(f.lead_kinds, '{}')))`;
     case 'minutes':
       return sql`f.runtime_min <= ${item.max}`;
     case 'less_known':
@@ -487,6 +488,7 @@ async function main(): Promise<void> {
       if (differences.forbidden.length) throw new Error('the guard differs outside the touched queries');
     } else {
       if (!(await originReady(db))) throw new Error('the countries and languages are not there yet: run `npm run setup -- --only origin`');
+      if (!(await kindsReady(db))) throw new Error('the kinds of the films are not there yet: run `npm run setup -- --only kinds`');
       const today = dayOf(values.day) ?? requestDay();
       const rt = await createRuntime({ db, source: createPgSource(db, createScaleCache()), cookieSecret: randomBytes(32).toString('hex'), loadEmbedder: getEmbedder });
       const countCards = !values['picks-only'];

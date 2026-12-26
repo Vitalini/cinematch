@@ -190,12 +190,21 @@ the rest of the sentence stays. Words the catalog has no fact about, such as "si
 subtitles", are named as not used, and so are dropped phrases. Series get a search link, not film
 picks. Text that was not understood gets a search link; a near title offers a correction instead of
 silently choosing a film. Other words can match by meaning. A negated genre ("not a western", "no
-romcoms") leaves that genre out of the picks; its chip says Without.
+romcoms") leaves that genre out of the picks; its chip says Without. It is checked against what the film is, not only
+against its ranking genres: a "romantic comedy" is a romance too, and a film that Wikidata calls animated, or
+whose article defines it as one ("is a 1999 American animated film"), is animated. From the article only the
+film's own defining phrase counts: in the first sentence, the words from "is a" to "film". These wider kinds are a
+best effort: a film can miss a kind, and then a genre you left out can still let it through. The article never
+removes a film for a kind that this phrase does not state. The lists of new releases follow the
+same rule; a release outside the catalog has only the genres of its feed. The `kinds` step of the setup stores these wider kinds;
+in a catalog from before it, run `npm run setup -- --only kinds`. They only leave films out. They never
+rank a film or bring one in.
 
 **A typed condition holds.** A country ("from Japan", "nothing American"), a language ("in French"), a
 genre left out, a time limit and "less widely known" are read by one fixed grammar, and no pick breaks
 one. Each is an item of its own that can be taken back alone. A refusal holds for its whole list: "no
-westerns, musicals or horror" leaves out three genres. A limit in the text and the same limit in the
+westerns, musicals or horror" leaves out three genres. Each country or language left out has its own chip,
+and one can come back while the others stay out; a list of wanted ones ("Danish or Swedish") is one chip. A limit in the text and the same limit in the
 form are two items; so are "for the kids" in the text and "With kids" in the form. "Under 90 minutes" means 89 at most. "Less widely known"
 is a control of the filters too, and after 20 rated films it is offered under the picks. A film
 without a stored country or language passes no condition on it. "Russian" includes the Soviet Union,
@@ -222,7 +231,8 @@ asks again at once, and a failed request leaves the last films on the page.
 
 **"Show five more" gives the next page.** A full page offers five more films with the same limits and
 no title repeated from earlier pages. Asking the same request again also advances when a next page
-is available. Back to the first five restarts the request; rejected films stay out. When no film
+is available. A changed limit starts at the first five of the new list, also when the chooser is still open. A tap on
+a limit that already holds changes nothing. Back to the first five restarts the request; rejected films stay out. When no film
 remains, the page says so and offers a restart.
 
 **No LLM at run time.** The default path uses rules, local embeddings and templates. Two optional
@@ -392,7 +402,7 @@ The app, the public API and `npm run recommend` answer the same request with the
 read as in the app, so a company in the text wins over `--company`.
 
 `npm run eval:usability` holds the registered checks of the typed conditions on a copy of the catalogue:
-`--guard` compares the picks with the frozen lists, and `--check` asks 899 requests and tests every pick
+`--guard` compares the picks with the frozen lists, and `--check` asks 923 requests and tests every pick
 against the stored facts. It asks through the path of the app, with a test profile. The last numbers are in `eval/usability/result.json`.
 
 `eval:text` uses fixed labels. X1–X7 block `npm run eval:gate`; X8 reports the cinephile requests.
