@@ -9,19 +9,20 @@ import { askMood } from './pick-helpers.ts';
  * TMDB rows and this switch at `off`. `scripts/e2e.sh` runs this file once for each switch.
  */
 const SWITCH = process.env.E2E_SWITCHED_OFF!;
-/** `TMDB_DISPLAY=off` hides the rating too; `FILM_IMAGES=off` leaves it, with its own credit. */
+/** `TMDB_DISPLAY=off` hides the rating too; `FILM_IMAGES=off` leaves it and the services, each with its own credit. */
 const RATED = SWITCH === 'FILM_IMAGES';
+const STAYS = '[data-testid="tmdb-credit"], [data-testid="where-to-watch"]';
 
 /** High enough for each list to draw all its pictures, and with no motion to wait for. */
 test.use({ viewport: { width: 390, height: 5000 }, deviceScaleFactor: 1, contextOptions: { reducedMotion: 'reduce' } });
 
 /**
- * The words and the elements of the page, once every picture of it is drawn. The TMDB rating line is left
- * out when it may show. Then the page is painted anew: a line on half a pixel keeps the shade that it got
+ * The words and the elements of the page, once every picture of it is drawn. The TMDB rating line and the services
+ * are left out when they may show. Then the page is painted anew: a line on half a pixel keeps the shade that it got
  * while the page arrived, so without this two pages of one server differ in a few pixels.
  */
 async function pageOf(page: Page) {
-  if (RATED) await page.addStyleTag({ content: '[data-testid="tmdb-credit"] { display: none !important; }' });
+  if (RATED) await page.addStyleTag({ content: `:is(${STAYS}) { display: none !important; }` });
   await page.waitForLoadState('networkidle');
   await expect.poll(() => page.evaluate(() => [...document.querySelectorAll('.film-art')].filter((el) => el.checkVisibility() && !el.querySelector('img')).length)).toBe(0);
   return page.evaluate(async (leftOut) => {
@@ -36,7 +37,7 @@ async function pageOf(page: Page) {
       await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
     }
     return { words, elements: copy.innerHTML.replace(/<!--.*?-->/g, '').replaceAll('><', '>\n<') };
-  }, RATED ? '[data-testid="tmdb-credit"]' : 'template');
+  }, RATED ? STAYS : 'template');
 }
 
 /** Where two screenshots differ, or null: every pixel counts, with any step. */
@@ -99,7 +100,7 @@ test(`with ${SWITCH}=off beside a token every screen is the one without a token`
 
   expect(asked).toEqual([]);
   expect(answers.length).toBeGreaterThan(10);
-  expect(answers.filter((a) => a.includes('"images"') || (!RATED && a.includes('"tmdb"')))).toEqual([]);
+  expect(answers.filter((a) => a.includes('"images"') || (!RATED && /"(?:tmdb|watch)"/.test(a)))).toEqual([]);
   // A stored row has an image, and the server still does not hand it out.
   expect((await off.request.get(filmImageAddress('Q190908', 'backdrop', 'w780', '0123456789ab'))).status()).toBe(404);
   await both((page) => page.close());

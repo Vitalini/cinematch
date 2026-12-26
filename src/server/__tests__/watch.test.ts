@@ -11,6 +11,7 @@ import { byTitle } from '../../engine/__tests__/fixture-source.ts';
 import { overview } from '../admin/overview.ts';
 import { handleBadges, handleFresh, handleHealth, handleLists, handleOnboardingGet, handleProfile, handleProfileFresh, handleReactionPost, handleRecommend, handleSearch, handleStats, handleTitleSearch } from '../api.ts';
 import { createPgSource } from '../candidates.ts';
+import { filmViews } from '../films.ts';
 import { behindGate } from '../gate.ts';
 import { requestDay } from '../request-day.ts';
 import { createRuntime, type Runtime } from '../runtime.ts';
@@ -141,6 +142,25 @@ describe('GET /api/v1/films/{id}/watch', () => {
 
   it('answers 503 during a restore', async () => {
     await behindGate(async () => expect((await get(FULL)).status).toBe(503));
+  });
+});
+
+describe('the mark on a film that the app shows', () => {
+  const ALL = [FULL, NO_SERVICE, AT_LIMIT, TOO_OLD, NEVER, CHANGED_ID];
+  const marked = async () => (await filmViews(h.db, ALL)).filter((f) => f.watch).map((f) => f.id);
+
+  it('stands only on a film whose services can show now, also when no service is known', async () => {
+    const at = vi.spyOn(Date, 'now').mockReturnValue(NOW);
+    expect(await marked()).toEqual([FULL, NO_SERVICE, AT_LIMIT]);
+    at.mockReturnValue(NOW + 2 * DAY_MS);
+    expect(await marked()).toEqual([FULL, NO_SERVICE]);
+  });
+
+  it.each(['', 'off'])('is absent without a token or with the display off (%j)', async (display) => {
+    vi.spyOn(Date, 'now').mockReturnValue(NOW);
+    vi.stubEnv('TMDB_DISPLAY', display);
+    if (!display) vi.stubEnv('TMDB_API_TOKEN', '');
+    for (const view of await filmViews(h.db, ALL)) expect(view).not.toHaveProperty('watch');
   });
 });
 

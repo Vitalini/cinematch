@@ -8,6 +8,7 @@ import { FeelScales } from './FeelScales.tsx';
 import { useFilmImages } from './film-image.ts';
 import { FilmArt } from './FilmArt.tsx';
 import { filmAxes } from './title-block.ts';
+import { WhereToWatch } from './WhereToWatch.tsx';
 
 export function DetailSection({ title, panel = false, children }: { title: string; panel?: boolean; children: ReactNode }) {
   return (
@@ -19,8 +20,8 @@ export function DetailSection({ title, panel = false, children }: { title: strin
 }
 
 /**
- * Everything known about one film: how it feels, why it was picked, its facts and sources, the way
- * to films like it, then `children` (the rating and Hide on a card). `reasons` are full sentences; `shownReason` is the one
+ * Everything known about one film: how it feels, why it was picked, its facts, where to
+ * watch it, its sources, the way to films like it, then `children` (the rating and Hide on a card). `reasons` are full sentences; `shownReason` is the one
  * the reader has already seen above, so it is not repeated. `lovedAxes` marks the average of the
  * loved films on the scales. With film images on, the poster stands beside the facts, asked for only when
  * it is on the screen; `poster` is false where the film's cover stands close by. A part with nothing to say is left out.
@@ -90,6 +91,7 @@ export function FilmDetail({ film, reasons = [], shownReason, lovedAxes, poster:
           )}
         </DetailSection>
       )}
+      {film.watch && <WhereToWatch film={film} />}
       <p className="card-source">
         {film.wikipediaUrl && (
           <a href={film.wikipediaUrl} target="_blank" rel="noopener noreferrer" aria-label={t.card.wikipediaLink(film.title)}>

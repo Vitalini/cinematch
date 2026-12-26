@@ -873,6 +873,58 @@
   height: auto;
 }
 
+/* Where to watch: the region, then the answer. The answer has its place before it comes: three lines of
+   services, the day with its button, and the credit. A longer list is cut at a whole line. */
+.watch-region {
+  display: flex;
+  flex-wrap: wrap;
+  /* The longest name of a region is wider than a small phone. */
+  min-width: 0;
+  align-items: center;
+  gap: var(--space-1) var(--space-3);
+}
+
+.watch-region > .select {
+  flex: 0 1 15rem;
+  min-width: 0;
+}
+
+.watch-answer {
+  min-height: calc(var(--leading-s) * 3em + 2 * var(--tap));
+  line-height: var(--leading-s);
+}
+
+.watch-services {
+  max-height: calc(var(--leading-s) * 3em);
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+
+.watch-services[data-all] {
+  max-height: none;
+}
+
+.watch-day {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  min-height: var(--tap);
+}
+
+.watch-credit > * {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-height: var(--tap);
+}
+
+.watch-credit .icon {
+  flex: none;
+  width: 14px;
+  height: 14px;
+}
+
 /* Card actions: the main one is wider, and the three always stand in one row. */
 .card-actions {
   display: grid;

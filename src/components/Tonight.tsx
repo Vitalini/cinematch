@@ -334,7 +334,7 @@ export function Tonight({ like = null, unknown = false }: { like?: SeedFilm | nu
                   </UnderstoodChips>
                 </div>
               }
-              unread={<NotUsed understood={understood} />}
+              unread={<NotUsed understood={understood} watch={shown?.items.some((i) => i.film.watch)} />}
               before={<ReleasePill releases={releases} />}
               after={<ReleaseEntry releases={releases} />}
             />

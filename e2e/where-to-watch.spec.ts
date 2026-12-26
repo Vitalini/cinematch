@@ -1,0 +1,203 @@
+import { expect, test, type Page } from '@playwright/test';
+import { t } from '../src/i18n/index.ts';
+import { faint } from './contrast.ts';
+import { settled, shiftInside } from './paint.ts';
+import { askMood, openDetail, pickCards, showPick } from './pick-helpers.ts';
+import { openIn, type Theme } from './theme.ts';
+
+/** The server with a token. Its services are invented: some in Canada, many in the United States, none elsewhere. */
+const KEY = 'cinematch.watch-region';
+const watchOf = (page: Page) => page.getByTestId('where-to-watch').filter({ visible: true });
+const answerOf = (page: Page) => watchOf(page).getByTestId('watch-answer');
+const regionOf = (page: Page) => watchOf(page).getByRole('combobox');
+const keep = (page: Page, region: string) => page.addInitScript(([key, value]) => localStorage.getItem(key!) ?? localStorage.setItem(key!, value!), [KEY, region]);
+/** The addresses of the services the page asks for. */
+const asks = (page: Page) => {
+  const urls: string[] = [];
+  page.on('request', (r) => void (/\/watch\?/.test(r.url()) && urls.push(r.url())));
+  return urls;
+};
+
+/** Asks for a mood. The result says for each pick whether the server marks it as a film with services data. */
+async function askPicks(page: Page, mood?: string): Promise<boolean[]> {
+  const answer = page.waitForResponse('**/api/v1/recommend');
+  await askMood(page, mood);
+  const { items } = (await (await answer).json()) as { items: Array<{ film: { watch?: true } }> };
+  return items.map(({ film }) => film.watch === true);
+}
+
+/** Opens the details of the n-th pick with services data, and scrolls to the section as a person does. */
+async function openPick(page: Page, picks: boolean[], n = 0) {
+  const at = picks.flatMap((has, i) => (has ? [i] : []))[n];
+  expect(at, 'a pick with services data').toBeDefined();
+  const card = await showPick(page, at!);
+  await openDetail(card);
+  await watchOf(page).scrollIntoViewIfNeeded();
+  return card;
+}
+
+test('a person chooses the region once: no guess and no request before, then every film shows its services with the credit', async ({ page }) => {
+  const asked = asks(page);
+  const picks = await askPicks(page);
+  await openPick(page, picks);
+  await expect(regionOf(page)).toHaveAccessibleName(t.watch.chooseRegion);
+  await expect(regionOf(page)).toHaveValue('');
+  await expect(answerOf(page)).toHaveCount(0);
+  expect(asked).toEqual([]);
+
+  await regionOf(page).focus();
+  await regionOf(page).selectOption({ label: 'Canada' });
+  await expect(answerOf(page)).toContainText('Stream Lantern Play');
+  await expect(answerOf(page)).toContainText('Rent Orchard Rentals, Paper Reel');
+  await expect(answerOf(page)).toContainText(/Checked on \d+ [A-Z][a-z]+\./);
+  await expect(regionOf(page)).toHaveAccessibleName(t.watch.changeRegion);
+  await expect(regionOf(page)).toBeFocused();
+  const credit = answerOf(page).getByRole('link', { name: t.watch.credit });
+  await expect(credit).toHaveText(t.watch.credit);
+  await expect(credit).toHaveAttribute('href', 'https://www.themoviedb.org/movie/1/watch?locale=CA');
+
+  await openPick(page, picks, 1);
+  await expect(answerOf(page)).toContainText('Lantern Play');
+  await regionOf(page).selectOption('US');
+  await expect(answerOf(page)).toContainText('Invented Channel 1');
+  await openPick(page, picks);
+  await expect(regionOf(page)).toHaveValue('US');
+  await expect(answerOf(page)).toContainText('Invented Channel 1');
+  await expect(answerOf(page)).not.toContainText('Lantern Play');
+
+  await page.reload();
+  await openPick(page, await askPicks(page));
+  await expect(regionOf(page)).toHaveValue('US');
+  // The region goes to this server only, and only for a film that is open.
+  expect(new Set(asked.map((url) => new URL(url).host))).toEqual(new Set([new URL(page.url()).host]));
+});
+
+test('a region without a service says what is known and when, never that the film is not available', async ({ page }) => {
+  await keep(page, 'FR');
+  const picks = await askPicks(page);
+  await openPick(page, picks);
+  await expect(answerOf(page)).toContainText(/No service known in France\. Checked on \d+ [A-Z][a-z]+\./);
+  await expect(answerOf(page).getByTestId('watch-credit')).toHaveText(t.watch.credit);
+  expect(await watchOf(page).innerText()).not.toMatch(/not available|unavailable|nowhere/i);
+  await regionOf(page).selectOption('GB');
+  await expect(answerOf(page)).toContainText('No service known in the United Kingdom.');
+});
+
+test('a film without services data has no such section', async ({ page }) => {
+  await keep(page, 'CA');
+  let picks: boolean[] = [];
+  for (const mood of ['Cozy', 'Funny', 'Scary', 'Tense']) {
+    picks = await askPicks(page, mood);
+    if (picks.includes(false)) break;
+  }
+  expect(picks).toContain(false);
+  const card = await showPick(page, picks.indexOf(false));
+  await openDetail(card);
+  await expect(card.getByTestId('films-like-this')).toBeVisible();
+  await expect(watchOf(page)).toHaveCount(0);
+});
+
+test('with a blocked storage the choice holds for the page', async ({ page }) => {
+  await page.addInitScript(() => {
+    for (const name of ['getItem', 'setItem'] as const) {
+      Storage.prototype[name] = () => {
+        throw new DOMException('blocked', 'SecurityError');
+      };
+    }
+  });
+  const picks = await askPicks(page);
+  await openPick(page, picks);
+  await regionOf(page).selectOption('CA');
+  await expect(answerOf(page)).toContainText('Lantern Play');
+  await openPick(page, picks, 1);
+  await expect(regionOf(page)).toHaveValue('CA');
+  await expect(answerOf(page)).toContainText('Lantern Play');
+});
+
+test.describe('a late answer', () => {
+  for (const [width, region] of [[320, 'US'], [390, 'CA'], [390, 'FR'], [1440, 'US']] as const) {
+    test(`moves nothing at ${width} px (${region})`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 900 });
+      await keep(page, region);
+      let answer = () => {};
+      const held = new Promise<void>((resolve) => (answer = resolve));
+      await page.route(/\/watch\?/, async (route) => (await held, await route.continue()));
+      const picks = await askPicks(page);
+      const card = await openPick(page, picks);
+      await expect(answerOf(page)).toHaveText(t.watch.loading);
+      await settled(page);
+      // A shift within half a second of a tap does not count, so the answer waits longer than that.
+      await page.waitForTimeout(600);
+      const link = card.getByTestId('films-like-this');
+      const [before, shifts] = [await link.boundingBox(), await shiftInside(page, 'main')];
+      answer();
+      await expect(answerOf(page)).toContainText(t.watch.credit);
+      await settled(page);
+      expect(await link.boundingBox()).toEqual(before);
+      expect((await shiftInside(page, 'main')) - shifts).toBe(0);
+    });
+  }
+});
+
+test('a long list is cut, and the keyboard opens it', async ({ page }) => {
+  await keep(page, 'US');
+  const picks = await askPicks(page);
+  await openPick(page, picks);
+  await watchOf(page).evaluate((el) => el.scrollIntoView({ block: 'start' }));
+  const more = answerOf(page).getByRole('button', { name: t.watch.all });
+  await expect(more).toHaveAttribute('aria-expanded', 'false');
+  const last = answerOf(page).getByText('Paper Reel');
+  await expect(last).not.toBeInViewport();
+  await more.focus();
+  await page.keyboard.press('Enter');
+  await expect(last).toBeInViewport();
+  await expect(answerOf(page).getByRole('button', { name: t.watch.fewer })).toBeFocused();
+});
+
+test('a failure says so and can be tried again; a refused film loses the section', async ({ page }) => {
+  await keep(page, 'CA');
+  let status = 500;
+  await page.route(/\/watch\?/, (route) => (status ? route.fulfill({ status, json: { error: { code: status === 404 ? 'unknown_film' : 'server_error', message: 'x' } } }) : route.continue()));
+  const picks = await askPicks(page);
+  await openPick(page, picks);
+  await expect(answerOf(page)).toContainText(t.watch.failed);
+  status = 0;
+  await answerOf(page).getByRole('button', { name: t.tonight.retry }).click();
+  await expect(answerOf(page)).toContainText('Lantern Play');
+  // The section goes as soon as it comes near the screen, so there is nothing to scroll to.
+  status = 404;
+  const refused = page.waitForResponse(/\/watch\?/);
+  await openDetail(await showPick(page, picks.indexOf(true, picks.indexOf(true) + 1)));
+  await page.mouse.wheel(0, 400);
+  expect((await refused).status()).toBe(404);
+  await expect(watchOf(page)).toHaveCount(0);
+});
+
+test('a typed service sets no limit, and the line says where the services are', async ({ page }) => {
+  await page.goto('/');
+  await page.getByLabel(t.tonight.textLabel).fill('something cozy on Netflix');
+  await page.keyboard.press('Enter');
+  await expect(pickCards(page)).toHaveCount(5);
+  await expect(page.getByTestId('understood-unknown')).toHaveText(`${t.understood.notUsed(['on Netflix'])} ${t.understood.serviceInPanel}`);
+});
+
+for (const theme of ['light', 'dark'] as Theme[]) {
+  test(`the section can be read and tapped in the ${theme} theme`, async ({ page }) => {
+    await openIn(page, theme);
+    await keep(page, 'US');
+    for (const width of [320, 390, 1440]) {
+      await page.setViewportSize({ width, height: 900 });
+      const picks = await askPicks(page);
+      await openPick(page, picks);
+      await expect(answerOf(page)).toContainText(t.watch.credit);
+      await watchOf(page).evaluate((el) => el.scrollIntoView({ block: 'center' }));
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0);
+      for (const control of await watchOf(page).locator('select, button, a').all()) {
+        const box = (await control.boundingBox())!;
+        expect(box.height, `${width} px: ${await control.innerText()}`).toBeGreaterThanOrEqual(44);
+      }
+      expect(await faint(page, '[data-testid="where-to-watch"]'), `${width} px`).toEqual([]);
+      if (process.env.WATCH_SHOTS) await page.screenshot({ path: `${process.env.WATCH_SHOTS}/${theme}-${width}.png` });
+    }
+  });
+}

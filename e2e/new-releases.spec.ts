@@ -685,6 +685,40 @@ test.describe('the whole lists', () => {
     await expect(page).not.toHaveURL(/channel/);
   });
 
+  test('"At home" keeps the films with a stated release to watch at home, alone and beside "Cinema releases"', async ({ page }) => {
+    await page.goto('/new-releases');
+    await expect(listed(page)).toHaveCount(9);
+    const all = ((await (await page.request.get('/api/v1/profile/fresh?window=now&order=views')).json()) as ProfileReleaseList).items;
+    const home = page.getByRole('checkbox', { name: t.releases.homeOnly });
+    const cinema = page.getByRole('checkbox', { name: t.releases.cinemaOnly });
+    await expect(page.getByTestId('releases-unstated')).toHaveCount(0);
+    await home.focus();
+    await page.keyboard.press('Space');
+    await expect(page).toHaveURL(/channel=home/);
+    // Streaming, TV, streaming beside the cinema, video.
+    expect(await listedTitles(page)).toEqual(['The Lantern Ferry', 'Salt Road Sonata', 'Perfect Days', 'Nine Letters to Winter']);
+    await expect(page.getByTestId('releases-unstated')).toHaveText(t.releases.unstated(all.filter((i) => i.channels.length === 0).length));
+    // Both on: a film must have both.
+    await cinema.check();
+    expect(await listedTitles(page)).toEqual(['Perfect Days']);
+    await page.reload();
+    await expect(home).toBeChecked();
+    await expect(cinema).toBeChecked();
+    await expect(listed(page)).toHaveCount(1);
+
+    await editList(page, (list) => (list.items = list.items.filter((i) => i.channels.length === 0 || i.channels.join() === 'cinema')));
+    await page.reload();
+    await expect(page.getByTestId('releases-no-both')).toContainText(t.releases.noBoth);
+    await cinema.uncheck();
+    await expect(page.getByTestId('releases-no-home')).toContainText(t.releases.noHomeText);
+    await page.getByRole('button', { name: t.releases.clearFilter }).click();
+    await expect(home).toBeFocused();
+    await expect(home).not.toBeChecked();
+    await expect(page).not.toHaveURL(/channel/);
+    // No text of the filter says that a film is not there to watch.
+    expect([t.releases.noHome, t.releases.noHomeText, t.releases.unstated(3)].join()).not.toMatch(/not available|unavailable/i);
+  });
+
   test('the films to come stand by month, 20 first, with an expected day and nothing to rate or save', async ({ page }) => {
     await page.goto('/new-releases?view=soon');
     await expect(listed(page)).toHaveCount(20);

@@ -12,6 +12,18 @@ const removable = (testId: string, text: string, value = '') =>
 const render = (understood: Understood, props: Partial<Parameters<typeof UnderstoodChips>[0]> = {}) => renderToStaticMarkup(createElement(UnderstoodChips, { understood, onDrop: () => {}, ...props }));
 const notUsed = (understood: Understood) => renderToStaticMarkup(createElement(NotUsed, { understood }));
 
+describe('the words that are not used', () => {
+  const line = (unknown: string[], watch?: boolean) => renderToStaticMarkup(createElement(NotUsed, { understood: { company: 'solo', unknown }, watch }));
+
+  it('send a person who typed a service to the panel of a film, only when the panel can name services', () => {
+    for (const name of ['on Netflix', 'Disney+', 'hbo max', 'on Peacock']) {
+      expect(line([name], true), name).toContain(`${t.understood.notUsed([name])} ${t.understood.serviceInPanel}<`);
+      expect(line([name])).toContain(`${t.understood.notUsed([name])}<`);
+    }
+    expect(line(['subtitled', 'in 4k'], true)).not.toContain(t.understood.serviceInPanel);
+  });
+});
+
 describe('understood chips', () => {
   it('names the never genres and the ceiling that apply', () => {
     const html = render({ company: 'solo', moodId: 'scary', without: ['horror', 'thriller'], ceiling: 'gentle' });

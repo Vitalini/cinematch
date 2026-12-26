@@ -25,9 +25,9 @@ export default defineConfig({
     hasTouch: true,
   },
   projects: switchedOff ? [{ name: 'off', testMatch: '**/film-images-off.spec.ts' }] : [
-    { name: 'local', testIgnore: ['**/admin-token.spec.ts', '**/film-images*.spec.ts'], grepInvert: DATED },
+    { name: 'local', testIgnore: ['**/admin-token.spec.ts', '**/film-images*.spec.ts', '**/where-to-watch.spec.ts'], grepInvert: DATED },
     { name: 'dated', testMatch: '**/picks.spec.ts', grep: DATED, use: { baseURL: tokenURL } },
-    { name: 'images', testMatch: '**/film-images.spec.ts', use: { baseURL: tokenURL } },
+    { name: 'images', testMatch: ['**/film-images.spec.ts', '**/where-to-watch.spec.ts'], use: { baseURL: tokenURL } },
     { name: 'token', testMatch: '**/admin-token.spec.ts', use: { baseURL: tokenURL } },
   ],
   webServer: [false, true].map((token) => ({
@@ -44,7 +44,7 @@ export default defineConfig({
       NODE_ENV: 'production',
       ANTHROPIC_API_KEY: '',
       LLM_ENABLED: '',
-      // Film images are on there. Its requests to other hosts meet the recorded answers, which hold no image.
+      // Film images and services are on there. Its requests to other hosts meet the recorded answers, which hold no image.
       TMDB_API_TOKEN: token ? 'e2e-token-of-nobody' : '',
       ADMIN_TOKEN: token ? ADMIN_TEST_TOKEN : '',
       ADMIN_LOCAL: token ? '' : '1',
