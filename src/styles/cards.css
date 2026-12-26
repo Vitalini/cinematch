@@ -874,7 +874,7 @@
 }
 
 /* Where to watch: the region, then the answer. The answer has its place before it comes: three lines of
-   services, the day with its button, and the credit. A longer list is cut at a whole line. */
+   services, the day with its button, and the credit. A longer list ends at the last whole name over the cut. */
 .watch-region {
   display: flex;
   flex-wrap: wrap;
@@ -904,28 +904,39 @@
   max-height: none;
 }
 
+/* Out of sight and still in its place, so the cut can be measured again when the width changes. */
+.watch-services [data-past] {
+  visibility: hidden;
+}
+
 .watch-day {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: var(--space-2);
   min-height: var(--tap);
+  line-height: var(--leading-l);
 }
 
-/* On a small phone the credit takes two lines: they fit in the height of one tap, which the answer keeps. */
+/* On a small phone the day and the credit take two lines each: they fit in the height of one tap, which the answer keeps. */
 .watch-credit > a {
   display: flex;
   width: fit-content;
   align-items: center;
-  gap: var(--space-1);
   min-height: var(--tap);
   line-height: var(--leading-l);
 }
 
+.watch-credit-end {
+  white-space: nowrap;
+}
+
 .watch-credit .icon {
-  flex: none;
+  display: inline-block;
   width: 14px;
   height: 14px;
+  margin-left: var(--space-1);
+  vertical-align: -2px;
 }
 
 /* Card actions: the main one is wider, and the three always stand in one row. */

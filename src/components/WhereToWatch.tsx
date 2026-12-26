@@ -90,38 +90,51 @@ export function WhereToWatch({ film }: { film: { id: string; title: string } }) 
 function Services({ watch, title }: { watch: FilmWatch; title: string }) {
   const id = useId();
   const list = useRef<HTMLDivElement>(null);
-  const [long, setLong] = useState(false);
+  const services = KINDS.flatMap((kind) => watch[kind].map((name, i) => ({ kind, name, first: i === 0 }))).map((s, at) => ({ ...s, at }));
+  /** How many services end over the cut; the others are out of sight, not half in it. */
+  const [fits, setFits] = useState(services.length);
   const [all, setAll] = useState(false);
-  const kinds = KINDS.filter((kind) => watch[kind].length > 0);
 
   useLayoutEffect(() => {
     if (all || !list.current) return;
     const el = list.current;
-    const observer = new ResizeObserver(() => setLong(el.scrollHeight > el.clientHeight + 1));
+    const observer = new ResizeObserver(() => {
+      const cut = el.getBoundingClientRect().bottom + 1;
+      const names = [...el.querySelectorAll('[data-service]')];
+      const past = names.findIndex((name) => [...name.getClientRects()].some((line) => line.bottom > cut));
+      setFits(past < 0 ? names.length : Math.max(past, 1));
+    });
     observer.observe(el);
     return () => observer.disconnect();
-  }, [all]);
+  }, [all, watch]);
 
   return (
     <>
-      {kinds.length === 0 ? (
+      {services.length === 0 ? (
         <p>
           {t.watch.none(regionName(watch.region))} {t.watch.checked(watch.checked)}
         </p>
       ) : (
         <>
           <div ref={list} id={id} className="watch-services" data-all={all || undefined}>
-            {kinds.map((kind) => (
+            {KINDS.filter((kind) => watch[kind].length > 0).map((kind) => (
               <p key={kind}>
-                <strong>{t.watch.kinds[kind]}</strong> {watch[kind].join(', ')}
+                {services
+                  .filter((s) => s.kind === kind)
+                  .map(({ name, first, at }) => (
+                    <span key={name} data-service data-past={(!all && at >= fits) || undefined}>
+                      {first ? <strong>{t.watch.kinds[kind]} </strong> : ', '}
+                      {name}
+                    </span>
+                  ))}
               </p>
             ))}
           </div>
           <div className="watch-day">
             <span className="note">{t.watch.checked(watch.checked)}</span>
-            {long && (
+            {fits < services.length && (
               <button type="button" className="link-button" aria-expanded={all} aria-controls={id} onClick={() => setAll(!all)}>
-                {all ? t.watch.fewer : t.watch.all}
+                {all ? t.watch.fewer : t.watch.more(services.length - fits)}
               </button>
             )}
           </div>
@@ -129,8 +142,13 @@ function Services({ watch, title }: { watch: FilmWatch; title: string }) {
       )}
       <p className="watch-credit" data-testid="watch-credit">
         <a href={watch.link} target="_blank" rel="noopener noreferrer" aria-label={t.watch.creditLink(title)}>
-          {t.watch.credit}
-          <ArrowUpRight className="icon" aria-hidden="true" />
+          <span>
+            {t.watch.credit.slice(0, -t.watch.creditEnd.length)}
+            <span className="watch-credit-end">
+              {t.watch.creditEnd}
+              <ArrowUpRight className="icon" aria-hidden="true" />
+            </span>
+          </span>
         </a>
       </p>
     </>

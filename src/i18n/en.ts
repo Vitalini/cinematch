@@ -271,6 +271,7 @@ export const en = {
     textLabel: 'Or in your own words',
     textPlaceholder: 'a quiet drama from Japan',
     textSubmit: 'Find',
+    textShort: 'Type a mood, a film or a few words, at least two letters.',
     /** The folded request: its name for assistive tech, a typed sentence as it shows, and the way back to the chooser. */
     request: 'Your request',
     quoted: (text: string) => `“${text}”`,
@@ -681,11 +682,14 @@ export const en = {
     kinds: { stream: 'Stream', rent: 'Rent', buy: 'Buy' },
     none: (region: string) => `No service known in ${inRegion(region)}.`,
     checked: (day: string) => `Checked on ${calendarDay(day, false)}.`,
-    all: 'Show all',
+    /** `n`: the services after the cut, counted once per way to watch. */
+    more: (n: number) => `Show ${n} more`,
     fewer: 'Show fewer',
     loading: 'Looking for services…',
     failed: 'Couldn’t load the services.',
     credit: 'Watch data by JustWatch, through TMDB',
+    /** The end of `credit`, which stays on one line with the arrow. */
+    creditEnd: 'through TMDB',
     creditLink: (title: string) => `Watch data by JustWatch, through TMDB: ${title} (opens in a new tab)`,
   },
   onboarding: {
