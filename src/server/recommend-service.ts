@@ -18,7 +18,7 @@ import { loadProfile, viewerOf, type EarlierRating } from './profile.ts';
 import { RATED_KINDS, SEEN_KINDS } from './rating.ts';
 import { profileMarks, type LoggedLines } from './reactions.ts';
 import { KEY_RE, opening, type TitleMark } from './reason-line.ts';
-import { recommendCore, type Understood } from './recommend-core.ts';
+import { recommendCore, type CoreAnswer, type CoreBody, type Understood } from './recommend-core.ts';
 import { requestDay } from './request-day.ts';
 import { REQUEST_PARTS, type Removal } from './request-parts.ts';
 import type { Runtime } from './runtime.ts';
@@ -141,16 +141,13 @@ export async function changedByRatings(rt: Runtime, profileId: string, requestId
 }
 
 /**
- * Runs the engine for one profile, renders the reasons and logs the call. The year of birth and
- * the "About you" answers are read here for each call and reach only the engine and the
- * response's reason lines and chips: never the log or the LLM. For `NO_PROFILE`, and for a profile
- * deleted in the meantime, the picks are answered and nothing is kept.
+ * Answers one request over the catalogue of `rt`, under the age rule of its profile: the app and
+ * the command line both ask here, so they give the same picks. It stores and logs nothing.
  */
-export async function recommendForProfile(rt: Runtime, profileId: string, body: RecommendBody): Promise<RecommendResponse> {
-  const today = requestDay();
+export async function answerRequest(rt: Runtime, body: CoreBody, readProfile: () => Promise<RecommendProfile>, today: string): Promise<CoreAnswer<FilmView>> {
   const { llm } = rt;
   let viewer: RecommendProfile['viewer'];
-  const { request, result, picks, understood, parsedFirst } = await recommendCore(
+  return recommendCore(
     {
       // A catalogue refresh can replace both while the text is read.
       get source() {
@@ -169,7 +166,7 @@ export async function recommendForProfile(rt: Runtime, profileId: string, body: 
     {
       body,
       async profile() {
-        const profile = await engineProfile(rt, profileId);
+        const profile = await readProfile();
         viewer = profile.viewer;
         return profile;
       },
@@ -179,6 +176,18 @@ export async function recommendForProfile(rt: Runtime, profileId: string, body: 
       refuseSeries: true,
     },
   );
+}
+
+/**
+ * Runs the engine for one profile, renders the reasons and logs the call. The year of birth and
+ * the "About you" answers are read here for each call and reach only the engine and the
+ * response's reason lines and chips: never the log or the LLM. For `NO_PROFILE`, and for a profile
+ * deleted in the meantime, the picks are answered and nothing is kept.
+ */
+export async function recommendForProfile(rt: Runtime, profileId: string, body: RecommendBody): Promise<RecommendResponse> {
+  const today = requestDay();
+  const { llm } = rt;
+  const { request, result, picks, understood, parsedFirst } = await answerRequest(rt, body, () => engineProfile(rt, profileId), today);
   // Films on the watchlist keep that mark on their cards.
   const marks = result.items.length ? await profileMarks(rt.db, profileId) : [];
   const listed = new Set(marks.filter((r) => r.kind === 'watchlist').map((r) => r.film_id));
