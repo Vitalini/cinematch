@@ -114,6 +114,24 @@ test('a teen’s searches say that titles are limited, and a refused film is fou
   await expect(unknown).toHaveCount(0);
 });
 
+test('a rated film that the age rule refuses leaves Taste with its rating, also after a change of the pack', async ({ page }) => {
+  const refused = readFixture().find((f) => f.title === 'Sicario')!;
+  await startProfile(page);
+  expect((await page.request.post('/api/v1/reactions', { data: { filmId: refused.id, kind: 'love' } })).ok()).toBe(true);
+  expect((await page.request.patch('/api/v1/profile', { data: { birthYear: Number(yearAt(16)) } })).ok()).toBe(true);
+  await page.goto('/onboarding');
+  const film = tasteRows(page).filter({ hasText: refused.title });
+  await page.getByTestId('show-more').click();
+  await ratingOf(film, t.rating.loved).click();
+  await expect(film).toHaveCount(0);
+  await choosePack(page, 'drama');
+  await expect(page.locator('.taste-rows')).toHaveAttribute('aria-busy', 'false');
+  await page.getByTestId('pack-default').click();
+  await page.getByTestId('show-more').click();
+  await expect.poll(() => tasteRows(page).count()).toBeGreaterThan(6);
+  await expect(film).toHaveCount(0);
+});
+
 test('a new year of birth leaves neither the last request nor the recent searches', async ({ page }) => {
   const refused = readFixture().find((f) => f.title === 'Sicario')!;
   const folded = page.getByTestId('folded-name');

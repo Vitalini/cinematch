@@ -134,6 +134,16 @@ describe('the taps on a film', () => {
     expect(await s.marks()).toEqual(NO_MARKS);
   });
 
+  it('the Undo of a rating takes back that rating, also when the film was put on the list since', async () => {
+    const s = await screen();
+    await Promise.all([s.tap({ kind: 'love' }, 'loved'), s.tap({ kind: 'watchlist' })]);
+    const undo = s.said.find((m) => m.text === 'loved')!.onUndo!;
+    undo();
+    expect(await s.marks()).toEqual({ ...NO_MARKS, onList: true });
+    undo();
+    expect(await s.marks()).toEqual({ ...NO_MARKS, onList: true });
+  });
+
   it('Undo of a rating over "Seen it" offers the Undo of the "Seen it"', async () => {
     const s = await screen();
     await s.tap({ kind: 'watched' }, 'seen');

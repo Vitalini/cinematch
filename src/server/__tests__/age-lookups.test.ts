@@ -262,6 +262,17 @@ describe('My list and History under an age rule', () => {
     expect(await saved(titled.film.id)).toMatchObject(line);
   });
 
+  it('names to Taste the rated films that the age rule refuses, and no film of an adult', async () => {
+    for (const [age, refused] of [[15, [byTitle('Seven')]], [30, []]] as const) {
+      const p = await person(age);
+      for (const title of ['Seven', 'Paddington 2']) await react(p, title, 'love');
+      const taste = async () => read(await handleOnboardingGet(rt, send('GET', '/onboarding', p.cookie)));
+      expect((await taste()).refused).toEqual(refused);
+      await handleReactionDelete(rt, send('DELETE', '/reactions', p.cookie, { filmId: byTitle('Seven'), list: 'history' }));
+      expect((await taste()).refused).toEqual([]);
+    }
+  });
+
   it('keeps the own rating of a refused film, and lets it go', async () => {
     const teen = await person(15);
     await react(teen, 'Seven', 'love');

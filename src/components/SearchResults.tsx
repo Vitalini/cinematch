@@ -18,7 +18,7 @@ import { RatingChoice } from './RatingChoice.tsx';
 import { forgetSearches, recentSearches, rememberSearch } from './recent-searches.ts';
 import { SeriesRow } from './SeriesCard.tsx';
 import { noteRating } from './tonight-session.ts';
-import { useRatings } from './useRatings.ts';
+import { usePageMarks, useRatings, type PageMarks } from './useRatings.ts';
 import { useRowChanges, type RowChanges } from './useRowChanges.tsx';
 
 type FilmHit = Extract<SearchHit, { kind: 'film' }>;
@@ -55,6 +55,7 @@ export function SearchResults({ initial: first, person, loved }: { initial: Sear
   /** A search for fewer letters than it needs was sent; the next change of the field clears it. */
   const [short, setShort] = useState(false);
   const inFlight = useRef<AbortController | null>(null);
+  const page = usePageMarks();
   const field = useRef<HTMLInputElement>(null);
   const query = q.trim();
   const { suitability } = load.status === 'done' ? load.answer : initial;
@@ -74,6 +75,7 @@ export function SearchResults({ initial: first, person, loved }: { initial: Sear
     inFlight.current = ctrl;
     const timer = setTimeout(() => {
       setLoad({ status: 'loading' });
+      page.forget();
       api<SearchAnswer>(`/api/v1/search?q=${encodeURIComponent(text)}`, { signal: ctrl.signal })
         .then((answer) => setLoad({ status: 'done', answer }))
         .catch((err) => !isAbort(err) && setLoad({ status: 'error' }));
@@ -180,7 +182,7 @@ export function SearchResults({ initial: first, person, loved }: { initial: Sear
       {load.status === 'done' && (
         // A press in the results says the search was worth keeping.
         <div className="search-groups" onClickCapture={() => remember(query)}>
-          <Answer key={load.answer.query} answer={load.answer} person={shownPerson} />
+          <Answer key={load.answer.query} answer={load.answer} person={shownPerson} page={page} />
         </div>
       )}
     </div>
@@ -226,10 +228,10 @@ function Found({ answer: { query, results, people, closest } }: { answer: Search
   );
 }
 
-/** The groups of one answer, or one person's films. The changes made in the rows live as long as it shows. */
-function Answer({ answer, person }: { answer: SearchAnswer; person?: PersonHit }) {
+/** The groups of one answer, or one person's films. The messages in the rows live as long as it shows, the saves on their way as long as the page. */
+function Answer({ answer, person, page }: { answer: SearchAnswer; person?: PersonHit; page: PageMarks }) {
   const changes = useRowChanges();
-  const ratings = useRatings({ say: changes.say, onChanged: (id, from, to) => noteRating(id, from.rating, to.rating) });
+  const ratings = useRatings({ page, say: changes.say, onChanged: (id, from, to) => noteRating(id, from.rating, to.rating) });
   const films = answer.results.filter((h) => h.kind === 'film');
   const series = answer.results.filter((h) => h.kind === 'series');
   const top = films.find((h) => !h.via)?.film;

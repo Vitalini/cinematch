@@ -16,7 +16,7 @@ import { NothingFits } from './NothingFits.tsx';
 import { PICKS_K, requestOfCard } from './pick-chain.ts';
 import { PickThumbs } from './PickThumbs.tsx';
 import type { PicksView, Replaced, ReplaceKind, ShownItem, Swap } from './usePicks.ts';
-import { useRatings } from './useRatings.ts';
+import { useRatings, type PageMarks } from './useRatings.ts';
 import type { Summary } from './visitor.ts';
 
 export type DidYouMean = NonNullable<Understood['didYouMean']>;
@@ -62,6 +62,7 @@ export function PickList({
   onDidYouMean,
   onDrop,
   onPosition,
+  pageMarks,
   before,
   notes: under,
   after,
@@ -83,6 +84,7 @@ export function PickList({
   onDrop?(part: RequestPart): void;
   /** Which pick is open: "Pick 2 of 5", or nothing without a choice of films. */
   onPosition?(position: string): void;
+  pageMarks?: PageMarks;
   before?: ReactNode;
   notes?: ReactNode;
   after?: ReactNode;
@@ -132,7 +134,7 @@ export function PickList({
     setFocusTo({ filmId: items![index]!.film.id, reveal: true });
   };
   const requestIdOf = (id: string) => requestOfCard(items, data, id);
-  const ratings = useRatings({ say, onSaved: onRated, requestIdOf, savedText: t.rating.savedNext });
+  const ratings = useRatings({ page: pageMarks, say, onSaved: onRated, requestIdOf, savedText: t.rating.savedNext });
   useEffect(() => {
     const focus = paged.current;
     paged.current = false;

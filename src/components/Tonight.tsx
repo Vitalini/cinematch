@@ -23,6 +23,7 @@ import { SeedModifiers, type OfferedModifier } from './SeedModifiers.tsx';
 import { FILTERS_TOGGLE, limitsLine, minutesOf, TonightFilters, type Runtime } from './TonightFilters.tsx';
 import { UnderstoodChips } from './UnderstoodChips.tsx';
 import { usePicks } from './usePicks.ts';
+import { usePageMarks } from './useRatings.ts';
 import { useReleases, useVisitBefore } from './useReleases.ts';
 import { dismissFirstRun, parseSummary, storedSummary, TASTE_NOTE_SCRIPT, type Summary } from './visitor.ts';
 
@@ -57,6 +58,8 @@ export function Tonight({ like = null, unknown = false }: { like?: SeedFilm | nu
   const [awaitsChanged, setAwaitsChanged] = useState(() => kept !== null && hasEarlierRatings() && wasShown(requestBody(kept)));
   const [changed, setChanged] = useState<{ requestId: string; count: number } | null>(null);
   const [live, setLive] = useState<Summary | null>(null);
+  /** One film can stand in the picks and on the shelf. */
+  const pageMarks = usePageMarks();
   /** The profile has answered or failed: the new releases ask after it, with the age rule it gave. */
   const [settled, setSettled] = useState(false);
   /** An age rule applies to the viewer; null while it is not known. */
@@ -296,6 +299,7 @@ export function Tonight({ like = null, unknown = false }: { like?: SeedFilm | nu
             </h2>
             <PickList
               view={view}
+              pageMarks={pageMarks}
               subject={subjectOf(query)}
               lovedAxes={live?.lovedAxes}
               onRetry={retry}
@@ -328,7 +332,7 @@ export function Tonight({ like = null, unknown = false }: { like?: SeedFilm | nu
           </section>
         )}
       </div>
-      <ReleaseShelf releases={releases} company={chosen} minor={minor} before={visitBefore} />
+      <ReleaseShelf releases={releases} company={chosen} minor={minor} before={visitBefore} pageMarks={pageMarks} />
     </>
   );
 }

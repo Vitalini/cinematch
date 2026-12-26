@@ -242,6 +242,31 @@ test('"Add to list" saves a catalogue film on My list', async ({ page }) => {
   await expect(listRow(page, 'watchlist', 'Arrival')).toBeVisible();
 });
 
+test('a film on Tonight is on the list in the picks and on the shelf at once, whichever button was used', async ({ page }) => {
+  await startProfile(page);
+  await askMood(page);
+  await expect(rows(page).first()).toBeVisible();
+  const [title, id] = await pickCards(page).first().evaluate((el) => [el.querySelector('h3')!.textContent!, el.id.replace('film-', '')]);
+  // The shelf shows the film of the open pick too.
+  await editList(page, (list) => {
+    const at = list.items.findIndex((f) => f.inCatalogue);
+    list.items = [{ ...list.items[at]!, id: id!, title: title!, onList: false }];
+  });
+  await page.getByTestId('request-change').click();
+  await page.getByRole('button', { name: /^Cozy/ }).click();
+  await page.reload();
+  await askMood(page);
+  await openRow(row(page, title!));
+  const shelfButton = row(page, title!).locator('[data-action="watchlist"]');
+  const pickButton = pickCards(page).first().locator('[data-action="watchlist"]');
+  await expect(pickCards(page).first().locator('h3')).toHaveText(title!);
+  await expect(shelfButton).toHaveAttribute('aria-pressed', 'false');
+  await pickButton.click();
+  await expect(shelfButton).toHaveAttribute('aria-pressed', 'true');
+  await shelfButton.click();
+  await expect(pickButton).toHaveAttribute('aria-pressed', 'false');
+});
+
 test('the strip counts the films since the visit before, and after Close only a later one', async ({ page }) => {
   const before = await visitedBefore(page);
   await joined(page, 3);

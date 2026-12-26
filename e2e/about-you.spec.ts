@@ -212,6 +212,24 @@ test('three favourite films become Loved it ratings and a fourth cannot be added
   await expectInHistory(page, { 'Paddington 2': t.rating.loved, Arrival: t.rating.loved, Memento: t.rating.loved });
 });
 
+test('a favourite film sent again after its answer was lost is the same change', async ({ page }) => {
+  await page.goto('/onboarding');
+  await page.getByTestId('about-more').click();
+  await addFilm(page, 'Arrival', 'Arrival');
+  const sent: string[] = [];
+  await page.route('**/api/v1/reactions', async (route) => {
+    sent.push(route.request().postDataJSON().tapId);
+    if (sent.length > 1) return route.continue();
+    await route.fetch();
+    await route.abort();
+  });
+  await page.getByTestId('about-continue').click();
+  await expect(page.getByTestId('about-status')).toHaveText(t.aboutYou.filmsFailed);
+  await save(page);
+  expect(sent).toEqual([expect.any(String), sent[0]]);
+  expect(await profile(page)).toMatchObject({ marked: 1 });
+});
+
 test('edit pre-fills all answers, saves changes and orders the Taste themes', async ({ page }) => {
   await page.goto('/onboarding');
   await fillAnswers(page);

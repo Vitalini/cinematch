@@ -10,7 +10,7 @@ import { GENRE_THEME_IDS } from '../server/theme-ids.ts';
 import { api, assertNotDeletedSince, mayBeStored, saveFailure } from './api-client.ts';
 import { birthYearError, type BirthYearError } from './birth-year.ts';
 import { ChoiceChips } from './ChoiceChips.tsx';
-import { sendMark } from './feedback-client.ts';
+import { newTapId, sendMark } from './feedback-client.ts';
 import { FilmSearch } from './FilmSearch.tsx';
 import { forgetNamedFilms } from './forget-visit.ts';
 import { loadAfresh } from './fresh-page.ts';
@@ -55,6 +55,8 @@ export function AboutYou({ initial, mode, note, onDone }: { initial: { birthYear
   const [yearError, setYearError] = useState<BirthYearError | null>(null);
   const [answers, setAnswers] = useState<Answers>(initial.about ?? EMPTY_ABOUT);
   const [films, setFilms] = useState<FilmView[]>([]);
+  /** With the film it names one change, so a film sent again after a lost answer is stored once. */
+  const [tapId] = useState(newTapId);
   const [status, setStatus] = useState<Failure | 'idle' | 'saving'>(FAILURES.find((f) => f === note) ?? 'idle');
   /** "More questions" opens by itself when a saved answer sits behind it, or a film that was not saved. */
   const [more, setMore] = useState(() => note === 'filmsFailed' || (!!initial.about && initial.about.neverGenres.length + initial.about.eras.length + (initial.about.intensity ? 1 : 0) > 0));
@@ -109,7 +111,7 @@ export function AboutYou({ initial, mode, note, onDone }: { initial: { birthYear
     for (const film of films) {
       try {
         assertNotDeletedSince(deletion);
-        rememberSummary(await sendMark(film.id, { kind: 'love' }));
+        rememberSummary(await sendMark(film.id, { kind: 'love' }, `${tapId}-${film.id}`));
         setFilms((fs) => fs.filter((f) => f.id !== film.id));
       } catch (err) {
         const failure = saveFailure(err) === 'failed' ? 'filmsFailed' : 'cookieBlocked';

@@ -172,6 +172,34 @@ describe('Undo of one tap', () => {
   });
 });
 
+describe('an Undo by its id', () => {
+  it('is done once: sent again, it leaves a later change as it is', async () => {
+    const v = await viewer();
+    await v.mark(PRIMER, 'watchlist');
+    await v.mark(PRIMER, 'love');
+    await v.remove(PRIMER, 'history', 'first-clear');
+    await v.undo('first-clear');
+    await v.remove(PRIMER, 'history', 'second-clear');
+    const state = await v.state(PRIMER);
+    expect(await v.undo('first-clear')).toMatchObject({ changed: false, state: { seenKind: null, onList: true } });
+    expect(await v.state(PRIMER)).toEqual(state);
+  });
+
+  it('is refused while a later removal holds its row, and works once that removal is taken back', async () => {
+    const v = await viewer();
+    await v.mark(PRIMER, 'seen');
+    const love = await v.mark(PRIMER, 'love');
+    await v.remove(PRIMER, 'history', 'the-clear');
+    const refused = await v.undoAnswer(love);
+    expect(refused.status).toBe(409);
+    expect(await refused.json()).toMatchObject({ error: { code: 'removed_since' } });
+    await v.undo('the-clear');
+    expect(await v.state(PRIMER)).toMatchObject({ rated: 'love' });
+    await v.undo(love);
+    expect(await v.state(PRIMER)).toMatchObject({ rated: 'seen' });
+  });
+});
+
 describe('a tap sent again after its answer was lost', () => {
   it('writes one row, and its Undo leaves none', async () => {
     const v = await viewer();

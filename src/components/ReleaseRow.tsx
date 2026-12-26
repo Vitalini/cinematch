@@ -9,7 +9,7 @@ import { DetailSection, FilmDetail } from './FilmDetail.tsx';
 import { shownGenre } from './film-label.ts';
 import { FilmRow } from './FilmRow.tsx';
 import { InlineMessage, Marked } from './InlineMessage.tsx';
-import { useRatings } from './useRatings.ts';
+import { useRatings, type PageMarks } from './useRatings.ts';
 import { useRowChanges } from './useRowChanges.tsx';
 
 const plain = ({ genres }: Pick<ProfileReleaseItem, 'genres'>) => ({ genres, primaryGenre: genres[0] ?? null });
@@ -82,9 +82,9 @@ function ReleasePanel({ item, soon }: { item: ProfileReleaseItem; soon: boolean 
 }
 
 /** The films put on My list from a release list, kept while the rows open, close and change their order. */
-export function useReleaseSaves() {
+export function useReleaseSaves(page?: PageMarks) {
   const changes = useRowChanges();
-  const marks = useRatings({ say: changes.say });
+  const marks = useRatings({ page, say: changes.say });
   const initialOf = (item: ProfileReleaseItem) => ({ rating: null, onList: item.onList });
   const isListed = (item: ProfileReleaseItem) => marks.marksOf(item.id, initialOf(item)).onList;
   const toggle = (item: ProfileReleaseItem) =>

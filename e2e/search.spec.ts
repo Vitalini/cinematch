@@ -204,6 +204,33 @@ test('a rating chosen while Undo puts the list mark back stays on the row', asyn
   await expect(line).toContainText(t.search.rated.loved);
 });
 
+test('a film keeps its waiting rating through a new search, and the marks are saved in the order of the taps', async ({ page }) => {
+  await startProfile(page);
+  await page.goto('/search?q=villeneuve');
+  let answer = () => {};
+  const held = new Promise<void>((resolve) => (answer = resolve));
+  await page.route('**/api/v1/reactions', async (route) => {
+    await held;
+    await route.continue();
+  });
+  for (const title of ['Dune', 'Arrival']) {
+    await openRow(searchRow(page, title));
+    await searchRow(page, title).getByRole('radio', { name: t.rating.loved, exact: true }).click();
+  }
+  await field(page).fill('arrival');
+  const row = searchRow(page, 'Arrival');
+  await expect(searchRow(page, 'Dune')).toHaveCount(0);
+  await expect(row.getByTestId('row-line')).toContainText(t.search.rated.loved);
+  await row.locator('[data-action="watchlist"]').click();
+  const saved = page.waitForResponse((r) => r.request().postDataJSON()?.kind === 'watchlist');
+  answer();
+  expect((await saved).ok()).toBe(true);
+  const both = `${t.search.rated.loved} · ${t.search.onList}`;
+  await expect(row.getByTestId('row-line')).toContainText(both);
+  await page.reload();
+  await expect(row.getByTestId('row-line')).toContainText(both);
+});
+
 test('a hidden film leaves its row, which keeps Undo', async ({ page }) => {
   await page.goto('/search?q=memento');
   const row = searchRow(page, 'Memento');

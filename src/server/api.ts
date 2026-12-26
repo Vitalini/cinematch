@@ -6,7 +6,7 @@ import { film, profile, reaction, tvSeries } from '../db/schema.ts';
 import { filmViews, lovedAverage, onboardingFilms, type FilmView } from './films.ts';
 import { minorRule, NO_RULE, TEEN_AGE, type Suitability } from '../engine/age.ts';
 import { aboutSchema, loadAboutYou, normaliseAbout } from './about-store.ts';
-import { lookupRule, profileViewer } from './lookup-rule.ts';
+import { admittedFor, lookupRule, profileViewer } from './lookup-rule.ts';
 import { loadProfile, viewerOf } from './profile.ts';
 import { RATED_KINDS, ratingLevel, SEEN_KINDS, type RatedKind, type RatingLevel } from './rating.ts';
 import { addReaction, profileLists, profileMarks, reactionBody, rebuildTaste, removeBody, removeFromList, titleStates, undoTap, type TapWork, type TitleState } from './reactions.ts';
@@ -26,7 +26,7 @@ import { suitabilityOf, type LookupSuitability } from './suitability.ts';
 /** Rated films a profile needs before onboarding counts as done. */
 export const ONBOARDING_MIN_MARKS = 10;
 
-export type ErrorCode = 'invalid_json' | 'invalid_request' | 'unknown_film' | 'unknown_series' | 'unknown_theme' | 'unknown_request' | 'unknown_tap' | 'no_pack' | 'model_unavailable' | 'no_profile' | 'cross_origin' | 'unsupported_media_type' | 'maintenance' | 'server_error';
+export type ErrorCode = 'invalid_json' | 'invalid_request' | 'unknown_film' | 'unknown_series' | 'unknown_theme' | 'unknown_request' | 'unknown_tap' | 'removed_since' | 'no_pack' | 'model_unavailable' | 'no_profile' | 'cross_origin' | 'unsupported_media_type' | 'maintenance' | 'server_error';
 
 const json = (body: unknown, status = 200, headers: Record<string, string> = {}) =>
   new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json', 'cache-control': 'no-store', ...headers } });
@@ -227,13 +227,15 @@ export async function handleTitleSearch(rt: Runtime, req: Request): Promise<Resp
 /**
  * `GET /api/v1/onboarding`: films to rate, with the profile's ratings so far from any screen, its year
  * of birth and its "About you" answers. The films, the theme order and the packs follow the answers.
+ * `refused` holds the ids of the films that stand there only for their rating: the age rule refuses them.
  */
 export async function handleOnboardingGet(rt: Runtime, req: Request): Promise<Response> {
   const pack = new URL(req.url).searchParams.get('pack');
   if (pack != null && !isThemeId(pack)) return fail(400, 'unknown_theme', `Unknown theme: ${pack}`);
   const profileId = await readSession(rt, req);
   const [ratings, { birthYear, about }] = await Promise.all([ratingsOf(rt, profileId), loadAboutYou(rt.db, profileId)]);
-  const rule = minorRule(viewerOf(birthYear));
+  const viewer = viewerOf(birthYear);
+  const rule = minorRule(viewer);
   const [catalog, forViewer] = await Promise.all([rt.themeCounts(NO_RULE), rt.themeCounts(rule)]);
   const themes = orderThemes(themeOffers(catalog, forViewer), about);
   if (pack != null) {
@@ -244,8 +246,9 @@ export async function handleOnboardingGet(rt: Runtime, req: Request): Promise<Re
   }
   const films = await onboardingFilms(rt.db, rule, about);
   const shown = new Set(films.map((f) => f.id));
-  const [extra, { lovedAxes }] = await Promise.all([filmViews(rt.db, ratings.map((m) => m.filmId).filter((id) => !shown.has(id))), profileSummary(rt, profileId)]);
-  return json({ films: [...films, ...extra], ratings, lovedAxes, minMarks: ONBOARDING_MIN_MARKS, birthYear, about, themes });
+  const [extra, { lovedAxes }, admitted] = await Promise.all([filmViews(rt.db, ratings.map((m) => m.filmId).filter((id) => !shown.has(id))), profileSummary(rt, profileId), admittedFor(rt, viewer)]);
+  const refused = admitted ? extra.flatMap((f) => (admitted.has(f.id) ? [] : f.id)) : [];
+  return json({ films: [...films, ...extra], refused, ratings, lovedAxes, minMarks: ONBOARDING_MIN_MARKS, birthYear, about, themes });
 }
 
 /** `GET /api/v1/badges`: two badges per visible theme, counted from the profile's ratings. */
@@ -289,11 +292,11 @@ async function knownFilm(rt: Runtime, filmId: string): Promise<boolean> {
 
 /** How many taps the runtime keeps. An Undo stands on the screen of its tap, so only the latest ones are asked for. */
 const TAPS_KEPT = 2000;
-type MarkWrite = { work: TapWork | null; state: TitleState };
+type MarkWrite = { work: TapWork; state: TitleState };
 const NO_MARKS: TitleState = { seen: false, rating: null, seenKind: null, onList: false };
 
 /** Every write to the marks of a film answers what the film has now, so a screen never has to guess it. `changed` is false when there was nothing to do. */
-const marksAnswer = async (rt: Runtime, profileId: string, { work, state }: MarkWrite) =>
+const marksAnswer = async (rt: Runtime, profileId: string, { work, state }: MarkWrite | { work: null; state: TitleState }) =>
   json({ ...(await profileSummary(rt, profileId)), state, changed: work != null && (work.added != null || work.removed.length > 0) });
 
 /** Runs one tap on a film. A tap that was done before is not done again. */
@@ -318,22 +321,38 @@ export async function handleReactionPost(rt: Runtime, req: Request): Promise<Res
   return written.ok ? marksAnswer(rt, written.profileId, written.value) : noProfile(written);
 }
 
+/** Why an Undo is not done. */
+const UNDO_REFUSED = {
+  unknown_tap: [404, 'This change is not known any more, so it cannot be taken back.'],
+  removed_since: [409, 'A later change removed this mark. Take that change back first.'],
+} as const;
+
+/**
+ * Takes back what one tap did, once: from then on the tap is known as one that did nothing. While a
+ * later removal holds its row the Undo is refused, because that removal would bring the row back.
+ */
+async function undoOnce(rt: Runtime, req: Request, tapId: string): Promise<Written<MarkWrite | keyof typeof UNDO_REFUSED>> {
+  const written = await writeProfile(rt, req, async (tx, id) => {
+    const work = rt.taps.get(tapKey(id, tapId));
+    if (!work) return 'unknown_tap';
+    if (work.added != null && [...rt.taps.values()].some((w) => w.removed.some((r) => r.id === work.added))) return 'removed_since';
+    await undoTap(tx, id, work);
+    return { work, state: (await titleStates(tx, id, [work.filmId])).get(work.filmId)! };
+  });
+  if (written.ok && typeof written.value === 'object') rt.taps.set(tapKey(written.profileId, tapId), { filmId: written.value.work.filmId, added: null, removed: [] });
+  return written;
+}
+
 /** `DELETE /api/v1/reactions`: takes a film off one list (watchlist, history, hidden, not this), or takes back what one tap did. */
 export async function handleReactionDelete(rt: Runtime, req: Request): Promise<Response> {
   const body = await readBody(req, removeBody);
   if (!body.ok) return body.res;
   const remove = body.value;
-  const written: Written<MarkWrite | null> =
-    'undo' in remove
-      ? await writeProfile(rt, req, async (tx, id) => {
-          const work = rt.taps.get(tapKey(id, remove.undo));
-          if (!work) return null;
-          await undoTap(tx, id, work);
-          return { work, state: (await titleStates(tx, id, [work.filmId])).get(work.filmId)! };
-        })
-      : await writeTap(rt, req, remove, (tx, id) => removeFromList(tx, id, remove));
+  const written = 'undo' in remove ? await undoOnce(rt, req, remove.undo) : await writeTap(rt, req, remove, (tx, id) => removeFromList(tx, id, remove));
   if (!written.ok) return marksAnswer(rt, NO_PROFILE, { work: null, state: NO_MARKS });
-  return written.value ? marksAnswer(rt, written.profileId, written.value) : fail(404, 'unknown_tap', 'This change is not known any more, so it cannot be taken back.');
+  if (typeof written.value === 'object') return marksAnswer(rt, written.profileId, written.value);
+  const [status, message] = UNDO_REFUSED[written.value];
+  return fail(status, written.value, message);
 }
 
 /** `GET /api/v1/profile/lists`: watchlist, history, hidden and "not this" films, and the watched series, the newest first. */

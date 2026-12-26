@@ -25,7 +25,8 @@ import { keepRequest, noteRating, tasteRequest } from './tonight-session.ts';
 import { storedRating, useRatings, type FilmMarks } from './useRatings.ts';
 import { aboutAsked, showAboutStep } from './visitor.ts';
 
-type Taste = { films: FilmView[]; ratings: FilmRating[]; lovedAxes?: Axes; minMarks: number; birthYear: number | null; about: Answers | null; themes: ThemeOffer[] };
+/** `refused`: the films that the age rule refuses, which stand in `films` only while they are rated. */
+type Taste = { films: FilmView[]; refused: string[]; ratings: FilmRating[]; lovedAxes?: Axes; minMarks: number; birthYear: number | null; about: Answers | null; themes: ThemeOffer[] };
 /** What the ready screen shows: the About you form on a first visit or in edit mode, else the films. */
 type View = 'about-first' | 'about-edit' | 'films';
 type Load = { status: 'loading' } | { status: 'error' } | { status: 'ready'; taste: Taste; view: View };
@@ -312,7 +313,7 @@ export function Onboarding({ editing = false }: { editing?: boolean }) {
     return rated && loved ? { rated: rated.count, loved: loved.count, goal: rated.goal } : null;
   };
   const progress = progressOf(pack);
-  const rows = [...added, ...films.filter((f) => !added.some((a) => a.id === f.id))];
+  const rows = [...added, ...films.filter((f) => !added.some((a) => a.id === f.id) && (levelOf(f.id) || !data.refused.includes(f.id)))];
   const shownRows = allRows ? rows : rows.slice(0, added.length + ROWS_SHOWN);
   /** Rated films whose save failed and whose row is not on the page, for example after a change of the pack. */
   const unsaved = recent.flatMap((film) => {

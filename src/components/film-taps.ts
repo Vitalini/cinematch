@@ -66,7 +66,7 @@ export interface FilmTapsOptions {
 /** What the taps of one screen share between renders. */
 export interface FilmTapsState {
   queue: SaveQueue<FilmMarks>;
-  /** The saved or waiting taps of each film that can still be taken back; the Undo works for the last one. */
+  /** The saved or waiting taps of each film that can still be taken back. */
   standing: Map<string, FilmTap[]>;
 }
 
@@ -77,11 +77,11 @@ export interface FilmTapsState {
  * back to its saved marks and can be sent again.
  */
 export function filmTaps({ queue, standing }: FilmTapsState, marks: (id: string, initial: FilmMarks) => FilmMarks, { say, requestIdOf, onSaved, onChanged }: FilmTapsOptions) {
-  const lastOf = (id: string) => standing.get(id)?.at(-1);
-  const drop = (tap: FilmTap) => standing.set(tap.film.id, (standing.get(tap.film.id) ?? []).filter((other) => other !== tap));
+  const tapsOn = (id: string) => standing.get(id) ?? [];
+  const drop = (tap: FilmTap) => standing.set(tap.film.id, tapsOn(tap.film.id).filter((other) => other !== tap));
 
   /** Shows `next` until the request has its turn and its answer. `request` gets the saved marks, and gives null when there is nothing to send. */
-  const send = async (tap: FilmTap, next: FilmMarks, request: (saved: FilmMarks) => Promise<MarkAnswer> | null) => {
+  const send = async (tap: FilmTap, next: FilmMarks | undefined, request: (saved: FilmMarks) => Promise<MarkAnswer> | null) => {
     let changed = false;
     const failure = await queue.set(tap.film.id, next, tap.initial, async (from) => {
       const sent = request(from);
@@ -117,19 +117,23 @@ export function filmTaps({ queue, standing }: FilmTapsState, marks: (id: string,
     return result;
   };
   /** Takes a saved tap back: the message of a failure. */
-  const takeBack = async (tap: FilmTap) => (await send(tap, tap.before, () => undoTap(tap.id))).failed;
+  const takeBack = async (tap: FilmTap) => {
+    // Under a later tap the film keeps what it shows until the server answers.
+    const last = tapsOn(tap.film.id).at(-1) === tap;
+    drop(tap);
+    return (await send(tap, last ? tap.before : undefined, () => undoTap(tap.id))).failed;
+  };
 
   const offer = (tap: FilmTap) => tap.text && say(messageOf({ text: tap.text, onUndo: tap.undo === false ? undefined : () => void undo(tap) }), tap.film.id);
   const undo = (tap: FilmTap) => {
-    if (lastOf(tap.film.id) !== tap) return;
-    drop(tap);
-    const under = lastOf(tap.film.id);
+    if (!tapsOn(tap.film.id).includes(tap)) return;
+    const under = tapsOn(tap.film.id).findLast((other) => other !== tap);
     const run = async (): Promise<unknown> => {
       const failed = await takeBack(tap);
       if (failed) return say({ ...failed, onRetry: () => void run() }, tap.film.id);
       tap.done?.(false);
       // Under a rating stands the "Seen it" that opened it: its own Undo is offered again.
-      if (under && 'kind' in under.mark && under.mark.kind === 'watched' && lastOf(tap.film.id) === under) return offer(under);
+      if (under && 'kind' in under.mark && under.mark.kind === 'watched' && tapsOn(tap.film.id).at(-1) === under) return offer(under);
       return say(messageOf({ text: t.actions.undoneOnly }), tap.film.id);
     };
     void run();

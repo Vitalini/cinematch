@@ -153,6 +153,33 @@ describe('the rating save queue', () => {
     expect(log).toEqual(['start Q1', 'end Q1', 'start Q2', 'end Q2']);
   });
 
+  it('sends the saves of two lists of films in the order of the taps', async () => {
+    const [one, two] = [setup().queue, setup().queue];
+    const log: string[] = [];
+    const a = controlled(log, 'love');
+    one.set('Q1', 'love', null, a.save);
+    const last = two.set('Q1', 'list', null, async () => (log.push('start list'), 'list'));
+    await tick();
+    expect(log).toEqual(['start love']);
+    a.settle(true);
+    await last;
+    expect(log).toEqual(['start love', 'end love', 'start list']);
+  });
+
+  it('forgets the films with no save on its way, so their next value comes from the server', async () => {
+    const { queue } = setup();
+    await queue.set('Q1', 'loved', null, async () => 'loved');
+    const a = controlled([], 'ok');
+    const waiting = queue.set('Q2', 'ok', null, a.save);
+    expect([...queue.forget()]).toEqual(['Q1']);
+    a.settle(true);
+    await waiting;
+    const seen: Array<string | null> = [];
+    await queue.set('Q1', 'ok', null, async (saved) => (seen.push(saved), 'ok'));
+    await queue.set('Q2', 'loved', null, async (saved) => (seen.push(saved), 'loved'));
+    expect(seen).toEqual([null, 'ok']);
+  });
+
   it('gives a save the last saved value, not the one a failed save showed', async () => {
     const { queue } = setup();
     const seen: Array<string | null> = [];

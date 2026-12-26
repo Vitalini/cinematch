@@ -14,13 +14,29 @@ export const levelOf = (s: StoredRating | null): RatingLevel | null => (s ? rati
 
 type Titled = { id: string; title: string };
 
+/** The marks changed on a page and the queue of their saves. Two lists of the page that share it show the same marks of a film. */
+export function usePageMarks() {
+  const [shown, setShown] = useState<ReadonlyMap<string, FilmMarks>>(new Map());
+  const [state] = useState<FilmTapsState>(() => ({ queue: createSaveQueue((id, v) => setShown((m) => new Map(m).set(id, v))), standing: new Map() }));
+  /** Before the server is read again: only the films with a save on its way keep their marks. */
+  const forget = () => {
+    const known = state.queue.forget();
+    setShown((m) => new Map([...m].filter(([id]) => !known.has(id))));
+  };
+  return { shown, state, forget };
+}
+export type PageMarks = ReturnType<typeof usePageMarks>;
+
 /** The marks of a set of film cards or rows, and the taps that change them (`filmTaps`). `initial` is what the server sent for a film. */
 export function useRatings({
+  page,
   confirms = () => true,
   savedText,
   clearedText,
   ...options
 }: FilmTapsOptions & {
+  /** The marks that this list shares with others; its own when left out. */
+  page?: PageMarks;
   /** Which films get a message with Undo after a rating; every film when left out. */
   confirms?(filmId: string): boolean;
   /** Said when a rating is saved, else the film and its level. */
@@ -28,8 +44,8 @@ export function useRatings({
   /** Said when a rating is taken away, else the film and its history. */
   clearedText?: string;
 }) {
-  const [shown, setShown] = useState<ReadonlyMap<string, FilmMarks>>(new Map());
-  const [state] = useState<FilmTapsState>(() => ({ queue: createSaveQueue((id, v) => setShown((m) => new Map(m).set(id, v))), standing: new Map() }));
+  const own = usePageMarks();
+  const { shown, state } = page ?? own;
   /** The marks a film shows: the last change made here, else what the server sent. */
   const marksOf = (id: string, initial: FilmMarks = NO_MARKS): FilmMarks => shown.get(id) ?? initial;
   const taps = filmTaps(state, marksOf, options);
