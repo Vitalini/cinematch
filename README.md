@@ -130,7 +130,24 @@ curl -s "$API/recommend" \
   }'
 ```
 
-Without `ageBand` the API assumes `16_17`.
+This excerpt of an answer comes from the 48-film demo. It shows one of five items and a few fields:
+
+```json
+{
+  "items": [{
+    "title": "Coco",
+    "runtimeMin": 109,
+    "reason": "Light tone and steady pace."
+  }],
+  "audience": {
+    "ageBand": "adult",
+    "assumed": false
+  }
+}
+```
+
+Without `ageBand` the API assumes `16_17` and says so in `audience`.
+The [OpenAPI file](docs/openapi/public-v1.json) has every field.
 
 **MCP.**
 Keep the app running.
