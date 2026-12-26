@@ -112,10 +112,13 @@ export function UnderstoodChips({
   );
 }
 
+/** True when some words of the request set nothing. */
+export const notUsed = (u?: Understood) => Boolean(u?.unknown?.length || u?.dropped?.length);
+
 /** The words of the request that set nothing: those the catalogue knows nothing about, then each phrase that was read and left out, with the reason. `watch`: the picks can say where to watch them. */
 export function NotUsed({ understood, watch = false }: { understood?: Understood; watch?: boolean }) {
   const { unknown = [], dropped = [] } = understood ?? {};
-  if (unknown.length + dropped.length === 0) return null;
+  if (!notUsed(understood)) return null;
   const services = watch ? unknown.filter(namesService) : [];
   const rest = unknown.filter((words) => !services.includes(words));
   return (

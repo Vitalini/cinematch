@@ -162,6 +162,17 @@ describe('pages of picks', () => {
     expect(render({ items: range(1, 5) })).not.toContain('short-set');
   });
 
+  it.each([
+    ['a word the catalogue does not know', { unknown: ['on Netflix'] }],
+    ['a phrase that was left out', { dropped: [{ phrase: 'newer', reason: 'needs_film' as const }] }],
+  ])('h14: claims only the limits that were used beside %s', (_, understood) => {
+    const pages = [render({ items: range(1, 3), understood }), render({ items: range(6, 6), page: 2, understood }), render({ items: [], page: 2, understood })];
+    expect(pages[0]).toContain('Only 3 films here meet the limits CineMatch used.');
+    expect(pages[1]).toContain('1 more film meets the limits CineMatch used.');
+    expect(pages[2]).toContain('No more films meet the limits CineMatch used.');
+    for (const html of pages) expect(html).not.toContain('all your limits');
+  });
+
   it('says how many films fit the mood with kids of a page filled from close moods, on the first page only', () => {
     const html = render({ items: range(1, 5), understood: { company: 'kids', moodId: 'scary', kidsFill: { fit: 1, moods: ['dark_gritty'] } } });
     expect(html).toContain(`data-testid="kids-fill">${t.tonight.kidsFill(1, true)}<`);
@@ -196,7 +207,7 @@ describe('pages of picks', () => {
 
   it('says when no film is left, with the way back', () => {
     const html = render({ items: [], page: 2, understood: { limits: ['genres'] } });
-    expect(html).toContain(`data-testid="no-more">${t.tonight.noMore}<`);
+    expect(html).toContain(`data-testid="no-more">${t.tonight.noMore('all your limits')}<`);
     expect(html).toContain('No more films meet all your limits.');
     expect(html).toContain('data-testid="without-genres"');
     expect(html).toContain('data-testid="picks-restart"');

@@ -15,6 +15,7 @@ import { LoadError, SlowNote, useSlow } from './LoadState.tsx';
 import { LimitRows, NothingFits } from './NothingFits.tsx';
 import { PICKS_K, requestOfCard } from './pick-chain.ts';
 import { PickThumbs } from './PickThumbs.tsx';
+import { notUsed } from './UnderstoodChips.tsx';
 import type { PicksView, Replaced, ReplaceKind, ShownItem, Swap } from './usePicks.ts';
 import { useRatings, type PageMarks } from './useRatings.ts';
 import type { Summary } from './visitor.ts';
@@ -372,6 +373,7 @@ function Picks({
       const { request, data, items, page, more, refreshing, replacing, failed } = view;
       const { understood } = data;
       const error = failed && <LoadError testId="picks-error" message={t.tonight.failed} onRetry={failed === 'page' ? onRetryPage : onRetry} />;
+      const limitsMet = t.tonight.limitsMet(notUsed(understood));
       if (data.items.length === 0 && page === 1)
         return (
           <>
@@ -388,7 +390,7 @@ function Picks({
             <Dusk />
             <SearchX className="state-icon" aria-hidden="true" />
             <p ref={top} tabIndex={-1} data-testid="no-more">
-              {t.tonight.noMore}
+              {t.tonight.noMore(limitsMet)}
             </p>
             <LimitRows understood={understood} onDrop={onDrop} />
             {error}
@@ -413,7 +415,7 @@ function Picks({
           {/* The chips under the line take the limits away. */}
           {!refreshing && data.items.length < PICKS_K && (
             <p className="note short-set" data-testid="short-set">
-              {(page === 1 ? t.tonight.short : t.tonight.shortNext)(data.items.length)}
+              {(page === 1 ? t.tonight.short : t.tonight.shortNext)(data.items.length, limitsMet)}
             </p>
           )}
           {page === 1 && understood.kidsFill && (
