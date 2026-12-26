@@ -418,7 +418,7 @@ function Picks({
           )}
           {page === 1 && understood.kidsFill && (
             <p className="note" data-testid="kids-fill">
-              {t.tonight.kidsFill(understood.kidsFill.fit)}
+              {t.tonight.kidsFill(understood.kidsFill.fit, understood.kidsFill.moods.length > 0)}
             </p>
           )}
           {notes}

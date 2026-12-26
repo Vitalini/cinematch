@@ -9,7 +9,7 @@ import { NotUsed, UnderstoodChips } from '../UnderstoodChips.tsx';
 /** A chip with a remove mark: the button that names what it removes, then the text. */
 const removable = (testId: string, text: string, value = '') =>
   `data-testid="${testId}"${value && ` data-value="${value}"`}><button type="button" class="chip-toggle" aria-label="Remove “${text}”">${text}<svg`;
-const render = (understood: Understood, props: { named?: boolean; formMinutes?: number } = {}) => renderToStaticMarkup(createElement(UnderstoodChips, { understood, onDrop: () => {}, ...props }));
+const render = (understood: Understood, props: Partial<Parameters<typeof UnderstoodChips>[0]> = {}) => renderToStaticMarkup(createElement(UnderstoodChips, { understood, onDrop: () => {}, ...props }));
 const notUsed = (understood: Understood) => renderToStaticMarkup(createElement(NotUsed, { understood }));
 
 describe('understood chips', () => {
@@ -131,10 +131,23 @@ describe('understood chips', () => {
 
   it('gives the time limit of the form and the typed one a chip each', () => {
     const understood: Understood = { company: 'solo', maxRuntimeMin: 99, conditions: [{ id: 'minutes:99', kind: 'minutes', max: 99 }] };
-    const html = render(understood, { formMinutes: 120 });
+    const html = render(understood, { form: { maxRuntimeMin: 120 } });
     expect(html).toContain(removable('understood-runtime', 'Up to 120 min', 'runtime'));
     expect(html).toContain(removable('understood-runtime', 'Up to 99 min', 'minutes:99'));
-    expect(render({ company: 'solo', maxRuntimeMin: 90 }, { named: true, formMinutes: 90 })).toContain(removable('understood-runtime', 'Up to 90 min', 'runtime'));
+    expect(render({ company: 'solo', maxRuntimeMin: 90 }, { named: true, form: { maxRuntimeMin: 90 } })).toContain(removable('understood-runtime', 'Up to 90 min', 'runtime'));
+  });
+
+  it('gives "less widely known" of the form and the typed one a chip each', () => {
+    const understood: Understood = { company: 'solo', lesserKnown: true, conditions: [{ id: 'lesser_known', kind: 'less_known' }] };
+    const html = render(understood, { form: { familiarity: 'less' } });
+    for (const part of ['familiarity', 'lesser_known']) expect(html).toContain(removable('understood-lesser-known', t.understood.lesserKnown, part));
+    expect(render(understood).match(/understood-lesser-known/g)).toHaveLength(1);
+    expect(render({ company: 'solo', lesserKnown: true }, { form: { familiarity: 'less' } })).toContain('data-value="familiarity"');
+  });
+
+  it('lets a typed With kids leave on a full page too', () => {
+    expect(render({ company: 'kids' }, { typedKids: true })).toContain(removable('understood-company', t.company.kids));
+    expect(render({ company: 'kids' })).not.toContain('<button');
   });
 
   it('lets With kids leave only while it leaves the page short', () => {

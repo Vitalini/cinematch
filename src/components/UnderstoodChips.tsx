@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 import type { SeedModifier } from '../engine/types.ts';
 import { axisWords, eitherOf, genreLabel, joinWords, t } from '../i18n/index.ts';
 import type { Understood } from '../server/recommend-core.ts';
+import type { RecommendBody } from '../server/recommend-service.ts';
 import type { Removal } from '../server/request-parts.ts';
 
 /** One chip: its text, the part of the request it takes back when it has a remove mark, and what a test picks it out by. */
@@ -23,8 +24,17 @@ function modifierText(m: SeedModifier, title: string, limits: Understood['seedLi
   return t.understood.than[m](title);
 }
 
-/** `named`: the page says the mood or the film, so it is left out. `formMinutes`: the time limit of the form, which holds beside the typed ones. */
-function understoodChips(u: Understood, named: boolean, formMinutes?: number): Chip[] {
+/** The limits of the form, which hold beside the typed ones. */
+type FormLimits = Pick<RecommendBody, 'maxRuntimeMin' | 'familiarity'>;
+interface Options {
+  /** The page says the mood or the film, so it is left out. */
+  named?: boolean;
+  form?: Partial<FormLimits>;
+  /** The text asks for a film with kids, so its chip can take that back. */
+  typedKids?: boolean;
+}
+
+function understoodChips(u: Understood, { named = false, form = {}, typedKids = false }: Options): Chip[] {
   const chips: Chip[] = [];
   const add = (text: string, chip: Omit<Chip, 'text'> = {}) => chips.push({ text, ...chip });
   if (u.seed && !named) {
@@ -41,13 +51,14 @@ function understoodChips(u: Understood, named: boolean, formMinutes?: number): C
   if (u.era) add(u.era.from === u.era.to ? t.understood.year(u.era.from) : t.understood.era(u.era.from), { part: 'era', testId: 'understood-era' });
   if (u.releasedSince) add(t.understood.recent, { part: 'released', testId: 'understood-released' });
   for (const word of u.applied ?? []) add(t.understood.applied[word], { part: word, testId: 'understood-applied', value: word });
-  if (formMinutes != null) add(t.understood.runtime(formMinutes), { part: 'runtime', testId: 'understood-runtime', value: 'runtime' });
+  if (form.maxRuntimeMin != null) add(t.understood.runtime(form.maxRuntimeMin), { part: 'runtime', testId: 'understood-runtime', value: 'runtime' });
   for (const c of u.conditions ?? []) if (c.kind === 'minutes') add(t.understood.runtime(c.max), { part: c.id, testId: 'understood-runtime', value: c.id });
-  // The company changes in the limits. Its chip has a remove mark only while With kids leaves a page short of films.
-  const kids = u.limits?.includes('company');
+  // The company of the form changes in the limits. A typed With kids has no other control, and on a page short of films it is one of the limits.
+  const kids = u.limits?.includes('company') || (typedKids && u.company === 'kids');
   if (!named || kids) add(t.company[u.company], { part: kids ? 'company' : undefined, testId: 'understood-company' });
   if (u.includeDocumentaries) add(t.understood.documentaries, { part: 'documentaries', testId: 'understood-documentaries' });
-  if (u.lesserKnown) add(t.understood.lesserKnown, { part: 'lesser_known', testId: 'understood-lesser-known' });
+  if (form.familiarity) add(t.understood.lesserKnown, { part: 'familiarity', testId: 'understood-lesser-known', value: 'familiarity' });
+  if (u.conditions?.some((c) => c.kind === 'less_known')) add(t.understood.lesserKnown, { part: 'lesser_known', testId: 'understood-lesser-known', value: 'lesser_known' });
   // An answer with no picks by design matched nothing by meaning.
   if (u.semantic && !u.unclear && !u.series && !u.didYouMean) add(t.understood.semantic, { testId: 'understood-semantic' });
   if (u.suitability) add(t.understood.suitability[u.suitability], { testId: 'understood-suitability' });
@@ -68,18 +79,15 @@ function understoodChips(u: Understood, named: boolean, formMinutes?: number): C
  */
 export function UnderstoodChips({
   understood,
-  named = false,
-  formMinutes,
   onDrop,
   children,
-}: {
+  ...options
+}: Options & {
   understood?: Understood;
-  named?: boolean;
-  formMinutes?: number;
   onDrop(part: Removal): void;
   children?: ReactNode;
 }) {
-  const chips = understood ? understoodChips(understood, named, formMinutes) : [];
+  const chips = understood ? understoodChips(understood, options) : [];
   if (chips.length === 0 && !children) return null;
   return (
     <ul className="chips" aria-label={t.tonight.understood}>

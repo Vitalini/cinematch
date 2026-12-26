@@ -75,7 +75,7 @@ export function TonightFilters({
       </div>
       <div className="limits-panel panel" id="tonight-filters" role="group" aria-label={t.tonight.limitsGroup} hidden={!open} data-testid="filters-panel">
         <div>
-          <RadioGroup legend={t.company.legend} value={company} onChange={onCompany} options={COMPANIES.map((c) => ({ value: c, label: t.company[c] }))} />
+          <RadioGroup legend={t.company.legend} value={company} onChange={onCompany} onAgain={onCompany} options={COMPANIES.map((c) => ({ value: c, label: t.company[c] }))} />
           {preset && (
             <p className="help" data-testid="company-preset">
               {t.company.preset}

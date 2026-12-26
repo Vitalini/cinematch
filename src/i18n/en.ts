@@ -315,7 +315,8 @@ export const en = {
     /** A page with fewer than five films; `n` is what this page shows. */
     short: (n: number) => `Only ${n} ${n === 1 ? 'film here meets' : 'films here meet'} all your limits.`,
     shortNext: (n: number) => `${n} more ${n === 1 ? 'film meets' : 'films meet'} all your limits.`,
-    kidsFill: (n: number) => `${n === 0 ? 'No film fits' : `Only ${n} ${n === 1 ? 'film fits' : 'films fit'}`} this mood with kids. Close ones follow.`,
+    /** `close`: some of the films that follow fit a close mood. */
+    kidsFill: (n: number, close: boolean) => `${n === 0 ? 'No film fits' : `Only ${n} ${n === 1 ? 'film fits' : 'films fit'}`} this mood with kids. ${close ? 'Close ones follow.' : 'Other films for kids follow.'}`,
     more: 'Show five more',
     page: (from: number, to: number) => `${from === to ? `Pick ${from}` : `Picks ${from}–${to}`} for this request`,
     restart: 'Back to the first five',
@@ -468,12 +469,16 @@ export const en = {
     /** The countries and languages of the films are still being read. */
     notReady: 'Country and language data is not ready yet.',
     runtime: 'Any length',
-    /** One of several time limits. */
-    longer: (min: number) => `Longer than ${min} min too`,
+    /** One of several time limits: the others still hold. */
+    minutes: (min: number) => `Without the typed limit of ${min} min`,
+    formMinutes: 'Without the length in the limits',
     years: 'Any year',
     genres: 'Any genre',
     company: 'Without kids',
     lesserKnown: 'Include better-known films',
+    /** The text and the form both ask for less widely known films. */
+    typedLesserKnown: 'Without the typed “less widely known”',
+    formLesserKnown: 'Without “Less widely known” in the limits',
     origin: { country_in: 'Any country', language_in: 'Any language' },
     director: 'Any director',
     actor: 'Any actor',

@@ -7,7 +7,9 @@ import { LinkRow } from './LinkRow.tsx';
 function rowName(part: Removal, u: Understood): string {
   const copy = t.nothingFits;
   const condition = u.conditions?.find((c) => c.id === part);
-  if (condition?.kind === 'minutes') return u.limits!.filter((l) => l === 'runtime' || l.startsWith('minutes:')).length > 1 ? copy.longer(condition.max) : copy.runtime;
+  // While another limit of the same kind holds, the row names only the one it takes away.
+  const beside = (...kinds: string[]) => u.limits!.some((l) => l !== part && kinds.some((k) => l.startsWith(k)));
+  if (condition?.kind === 'minutes') return beside('runtime', 'minutes:') ? copy.minutes(condition.max) : copy.runtime;
   if (condition?.kind === 'genre_out' && part !== 'not_scary') return copy.without(genreLabel(condition.genre));
   if (condition?.kind === 'country_in' || condition?.kind === 'language_in') return copy.origin[condition.kind];
   if (condition && 'codes' in condition) return copy.without(joinWords(condition.names));
@@ -28,11 +30,13 @@ function rowName(part: Removal, u: Understood): string {
     case 'genres':
       return copy.genres;
     case 'runtime':
-      return copy.runtime;
+      return beside('minutes:') ? copy.formMinutes : copy.runtime;
     case 'company':
       return copy.company;
     case 'lesser_known':
-      return copy.lesserKnown;
+      return beside('familiarity') ? copy.typedLesserKnown : copy.lesserKnown;
+    case 'familiarity':
+      return beside('lesser_known') ? copy.formLesserKnown : copy.lesserKnown;
     default:
       return copy.years;
   }

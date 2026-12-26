@@ -22,6 +22,8 @@ export const REQUEST_PARTS = [
   'company',
   'documentaries',
   'lesser_known',
+  // "Less widely known" of the form; the typed words are the condition `lesser_known`. The page clears the field itself.
+  'familiarity',
 ] as const;
 export type RequestPart = (typeof REQUEST_PARTS)[number];
 /** What one removal names: a part, or one condition of the text by its id. */
@@ -142,7 +144,7 @@ export function limitsOf(request: RecommendRequest, { form, kids, never, applied
     ...(form.maxRuntimeMin != null ? (['runtime'] as const) : []),
     // "Not scary" stands among the rule words.
     ...conditions.flatMap((c) => (c.id === 'not_scary' || (c.kind === 'genre_out' && never.includes(c.genre)) ? [] : [c.id])),
-    ...(form.lesserKnown && !conditions.some((c) => c.id === 'lesser_known') ? (['lesser_known'] as const) : []),
+    ...(form.lesserKnown ? (['familiarity'] as const) : []),
     ...(kids ? (['company'] as const) : []),
   ];
 }

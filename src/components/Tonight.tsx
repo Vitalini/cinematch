@@ -28,7 +28,7 @@ import { useReleases, useVisitBefore } from './useReleases.ts';
 import { dismissFirstRun, parseSummary, storedSummary, TASTE_NOTE_SCRIPT, type Summary } from './visitor.ts';
 
 /** The limits of the form. */
-type Limits = Pick<TonightRequest, 'runtime' | 'company' | 'familiarity'>;
+type Limits = Pick<TonightRequest, 'runtime' | 'company' | 'chosen' | 'familiarity'>;
 
 const noSubscribe = () => () => {};
 
@@ -51,6 +51,7 @@ export function Tonight({ like = null, unknown = false }: { like?: SeedFilm | nu
   const [familiarity, setFamiliarity] = useState<Familiarity>(kept?.familiarity ?? 'any');
   /** Null until the preset arrives or a company is chosen. */
   const [company, setCompany] = useState<Company | null>(kept?.company ?? null);
+  const [chosen, setChosen] = useState(kept?.chosen ?? false);
   const [preset, setPreset] = useState<Preset | null>(kept?.preset ?? null);
   const [drop, setDrop] = useState<readonly Removal[]>(kept?.drop ?? []);
   const [text, setText] = useState(kept?.query.kind === 'text' ? kept.query.text : '');
@@ -122,14 +123,16 @@ export function Tonight({ like = null, unknown = false }: { like?: SeedFilm | nu
   const changedLine = compared ? t.tonight.changedByRatings(changed.count, view.items.length) : '';
 
   /** The limits on the page and in the next request. */
-  const setLimits = ({ runtime, company, familiarity }: Limits) => {
+  const formLimits: Limits = { runtime, company, chosen, familiarity };
+  const setLimits = ({ runtime, company, chosen, familiarity }: Limits) => {
     setRuntime(runtime);
     setCompany(company);
+    setChosen(chosen);
     setFamiliarity(familiarity);
   };
-  const run = async (q: Query, { runtime, company, familiarity }: Limits, without: readonly Removal[]) => {
+  const run = async (q: Query, form: Limits, without: readonly Removal[]) => {
     setDrop(without);
-    const asked: TonightRequest = { query: q, runtime, company, familiarity, preset, drop: without };
+    const asked: TonightRequest = { query: q, ...form, preset, drop: without };
     keepRequest(asked);
     const ok = await request(requestBody(asked), { slowModel: q.kind === 'text' && !modelReady.current });
     if (ok && q.kind === 'text') modelReady.current = true;
@@ -137,7 +140,7 @@ export function Tonight({ like = null, unknown = false }: { like?: SeedFilm | nu
   };
 
   /** `without`: the parts taken back; a new request has them all again. */
-  const ask = async (q: Query, form: Limits = { runtime, company, familiarity }, without: readonly Removal[] = []) => {
+  const ask = async (q: Query, form: Limits = formLimits, without: readonly Removal[] = []) => {
     const from = document.activeElement;
     // The address names a film only while its picks show.
     if (q.kind !== 'like' && window.location.search) window.history.replaceState(null, '', '/');
@@ -168,7 +171,7 @@ export function Tonight({ like = null, unknown = false }: { like?: SeedFilm | nu
     const before = beforeLike.current;
     beforeLike.current = null;
     if (before) {
-      const form = { ...before, company: keptCompany(before, preset?.company ?? company) };
+      const form: Limits = { runtime: before.runtime, chosen: before.chosen, familiarity: before.familiarity, company: keptCompany(before, preset?.company ?? company) };
       setLimits(form);
       return void ask(before.query, form, before.drop);
     }
@@ -192,7 +195,7 @@ export function Tonight({ like = null, unknown = false }: { like?: SeedFilm | nu
     pressed.current = (document.activeElement as HTMLElement | null)?.dataset.modifier ?? null;
     const next = { ...query, modifiers };
     setQuery(next);
-    void run(next, { runtime, company, familiarity }, drop);
+    void run(next, formLimits, drop);
   };
   /** The chooser again, with the same values and the focus on what was chosen. */
   const openChooser = () => {
@@ -202,7 +205,8 @@ export function Tonight({ like = null, unknown = false }: { like?: SeedFilm | nu
     else textRef.current?.focus();
   };
   const changeLimit = (change: Partial<Limits>) => {
-    const form = { runtime, company, familiarity, ...change };
+    if (change.company && chosen && change.company === company) return;
+    const form = { ...formLimits, ...(change.company && { chosen: true }), ...change };
     setLimits(form);
     if (query) void run(query, form, drop);
   };
@@ -213,16 +217,17 @@ export function Tonight({ like = null, unknown = false }: { like?: SeedFilm | nu
     const form: Limits = {
       runtime: part === 'runtime' ? 'any' : runtime,
       company: part === 'company' && company !== 'couple' ? 'solo' : company,
-      familiarity: part === 'lesser_known' ? 'any' : familiarity,
+      chosen: part !== 'company' && chosen,
+      familiarity: part === 'familiarity' ? 'any' : familiarity,
     };
     setLimits(form);
-    const formOnly = part === 'runtime' || (part === 'lesser_known' && query.kind !== 'text');
+    const formOnly = part === 'runtime' || part === 'familiarity';
     if (query.kind === 'like' && query.modifiers.some((m) => m === part)) void ask({ ...query, modifiers: query.modifiers.filter((m) => m !== part) }, form, drop);
     else void ask(query, form, formOnly ? drop : [...new Set([...drop, part])]);
   };
   const showLessKnown = () => {
     if (!query) return;
-    const form: Limits = { runtime, company, familiarity: 'less' };
+    const form: Limits = { ...formLimits, familiarity: 'less' };
     setLimits(form);
     void ask(query, form, drop);
   };
@@ -253,11 +258,11 @@ export function Tonight({ like = null, unknown = false }: { like?: SeedFilm | nu
   const shown = view.status === 'done' ? view : view.status === 'loading' ? view.kept : undefined;
   const saysKids = query?.kind === 'text' && (shown?.request.text === query.text ? shown.data.understood?.company === 'kids' : kidsPhrase(query.text) != null);
   const typedKids = saysKids && !drop.includes('company');
-  const chosen = companyField(typedKids ? 'kids' : company, preset?.company ?? null, drop.includes('company')).company;
-  const releases = useReleases(settled, { window: 'now', order: 'views', company: chosen });
+  const shelfCompany = companyField(typedKids ? 'kids' : company, preset?.company ?? null, { dropped: drop.includes('company') }).company;
+  const releases = useReleases(settled, { window: 'now', order: 'views', company: shelfCompany });
   const visitBefore = useVisitBefore();
   const picksShown = view.status === 'done' ? view.items.length : PICKS_K;
-  const presetShown = preset?.fromAnswer === true && company === preset.company;
+  const presetShown = preset?.fromAnswer === true && company === preset.company && !chosen;
 
   return (
     <>
@@ -333,7 +338,7 @@ export function Tonight({ like = null, unknown = false }: { like?: SeedFilm | nu
                   <p className="ratings-line" data-testid="ratings-line" data-waiting={awaitsChanged || (compared && !changedLine) || undefined}>
                     {changedLine}
                   </p>
-                  <UnderstoodChips understood={understood} named={query.kind !== 'text'} formMinutes={view.status === 'done' ? view.request.maxRuntimeMin : undefined} onDrop={dropPart}>
+                  <UnderstoodChips understood={understood} named={query.kind !== 'text'} form={view.status === 'done' ? view.request : undefined} typedKids={typedKids} onDrop={dropPart}>
                     {query.kind === 'like' && <SeedModifiers value={query.modifiers} onChange={changeModifiers} />}
                   </UnderstoodChips>
                 </div>
@@ -349,7 +354,7 @@ export function Tonight({ like = null, unknown = false }: { like?: SeedFilm | nu
           </section>
         )}
       </div>
-      <ReleaseShelf releases={releases} company={chosen} minor={minor} before={visitBefore} pageMarks={pageMarks} />
+      <ReleaseShelf releases={releases} company={shelfCompany} minor={minor} before={visitBefore} pageMarks={pageMarks} />
     </>
   );
 }

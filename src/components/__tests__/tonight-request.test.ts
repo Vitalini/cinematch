@@ -21,14 +21,20 @@ describe('the Watching chip preset', () => {
     expect(companyField('couple', null)).toEqual({ company: 'couple' });
   });
 
+  it('sends a With kids that the person chose, also when the preset says the same', () => {
+    expect(companyField('kids', 'kids', { chosen: true })).toEqual({ company: 'kids' });
+    // Solo and Couple stay unsaid: the "About you" answers lean the picks only then.
+    expect(companyField('solo', 'solo', { chosen: true })).toEqual({});
+  });
+
   it('always sends the chip once the company of the request is taken back', () => {
-    expect(companyField('couple', 'couple', true)).toEqual({ company: 'couple' });
-    expect(companyField(null, 'couple', true)).toEqual({});
+    expect(companyField('couple', 'couple', { dropped: true })).toEqual({ company: 'couple' });
+    expect(companyField(null, 'couple', { dropped: true })).toEqual({});
   });
 });
 
 describe('the company of a kept request', () => {
-  const kept = (company: 'solo' | 'couple' | 'kids' | null, preset: 'solo' | 'kids' | null, drop: 'company'[] = []) => ({ company, preset: preset && { company: preset, fromAnswer: true }, drop });
+  const kept = (company: 'solo' | 'couple' | 'kids' | null, preset: 'solo' | 'kids' | null, { drop = [], chosen = false }: { drop?: 'company'[]; chosen?: boolean } = {}) => ({ company, chosen, preset: preset && { company: preset, fromAnswer: true }, drop });
 
   it('follows a preset that changed since when it only repeated its own', () => {
     expect(keptCompany(kept('solo', 'solo'), 'kids')).toBe('kids');
@@ -40,7 +46,8 @@ describe('the company of a kept request', () => {
     expect(keptCompany(kept('couple', 'solo'), 'kids')).toBe('couple');
     expect(keptCompany(kept('solo', 'kids'), 'kids')).toBe('solo');
     expect(keptCompany(kept('couple', null), 'kids')).toBe('couple');
-    expect(keptCompany(kept('solo', 'solo', ['company']), 'kids')).toBe('solo');
+    expect(keptCompany(kept('solo', 'solo', { drop: ['company'] }), 'kids')).toBe('solo');
+    expect(keptCompany(kept('kids', 'kids', { chosen: true }), 'solo')).toBe('kids');
   });
 });
 

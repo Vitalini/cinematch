@@ -29,6 +29,8 @@ export interface TonightRequest {
   runtime: Runtime;
   /** Null: not chosen, so the About you answer decides. */
   company: Company | null;
+  /** The person chose the company in the limits; false when it only repeats the preset. */
+  chosen: boolean;
   familiarity: Familiarity;
   /** The preset the company was read against, so the same request goes out before the profile answers. */
   preset: Preset | null;
@@ -48,7 +50,7 @@ export function likeQuery({ id, title, year }: SeedFilm): LikeQuery {
 }
 
 /** A request with the limits of the last one, and with every part of its own. */
-export const withLastLimits = (query: Query): TonightRequest => ({ runtime: 'any', company: null, familiarity: 'any', preset: null, ...lastRequest(), drop: [], query });
+export const withLastLimits = (query: Query): TonightRequest => ({ runtime: 'any', company: null, chosen: false, familiarity: 'any', preset: null, ...lastRequest(), drop: [], query });
 
 /** "Show my picks": the taste list, inside the limits of the last request. */
 export const tasteRequest = (): TonightRequest => withLastLimits({ kind: 'taste' });
@@ -68,9 +70,9 @@ function askedFor(q: Query) {
 }
 
 /** The body of the request to the API. */
-export const requestBody = ({ query, runtime, company, familiarity, preset, drop }: TonightRequest) => ({
+export const requestBody = ({ query, runtime, company, chosen, familiarity, preset, drop }: TonightRequest) => ({
   ...askedFor(query),
-  ...companyField(company, preset?.company ?? null, drop.includes('company')),
+  ...companyField(company, preset?.company ?? null, { dropped: drop.includes('company'), chosen }),
   k: PICKS_K,
   ...(runtime !== 'any' ? { maxRuntimeMin: Number(runtime) } : {}),
   ...(familiarity !== 'any' ? { familiarity } : {}),

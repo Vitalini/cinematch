@@ -107,10 +107,13 @@ describe('a request answered with no picks', () => {
     expect(none).not.toContain('link-rows');
   });
 
-  it('says which time limit a row takes away when two hold', () => {
-    const html = answer({ conditions: [{ id: 'minutes:99', kind: 'minutes', max: 99 }], limits: ['runtime', 'minutes:99'] });
-    expect(html).toContain('Any length');
-    expect(html).toContain('Longer than 99 min too');
+  it('names only the limit a row takes away when another one of its kind stays', () => {
+    const minutes = [99, 60].map((max) => ({ id: `minutes:${max}` as const, kind: 'minutes' as const, max }));
+    const both = answer({ conditions: [...minutes, { id: 'lesser_known', kind: 'less_known' }], limits: ['runtime', 'minutes:99', 'minutes:60', 'lesser_known', 'familiarity'] });
+    for (const row of ['Without the typed limit of 99 min', 'Without the typed limit of 60 min', 'Without the length in the limits', t.nothingFits.typedLesserKnown, t.nothingFits.formLesserKnown]) expect(both).toContain(row);
+    for (const row of [t.nothingFits.runtime, t.nothingFits.lesserKnown]) expect(both).not.toContain(row);
+    expect(answer({ limits: ['runtime'] })).toContain('Any length');
+    expect(answer({ limits: ['familiarity'] })).toContain('Include better-known films');
   });
 
   it('says that the countries are not read yet, with the way to go on without them', () => {
@@ -157,8 +160,10 @@ describe('pages of picks', () => {
 
   it('says how many films fit the mood with kids of a page filled from close moods, on the first page only', () => {
     const html = render({ items: range(1, 5), understood: { company: 'kids', moodId: 'scary', kidsFill: { fit: 1, moods: ['dark_gritty'] } } });
-    expect(html).toContain(`data-testid="kids-fill">${t.tonight.kidsFill(1)}<`);
-    expect(t.tonight.kidsFill(3)).toBe('Only 3 films fit this mood with kids. Close ones follow.');
+    expect(html).toContain(`data-testid="kids-fill">${t.tonight.kidsFill(1, true)}<`);
+    expect(t.tonight.kidsFill(3, true)).toBe('Only 3 films fit this mood with kids. Close ones follow.');
+    // No film that follows fits a close mood.
+    expect(render({ items: range(1, 5), understood: { company: 'kids', moodId: 'scary', kidsFill: { fit: 0, moods: [] } } })).toContain('No film fits this mood with kids. Other films for kids follow.');
     expect(html.indexOf('kids-fill')).toBeGreaterThan(html.indexOf('data-testid="pick-thumbs"'));
     expect(render({ items: range(6, 10), page: 2, understood: { kidsFill: { fit: 1, moods: ['dark_gritty'] } } })).not.toContain('kids-fill');
     expect(render({ items: range(1, 5) })).not.toContain('kids-fill');

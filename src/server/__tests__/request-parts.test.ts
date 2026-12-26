@@ -170,7 +170,12 @@ describe('a request with too few films', () => {
 
   it('names the time limit of the form beside the typed one, and "less widely known" of the form', async () => {
     const { understood } = await ask({ text: IMPOSSIBLE, maxRuntimeMin: 120, familiarity: 'less' });
-    expect([...understood.limits!].sort()).toEqual(['company', 'era', 'genres', 'lesser_known', 'minutes:59', 'runtime']);
+    expect([...understood.limits!].sort()).toEqual(['company', 'era', 'familiarity', 'genres', 'minutes:59', 'runtime']);
+  });
+
+  it('names "less widely known" twice when the text and the form both ask, each with its own id', async () => {
+    const { understood } = await ask({ text: `${IMPOSSIBLE}, a hidden gem`, familiarity: 'less' });
+    expect(understood.limits!.filter((l) => l === 'familiarity' || l === 'lesser_known').sort()).toEqual(['familiarity', 'lesser_known']);
   });
 
   it('names no limit for a full page, a replacement card or an unread text', async () => {

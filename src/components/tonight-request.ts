@@ -36,16 +36,18 @@ export async function tonightProfile(): Promise<{ summary: Summary; preset: Pres
  * The company of a request, sent only when the chip differs from the preset: a named company sets
  * the answers' leans aside. A chip not chosen yet (null) sends nothing, and the server applies the
  * same preset; a chosen chip before the preset is known is sent. Once the request's own company is
- * taken back (`dropped`) no preset applies, so the chip is always sent.
+ * taken back (`dropped`) no preset applies, so the chip is always sent. With kids is sent when the
+ * person `chose` it, also when the preset says the same: a typed company replaces a preset, never a choice.
  */
-export const companyField = (chip: Company | null, preset: Company | null, dropped = false): { company?: Company } => (chip == null || (chip === preset && !dropped) ? {} : { company: chip });
+export const companyField = (chip: Company | null, preset: Company | null, { dropped = false, chosen = false } = {}): { company?: Company } =>
+  chip == null || (chip === preset && !dropped && !(chosen && chip === 'kids')) ? {} : { company: chip };
 
 /**
  * The company of a kept request under the preset of now. A company that only repeated its own preset
  * was not chosen, so it follows an About you answer changed since, or the profile of another person.
  */
-export const keptCompany = (kept: Pick<TonightRequest, 'company' | 'preset' | 'drop'>, preset: Company | null): Company | null =>
-  kept.company === null || (kept.company === kept.preset?.company && !kept.drop.includes('company')) ? preset : kept.company;
+export const keptCompany = (kept: Pick<TonightRequest, 'company' | 'chosen' | 'preset' | 'drop'>, preset: Company | null): Company | null =>
+  kept.company === null || (kept.company === kept.preset?.company && !kept.chosen && !kept.drop.includes('company')) ? preset : kept.company;
 
 const escapeRegExp = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 

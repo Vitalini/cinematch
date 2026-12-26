@@ -210,6 +210,15 @@ describe('the facts behind a condition', () => {
     expect((await ask({ text: 'a comedy, a hidden gem', drop: ['lesser_known'] })).understood).not.toHaveProperty('lesserKnown');
   });
 
+  it('f1: the typed words leave the rest of the request as the control does', async () => {
+    const pool = films(60).map((c, n) => ({ ...c, embedding: fixtureTaggedCandidates[(n * 5) % fixtureTaggedCandidates.length]!.embedding }));
+    const ask = core(pool);
+    const typed = await ask({ text: 'less widely known films with some tension' });
+    const chosen = await ask({ text: 'films with some tension', familiarity: 'less' });
+    expect(typed.ids).toEqual(chosen.ids);
+    expect(typed.request.axisTarget).toEqual(chosen.request.axisTarget);
+  });
+
   it('f2: films marked rated or seen do not return, and no pick is over the bound', async () => {
     const pool = [...films(60), ...films(20, { popPct: 0.76 })];
     const fame = new Map(pool.map((c) => [c.id, c.popPct!]));
@@ -254,9 +263,10 @@ describe('a named film and hard conditions together', () => {
 });
 
 describe('d2: a named film that the age of the viewer refuses', () => {
+  const { filmId: id, title, year } = rowOf('c27').expect.seed!;
+  const refused = film({ id, year, minAge: 17, countryCodes: ['KR'] });
+
   it('leaves no trace in the answer', async () => {
-    const { filmId: id, title, year } = rowOf('c27').expect.seed!;
-    const refused = film({ id, year, minAge: 17, countryCodes: ['KR'] });
     const ask = core([refused], { profile: { viewer: { birthYear: 2014, refYear: 2026 } }, allowed: async () => new Set<string>(), refuseSeries: true }, [{ id, title, year }]);
     const answer = await ask(bodyOf('c27'));
     expect(answer.picks).toEqual([]);
