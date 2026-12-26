@@ -367,6 +367,9 @@ and says when that day is more than 2 days old.
   first check opened 1 to 7 days before the listed day. Festival days are shown, but do not count.
 - **"Cinema release" needs evidence:** a stated theatrical release, or a gross. It means that the film ran
   in cinemas somewhere. Without a statement the panel says "Channel not stated".
+- **"At home" needs a statement too:** a stated streaming, TV or video release, in any country. It says how
+  the film came out, not where it streams now. The page counts the films with no stated channel, because
+  nothing is known about them. With both filters on, a film must have both kinds of release.
 - **Age.** A profile under 18, and With kids, see only films with a suitable age rating, so their list is
   short. "Coming soon" is empty for them, because upcoming films have no age rating yet.
 
@@ -458,12 +461,13 @@ behaves exactly as with no keys, and each command prints `SKIP: <reason>` and ex
 |---|---|---|
 | TMDB ratings | `TMDB_API_TOKEN`, an approved TMDB logo saved as `public/tmdb-logo.svg`, then `npm run tmdb:enrich` | a TMDB rating in the film details, with the TMDB credit |
 | Film images | on with the TMDB layer; `FILM_IMAGES=off` turns them off | TMDB backdrops in the wide places and posters in the small ones, with the TMDB credit on each page with film pictures. A film without an image keeps its drawn scene. See [below](#film-images-from-tmdb) |
+| Where to watch | on with the TMDB layer | the services of a film in your region, in the film details, with the JustWatch credit. See [below](#where-to-watch) |
 | LLM wording | `ANTHROPIC_API_KEY` and `LLM_ENABLED=true` (`LLM_MODEL`, default `claude-haiku-5-5`; `LLM_DAILY_CALL_CAP`, default 300) | the server reads the feel, the seed and the company of a text with the LLM (never a limit) and rewords the first reason line of each pick |
 | LLM tagging | `ANTHROPIC_API_KEY` and `LLM_ENABLED=true` (`TAG_COST_CAP_USD`, default 10), then `npm run tag:haiku` | mood axes and mood fits from the Message Batches API instead of the zero-shot tagger |
 
 - **TMDB data** is display-only: it never reaches the embeddings, the mood axes, the ranking, the
   reasons, the evaluation, an LLM prompt or the public API. A lint rule and tests enforce this.
-  `TMDB_DISPLAY=off` hides all of it, the rating too, while the token stays set.
+  `TMDB_DISPLAY=off` hides all of it, the rating and the services too, while the token stays set.
 - **Your own TMDB agreement**: without a token the layer is off. Each person who turns it on uses
   their own token, under their own agreement with TMDB, and TMDB asks for a separate agreement for
   commercial use. TMDB has not reviewed or approved this application. Read the
@@ -478,7 +482,7 @@ behaves exactly as with no keys, and each command prints `SKIP: <reason>` and ex
 - **What TMDB can see**: the address of your server, the films the enrichment asks for and, unless film
   images are off, which image files the server fetched, each usually once in 150 days. That is a weak hint
   of which films people here looked at. The browser never asks TMDB. No rating of
-  yours, answer, profile or cookie is sent.
+  yours, answer, profile, region or cookie is sent.
 - <a id="film-images-from-tmdb"></a>**Turn on film images**: for non-commercial use, with your own token.
   1. Get an API Read Access Token from your own TMDB account and accept TMDB's terms there. Set it as
      `TMDB_API_TOKEN`.
@@ -495,13 +499,24 @@ behaves exactly as with no keys, and each command prints `SKIP: <reason>` and ex
   Series, new releases outside the catalogue and the open film of New releases always keep their scenes. To turn the images off, set
   `FILM_IMAGES=off`; to hide the rating too, `TMDB_DISPLAY=off`. Then restart the server. Neither deletes
   what is stored.
-- **What is stored**: the rating, the TMDB id and the two image paths of each film in the database, and
+- <a id="where-to-watch"></a>**Where to watch**: the film details name the services that stream, rent or
+  sell the film in one region. TMDB gets this data from JustWatch, and every place with a service name says
+  so: "Watch data by JustWatch, through TMDB".
+  - `npm run tmdb:enrich` stores the services of all regions, so nobody is asked about one film or one region
+    later. An installation that had the TMDB layer before must run it once more. Until then no film has the section.
+  - You choose the region on the first film. CineMatch does not guess it. It stays in the storage of your
+    browser, not in your profile, and goes only to your own server.
+  - The section shows the day of the data. After 30 days the data is not shown, so run the command every 25
+    days. "No service known" means that the data names none, not that no service has the film.
+  - The services never choose a film. A service name in a typed request sets no limit, and the page says so.
+- **What is stored**: the rating, the TMDB id, the two image paths and the services of each film in the database, and
   the image files in `data/cache/tmdb-images`, at most 512 MB. Then the files not used for the longest
   time leave first.
-- **How long it stays**: a TMDB row is not used after 180 days, and an image file not after 150. The next
+- **How long it stays**: a TMDB row is not used after 180 days, the services of a film not after 30, and an image file not after 150. The next
   clean-up deletes them. It runs at the start of the server, after `npm run tmdb:enrich`, after a
   restore, and after a refresh of the new releases that the server runs. A server that runs for months
-  with none of these needs a restart. Run `npm run tmdb:enrich` again to renew rows over 150 days old.
+  with none of these needs a restart. Run `npm run tmdb:enrich` again to renew ratings over 150 days old and
+  services over 25 days old.
 - **How to remove it**: `npm run tmdb:purge` deletes all rows and image files at once; with a Postgres database, stop the
   server first. A browser can keep an image for one more day, and a backup made earlier still holds
   the rows: delete those backups too. The command needs no TMDB token, and it does not read `.env.local`
@@ -965,7 +980,7 @@ them again.
 | Wikimedia article views (English Wikipedia) | which new films enter the catalogue, and the order of the release lists | CC0 1.0 | no |
 | [English Wikipedia](https://en.wikipedia.org/wiki/Wikipedia:Copyrights) | leads and plot sections for the model text; excerpts on cards, linked to the article, and in the public API with their credit | CC BY-SA 4.0 | no (built locally) |
 | [`BAAI/bge-base-en-v1.5`](https://huggingface.co/BAAI/bge-base-en-v1.5) | text embeddings | MIT | no (downloaded at setup) |
-| TMDB (optional) | a rating in the film details and film images, display only | [TMDB API terms](https://www.themoviedb.org/api-terms-of-use), non-commercial, with your own token | never |
+| TMDB (optional) | a rating and the services of a film (data of JustWatch) in the film details, and film images, display only | [TMDB API terms](https://www.themoviedb.org/api-terms-of-use), non-commercial, with your own token | never |
 | MovieLens `ml-latest-small` (optional) | an extra offline check | GroupLens, research use | never |
 | Manrope (`@fontsource-variable`) | typeface | SIL Open Font License 1.1 | via npm |
 | Lucide (`lucide-react`) | icons | ISC | via npm |
@@ -1027,7 +1042,7 @@ bash scripts/e2e.sh 'admin-.*\.spec\.ts|tap-targets\.spec\.ts'
 
 The e2e script builds fresh fixture databases and one production build. Playwright starts local
 mode (`ADMIN_LOCAL=1`) on `PW_PORT` (default 4317) and token mode on `PW_PORT + 1`, with a public test token and
-its own `data/pglite-e2e-token` folder. That server also has film images on, with a made-up TMDB token and
+its own `data/pglite-e2e-token` folder. That server also has film images and invented services on, with a made-up TMDB token and
 drawn stand-ins. The script then starts the pair again for `TMDB_DISPLAY=off` and for `FILM_IMAGES=off`
 and compares the screens with those without a token. Existing specs run only in the local project. Both servers
 use `ADMIN_TEST_JOBS=1` and `CINEMATCH_HTTP_FIXTURES=e2e/fixtures/admin-http.json`: Wikidata and

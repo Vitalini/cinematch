@@ -28,6 +28,8 @@ Data (downloaded and built locally into data/, not committed)
   certified, or otherwise approved by TMDB." Each person uses their own token under their own
   agreement with TMDB (https://www.themoviedb.org/api-terms-of-use). TMDB data and images are
   display-only: they never reach a model, the ranking or the public API, and are never committed.
+  The services in "Where to watch" are data of JustWatch (https://www.justwatch.com), through TMDB. The
+  app credits JustWatch wherever it names a service, and uses that data for at most 30 days.
   With film images on, the server uses its copy of an image for at most 150 days. The TMDB logo is not in
   this repository; each person adds an approved one.
 - MovieLens ml-latest-small (optional evaluation): GroupLens, research use, not redistributed.

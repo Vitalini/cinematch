@@ -787,6 +787,12 @@ An independent review of PR B gave 11 more findings, before any run. Each has it
 | U8 | The Admin overview has one new line with the two days, only while the layer is on. | KTD10 asks for it, and no other unit names that page. |
 | U8 | The import ban now also covers `conditions`, `text-words`, `releases` and `release-list`. | They choose films or read the text of a request, and the list did not have them. |
 | U8 | The terms were not read again in this unit. It is a step before the first live fetch. | The unit was done without a request to TMDB. |
+| U9 | Each film view that the server sends carries `watch: true` when its services can show now. The section and the sentence about a typed service depend on it. | A film that was never fetched, or whose data is too old, then has no section from the first paint, and no request is needed to find that out. |
+| U9 | The browser asks for the services when the section comes on the screen, not when the page loads. | A page holds the closed details of many films. |
+| U9 | A load that fails shows "Couldn't load the services." with Try again. | To remove the section would move the text under it. |
+| U9 | A list longer than three lines is cut, with "Show all". | The place of the answer is reserved before it comes, so its height must be known. |
+| U9 | "Cinema releases" keeps its name. "At home" stands beside it, and both together mean both kinds of release. | "In cinemas" would say that a film is there now, and no source holds showtimes. |
+| U9 | Reset profile does not clear the region. | It is a setting of the browser, as the theme is, and not part of the profile. |
 
 ## Result
 
