@@ -1,11 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import { EMBEDDING_DIM, type Embedder } from '../../data/embed/model.ts';
+import { openDb } from '../../db/client.ts';
+import { film as filmRow, profile as profileRow } from '../../db/schema.ts';
 import { parseTable } from '../../eval/usability.ts';
 import { fixtureCentroids, fixtureTaggedCandidates, input } from '../../engine/__tests__/fixture-source.ts';
 import { familyFilm } from '../../engine/filters.ts';
 import { createMemorySource } from '../../engine/memory-source.ts';
 import type { Candidate, RecommendProfile } from '../../engine/types.ts';
 import type { FirstReading } from '../parse-text.ts';
+import { loadProfile } from '../profile.ts';
+import { addReaction } from '../reactions.ts';
 import { recommendCore, type CoreDeps, type CoreFilm, type CoreInput } from '../recommend-core.ts';
 import type { Removal } from '../request-parts.ts';
 import { buildIndex } from '../search.ts';
@@ -223,15 +227,26 @@ describe('the facts behind a condition', () => {
     const pool = [...films(60), ...films(20, { popPct: 0.76 })];
     const fame = new Map(pool.map((c) => [c.id, c.popPct!]));
     const body: Asked = { moodId: 'mind_bending', company: 'solo', maxRuntimeMin: 100, familiarity: 'less' };
-    const page = async (marked: string[], exclude: string[]) => (await core(pool, { profile: { excludeIds: new Set(marked) } })({ ...body, exclude })).ids;
-    const first: string[] = [];
-    while (first.length < 32) first.push(...(await page([], first)));
-    const marked = first.slice(0, 32);
-    const one = await page(marked, []);
-    const next = [...one, ...(await page(marked, one))];
-    expect(next).toHaveLength(10);
-    expect(next.filter((id) => marked.includes(id))).toEqual([]);
-    for (const id of [...first, ...next]) expect(fame.get(id)).toBeLessThanOrEqual(0.75);
+    const page = async (profile: RecommendProfile, exclude: string[]) => (await core(pool, { profile })({ ...body, exclude })).ids;
+    const { db, close } = await openDb('memory:');
+    try {
+      await db.insert(filmRow).values(pool.map((c) => ({ id: c.id, title: c.id })));
+      const [{ id }] = (await db.insert(profileRow).values({}).returning({ id: profileRow.id })) as [{ id: string }];
+      const unmarked = await loadProfile(db, id);
+      const first: string[] = [];
+      while (first.length < 32) first.push(...(await page(unmarked, first)));
+      const marked = first.slice(0, 32);
+      // Saved as a tap saves them, and read back as each request reads them.
+      for (const [n, filmId] of marked.entries()) await addReaction(db, id, n % 2 ? { filmId, kind: 'watched' } : { filmId, kind: 'seen', rating: 5 });
+      const profile = await loadProfile(db, id);
+      const one = await page(profile, []);
+      const next = [...one, ...(await page(profile, one))];
+      expect(next).toHaveLength(10);
+      expect(next.filter((film) => marked.includes(film))).toEqual([]);
+      for (const film of [...first, ...next]) expect(fame.get(film)).toBeLessThanOrEqual(0.75);
+    } finally {
+      await close();
+    }
   });
 
   it('c36, c37: every pick meets a negated country that stands apart from its adjective', async () => {

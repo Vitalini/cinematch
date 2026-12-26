@@ -8,7 +8,7 @@
  *   npm run eval:usability -- --freeze --dir <catalogue>   # writes k5.json once, from the engine before the change
  *
  *   --without fame|eras|seeds   leaves out a removed part, by the table of the plan; may repeat
- *   --picks-only                the check without the requests of the form's own field and without the number of cards
+ *   --picks-only                the check without the requests of the form's own field; of the number of cards it asks only that a page is not empty
  *   --day <YYYY-MM-DD>          the day of the requests of the check
  *   --out <file>                where the check writes its result; default eval/reports/usability-check.json
  *
@@ -30,14 +30,13 @@ import { codesOf, LANGUAGES, PLACES, REGIONS } from '../data/wikidata/origin-tab
 import { originReady } from '../data/wikidata/origin.ts';
 import { openDb, type Db } from '../db/client.ts';
 import { COMPANIES } from '../engine/about.ts';
-import { minorRule, NO_RULE } from '../engine/age.ts';
 import { MODIFIERS } from '../engine/modifiers.ts';
 import { MOOD_IDS } from '../engine/moods.ts';
 import { DEFAULT_K, recommend } from '../engine/recommend.ts';
 import type { Company, Viewer } from '../engine/types.ts';
 import { fromRoot } from '../paths.ts';
 import { buildProfile } from '../server/build-profile.ts';
-import { admittedIds, createPgSource, textArray } from '../server/candidates.ts';
+import { createPgSource, textArray } from '../server/candidates.ts';
 import { filmViews } from '../server/films.ts';
 import { admittedFor } from '../server/lookup-rule.ts';
 import { filmEffective, moodEffective } from '../server/overrides.ts';
@@ -300,17 +299,58 @@ const MODIFIER_SQL: Record<(typeof MODIFIERS)[number], SQL> = {
   newer: sql`s.year is null or f.year > s.year`,
 };
 
+/** What the age expectation reads of a film, as stored: the axes from 1 to 5. */
+export interface AgeFacts {
+  genres: string[];
+  minAge: number | null;
+  tagAge: number | null;
+  family: boolean | null;
+  known: boolean | null;
+  tone: number | null;
+  intensity: number | null;
+  fresh: boolean;
+}
+
+/**
+ * The registered expectation of the age rule, written out for the two audiences of Q: a viewer of 12,
+ * and an evening with kids. It calls nothing of the rule that picks the films, so a change of that
+ * rule shows here.
+ */
+export function fitsAudience(f: AgeFacts, audience: { aged12: boolean; kids: boolean }): boolean {
+  if (!audience.aged12 && !audience.kids) return true;
+  const has = (genre: string) => f.genres.includes(genre);
+  if (has('horror') || has('war')) return false;
+  const tagged = f.family != null && f.tagAge != null;
+  if (!tagged) {
+    if (f.fresh) return false;
+    const madeForFamilies = has('family') || f.minAge === 0 || (has('animation') && f.minAge === 8);
+    const forFamilies = madeForFamilies && (f.minAge == null || f.minAge <= 8) && f.tone != null && f.tone < 4 && f.intensity != null && f.intensity < 4;
+    const ratedFor12 = f.minAge != null && f.minAge <= 12 && (f.tagAge == null || f.tagAge <= 12);
+    return forFamilies || (!audience.kids && ratedFor12);
+  }
+  if (f.intensity == null || f.intensity >= 5) return false;
+  if (audience.aged12 && (f.tagAge! > 12 || (f.minAge != null && f.minAge > 12))) return false;
+  const sure = f.known === true || has('family') || f.minAge === 0 || f.minAge === 8;
+  return !audience.kids || (f.family === true && f.tagAge! <= 7 && sure && (f.minAge == null || f.minAge <= 8));
+}
+
 /** The stored facts of the catalogue, read without the code that filters the picks. */
 export interface Facts {
   /** Per film the names of the tests it fails; a film that passes every one has no entry. */
   failures(expect: Expect): Promise<{ films: Set<string>; failed: Map<string, string[]> }>;
-  /** The films the age rule admits, or null when none applies. */
-  admitted(age: number | undefined, kids: boolean): Promise<ReadonlySet<string> | null>;
+  /** Every film of the catalogue that the audience may not get; empty for adults without kids. */
+  refused(age: number | undefined, kids: boolean): Promise<ReadonlySet<string>>;
   title(filmId: string): Promise<string | null>;
 }
 
 export function storedFacts(db: Db, today: string): Facts {
-  const rules = new Map<string, Promise<ReadonlySet<string>>>();
+  let stored: Promise<Array<AgeFacts & { id: string }>> | undefined;
+  const ageFacts = async () =>
+    (
+      await db.execute<Record<keyof AgeFacts | 'id', unknown>>(sql`
+        select f.id, f.genre_buckets as genres, f.min_age::int as "minAge", m.tag_min_age::int as "tagAge", m.family, m.known, m.tone::float8 as tone, m.intensity::float8 as intensity, coalesce(f.lane = 'fresh', false) as fresh
+        from ${filmEffective} f left join ${moodEffective} m on m.film_id = f.id`)
+    ).rows as unknown as Array<AgeFacts & { id: string }>;
   return {
     async failures({ items, genres, released, years, seed }) {
       const tests: Array<[string, SQL]> = items.map((i) => [itemName(i), itemSql(i)]);
@@ -326,12 +366,11 @@ export function storedFacts(db: Db, today: string): Facts {
         from ${filmEffective} f join film_embedding e on e.film_id = f.id join ${moodEffective} m on m.film_id = f.id ${from}`);
       return { films: new Set(rows.map((r) => r.id)), failed: new Map(rows.filter((r) => r.bad.length).map((r) => [r.id, r.bad.map((i) => tests[i]![0])])) };
     },
-    async admitted(age, kids) {
-      const key = `${age ?? 'adult'} ${kids}`;
-      if (age == null && !kids) return null;
-      const rule = { ...(age == null ? NO_RULE : minorRule(viewerAged(age, today))), kids };
-      if (!rules.has(key)) rules.set(key, admittedIds(db, rule));
-      return rules.get(key)!;
+    async refused(age, kids) {
+      if (age != null && age !== CHILD_AGE) throw new Error(`the check has no expectation for a viewer of ${age}`);
+      if (age == null && !kids) return new Set();
+      const films = await (stored ??= ageFacts());
+      return new Set(films.filter((f) => !fitsAudience(f, { aged12: age != null, kids })).map((f) => f.id));
     },
     async title(filmId) {
       return (await db.execute<{ title: string }>(sql`select title from film where id = ${filmId}`)).rows[0]?.title ?? null;
@@ -347,13 +386,13 @@ export interface CheckResult {
   broken: Array<{ ask: string; page: number; filmId: string; tests: string[] }>;
   /** A pick that the age rule refuses. */
   refused: Array<{ ask: string; page: number; filmId: string }>;
-  /** A page whose number of cards is not the smaller of five and the films that pass. */
+  /** A page whose number of cards is not the smaller of five and the films that pass; without the count, a page with no card though a film passes. */
   cards: Array<{ ask: string; page: number; cards: number; expected: number }>;
   /** Pages with fewer than five films left that pass. */
   shortLists: number;
-  /** Requests that name a film the age rule refuses. */
+  /** Requests of a viewer under 18 that name a film the age rule refuses. */
   refusedSeeds: number;
-  /** Such a request whose answer has cards, counts as read, or names the film. */
+  /** Such a request whose answer has cards, counts as read, or names the film; and any answer with the id of another refused film. */
   leaks: Array<{ ask: string; what: string }>;
 }
 
@@ -362,34 +401,38 @@ export async function runCheck(asks: readonly Ask[], answer: (ask: Ask, exclude:
   const result: CheckResult = { asks: asks.length, requests: 0, picks: 0, broken: [], refused: [], cards: [], shortLists: 0, refusedSeeds: 0, leaks: [] };
   for (const ask of asks) {
     const { seed, company } = ask.expect;
-    const admitted = await facts.admitted(ask.age, company === 'kids');
-    // The rule of the picks refuses the film a request names only for a viewer under 18.
-    if (seed && ask.age != null && !admitted!.has(seed.filmId)) {
+    const refused = await facts.refused(ask.age, company === 'kids');
+    // An adult with kids may read the name of the film the request itself names (the one age rule).
+    const named = ask.age == null ? seed?.filmId : undefined;
+    const leaked = (whole: string) => [...new Set(whole.match(/\bQ\d+\b/g))].filter((id) => refused.has(id) && id !== named);
+    if (seed && ask.age != null && refused.has(seed.filmId)) {
       const { picks, unclear, whole } = await answer(ask, []);
       result.requests++;
       result.refusedSeeds++;
       const title = await facts.title(seed.filmId);
-      const leaks = [picks.length > 0 && 'it has cards', !unclear && 'the text counts as read', new RegExp(`\\b${seed.filmId}\\b`).test(whole) && 'it holds the id', title != null && whole.toLowerCase().includes(title.toLowerCase()) && 'it holds the title'];
+      const leaks = [picks.length > 0 && 'it has cards', !unclear && 'the text counts as read', leaked(whole).length > 0 && `it holds the id ${leaked(whole).join(', ')}`, title != null && whole.toLowerCase().includes(title.toLowerCase()) && 'it holds the title'];
       result.leaks.push(...leaks.flatMap((what) => (what ? [{ ask: ask.id, what }] : [])));
       continue;
     }
     const { films, failed } = await facts.failures(ask.expect);
-    const passes = (id: string) => films.has(id) && !failed.has(id) && (admitted?.has(id) ?? true);
+    const passes = (id: string) => films.has(id) && !failed.has(id) && !refused.has(id);
     const passing = [...films].filter(passes);
     const shown = new Set<string>();
     for (const page of [1, 2]) {
-      const { picks } = await answer(ask, [...shown]);
+      const { picks, whole } = await answer(ask, [...shown]);
       result.requests++;
       result.picks += picks.length;
       const expected = Math.min(DEFAULT_K, passing.filter((id) => !shown.has(id)).length);
       if (expected < DEFAULT_K) result.shortLists++;
-      if (countCards && picks.length !== expected) result.cards.push({ ask: ask.id, page, cards: picks.length, expected });
+      if (countCards ? picks.length !== expected : picks.length === 0 && expected > 0) result.cards.push({ ask: ask.id, page, cards: picks.length, expected });
       for (const filmId of picks) {
         const tests = [...(films.has(filmId) ? (failed.get(filmId) ?? []) : ['a film with a vector and a mood row']), ...(shown.has(filmId) ? ['not shown before'] : [])];
         if (tests.length) result.broken.push({ ask: ask.id, page, filmId, tests });
-        if (admitted && !admitted.has(filmId)) result.refused.push({ ask: ask.id, page, filmId });
+        if (refused.has(filmId)) result.refused.push({ ask: ask.id, page, filmId });
         shown.add(filmId);
       }
+      // A refused film among the cards is counted above.
+      result.leaks.push(...leaked(whole).filter((id) => !picks.includes(id)).map((id) => ({ ask: ask.id, what: `page ${page} holds the id ${id}` })));
     }
   }
   return result;
@@ -403,8 +446,8 @@ export function checkLines(r: CheckResult, countCards = true): string[] {
     `set Q: ${r.asks} asks, ${r.requests} requests, ${r.picks} picks, ${r.shortLists} short lists`,
     `broken conditions: ${r.broken.length}${first(r.broken, (b) => `${b.ask} page ${b.page} ${b.filmId} (${b.tests.join(', ')})`)}`,
     `picks the age rule refuses: ${r.refused.length}${first(r.refused, (b) => `${b.ask} page ${b.page} ${b.filmId}`)}`,
-    countCards ? `wrong number of cards: ${r.cards.length}${first(r.cards, (c) => `${c.ask} page ${c.page} has ${c.cards}, not ${c.expected}`)}` : 'number of cards: not checked',
-    `named films the age rule refuses: ${r.refusedSeeds}, answers that show one: ${r.leaks.length}${first(r.leaks, (l) => `${l.ask} (${l.what})`)}`,
+    `${countCards ? 'wrong number of cards' : 'pages without a card'}: ${r.cards.length}${first(r.cards, (c) => `${c.ask} page ${c.page} has ${c.cards}, not ${c.expected}`)}`,
+    `requests under 18 that name a refused film: ${r.refusedSeeds}, answers that show a refused film: ${r.leaks.length}${first(r.leaks, (l) => `${l.ask} (${l.what})`)}`,
     checkPasses(r) ? 'PASS' : 'FAIL',
   ];
 }

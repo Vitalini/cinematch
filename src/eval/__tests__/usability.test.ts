@@ -8,7 +8,7 @@ import { byTitle } from '../../engine/__tests__/fixture-source.ts';
 import { createPgSource } from '../../server/candidates.ts';
 import { createRuntime } from '../../server/runtime.ts';
 import { readArms, top20Path, type ArmTop20 } from '../arms.ts';
-import { askSet, checkLines, checkPasses, coreAnswers, guardUsability, noConditionTexts, originAsks, parseTable, runCheck, scenarios, staying, storedFacts, touchedQueries, type Answered, type Ask, type Facts, type Frozen, type Part } from '../usability.ts';
+import { askSet, checkLines, checkPasses, coreAnswers, fitsAudience, guardUsability, noConditionTexts, originAsks, parseTable, runCheck, scenarios, staying, storedFacts, touchedQueries, type AgeFacts, type Answered, type Ask, type Facts, type Frozen, type Part } from '../usability.ts';
 
 const without = (...parts: Part[]) => new Set(parts);
 
@@ -75,7 +75,7 @@ describe('the check', () => {
   /** Eight films, of which Q8 is not Danish; an age rule refuses Q7. */
   const facts: Facts = {
     failures: async () => ({ films: new Set(films), failed: new Map([['Q8', ['country_in DK']]]) }),
-    admitted: async (age) => (age == null ? null : new Set(films.filter((id) => id !== 'Q7'))),
+    refused: async (age, kids) => new Set(age == null && !kids ? [] : ['Q7', 'Q70']),
     title: async () => 'Hidden Name',
   };
   const says = (picks: string[], rest: Partial<Answered> = {}): Answered => ({ picks, unclear: false, whole: '{}', ...rest });
@@ -100,6 +100,8 @@ describe('the check', () => {
     const short = pages(five, ['Q6']);
     expect((await runCheck([ask], short, facts)).cards).toEqual([{ ask: 'invented', page: 2, cards: 1, expected: 2 }]);
     expect(checkPasses(await runCheck([ask], short, facts, false))).toBe(true);
+    // An answer with no card at all shows no broken pick, so that is wrong in both.
+    for (const count of [true, false]) expect((await runCheck([ask], pages([], []), facts, count)).cards).toEqual([1, 2].map((page) => ({ ask: 'invented', page, cards: 0, expected: 5 })));
   });
 
   it('finds a pick that the age rule refuses', async () => {
@@ -111,7 +113,44 @@ describe('the check', () => {
     const named: Ask = { ...ask, age: 12, expect: { items: [], seed: { filmId: 'Q7', title: 'Hidden Name', year: 2000, modifiers: [] } } };
     const leaksOf = async (answer: Answered) => (await runCheck([named], async () => answer, facts)).leaks.map((l) => l.what);
     expect(await leaksOf(says([], { unclear: true, whole: '{"note":"Q77 is another film"}' }))).toEqual([]);
-    expect(await leaksOf(says(['Q1'], { whole: '{"text":"like hidden name","seed":"Q7"}' }))).toEqual(['it has cards', 'the text counts as read', 'it holds the id', 'it holds the title']);
+    expect(await leaksOf(says(['Q1'], { whole: '{"text":"like hidden name","seed":"Q7"}' }))).toEqual(['it has cards', 'the text counts as read', 'it holds the id Q7', 'it holds the title']);
+  });
+
+  it('finds a refused film anywhere in an answer, and lets an adult with kids read the film the text names', async () => {
+    const kids: Ask = { ...ask, expect: { ...ask.expect, company: 'kids' } };
+    const naming = async (asked: Ask, whole: string) => (await runCheck([asked], async (_, exclude) => says(exclude.length ? ['Q6'] : five, { whole }), facts)).leaks.map((l) => l.what);
+    const whole = '{"understood":{"seed":"Q7"},"lead":"Q70","note":"Q8"}';
+    expect(await naming(ask, whole)).toEqual([]);
+    for (const asked of [kids, { ...ask, age: 12 }]) expect(await naming(asked, whole)).toEqual(['page 1 holds the id Q7', 'page 1 holds the id Q70', 'page 2 holds the id Q7', 'page 2 holds the id Q70']);
+    const seed = { filmId: 'Q7', title: 'Hidden Name', year: 2000, modifiers: [] };
+    expect(await naming({ ...kids, expect: { ...kids.expect, seed } }, whole)).toEqual(['page 1 holds the id Q70', 'page 2 holds the id Q70']);
+  });
+
+  it('expects of an age what the plan writes, without the rule that picks the films', () => {
+    const plain: AgeFacts = { genres: ['comedy'], minAge: null, tagAge: 6, family: true, known: true, tone: 2, intensity: 2, fresh: false };
+    const untagged: AgeFacts = { ...plain, tagAge: null, family: null, known: null };
+    const rows: Array<[string, AgeFacts, boolean, boolean]> = [
+      ['a tagged family film', plain, true, true],
+      ['one for 13 and over by its tags', { ...plain, tagAge: 13 }, false, false],
+      ['one rated 13', { ...plain, minAge: 13 }, false, false],
+      ['one rated 12', { ...plain, minAge: 12 }, true, false],
+      ['one estimated from 8', { ...plain, tagAge: 8 }, true, false],
+      ['one not made for families', { ...plain, family: false }, true, false],
+      ['one tagged without a second sign', { ...plain, known: false }, true, false],
+      ['one at the top of the intensity scale', { ...plain, intensity: 5 }, false, false],
+      ['a horror film', { ...plain, genres: ['family', 'horror'] }, false, false],
+      ['a war film', { ...plain, genres: ['family', 'war'] }, false, false],
+      ['a film without tags or a rating', untagged, false, false],
+      ['an untagged film rated 12', { ...untagged, minAge: 12 }, true, false],
+      ['an untagged film of the family genre', { ...untagged, genres: ['family'] }, true, true],
+      ['the same at intensity 4', { ...untagged, genres: ['family'], intensity: 4 }, false, false],
+      ['a new release without tags', { ...untagged, genres: ['family'], fresh: true }, false, false],
+    ];
+    for (const [name, facts, aged12, kids] of rows) {
+      expect(fitsAudience(facts, { aged12: true, kids: false }), `${name}, 12`).toBe(aged12);
+      expect(fitsAudience(facts, { aged12: false, kids: true }), `${name}, kids`).toBe(kids);
+      expect(fitsAudience(facts, { aged12: false, kids: false }), `${name}, adult`).toBe(true);
+    }
   });
 });
 
