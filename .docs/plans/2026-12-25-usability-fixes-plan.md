@@ -165,6 +165,7 @@ Every import passes `detailRows` and `upsertFilms` in `src/data/wikidata/ingest.
 
 **Reading.** One closed grammar in `src/server/parse-text.ts`, no language model:
 
+- **The scope of a negation.** It goes from the negation word to the end of its clause: a comma, a semicolon, a full stop, "but" or the end of the text. "And" and "or" stay inside, and a comma does when its list goes on to an "or". Inside it no rule reads a wish. Only a refusal the grammar consumes whole applies; every other word is named under R13. One file defines it, `src/server/negation-scope.ts`, and a form that refuses less than its clause ("not too scary Japanese thriller") stands in a list there with a row of T. A property test proves it on 28,756 generated texts.
 - **Order.** Titles are protected first. Then negated spans, language spans included, are read and taken out. Then the positive words are read. So "no American films" is never also "American films", and "not French-language" is never also "French-language".
 - **Country in:** a nationality adjective directly before a film noun ("film", "movie", "cinema", "gem") or a genre word. Only words that another rule reads may stand between ("quiet Japanese thriller", "new French comedy"). Also "from Japan" directly after a film noun or a genre word, and an adjective that is alone in its clause ("British but not too slow", "something Korean"). "A or B" gives either.
 - **A negated noun phrase is one span.** "No films from Japan" and "no Japanese films" are read whole and taken out before any positive word is looked for.
@@ -418,9 +419,11 @@ Scenario rows. "Pass" means: meets every item, the age rule and the limits of to
 - the 17 golden seeds with the text "a hidden gem, not American";
 - the rows of T again with the form at "With kids", and again for a viewer of 12.
 
-A separate query on the stored facts, which does not use the filter code, checks each pick against every item. The result is 0 broken items and 0 films that the age rule refuses. The number of cards is the smaller of five and the films that pass, by the same query. The file of the run lists the number of requests and the number of short lists.
+The requests go through `answerRequest`, the path of the app, with a test profile that carries the age, so a viewer who is not passed on fails the check (d5). A separate query on the stored facts, which does not use the filter code, checks each pick against every item. The result is 0 broken items and 0 films that the age rule refuses. The number of cards is the smaller of five and the films that pass, by the same query. The file of the run lists the number of requests and the number of short lists.
 
 When the age rule refuses the film a text or a form names as a seed, the whole request is refused. The check then asserts three things: no cards, a reading marked as not read, and an answer in which neither the title nor the id of that film stands (d2). The stored facts themselves are checked by d1, because a query on facts that lost a value agrees with a pick that is wrong.
+
+When a text only rules such a film out ("nothing like X"), the request is answered, and the check asserts that neither its title nor its id stands in the answer (d3).
 
 **Which rows need which part.** Three parts of PR B can be removed under 1b. This table is fixed now, so that a removal changes no row by judgement.
 
@@ -770,6 +773,13 @@ An independent review of PR B gave 11 more findings, before any run. Each has it
 | U7 | The set Q of 1d asks every name the grammar knows, not one name for each code. The written expectation of the age rule replaces the engine's own filter, a refused film may stand nowhere in an answer, and `--picks-only` fails on a page without a card. | The check used the code it checks. Stricter only. |
 | U7 | f2 saves the marks as a tap does and reads them as a request does. | With an invented exclude list the row passed when marks were ignored. |
 | U7 | `npm run recommend` asks through `answerRequest`, the path of the app. `scripts/__tests__/recommend-parity.test.ts` compares the three ways in. | The command line had a reading of its own: no unread text, no age rule for names, no day. |
+| U5, U7 | No rule reads a wish inside the scope of a negation (KTD1, Reading). Rows c61 to c74 and h12, h13, d3 to d5 are added. No row of before changed. | A second independent review found refusals read as wishes: "nothing like Parasite" gave films like it, and "no horror or psychological thrillers" asked for thrillers. A rule for the scope replaces one more list of forms. |
+| U5, U7 | "No horror and a comedy" leaves out horror and names "a comedy" as not used. "Anything but a French film" is named whole when the grammar does not know it. | It follows from the scope. A lost wish is said on the page; a refusal read as a wish is not. |
+| U5, U7 | The optional parser and the test for unread text get the text outside its negations. | Both read a refused word as a wish: the parser as a seed or a feel, the test as a known word that makes random letters readable. |
+| U5, U7 | An answer for a viewer under 18 shows "…" in place of a refused title inside a refusal. The fixed examples and hints of the pages name no film. | The typed phrase and the hint for "newer" repeated such a title. An adult still reads the words as typed. |
+| U5b, U7 | A typed "for the kids" is the part `company`, the form's "With kids" is `form_company`, and `understood.typedKids` says that the text asks for it. | One tap took both away. The limit of length and the one of fame are two items already. |
+| U5b, U7 | The closed line of limits shows the smallest length that holds, the seed's included. | It said "Any length" while "shorter" kept the films under the seed's length. |
+| U7 | 1d asks through `answerRequest`. | It called the core itself and passed the age rule on its own, so it could not see a route that loses the viewer. |
 
 ## Result
 

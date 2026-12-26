@@ -196,10 +196,21 @@ romcoms") leaves that genre out of the picks; its chip says Without.
 genre left out, a time limit and "less widely known" are read by one fixed grammar, and no pick breaks
 one. Each is an item of its own that can be taken back alone. A refusal holds for its whole list: "no
 westerns, musicals or horror" leaves out three genres. A limit in the text and the same limit in the
-form are two items. "Under 90 minutes" means 89 at most. "Less widely known"
+form are two items; so are "for the kids" in the text and "With kids" in the form. "Under 90 minutes" means 89 at most. "Less widely known"
 is a control of the filters too, and after 20 rated films it is offered under the picks. A film
 without a stored country or language passes no condition on it. "Russian" includes the Soviet Union,
 and the chip says so.
+
+**No word of a refusal is read as a wish.** A refusal goes from its negation word ("not", "no", "nothing",
+"without", "anything but") to the end of the clause: a comma, a semicolon, a full stop, "but" or the end of the
+text. "And" and "or" stay inside, and so does a comma of a list that goes on to an "or". Inside it only a refusal that the grammar
+knows whole applies. Every other word there is named above the films as not used. So "no horror and a
+comedy" leaves horror out and names "a comedy" as not used: write "no horror, a comedy" for both. The scope is
+defined once, in `src/server/negation-scope.ts`; the few forms that refuse less than their clause, such as "a
+not too scary Japanese thriller", are listed there.
+
+**No answer names a film the age rule refuses.** For a profile under 18, a title inside a refusal ("nothing
+like …") is shown as "…" (`src/server/refused-titles.ts`). The examples and hints of the pages name no film.
 
 **When fewer than five films fit, the page says so.** It shows the films that fit, says how many they are and
 names each limit of the request. A tap on a limit asks again without it. No limit leaves
@@ -379,7 +390,7 @@ read as in the app, so a company in the text wins over `--company`.
 
 `npm run eval:usability` holds the registered checks of the typed conditions on a copy of the catalogue:
 `--guard` compares the picks with the frozen lists, and `--check` asks 857 requests and tests every pick
-against the stored facts. The last numbers are in `eval/usability/result.json`.
+against the stored facts. It asks through the path of the app, with a test profile. The last numbers are in `eval/usability/result.json`.
 
 `eval:text` uses fixed labels. X1–X7 block `npm run eval:gate`; X8 reports the cinephile requests.
 These are measured readings, not a claim that every request is understood.
@@ -546,7 +557,7 @@ per data folder.
 | Route | Does |
 |---|---|
 | `POST /api/v1/session` | starts the anonymous profile of this browser and sets its cookie; with the cookie of a stored profile it changes nothing. Send `content-type: application/json`; a page of another origin gets 403. No other route starts a profile |
-| `POST /api/v1/recommend` | `{ moodId?, text?, maxRuntimeMin?, company?, familiarity?, seed?, k?, exclude?, drop?, taken? }` → five picks with reason lines; `familiarity: "less"` keeps only less widely known films, up to a fixed bound; `taken` lists the `whyKey` of the cards that stay, so a new card says something else; `drop` lists parts of the request to leave out, such as `runtime` or `newer`; `understood.unknown?` names words that set no limit; `understood.limits?` lists, when fewer than five films fit, each limit that can be taken away; `understood.without?` lists active never genres and `understood.ceiling?` reports the intensity ceiling. Without a profile the picks are not stored and `requestId` is `null` |
+| `POST /api/v1/recommend` | `{ moodId?, text?, maxRuntimeMin?, company?, familiarity?, seed?, k?, exclude?, drop?, taken? }` → five picks with reason lines; `familiarity: "less"` keeps only less widely known films, up to a fixed bound; `taken` lists the `whyKey` of the cards that stay, so a new card says something else; `drop` lists parts of the request to leave out, such as `runtime` or `newer`; `company` is the one the text names, and the form changes its own field; `understood.typedKids?` is true when the text itself asks for a film with kids; `understood.unknown?` names words that set no limit; `understood.limits?` lists, when fewer than five films fit, each limit that can be taken away; `understood.without?` lists active never genres and `understood.ceiling?` reports the intensity ceiling. Without a profile the picks are not stored and `requestId` is `null` |
 | `POST /api/v1/recommend/changed` | `{ requestId, ratingsBefore }` → `changedByRatings`: the shown films that the same request does not give with the earlier ratings; ranks only, stores nothing |
 | `GET /api/v1/search?q=&limit=` | films, series and the titles of matching people, with the profile's seen state and rating |
 | `GET /api/v1/stats` | counts, time on films and series, ratings, favourites, decades and a 12-month timeline |
@@ -1061,12 +1072,14 @@ beside a server of yours, but not beside the specs. A new state is one entry in 
   who made a film and what is spoken in it, not where it is set. A co-production counts for each of its
   countries.
 - **Typed conditions follow a fixed grammar.** After "no horror, thriller" the thriller is a wish, because a
-  comma alone starts a new one; "no horror or thriller" refuses both. "Nothing new and scary" leaves out
-  new films only. "No violence", "at least 90 minutes" and "between 90 and 120 minutes" are named as not used.
+  comma alone starts a new one; "no horror or thriller" refuses both. A refusal the grammar does not know is
+  named as not used and never guessed, so a wish joined to it with "and" is lost too: "nothing new and scary" sets no limit. "No violence", "at least 90 minutes" and "between 90 and 120 minutes" are named as not used.
 - **"Less widely known" beside other words** also ranks by the words themselves. The control in the form
   only sets the bound, so the order can differ.
 - **With kids and an adult's own words.** An adult who turns "With kids" on can type a film that is not for
   children: its title is shown, the picks stay suitable for children. The public API refuses such a title.
+- **Titles inside a refusal, under 18.** An ordinary word that is also the title of a refused film can become
+  "…" too. A title the catalogue does not have, or keeps hidden, stands as it was typed. An adult always reads the typed words.
 - **With loved eras, a page can hold two films of one series or genre more than usual**, when the eras have few
   films that fit. A short page with one genre can show fewer films of the loved eras than the catalogue has.
 - **Suitability data are incomplete.** Ratings do not cover every film. Estimated ages can differ

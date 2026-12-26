@@ -54,8 +54,12 @@ no releases yet.
   facts the catalog does not hold, such as "silent", are named.
 - With fewer than five films, Tonight shows those that fit, says how many they are and offers each limit
   for removal. A limit in the text and the same limit in the form are two items.
-- A refusal holds for its whole list ("no westerns, musicals or horror"), and a refused word never asks for
-  its contrary.
+- A refusal holds for its whole list ("no westerns, musicals or horror") and to the end of its clause. No word
+  in it is read as a wish: what the grammar does not know there is named as not used.
+- "For the kids" in the text and "With kids" in the form are two items, and one tap takes away one of them.
+- For a profile under 18, a refusal that names a film the picks refuse shows "…" in place of the title. The
+  examples and hints of the pages name no film.
+- The closed line of limits says the length that "shorter" comes to, not "Any length".
 - A typed country, language, left-out genre, time limit and "less widely known" are hard conditions: no
   pick breaks one. Each is one item of `understood.conditions` with an id, and `drop` with that id takes
   back that one only. "Under 90 minutes" now means 89 at most.
