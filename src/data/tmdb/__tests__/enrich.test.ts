@@ -483,7 +483,7 @@ describe('the commands', () => {
 
 describe('TMDB stays display-only', () => {
   /** What feeds or words a pick, beside the candidates and the reasons. */
-  const PICK_CODE = ['recommend-service', 'build-profile', 'profile', 'themes', 'theme-ids', 'scale-cache', 'search', 'parse-text', 'kids-words', 'text-names', 'request-parts', 'rating', 'overrides', 'conditions', 'text-words', 'releases', 'release-list', 'genre-order', 'suitability', 'lookup-rule', 'film-marks', 'about-answers', 'series'];
+  const PICK_CODE = ['recommend-service', 'build-profile', 'profile', 'themes', 'theme-ids', 'scale-cache', 'search', 'parse-text', 'kids-words', 'text-names', 'request-parts', 'rating', 'overrides', 'conditions', 'text-words', 'negation-scope', 'refusals', 'refused-titles', 'releases', 'release-list', 'genre-order', 'suitability', 'lookup-rule', 'film-marks', 'about-answers', 'series'];
   const RANKING_CODE = [...PICK_CODE.map((name) => `src/server/${name}.ts`), 'src/engine', 'src/server/candidates.ts', 'src/server/recommend-core.ts', 'src/server/reason-line.ts', 'src/server/reason-templates.ts', 'src/eval', 'src/data/axes', 'src/data/embed', 'src/data/releases', 'src/data/derive.ts', 'src/data/film-facts.ts', 'src/llm', 'src/server/public', 'src/app/api/public'];
   const files = (path: string): string[] => {
     const full = fromRoot(path);
