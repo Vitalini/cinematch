@@ -820,6 +820,12 @@ An independent review of PR B gave 11 more findings, before any run. Each has it
 | D2 | With words not used, a short list says "Only 3 films here meet the limits CineMatch used." The limits are named by the chips under "Understood as". | A list of limits in the sentence would repeat the chips. |
 | D2 | The lists of coming releases keep their own genres. | A release has only the genres of its feed, and no typed condition reaches it. |
 | D2 | The result table below is from before this unit. With it: 1a 0 differences, 1b passes with Precision@5 0.838, 1d 923 requests, 1842 pages, 7,010 picks and 0 broken conditions. | Eight rows are new (c75 to c82). |
+| D1 | The closed "More questions" row stands in the flow at every height. This replaces the U3 row above that keeps it over the Continue bar. | Over the form it covered the heading "Genres you love" and choices on a phone. |
+| D1 | "Show my picks" with no rating and no answer keeps the last request of the visit, of any kind. Without one it still opens the moods. This replaces the U3 row above. | The chosen mood was lost although nothing had replaced it. |
+| D1 | A limit changed in the open chooser marks its new list as not seen. The request that closes the chooser then shows page one of it. | The same request again is the next page, so the tap on the mood skipped five films that nobody had looked at. |
+| D1 | A list of countries or languages left out stays one condition with one id, `country_out:GB-US`; the page shows a chip for each code, and a removal such as `country_out:US` narrows the condition. | The registered rows, the public answers and the picks stay as they are. The rows of a page without films still take the whole list away. |
+| D1 | A list of wanted countries or languages stays one chip. | Any of them will do, so "From Denmark" beside "From Sweden" would say that a film must have both. "Russian" keeps "From Russia or the Soviet Union". |
+| D1 | The count of services after the cut stands in the button, "Show 12 more", which replaces "Show all". A service that is both to rent and to buy counts twice. | The list shows it twice, and the third line keeps its room for names. |
 
 ## Result
 

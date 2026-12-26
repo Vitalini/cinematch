@@ -199,7 +199,8 @@ rank a film or bring one in.
 **A typed condition holds.** A country ("from Japan", "nothing American"), a language ("in French"), a
 genre left out, a time limit and "less widely known" are read by one fixed grammar, and no pick breaks
 one. Each is an item of its own that can be taken back alone. A refusal holds for its whole list: "no
-westerns, musicals or horror" leaves out three genres. A limit in the text and the same limit in the
+westerns, musicals or horror" leaves out three genres. Each country or language left out has its own chip,
+and one can come back while the others stay out; a list of wanted ones ("Danish or Swedish") is one chip. A limit in the text and the same limit in the
 form are two items; so are "for the kids" in the text and "With kids" in the form. "Under 90 minutes" means 89 at most. "Less widely known"
 is a control of the filters too, and after 20 rated films it is offered under the picks. A film
 without a stored country or language passes no condition on it. "Russian" includes the Soviet Union,
@@ -226,7 +227,7 @@ asks again at once, and a failed request leaves the last films on the page.
 
 **"Show five more" gives the next page.** A full page offers five more films with the same limits and
 no title repeated from earlier pages. Asking the same request again also advances when a next page
-is available. Back to the first five restarts the request; rejected films stay out. When no film
+is available. A changed limit starts at the first five of the new list, also when the chooser is still open. Back to the first five restarts the request; rejected films stay out. When no film
 remains, the page says so and offers a restart.
 
 **No LLM at run time.** The default path uses rules, local embeddings and templates. Two optional
