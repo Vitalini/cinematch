@@ -166,7 +166,7 @@ function operationOf(row: Row): Json {
   };
 }
 
-const INFO = `Film picks for a mood, a wish or a film. A call needs no key, and the server saves no taste and no request history. For the rate limit it keeps caller addresses and call times in memory for a minute.
+const INFO = `Film picks for a mood, a wish or a film. A call needs no key, and the server saves no taste and no request history. For the rate limit it keeps caller addresses and call times in memory. It counts the last 60 seconds; older entries stay until the next permitted call.
 
 Facts are from Wikidata (CC0 1.0). Moods, axes, estimated ages and reasons are from CineMatch (CC0 1.0). Only \`film.excerpt\` is under another licence: CC BY-SA 4.0, with its credit in the answer.
 

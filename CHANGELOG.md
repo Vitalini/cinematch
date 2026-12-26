@@ -77,7 +77,8 @@ no releases yet.
   gives no picks, and `understood.notReady` names those conditions.
 - Loved eras choose the lead and at least four of the first five picks, and "Some tension" opens with a calm
   film, when enough films fit. "Like X" puts films that keep half of the genres of X first.
-- `npm run recommend` answers as the app does, with the same picks for the same request, profile and catalogue.
+- `npm run recommend` uses the parsing rules and the ranking core of the app. It never adds the optional LLM
+  reading, so its picks can differ from an app that has one.
 - The optional LLM parser reads the feel, the seed and the company of a text. It no longer sets a limit.
 - The public API answers with `understood.conditions`, `understood.unused` and `understood.notReady`.
 - About says where a profile is kept: on the server, opened by an anonymous cookie.

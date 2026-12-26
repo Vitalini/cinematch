@@ -40,6 +40,7 @@ one bar, on a phone and on a laptop. Select the folded request to reopen the con
 2. Read the chips under **Understood as**. They show what CineMatch read.
 3. Tap the remove mark of a chip to take that one part back. The rest of the sentence stays.
 4. Look for the words marked **Not used**. They set no limit, but can still affect the text match.
+   CineMatch does not list every word it could not read.
 
 "French" means the country a film comes from. "In French" means its language. "Under 90 minutes" means
 89 at most.

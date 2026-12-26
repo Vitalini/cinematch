@@ -4,7 +4,8 @@
 
 Another program can ask CineMatch for films at `/api/public/v1/`. The answer depends on the request
 alone: the API needs no key, reads no profile and sets no cookie. It saves no taste and no request history.
-For the [rate limit](#limits), the server keeps caller addresses and call times in memory for a minute. Your
+For the [rate limit](#limits), the server keeps caller addresses and call times in memory. It counts the last
+60 seconds. Older entries stay until the next permitted call, so an idle server can hold them until it stops. Your
 program keeps the ratings of its users and sends them with each request.
 
 - [Calls and examples](#calls-and-examples)

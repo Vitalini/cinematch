@@ -3,9 +3,11 @@
 [Front page](../README.md) · [All documentation](README.md)
 
 Copy `.env.example` to `.env`; each variable there has a comment. All external services are optional. Without
-their credentials the TMDB and LLM layers stay off, and the commands that fill them (`npm run tmdb:enrich`,
-`npm run tag:haiku`) print `SKIP: <reason>` and exit 0. `npm run tmdb:purge` needs no token: it deletes the
-stored TMDB rows and images.
+the key of its layer, `npm run tag:haiku` prints `SKIP: <reason>` and exits 0, and so does
+`npm run tmdb:enrich` when no server holds the data folder. When a server holds it, `tmdb:enrich` and
+`tmdb:purge` run on that server and need access to its admin; without access they stop with an error. The
+enrichment then uses the settings of the server. `npm run tmdb:purge` needs no TMDB token: it deletes the stored
+TMDB rows and images.
 
 - [The optional layers](#the-optional-layers)
 - [TMDB: rules and what it can see](#tmdb-rules-and-what-it-can-see)
@@ -60,10 +62,11 @@ All of them are off by default.
   2. Save an approved TMDB logo as `public/tmdb-logo.svg` **before** the server starts: a file that
      comes later is not served until a restart. The repository does not hold the logo. Without it no image shows.
   3. Run `npm run tmdb:enrich`. It asks TMDB for the rating and the image paths of the films. It downloads
-     no image. A running server with its admin on does the work itself, as the job `tmdb-enrich`.
-     Only the server reads `.env.local`. A command in a terminal does not: put `TMDB_API_TOKEN` in the
-     environment of that terminal, else the command prints `SKIP` and stores nothing. The same holds for
-     `DATABASE_URL`, and for the `ADMIN_TOKEN` of a running server.
+     no image. When a running server holds the data folder, the server does the work, as the job `tmdb-enrich`,
+     with its own token. Its admin must be on, else the command stops with an error.
+     Only the server reads `.env.local`. A command in a terminal does not. With no server, put `TMDB_API_TOKEN`
+     in the environment of that terminal, else the command prints `SKIP` and stores nothing. `DATABASE_URL`, and
+     the `ADMIN_TOKEN` of a running server that asks for one, must be in that environment too.
   4. Open the app. The server fetches an image when a page first needs it. The browser asks only your
      server. When the image host is slow or fails, the film keeps its drawn scene.
 

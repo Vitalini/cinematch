@@ -52,9 +52,10 @@ takes those parts away (`src/server/request-parts.ts`). An id of `understood.con
 `country_in:JP`, takes away that one condition (`src/server/conditions.ts`). A length, a company or a
 `familiarity` sent in its own field stays. The embedded text does not change. A limit chosen in the form is
 cleared in the form itself. When fewer than five films pass, the page shows them, says how many they are,
-and offers each limit for removal (`understood.limits`); no limit leaves by itself. The words the catalog
-knows nothing about are a fixed list in `parse-text.ts`: they are named and set no limit, but the text match
-still reads them.
+and offers each limit for removal (`understood.limits`); no limit leaves by itself. `understood.unused` names
+only some phrases that the grammar does not support: what the catalogue holds no fact about is a fixed list in
+`parse-text.ts`. Other unread words are not named. Neither kind sets a hard limit, but both can still affect the
+text match.
 
 ## Known limits
 

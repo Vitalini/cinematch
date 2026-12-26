@@ -37,7 +37,7 @@ flowchart TD
 | Semantic vectors | Every film's text (title, description, genres, directors, plot) is a 768-dimension vector from `bge-base-en-v1.5`, computed on your machine at setup. Retrieval uses pgvector inside PGlite. | `src/data/embed/`, `src/server/candidates.ts` |
 | Mood fit | Four mood axes (tone, pace, intensity, complexity) and mood fits come from `catalog/film-tags.jsonl`. Films without tags use the zero-shot fallback. | `src/data/axes/`, `src/engine/moods.ts` |
 | Taste vector | Loved films, legacy ratings of 8 or more and the watchlist add up to a taste vector; dislikes pull it away. It was OK excludes a film without tuning taste. Taste reaches half its weight at two ratings. | `src/server/profile.ts`, `src/engine/weights.ts` |
-| Ranking | A weighted score of taste, mood, quality, popularity and content similarity, then maximal marginal relevance for variety, with at most two films per series or primary genre while enough films fit. | `src/engine/score.ts`, `src/engine/mmr.ts` |
+| Ranking | A weighted score of taste, mood, quality, popularity and content similarity, then maximal marginal relevance for variety, with at most two films per series, primary genre or era by default. A request limited to a list of films, such as those of one person, has no genre or era cap. The caps give way when fewer than five films would show. | `src/engine/score.ts`, `src/engine/mmr.ts` |
 | Reasons | Every pick carries structured reason facts ("close to a film you loved", "fits the mood"). Templates turn the strongest one into a line on the card, or two words for how the film feels. The cards of one page do not repeat a line. | `src/engine/reasons.ts`, `src/server/reason-line.ts` |
 
 The engine in `src/engine/` is pure: no database, model, network, clock or randomness. The same
@@ -197,8 +197,10 @@ like …") is shown as "…" (`src/server/refused-titles.ts`). The examples and 
 
 ### One reader for every interface
 
-The app, the public API and `npm run recommend` use the same reader and the same ranking core. Age rules, the profile,
-the options and the catalogue can change the picks. `--text` is read as in the app, so a company in the text wins over `--company`.
+The app, the public API and `npm run recommend` share the parsing rules and the ranking core. Only the app can add
+the optional LLM reading. Age rules, the profile, the options, the date and the catalogue can change the picks.
+A company in the text wins over the company sent beside it (`--company` on the command line), unless either of
+them is kids: then kids wins.
 
 The [app API](app-api.md#requests-again-with-drop) describes how a part of a request is taken back.
 [Limitations](limitations.md#typed-requests) lists what the grammar does not read, and
