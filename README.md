@@ -192,8 +192,10 @@ picks. Text that was not understood gets a search link; a near title offers a co
 silently choosing a film. Other words can match by meaning. A negated genre ("not a western", "no
 romcoms") leaves that genre out of the picks; its chip says Without. It is checked against what the film is, not only
 against its ranking genres: a "romantic comedy" is a romance too, and a film that Wikidata calls animated, or
-whose article defines it as one ("is a 1999 American animated film"), is animated. Only that definition in the
-first sentence counts, so a film without such a sentence can miss a kind. The lists of new releases follow the
+whose article defines it as one ("is a 1999 American animated film"), is animated. From the article only the
+film's own defining phrase counts: in the first sentence, the words from "is a" to "film". These wider kinds are a
+best effort: a film can miss a kind, and then a genre you left out can still let it through. The article never
+removes a film for a kind that this phrase does not state. The lists of new releases follow the
 same rule; a release outside the catalog has only the genres of its feed. The `kinds` step of the setup stores these wider kinds;
 in a catalog from before it, run `npm run setup -- --only kinds`. They only leave films out. They never
 rank a film or bring one in.
@@ -229,7 +231,8 @@ asks again at once, and a failed request leaves the last films on the page.
 
 **"Show five more" gives the next page.** A full page offers five more films with the same limits and
 no title repeated from earlier pages. Asking the same request again also advances when a next page
-is available. A changed limit starts at the first five of the new list, also when the chooser is still open. Back to the first five restarts the request; rejected films stay out. When no film
+is available. A changed limit starts at the first five of the new list, also when the chooser is still open. A tap on
+a limit that already holds changes nothing. Back to the first five restarts the request; rejected films stay out. When no film
 remains, the page says so and offers a restart.
 
 **No LLM at run time.** The default path uses rules, local embeddings and templates. Two optional
