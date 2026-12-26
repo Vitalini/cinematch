@@ -32,7 +32,8 @@ Start in a clone of this repository, at its root.
 
 [Try the small demo first](docs/setup.md#quick-demo): it has 48 films and skips the long build.
 
-For the full catalogue, plan for about 45 minutes for the article fetch alone and about 700 MB of disk.
+For the full catalogue, plan for about 45 minutes for the article fetch alone. Its data, cache and model take
+about 700 MB of disk, in addition to the dependencies and build files.
 The build downloads a model and takes its facts from Wikidata and English Wikipedia.
 
 ```sh
@@ -137,7 +138,8 @@ This excerpt of an answer comes from the 48-film demo. It shows one of five item
   "items": [{
     "title": "Coco",
     "runtimeMin": 109,
-    "reason": "Light tone and steady pace."
+    "reason":
+      "Light tone and steady pace."
   }],
   "audience": {
     "ageBand": "adult",
@@ -158,7 +160,9 @@ Have a stdio host launch this from the repository root, then ask it to use `reco
   "mcpServers": {
     "cinematch": {
       "command": "npm",
-      "args": ["run", "--silent", "mcp"],
+      "args": [
+        "run", "--silent", "mcp"
+      ],
       "env": {
         "CINEMATCH_URL":
           "http://127.0.0.1:4310"
