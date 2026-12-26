@@ -25,16 +25,14 @@ function modifierText(m: SeedModifier, title: string, limits: Understood['seedLi
 }
 
 /** The limits of the form, which hold beside the typed ones. */
-type FormLimits = Pick<RecommendBody, 'maxRuntimeMin' | 'familiarity'>;
+type FormLimits = Pick<RecommendBody, 'maxRuntimeMin' | 'familiarity' | 'company'>;
 interface Options {
   /** The page says the mood or the film, so it is left out. */
   named?: boolean;
   form?: Partial<FormLimits>;
-  /** The text asks for a film with kids, so its chip can take that back. */
-  typedKids?: boolean;
 }
 
-function understoodChips(u: Understood, { named = false, form = {}, typedKids = false }: Options): Chip[] {
+function understoodChips(u: Understood, { named = false, form = {} }: Options): Chip[] {
   const chips: Chip[] = [];
   const add = (text: string, chip: Omit<Chip, 'text'> = {}) => chips.push({ text, ...chip });
   if (u.seed && !named) {
@@ -53,9 +51,11 @@ function understoodChips(u: Understood, { named = false, form = {}, typedKids = 
   for (const word of u.applied ?? []) add(t.understood.applied[word], { part: word, testId: 'understood-applied', value: word });
   if (form.maxRuntimeMin != null) add(t.understood.runtime(form.maxRuntimeMin), { part: 'runtime', testId: 'understood-runtime', value: 'runtime' });
   for (const c of u.conditions ?? []) if (c.kind === 'minutes') add(t.understood.runtime(c.max), { part: c.id, testId: 'understood-runtime', value: c.id });
-  // The company of the form changes in the limits. A typed With kids has no other control, and on a page short of films it is one of the limits.
-  const kids = u.limits?.includes('company') || (typedKids && u.company === 'kids');
-  if (!named || kids) add(t.company[u.company], { part: kids ? 'company' : undefined, testId: 'understood-company' });
+  // A typed With kids has no other control. The company of the form changes in the limits, so its chip leaves only beside the typed one or on a page short of films.
+  if (u.typedKids) add(t.company.kids, { part: 'company', testId: 'understood-company', value: 'company' });
+  const formKids = u.company === 'kids' && (u.limits?.includes('form_company') || (u.typedKids && form.company === 'kids'));
+  if (formKids) add(t.company.kids, { part: 'form_company', testId: 'understood-company', value: 'form_company' });
+  else if (!named && !u.typedKids) add(t.company[u.company], { testId: 'understood-company' });
   if (u.includeDocumentaries) add(t.understood.documentaries, { part: 'documentaries', testId: 'understood-documentaries' });
   if (form.familiarity) add(t.understood.lesserKnown, { part: 'familiarity', testId: 'understood-lesser-known', value: 'familiarity' });
   if (u.conditions?.some((c) => c.kind === 'less_known')) add(t.understood.lesserKnown, { part: 'lesser_known', testId: 'understood-lesser-known', value: 'lesser_known' });

@@ -114,7 +114,7 @@ describe('understood chips', () => {
         { phrase: 'Le Salaire', reason: 'no_title' },
       ],
     });
-    expect(html).toContain('data-testid="understood-dropped" data-reason="needs_film">Not used: “newer”. It needs a film to compare with, such as “like Arrival but newer”.<');
+    expect(html).toContain('data-testid="understood-dropped" data-reason="needs_film">Not used: “newer”. It needs a film to compare with: type “like”, the title, then “but newer”.<');
     expect(html).toContain('data-reason="conflict">“dark” conflicts with “light” and was left out<');
     expect(html).toContain('data-reason="no_title">No film called “Le Salaire” in the catalog<');
     expect(notUsed({ company: 'solo' })).toBe('');
@@ -146,12 +146,19 @@ describe('understood chips', () => {
   });
 
   it('lets a typed With kids leave on a full page too', () => {
-    expect(render({ company: 'kids' }, { typedKids: true })).toContain(removable('understood-company', t.company.kids));
+    expect(render({ company: 'kids', typedKids: true })).toContain(removable('understood-company', t.company.kids, 'company'));
     expect(render({ company: 'kids' })).not.toContain('<button');
   });
 
+  it('h12: gives With kids of the text and of the form a chip each', () => {
+    const html = render({ company: 'kids', typedKids: true }, { form: { company: 'kids' } });
+    for (const part of ['company', 'form_company']) expect(html).toContain(removable('understood-company', t.company.kids, part));
+    expect(html.match(/understood-company/g)).toHaveLength(2);
+    for (const one of [render({ company: 'kids', typedKids: true }, { form: { company: 'solo' } }), render({ company: 'kids' }, { form: { company: 'kids' } })]) expect(one.match(/understood-company/g)).toHaveLength(1);
+  });
+
   it('lets With kids leave only while it leaves the page short', () => {
-    expect(render({ company: 'kids', limits: ['company'] }, { named: true })).toContain(removable('understood-company', t.company.kids));
+    expect(render({ company: 'kids', limits: ['form_company'] }, { named: true })).toContain(removable('understood-company', t.company.kids, 'form_company'));
     expect(render({ company: 'kids' })).toContain(`data-testid="understood-company">${t.company.kids}<`);
   });
 

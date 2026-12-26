@@ -19,7 +19,9 @@ export const REQUEST_PARTS = [
   ...APPLIED_WORDS,
   // No part any more: each genre left out has an id of its own. An older page can still send it, and it changes nothing.
   'without',
+  // With kids as the text says it; the company of the form is `form_company`, which the page clears itself.
   'company',
+  'form_company',
   'documentaries',
   'lesser_known',
   // "Less widely known" of the form; the typed words are the condition `lesser_known`. The page clears the field itself.
@@ -133,7 +135,7 @@ export function readingWithout(parsed: ParsedText, parts: readonly Removal[]): P
  * profile keeps out anyway, so a removal of the typed one frees none either. "runtime" is the time
  * limit of the form; each typed one has its own id.
  */
-export function limitsOf(request: RecommendRequest, { form, kids, never, applied = [], conditions = [] }: Asked & { form: Form; kids: boolean; never: readonly string[] }): Removal[] {
+export function limitsOf(request: RecommendRequest, { form, kids, never, applied = [], conditions = [] }: Asked & { form: Form; kids: { typed?: boolean; form?: boolean }; never: readonly string[] }): Removal[] {
   return [
     ...(request.seed?.modifiers ?? []),
     ...(request.onlyIds ? (['person'] as const) : []),
@@ -145,6 +147,7 @@ export function limitsOf(request: RecommendRequest, { form, kids, never, applied
     // "Not scary" stands among the rule words.
     ...conditions.flatMap((c) => (c.id === 'not_scary' || (c.kind === 'genre_out' && never.includes(c.genre)) ? [] : [c.id])),
     ...(form.lesserKnown ? (['familiarity'] as const) : []),
-    ...(kids ? (['company'] as const) : []),
+    ...(kids.typed ? (['company'] as const) : []),
+    ...(kids.form ? (['form_company'] as const) : []),
   ];
 }

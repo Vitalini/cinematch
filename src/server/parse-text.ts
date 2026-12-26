@@ -183,7 +183,7 @@ function firstHit(phrases: readonly string[], look: (phrase: string) => TitleHit
 const escapeRegExp = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 /** Where the catalog title of the text's seed phrase stands in the text, or null. */
-function titleSpan(text: string, names: TextNames): [number, number] | null {
+export function titleSpan(text: string, names: TextNames): [number, number] | null {
   const seed = parseSeed(text);
   const found = seed && firstHit(seed.titles, (t) => names.title(t));
   const m = found && text.match(new RegExp(words(found.phrase).map(escapeRegExp).join('\\s+'), 'i'));

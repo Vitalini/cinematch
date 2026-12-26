@@ -32,7 +32,9 @@ function rowName(part: Removal, u: Understood): string {
     case 'runtime':
       return beside('minutes:') ? copy.formMinutes : copy.runtime;
     case 'company':
-      return copy.company;
+      return beside('form_company') ? copy.typedCompany : copy.company;
+    case 'form_company':
+      return beside('company') ? copy.formCompany : copy.company;
     case 'lesser_known':
       return beside('familiarity') ? copy.typedLesserKnown : copy.lesserKnown;
     case 'familiarity':

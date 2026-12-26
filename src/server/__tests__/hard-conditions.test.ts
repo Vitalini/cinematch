@@ -30,12 +30,16 @@ const films = (n: number, over: Partial<Candidate> = {}) => Array.from({ length:
 
 interface Setting extends Partial<Pick<CoreInput, 'explicit' | 'allowed' | 'refuseSeries'>>, Partial<Pick<CoreDeps<CoreFilm>, 'originReady'>> {
   first?: FirstReading;
+  /** Takes the text the optional parser gets. */
+  read?(text: string): void;
+  /** The words the catalogue knows; without it, all. */
+  knows?: readonly string[];
   profile?: Partial<RecommendProfile>;
 }
 type Asked = CoreInput['body'];
 
 /** Asks the core about `catalogue`. `named`: films a text can name by title. */
-function core(catalogue: readonly Candidate[], { first, profile = {}, originReady, ...rest }: Setting = {}, named: ReadonlyArray<{ id: string; title: string; year: number }> = []) {
+function core(catalogue: readonly Candidate[], { first, read, knows, profile = {}, originReady, ...rest }: Setting = {}, named: ReadonlyArray<{ id: string; title: string; year: number }> = []) {
   const byId = new Map(catalogue.map((c) => [c.id, c]));
   const titles = new Map(named.map((n) => [n.id, n.title]));
   const index = buildIndex(named.map((n) => ({ ...n, kind: 'film' as const, sitelinks: 100, embedded: true, hidden: false })), []);
@@ -47,8 +51,8 @@ function core(catalogue: readonly Candidate[], { first, profile = {}, originRead
         embedder: async () => embedder,
         searchIndex: async () => index,
         films: async (ids) => ids.flatMap((id) => (byId.has(id) ? [{ id, title: titles.get(id) ?? id, year: byId.get(id)!.year, runtimeMin: byId.get(id)!.runtimeMin, genres: byId.get(id)!.genres }] : [])) as never,
-        knowsWord: async () => true,
-        ...(first && { parseFirst: async () => first }),
+        knowsWord: async (words) => !knows || words.some((w) => knows.includes(w)),
+        ...((first || read) && { parseFirst: async (text: string) => (read?.(text), first ?? null) }),
         ...(originReady && { originReady }),
       },
       { body, today: TODAY, profile: async () => ({ ...input().profile, ...profile }), ...rest },
@@ -169,6 +173,42 @@ describe('h8: the optional parser of the app decides no condition', () => {
       for (const key of KEYS) expect(both.understood[key], `${id} ${key}`).toEqual(rules.understood[key]);
       if (id === 'c02') expect(both.ids).toEqual([thriller.id]);
     }
+  });
+});
+
+describe('the optional parser reads no refused word', () => {
+  it.each([
+    ['a comedy, nothing like Parasite', 'a comedy'],
+    ['a slow thriller, not American', 'a slow thriller'],
+    ['nothing scary', undefined],
+    ['a quiet drama', 'a quiet drama'],
+  ])('%s', async (text, wish) => {
+    const got: string[] = [];
+    await core(films(5), { read: (t) => got.push(t.replace(/[\s,]+$/, '')) })({ text });
+    expect(got).toEqual(wish == null ? [] : [wish]);
+  });
+});
+
+describe('h12: the typed "for the kids" and the "With kids" of the form are two items', () => {
+  const pool = films(2);
+  const { text } = bodyOf('c63');
+  const read = async (body: Partial<Asked>, stated?: StatedTaste) => {
+    const { understood } = await core(pool, { profile: { stated } })({ text, ...body });
+    return [understood.company, understood.typedKids ?? false, understood.limits!.filter((l) => l.endsWith('company'))];
+  };
+
+  it('no single removal clears both', async () => {
+    expect(await read({ company: 'kids' })).toEqual(['kids', true, ['company', 'form_company']]);
+    expect(await read({ company: 'kids', drop: ['company'] })).toEqual(['kids', false, ['form_company']]);
+    // The page clears its own field; an id of the form in `drop` changes nothing.
+    expect(await read({ company: 'solo' })).toEqual(['kids', true, ['company']]);
+    expect(await read({ company: 'kids', drop: ['form_company'] })).toEqual(['kids', true, ['company', 'form_company']]);
+    expect(await read({ company: 'solo', drop: ['company'] })).toEqual(['solo', false, []]);
+  });
+
+  it('the kids of the "About you" answers count as those of the form', async () => {
+    const stated: StatedTaste = { watchWith: ['kids'], lovedGenres: [], neverGenres: [], eras: [], intensity: null };
+    expect(await read({}, stated)).toEqual(['kids', true, ['company', 'form_company']]);
   });
 });
 
@@ -304,5 +344,54 @@ describe('d2: a named film that the age of the viewer refuses', () => {
     const whole = JSON.stringify(answer, (key, value: unknown) => (key === 'queryVector' ? undefined : value));
     expect(whole).not.toContain(title);
     expect(whole).not.toContain(id);
+  });
+});
+
+describe('d3: a refusal that names a film the age of the viewer refuses', () => {
+  const comedies = films(6, { genres: ['comedy'], primaryGenre: 'comedy' });
+  const { filmId: id, title } = rowOf('c61').expect.refusedFilm!;
+  const named = [
+    { id, title, year: 2019 },
+    { id: 'Q71', title: 'Trouble Every Day', year: 2001 },
+    { id: 'Q72', title: 'Kids', year: 1995 },
+    { id: comedies[0]!.id, title: 'Paddington', year: 2014 },
+  ];
+  const secrets = [title, 'trouble every', id, 'Q71', 'Q72'];
+  const child = { profile: { viewer: { birthYear: 2014, refYear: 2026 } }, allowed: async () => new Set(comedies.map((c) => c.id)), refuseSeries: true };
+  const ask = (over: Setting) => core(comedies, over, named);
+  const phrases = ({ understood: u }: Awaited<ReturnType<ReturnType<typeof ask>>>) => [...(u.unknown ?? []), ...(u.dropped ?? []).flatMap((d) => [d.phrase, d.with ?? ''])].filter(Boolean);
+
+  it.each([
+    [rowOf('c61').text],
+    ['a comedy, nothing like parasite'],
+    ['a comedy, nothing like Parasite or Trouble Every Day'],
+    ['a comedy but not Parasite'],
+    ['a comedy, not trouble every day'],
+    ['a comedy, nothing similar to Trouble Every'],
+    ["a comedy, I don't want Kids or Parasite (2019)"],
+    ['a comedy, except for Trouble Every Day 2001'],
+  ])('%s', async (text) => {
+    const plain = await ask(child)({ text: 'a comedy' });
+    const answer = await ask(child)({ text });
+    expect([...answer.ids].sort()).toEqual([...plain.ids].sort());
+    const whole = JSON.stringify(answer, (key, value: unknown) => (key === 'queryVector' ? undefined : value)).toLowerCase();
+    for (const secret of secrets) expect(whole, secret).not.toContain(secret.toLowerCase());
+    expect(phrases(answer).join()).not.toMatch(/kids/i);
+    // An adult reads what was typed.
+    for (const phrase of phrases(await ask({})({ text }))) expect(text).toContain(phrase);
+  });
+
+  it('keeps a title the viewer may see, and the words that name no film', async () => {
+    expect(phrases(await ask(child)({ text: 'a comedy, nothing like Paddington' }))).toEqual(['nothing like Paddington']);
+    expect(phrases(await ask(child)({ text: 'a comedy, not for kids' }))).toEqual(phrases(await ask({})({ text: 'a comedy, not for kids' })));
+    expect(phrases(await ask(child)({ text: 'a comedy, nothing like Parasite' }))).toEqual(['nothing like …']);
+  });
+});
+
+describe('unread text', () => {
+  it('does not become readable through a word it refuses', async () => {
+    const ask = core(films(5), { knows: ['sea', 'nothing'] });
+    const unclear = async (text: string) => (await ask({ text })).understood.unclear ?? false;
+    expect(await Promise.all(['asdfgh', 'asdfgh, nothing like the sea', 'the sea, nothing like asdfgh'].map(unclear))).toEqual([true, true, false]);
   });
 });

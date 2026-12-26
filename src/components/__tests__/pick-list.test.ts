@@ -112,6 +112,10 @@ describe('a request answered with no picks', () => {
     const both = answer({ conditions: [...minutes, { id: 'lesser_known', kind: 'less_known' }], limits: ['runtime', 'minutes:99', 'minutes:60', 'lesser_known', 'familiarity'] });
     for (const row of ['Without the typed limit of 99 min', 'Without the typed limit of 60 min', 'Without the length in the limits', t.nothingFits.typedLesserKnown, t.nothingFits.formLesserKnown]) expect(both).toContain(row);
     for (const row of [t.nothingFits.runtime, t.nothingFits.lesserKnown]) expect(both).not.toContain(row);
+    const kids = answer({ limits: ['company', 'form_company'] });
+    for (const row of [t.nothingFits.typedCompany, t.nothingFits.formCompany]) expect(kids).toContain(row);
+    expect(kids).not.toContain('>Without kids<');
+    for (const one of ['company', 'form_company'] as const) expect(answer({ limits: [one] })).toContain('Without kids');
     expect(answer({ limits: ['runtime'] })).toContain('Any length');
     expect(answer({ limits: ['familiarity'] })).toContain('Include better-known films');
   });

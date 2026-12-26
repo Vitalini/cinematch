@@ -16,7 +16,7 @@ import { PICKS_K } from './pick-chain.ts';
 import { PickList, type DidYouMean } from './PickList.tsx';
 import { ReleaseEntry, ReleaseLine, ReleasePill, ReleaseShelf, showReleases } from './ReleaseShelf.tsx';
 import { ReleaseStrip } from './ReleaseStrip.tsx';
-import { companyField, keptCompany, tonightProfile, withTitle, type Preset } from './tonight-request.ts';
+import { appliedMinutes, companyField, formWithout, isFormPart, keptCompany, tonightProfile, withTitle, type Limits, type Preset } from './tonight-request.ts';
 import { hasEarlierRatings, keepRequest, lastRequest, likeQuery, markShown, requestBody, takeEarlierRatings, wasShown, withLastLimits, type Query, type TonightRequest } from './tonight-session.ts';
 import { Theatre } from './Theatre.tsx';
 import { SeedModifiers, type OfferedModifier } from './SeedModifiers.tsx';
@@ -26,9 +26,6 @@ import { usePicks } from './usePicks.ts';
 import { usePageMarks } from './useRatings.ts';
 import { useReleases, useVisitBefore } from './useReleases.ts';
 import { dismissFirstRun, parseSummary, storedSummary, TASTE_NOTE_SCRIPT, type Summary } from './visitor.ts';
-
-/** The limits of the form. */
-type Limits = Pick<TonightRequest, 'runtime' | 'company' | 'chosen' | 'familiarity'>;
 
 const noSubscribe = () => () => {};
 
@@ -213,17 +210,11 @@ export function Tonight({ like = null, unknown = false }: { like?: SeedFilm | nu
   /** The same request without one part: a chip's remove mark, or a row of a request no film fits. */
   const dropPart = (part: Removal) => {
     if (!query) return;
-    // The form clears its own field, and a film request its modifiers. A company typed in the text brings the one of the form back.
-    const form: Limits = {
-      runtime: part === 'runtime' ? 'any' : runtime,
-      company: part === 'company' && company !== 'couple' ? 'solo' : company,
-      chosen: part !== 'company' && chosen,
-      familiarity: part === 'familiarity' ? 'any' : familiarity,
-    };
+    // The form clears its own field, and a film request its modifiers.
+    const form = formWithout(formLimits, part);
     setLimits(form);
-    const formOnly = part === 'runtime' || part === 'familiarity';
     if (query.kind === 'like' && query.modifiers.some((m) => m === part)) void ask({ ...query, modifiers: query.modifiers.filter((m) => m !== part) }, form, drop);
-    else void ask(query, form, formOnly ? drop : [...new Set([...drop, part])]);
+    else void ask(query, form, isFormPart(part) ? drop : [...new Set([...drop, part])]);
   };
   const showLessKnown = () => {
     if (!query) return;
@@ -252,11 +243,11 @@ export function Tonight({ like = null, unknown = false }: { like?: SeedFilm | nu
   };
   const understood = view.status === 'done' && !view.failed ? view.data.understood : undefined;
   // A sentence can name a length or a company, so its line shows the limits of the answer.
-  const limits = understood && query?.kind === 'text' ? limitsLine(understood.maxRuntimeMin ?? null, understood.company, understood.lesserKnown) : limitsLine(minutesOf(runtime), company, familiarity === 'less');
+  const limits = understood && query?.kind === 'text' ? limitsLine(appliedMinutes(understood), understood.company, understood.lesserKnown) : limitsLine(appliedMinutes(understood, minutesOf(runtime)), company, familiarity === 'less');
   // "Something for the kids" sets With kids for its films, so for the new releases too, also while the same request loads again.
   // Until its first answer the words decide; the answer then corrects a title like "The Addams Family".
   const shown = view.status === 'done' ? view : view.status === 'loading' ? view.kept : undefined;
-  const saysKids = query?.kind === 'text' && (shown?.request.text === query.text ? shown.data.understood?.company === 'kids' : kidsPhrase(query.text) != null);
+  const saysKids = query?.kind === 'text' && (shown?.request.text === query.text ? shown.data.understood?.typedKids === true : kidsPhrase(query.text) != null);
   const typedKids = saysKids && !drop.includes('company');
   const shelfCompany = companyField(typedKids ? 'kids' : company, preset?.company ?? null, { dropped: drop.includes('company') }).company;
   const releases = useReleases(settled, { window: 'now', order: 'views', company: shelfCompany });
@@ -338,7 +329,7 @@ export function Tonight({ like = null, unknown = false }: { like?: SeedFilm | nu
                   <p className="ratings-line" data-testid="ratings-line" data-waiting={awaitsChanged || (compared && !changedLine) || undefined}>
                     {changedLine}
                   </p>
-                  <UnderstoodChips understood={understood} named={query.kind !== 'text'} form={view.status === 'done' ? view.request : undefined} typedKids={typedKids} onDrop={dropPart}>
+                  <UnderstoodChips understood={understood} named={query.kind !== 'text'} form={view.status === 'done' ? { ...view.request, company: company ?? undefined } : undefined} onDrop={dropPart}>
                     {query.kind === 'like' && <SeedModifiers value={query.modifiers} onChange={changeModifiers} />}
                   </UnderstoodChips>
                 </div>

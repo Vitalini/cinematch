@@ -266,7 +266,7 @@ export const en = {
     titleEnd: 'tonight?',
     moodLegend: 'Pick a mood',
     textLabel: 'Or in your own words',
-    textPlaceholder: 'like Arrival, but newer',
+    textPlaceholder: 'a quiet drama from Japan',
     textSubmit: 'Find',
     /** The folded request: its name for assistive tech, a typed sentence as it shows, and the way back to the chooser. */
     request: 'Your request',
@@ -451,7 +451,7 @@ export const en = {
     notUsed: (words: readonly string[]) => `Not used: ${words.map((w) => `“${w}”`).join(', ')} as a limit. CineMatch does not know this about its films.`,
     /** A phrase that was read and left out, with the reason; `other` is the earlier word a conflicting one loses to. */
     dropped: {
-      needs_film: (p: string) => `Not used: “${p}”. It needs a film to compare with, such as “like Arrival but ${p}”.`,
+      needs_film: (p: string) => `Not used: “${p}”. It needs a film to compare with: type “like”, the title, then “but ${p}”.`,
       conflict: (p: string, other: string) => `“${p}” conflicts with “${other}” and was left out`,
       not_supported: (p: string) => `“${p}” cannot be applied yet`,
       series: (p: string) => `Series are not recommended, so “${p}” was left out`,
@@ -475,6 +475,9 @@ export const en = {
     years: 'Any year',
     genres: 'Any genre',
     company: 'Without kids',
+    /** The text and the form both ask for a film with kids. */
+    typedCompany: 'Without the typed “with kids”',
+    formCompany: 'Without “With kids” in the limits',
     lesserKnown: 'Include better-known films',
     /** The text and the form both ask for less widely known films. */
     typedLesserKnown: 'Without the typed “less widely known”',
@@ -975,7 +978,7 @@ export const en = {
       title: 'Titles',
       lead: 'Find a film or a series, fix its facts and mood axes, hide it or delete it.',
       search: 'Search titles',
-      searchPlaceholder: 'Title, e.g. Arrival',
+      searchPlaceholder: 'A film title',
       filters: 'Filters',
       kind: 'Kind',
       kinds: { all: 'All', film: 'Films', series: 'Series' } as Record<string, string>,
@@ -1032,7 +1035,7 @@ export const en = {
       title: 'Add a title',
       lead: 'Search Wikidata by name, or paste a Q-id or an English Wikipedia link. The title is ingested in the running server.',
       label: 'Name, Q-id or Wikipedia link',
-      placeholder: 'e.g. Upstream Color, Q7899323 or a Wikipedia link',
+      placeholder: 'A title, a Wikidata id or a Wikipedia link',
       searching: 'Searching Wikidata…',
       noResults: 'Wikidata has no item with that name.',
       noArticle: 'That link does not lead to an English Wikipedia article with a Wikidata item.',

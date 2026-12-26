@@ -2,6 +2,8 @@ import { presetCompany } from '../engine/about.ts';
 import { anyRule, minorRule } from '../engine/age.ts';
 import type { Company } from '../engine/types.ts';
 import type { AboutYou } from '../server/about-answers.ts';
+import type { Understood } from '../server/recommend-core.ts';
+import type { Removal } from '../server/request-parts.ts';
 import { api } from './api-client.ts';
 import { LOAD_LIMIT_MS } from './LoadState.tsx';
 import type { TonightRequest } from './tonight-session.ts';
@@ -48,6 +50,27 @@ export const companyField = (chip: Company | null, preset: Company | null, { dro
  */
 export const keptCompany = (kept: Pick<TonightRequest, 'company' | 'chosen' | 'preset' | 'drop'>, preset: Company | null): Company | null =>
   kept.company === null || (kept.company === kept.preset?.company && !kept.chosen && !kept.drop.includes('company')) ? preset : kept.company;
+
+/** The limits of the form. */
+export type Limits = Pick<TonightRequest, 'runtime' | 'company' | 'chosen' | 'familiarity'>;
+
+/** The parts that are fields of the form: the page clears them itself and never sends them as taken back. */
+const FORM_PARTS: readonly Removal[] = ['runtime', 'form_company', 'familiarity'];
+export const isFormPart = (part: Removal) => FORM_PARTS.includes(part);
+
+/** The form once `part` is taken back. A part of the text leaves the form as it is, so one tap never clears what both say. */
+export const formWithout = (form: Limits, part: Removal): Limits => ({
+  runtime: part === 'runtime' ? 'any' : form.runtime,
+  company: part === 'form_company' ? 'solo' : form.company,
+  chosen: part !== 'form_company' && form.chosen,
+  familiarity: part === 'familiarity' ? 'any' : form.familiarity,
+});
+
+/** The longest running time the picks keep: the length of the request, or what "shorter" comes to for its film when that is less; null for any. */
+export function appliedMinutes(understood: Pick<Understood, 'maxRuntimeMin' | 'seedLimits'> | undefined, form: number | null = null): number | null {
+  const limits = [understood?.maxRuntimeMin, understood?.seedLimits?.maxRuntimeMin, form].filter((min) => min != null);
+  return limits.length ? Math.min(...limits) : null;
+}
 
 const escapeRegExp = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 

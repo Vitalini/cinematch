@@ -251,6 +251,26 @@ test('one of two genres comes back, and the other stays out', async ({ page }) =
   await expect(out).toHaveAttribute('data-value', 'music');
 });
 
+test('With kids of the form and of the text leave one by one', async ({ page }) => {
+  await page.goto('/');
+  await page.getByTestId('filters-toggle').click();
+  await page.getByRole('radio', { name: t.company.kids, exact: true }).check();
+  await ask(page, 'A comedy for the kids.');
+  const kids = page.getByTestId('understood-company');
+  await expect(kids).toHaveText([t.company.kids, t.company.kids]);
+  const sent = page.waitForRequest(RECOMMEND);
+  await kids.first().getByRole('button').click();
+  expect((await sent).postDataJSON()).toMatchObject({ company: 'kids', drop: ['company'] });
+  await expect(kids).toHaveText([t.company.kids]);
+  await expect(page.getByTestId('folded-request')).toContainText(t.company.kids);
+});
+
+test('the closed request says the length that “shorter” comes to', async ({ page }) => {
+  await page.goto('/');
+  await ask(page, 'Like Arrival but shorter.');
+  await expect(page.getByTestId('folded-request')).toContainText(/Solo · up to \d+ min/);
+});
+
 test('a limit of the form leaves in the form itself', async ({ page }) => {
   await page.goto('/');
   await page.getByTestId('filters-toggle').click();
