@@ -30,11 +30,45 @@ describe('the stated eras', () => {
     const list = picks([...older(6), ...inside], { eras: [RECENT] });
     expect(list[0]).toBe(inside[0]);
     expect(list.filter(isRecent)).toHaveLength(4);
+    expect(picks([...older(6), ...inside], { eras: [RECENT], intensity: 'some_tension' })[0]).toBe(inside[0]);
   });
 
-  it('e4: without a film in the eras the list is the one of a viewer without answers', () => {
+  it('e4: without a calm film and a film in the eras the list is the one of a viewer without answers', () => {
     const films = older(12);
-    expect(picks(films, { eras: [RECENT] })).toEqual(picks(films, {}));
+    for (const intensity of [null, 'some_tension'] as const) expect(picks(films, { eras: [RECENT], intensity }), String(intensity)).toEqual(picks(films, {}));
+  });
+
+  it('e1: a calm film in the eras leads, and four of the five are in the eras', () => {
+    const calm = film(0.1, 2014, {}, 0.5);
+    const list = picks([...older(6), ...recent(5), film(0.9, 1960, {}, 0.25), calm], { eras: [RECENT], intensity: 'some_tension' });
+    expect(list[0]).toBe(calm);
+    expect(list.filter(isRecent).length).toBeGreaterThanOrEqual(4);
+  });
+
+  it('e2: with calm films only outside the eras the best of them leads four films in the eras', () => {
+    const calm = [film(0.3, 1960, {}, 0.5), film(0.2, 1980, {}, 0)];
+    const list = picks([...older(6), ...recent(4), ...calm], { eras: [RECENT], intensity: 'some_tension' });
+    expect(list[0]).toBe(calm[0]);
+    expect(list.slice(1).every(isRecent)).toBe(true);
+  });
+
+  it('e5: eras alone read no intensity, and "some tension" alone reads no era', () => {
+    const [calm, inside] = [film(0.1, 1995, {}, 0.25), film(0.2, 2015)];
+    const films = [...older(8), calm, inside];
+    expect(picks(films, { eras: [RECENT] })[0]).toBe(inside);
+    const list = picks(films, { intensity: 'some_tension' });
+    expect(list[0]).toBe(calm);
+    // The others are the best of today beside that lead.
+    expect(list.slice(1)).toEqual(films.slice(0, 4));
+    const tense = films.filter((c) => c !== calm);
+    expect(picks(tense, { intensity: 'some_tension' })).toEqual(picks(tense, {}));
+    for (const intensity of ['gentle', 'anything'] as const) expect(picks(films, { intensity }), intensity).toEqual(picks(films.filter((c) => intensity === 'anything' || c === calm), {}));
+  });
+
+  it('takes a film without a known intensity for no calm one', () => {
+    const unknown = film(0.9, 1960, { mood: null });
+    const calm = film(0.1, 1970, {}, 0.5);
+    expect(picks([unknown, ...older(6), calm], { intensity: 'some_tension' })[0]).toBe(calm);
   });
 
   it('e6: uses every film in the eras that keeps the caps beside the lead, and still shows five', () => {
@@ -133,14 +167,17 @@ describe('e7: 200 invented sets with caps, against a full search', () => {
     let tight = 0;
     for (let n = 0; n < 200; n++) {
       const eras = BANDS.map(([id]) => id).filter(() => next() < 0.45);
+      const tension = next() < 0.5;
+      const quietest = choose([0, 0.75]);
       const films = Array.from({ length: 8 + Math.floor(next() * 10) }, () =>
-        film(Math.round(next() * 1000) / 1000, choose(BANDS)[1], { primaryGenre: choose(['crime', 'war', 'comedy', 'horror']), seriesQid: next() < 0.4 ? choose(['Q1', 'Q2']) : null }, choose([0, 0.25, 0.5, 0.75])),
+        film(Math.round(next() * 1000) / 1000, choose(BANDS)[1], { primaryGenre: choose(['crime', 'war', 'comedy', 'horror']), seriesQid: next() < 0.4 ? choose(['Q1', 'Q2']) : null }, Math.max(quietest, choose([0, 0.25, 0.5, 0.75]))),
       );
       const inside = (c: Candidate) => eras.includes(bandOf(c));
       const score = (c: Candidate) => c.qualityPct! / 2 + (inside(c) ? 0.1 : 0);
       const best = (of: (c: Candidate) => boolean) => films.filter(of).sort((a, b) => score(b) - score(a) || compareQids(a.id, b.id))[0];
-      const lead = best(inside);
-      const list = picks(films, { eras });
+      const calm = (c: Candidate) => tension && c.mood!.axes.intensity <= 0.5;
+      const lead = best((c) => calm(c) && inside(c)) ?? best(calm) ?? best(inside);
+      const list = picks(films, { eras, intensity: tension ? 'some_tension' : null });
       expect(list, String(n)).toHaveLength(5);
       if (!lead) continue;
       expect(list[0]!.id, String(n)).toBe(lead.id);

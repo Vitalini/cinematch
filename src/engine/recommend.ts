@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { statedPrior } from './about.ts';
+import { implicitRequest, statedPrior } from './about.ts';
 import { childrenRule } from './age.ts';
 import { buildFilters, compareQids, familyFilm, passesFilters } from './filters.ts';
 import { byScore, CLOSE_MOODS, closeMoodFill, fillUnder, fitsMood, fullestOver, givingWay, inEras, type Caps, keepTastePick, KIDS_FILL_BELOW, LEAD_POOL, moodFitSets, requestCaps, selectDiverse, sharedMoodFirst, STATED_ERA_MIN, statedStart, wellFitting } from './mmr.ts';
@@ -119,8 +119,8 @@ function choose(eligible: readonly Candidate[], input: RecommendInput, filters: 
 /**
  * The picks of one ranking over the eligible films, and the scoring context they came from. With
  * `fill` (the kids fill has one of its own) the best remaining films complete a list its caps left
- * short, as the caps give way (`fillSteps`), and the stated eras choose the lead and four of the
- * first five (`statedStart`).
+ * short, as the caps give way (`fillSteps`), and the stated eras and intensity choose the lead and
+ * the eras four of the first five (`statedStart`).
  */
 function pick(eligible: readonly Candidate[], input: RecommendInput, weights: Weights, refs: Known, fill = true): { picked: Scored[]; ctx: ScoringContext } {
   const { scales, liked } = refs;
@@ -138,7 +138,8 @@ function pick(eligible: readonly Candidate[], input: RecommendInput, weights: We
   }
   // Without the weight of the era term the answer has no say: `rank` finds this way what it decided.
   const eras = fill && ctx.stated && ctx.stated.eraWeight > 0 ? ctx.stated.eras : [];
-  const start = eras.length ? statedStart(leadSet(eligible.map((c) => scoreCandidate(c, ctx)), ctx), eras, k, caps) : [];
+  const calm = fill && implicitRequest(input.request) && input.profile.stated?.intensity === 'some_tension';
+  const start = eras.length || calm ? statedStart(leadSet(eligible.map((c) => scoreCandidate(c, ctx)), ctx), eras, calm, k, caps) : [];
   const { picked: capped, pool, widest } = fullestOver(pools(), k, (p) => (sharedSeed ? sharedMoodFirst(p, sharedSeed, k, caps) : selectDiverse(p, k, caps, start)));
   const diverse = [...capped];
   if (fill) {

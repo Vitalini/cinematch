@@ -153,6 +153,7 @@ the family limits stay in force. This is not a parental control.
 
 Stated eras choose the lead and at least 4 of the first 5 picks when enough of the 90 best-fitting films
 keep the caps; other generic picks spread across eras.
+With "Some tension" the lead is a calm film (intensity levels 1–3) when those 90 hold one, first one in the stated eras.
 The caps on an era, a genre and a series give way, in that order, before a page holds fewer than five films.
 "Like X" uses shared moods and audience age for tagged seeds; its similarity share is 0.35.
 

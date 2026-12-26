@@ -227,6 +227,11 @@ export const inEras = (eras: readonly EraId[]) => (s: Scored) => {
   return era != null && eras.includes(era);
 };
 
+/** The highest normalised intensity of a calm film: level 3 of 5. */
+export const CALM_MAX = 0.5;
+/** True for a film whose intensity is known and calm. */
+const isCalm = ({ candidate }: Scored) => (candidate.mood?.axes.intensity ?? Infinity) <= CALM_MAX;
+
 /** The most films of `pool`, `want` at most, that keep the caps beside `picked`: an exact search. */
 export function roomFor(picked: readonly Scored[], pool: readonly Scored[], want: number, caps: Caps): number {
   if (want <= 0) return 0;
@@ -245,15 +250,18 @@ export function roomFor(picked: readonly Scored[], pool: readonly Scored[], want
 }
 
 /**
- * The start of a list for a viewer with stated eras: the lead, then the films of `eras` that
- * bring the first five to `STATED_ERA_MIN` of them. The lead is the best-scored film of `set` in
- * the eras. The others are picked by `selectDiverse`, which passes over a film that would leave too
+ * The start of a list for a viewer with stated eras or, with `calm`, the answer "some tension":
+ * the lead, then the films of `eras` that bring the first five to `STATED_ERA_MIN` of them. The
+ * lead is the best-scored film of the first group that has one: calm and in the eras, calm, in the
+ * eras. The others are picked by `selectDiverse`, which passes over a film that would leave too
  * little room under the caps for the rest; when `set` has too few, as many as fit are used.
  * Empty when no film of `set` can lead by the answers.
  */
-export function statedStart(set: readonly Scored[], eras: readonly EraId[], k: number, caps: Caps): Scored[] {
+export function statedStart(set: readonly Scored[], eras: readonly EraId[], calm: boolean, k: number, caps: Caps): Scored[] {
   const inEra = inEras(eras);
-  const lead = [...set].sort(byScore).find(inEra);
+  const best = [...set].sort(byScore);
+  const quiet = calm ? best.filter(isCalm) : [];
+  const lead = quiet.find(inEra) ?? quiet[0] ?? best.find(inEra);
   if (!lead || k < 1) return [];
   const others = set.filter((s) => s !== lead && inEra(s));
   const size = 1 + roomFor([lead], others, Math.min(STATED_ERA_MIN - (inEra(lead) ? 1 : 0), k - 1), caps);

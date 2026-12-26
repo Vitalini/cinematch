@@ -756,7 +756,7 @@ export const en = {
       '2010s_now': { label: '2010s–now', phrase: 'films from 2010 on' },
     } satisfies Record<EraId, { label: string; phrase: string }>,
     intensityLegend: 'How intense can a film get?',
-    intensity: { gentle: 'Gentle', some_tension: 'Some tension', anything: 'Anything' } satisfies Record<Intensity, string>,
+    intensity: { gentle: 'Gentle', some_tension: 'Some tension, nothing extreme', anything: 'Anything' } satisfies Record<Intensity, string>,
     films: {
       label: 'Up to three films you love',
       placeholder: 'Search by title',
