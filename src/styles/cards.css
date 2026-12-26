@@ -912,11 +912,14 @@
   min-height: var(--tap);
 }
 
-.watch-credit > * {
-  display: inline-flex;
+/* On a small phone the credit takes two lines: they fit in the height of one tap, which the answer keeps. */
+.watch-credit > a {
+  display: flex;
+  width: fit-content;
   align-items: center;
   gap: var(--space-1);
   min-height: var(--tap);
+  line-height: var(--leading-l);
 }
 
 .watch-credit .icon {
