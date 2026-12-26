@@ -918,6 +918,10 @@
   line-height: var(--leading-l);
 }
 
+.watch-day > .link-button {
+  flex: none;
+}
+
 /* On a small phone the day and the credit take two lines each: they fit in the height of one tap, which the answer keeps. */
 .watch-credit > a {
   display: flex;
