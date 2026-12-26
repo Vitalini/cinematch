@@ -459,6 +459,11 @@ test('the limits line names the limits and opens them in place', async ({ page }
   await expect(panel).toBeVisible();
   await page.getByRole('radio', { name: t.runtime.upTo(100), exact: true }).check();
   await expect(page.getByTestId('limits-line')).toHaveText('Solo · up to 100 min');
+  // The longest line breaks inside its own column on the narrowest phone.
+  await page.setViewportSize({ width: 320, height: 640 });
+  await page.getByRole('radio', { name: t.familiarity.less, exact: true }).check();
+  await expect(page.getByTestId('limits-line')).toHaveText('Solo · up to 100 min · less widely known');
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
 });
 
 test.describe('laptop', () => {

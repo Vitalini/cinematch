@@ -47,11 +47,13 @@ const STATES: readonly State[] = [
   {
     name: 'tonight-limits',
     whole: true,
+    narrow: true,
     open: async (page) => {
       await fillProfile(page);
       await page.goto('/');
       await page.getByTestId('filters-toggle').click();
       await expect(page.getByTestId('filters-panel')).toBeVisible();
+      await page.getByRole('radio', { name: t.familiarity.less, exact: true }).check();
     },
   },
   { name: 'picks-detail', whole: true, open: async (page) => { await picks(page); await openDetail(pickCards(page).first()); } },
@@ -117,6 +119,29 @@ const STATES: readonly State[] = [
       await page.getByRole('button', { name: 'Find', exact: true }).click();
       await expect(page.getByTestId('understood-runtime')).toBeVisible({ timeout: 30_000 });
       await expect(pickCards(page).first()).toBeVisible();
+    },
+  },
+  {
+    name: 'picks-not-used',
+    whole: true,
+    narrow: true,
+    open: async (page) => {
+      await fillProfile(page);
+      await page.goto('/');
+      await page.getByLabel('Or in your own words').fill('a silent drama but newer, a hidden gem');
+      await page.getByRole('button', { name: 'Find', exact: true }).click();
+      await expect(page.getByTestId('understood-dropped')).toBeVisible({ timeout: 30_000 });
+    },
+  },
+  {
+    name: 'picks-none',
+    whole: true,
+    open: async (page) => {
+      await fillProfile(page);
+      await page.goto('/');
+      await page.getByLabel('Or in your own words').fill('with kids under 60 minutes');
+      await page.getByRole('button', { name: 'Find', exact: true }).click();
+      await expect(page.getByTestId('empty')).toBeVisible({ timeout: 30_000 });
     },
   },
   {

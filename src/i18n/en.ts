@@ -231,6 +231,13 @@ export const en = {
     /** Inside a line. */
     within: (min: number) => `up to ${min} min`,
   },
+  familiarity: {
+    legend: 'How well known',
+    any: 'Any film',
+    less: 'Less widely known',
+    /** Inside a line. */
+    lessWithin: 'less widely known',
+  },
   genres: {
     action: 'Action',
     adventure: 'Adventure',
@@ -305,14 +312,17 @@ export const en = {
     slow: 'This is slow. Still trying.',
     failed: 'That did not work. Check the connection.',
     retry: 'Try again',
-    /** A short set: "Three films fit. [Change limits] to see more." */
-    fewer: (n: number) => `${filmCount(n)} ${n === 1 ? 'fits' : 'fit'}.`,
-    fewerMore: 'to see more.',
+    /** A page with fewer than five films; `n` is what this page shows. */
+    short: (n: number) => `Only ${n} ${n === 1 ? 'film here meets' : 'films here meet'} all your limits.`,
+    shortNext: (n: number) => `${n} more ${n === 1 ? 'film meets' : 'films meet'} all your limits.`,
     kidsFill: (n: number) => `${n === 0 ? 'No film fits' : `Only ${n} ${n === 1 ? 'film fits' : 'films fit'}`} this mood with kids. Close ones follow.`,
     more: 'Show five more',
     page: (from: number, to: number) => `${from === to ? `Pick ${from}` : `Picks ${from}–${to}`} for this request`,
     restart: 'Back to the first five',
-    noMore: 'No more films fit this request. Change the mood, the runtime or the company.',
+    /** Under the picks of a person with many ratings. */
+    knowThese: 'Know these already?',
+    showLessKnown: 'Show less widely known films.',
+    noMore: 'No more films meet all your limits.',
     replacing: 'Finding another film…',
     noReplacement: 'No other film fits these limits.',
     changeLimits: 'Change limits',
@@ -424,7 +434,7 @@ export const en = {
     applied: { slow: 'Slow pace', fast: 'Fast pace', not_dark: 'Not dark or depressing', not_scary: 'Not scary' } satisfies Record<AppliedWord, string>,
     semantic: 'Other words matched by meaning',
     documentaries: 'Documentaries included',
-    lesserKnown: 'Lesser-known films',
+    lesserKnown: 'Less widely known',
     axes: (words: string) => `Feel: ${words}`,
     suitability: { family: 'Family-safe', child: 'Child-safe', teen: 'Teen-safe' },
     without: (labels: string) => `Without ${labels}`,
@@ -448,20 +458,22 @@ export const en = {
     } satisfies Record<DropReason, (phrase: string, other: string) => string>,
   },
   modifiers: { lighter: 'lighter', darker: 'darker', shorter: 'shorter', faster: 'faster', newer: 'newer' } satisfies Record<SeedModifier, string>,
-  /** A request that no film fits: the limits that block it, each with what taking it away gives. */
+  /** A request that no film fits: its limits, each with what taking it away gives. */
   nothingFits: {
     /** `n`: how many limits there are. */
     title: (n: number) => `No film fits ${n < 2 ? 'this' : n === 2 ? 'both' : `all ${['three', 'four', 'five', 'six', 'seven', 'eight', 'nine'][n - 3] ?? n}`}`,
     lead: 'Take one away and look again.',
     /** Without a limit to take away. */
     other: 'Try another mood, or say it in other words.',
-    /** At `limit` the count stops. */
-    films: (n: number, limit: number) => (n === 0 ? 'No films' : n >= limit ? `${limit} or more films` : `${n} ${n === 1 ? 'film' : 'films'}`),
+    /** The countries and languages of the films are still being read. */
+    notReady: 'Country and language data is not ready yet.',
     runtime: 'Any length',
+    /** One of several time limits. */
+    longer: (min: number) => `Longer than ${min} min too`,
     years: 'Any year',
     genres: 'Any genre',
     company: 'Without kids',
-    lesserKnown: 'Better-known films too',
+    lesserKnown: 'Include better-known films',
     origin: { country_in: 'Any country', language_in: 'Any language' },
     director: 'Any director',
     actor: 'Any actor',

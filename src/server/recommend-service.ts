@@ -15,7 +15,7 @@ import { catalogKnowsAWord } from './parse-text.ts';
 import { loadAboutYou, statedOf } from './about-store.ts';
 import { admittedFor } from './lookup-rule.ts';
 import { loadProfile, viewerOf, type EarlierRating } from './profile.ts';
-import { SEEN_KINDS } from './rating.ts';
+import { RATED_KINDS, SEEN_KINDS } from './rating.ts';
 import { profileMarks, type LoggedLines } from './reactions.ts';
 import { KEY_RE, opening, type TitleMark } from './reason-line.ts';
 import { recommendCore, type Understood } from './recommend-core.ts';
@@ -32,6 +32,9 @@ const removal = z.union([z.enum(REQUEST_PARTS), z.string().max(320).refine(isCon
 /** Every part, and more conditions than a text of 300 characters can hold. */
 const MAX_DROP = REQUEST_PARTS.length + 60;
 
+/** From this many rated films on, a person has often seen the best-known films already. */
+const OFFER_LESS_KNOWN_FROM = 20;
+
 /** The most film ids one request may exclude: twenty pages of five. */
 export const MAX_EXCLUDE = 100;
 
@@ -41,8 +44,9 @@ export const MAX_EXCLUDE = 100;
  * lists the films the client has shown in this chain of pages ("Five more"); the server keeps no
  * chain, so the next page is the same request with every shown film excluded. `drop` lists the
  * parts and the conditions of the request the person took back: the text is read as before, then those are left
- * out; a length or a company the form names stays. `taken` names the cards that stay on the page,
- * and those an Undo can bring back, by the keys of their lines, so a new card says something else.
+ * out; what the form names stays. `familiarity` asks for less widely known films only. `taken`
+ * names the cards that stay on the page, and those an Undo can bring back, by the keys of their
+ * lines, so a new card says something else.
  * It never reaches the engine or the log.
  */
 export const recommendBody = z
@@ -51,6 +55,7 @@ export const recommendBody = z
     text: z.string().trim().min(1).max(300).optional(),
     maxRuntimeMin: z.number().int().min(30).max(400).optional(),
     company: z.enum(COMPANIES).optional(),
+    familiarity: z.literal('less').optional(),
     seed: z.object({ filmId: qid, modifiers: z.array(z.enum(MODIFIERS)).max(4).default([]) }).strict().optional(),
     k: z.number().int().min(1).max(10).default(DEFAULT_K),
     exclude: z.array(qid).max(MAX_EXCLUDE).optional(),
@@ -175,8 +180,10 @@ export async function recommendForProfile(rt: Runtime, profileId: string, body: 
     },
   );
   // Films on the watchlist keep that mark on their cards.
-  const marks = result.items.length ? await profileMarks(rt.db, profileId, result.items.map((i) => i.filmId)) : [];
+  const marks = result.items.length ? await profileMarks(rt.db, profileId) : [];
   const listed = new Set(marks.filter((r) => r.kind === 'watchlist').map((r) => r.film_id));
+  const rated = marks.filter((r) => (RATED_KINDS as readonly string[]).includes(r.kind)).length;
+  if (rated >= OFFER_LESS_KNOWN_FROM && !request.lesserKnown && !body.taken) understood.offerLessKnown = true;
   const items = picks.map(({ film, line, reasons, score }): Pick => ({ film, why: line.why, whyKey: line.key, ...(line.title && { whyTitle: line.title }), reasons, score, onList: listed.has(film.id) }));
   // With the optional LLM on, a card line is reworded when the reworded line keeps its lead and
   // passes the fact check. A line that carries the viewer's own answers is never sent.

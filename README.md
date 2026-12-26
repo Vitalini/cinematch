@@ -151,8 +151,8 @@ the family signal is required too. Horror, war and intensity level 5 stay out be
 When too few films fit a mood, close moods can fill the list. The note and each fill card say so;
 the family limits stay in force. This is not a parental control.
 
-Stated eras aim for at least 3 of 5 picks when enough films fit; generic picks spread across eras,
-with the era cap relaxed when it would leave a short list.
+Stated eras aim for at least 3 of 5 picks when enough films fit; generic picks spread across eras.
+The caps on an era, a genre and a series give way, in that order, before a page holds fewer than five films.
 "Like X" uses shared moods and audience age for tagged seeds; its similarity share is 0.35.
 
 Mood axes, moods, a family flag and a minimum age come from offline tagging.
@@ -352,9 +352,9 @@ The word lists are fixed: "a new Lisbon thriller" sets no limit.
 
 A request goes again with `drop`, the parts to leave out: the server reads the same text, then
 takes those parts away (`src/server/request-parts.ts`). An id of `understood.conditions`, such as
-`country_in:JP`, takes away that one condition (`src/server/conditions.ts`). A length or a company sent in its own field stays. The embedded text does not change. When no film
-passes, `src/server/limit-counts.ts` counts the films without each limit, 100 at most; a count over one
-second is left out. The words the catalog knows nothing about are a fixed list in `parse-text.ts`: they
+`country_in:JP`, takes away that one condition (`src/server/conditions.ts`). A length or a company sent in its own field stays. The embedded text does not change. A length
+chosen in the form is cleared in the form itself. When fewer than five films pass, the page shows them, says
+how many they are, and offers each limit for removal (`understood.limits`); no limit leaves by itself. The words the catalog knows nothing about are a fixed list in `parse-text.ts`: they
 are only named and change no pick.
 
 `eval:text` uses fixed labels. X1–X7 block `npm run eval:gate`; X8 reports the cinephile requests.
@@ -522,7 +522,7 @@ per data folder.
 | Route | Does |
 |---|---|
 | `POST /api/v1/session` | starts the anonymous profile of this browser and sets its cookie; with the cookie of a stored profile it changes nothing. Send `content-type: application/json`; a page of another origin gets 403. No other route starts a profile |
-| `POST /api/v1/recommend` | `{ moodId?, text?, maxRuntimeMin?, company?, seed?, k?, exclude?, drop?, taken? }` → five picks with reason lines; `taken` lists the `whyKey` of the cards that stay, so a new card says something else; `drop` lists parts of the request to leave out, such as `runtime` or `newer`; `understood.unknown?` names words that set no limit; `understood.blocking?` lists, when no film fits, each limit with the films that fit without it; `understood.without?` lists active never genres and `understood.ceiling?` reports the intensity ceiling. Without a profile the picks are not stored and `requestId` is `null` |
+| `POST /api/v1/recommend` | `{ moodId?, text?, maxRuntimeMin?, company?, familiarity?, seed?, k?, exclude?, drop?, taken? }` → five picks with reason lines; `familiarity: "less"` keeps only less widely known films, up to a fixed bound; `taken` lists the `whyKey` of the cards that stay, so a new card says something else; `drop` lists parts of the request to leave out, such as `runtime` or `newer`; `understood.unknown?` names words that set no limit; `understood.limits?` lists, when fewer than five films fit, each limit that can be taken away; `understood.without?` lists active never genres and `understood.ceiling?` reports the intensity ceiling. Without a profile the picks are not stored and `requestId` is `null` |
 | `POST /api/v1/recommend/changed` | `{ requestId, ratingsBefore }` → `changedByRatings`: the shown films that the same request does not give with the earlier ratings; ranks only, stores nothing |
 | `GET /api/v1/search?q=&limit=` | films, series and the titles of matching people, with the profile's seen state and rating |
 | `GET /api/v1/stats` | counts, time on films and series, ratings, favourites, decades and a 12-month timeline |

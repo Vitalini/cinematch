@@ -1,15 +1,14 @@
 import { activeNeverGenres, ceilingOf, implicitRequest, requestCompany } from '../engine/about.ts';
 import { SHORTER_BY_MIN } from '../engine/filters.ts';
-import { recommend } from '../engine/recommend.ts';
+import { DEFAULT_K, recommend } from '../engine/recommend.ts';
 import type { Axes, CandidateSource, Ceiling, Company, MoodId, RecommendProfile, RecommendRequest, RecommendResult, SeedModifier } from '../engine/types.ts';
 import { DEFAULT_WEIGHTS, ENGINE_VERSION } from '../engine/weights.ts';
 import type { Embedder } from '../data/embed/model.ts';
-import { countWithout, type BlockingLimit } from './limit-counts.ts';
-import type { Condition } from './conditions.ts';
+import type { Condition, ConditionId } from './conditions.ts';
 import { parseText, unreadText, withFirstReading, withReleaseBound, type AppliedWord, type DroppedPhrase, type FirstReading, type ParseDeps, type ParsedText } from './parse-text.ts';
 import { cardLines, type CardLine, type CardPick, type TakenLine } from './reason-line.ts';
 import { askedLevels, renderReasons } from './reason-templates.ts';
-import { limitsOf, minDefined, readingWithout, takenBack, type Asked, type Removal } from './request-parts.ts';
+import { limitsOf, minDefined, readingWithout, takenBack, type Removal } from './request-parts.ts';
 import type { SearchIndex } from './search.ts';
 import { suitabilityOf } from './suitability.ts';
 import { textNames } from './text-names.ts';
@@ -20,6 +19,8 @@ export type CoreFilm = CardPick['film'] & { genres: string[] };
 /** A request in the core's words: the form's fields and the free text. */
 export interface CoreBody extends Pick<RecommendRequest, 'moodId' | 'maxRuntimeMin' | 'company' | 'seed' | 'k'> {
   text?: string;
+  /** "Less widely known", from the form: the same hard condition as the typed words. Absent: any film. */
+  familiarity?: 'less';
   /** Films that must not appear. */
   exclude?: string[];
   /** The parts and the conditions of the request the person took back. */
@@ -112,8 +113,10 @@ export interface Understood {
   leftOut?: string[];
   /** The viewer's intensity ceiling, on a request that names no topic. */
   ceiling?: Ceiling;
-  /** No film fits: the limits the person can take away, one at a time, with the films each would free. */
-  blocking?: BlockingLimit[];
+  /** Too few picks to fill the page: the limits the person can take away, one at a time. */
+  limits?: Removal[];
+  /** The profile has many ratings, so a line under the picks offers less widely known films. Only the app sets it. */
+  offerLessKnown?: true;
 }
 
 /** One pick with its card line and every reason as a sentence, in the engine's order. */
@@ -152,7 +155,7 @@ function withExplicit(request: RecommendRequest, { years, released, company, onl
 
 /** The request of the form's fields alone. */
 const formRequest = (body: CoreBody): EngineRequest => ({
-  request: { company: body.company, moodId: body.moodId, maxRuntimeMin: body.maxRuntimeMin, seed: body.seed, k: body.k, ...(body.exclude?.length && { excludeIds: body.exclude }) },
+  request: { company: body.company, moodId: body.moodId, maxRuntimeMin: body.maxRuntimeMin, seed: body.seed, k: body.k, ...(body.familiarity && { lesserKnown: true }), ...(body.exclude?.length && { excludeIds: body.exclude }) },
   parsed: null,
   reading: null,
   parsedFirst: false,
@@ -183,7 +186,7 @@ async function engineRequest(deps: Pick<CoreDeps<CoreFilm>, 'embedder' | 'search
     k: body.k,
   };
   return {
-    request: takenBack(request, base, drop, { ...parsed, formMinutes: body.maxRuntimeMin }),
+    request: takenBack(request, base, drop, parsed),
     parsed,
     reading: readingWithout(parsed, drop),
     parsedFirst: first != null,
@@ -293,11 +296,13 @@ export async function recommendCore<F extends CoreFilm>(deps: CoreDeps<F>, { bod
     const ceiling = implicitRequest(request) ? ceilingOf(stated.intensity) : null;
     if (ceiling) understood.ceiling = ceiling;
   }
-  // A card that asks for a replacement (`taken`) has no room for the rows, so nothing is counted.
-  if (!result.items.length && !named && !unclear && !notReady && !body.taken) {
-    const left: Asked = { applied: reading?.applied, conditions: reading?.conditions, formMinutes: body.maxRuntimeMin };
-    const limits = limitsOf(request, { ...left, kids: understood.company === 'kids', never });
-    if (limits.length) understood.blocking = await countWithout(deps.source, input, limits, left);
+  // A card that asks for a replacement (`taken`) has no room for the offers.
+  if (!named && !unclear && !body.taken) {
+    if (notReady) understood.limits = origins.map((c) => c.id as ConditionId);
+    else if (picks.length < Math.min(body.k ?? DEFAULT_K, DEFAULT_K)) {
+      const limits = limitsOf(request, { ...reading, form: formRequest(body).request, kids: understood.company === 'kids', never });
+      if (limits.length) understood.limits = limits;
+    }
   }
 
   return { request, result, picks, understood, parsedFirst };

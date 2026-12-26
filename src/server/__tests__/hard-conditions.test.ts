@@ -56,6 +56,21 @@ const sorted = (list: readonly Candidate[]) => list.map((c) => c.id).sort();
 const rowOf = (id: string) => parseTable().find((r) => r.id === id)!;
 const bodyOf = (id: string): Asked => ({ text: rowOf(id).text, ...rowOf(id).form }) as Asked;
 
+describe('a page with fewer films than it has room for', () => {
+  it('h1: shows every film that meets the limits, and fills five from one series', async () => {
+    const other = films(8, { genres: ['war'], primaryGenre: 'war' });
+    const read = async (passing: Candidate[]) => {
+      const { ids, understood } = await core([...passing, ...other])({ text: 'a comedy' });
+      return [ids.length, understood.limits];
+    };
+    const comedy = { genres: ['comedy'], primaryGenre: 'comedy' };
+    expect(await read([])).toEqual([0, ['genres']]);
+    expect(await read(films(1, comedy))).toEqual([1, ['genres']]);
+    expect(await read(films(4, comedy))).toEqual([4, ['genres']]);
+    expect(await read(films(6, { ...comedy, seriesQid: 'Q42', year: 1990 }))).toEqual([5, undefined]);
+  });
+});
+
 describe('one condition taken back by its id', () => {
   it('h2: brings only the films of that condition back, on the next page too', async () => {
     const thriller = { genres: ['thriller'] };
@@ -158,7 +173,7 @@ describe('the facts behind a condition', () => {
     const ask = core(films(5, { genres: ['thriller'] }), { originReady: async () => false });
     const read = async (drop: Removal[]) => {
       const { ids, understood } = await ask({ ...bodyOf('c10'), drop });
-      expect(understood).not.toHaveProperty('blocking');
+      expect(understood.limits).toEqual(understood.notReady ? understood.conditions?.map((c) => c.id) : undefined);
       return [ids.length, understood.notReady];
     };
     expect(await read([])).toEqual([0, ['country_in:DK-FI-IS-NO-SE', 'country_out:US']]);
@@ -183,6 +198,31 @@ describe('the facts behind a condition', () => {
     const { ids, understood } = await core([at, film({ popPct: 0.7501 }), film({ popPct: 0.1, lane: 'fresh' })])({ text: 'a hidden gem' });
     expect(ids).toEqual([at.id]);
     expect(understood.lesserKnown).toBe(true);
+  });
+
+  it('f1: the control of the form gives the list of the typed words', async () => {
+    const ask = core([...films(9), ...films(9, { popPct: 0.9 })]);
+    const typed = await ask({ text: 'a comedy, a hidden gem' });
+    const chosen = await ask({ text: 'a comedy', familiarity: 'less' });
+    expect(chosen.ids).toEqual(typed.ids);
+    // Taking the typed words back leaves the control of the form in force.
+    expect((await ask({ text: 'a comedy, a hidden gem', familiarity: 'less', drop: ['lesser_known'] })).understood.lesserKnown).toBe(true);
+    expect((await ask({ text: 'a comedy, a hidden gem', drop: ['lesser_known'] })).understood).not.toHaveProperty('lesserKnown');
+  });
+
+  it('f2: films marked rated or seen do not return, and no pick is over the bound', async () => {
+    const pool = [...films(60), ...films(20, { popPct: 0.76 })];
+    const fame = new Map(pool.map((c) => [c.id, c.popPct!]));
+    const body: Asked = { moodId: 'mind_bending', company: 'solo', maxRuntimeMin: 100, familiarity: 'less' };
+    const page = async (marked: string[], exclude: string[]) => (await core(pool, { profile: { excludeIds: new Set(marked) } })({ ...body, exclude })).ids;
+    const first: string[] = [];
+    while (first.length < 32) first.push(...(await page([], first)));
+    const marked = first.slice(0, 32);
+    const one = await page(marked, []);
+    const next = [...one, ...(await page(marked, one))];
+    expect(next).toHaveLength(10);
+    expect(next.filter((id) => marked.includes(id))).toEqual([]);
+    for (const id of [...first, ...next]) expect(fame.get(id)).toBeLessThanOrEqual(0.75);
   });
 
   it('c36, c37: every pick meets a negated country that stands apart from its adjective', async () => {

@@ -27,13 +27,13 @@ export type RequestPart = (typeof REQUEST_PARTS)[number];
 /** What one removal names: a part, or one condition of the text by its id. */
 export type Removal = RequestPart | ConditionId;
 
-/** What the text and the form say beside the request itself: a removal needs to know where a limit came from. */
+/** What the text says beside the request itself: a removal needs to know where a limit came from. */
 export interface Asked {
   applied?: readonly AppliedWord[];
   conditions?: readonly Condition[];
-  /** The form's own time limit, which holds beside the typed ones. */
-  formMinutes?: number;
 }
+/** The limits of the form, which hold beside the typed ones. */
+type Form = Pick<RecommendRequest, 'maxRuntimeMin' | 'company' | 'lesserKnown'>;
 
 const isOneOf = <T extends string>(list: readonly T[], part: string): part is T => (list as readonly string[]).includes(part);
 /** `o` without `key`; undefined when nothing else is left. */
@@ -98,25 +98,22 @@ function withoutPart(request: RecommendRequest, part: Removal, applied: readonly
 const conditionsWithout = (conditions: readonly Condition[], parts: readonly Removal[]) => conditions.filter((c) => !parts.includes(c.id) && !(c.kind === 'minutes' && parts.includes('runtime')));
 
 /** The request without `parts`; a part it does not have changes nothing. The conditions left are enforced again, so the next time limit holds once the lowest is gone. */
-export function withoutParts(request: RecommendRequest, parts: readonly Removal[], { applied = [], conditions = [], formMinutes }: Asked = {}): RecommendRequest {
+export function withoutParts(request: RecommendRequest, parts: readonly Removal[], { applied = [], conditions = [] }: Asked = {}): RecommendRequest {
   const next = parts.reduce((r, part) => withoutPart(r, part, applied), { ...request });
   const left = conditionsWithout(conditions, parts);
   if (left.length === conditions.length) return next;
   for (const field of ['maxRuntimeMin', 'withoutGenres', 'lesserKnown', 'origins'] as const) delete next[field];
-  const fields = conditionFields(left);
-  const maxRuntimeMin = minDefined(parts.includes('runtime') ? undefined : formMinutes, fields.maxRuntimeMin);
-  return { ...next, ...fields, ...(maxRuntimeMin != null && { maxRuntimeMin }) };
+  return { ...next, ...conditionFields(left) };
 }
 
 export const minDefined = (a?: number, b?: number) => (a == null ? b : b == null ? a : Math.min(a, b));
 
-/**
- * The request without the parts taken back. A length or a company the form names stays: the form
- * takes away its own.
- */
-export function takenBack(request: RecommendRequest, form: Pick<RecommendRequest, 'maxRuntimeMin' | 'company'>, drop: readonly Removal[], asked?: Asked): RecommendRequest {
+/** The request without the parts taken back. What the form says stays: the page clears a field of the form itself. */
+export function takenBack(request: RecommendRequest, form: Form, drop: readonly Removal[], asked?: Asked): RecommendRequest {
   const next = withoutParts(request, drop, asked);
-  if (drop.includes('runtime') && form.maxRuntimeMin != null) next.maxRuntimeMin = form.maxRuntimeMin;
+  const maxRuntimeMin = minDefined(form.maxRuntimeMin, next.maxRuntimeMin);
+  if (maxRuntimeMin != null) next.maxRuntimeMin = maxRuntimeMin;
+  if (form.lesserKnown) next.lesserKnown = true;
   if (drop.includes('company') && form.company) next.company = form.company;
   return next;
 }
@@ -131,9 +128,10 @@ export function readingWithout(parsed: ParsedText, parts: readonly Removal[]): P
 /**
  * The parts and conditions that keep films out, in the order the chips name them. A seed, a feel and
  * a wish for documentaries keep none out, so taking them away frees none. `never`: the genres the
- * profile keeps out anyway, so a removal of the typed one frees none either.
+ * profile keeps out anyway, so a removal of the typed one frees none either. "runtime" is the time
+ * limit of the form; each typed one has its own id.
  */
-export function limitsOf(request: RecommendRequest, { kids, never, applied = [], conditions = [] }: Asked & { kids: boolean; never: readonly string[] }): Removal[] {
+export function limitsOf(request: RecommendRequest, { form, kids, never, applied = [], conditions = [] }: Asked & { form: Form; kids: boolean; never: readonly string[] }): Removal[] {
   return [
     ...(request.seed?.modifiers ?? []),
     ...(request.onlyIds ? (['person'] as const) : []),
@@ -141,9 +139,10 @@ export function limitsOf(request: RecommendRequest, { kids, never, applied = [],
     ...(request.years ? (['era'] as const) : []),
     ...(request.released ? (['released'] as const) : []),
     ...applied,
-    ...(request.maxRuntimeMin != null ? (['runtime'] as const) : []),
+    ...(form.maxRuntimeMin != null ? (['runtime'] as const) : []),
+    // "Not scary" stands among the rule words.
+    ...conditions.flatMap((c) => (c.id === 'not_scary' || (c.kind === 'genre_out' && never.includes(c.genre)) ? [] : [c.id])),
+    ...(form.lesserKnown && !conditions.some((c) => c.id === 'lesser_known') ? (['lesser_known'] as const) : []),
     ...(kids ? (['company'] as const) : []),
-    // The time limits stand as one row, and "Not scary" among the rule words.
-    ...conditions.flatMap((c) => (c.kind === 'minutes' || c.id === 'not_scary' || (c.kind === 'genre_out' && never.includes(c.genre)) ? [] : [c.id])),
   ];
 }

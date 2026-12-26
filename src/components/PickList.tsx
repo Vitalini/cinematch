@@ -12,7 +12,7 @@ import { NO_MARKS, type FilmMarks, type FilmTap } from './film-taps.ts';
 import { FilmCard, FilmCardSkeleton } from './FilmCard.tsx';
 import { messageOf, type CardMessage } from './InlineMessage.tsx';
 import { LoadError, SlowNote, useSlow } from './LoadState.tsx';
-import { NothingFits } from './NothingFits.tsx';
+import { LimitRows, NothingFits } from './NothingFits.tsx';
 import { PICKS_K, requestOfCard } from './pick-chain.ts';
 import { PickThumbs } from './PickThumbs.tsx';
 import type { PicksView, Replaced, ReplaceKind, ShownItem, Swap } from './usePicks.ts';
@@ -46,7 +46,7 @@ type FocusTarget = { filmId: string; reveal: boolean };
  * the changes and how many films arrived. "Show five more" (`onMore`) shows the next page and "Back to the first five" (`onRestart`)
  * the first; either moves the focus to the new cards. A request answered with no picks says why: a
  * series, a title spelled close to a film (`onDidYouMean` asks again with it), text that could not
- * be read.
+ * be read. A page with fewer than five films says how many meet the limits.
  */
 export function PickList({
   view,
@@ -61,9 +61,11 @@ export function PickList({
   onChangeLimits,
   onDidYouMean,
   onDrop,
+  onLessKnown,
   onPosition,
   pageMarks,
   before,
+  unread,
   notes: under,
   after,
 }: {
@@ -82,10 +84,14 @@ export function PickList({
   onDidYouMean?(d: DidYouMean): void;
   /** Asks again without one limit of a request that no film fits. */
   onDrop?(part: Removal): void;
+  /** Asks again for less widely known films only. */
+  onLessKnown?(): void;
   /** Which pick is open: "Pick 2 of 5", or nothing without a choice of films. */
   onPosition?(position: string): void;
   pageMarks?: PageMarks;
   before?: ReactNode;
+  /** The words of the request that set nothing: over the title of the open film, or over the answer without films. */
+  unread?: ReactNode;
   notes?: ReactNode;
   after?: ReactNode;
 }) {
@@ -230,9 +236,10 @@ export function PickList({
         onRetryPage={page(onRetry)}
         onMore={page(onMore)}
         onRestart={page(onRestart)}
-        onChangeLimits={onChangeLimits}
         onDidYouMean={onDidYouMean}
         onDrop={onDrop}
+        onLessKnown={onLessKnown}
+        unread={unread}
         open={open}
       >
         {(item, index, replacing, underCard) => {
@@ -258,6 +265,7 @@ export function PickList({
                 )
               }
               before={index === open && before}
+              unread={index === open && unread}
               after={index === open && after}
               controls={{
                 listed: marks.onList,
@@ -298,11 +306,12 @@ function Picks({
   onRetryPage,
   onMore,
   onRestart,
-  onChangeLimits,
   onDidYouMean,
   onDrop,
+  onLessKnown,
   open,
   before,
+  unread,
   notes,
   after,
   children: card,
@@ -314,12 +323,13 @@ function Picks({
   onRetryPage(): void;
   onMore(): void;
   onRestart(): void;
-  onChangeLimits?(): void;
   onDidYouMean?(d: DidYouMean): void;
   /** Asks again without one limit of a request that no film fits. */
   onDrop?(part: Removal): void;
+  onLessKnown?(): void;
   open: number;
   before?: ReactNode;
+  unread?: ReactNode;
   notes?: ReactNode;
   after?: ReactNode;
   children(item: ShownItem, index: number, replacing: boolean, under: ReactNode): ReactNode;
@@ -366,6 +376,7 @@ function Picks({
         return (
           <>
             <Dusk />
+            {unread}
             {notes}
             {error}
             <NoPicks understood={understood} text={request.text} onDidYouMean={onDidYouMean} onDrop={onDrop} />
@@ -379,6 +390,7 @@ function Picks({
             <p ref={top} tabIndex={-1} data-testid="no-more">
               {t.tonight.noMore}
             </p>
+            <LimitRows understood={understood} onDrop={onDrop} />
             {error}
             <button type="button" className="button button-ghost" onClick={onRestart} data-testid="picks-restart">
               {t.tonight.restart}
@@ -398,17 +410,10 @@ function Picks({
               </button>
             </div>
           )}
-          {!refreshing && page === 1 && data.items.length < PICKS_K && (
+          {/* The chips under the line take the limits away. */}
+          {!refreshing && data.items.length < PICKS_K && (
             <p className="note short-set" data-testid="short-set">
-              {t.tonight.fewer(data.items.length)}{' '}
-              {onChangeLimits && (
-                <>
-                  <button type="button" className="link-button" onClick={onChangeLimits}>
-                    {t.tonight.changeLimits}
-                  </button>{' '}
-                  {t.tonight.fewerMore}
-                </>
-              )}
+              {(page === 1 ? t.tonight.short : t.tonight.shortNext)(data.items.length)}
             </p>
           )}
           {page === 1 && understood.kidsFill && (
@@ -422,6 +427,14 @@ function Picks({
             <button type="button" className="button button-ghost picks-more" aria-disabled={refreshing} onClick={refreshing ? undefined : onMore} data-testid="more-picks">
               {t.tonight.more}
             </button>
+          )}
+          {understood.offerLessKnown && (
+            <p className="note" data-testid="less-known-offer">
+              {t.tonight.knowThese}{' '}
+              <button type="button" className="link-button" onClick={onLessKnown}>
+                {t.tonight.showLessKnown}
+              </button>
+            </p>
           )}
         </>
       );

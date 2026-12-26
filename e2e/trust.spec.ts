@@ -1,11 +1,13 @@
-import { expect, test, type Locator, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page, type Request } from '@playwright/test';
 import { t } from '../src/i18n/index.ts';
 import { EMPTY_ABOUT, type AboutYou } from '../src/server/about-answers.ts';
+import { faint } from './contrast.ts';
 import { searchRow } from './lists.ts';
 import { pickCards as cards, pickTitles, titlesOf as titles } from './pick-helpers.ts';
 import { startProfile } from './profile-helpers.ts';
 import { openSearch } from './taste.ts';
 
+const RECOMMEND = (r: Request) => r.url().endsWith('/api/v1/recommend');
 const familyTitles = ['Paddington 2', 'My Neighbor Totoro', "Kiki's Delivery Service"];
 const understood = (page: Page) => page.getByRole('list', { name: t.tonight.understood });
 
@@ -75,7 +77,7 @@ test('a director request returns only that director’s four fixture films', asy
   await expect(page.getByTestId('understood-person')).toHaveText('Director: Denis Villeneuve');
   await expect(cards(page)).toHaveCount(4);
   expect((await titles(page)).sort()).toEqual(['Arrival', 'Dune', 'Prisoners', 'Sicario']);
-  await expect(page.getByTestId('short-set')).toHaveText('Four films fit. Change limits to see more.');
+  await expect(page.getByTestId('short-set')).toHaveText('Only 4 films here meet all your limits.');
   await expect(page.getByTestId('more-picks')).toHaveCount(0);
   await phone(page);
 });
@@ -191,7 +193,7 @@ test('each part of a sentence is a chip, and a tap takes back that part only', a
 
   const sent = page.waitForRequest((r) => r.url().endsWith('/api/v1/recommend'));
   await marks.filter({ hasText: 'Up to 119 min' }).click();
-  expect((await sent).postDataJSON()).toMatchObject({ text: 'like Arrival but newer, under two hours', drop: ['runtime'] });
+  expect((await sent).postDataJSON()).toMatchObject({ text: 'like Arrival but newer, under two hours', drop: ['minutes:119'] });
   await expect(marks).toHaveText(['Close to Arrival', 'Released 2017 or later']);
   await expect(page.getByTestId('folded-name')).toHaveText('“like Arrival but newer, under two hours”');
   await expect(page.getByTestId('folded-request')).toContainText('Solo · Any length');
@@ -203,15 +205,20 @@ test('each part of a sentence is a chip, and a tap takes back that part only', a
   await page.getByRole('radio', { name: 'Up to 150 min' }).check();
   await expect(marks).toHaveText(['Close to Arrival', 'Released 2017 or later', 'Up to 150 min']);
 
-  // The same sentence sent again has all its parts.
+  // The same sentence sent again has all its parts, beside the length of the form.
   await page.getByRole('button', { name: 'Find', exact: true }).click();
-  await expect(marks).toHaveCount(3);
+  await expect(marks).toHaveText(['Close to Arrival', 'Released 2017 or later', 'Up to 150 min', 'Up to 119 min']);
 });
 
-test('words the catalog knows nothing about are named', async ({ page }) => {
+test('words the catalog knows nothing about are named over the open film', async ({ page }) => {
   await page.goto('/');
-  await ask(page, 'a silent western from 2024');
+  await ask(page, 'a silent drama');
   await expect(page.getByTestId('understood-unknown')).toHaveText('Not used: “silent” as a limit. CineMatch does not know this about its films.');
+  for (const colorScheme of ['light', 'dark'] as const) {
+    await page.emulateMedia({ colorScheme });
+    expect(await faint(page), colorScheme).toEqual([]);
+  }
+  expect((await page.getByTestId('understood-unknown').boundingBox())!.y).toBeLessThan((await cards(page).locator('h3').first().boundingBox())!.y);
   await phone(page);
 });
 
@@ -221,15 +228,91 @@ test('a request no film fits names each limit, and a tap takes one away', async 
   const empty = page.getByTestId('empty');
   await expect(empty.getByRole('heading')).toHaveText('No film fits both');
   const rows = empty.getByRole('button');
-  await expect(rows).toHaveText([/^Any length\d+ films?$/, /^Without kids(No films|\d+ films?)$/]);
+  await expect(rows).toHaveText(['Any length', 'Without kids']);
   await expect(cards(page)).toHaveCount(0);
   await expect(page.getByTestId('more-picks')).toHaveCount(0);
   await phone(page, ...(await rows.all()));
   const sent = page.waitForRequest((r) => r.url().endsWith('/api/v1/recommend'));
   await rows.first().click();
-  expect((await sent).postDataJSON()).toMatchObject({ text: 'with kids under 60 minutes', drop: ['runtime'] });
+  expect((await sent).postDataJSON()).toMatchObject({ text: 'with kids under 60 minutes', drop: ['minutes:59'] });
   await expect(cards(page).first()).toBeVisible();
   await expect(page.getByTestId('understood-company')).toHaveText('With kids');
+});
+
+test('one of two genres comes back, and the other stays out', async ({ page }) => {
+  await page.goto('/');
+  await ask(page, 'a drama, not a western, no musicals');
+  const out = page.getByTestId('understood-left-out');
+  await expect(out).toHaveCount(2);
+  const sent = page.waitForRequest(RECOMMEND);
+  await out.filter({ hasText: /western/i }).getByRole('button').click();
+  expect((await sent).postDataJSON()).toMatchObject({ drop: ['genre_out:western'] });
+  await expect(out).toHaveCount(1);
+  await expect(out).toHaveAttribute('data-value', 'music');
+});
+
+test('a limit of the form leaves in the form itself', async ({ page }) => {
+  await page.goto('/');
+  await page.getByTestId('filters-toggle').click();
+  await page.getByRole('radio', { name: t.runtime.upTo(90), exact: true }).check();
+  await page.getByRole('button', { name: /^Cozy/ }).click();
+  const chip = page.getByTestId('understood-runtime').getByRole('button');
+  await expect(chip).toHaveText(t.runtime.upTo(90));
+  await phone(page, chip);
+  const sent = page.waitForRequest(RECOMMEND);
+  await chip.click();
+  const body = (await sent).postDataJSON();
+  expect(body).not.toHaveProperty('maxRuntimeMin');
+  expect(body).not.toHaveProperty('drop');
+  await expect(chip).toHaveCount(0);
+  await page.getByTestId('request-change').click();
+  await expect(page.getByTestId('limits-line')).toHaveText('Solo · Any length');
+  await page.getByTestId('filters-toggle').click();
+  await expect(page.getByRole('radio', { name: t.runtime.any, exact: true })).toBeChecked();
+});
+
+test('less widely known is a limit of the form, and leaves with one tap', async ({ page }) => {
+  await page.goto('/');
+  await page.getByTestId('filters-toggle').click();
+  await expect(page.getByRole('radio', { name: t.familiarity.any, exact: true })).toBeChecked();
+  await page.getByRole('radio', { name: t.familiarity.less, exact: true }).check();
+  await expect(page.getByTestId('limits-line')).toHaveText('Solo · Any length · less widely known');
+  await phone(page);
+  const asked = page.waitForRequest(RECOMMEND);
+  await page.getByRole('button', { name: /^Cozy/ }).click();
+  expect((await asked).postDataJSON()).toMatchObject({ familiarity: 'less' });
+  const chip = page.getByTestId('understood-lesser-known').getByRole('button');
+  await expect(chip).toHaveText(t.understood.lesserKnown);
+  const sent = page.waitForRequest(RECOMMEND);
+  await chip.click();
+  expect((await sent).postDataJSON()).not.toHaveProperty('familiarity');
+  await expect(chip).toHaveCount(0);
+});
+
+test('a person with twenty ratings can ask for less widely known films', async ({ page }) => {
+  await page.goto('/onboarding');
+  await startProfile(page);
+  const { films } = await (await page.request.get('/api/v1/onboarding')).json() as { films: Array<{ id: string }> };
+  const rate = async (from: number, to: number) =>
+    expect((await page.request.post('/api/v1/onboarding', { data: { marks: films.slice(from, to).map(({ id }) => ({ filmId: id, kind: 'seen' })) } })).ok()).toBe(true);
+  const offer = page.getByTestId('less-known-offer');
+  await rate(0, 19);
+  await page.goto('/');
+  await page.getByRole('button', { name: /^Cozy/ }).click();
+  await expect(cards(page).first()).toBeVisible();
+  await expect(offer).toHaveCount(0);
+  await rate(19, 20);
+  await page.goto('/');
+  const before = page.waitForRequest(RECOMMEND);
+  await page.getByRole('button', { name: /^Cozy/ }).click();
+  expect((await before).postDataJSON()).not.toHaveProperty('familiarity');
+  await expect(offer).toHaveText('Know these already? Show less widely known films.');
+  await phone(page);
+  const sent = page.waitForRequest(RECOMMEND);
+  await offer.getByRole('button').click();
+  expect((await sent).postDataJSON()).toMatchObject({ moodId: 'cozy', familiarity: 'less' });
+  await expect(page.getByTestId('understood-lesser-known')).toBeVisible();
+  await expect(offer).toHaveCount(0);
 });
 
 test('a comparative without a film explains the dropped phrase', async ({ page }) => {

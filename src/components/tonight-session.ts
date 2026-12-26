@@ -12,7 +12,7 @@ import { pageIsCurrent } from './fresh-page.ts';
 import { PICKS_K, requestKey } from './pick-chain.ts';
 import type { OfferedModifier } from './SeedModifiers.tsx';
 import { companyField, type Preset } from './tonight-request.ts';
-import type { Runtime } from './TonightFilters.tsx';
+import type { Familiarity, Runtime } from './TonightFilters.tsx';
 import { levelOf, type StoredRating } from './useRatings.ts';
 
 export type Query =
@@ -29,6 +29,7 @@ export interface TonightRequest {
   runtime: Runtime;
   /** Null: not chosen, so the About you answer decides. */
   company: Company | null;
+  familiarity: Familiarity;
   /** The preset the company was read against, so the same request goes out before the profile answers. */
   preset: Preset | null;
   /** The parts of the request the person took back. */
@@ -47,7 +48,7 @@ export function likeQuery({ id, title, year }: SeedFilm): LikeQuery {
 }
 
 /** A request with the limits of the last one, and with every part of its own. */
-export const withLastLimits = (query: Query): TonightRequest => ({ runtime: 'any', company: null, preset: null, ...lastRequest(), drop: [], query });
+export const withLastLimits = (query: Query): TonightRequest => ({ runtime: 'any', company: null, familiarity: 'any', preset: null, ...lastRequest(), drop: [], query });
 
 /** "Show my picks": the taste list, inside the limits of the last request. */
 export const tasteRequest = (): TonightRequest => withLastLimits({ kind: 'taste' });
@@ -67,11 +68,12 @@ function askedFor(q: Query) {
 }
 
 /** The body of the request to the API. */
-export const requestBody = ({ query, runtime, company, preset, drop }: TonightRequest) => ({
+export const requestBody = ({ query, runtime, company, familiarity, preset, drop }: TonightRequest) => ({
   ...askedFor(query),
   ...companyField(company, preset?.company ?? null, drop.includes('company')),
   k: PICKS_K,
   ...(runtime !== 'any' ? { maxRuntimeMin: Number(runtime) } : {}),
+  ...(familiarity !== 'any' ? { familiarity } : {}),
   ...(drop.length ? { drop: [...drop] } : {}),
 });
 

@@ -1,12 +1,12 @@
-import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { EMBEDDING_DIM, QUERY_PREFIX, type Embedder } from '../../data/embed/model.ts';
 import { openDb, type DbHandle } from '../../db/client.ts';
 import { loadFixtureCatalog } from '../../db/fixture-catalog.ts';
+import { film } from '../../db/schema.ts';
 import { MOODS } from '../../engine/moods.ts';
 import type { RecommendRequest } from '../../engine/types.ts';
-import { handleProfilePatch, handleRecommend } from '../api.ts';
+import { handleOnboardingPost, handleProfilePatch, handleRecommend } from '../api.ts';
 import { createPgSource } from '../candidates.ts';
-import { COUNT_LIMIT, countWithout } from '../limit-counts.ts';
 import { parseText } from '../parse-text.ts';
 import type { RecommendResponse } from '../recommend-service.ts';
 import { REQUEST_PARTS, withoutParts, type Removal } from '../request-parts.ts';
@@ -97,13 +97,13 @@ describe('a part of the request taken back', () => {
     const { items, understood } = await ask({ text: 'a 1980s western with kids under 100 minutes, not scary, no musicals, not American', drop: [...REQUEST_PARTS, 'genre_out:music', 'country_out:US'] });
     expect(items).toHaveLength(5);
     expect(understood).toMatchObject({ company: 'solo' });
-    for (const key of ['era', 'genres', 'maxRuntimeMin', 'applied', 'without', 'conditions', 'blocking', 'unclear']) expect(understood, key).not.toHaveProperty(key);
+    for (const key of ['era', 'genres', 'maxRuntimeMin', 'applied', 'without', 'conditions', 'limits', 'unclear']) expect(understood, key).not.toHaveProperty(key);
   });
 
   it('offers no row for a never genre the text rules out again', async () => {
     const cookie = await profileWith(about({ neverGenres: ['thriller'] }));
     const { understood } = await ask({ text: 'a comedy under 60 minutes, not a thriller' }, cookie);
-    expect(understood.blocking?.map((b) => b.part)).toEqual(['genres', 'runtime']);
+    expect(understood.limits).toEqual(['genres', 'minutes:59']);
   });
 
   it('refuses a part it does not know', async () => {
@@ -158,48 +158,44 @@ describe('a mood the app takes from a typed genre', () => {
   });
 });
 
-describe('a request no film fits', () => {
+describe('a request with too few films', () => {
   const IMPOSSIBLE = 'a western from the 1930s with kids under 60 minutes';
 
-  it('names each limit with the films its removal frees, and drops none by itself', async () => {
+  it('names each limit once, and drops none by itself', async () => {
     const { items, understood } = await ask({ text: IMPOSSIBLE });
     expect(items).toEqual([]);
     expect(understood).toMatchObject({ genres: ['western'], era: { from: 1930 }, maxRuntimeMin: 59, company: 'kids' });
-    expect(understood.blocking?.map((b) => b.part)).toEqual(['genres', 'era', 'runtime', 'company']);
-    for (const { films } of understood.blocking!) expect(films).toBeTypeOf('number');
+    expect([...understood.limits!].sort()).toEqual(['company', 'era', 'genres', 'minutes:59']);
   });
 
-  it('gives a count above zero exactly when the same request then finds films', async () => {
-    const text = 'with kids under 60 minutes';
-    const { understood } = await ask({ text });
-    expect(understood.blocking?.map((b) => b.part)).toEqual(['runtime', 'company']);
-    for (const { part, films } of understood.blocking!) {
-      const { items } = await ask({ text, k: 10, drop: [part] });
-      // The diversity caps may leave out a film that fits, so a page can hold fewer than the count.
-      expect(items.length > 0, part).toBe(films! > 0);
-      expect(items.length, part).toBeLessThanOrEqual(films!);
-    }
+  it('names the time limit of the form beside the typed one, and "less widely known" of the form', async () => {
+    const { understood } = await ask({ text: IMPOSSIBLE, maxRuntimeMin: 120, familiarity: 'less' });
+    expect([...understood.limits!].sort()).toEqual(['company', 'era', 'genres', 'lesser_known', 'minutes:59', 'runtime']);
   });
 
-  it('counts nothing for picks, a replacement card or an unread text', async () => {
-    expect((await ask({ moodId: 'cozy' })).understood).not.toHaveProperty('blocking');
-    expect((await ask({ text: IMPOSSIBLE, taken: [] })).understood).not.toHaveProperty('blocking');
-    expect((await ask({ text: 'like Breaking Bad under 60 minutes' })).understood).not.toHaveProperty('blocking');
+  it('names no limit for a full page, a replacement card or an unread text', async () => {
+    expect((await ask({ moodId: 'cozy' })).understood).not.toHaveProperty('limits');
+    expect((await ask({ text: IMPOSSIBLE, taken: [] })).understood).not.toHaveProperty('limits');
+    expect((await ask({ text: 'like Breaking Bad under 60 minutes' })).understood).not.toHaveProperty('limits');
   });
+});
 
-  it('stops at the count limit, and gives no number for a count that is slow or fails', async () => {
-    const input = { request: { maxRuntimeMin: 60, genres: ['western'] }, profile: { excludeIds: [], likedIds: [] }, catalogVersion: 'c', today: '2026-12-23' } as unknown as Parameters<typeof countWithout>[1];
-    const source = { ...rt.source, candidates: vi.fn<Runtime['source']['candidates']>() };
-    source.candidates.mockImplementationOnce(() => new Promise(() => {})).mockRejectedValueOnce(new Error('lost'));
-    vi.useFakeTimers();
-    try {
-      const counted = countWithout(source, input, ['genres', 'runtime']);
-      await vi.advanceTimersByTimeAsync(1_000);
-      expect(await counted).toEqual([{ part: 'genres' }, { part: 'runtime' }]);
-    } finally {
-      vi.useRealTimers();
-    }
-    expect(source.candidates).toHaveBeenCalledWith(expect.objectContaining({ vector: null, target: null, limit: COUNT_LIMIT }));
+describe('the offer of less widely known films', () => {
+  it('f3: comes with the twentieth rated film, and changes no picks by itself', async () => {
+    const ids = (await h.db.select({ id: film.id }).from(film).orderBy(film.id).limit(20)).map((r) => r.id);
+    const rate = async (cookie: string, filmIds: string[]) =>
+      expect((await handleOnboardingPost(rt, send('/onboarding', 'POST', { marks: filmIds.map((filmId, i) => ({ filmId, kind: (['love', 'seen', 'dislike'] as const)[i % 3] })) }, cookie))).ok).toBe(true);
+    const cookie = await newProfile(rt);
+    await rate(cookie, ids.slice(0, 19));
+    expect((await ask({ moodId: 'cozy' }, cookie)).understood).not.toHaveProperty('offerLessKnown');
+    // A second mark on a film is no second film.
+    await rate(cookie, ids.slice(0, 1));
+    expect((await ask({ moodId: 'cozy' }, cookie)).understood).not.toHaveProperty('offerLessKnown');
+    await rate(cookie, ids.slice(19));
+    const { understood } = await ask({ moodId: 'cozy' }, cookie);
+    expect(understood).toMatchObject({ offerLessKnown: true });
+    expect(understood).not.toHaveProperty('lesserKnown');
+    expect((await ask({ moodId: 'cozy', familiarity: 'less' }, cookie)).understood).not.toHaveProperty('offerLessKnown');
   });
 });
 

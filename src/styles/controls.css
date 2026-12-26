@@ -575,14 +575,13 @@ legend {
   color: var(--ink-muted);
 }
 
-/* Phrases the server read and left out: one line each, on their own row under the chips. */
+/* Phrases the server read and left out: one line each, over the title of the open film. */
 .dropped-list {
   display: grid;
-  flex-basis: 100%;
   gap: var(--space-1);
 }
 
-/* No film fits: the limits as rows, each with what taking it away gives. */
+/* No film fits: the limits as rows. */
 .nothing-fits {
   display: grid;
   gap: var(--space-1);

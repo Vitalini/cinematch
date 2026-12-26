@@ -7,6 +7,9 @@ import { RadioGroup } from './RadioGroup.tsx';
 
 export const RUNTIMES = ['any', '90', '100', '120', '150'] as const;
 export type Runtime = (typeof RUNTIMES)[number];
+export const FAMILIARITIES = ['any', 'less'] as const;
+/** "Less widely known" keeps the films at or under a fixed bound of fame; the picks never widen it. */
+export type Familiarity = (typeof FAMILIARITIES)[number];
 const COMPANIES: Company[] = ['solo', 'couple', 'kids'];
 
 /** The company with the longest name: the limits line keeps room for it before the company is known. */
@@ -20,15 +23,15 @@ const runtimeLabel = (r: Runtime) => (r === 'any' ? t.runtime.any : t.runtime.up
 /** The minutes of a length; null for any. */
 export const minutesOf = (r: Runtime): number | null => (r === 'any' ? null : Number(r));
 
-/** The limits in one line: "Solo · up to 120 min"; the length alone until the company is known. */
-export const limitsLine = (minutes: number | null, company: Company | null) => {
-  if (!company) return minutes == null ? t.runtime.any : t.runtime.upTo(minutes);
-  return `${t.company[company]} · ${minutes == null ? t.runtime.any : t.runtime.within(minutes)}`;
+/** The limits in one line: "Solo · up to 120 min · less widely known"; without the company until it is known. */
+export const limitsLine = (minutes: number | null, company: Company | null, less = false) => {
+  const length = minutes == null ? t.runtime.any : company ? t.runtime.within(minutes) : t.runtime.upTo(minutes);
+  return [...(company ? [t.company[company]] : []), length, ...(less ? [t.familiarity.lessWithin] : [])].join(' · ');
 };
 
 /**
- * The company and the length, behind "Change limits" on the line that names them. A choice applies
- * at once; "Done" only closes the panel. The page holds `open`, so a card can open the limits.
+ * The company, the length and how well known the films are, behind "Change limits" on the line
+ * that names them. A choice applies at once; "Done" only closes the panel. The page holds `open`, so a card can open the limits.
  */
 export function TonightFilters({
   open,
@@ -36,6 +39,8 @@ export function TonightFilters({
   onDone,
   runtime,
   onRuntime,
+  familiarity,
+  onFamiliarity,
   company,
   onCompany,
   preset,
@@ -45,6 +50,8 @@ export function TonightFilters({
   onDone(): void;
   runtime: Runtime;
   onRuntime(r: Runtime): void;
+  familiarity: Familiarity;
+  onFamiliarity(f: Familiarity): void;
   company: Company | null;
   onCompany(c: Company): void;
   /** The company comes from the About you answers. */
@@ -56,10 +63,10 @@ export function TonightFilters({
         <SlidersHorizontal className="icon" aria-hidden="true" />
         <div className="limits-text">
           <p className="limits-line" data-testid="limits-line">
-            {limitsLine(minutesOf(runtime), company)}
+            {limitsLine(minutesOf(runtime), company, familiarity === 'less')}
           </p>
           <span className="limits-room" aria-hidden="true">
-            {limitsLine(minutesOf(runtime), LONGEST_COMPANY)}
+            {limitsLine(minutesOf(runtime), LONGEST_COMPANY, familiarity === 'less')}
           </span>
         </div>
         <button type="button" className="link-button" id={FILTERS_TOGGLE} aria-expanded={open} aria-controls="tonight-filters" onClick={() => onOpen(!open)} data-testid="filters-toggle">
@@ -76,6 +83,7 @@ export function TonightFilters({
           )}
         </div>
         <RadioGroup legend={t.runtime.legend} value={runtime} onChange={onRuntime} options={RUNTIMES.map((r) => ({ value: r, label: runtimeLabel(r) }))} />
+        <RadioGroup legend={t.familiarity.legend} value={familiarity} onChange={onFamiliarity} options={FAMILIARITIES.map((f) => ({ value: f, label: t.familiarity[f] }))} />
         <button type="button" className="button button-ghost" onClick={onDone} data-testid="limits-done">
           {t.tonight.limitsDone}
         </button>

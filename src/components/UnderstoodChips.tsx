@@ -23,8 +23,8 @@ function modifierText(m: SeedModifier, title: string, limits: Understood['seedLi
   return t.understood.than[m](title);
 }
 
-/** `named`: the page says the mood or the film and the limits beside the chips, so they are left out. */
-function understoodChips(u: Understood, named: boolean): Chip[] {
+/** `named`: the page says the mood or the film, so it is left out. `formMinutes`: the time limit of the form, which holds beside the typed ones. */
+function understoodChips(u: Understood, named: boolean, formMinutes?: number): Chip[] {
   const chips: Chip[] = [];
   const add = (text: string, chip: Omit<Chip, 'text'> = {}) => chips.push({ text, ...chip });
   if (u.seed && !named) {
@@ -41,9 +41,11 @@ function understoodChips(u: Understood, named: boolean): Chip[] {
   if (u.era) add(u.era.from === u.era.to ? t.understood.year(u.era.from) : t.understood.era(u.era.from), { part: 'era', testId: 'understood-era' });
   if (u.releasedSince) add(t.understood.recent, { part: 'released', testId: 'understood-released' });
   for (const word of u.applied ?? []) add(t.understood.applied[word], { part: word, testId: 'understood-applied', value: word });
-  if (u.maxRuntimeMin != null && !named) add(t.understood.runtime(u.maxRuntimeMin), { part: 'runtime', testId: 'understood-runtime' });
-  // The company changes in the limits, so its chip has no remove mark.
-  if (!named) add(t.company[u.company], { testId: 'understood-company' });
+  if (formMinutes != null) add(t.understood.runtime(formMinutes), { part: 'runtime', testId: 'understood-runtime', value: 'runtime' });
+  for (const c of u.conditions ?? []) if (c.kind === 'minutes') add(t.understood.runtime(c.max), { part: c.id, testId: 'understood-runtime', value: c.id });
+  // The company changes in the limits. Its chip has a remove mark only while With kids leaves a page short of films.
+  const kids = u.limits?.includes('company');
+  if (!named || kids) add(t.company[u.company], { part: kids ? 'company' : undefined, testId: 'understood-company' });
   if (u.includeDocumentaries) add(t.understood.documentaries, { part: 'documentaries', testId: 'understood-documentaries' });
   if (u.lesserKnown) add(t.understood.lesserKnown, { part: 'lesser_known', testId: 'understood-lesser-known' });
   // An answer with no picks by design matched nothing by meaning.
@@ -59,60 +61,64 @@ function understoodChips(u: Understood, named: boolean): Chip[] {
 }
 
 /**
- * What the server took from the request, as chips above the cards. A chip with a remove mark takes
- * its part back (`onDrop`). Under them stand the words the catalogue knows nothing about, and each
- * phrase that was read and left out, with the reason. A request that is only a mood has none,
- * unless the profile changed what fits it. `children` are controls that stand first in the list;
+ * What the server took from the request, as chips under the row of films. A chip with a remove mark
+ * takes its part back (`onDrop`). A request that is only a mood has none, unless the form or the
+ * profile limits what fits it. `children` are controls that stand first in the list;
  * they show before the answer too.
  */
 export function UnderstoodChips({
   understood,
   named = false,
+  formMinutes,
   onDrop,
   children,
 }: {
   understood?: Understood;
   named?: boolean;
+  formMinutes?: number;
   onDrop(part: Removal): void;
   children?: ReactNode;
 }) {
-  const chips = understood ? understoodChips(understood, named) : [];
+  const chips = understood ? understoodChips(understood, named, formMinutes) : [];
   if (chips.length === 0 && !children) return null;
-  const { unknown = [], dropped = [] } = understood ?? {};
   return (
-    <>
-      <ul className="chips" aria-label={t.tonight.understood}>
-        <li className="chips-label" aria-hidden="true">
-          {t.tonight.understood}
-        </li>
-        {children}
-        {chips.map(({ text, part, testId, value }) => (
-          <li className={part ? undefined : 'chip'} key={testId ? `${testId}:${value ?? ''}` : text} data-testid={testId} data-value={value}>
-            {part ? (
-              <button type="button" className="chip-toggle" aria-label={t.understood.remove(text)} onClick={() => onDrop(part)}>
-                {text}
-                <X className="icon" aria-hidden="true" />
-              </button>
-            ) : (
-              text
-            )}
-          </li>
-        ))}
-      </ul>
-      {unknown.length + dropped.length > 0 && (
-        <ul className="dropped-list">
-          {unknown.length > 0 && (
-            <li className="note" data-testid="understood-unknown">
-              {t.understood.notUsed(unknown)}
-            </li>
+    <ul className="chips" aria-label={t.tonight.understood}>
+      <li className="chips-label" aria-hidden="true">
+        {t.tonight.understood}
+      </li>
+      {children}
+      {chips.map(({ text, part, testId, value }) => (
+        <li className={part ? undefined : 'chip'} key={testId ? `${testId}:${value ?? ''}` : text} data-testid={testId} data-value={value}>
+          {part ? (
+            <button type="button" className="chip-toggle" aria-label={t.understood.remove(text)} onClick={() => onDrop(part)}>
+              {text}
+              <X className="icon" aria-hidden="true" />
+            </button>
+          ) : (
+            text
           )}
-          {dropped.map((d) => (
-            <li className="note" key={`${d.reason}:${d.phrase}`} data-testid="understood-dropped" data-reason={d.reason}>
-              {t.understood.dropped[d.reason](d.phrase, d.with ?? '')}
-            </li>
-          ))}
-        </ul>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/** The words of the request that set nothing: those the catalogue knows nothing about, then each phrase that was read and left out, with the reason. */
+export function NotUsed({ understood }: { understood?: Understood }) {
+  const { unknown = [], dropped = [] } = understood ?? {};
+  if (unknown.length + dropped.length === 0) return null;
+  return (
+    <ul className="dropped-list">
+      {unknown.length > 0 && (
+        <li className="note" data-testid="understood-unknown">
+          {t.understood.notUsed(unknown)}
+        </li>
       )}
-    </>
+      {dropped.map((d) => (
+        <li className="note" key={`${d.reason}:${d.phrase}`} data-testid="understood-dropped" data-reason={d.reason}>
+          {t.understood.dropped[d.reason](d.phrase, d.with ?? '')}
+        </li>
+      ))}
+    </ul>
   );
 }
