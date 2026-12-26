@@ -4,9 +4,6 @@ import { dirname, join, normalize } from 'node:path';
 import { isMain } from '../src/cli.ts';
 import { fromRoot } from '../src/paths.ts';
 
-/** Pictures that the pages name before `npm run shots -- readme` has drawn them. */
-const PENDING = ['limits-dark', 'limits-light', 'taste-dark', 'taste-light'].map((name) => `.github/assets/${name}.webp`);
-
 const withoutFences = (text: string) => text.replace(/^( *)(`{3,}|~{3,})[^\n]*\n[\s\S]*?^ *\2 *$/gm, '');
 const withoutCode = (text: string) => withoutFences(text).replace(/(`+)(?!`)[\s\S]*?[^`]\1(?!`)/g, '');
 
@@ -49,10 +46,9 @@ if (isMain(import.meta.url)) {
   const paths = new Set(tracked.flatMap((path) => path.split('/').map((_, i, parts) => parts.slice(0, i + 1).join('/'))));
   const pages = tracked.filter((path) => path.endsWith('.md') && existsSync(fromRoot(path)) && statSync(fromRoot(path)).isFile());
   const read = (path: string) => readFileSync(fromRoot(path), 'utf8');
-  const exists = (path: string) => paths.has(path.replace(/\/$/, '')) || path === '.' || PENDING.includes(path);
+  const exists = (path: string) => paths.has(path.replace(/\/$/, '')) || path === '.';
   const broken = pages.flatMap((page) => brokenLinks(page, read, exists).map((target) => `${page}: ${target}`));
   for (const line of broken) console.log(line);
-  const waiting = PENDING.filter((path) => !paths.has(path)).length;
-  console.log(`${broken.length} broken links in ${pages.length} Markdown files${waiting ? `, ${waiting} pictures not drawn yet` : ''}`);
+  console.log(`${broken.length} broken links in ${pages.length} Markdown files`);
   if (broken.length) process.exitCode = 1;
 }

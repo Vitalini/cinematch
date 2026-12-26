@@ -77,6 +77,15 @@ shorter or newer.
 For films you may not know, choose **Less widely known** under **Change limits**. It sets an upper bound on
 how known a film is.
 
+<p align="center">
+  <a href="../.github/assets/discovery-dark.webp"><img src="../.github/assets/discovery-dark.webp" width="330"
+     alt="Change limits, open: As a couple, Up to 120 min and Less widely known are chosen."></a>
+</p>
+
+<p align="center">
+  <sub><i>Set how familiar the films should be.</i></sub>
+</p>
+
 ## Rate and teach your taste
 
 **Three one-tap ratings** on cards, list rows and Taste rows: Loved it, It was OK, Not for me.
@@ -131,6 +140,15 @@ genres, favourite genres, directors, actors and decades.
 Open Stats from **You → Your stats and badges**. The time of series is marked "about" where it is
 [an estimate](limitations.md#series).
 
+<p align="center">
+  <a href="../.github/assets/stats-dark.webp"><img src="../.github/assets/stats-dark.webp" width="800"
+     alt="Stats: five films seen, the time watched, and the split of loved, OK and not for me."></a>
+</p>
+
+<p align="center">
+  <sub><i>Watch time and ratings for the demo profile.</i></sub>
+</p>
+
 ## Browse new releases
 
 Tonight ends with three new films. **New releases** holds the full lists: **Last 8 weeks** and **Coming soon**.
@@ -141,6 +159,16 @@ Tonight ends with three new films. **New releases** holds the full lists: **Last
 
 "At home" means a reported streaming, TV or video release in some country. It does not say where a film
 streams now. [Release lists](releases.md) holds the rules and the daily refresh.
+
+<p align="center">
+  <a href="../.github/assets/at-home-light.webp"><img src="../.github/assets/at-home-light.webp" width="330"
+     alt="New releases with At home on: two films with their release dates and channels, and a note about films without a stated channel."></a>
+</p>
+
+<p align="center">
+  <sub><i>At home shows reported release channels, not live availability.<br>
+  Dates and titles here are test data.</i></sub>
+</p>
 
 **Where to watch** is another, optional section in the film details. It names the services of your region when they
 are known. [Turn it on](configuration.md#where-to-watch). Services never filter the picks.
