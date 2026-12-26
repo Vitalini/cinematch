@@ -50,7 +50,7 @@ catalogue gives short lists for narrow requests. `DATABASE_URL` selects the demo
 Requirements: Node.js 22.13 or newer and npm. No Docker, no keys. The first full build downloads
 the embedding model (about 110 MB) and fetches data from Wikidata and Wikipedia; the plot step
 alone takes about 45 minutes on the first run. Plan for about 700 MB on disk: about 440 MB for
-the catalog, 130 MB of response cache and the model.
+the catalog, 130 MB of response cache and the model. The dependencies and the build files need more space.
 
 ```bash
 git clone https://github.com/Vitalini/cinematch.git && cd cinematch
@@ -63,7 +63,7 @@ The build asks for about 12,000 films and then adds the listed animated films. T
 Your count can differ, because Wikidata changes.
 
 Want to try it fast? `npm run setup -- --limit 300` targets 300 films at ingest. Setup then adds the
-listed animated films and a few series, so this is no cap of 300 titles.
+listed animated films and aims at 75 series, so this is no cap of 300 titles.
 `npm run setup -- --status` prints one line per step. Rerun `npm run setup` to resume: finished steps are skipped.
 
 At its end, a full setup tries to fill the release lists once. If it reports `not refreshed`, run
@@ -72,9 +72,11 @@ Setup adds no fresh films to the catalogue. [Release lists and fresh films](rele
 
 ## On a phone
 
-The commands above answer this computer only. To use a phone on the same network, start the app with
-`npm run dev` (or `npm run start`) without `-H 127.0.0.1`, then open `http://<laptop-ip>:4310`. Do this only on a
-network you trust: the app has no login.
+The commands above answer this computer only. To use a phone on the same network, stop the app and repeat your
+launch command without `-- -H 127.0.0.1`. For the demo, keep `DATABASE_URL` in front of it. Then open
+`http://<laptop-ip>:4310`. Do this only on a network you trust: the app has no login.
+
+`npm run start` serves a production build: run `npm run build` first.
 
 For another port, set `PORT`: `PORT=4321 npm run dev` (also for `npm run start`).
 

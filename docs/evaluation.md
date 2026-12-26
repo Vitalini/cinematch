@@ -218,29 +218,35 @@ median with 30 ratings fell from 2,932 ms to 165 ms; the taste vector still upda
 
 ## Reproduce the checks
 
-Stop the server first: one process may hold a catalogue folder. Work on a copy, and use it for every check:
+Stop the server first: one process may hold a catalogue folder. Work on a copy, and use it for every check. Run this
+as one block: the brackets keep the settings together, and a failed copy stops it before any check. Each run makes a
+new copy as large as the catalogue; its last line prints the folder to delete.
 
 ```bash
-COPY=data/eval-copy
-cp -R data/pglite "$COPY"
-export DATABASE_URL="pglite:$COPY"   # eval:golden and eval:gate read this
-```
-
-The rule checks:
-
-```bash
-npm run eval:age -- --dir "$COPY"     # age P1, P3 and P4: OK; P2 report only
-npm run eval:about -- --dir "$COPY"   # about A1-A6, A9-A17: OK; A7, A8 report only
-npm run eval:text -- --dir "$COPY"    # text X1-X7: OK
-npm run eval:reasons -- --dir "$COPY" # reason lines of every mood, no repeats: OK
-```
-
-The scores, the typed requests and the gate:
-
-```bash
-npm run eval:golden                        # Precision@5 on the main set
-npm run eval:golden -- --set relevance     # and --set mood
+(
+COPY=$(mktemp -d data/eval-copy.XXXXXX) || exit 1
+cp -R data/pglite/. "$COPY/" || exit 1
+export DATABASE_URL="pglite:$COPY"
+npm run eval:age -- --dir "$COPY"
+npm run eval:about -- --dir "$COPY"
+npm run eval:text -- --dir "$COPY"
+npm run eval:reasons -- --dir "$COPY"
+npm run eval:golden
+npm run eval:golden -- --set relevance
+npm run eval:golden -- --set mood
 npm run eval:usability -- --guard --dir "$COPY"
 npm run eval:usability -- --check --dir "$COPY"
-npm run eval:gate                          # the blocking checks on the copy
+npm run eval:gate
+echo "Copy: $COPY"
+)
 ```
+
+| Command | What to expect |
+|---|---|
+| `eval:age` | P1, P3 and P4 are OK; P2 is report only |
+| `eval:about` | A1 to A6 and A9 to A17 are OK; A7 and A8 are report only |
+| `eval:text` | X1 to X7 are OK |
+| `eval:reasons` | the reason lines of every mood, no repeats: OK |
+| `eval:golden` | Precision@5 on the main, relevance and mood sets; it reads `DATABASE_URL` |
+| `eval:usability` | the typed requests |
+| `eval:gate` | the blocking checks; it reads `DATABASE_URL` |
