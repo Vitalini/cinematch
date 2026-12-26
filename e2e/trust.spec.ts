@@ -196,6 +196,44 @@ test('a limit changed on page two starts at the first page of the new list', asy
   await expect(pageLine).toHaveCount(0);
 });
 
+test('a list that loaded behind the open chooser goes on after its pages once they are asked for', async ({ page }) => {
+  await page.goto('/');
+  const cozy = page.getByRole('button', { name: /^Cozy/ });
+  const pageLine = page.getByTestId('picks-page');
+  await cozy.click();
+  await expect(cards(page)).toHaveCount(5);
+  await page.getByTestId('request-change').click();
+  await page.getByTestId('filters-toggle').click();
+  const changed = page.waitForResponse('**/api/v1/recommend');
+  await page.getByRole('radio', { name: t.familiarity.less, exact: true }).check();
+  await changed;
+  await expect(cards(page)).toHaveCount(5);
+  const seen = await titles(page);
+  await page.getByTestId('more-picks').click();
+  await expect(pageLine).toHaveText('Picks 6–10 for this request');
+  seen.push(...(await titles(page)));
+
+  await cozy.click();
+  await expect(pageLine).toHaveText('Picks 11–15 for this request');
+  for (const title of await titles(page)) expect(seen).not.toContain(title);
+});
+
+test('a company the person chose starts at the first page, also when the picks were for it before', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: /^Cozy/ }).click();
+  await page.getByTestId('more-picks').click();
+  const pageLine = page.getByTestId('picks-page');
+  await expect(pageLine).toHaveText('Picks 6–10 for this request');
+  await page.getByTestId('request-change').click();
+  await page.getByTestId('filters-toggle').click();
+  const asked = page.waitForRequest(RECOMMEND);
+  await page.getByRole('radio', { name: 'Solo', exact: true }).click();
+  const body = (await asked).postDataJSON() as { company?: string; exclude?: string[] };
+  expect(body.company).toBe('solo');
+  expect(body.exclude ?? []).toEqual([]);
+  await expect(pageLine).toHaveCount(0);
+});
+
 test('two countries left out are two chips, and one can come back alone', async ({ page }) => {
   await page.goto('/');
   await ask(page, 'a film not from the United States or the United Kingdom');
