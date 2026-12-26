@@ -1,14 +1,16 @@
 import { sql } from 'drizzle-orm';
 import type { Db } from '../db/client.ts';
-import { COMPANIES, requestCompany } from '../engine/about.ts';
+import { COMPANIES, neverOk, requestCompany } from '../engine/about.ts';
 import { minorRule } from '../engine/age.ts';
 import { recommend } from '../engine/recommend.ts';
 import type { Company, RecommendProfile } from '../engine/types.ts';
+import { textArray, withoutNeverSql } from './candidates.ts';
 import { filmViews, type FilmView } from './films.ts';
 import { titleStates } from './reactions.ts';
 import { admittedFor } from './lookup-rule.ts';
 import { cardLines, type TitleMark } from './reason-line.ts';
 import { renderReasons } from './reason-templates.ts';
+import { filmEffective } from './overrides.ts';
 import { admittedReasons, reasonFilms } from './recommend-core.ts';
 import { engineProfile } from './recommend-service.ts';
 import { inWindow, releaseList, type ReleaseItem, type ReleaseList, type ReleaseListWindow } from './release-list.ts';
@@ -62,6 +64,16 @@ async function byTaste(rt: Runtime, profile: RecommendProfile, company: Company,
   );
 }
 
+/** The items without a never genre: among their genres, and for a catalogue film among its wider kinds too. */
+async function withoutNever(db: Db, items: readonly ReleaseItem[], never: readonly string[] = []): Promise<ReleaseItem[]> {
+  if (never.length === 0) return [...items];
+  const { rows } = await db.execute<{ id: string }>(sql`
+    select f.id from ${filmEffective} f where f.id = any(${textArray(items.map((i) => i.id))}) and not ${withoutNeverSql(never)}`);
+  const leftOut = new Set(rows.map((r) => r.id));
+  // A film outside the catalogue has only the genres of its release row.
+  return items.filter((i) => !leftOut.has(i.id) && neverOk(i, { neverGenres: new Set(never) }));
+}
+
 /**
  * A release list for one profile. Its age rule and its With-kids choice (named, else preset by the
  * "About you" answers) act before the cap; then the films it has seen or hidden and those of a
@@ -76,8 +88,7 @@ export async function profileReleaseList(rt: Runtime, profileId: string, asked: 
   const company = asked.company === 'any' ? 'solo' : requestCompany({ company: asked.company }, stated);
   const list = await releaseList(rt.db, { window, today, rule: { ...minorRule(viewer), kids: company === 'kids' } });
 
-  const never = new Set(stated?.neverGenres);
-  const kept = list.items.filter((i) => !profile.excludeIds.has(i.id) && !profile.likedIds.has(i.id) && !i.genres.some((g) => never.has(g)));
+  const kept = (await withoutNever(rt.db, list.items, stated?.neverGenres)).filter((i) => !profile.excludeIds.has(i.id) && !profile.likedIds.has(i.id));
   const ids = kept.filter((i) => i.inCatalogue).map((i) => i.id);
   const films = new Map((await filmViews(rt.db, ids, today)).map((v) => [v.id, v]));
   const states = await titleStates(rt.db, profileId, ids);

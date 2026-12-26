@@ -272,6 +272,19 @@ describe('profileReleaseList', () => {
     expect(items.find((i) => i.title === 'The Lantern Ferry')).toMatchObject({ onList: false, film: null });
   });
 
+  it.each(['kindBuckets', 'leadKinds'] as const)('leaves out a film whose wider kinds (%s) hold a never genre, in both orders', async (column) => {
+    const viewer = await person(about({ neverGenres: ['romance'] }));
+    const id = byTitle('Arrival');
+    const listed = async () => [idsOf(await viewer.fresh('window=now')), idsOf(await viewer.fresh('window=now&order=taste'))].map((ids) => ids.includes(id));
+    expect(await listed()).toEqual([true, true]);
+    await h.db.update(film).set({ [column]: ['romance'] }).where(eq(film.id, id));
+    try {
+      expect(await listed()).toEqual([false, false]);
+    } finally {
+      await h.db.update(film).set({ [column]: [] }).where(eq(film.id, id));
+    }
+  });
+
   it('keeps the order of views for a profile with ratings, and compares by taste when asked', async () => {
     const viewer = await person();
     await viewer.react(byTitle('Coco'), 'love');
