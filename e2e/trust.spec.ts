@@ -155,6 +155,90 @@ test('Show five more has no repeated title and Back restores the first pick', as
   await expect(pickTitles(page).first()).toHaveText(first[0]!);
 });
 
+test('a limit changed on page two starts at the first page of the new list', async ({ page }) => {
+  await page.goto('/');
+  const cozy = page.getByRole('button', { name: /^Cozy/ });
+  const less = page.getByRole('radio', { name: t.familiarity.less, exact: true });
+  const pageLine = page.getByTestId('picks-page');
+  await cozy.click();
+  await expect(cards(page)).toHaveCount(5);
+  await page.getByTestId('more-picks').click();
+  await expect(pageLine).toHaveText('Picks 6–10 for this request');
+
+  await page.getByTestId('request-change').click();
+  await page.getByTestId('filters-toggle').click();
+  const changed = page.waitForResponse('**/api/v1/recommend');
+  await less.check();
+  const { items } = (await (await changed).json()) as { items: Array<{ film: { id: string; title: string } }> };
+  const first = items.map((i) => i.film.title);
+  await expect(pageLine).toHaveCount(0);
+  // The chooser is still open over the new list: the mood closes it, and is no wish for the next five.
+  const asked = page.waitForRequest(RECOMMEND);
+  await cozy.click();
+  const body = (await asked).postDataJSON() as { exclude?: string[] };
+  expect(body).toMatchObject({ moodId: 'cozy', familiarity: 'less' });
+  expect(items.filter((i) => body.exclude?.includes(i.film.id)).map((i) => i.film.title), 'films of the new list that nobody saw').toEqual([]);
+  await expect(page.getByTestId('folded-request')).toBeVisible();
+  await expect(cards(page)).toHaveCount(5);
+  await expect(page.getByRole('list', { name: 'Five for tonight' })).toBeVisible();
+  await expect(pageLine).toHaveCount(0);
+  expect(await titles(page)).toEqual(first);
+
+  // The mood asked again with nothing changed still gives the next five.
+  await page.getByTestId('request-change').click();
+  await cozy.click();
+  await expect(pageLine).toHaveText('Picks 6–10 for this request');
+  for (const title of await titles(page)) expect(first).not.toContain(title);
+
+  // A removal and a length on page two start again too.
+  await page.getByTestId('understood-lesser-known').getByRole('button').click();
+  await expect(page.getByTestId('understood-lesser-known')).toHaveCount(0);
+  await expect(pageLine).toHaveCount(0);
+});
+
+test('two countries left out are two chips, and one can come back alone', async ({ page }) => {
+  await page.goto('/');
+  await ask(page, 'a film not from the United States or the United Kingdom');
+  const chips = page.getByTestId('understood-origin');
+  await expect(chips).toHaveText(['Not from United Kingdom', 'Not from United States']);
+  await phone(page, ...(await chips.getByRole('button').all()));
+  for (const width of [390, 320]) {
+    await page.setViewportSize({ width, height: 844 });
+    const lines = await chips.evaluateAll((all) =>
+      all.map((chip) => {
+        const range = document.createRange();
+        range.selectNodeContents(chip.querySelector('button')!.firstChild!);
+        return new Set([...range.getClientRects()].map((r) => Math.round(r.top))).size;
+      }),
+    );
+    expect(lines).toEqual([1, 1]);
+  }
+  const sent = page.waitForRequest(RECOMMEND);
+  await chips.getByRole('button', { name: t.understood.remove('Not from United States'), exact: true }).click();
+  expect((await sent).postDataJSON()).toMatchObject({ drop: ['country_out:US'] });
+  await expect(chips).toHaveText(['Not from United Kingdom']);
+});
+
+test('a request of one letter says what it needs, and asks for no picks', async ({ page }) => {
+  let asked = 0;
+  page.on('request', (r) => void (RECOMMEND(r) && asked++));
+  await page.goto('/');
+  const field = page.getByLabel(t.tonight.textLabel);
+  const short = page.getByTestId('text-short');
+  for (const text of ['m', '  m ']) {
+    await ask(page, text);
+    await expect(short).toHaveText(t.tonight.textShort);
+    await expect(field).toBeFocused();
+    await phone(page);
+    await field.fill('');
+    await expect(short).toHaveCount(0);
+  }
+  await expect(page.getByTestId('folded-request')).toHaveCount(0);
+  expect(asked).toBe(0);
+  await ask(page, 'up');
+  await expect(page.getByTestId('folded-request')).toBeVisible();
+});
+
 test('search labels close titles when the requested title is absent', async ({ page }) => {
   await page.goto('/search?q=Arival');
   await expect(page.getByTestId('search-closest')).toHaveText(t.search.closest);

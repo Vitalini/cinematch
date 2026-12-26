@@ -78,8 +78,8 @@ const ask = (body: RecommendRequestBody, exclude: readonly string[], signal: Abo
 
 /**
  * One pick list: asks for picks and pages through them ("Show five more"), keeps the last request, and
- * replaces one card in place after "Not this" or "Hide". The same request again is the next page;
- * any other request starts a new chain. A newer request aborts an older one. A mood request also
+ * replaces one card in place after "Not this" or "Hide". The same request again is the next page,
+ * unless nobody saw its first one (`first`); any other request starts a new chain. A newer request aborts an older one. A mood request also
  * leaves out the films other moods showed in this visit (`session-picks.ts`). A request that fails
  * gives the last good page back, and Try again repeats the failed one.
  */
@@ -143,12 +143,12 @@ export function usePicks() {
     return prev?.more ? load(prev.body, prev.chain, prev.chain.pages.length, { refresh: true }) : Promise.resolve(false);
   }, [load]);
 
-  /** Asks for a request: the next page when it is the one on screen and more can come, else its first page. */
+  /** Asks for a request: the next page when it is the one on screen and more can come, else its first page. `first`: the first page in any case. */
   const run = useCallback(
-    (body: RecommendRequestBody, opts: { slowModel?: boolean } = {}): Promise<boolean> => {
+    (body: RecommendRequestBody, { first = false, ...opts }: { first?: boolean; slowModel?: boolean } = {}): Promise<boolean> => {
       const key = requestKey(body);
       const prev = last.current?.chain.key === key ? last.current : null;
-      return prev?.more && !failed.current ? more() : load(body, newChain(key, prev?.chain.rejected), 0, opts);
+      return prev?.more && !failed.current && !first ? more() : load(body, newChain(key, prev?.chain.rejected), 0, opts);
     },
     [load, more],
   );

@@ -127,11 +127,13 @@ export function Tonight({ like = null, unknown = false }: { like?: SeedFilm | nu
     setChosen(chosen);
     setFamiliarity(familiarity);
   };
-  const run = async (q: Query, form: Limits, without: readonly Removal[]) => {
+  /** A limit changed in the open chooser: its new list was not looked at yet, so the request that closes the chooser shows it from the start. */
+  const unseen = useRef(false);
+  const run = async (q: Query, form: Limits, without: readonly Removal[], first = false) => {
     setDrop(without);
     const asked: TonightRequest = { query: q, ...form, preset, drop: without };
     keepRequest(asked);
-    const ok = await request(requestBody(asked), { slowModel: q.kind === 'text' && !modelReady.current });
+    const ok = await request(requestBody(asked), { first, slowModel: q.kind === 'text' && !modelReady.current });
     if (ok && q.kind === 'text') modelReady.current = true;
     return ok;
   };
@@ -145,7 +147,9 @@ export function Tonight({ like = null, unknown = false }: { like?: SeedFilm | nu
     setFolded(true);
     setLimitsOpen(false);
     requestAnimationFrame(() => window.scrollTo(0, 0));
-    if (!(await run(q, form, without))) return;
+    const first = unseen.current;
+    unseen.current = false;
+    if (!(await run(q, form, without, first))) return;
     // The heading takes the focus, unless the person has moved on to another control meanwhile.
     requestAnimationFrame(() => {
       const now = document.activeElement;
@@ -205,7 +209,9 @@ export function Tonight({ like = null, unknown = false }: { like?: SeedFilm | nu
     if (change.company && chosen && change.company === company) return;
     const form = { ...formLimits, ...(change.company && { chosen: true }), ...change };
     setLimits(form);
-    if (query) void run(query, form, drop);
+    if (!query) return;
+    unseen.current = !folded;
+    void run(query, form, drop);
   };
   /** The same request without one part: a chip's remove mark, or a row of a request no film fits. */
   const dropPart = (part: Removal) => {
