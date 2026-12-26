@@ -91,7 +91,7 @@ function Services({ watch, title }: { watch: FilmWatch; title: string }) {
   const id = useId();
   const list = useRef<HTMLDivElement>(null);
   const services = KINDS.flatMap((kind) => watch[kind].map((name, i) => ({ kind, name, first: i === 0 }))).map((s, at) => ({ ...s, at }));
-  /** How many services end over the cut; the others are out of sight, not half in it. */
+  /** How many services end over the cut; the others are out of sight, not half in it. The cut moves down for a first name longer than the preview. */
   const [fits, setFits] = useState(services.length);
   const [all, setAll] = useState(false);
 
@@ -99,16 +99,22 @@ function Services({ watch, title }: { watch: FilmWatch; title: string }) {
     if (all || !list.current) return;
     const el = list.current;
     const measure = () => {
-      const cut = el.getBoundingClientRect().bottom + 1;
-      const names = [...el.querySelectorAll('[data-service]')];
-      const past = names.findIndex((name) => [...name.getClientRects()].some((line) => line.bottom > cut));
-      setFits(past < 0 ? names.length : Math.max(past, 1));
+      el.style.maxHeight = '';
+      const { top, bottom } = el.getBoundingClientRect();
+      const ends = [...el.querySelectorAll('[data-service]')].map((name) => Math.max(...[...name.getClientRects()].map((line) => line.bottom)));
+      const cut = Math.max(bottom, ends[0] ?? 0);
+      if (cut > bottom + 1) el.style.maxHeight = `${cut - top}px`;
+      const past = ends.findIndex((end) => end > cut + 1);
+      setFits(past < 0 ? ends.length : past);
     };
     // Before the first paint: a button that comes a frame later would move the day beside it.
     measure();
     const observer = new ResizeObserver(measure);
     observer.observe(el);
-    return () => observer.disconnect();
+    return () => {
+      observer.disconnect();
+      el.style.maxHeight = '';
+    };
   }, [all, watch]);
 
   return (
