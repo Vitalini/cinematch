@@ -138,12 +138,15 @@ Open Stats from **You → Your stats and badges**. The time of series is marked 
 [an estimate](limitations.md#series).
 
 <p align="center">
-  <a href="../.github/assets/stats-dark.webp"><img src="../.github/assets/stats-dark.webp" width="800"
-     alt="Stats: five films seen, the time watched, and the split of loved, OK and not for me."></a>
+  <picture>
+    <source media="(max-width: 640px)" srcset="../.github/assets/stats-phone-dark.webp">
+    <img src="../.github/assets/stats-dark.webp" width="800"
+         alt="Stats: five films seen, the time watched, and the split of loved, OK and not for me.">
+  </picture>
 </p>
 
 <p align="center">
-  <sub><i>Watch time and ratings for the demo profile.</i></sub>
+  <sub><i>Demo profile: 5 films · 9 h 33 min · 2 loved, 2 OK, 1 not for me.</i></sub>
 </p>
 
 ## Browse new releases

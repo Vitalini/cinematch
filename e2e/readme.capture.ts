@@ -47,6 +47,28 @@ const GUTTER = 16;
 const RADIUS = 14;
 const SCALE = 2;
 
+/** The demo profile with the Cozy picks. The caption of the README names the film, its reason and the four others. */
+async function openCozy(page: Page) {
+  await fillProfile(page);
+  await askMood(page, 'Cozy');
+  const first = pickCards(page).first();
+  await expect(first).toContainText('Amélie');
+  await expect(first.getByTestId('film-why')).toContainText('Light and gentle, as you asked.');
+  await expect(pickCards(page)).toHaveCount(5);
+  return first;
+}
+
+/** Stats of the demo profile. The caption of the guide names the numbers. */
+async function openStats(page: Page) {
+  await fillProfile(page);
+  await page.goto('/stats');
+  await expect(page.getByTestId('stat-films')).toContainText('5');
+  await expect(page.getByTestId('stat-time')).toContainText('9 h 33 min');
+  const ratings = page.getByTestId('stats-film-ratings');
+  await expect(ratings).toContainText(/2 · 40%.*2 · 40%.*1 · 20%/s);
+  return { from: page.getByRole('heading', { level: 1 }), to: ratings, above: 8 };
+}
+
 const SHOTS: readonly Shot[] = [
   {
     name: 'hero',
@@ -54,12 +76,19 @@ const SHOTS: readonly Shot[] = [
     view: 'laptop',
     width: 1600,
     maxKiB: 125,
+    // As far as the last row, a line of the text on the left would be cut.
+    open: async (page) => ({ to: (await openCozy(page)).locator('.card-excerpt'), below: 6 }),
+  },
+  {
+    name: 'hero-phone',
+    themes: ['dark', 'light'],
+    view: 'phone',
+    width: 720,
+    maxKiB: 70,
     open: async (page) => {
-      await fillProfile(page);
-      await askMood(page, 'Cozy');
-      await expect(pickCards(page).first()).toBeVisible();
-      // As far as the last row, a line of the text on the left would be cut.
-      return { to: pickCards(page).first().locator('.card-excerpt'), below: 6 };
+      await openCozy(page);
+      // The next button stands close under the row.
+      return { to: page.getByTestId('pick-thumbs'), below: 6 };
     },
   },
   {
@@ -75,7 +104,8 @@ const SHOTS: readonly Shot[] = [
       await expect(page.getByTestId('understood-runtime')).toContainText('89', { timeout: 30_000 });
       await expect(page.getByTestId('understood-left-out')).toContainText(t.themes.romance.label);
       await expect(page.getByTestId('short-set')).toBeVisible();
-      expect([1, 2, 3]).toContain(await pickCards(page).count());
+      // The number that the caption gives.
+      await expect(pickCards(page)).toHaveCount(3);
     },
   },
   {
@@ -134,13 +164,15 @@ const SHOTS: readonly Shot[] = [
     view: 'laptop',
     width: 1280,
     maxKiB: 75,
-    open: async (page) => {
-      await fillProfile(page);
-      await page.goto('/stats');
-      const ratings = page.getByTestId('stats-film-ratings');
-      await expect(ratings).toBeVisible();
-      return { from: page.getByRole('heading', { level: 1 }), to: ratings, column: page.getByTestId('stats'), above: 8 };
-    },
+    open: async (page) => ({ ...(await openStats(page)), column: page.getByTestId('stats') }),
+  },
+  {
+    name: 'stats-phone',
+    themes: ['dark'],
+    view: 'phone',
+    width: 720,
+    maxKiB: 70,
+    open: openStats,
   },
 ];
 

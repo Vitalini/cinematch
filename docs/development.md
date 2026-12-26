@@ -81,4 +81,5 @@ beside a server of yours, but not beside the specs. A new state is one entry in 
 The pictures of the front page and the guide come from `e2e/readme.capture.ts`. They show the small fixture
 catalogue, a demo profile and a fixed day. A typed request needs the local model: run `npm run model:fetch` once.
 The run uses one server with no TMDB token and film images off. It fails when a page asks another host for
-anything, when a picture is no drawn scene, when the edge cuts a control, or when a file is over its size limit.
+anything, when a picture is no drawn scene, when the edge cuts a control, when a caption is no longer true, or when a
+file is over its size limit. `hero-phone` and `stats-phone` are the views for screens up to 640 px.

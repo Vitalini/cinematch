@@ -11,18 +11,18 @@ No account or API key needed for local picks.
 [48-film demo](docs/setup.md#quick-demo) · [Full setup](#quick-start) · [API and MCP](#api-and-mcp) · [Docs](docs/README.md)
 
 <p align="center">
-  <a href=".github/assets/hero-dark.webp">
-    <picture>
-      <source media="(prefers-color-scheme: dark)" srcset=".github/assets/hero-dark.webp">
-      <img src=".github/assets/hero-light.webp" width="900"
-           alt="Tonight shows one illustrated film, its reason and four other Cozy picks.">
-    </picture>
-  </a>
+  <picture>
+    <source media="(max-width: 640px) and (prefers-color-scheme: dark)" srcset=".github/assets/hero-phone-dark.webp">
+    <source media="(max-width: 640px)" srcset=".github/assets/hero-phone-light.webp">
+    <source media="(prefers-color-scheme: dark)" srcset=".github/assets/hero-dark.webp">
+    <img src=".github/assets/hero-light.webp" width="900"
+         alt="Tonight shows one illustrated film, its reason and four other Cozy picks.">
+  </picture>
 </p>
 
 <p align="center">
-  <sub><i>Cozy, with one pick open and four alternatives.
-  Demo profile and drawn scenes from the fixture catalogue.</i></sub>
+  <sub><i>Cozy demo: Amélie. “Light and gentle, as you asked.”<br>
+  Four alternatives. Drawn scenes, fixture catalogue.</i></sub>
 </p>
 
 ## Quick start
@@ -66,21 +66,21 @@ Try “a French comedy under 90 minutes, no romance”.
 “It was OK” marks a film seen without steering your taste.
 
 <p align="center">
-  <a href=".github/assets/limits-dark.webp"><picture>
+  <picture>
     <source media="(prefers-color-scheme: dark)" srcset=".github/assets/limits-dark.webp">
-    <img src=".github/assets/limits-light.webp" width="310"
+    <img src=".github/assets/limits-light.webp" width="380"
          alt="Short list with removable runtime and romance exclusions.">
-  </picture></a>
-  <a href=".github/assets/taste-dark.webp"><picture>
+  </picture>
+  <picture>
     <source media="(prefers-color-scheme: dark)" srcset=".github/assets/taste-dark.webp">
-    <img src=".github/assets/taste-light.webp" width="310"
+    <img src=".github/assets/taste-light.webp" width="380"
          alt="Two Taste cards with different ratings selected.">
-  </picture></a>
+  </picture>
 </p>
 
 <p align="center">
-  <sub><i>Fewer than five fit. Tap a limit to remove just that one.<br>
-  Rate what you’ve seen. Leave the rest.</i></sub>
+  <sub><i>“A film under 90 minutes, no romance”: 3 matches. Remove either limit to try again.<br>
+  Taste: Loved it on the first film, It was OK on the second.</i></sub>
 </p>
 
 **Find something less familiar.**
