@@ -1,6 +1,6 @@
 import { MODIFIERS } from '../engine/modifiers.ts';
 import type { RecommendRequest } from '../engine/types.ts';
-import { conditionFields, type Condition, type ConditionId } from './conditions.ts';
+import { conditionFields, originItem, type Condition, type ConditionId } from './conditions.ts';
 import { APPLIED_BOUNDS, APPLIED_WORDS, type AppliedWord, type ParsedText } from './parse-text.ts';
 
 /**
@@ -98,14 +98,24 @@ function withoutPart(request: RecommendRequest, part: Removal, applied: readonly
   return next;
 }
 
+/** Each country and each language left out is a limit of its own, so one leaves without the others of its list. A list of wanted ones is one limit: any of them will do. */
+function withoutCodes(c: Condition, parts: readonly Removal[]): Condition[] {
+  if (c.kind !== 'country_out' && c.kind !== 'language_out') return [c];
+  const taken = parts.flatMap((p) => (p.startsWith(`${c.kind}:`) ? p.slice(c.kind.length + 1).split('-') : []));
+  const codes = c.codes.filter((code) => !taken.includes(code));
+  if (codes.length === c.codes.length) return [c];
+  return codes.length ? [originItem(c.kind, codes)] : [];
+}
+
 /** The conditions left once `parts` are taken back; "runtime" takes every time limit of the text. */
-const conditionsWithout = (conditions: readonly Condition[], parts: readonly Removal[]) => conditions.filter((c) => !parts.includes(c.id) && !(c.kind === 'minutes' && parts.includes('runtime')));
+const conditionsWithout = (conditions: readonly Condition[], parts: readonly Removal[]) =>
+  conditions.filter((c) => !parts.includes(c.id) && !(c.kind === 'minutes' && parts.includes('runtime'))).flatMap((c) => withoutCodes(c, parts));
 
 /** The request without `parts`; a part it does not have changes nothing. The conditions left are enforced again, so the next time limit holds once the lowest is gone. */
 export function withoutParts(request: RecommendRequest, parts: readonly Removal[], { applied = [], conditions = [] }: Asked = {}): RecommendRequest {
   const next = parts.reduce((r, part) => withoutPart(r, part, applied), { ...request });
   const left = conditionsWithout(conditions, parts);
-  if (left.length === conditions.length) return next;
+  if (left.length === conditions.length && left.every((c, i) => c === conditions[i])) return next;
   for (const field of ['maxRuntimeMin', 'withoutGenres', 'lesserKnown', 'origins'] as const) delete next[field];
   return { ...next, ...conditionFields(left) };
 }

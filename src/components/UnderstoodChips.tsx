@@ -2,6 +2,7 @@ import { X } from 'lucide-react';
 import type { ReactNode } from 'react';
 import type { SeedModifier } from '../engine/types.ts';
 import { axisWords, eitherOf, genreLabel, joinWords, t } from '../i18n/index.ts';
+import type { Condition } from '../server/conditions.ts';
 import type { Understood } from '../server/recommend-core.ts';
 import type { RecommendBody } from '../server/recommend-service.ts';
 import type { Removal } from '../server/request-parts.ts';
@@ -17,6 +18,16 @@ interface Chip {
 
 /** A left-out genre by its theme name when it has one (the never genres), else by its genre name ("Western"). */
 const withoutLabel = (genre: string) => (t.themes as Partial<Record<string, { label: string }>>)[genre]?.label ?? genreLabel(genre);
+
+/** A name of several words stays on one line of its chip. */
+const unbroken = (name: string) => name.replaceAll(' ', '\u00a0');
+
+/** One chip for each country or language left out, and one for a list of wanted ones: any of them will do. */
+function originChips({ id, kind, codes, names }: Extract<Condition, { codes: readonly string[] }>): Array<{ text: string; part: Removal }> {
+  const text = t.understood.origin[kind];
+  if (kind === 'country_in' || kind === 'language_in') return [{ text: text(eitherOf(names.map(unbroken))), part: id }];
+  return codes.map((code, i) => ({ text: text(unbroken(names[i]!)), part: `${kind}:${code}` }));
+}
 
 /** What a modifier comes to: the year or the length it sets when the film has one, else how the picks differ from the film. */
 function modifierText(m: SeedModifier, title: string, limits: Understood['seedLimits']): string {
@@ -66,7 +77,9 @@ function understoodChips(u: Understood, { named = false, form = {} }: Options): 
   // The genres the text rules out can come back; the never genres of the profile cannot.
   const never = u.without?.filter((g) => !u.leftOut?.includes(g));
   for (const genre of u.leftOut ?? []) add(t.understood.without(withoutLabel(genre)), { part: `genre_out:${genre}`, testId: 'understood-left-out', value: genre });
-  for (const c of u.conditions ?? []) if ('codes' in c) add(t.understood.origin[c.kind](eitherOf(c.names)), { part: c.id, testId: 'understood-origin', value: c.id });
+  // A country that the text names twice is one chip.
+  const origins = new Map((u.conditions ?? []).flatMap((c) => ('codes' in c ? originChips(c) : [])).map((c) => [c.part, c.text]));
+  for (const [part, text] of origins) add(text, { part, testId: 'understood-origin', value: part });
   if (never?.length) add(t.understood.without(joinWords(never.map(withoutLabel))), { testId: 'understood-without' });
   if (u.ceiling) add(t.understood.ceiling[u.ceiling], { testId: 'understood-ceiling' });
   return chips;
@@ -99,7 +112,7 @@ export function UnderstoodChips({
       {chips.map(({ text, part, testId, value }) => (
         <li className={part ? undefined : 'chip'} key={testId ? `${testId}:${value ?? ''}` : text} data-testid={testId} data-value={value}>
           {part ? (
-            <button type="button" className="chip-toggle" aria-label={t.understood.remove(text)} onClick={() => onDrop(part)}>
+            <button type="button" className="chip-toggle" aria-label={t.understood.remove(text.replaceAll('\u00a0', ' '))} onClick={() => onDrop(part)}>
               {text}
               <X className="icon" aria-hidden="true" />
             </button>

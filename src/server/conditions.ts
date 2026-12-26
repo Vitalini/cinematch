@@ -24,7 +24,8 @@ const CONDITION_ID_RE = /^(?:(?:country|language)_(?:in|out):[A-Za-z]{2,3}(?:-[A
 export const isConditionId = (id: string): id is ConditionId => CONDITION_ID_RE.test(id);
 
 export const originId = ({ kind, codes }: OriginLimit): `${OriginLimit['kind']}:${string}` => `${kind}:${codes.join('-')}`;
-const originItem = (kind: OriginLimit['kind'], codes: readonly string[]): Condition => {
+/** One item for these countries or languages. */
+export const originItem = (kind: OriginLimit['kind'], codes: readonly string[]): Condition => {
   const limit = { kind, codes: [...new Set(codes)].sort() };
   return { id: originId(limit), ...limit, names: limit.codes.map(kind.startsWith('country') ? countryName : languageName) };
 };

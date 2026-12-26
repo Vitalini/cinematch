@@ -50,6 +50,25 @@ async function profileWith(fields: object): Promise<string> {
 const about = (answers: object) => ({ about: { watchWith: [], lovedGenres: [], neverGenres: [], eras: [], intensity: null, ...answers } });
 const LIKE = 'like Arrival but newer, under two hours';
 
+describe('one country of a list left out', () => {
+  const text = 'a comedy, not from the United States or the United Kingdom';
+  const left = async (drop: Removal[]) => (await ask({ text, drop })).understood.conditions?.map((c) => c.id) ?? [];
+
+  it('comes back alone, and the other one still holds', async () => {
+    expect(await left([])).toEqual(['country_out:GB-US']);
+    expect(await left(['country_out:US'])).toEqual(['country_out:GB']);
+    expect(await left(['country_out:GB'])).toEqual(['country_out:US']);
+    expect(await left(['country_out:US', 'country_out:GB'])).toEqual([]);
+    expect(await left(['country_out:GB-US'])).toEqual([]);
+  });
+
+  it('changes what the engine checks, and a list of wanted countries keeps its id', async () => {
+    const { request, conditions } = await parseText('a Danish or Swedish film, not in English or French', { embedder: stubEmbedder, names });
+    const asked = withoutParts(request, ['language_out:fr', 'country_in:SE'], { conditions });
+    expect(asked.origins).toEqual([{ kind: 'country_in', codes: ['DK', 'SE'] }, { kind: 'language_out', codes: ['en'] }]);
+  });
+});
+
 describe('a part of the request taken back', () => {
   it('reads a sentence into parts, with the numbers the seed gives', async () => {
     const { understood } = await ask({ text: `${LIKE} and shorter` });
