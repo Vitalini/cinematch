@@ -45,6 +45,8 @@ no releases yet.
 - A film can be rated and on My list at once: "Add to list" keeps the rating. "Seen it" is saved at once
   without a rating, keeps the film out of the picks and shows it in History. Every Undo takes back exactly
   its own change, also after a lost connection.
+- The picks and the new releases on Tonight show the same marks of a film, and a rating in Search stays
+  through the next search. Taste drops a film that the age rule refuses as soon as its rating is taken away.
 - "Show my picks" opens the picks made with the new ratings, and the moods when there is nothing to pick by.
 - No reason names a loved film that the age rule refuses.
 - A film image follows the same age rule: a profile gets no image of a film that its rule refuses.
