@@ -3,7 +3,7 @@ import { z } from 'zod';
 import type { Db } from '../db/client.ts';
 import { profileTaste, reaction, recommendationLog, type ReactionKind } from '../db/schema.ts';
 import { textArray, vectorLiteral } from './candidates.ts';
-import { filmViews, type FilmView } from './films.ts';
+import { filmViews, watchOnlyOf, type FilmView } from './films.ts';
 import { LIKED_RATING } from './build-profile.ts';
 import { filmMarkRows } from './film-marks.ts';
 import { loadProfile } from './profile.ts';
@@ -175,12 +175,13 @@ async function loggedLines(db: Db, profileId: string, requestIds: readonly strin
 
 /**
  * The profile's lists from the marks of its films, the newest first. A film that is rated and saved
- * stands in both. A saved film carries the line of the card it was saved from. Without `titledLines` a line that names a film
- * is left out: a line saved before a year of birth can name a film the age rule refuses now.
+ * stands in both. A saved film carries the line of the card it was saved from. `only`: the films the age rule
+ * admits, when one applies. A line that names a film is then left out: a line saved before a year of birth can name a film
+ * the rule refuses now.
  */
-export async function profileLists(db: Db, profileId: string, { titledLines = true } = {}): Promise<Lists> {
+export async function profileLists(db: Db, profileId: string, only?: ReadonlySet<string>): Promise<Lists> {
   const rows = await profileMarks(db, profileId);
-  const views = new Map((await filmViews(db, rows.map((r) => r.film_id))).map((v) => [v.id, v]));
+  const views = new Map(watchOnlyOf(await filmViews(db, rows.map((r) => r.film_id)), only).map((v) => [v.id, v]));
   const lines = await loggedLines(db, profileId, [...new Set(rows.flatMap((r) => (r.kind === 'watchlist' && r.request_id ? [r.request_id] : [])))]);
   const lists: Lists = { watchlist: [], history: [], hidden: [], not_this: [] };
   for (const r of rows) {
@@ -188,7 +189,7 @@ export async function profileLists(db: Db, profileId: string, { titledLines = tr
     const list = LISTS.find((l) => LIST_KINDS[l].includes(r.kind));
     if (!film || !list) continue;
     const line = r.request_id ? lines.get(r.request_id)?.[film.id] : undefined;
-    const saved = list === 'watchlist' && r.request_id ? { requestId: r.request_id, ...((titledLines || !line?.whyTitle) && line) } : {};
+    const saved = list === 'watchlist' && r.request_id ? { requestId: r.request_id, ...((!only || !line?.whyTitle) && line) } : {};
     lists[list].push({ film, kind: r.kind, rating: r.rating, at: new Date(r.at).toISOString(), ...saved });
   }
   return lists;

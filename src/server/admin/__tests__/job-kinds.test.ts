@@ -217,10 +217,14 @@ describe('catalog job kinds', () => {
       expect(await h.db.$count(tmdbWatch)).toBe(0);
     });
 
-    it('ends with SKIP, no request and no row without a token', async () => {
-      vi.stubEnv('TMDB_API_TOKEN', '');
+    it.each([
+      ['TMDB_API_TOKEN', '', 'TMDB_API_TOKEN not set'],
+      ['TMDB_DISPLAY', 'off', 'TMDB_DISPLAY is off'],
+    ])('ends with SKIP, no request and no row with %s=%s', async (name, value, reason) => {
+      vi.stubEnv('TMDB_API_TOKEN', 'test-token');
+      vi.stubEnv(name, value);
       const before = asked.length;
-      expect(await run('tmdb-enrich')).toMatchObject({ status: 'done', log: ['SKIP: TMDB_API_TOKEN not set'] });
+      expect(await run('tmdb-enrich')).toMatchObject({ status: 'done', log: [`SKIP: ${reason}`] });
       expect(asked).toHaveLength(before);
       expect((await h.db.$count(tmdbDisplay)) + (await h.db.$count(tmdbWatch))).toBe(0);
     });

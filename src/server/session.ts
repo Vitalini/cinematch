@@ -2,6 +2,7 @@ import { createHmac, timingSafeEqual } from 'node:crypto';
 import { and, eq, isNull, notExists, sql } from 'drizzle-orm';
 import type { Db } from '../db/client.ts';
 import { profile, reaction, recommendationLog, tvSeriesWatch } from '../db/schema.ts';
+import { deleteOldRows } from './film-images/rows.ts';
 import type { Runtime } from './runtime.ts';
 
 /** The device cookie: `<profile uuid>.<HMAC-SHA256 of the uuid>`, base64url. */
@@ -58,7 +59,10 @@ async function touch(db: Pick<Db, 'update'>, id: string): Promise<boolean> {
 /** The stored profile of a request, else `NO_PROFILE`. It never starts a profile and never sets a cookie. */
 export async function readSession(rt: SessionRuntime, req: Request): Promise<string> {
   const id = signedProfileId(rt, req);
-  return id && (await touch(rt.db, id)) ? id : NO_PROFILE;
+  const stored = id && (await touch(rt.db, id)) ? id : NO_PROFILE;
+  // The clean-up is housekeeping: its failure must not cost a person the answer or the first save.
+  await cleanUp(rt.db).catch((err: unknown) => console.error('[cinematch] the hourly clean-up failed', err));
+  return stored;
 }
 
 /**
@@ -111,11 +115,12 @@ export function fromOtherOrigin(req: Request): boolean {
 const CLEANUP_EVERY_MS = 60 * 60 * 1000;
 const cleanedAt = new WeakMap<object, number>();
 
-/** At most once an hour: deletes the profiles that hold nothing and were not seen for a day. */
-async function removeEmptyProfiles(db: Db): Promise<void> {
+/** At most once an hour: deletes the TMDB rows past their limit, and the profiles that hold nothing and were not seen for a day. */
+async function cleanUp(db: Db): Promise<void> {
   const last = cleanedAt.get(db);
   if (last !== undefined && Date.now() - last < CLEANUP_EVERY_MS) return;
   cleanedAt.set(db, Date.now());
+  await deleteOldRows(db);
   const none = (table: typeof reaction | typeof tvSeriesWatch | typeof recommendationLog) => notExists(db.select({ one: sql`1` }).from(table).where(eq(table.profileId, profile.id)));
   await db
     .delete(profile)
@@ -139,8 +144,6 @@ async function removeEmptyProfiles(db: Db): Promise<void> {
  */
 export async function startSession(rt: SessionRuntime, req: Request): Promise<string | null> {
   const stored = await readSession(rt, req);
-  // The clean-up is housekeeping: its failure must not cost a person the first save.
-  await removeEmptyProfiles(rt.db).catch((err: unknown) => console.error('[cinematch] the clean-up of empty profiles failed', err));
   if (stored !== NO_PROFILE) return null;
   const [created] = await rt.db.insert(profile).values({}).returning({ id: profile.id });
   return cookieHeader(signProfileId(created!.id, rt.cookieSecret));

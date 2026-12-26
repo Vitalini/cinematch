@@ -17,10 +17,17 @@ describe('the words that are not used', () => {
 
   it('send a person who typed a service to the panel of a film, only when the panel can name services', () => {
     for (const name of ['on Netflix', 'Disney+', 'hbo max', 'on Peacock']) {
-      expect(line([name], true), name).toContain(`${t.understood.notUsed([name])} ${t.understood.serviceInPanel}<`);
-      expect(line([name])).toContain(`${t.understood.notUsed([name])}<`);
+      expect(line([name], true), name).toBe(`<ul class="dropped-list"><li class="note" data-testid="understood-service">${t.understood.service([name])}</li></ul>`);
+      expect(line([name])).toBe(`<ul class="dropped-list"><li class="note" data-testid="understood-unknown">${t.understood.notUsed([name])}</li></ul>`);
     }
-    expect(line(['subtitled', 'in 4k'], true)).not.toContain(t.understood.serviceInPanel);
+    expect(line(['subtitled', 'in 4k'], true)).toBe(line(['subtitled', 'in 4k']));
+  });
+
+  it('say of a service only that it sets no limit, and of the other words that nothing is known', () => {
+    const html = line(['in 4k', 'on Netflix', 'Hulu'], true);
+    expect(html).toContain(`>${t.understood.notUsed(['in 4k'])}<`);
+    expect(html).toContain(`>${t.understood.service(['on Netflix', 'Hulu'])}<`);
+    expect(t.understood.service(['on Netflix'])).not.toContain('does not know');
   });
 });
 

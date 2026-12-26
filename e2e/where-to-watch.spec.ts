@@ -54,7 +54,8 @@ test('a person chooses the region once: no guess and no request before, then eve
   await expect(regionOf(page)).toBeFocused();
   const credit = answerOf(page).getByRole('link', { name: t.watch.credit });
   await expect(credit).toHaveText(t.watch.credit);
-  await expect(credit).toHaveAttribute('href', 'https://www.themoviedb.org/movie/1/watch?locale=CA');
+  // The page of the film: a link that names the region would tell it to TMDB.
+  await expect(credit).toHaveAttribute('href', /^https:\/\/www\.themoviedb\.org\/movie\/\d+$/);
 
   await openPick(page, picks, 1);
   await expect(answerOf(page)).toContainText('Lantern Play');
@@ -173,12 +174,29 @@ test('a failure says so and can be tried again; a refused film loses the section
   await expect(watchOf(page)).toHaveCount(0);
 });
 
+test('details opened again ask again: an answer past its last day goes', async ({ page }) => {
+  await keep(page, 'CA');
+  const picks = await askPicks(page);
+  const card = await openPick(page, picks);
+  await expect(answerOf(page)).toContainText('Lantern Play');
+  await page.route(/\/watch\?/, (route) => route.fulfill({ json: { watch: null } }));
+  const details = card.getByTestId('card-more');
+  await details.click();
+  await expect(watchOf(page)).toHaveCount(0);
+  const again = page.waitForResponse(/\/watch\?/);
+  await details.click();
+  await again;
+  await expect(card.getByTestId('films-like-this')).toBeVisible();
+  await expect(watchOf(page)).toHaveCount(0);
+});
+
 test('a typed service sets no limit, and the line says where the services are', async ({ page }) => {
   await page.goto('/');
   await page.getByLabel(t.tonight.textLabel).fill('something cozy on Netflix');
   await page.keyboard.press('Enter');
   await expect(pickCards(page)).toHaveCount(5);
-  await expect(page.getByTestId('understood-unknown')).toHaveText(`${t.understood.notUsed(['on Netflix'])} ${t.understood.serviceInPanel}`);
+  await expect(page.getByTestId('understood-service')).toHaveText(t.understood.service(['on Netflix']));
+  await expect(page.getByTestId('understood-unknown')).toHaveCount(0);
 });
 
 for (const theme of ['light', 'dark'] as Theme[]) {

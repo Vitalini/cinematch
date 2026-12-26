@@ -51,8 +51,8 @@ export async function loadFixtureCatalog(db: Db, opts: { tags?: boolean } = {}):
 const noOffer = { stream: [], rent: [], buy: [] };
 /** Invented services: a few in Canada, more names than the panel shows at once in the United States, none elsewhere. */
 const FIXTURE_WATCH: WatchByRegion = {
-  CA: { ...noOffer, link: 'https://www.themoviedb.org/movie/1/watch?locale=CA', stream: ['Lantern Play'], rent: ['Orchard Rentals', 'Paper Reel'] },
-  US: { ...noOffer, link: 'https://www.themoviedb.org/movie/1/watch?locale=US', stream: Array.from({ length: 24 }, (_, i) => `Invented Channel ${i + 1}`), buy: ['Paper Reel'] },
+  CA: { ...noOffer, stream: ['Lantern Play'], rent: ['Orchard Rentals', 'Paper Reel'] },
+  US: { ...noOffer, stream: Array.from({ length: 24 }, (_, i) => `Invented Channel ${i + 1}`), buy: ['Paper Reel'] },
 };
 
 /** Paths that no image host knows, a rating that nobody gave, and services that do not exist. Each seventh film has no services data. */

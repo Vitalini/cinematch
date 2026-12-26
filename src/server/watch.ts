@@ -1,5 +1,5 @@
 import { and, eq, gte, max, sql } from 'drizzle-orm';
-import { oldestWatch, WATCH_MAX_AGE_DAYS, WATCH_REGIONS, type RegionWatch } from '../data/tmdb/watch.ts';
+import { oldestWatch, WATCH_MAX_AGE_DAYS, WATCH_REGIONS, type WatchOffers } from '../data/tmdb/watch.ts';
 import type { Db } from '../db/client.ts';
 import { film, titleOverride, tmdbWatch } from '../db/schema.ts';
 import { tmdbDisplayOn } from './film-images/layer.ts';
@@ -15,8 +15,10 @@ const FILM_ID = /^Q[1-9]\d{0,14}$/;
 export const watchOn = tmdbDisplayOn;
 
 /** Where to watch one film in one region. With three empty lists, no service is known there. */
-export interface FilmWatch extends RegionWatch {
+export interface FilmWatch extends WatchOffers {
   region: string;
+  /** The page of the film at TMDB, for the credit. It does not name the region, so a click tells TMDB none. */
+  link: string;
   /** The day of the data, UTC: `YYYY-MM-DD`. */
   checked: string;
 }
@@ -28,23 +30,28 @@ export interface WatchAnswer {
 
 const dayOf = (at: number | Date): string => new Date(at).toISOString().slice(0, 10);
 
+/** Joins the watch data of a film that may show now. */
+const mayShow = (now: number) => and(eq(tmdbWatch.filmId, film.id), eq(tmdbWatch.tmdbId, film.tmdbId), gte(tmdbWatch.fetchedAt, oldestWatch(now)));
+const ownOverride = and(eq(titleOverride.kind, 'film'), eq(titleOverride.titleId, film.id));
+const notHidden = sql`not coalesce(${titleOverride.hidden}, false)`;
+
 /** The watch data of a film that a screen may show, or undefined when the catalogue has no such film or hides it. */
 async function readWatch(db: Db, filmId: string, region: string, now: number): Promise<FilmWatch | null | undefined> {
   const [row] = await db
-    .select({ offers: sql<RegionWatch | null>`${tmdbWatch.regions} -> ${region}::text`, fetchedAt: tmdbWatch.fetchedAt })
+    .select({ offers: sql<WatchOffers | null>`${tmdbWatch.regions} -> ${region}::text`, tmdbId: tmdbWatch.tmdbId, fetchedAt: tmdbWatch.fetchedAt })
     .from(film)
-    .leftJoin(tmdbWatch, and(eq(tmdbWatch.filmId, film.id), eq(tmdbWatch.tmdbId, film.tmdbId), gte(tmdbWatch.fetchedAt, oldestWatch(now))))
-    .leftJoin(titleOverride, and(eq(titleOverride.kind, 'film'), eq(titleOverride.titleId, film.id)))
-    .where(and(eq(film.id, filmId), sql`not coalesce(${titleOverride.hidden}, false)`));
+    .leftJoin(tmdbWatch, mayShow(now))
+    .leftJoin(titleOverride, ownOverride)
+    .where(and(eq(film.id, filmId), notHidden));
   if (!row) return undefined;
   if (!row.fetchedAt) return null;
-  const { link, stream, rent, buy } = row.offers ?? { link: null, stream: [], rent: [], buy: [] };
-  return { region, checked: dayOf(row.fetchedAt), link, stream, rent, buy };
+  const { stream, rent, buy } = row.offers ?? { stream: [], rent: [], buy: [] };
+  return { region, checked: dayOf(row.fetchedAt), link: `https://www.themoviedb.org/movie/${row.tmdbId}`, stream, rent, buy };
 }
 
-/** The day of the newest watch data and the last day it shows, for the admin; nulls when there is none. */
-export async function watchDays(db: Db): Promise<{ lastFetched: string | null; showsUntil: string | null }> {
-  const [row] = await db.select({ last: max(tmdbWatch.fetchedAt) }).from(tmdbWatch);
+/** The day of the newest watch data that may show now, and the last day it shows, for the admin; nulls when there is none. */
+export async function watchDays(db: Db, now = Date.now()): Promise<{ lastFetched: string | null; showsUntil: string | null }> {
+  const [row] = await db.select({ last: max(tmdbWatch.fetchedAt) }).from(film).innerJoin(tmdbWatch, mayShow(now)).leftJoin(titleOverride, ownOverride).where(notHidden);
   if (!row?.last) return { lastFetched: null, showsUntil: null };
   return { lastFetched: dayOf(row.last), showsUntil: dayOf(row.last.getTime() + WATCH_MAX_AGE_DAYS * DAY_MS) };
 }

@@ -31,7 +31,8 @@ export interface EnrichResult {
 
 export interface EnrichOptions {
   limit?: number;
-  now?: Date;
+  /** The clock. A row carries the time of its own answer: a run takes minutes and can pass midnight. */
+  now?: () => Date;
   log?: (line: string) => void;
   /** Runs after each film; a throw stops the run there, and the next run goes on from that film. */
   afterFilm?: (done: number, total: number) => Promise<void>;
@@ -46,8 +47,9 @@ export interface EnrichOptions {
  * image files that no row names any more are deleted.
  */
 export async function enrichTmdb(db: Db, client: TmdbClient, opts: EnrichOptions = {}): Promise<EnrichResult> {
-  const { now = new Date(), log = () => {}, afterFilm = async () => {} } = opts;
-  const daysAgo = (days: number) => new Date(now.getTime() - days * 86_400_000).toISOString();
+  const { now = () => new Date(), log = () => {}, afterFilm = async () => {} } = opts;
+  const start = now().getTime();
+  const daysAgo = (days: number) => new Date(start - days * 86_400_000).toISOString();
   const dropped = await db.execute<{ film_id: string }>(sql`
     delete from tmdb_display d using film f
     where f.id = d.film_id and (d.fetched_at < ${daysAgo(TMDB_MAX_AGE_DAYS)} or f.tmdb_id is distinct from d.tmdb_id)
@@ -68,17 +70,18 @@ export async function enrichTmdb(db: Db, client: TmdbClient, opts: EnrichOptions
   const result: EnrichResult = { fetched: 0, stored: 0, unknown: 0, dropped: dropped.rows.length + droppedWatch.rows.length };
   for (const { id: filmId, tmdb_id: tmdbId } of todo.rows) {
     const movie = await client.movie(tmdbId);
+    const fetchedAt = now();
     result.fetched++;
     if (movie) {
       const { watch, ...display } = movie;
       await db
         .insert(tmdbDisplay)
-        .values({ filmId, tmdbId, ...display, backdropAsked: true, fetchedAt: now })
+        .values({ filmId, tmdbId, ...display, backdropAsked: true, fetchedAt })
         .onConflictDoUpdate({ target: tmdbDisplay.filmId, set: excludedSet(tmdbDisplay, ['tmdbId', 'posterPath', 'backdropPath', 'backdropAsked', 'voteAverage', 'voteCount', 'fetchedAt']) });
       if (watch) {
         await db
           .insert(tmdbWatch)
-          .values({ filmId, tmdbId, regions: watch, fetchedAt: now })
+          .values({ filmId, tmdbId, regions: watch, fetchedAt })
           .onConflictDoUpdate({ target: tmdbWatch.filmId, set: excludedSet(tmdbWatch, ['tmdbId', 'regions', 'fetchedAt']) });
       }
       result.stored++;
@@ -90,14 +93,15 @@ export async function enrichTmdb(db: Db, client: TmdbClient, opts: EnrichOptions
     if (result.fetched % 500 === 0) log(`tmdb: ${result.fetched}/${todo.rows.length} fetched`);
     await afterFilm(result.fetched, todo.rows.length);
   }
-  await trySweepFilmImages(db, log, { now: now.getTime() });
+  await trySweepFilmImages(db, log, { now: now().getTime() });
   log(`tmdb: ${result.stored} films stored, ${result.unknown} ids unknown to TMDB, ${result.dropped} old rows dropped, ${client.stats.requests} requests`);
   return result;
 }
 
 /** Why the enrichment cannot run, or null when it can. */
-export function skipReason(env: { TMDB_API_TOKEN?: string }, logo = TMDB_LOGO): string | null {
+export function skipReason(env: { TMDB_API_TOKEN?: string; TMDB_DISPLAY?: string }, logo = TMDB_LOGO): string | null {
   if (!env.TMDB_API_TOKEN) return 'TMDB_API_TOKEN not set';
+  if (env.TMDB_DISPLAY === 'off') return 'TMDB_DISPLAY is off';
   if (!existsSync(logo)) return 'public/tmdb-logo.svg missing: save an approved logo from https://www.themoviedb.org/about/logos-attribution first';
   return null;
 }

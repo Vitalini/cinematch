@@ -1,4 +1,4 @@
-import { sql } from 'drizzle-orm';
+import { inArray, sql } from 'drizzle-orm';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as appRoute from '../../app/api/v1/films/[id]/watch/route.ts';
 import { EMBEDDING_DIM, type Embedder } from '../../data/embed/model.ts';
@@ -9,7 +9,7 @@ import { loadFixtureReleases } from '../../db/load-fixture.ts';
 import { film, profile, titleOverride, tmdbWatch } from '../../db/schema.ts';
 import { byTitle } from '../../engine/__tests__/fixture-source.ts';
 import { overview } from '../admin/overview.ts';
-import { handleBadges, handleFresh, handleHealth, handleLists, handleOnboardingGet, handleProfile, handleProfileFresh, handleReactionPost, handleRecommend, handleSearch, handleStats, handleTitleSearch } from '../api.ts';
+import { handleBadges, handleFresh, handleHealth, handleLists, handleOnboardingGet, handleProfile, handleProfileFresh, handleProfilePatch, handleReactionPost, handleRecommend, handleSearch, handleStats, handleTitleSearch } from '../api.ts';
 import { createPgSource } from '../candidates.ts';
 import { filmViews } from '../films.ts';
 import { behindGate } from '../gate.ts';
@@ -33,9 +33,10 @@ const REFUSED = byTitle('Sicario');
 const HIDDEN = byTitle('Memento');
 const CHANGED_ID = byTitle('Prisoners');
 
-const LINK = 'https://www.themoviedb.org/movie/1/watch?locale=CA';
+/** The page of the film. It must not name the region: the link would tell it to TMDB. */
+const LINK = 'https://www.themoviedb.org/movie/1';
 /** Made-up services. */
-const OFFERS: WatchByRegion = { CA: { link: LINK, stream: ['Service A'], rent: ['Shop B'], buy: ['Shop B', 'Shop C'] } };
+const OFFERS: WatchByRegion = { CA: { stream: ['Service A'], rent: ['Shop B'], buy: ['Shop B', 'Shop C'] } };
 
 let h: DbHandle;
 let rt: Runtime;
@@ -83,8 +84,8 @@ describe('GET /api/v1/films/{id}/watch', () => {
   });
 
   it('answers three empty lists when no service is known: in this region, or in any', async () => {
-    expect(await watchOf(FULL, '?region=FR')).toEqual({ region: 'FR', checked: '2027-01-03', link: null, stream: [], rent: [], buy: [] });
-    expect(await watchOf(NO_SERVICE)).toEqual({ region: 'CA', checked: '2027-01-30', link: null, stream: [], rent: [], buy: [] });
+    expect(await watchOf(FULL, '?region=FR')).toEqual({ region: 'FR', checked: '2027-01-03', link: LINK, stream: [], rent: [], buy: [] });
+    expect(await watchOf(NO_SERVICE)).toEqual({ region: 'CA', checked: '2027-01-30', link: LINK, stream: [], rent: [], buy: [] });
   });
 
   it('shows data of 30 days, and answers null for 31 days, a film never asked for and a changed TMDB id', async () => {
@@ -162,6 +163,23 @@ describe('the mark on a film that the app shows', () => {
     if (!display) vi.stubEnv('TMDB_API_TOKEN', '');
     for (const view of await filmViews(h.db, ALL)) expect(view).not.toHaveProperty('watch');
   });
+
+  it('leaves a marked film that the age rule refuses now, in the lists and in the rated films', async () => {
+    const { cookie } = await cookieAt(30);
+    const at = (method: string, path: string, body?: object) => new Request(`http://localhost/api/v1${path}`, { method, headers: { 'content-type': 'application/json', cookie }, ...(body && { body: JSON.stringify(body) }) });
+    for (const id of [REFUSED, NO_SERVICE]) for (const kind of ['love', 'watchlist']) expect((await handleReactionPost(rt, at('POST', '/reactions', { filmId: id, kind }))).status).toBe(200);
+    const offered = async () => {
+      const lists = await (await handleLists(rt, at('GET', '/profile/lists'))).json();
+      const { films } = await (await handleOnboardingGet(rt, at('GET', '/onboarding'))).json();
+      return [...lists.watchlist, ...lists.history, ...films.map((f: { id: string }) => ({ film: f }))]
+        .filter(({ film: f }) => [REFUSED, NO_SERVICE].includes(f.id))
+        .map(({ film: f }) => `${f.title}: ${f.watch === true}`)
+        .sort();
+    };
+    expect(await offered()).toEqual([...Array(3).fill('Paddington 2: true'), ...Array(3).fill('Sicario: true')]);
+    await handleProfilePatch(rt, at('PATCH', '/profile', { birthYear: new Date().getUTCFullYear() - 11 }));
+    expect(await offered()).toEqual([...Array(3).fill('Paddington 2: true'), ...Array(3).fill('Sicario: false')]);
+  });
 });
 
 describe('without a token, or with the display switch off', () => {
@@ -218,7 +236,14 @@ describe('the days for the admin', () => {
   it('gives the newest day of the data and the last day it shows, and nulls without data', async () => {
     expect(await watchDays(h.db)).toEqual({ lastFetched: '2027-01-30', showsUntil: '2027-03-01' });
     expect(await overview(rt)).toMatchObject({ watch: { lastFetched: '2027-01-30' } });
-    await h.db.delete(tmdbWatch);
-    expect(await watchDays(h.db)).toEqual({ lastFetched: null, showsUntil: null });
+  });
+
+  it('counts only data that may show now: not of a hidden film, of a changed TMDB id or past 30 days', async () => {
+    expect(await watchDays(h.db, NOW)).toEqual({ lastFetched: '2027-01-30', showsUntil: '2027-03-01' });
+    await h.db.delete(tmdbWatch).where(inArray(tmdbWatch.filmId, [NO_SERVICE, REFUSED]));
+    expect(await watchDays(h.db, NOW)).toEqual({ lastFetched: '2027-01-03', showsUntil: '2027-02-02' });
+    await h.db.delete(tmdbWatch).where(inArray(tmdbWatch.filmId, [FULL, AT_LIMIT]));
+    expect(await h.db.$count(tmdbWatch)).toBe(3);
+    expect(await watchDays(h.db, NOW)).toEqual({ lastFetched: null, showsUntil: null });
   });
 });

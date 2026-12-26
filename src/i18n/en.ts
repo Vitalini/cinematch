@@ -18,7 +18,7 @@ const withYear = (title: string, year: number | null) => (year == null ? title :
 const withArticle = (words: string, capital = false) => `${capital ? 'A' : 'a'}${/^([aeiou]|8|1[18]\b)/i.test(words) ? 'n' : ''} ${words}`;
 
 /** The name of a region after "in": "Canada", but "the United States". */
-const inRegion = (name: string) => (/^(?:United |U\.S\. |Netherlands$|Philippines$|Bahamas$|Gambia$|Maldives$|Comoros$|Seychelles$|Central African|Dominican Republic|Isle of)| Islands$| Territor/.test(name) ? `the ${name}` : name);
+const inRegion = (name: string) => (/^(?:United |U\.S\. |(?:Caribbean )?Netherlands$|Philippines$|Bahamas$|Gambia$|Maldives$|Comoros$|Seychelles$|Central African|Dominican Republic|Isle of)| Islands$| Territor/.test(name) ? `the ${name}` : name);
 
 /** A release or refresh day (`YYYY-MM-DD`), the same in every time zone: "4 December 2026", or "4 December". */
 const calendarDay = (day: string, year = true) => new Date(`${day}T00:00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', ...(year && { year: 'numeric' }), timeZone: 'UTC' });
@@ -452,8 +452,8 @@ export const en = {
     ceiling: { gentle: 'Gentle only', some_tension: 'Some tension at most' } satisfies Record<Ceiling, string>,
     /** Words that ask for something the catalog has no fact about. */
     notUsed: (words: readonly string[]) => `Not used: ${words.map((w) => `“${w}”`).join(', ')} as a limit. CineMatch does not know this about its films.`,
-    /** After `notUsed`, for a service such as Netflix, when the panel of a film can name its services. */
-    serviceInPanel: '“More about this film” shows where to watch it, when that is known.',
+    /** Instead of `notUsed`, for a service such as Netflix, when the panel of a film can name its services. */
+    service: (words: readonly string[]) => `Not used: ${words.map((w) => `“${w}”`).join(', ')} as a limit. CineMatch does not filter by service. “More about this film” shows where to watch a film, when that is known.`,
     /** A phrase that was read and left out, with the reason; `other` is the earlier word a conflicting one loses to. */
     dropped: {
       needs_film: (p: string) => `Not used: “${p}”. It needs a film to compare with: type “like”, the title, then “but ${p}”.`,
@@ -684,7 +684,7 @@ export const en = {
     loading: 'Looking for services…',
     failed: 'Couldn’t load the services.',
     credit: 'Watch data by JustWatch, through TMDB',
-    creditLink: (title: string, region: string) => `Watch data by JustWatch, through TMDB: ${title} in ${inRegion(region)} (opens in a new tab)`,
+    creditLink: (title: string) => `Watch data by JustWatch, through TMDB: ${title} (opens in a new tab)`,
   },
   onboarding: {
     title: 'Taste',

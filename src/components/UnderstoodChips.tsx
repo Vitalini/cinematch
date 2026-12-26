@@ -116,11 +116,18 @@ export function UnderstoodChips({
 export function NotUsed({ understood, watch = false }: { understood?: Understood; watch?: boolean }) {
   const { unknown = [], dropped = [] } = understood ?? {};
   if (unknown.length + dropped.length === 0) return null;
+  const services = watch ? unknown.filter(namesService) : [];
+  const rest = unknown.filter((words) => !services.includes(words));
   return (
     <ul className="dropped-list">
-      {unknown.length > 0 && (
+      {rest.length > 0 && (
         <li className="note" data-testid="understood-unknown">
-          {t.understood.notUsed(unknown)}{watch && unknown.some(namesService) && ` ${t.understood.serviceInPanel}`}
+          {t.understood.notUsed(rest)}
+        </li>
+      )}
+      {services.length > 0 && (
+        <li className="note" data-testid="understood-service">
+          {t.understood.service(services)}
         </li>
       )}
       {dropped.map((d) => (

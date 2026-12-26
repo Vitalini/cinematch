@@ -111,6 +111,9 @@ function toView(r: FilmViewRow, today: string, shown: Shown): FilmView {
   return view;
 }
 
+/** The films without the mark `watch` on those that the age rule refuses (`only`: the films it admits): their section would stay empty. */
+export const watchOnlyOf = (views: readonly FilmView[], only: ReadonlySet<string> | undefined): FilmView[] => views.map((v) => (only?.has(v.id) === false ? { ...v, watch: undefined } : v));
+
 /** The most director names a card names. */
 const MAX_DIRECTORS = 2;
 

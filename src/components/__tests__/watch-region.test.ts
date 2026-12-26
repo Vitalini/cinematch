@@ -48,5 +48,6 @@ describe('the region of the services', () => {
     expect(names).toEqual([...names].sort((a, b) => a.localeCompare(b, 'en')));
     expect(`${t.watch.none('United Kingdom')} ${t.watch.checked('2027-01-03')}`).toBe('No service known in the United Kingdom. Checked on 3 January.');
     expect(`${t.watch.none('Canada')} ${t.watch.checked('2027-01-03')}`).toBe('No service known in Canada. Checked on 3 January.');
+    expect(t.watch.none('Caribbean Netherlands')).toBe('No service known in the Caribbean Netherlands.');
   });
 });

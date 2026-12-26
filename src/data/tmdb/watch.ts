@@ -5,8 +5,8 @@
 
 /** Watch data older than this is never shown: services change their films every month. */
 export const WATCH_MAX_AGE_DAYS = 30;
-/** Enrichment asks again for watch data older than this, so a run in time leaves no gap. */
-export const WATCH_REFRESH_DAYS = 25;
+/** Enrichment asks again for watch data older than this. It is half the limit, so regular runs up to 30 days apart renew each row in time. */
+export const WATCH_REFRESH_DAYS = 15;
 /** The time of the oldest watch data that may still show. */
 export const oldestWatch = (now: number): Date => new Date(now - WATCH_MAX_AGE_DAYS * 86_400_000);
 
@@ -29,13 +29,8 @@ export interface WatchOffers {
   buy: string[];
 }
 
-/** The offers of one region, with the page of TMDB that shows them. */
-export interface RegionWatch extends WatchOffers {
-  link: string | null;
-}
-
 /** By region code. A region without a service has no entry; `{}` is a film without any service. */
-export type WatchByRegion = Record<string, RegionWatch>;
+export type WatchByRegion = Record<string, WatchOffers>;
 
 const MAX_NAME = 80;
 
@@ -47,22 +42,17 @@ function names(...lists: unknown[]): string[] {
   return [...new Set(all.filter((name) => name && name.length <= MAX_NAME))];
 }
 
-/** The link as TMDB sends it, or null when it is no film page of TMDB. */
-function tmdbLink(v: unknown): string | null {
-  return typeof v === 'string' && /^https:\/\/www\.themoviedb\.org\/movie\/[\w/?=&%.-]+$/.test(v) ? v : null;
-}
-
 /**
  * The part `watch/providers` of a TMDB movie, or null when the answer has none: then nothing is
  * known, and a screen must not say that no service has the film. A free service and one with
- * advertisements also stream the film.
+ * advertisements also stream the film. The link of a region is not kept: it names the region.
  */
 export function parseWatch(v: unknown): WatchByRegion | null {
   if (!isObject(v) || !isObject(v.results)) return null;
   const regions: WatchByRegion = {};
   for (const [code, offers] of Object.entries(v.results)) {
     if (!WATCH_REGIONS.has(code) || !isObject(offers)) continue;
-    const region = { link: tmdbLink(offers.link), stream: names(offers.flatrate, offers.free, offers.ads), rent: names(offers.rent), buy: names(offers.buy) };
+    const region = { stream: names(offers.flatrate, offers.free, offers.ads), rent: names(offers.rent), buy: names(offers.buy) };
     if (region.stream.length + region.rent.length + region.buy.length > 0) regions[code] = region;
   }
   return regions;

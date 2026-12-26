@@ -11,12 +11,12 @@ const KINDS = ['stream', 'rent', 'buy'] as const;
 /** What the server said about one region. `none`: it may show nothing about this film. */
 type Answer = { region: string } & ({ status: 'done'; watch: FilmWatch } | { status: 'none' | 'failed' });
 
-/** Asks for the services once the section is on the screen: the details of a closed card ask for nothing. */
-function useWatch(filmId: string, region: string | null, seen: boolean) {
+/** Asks for the services each time the section comes on the screen (`visits`): a closed card asks for nothing, and one opened again does not keep an answer past its last day. */
+function useWatch(filmId: string, region: string | null, visits: number) {
   const [answer, setAnswer] = useState<Answer | null>(null);
   const [attempt, setAttempt] = useState(0);
   useEffect(() => {
-    if (!region || !seen) return;
+    if (!region || !visits) return;
     const ctrl = new AbortController();
     api<WatchAnswer>(`/api/v1/films/${filmId}/watch?region=${region}`, { signal: ctrl.signal, timeoutMs: LOAD_LIMIT_MS })
       .then(({ watch }) => setAnswer(watch ? { region, status: 'done', watch } : { region, status: 'none' }))
@@ -24,7 +24,7 @@ function useWatch(filmId: string, region: string | null, seen: boolean) {
         if (!isAbort(err)) setAnswer({ region, status: err instanceof ApiError && err.code === 'unknown_film' ? 'none' : 'failed' });
       });
     return () => ctrl.abort();
-  }, [filmId, region, seen, attempt]);
+  }, [filmId, region, visits, attempt]);
   const retry = () => {
     setAnswer(null);
     setAttempt((n) => n + 1);
@@ -40,19 +40,19 @@ function useWatch(filmId: string, region: string | null, seen: boolean) {
 export function WhereToWatch({ film }: { film: { id: string; title: string } }) {
   const id = useId();
   const box = useRef<HTMLElement>(null);
-  const [seen, setSeen] = useState(false);
+  const [visits, setVisits] = useState(0);
   const region = useWatchRegion();
-  const { answer, retry } = useWatch(film.id, region, seen);
+  const { answer, retry } = useWatch(film.id, region, visits);
 
   useEffect(() => {
-    const observer = new IntersectionObserver((entries) => entries.some((e) => e.isIntersecting) && setSeen(true), { rootMargin: '200px 0px' });
+    const observer = new IntersectionObserver((entries) => entries.some((e) => e.isIntersecting) && setVisits((n) => n + 1), { rootMargin: '200px 0px' });
     observer.observe(box.current!);
     return () => observer.disconnect();
   }, []);
 
   if (answer?.status === 'none') return null;
   // The long list of names comes with the screen: a page can hold many closed cards.
-  const regions = seen ? watchRegions() : region ? [{ code: region, name: regionName(region) }] : [];
+  const regions = visits ? watchRegions() : region ? [{ code: region, name: regionName(region) }] : [];
   return (
     <section ref={box} className="detail-section" aria-labelledby={`${id}-title`} data-testid="where-to-watch">
       <h4 className="detail-title" id={`${id}-title`}>
@@ -102,14 +102,6 @@ function Services({ watch, title }: { watch: FilmWatch; title: string }) {
     return () => observer.disconnect();
   }, [all]);
 
-  const credit = watch.link ? (
-    <a href={watch.link} target="_blank" rel="noopener noreferrer" aria-label={t.watch.creditLink(title, regionName(watch.region))}>
-      {t.watch.credit}
-      <ArrowUpRight className="icon" aria-hidden="true" />
-    </a>
-  ) : (
-    <span>{t.watch.credit}</span>
-  );
   return (
     <>
       {kinds.length === 0 ? (
@@ -136,7 +128,10 @@ function Services({ watch, title }: { watch: FilmWatch; title: string }) {
         </>
       )}
       <p className="watch-credit" data-testid="watch-credit">
-        {credit}
+        <a href={watch.link} target="_blank" rel="noopener noreferrer" aria-label={t.watch.creditLink(title)}>
+          {t.watch.credit}
+          <ArrowUpRight className="icon" aria-hidden="true" />
+        </a>
       </p>
     </>
   );
