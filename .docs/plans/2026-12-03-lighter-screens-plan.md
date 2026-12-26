@@ -15,7 +15,7 @@ execution: code
 - **Means:** a six-step type scale, three radii and three weights (KTD1); one selected treatment (KTD2); a server-built reason line from the existing engine facts (KTD3, KTD4); one compact card with a details disclosure (KTD5); a filters row (KTD6); client-held in-place replacement and a session exclusion list over the existing `exclude` parameter (KTD7, KTD8); a pack rule on the stored primary genre with a franchise cap (KTD9); a similarity scale cache keyed by the vector bytes (KTD10); request timeouts (KTD11).
 - **Hard rule:** no change to which films the engine picks or their order for any request. Golden main 0.650, relevance 0.560, mood 0.433 stay. The identity snapshot files stay byte-identical. The top 5 of all 92 evaluation queries stay byte-identical (`data/plan-c/top5-before.json`).
 - **Authority:** the decisions C0-C12 below win on product behaviour, as refined by "Refinements of the decisions". The KTDs win on mechanism.
-- **Execution profile:** one pull request on branch `feat/lighter-screens`. Nineteen units in the order below. U1-U8 are the work agent, part A (tokens, card, reasons, first screen, laptop grid, states). U9-U15 are the work agent, part B (in-place replace, session exclude, packs, stats, speed, About you density). U16-U17 are an offline worker (Playwright specs, README, CHANGELOG, screenshots). U18 is one review with fixes. U19 is one full test run. Each unit U1-U17 ends with `bash scripts/gate.sh` printing `PASS` and one checkpoint commit `feat(screens): U<n> <title>`. A resumed run reads `git log --oneline main..` and starts at the first unit with no commit. Merging is not part of this plan.
+- **Execution profile:** one pull request on branch `feat/lighter-screens`. Nineteen units in the order below. U1-U8 are part A (tokens, card, reasons, first screen, laptop grid, states). U9-U15 are part B (in-place replace, session exclude, packs, stats, speed, About you density). U16-U17 are part C (Playwright specs, README, CHANGELOG, screenshots). U18 is the review with its fixes. U19 is one full test run. Each unit U1-U17 ends with `bash scripts/gate.sh` printing `PASS` and one checkpoint commit `feat(screens): U<n> <title>`. A resumed run reads `git log --oneline main..` and starts at the first unit with no commit. Merging is not part of this plan.
 - **Stop conditions:** stop and report if `cmp data/plan-c/top5-before.json <after file>` prints anything; if a file under `src/engine/__tests__/fixtures/` changes; if a golden P@5 moves; if `git diff --stat main -- src/engine src/eval` lists any file (P1 keeps the engine signature); if the C11 scratch check finds one non-identical response.
 
 ---
@@ -26,7 +26,7 @@ execution: code
 
 Three test passes and a first-time visitor's remark that the app looked childish led to thirteen decisions. This pull request changes screens, copy, layout, client behaviour, the films offered for rating, and the speed of one server stage. It does not change the ranking.
 
-### Decisions (taken; do not revisit)
+### Decisions
 
 - C0. A grown-up look: smaller corner radii (cards and tiles about 8-10 px, pills stay round), no round icon bubbles on the mood tiles, a shorter type scale (about 6 sizes), nav labels at least 12 px. Sentence case stays. Keep the palette; reduce the area of the accent colour.
 - C1. Compact pick card: five picks must not take six phone screens. One card shows the cover, title, year, runtime, one genre (the stored primary genre; when it is empty, the first bucket), one reason line and the actions; the plot excerpt and the rating row open on demand. Reason lines: a film-specific fact first; the same word pair on at most 2 of the 5 cards; no words that only restate the chosen mood. This changes the text of reasons, not the ranking.
@@ -534,9 +534,9 @@ Removed: `tonight.firstRunBody`, `stats.noRatings`, `card.firstPick`, `card.genr
 
 ## Implementation Units
 
-Each unit: `bash scripts/gate.sh` prints `PASS` (known load-sensitive test `search.test.ts > queryIndex speed`: when it is the only failure, run the gate once more), then one commit `feat(screens): U<n> <title>`. Evaluation and scratch commands run on `data/pglite-full` or a throwaway copy. Never use port 4310 or the folder `.worktrees/mvp`; do not touch `.worktrees/trust`.
+Each unit: `bash scripts/gate.sh` prints `PASS` (known load-sensitive test `search.test.ts > queryIndex speed`: when it is the only failure, run the gate once more), then one commit `feat(screens): U<n> <title>`. Evaluation and scratch commands run on `data/pglite-full` or a throwaway copy. Never use port 4310 or the folder `.worktrees/mvp`.
 
-### Part A (work agent)
+### Part A
 
 #### U1. Tokens and the grown-up look
 - **Goal:** C0, R1-R4, the token half of R6.
@@ -586,7 +586,7 @@ Each unit: `bash scripts/gate.sh` prints `PASS` (known load-sensitive test `sear
 - **Output:** append "UI as built (part A)" to this plan: the numbers against the targets, components, test ids, copy keys, deviations.
 - **Acceptance:** gate PASS; every target met or listed as a deviation with its number.
 
-### Part B (work agent)
+### Part B
 
 P1, P2, P3, P4 and P6 are decided; the units follow "Refinements of the decisions".
 
@@ -631,7 +631,7 @@ P1, P2, P3, P4 and P6 are decided; the units follow "Refinements of the decision
 - **Output:** append "UI as built (part B)" (numbers, the cache design as built, deviations).
 - **Acceptance:** gate PASS; `cmp` silent; R21-R28 met or listed with numbers.
 
-### Offline worker (mechanical; everything needed is in this plan)
+### Part C
 
 #### U16. Playwright specs
 - **New file `e2e/lighter.spec.ts`** (phone unless named):
@@ -885,7 +885,7 @@ Animation, first 10. No answers: Avatar, The Three Caballeros, Mary Poppins, Who
 12. To reach 1,000 px, About you hides its eyebrow on a phone (as Tonight does) and its lead is one line. Found on the captures (1,034 px) and fixed.
 13. The no-replacement capture is simulated: the answers after the tap came back with no items. No real request in the catalogue runs dry at five.
 
-## Review fixes (U18)
+## Changes after U17
 
 These change items of the deviation lists above.
 

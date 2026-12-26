@@ -38,7 +38,7 @@ function understoodOf({ request, understood: u }: CoreAnswer<PublicFilm>): Publi
   };
 }
 
-/** `POST /api/public/v1/recommend`: picks for the request alone. It reads no profile and stores nothing. */
+/** `POST /api/public/v1/recommend`: picks for the request alone. It reads no profile and saves no request. */
 export const recommend: Operation<typeof recommendRequest> = {
   name: 'recommend',
   slot: 'engine',

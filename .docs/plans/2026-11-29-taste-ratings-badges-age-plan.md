@@ -14,7 +14,7 @@ execution: code
 - **Objective:** a viewer teaches CineMatch their taste in a minute by rating whatever films they know with one of three taps, in any order and with nothing blocking. They see theme badges fill up as they rate. When they give a year of birth, the picks fit their age: a child or a teen never gets a film unsuitable for that age, and a generic request leans toward the films of their formative years. Without a year of birth, every pick is exactly what it is today.
 - **Means:** the three ratings map onto the reaction kinds that exist today (KTD1). The year of birth is one nullable column on the profile (KTD4) and reaches the engine as an optional viewer field (KTD5). Suitability for minors is a hard filter in the engine and its SQL mirror (KTD6). The era and mood priors are small terms on the mood-focus score (KTD7). Themes are SQL rules in one registry, and badges are counted from ratings at read time (KTD9).
 - **Authority:** the Requirements win on behaviour; the KTDs win on mechanism. The golden sets under `eval/golden/`, the taste weights in `src/server/profile.ts` (`tasteWeight`, `EXCLUDING`, `LIKED_RATING`) and the optional LLM modules under `src/llm/` are fixed.
-- **Execution profile:** one pull request on branch `feat/taste-ratings-badges-age`, eleven units in the order below, one executor. U10 and U11 are mechanical and can be handed to a cheaper worker with the inputs they list. Each unit ends with `bash scripts/gate.sh` printing `PASS` and one checkpoint commit `feat(taste): U<n> <title>`. A resumed run reads `git log --oneline origin/main..` and starts at the first unit with no commit. Browser suites are written during the work and run once at the end. One review at the end.
+- **Execution profile:** one pull request on branch `feat/taste-ratings-badges-age`, eleven units in the order below. Each unit ends with `bash scripts/gate.sh` printing `PASS` and one checkpoint commit `feat(taste): U<n> <title>`. A resumed run reads `git log --oneline origin/main..` and starts at the first unit with no commit. Browser suites are written during the work and run once at the end.
 - **Stop conditions:** stop and report if the no-viewer identity check (R21) fails at any unit; if any top-5 pick for a viewer under 18 fails that viewer's suitability rule in any focus mode; if the year of birth shows up in local storage, a cookie, `recommendation_log`, a marks export, an LLM payload or an admin list; or if the age properties of KTD15 fail with `ageEra` anywhere in 0.05–0.2.
 
 ---
@@ -71,13 +71,13 @@ The Taste screen asks for a decision on every film it shows and offers four butt
 
 ### Key Decisions
 
-- KD1. **Three one-tap ratings replace the 1–10 picker, "Seen it" and "Haven't seen".** (session-settled: user-directed — chosen over keeping the 1–10 scale and a separate seen mark: the engine uses only "8 or more", and fewer choices per film make rating faster.) Governs R1–R5.
-- KD2. **The Taste flow never blocks and never asks for a decision on every film.** (session-settled: user-directed — chosen over a one-by-one flow gated at 10 marks: a viewer rates only what they know.) Governs R6–R8.
-- KD3. **Themes are rules over catalog facts, each with a pack and two badges that are computed and not stored.** (session-settled: user-directed — chosen over hand-curated lists and stored achievements: rules scale with the catalog and cannot drift from the ratings.) Governs R9–R11.
-- KD4. **Year of birth only, optional, skippable and removable.** (session-settled: user-directed — chosen over a full date or a required age: the least personal data that still places a viewer's era.) Governs R12–R14.
-- KD5. **Age is a prior in the taste layer, plus hard suitability rules for minors.** (session-settled: user-directed — chosen over an age filter for everyone: adults keep the whole catalog, and minors get a rule and not just a nudge.) Governs R15–R20, R22.
-- KD6. **With no year of birth, the ranking is byte-identical to today.** (session-settled: user-directed — chosen over accepting small drift: the golden scores are the regression signal.) Governs R21.
-- KD7. **The age evaluation is rule-based, with properties fixed before any pick is seen.** (session-settled: user-directed — chosen over hand labels: no judge bias, and the properties are committed in this plan.) Governs R23.
+- KD1. **Three one-tap ratings replace the 1–10 picker, "Seen it" and "Haven't seen".** (chosen over keeping the 1–10 scale and a separate seen mark: the engine uses only "8 or more", and fewer choices per film make rating faster.) Governs R1–R5.
+- KD2. **The Taste flow never blocks and never asks for a decision on every film.** (chosen over a one-by-one flow gated at 10 marks: a viewer rates only what they know.) Governs R6–R8.
+- KD3. **Themes are rules over catalog facts, each with a pack and two badges that are computed and not stored.** (chosen over hand-curated lists and stored achievements: rules scale with the catalog and cannot drift from the ratings.) Governs R9–R11.
+- KD4. **Year of birth only, optional, skippable and removable.** (chosen over a full date or a required age: the least personal data that still places a viewer's era.) Governs R12–R14.
+- KD5. **Age is a prior in the taste layer, plus hard suitability rules for minors.** (chosen over an age filter for everyone: adults keep the whole catalog, and minors get a rule and not just a nudge.) Governs R15–R20, R22.
+- KD6. **With no year of birth, the ranking is byte-identical to today.** (chosen over accepting small drift: the golden scores are the regression signal.) Governs R21.
+- KD7. **The age evaluation is rule-based, with properties fixed before any pick is seen.** (chosen over hand labels: no judge bias, and the properties are committed in this plan.) Governs R23.
 
 ### Scope Boundaries
 
@@ -565,7 +565,7 @@ The worktree has no `node_modules`. Run `npm ci` once before U1. The same comman
 
 - **Catalogs.** The fixture catalog is `data/pglite-fixture`, built by `npm run setup:fixture`. Unit tests use `memory:`. The full-catalog checks (identity and age properties) read one full-catalog copy given with `--dir`.
 - **Data rule.** Never open or copy the data folder that a running server holds. Use a copy of a folder that no process has open, or a fresh `npm run setup` into a new folder. Check `select max(catalog_version) from film` on the copy. When it is not `wd-2026-11-16`, the identity check is equality with `origin/main` on that copy only.
-- **Final run.** One run, made by any executor: the full gate, then a re-run of each failed spec alone, once. It reports pass, flake (passes alone) or real (fails alone, with the test name and the first error line). Only real failures go back for a fix.
+- **Final run.** One run: the full gate, then a re-run of each failed spec alone, once. It reports pass, flake (passes alone) or real (fails alone, with the test name and the first error line). Only real failures go back for a fix.
 - **Proof each unit returns:** the `PASS` line, the names of new and changed tests, and for U9 the printed table.
 
 ---
@@ -666,7 +666,7 @@ Part A (U1–U5, U9).
 - **Hidden films in badges (U5).** Badges count a rated film after an admin hides it.
 - **Onboarding film count (U5).** `onboardingFilms` still returns 15. The change to 30 is U7's (U7 Files).
 - **Two names for the loved threshold.** The threshold is 8 in both. `LOVED_MIN_RATING` (rating.ts, client-safe) and the existing `LIKED_RATING` (profile.ts, server) are separate constants.
-- **Review pass (after U11).** Changes decided after the final run, with the review fixes.
+- **Changes after U11.** Decided after the final run.
   - **Family lean for children.** For a viewer under 13 on a bare mood that names no topic, a film with no family-leaning genre (`family`, `animation`, `comedy`, `adventure`, `fantasy`, `music`; `FAMILY_GENRES` in `src/engine/age.ts`) gets `kidsFamily = -0.25` in its score and components. The mood axes are not used: they read "In the Mood for Love" as light and calm. The term does not shrink, removes no film and is absent with no year and from 13. The age evaluation adds P4 (blocking): when a child's top 30 for a generic query holds five family-leaning films, every top-5 pick has a family-leaning genre. Cozy, born 2016: before "In the Mood for Love", Freaky Friday, Happy Feet, The Parent Trap, Elf; after Freaky Friday, Happy Feet, The Parent Trap, Elf, City Lights. At 0.15 and 0.2 a 2016 viewer still had a non-family pick ("Conclave") with twelve family-leaning films in the top 30.
 
     | Birth year | P1 | P4 | Median year: prior / ageEra 0 / no year | P2 | P3 |
@@ -677,7 +677,7 @@ Part A (U1–U5, U9).
   - **Phone Taste first screen.** This replaces "Theme chips wrap and never scroll sideways" (U7) below 640 px: the chips sit in one row that scrolls sideways, a focused chip scrolls into view whole, and the "N more" chip and `data-extra` are gone. The head is compact (`hero-compact`), the lead is shorter, and the chip and search labels are hidden on a phone only (`visually-hidden-narrow`). 390x844 shows four whole films after the year step; 1440x900 still shows five.
   - **Status line.** On a phone the toast sits at the top of the screen, so it does not cover the controls of the card below the one just rated. A desktop keeps it at the bottom centre.
   - **Header search.** The visually hidden submit button is gone; Enter submits the one-field form.
-  - **Review fixes.** A marks import skips every event of a film whose latest event in the file is `not_seen`, as migration 0004 does. The CLI rejects a `--born` or `--ref-year` that is not a year. A year change aborts a pack load, and a failed pack returns the active chip to the films the grid shows. A failed year save rethrows a plain error, so `route()` never logs the year in a query's parameters.
+  - **Other fixes.** A marks import skips every event of a film whose latest event in the file is `not_seen`, as migration 0004 does. The CLI rejects a `--born` or `--ref-year` that is not a year. A year change aborts a pack load, and a failed pack returns the active chip to the films the grid shows. A failed year save rethrows a plain error, so `route()` never logs the year in a query's parameters.
 
 ---
 

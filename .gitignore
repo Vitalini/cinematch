@@ -23,11 +23,10 @@ test-results/
 .docs/journal.md
 .docs/todo.md
 
-# Local tooling
-.worktrees/
-.claude/
-.playwright-mcp/
-.compound-engineering/
+# Local tooling: every dot folder at the root, except the two that belong to the project
+/.*/
+!/.github/
+!/.docs/
 .DS_Store
 npm-debug.log*
 

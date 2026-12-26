@@ -35,6 +35,7 @@
     "dev": "next dev -p ${PORT:-4310}",
     "build": "next build",
     "start": "next start -p ${PORT:-4310}",
+    "links": "tsx scripts/check-links.ts",
     "gate": "bash scripts/gate.sh",
     "gate:full": "bash scripts/gate.sh --full",
     "e2e": "bash scripts/e2e.sh",

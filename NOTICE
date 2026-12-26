@@ -38,5 +38,5 @@ Committed data
 - fixtures/catalog/: public facts from Wikidata (CC0), short synopses written for this project,
   and vectors computed from those synopses and the project's own mood prompts.
 - eval/golden/: queries and fit/miss labels written for this project, keyed by Wikidata QID.
-- .github/assets/: screenshots of the app, with its own drawn scenes and no film images. Card excerpts in them are short quotes from English
-  Wikipedia (CC BY-SA 4.0), shown with a link to the source article in the app.
+- .github/assets/: screenshots of the app with the fixture catalogue. Their synopses were written for this
+  project and their scenes are drawn by the app. They hold no film posters and no images of a data provider.

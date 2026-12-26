@@ -13,9 +13,9 @@ execution: code
 
 - **Objective:** A person who opens CineMatch meets the evening before the controls. The film and the reason it was picked are the largest things on the screen, on a phone and on a laptop, in the dark and in the light theme.
 - **Means:** One new token set, one typeface, one generated scene for each film, and one open film with four others beside it (KTD1, KTD2, KTD3).
-- **Authority:** the owner decisions below, then this plan, then the chosen visual direction, whose values stand in the tables of this plan. The origin file still rules words, behaviour and states. This plan replaces its sections on colour, type, spacing and the card layout.
+- **Authority:** the product decisions below, then this plan, then the chosen visual direction, whose values stand in the tables of this plan. The origin file still rules words, behaviour and states. This plan replaces its sections on colour, type, spacing and the card layout.
 - **Stop conditions:** a unit needs a change in `src/server`, `src/engine`, `src/db`, `src/data` or `src/app/api`; the strict guard prints a different pick; KTD1 fails its cost check and the fallback fails too. Stop and report. Do not work around it.
-- **Execution profile:** seven units in order, one work run each. Each run ends with a commit and `bash scripts/gate.sh` printing `PASS`. One branch, one large pull request, one review at the end. Nobody merges without an explicit instruction.
+- **Execution profile:** seven units in order, one work run each. Each run ends with a commit and `bash scripts/gate.sh` printing `PASS`. One branch, one large pull request, one review at the end.
 
 ---
 
@@ -25,7 +25,7 @@ execution: code
 
 The restyle carries the Afterglow direction into every consumer screen. Functions, routes, data, ranking and test ids stay as they are.
 
-### Owner decisions, already taken
+### Product decisions
 
 - The direction is Afterglow as designed. Light exists.
 - Dark is the default theme for a new visitor, whatever the device prefers. The visitor changes it with a button or on You (KTD7).
@@ -621,7 +621,7 @@ One round only. What the round does not close goes into the pull request text as
 - Each requirement R1 to R11 has a passing check.
 - README, `NOTICE` and `CHANGELOG.md` describe the new look only.
 - No unused font package, class, token or trial code is left in the diff.
-- The review is done and its findings are repaired. The pull request is green and waits for the owner.
+- The review is done and its findings are repaired. The pull request is green.
 
 ---
 

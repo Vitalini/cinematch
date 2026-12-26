@@ -86,7 +86,7 @@ describe('scan-pii.sh --staged', () => {
 
   it('scans a file that was renamed and edited', () => {
     stage('g.txt', 'A film list for tonight.\n'.repeat(20));
-    git('-c', 'user.name=t', '-c', 'user.email=t@users.noreply.github.com', 'commit', '-qm', 'base', '--no-verify');
+    git('-c', 'user.name=t', '-c', `user.email=${['t', 'users.noreply.github.com'].join('@')}`, 'commit', '-qm', 'base', '--no-verify');
     git('mv', 'g.txt', 'h.txt');
     stage('h.txt', 'A film list for tonight.\n'.repeat(20) + `write to ${['someone', 'example.org'].join('@')}\n`);
     const r = run('scripts/scan-pii.sh', '--staged');

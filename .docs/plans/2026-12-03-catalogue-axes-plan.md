@@ -14,7 +14,7 @@ execution: code
 - **Objective:** the catalogue holds the well-known animated and anime features; every film carries mood axes, moods, a "made for families" flag and an estimated minimum age from one validated tag file in the repository; the kids rules, era balance, "like X" and title lookup use them; and an evaluation written before any after-run shows no regression on labels judged blind after pooling.
 - **Means:** an explicit id list of 528 animated and anime films on top of the 12,000 (KTD1-KTD3); a committed tag file, an absolute rubric and a resumable offline tagging run (KTD4-KTD7); three validation layers and one go/no-go checkpoint (KTD8); four frozen evaluation arms and one pooled blind judging (KTD9); rules for kids, era, seeds, alternate titles and equal titles (KTD10-KTD14); a fixed commit order (KTD15); a deploy-step rollout (KTD16).
 - **Authority:** the decisions B1-B12 below are taken and are not revisited. The KTDs win on mechanism. Where a measurement contradicts a decision, or a decision cannot be built as written, "Readings and decided rules" states the rule the units follow; each rule is decided and its conditions sit in the units it names.
-- **Execution profile:** one pull request on branch `feat/catalogue-axes`, staged commits in the order of "Commit order and arms". U1-U8 (part A) and U9-U14 (part B) are code-agent work; W, T and E units belong to the offline worker, the second tagger, the blind judge or the orchestrator, as each unit says. Each code unit ends with `bash scripts/gate.sh` printing `PASS` and one commit `feat(catalogue): U<n> <title>`. A resumed run reads `git log --oneline origin/main..` and starts at the first unit with no commit. Playwright specs are written in E4 and run once in E6. One review with fixes after E6.
+- **Execution profile:** one pull request on branch `feat/catalogue-axes`, staged commits in the order of "Commit order and arms". U1-U8 (part A) and U9-U14 (part B) change code; W, T and E units are offline runs, the second tagging, the blind judging or records, as each unit says. Each code unit ends with `bash scripts/gate.sh` printing `PASS` and one commit `feat(catalogue): U<n> <title>`. A resumed run reads `git log --oneline origin/main..` and starts at the first unit with no commit. Playwright specs are written in E4 and run once in E6.
 - **Stop conditions:** stop and report if an identity snapshot file changes outside a switch commit (KTD15); if a switch commit changes a snapshot row that its assertion does not explain (Reading 10); if arm B frozen again after the rebase differs from `eval/arms/B.json` ("Run order"); if a tagging batch fails the checker twice; if any of the 40 named titles is missing after the add; if the judging is void twice (KTD9); if a blocking evaluation threshold still fails after the pre-registered fallbacks (KTD9); if a With-kids pick in any check has a known rating above PG.
 
 ---
@@ -208,7 +208,7 @@ Baselines: main popular 0.204, genre 0.525; relevance 0.110, 0.280; mood 0.125, 
 
 ### Key Technical Decisions
 
-- **KTD1. The id list.** `npm run catalog:list` (network, counting queries) writes `catalog/animated-films.json`: `{ "rule": { "classes": ["Q202866","Q20650540"], "minSitelinks": 20, "years": [1920, 2026], "runtimeMin": [60, 300], "enwiki": true }, "listedAt": "<date>", "films": [{ "id", "sitelinks", "class": "animated" | "anime" }] }`, sorted by numeric QID. Exact classes only (the 70-subclass walk adds 6 films, mostly animated television films). `WD.animatedFilm`, `WD.animeFilm` and `FILM_CLASSES = [film, animatedFilm, animeFilm]` live in `src/data/wikidata/queries.ts`; `classify` returns `film` for any of them. The pool query keeps `film` only (Reading 8). The orchestrator commits the generated list; a later regeneration is a new commit.
+- **KTD1. The id list.** `npm run catalog:list` (network, counting queries) writes `catalog/animated-films.json`: `{ "rule": { "classes": ["Q202866","Q20650540"], "minSitelinks": 20, "years": [1920, 2026], "runtimeMin": [60, 300], "enwiki": true }, "listedAt": "<date>", "films": [{ "id", "sitelinks", "class": "animated" | "anime" }] }`, sorted by numeric QID. Exact classes only (the 70-subclass walk adds 6 films, mostly animated television films). `WD.animatedFilm`, `WD.animeFilm` and `FILM_CLASSES = [film, animatedFilm, animeFilm]` live in `src/data/wikidata/queries.ts`; `classify` returns `film` for any of them. The pool query keeps `film` only (Reading 8). The generated list is committed; a later regeneration is a new commit.
 - **KTD2. Animation as a format flag; studio canons.** `animation` stays a genre bucket (never genres, theme packs and the fallback kids rule read it). It is set when the item's class is in `FILM_CLASSES` minus `film`, or when a P136 genre reaches the animation root through any genre other than "live-action/animated film" (Q25110269). `primaryGenreFor` votes without `animation` and returns `animation` only when no other bucket has a vote. `NOT_A_SERIES = ['Q56070713', 'Q26196748', 'Q104830727']` (studio canons) is dropped from P179 in `parseRelations` (Reading 1), before the smallest series id is taken, so a film with a canon id and a real series id keeps the real one (Frozen keeps the Frozen series). A new setup step `genres` recomputes `genre_buckets`, `primary_genre` and the canon `series_qid` from the stored `genre_qids`, the genre tree and the film's class, so no re-ingest is needed. Scope (decision A): films that carry the `animation` bucket and the films of the id list; every other film keeps its build values. The step saves the genre tree it used with its date in the `genres` step record and prints how many genres moved since the last saved tree. An animation-only film has primary `animation` (decision C).
 - **KTD3. The add path.** `src/data/wikidata/extra.ts` exports `addFilms(db, ids, { pipeline })`. In chunks of 50, with the cursor `{ done }` in `setup_step` row `extra`: pool fields (`entryQuery`), `detailRows`, upsert, people and genre labels; with `pipeline: 'full'` also plot (`fetchPlots` for these titles), `buildText({ ids })`, `embedFilms` (skips unchanged texts), then zero-shot tags for these ids only (`tagCatalog({ ids })`) and, after the last chunk, a full `derive` (signals, centroids and fits move for every film, which arm B measures). A stopped run resumes at the next chunk; a chunk is written in one transaction. `npm run catalog:add` uses `full` on a built catalogue; the setup step `extra` (after `ingest`) uses `facts` and lets the later steps do the rest. Network: about 2 queries per chunk plus one Wikipedia request per new film.
 - **KTD4. The tag file.** `catalog/film-tags.jsonl`, UTF-8, LF, one row per film, sorted by numeric QID:
@@ -248,7 +248,7 @@ Baselines: main popular 0.204, genre 0.525; relevance 0.110, 0.280; mood 0.125, 
 - **KTD12. Seed similarity (B8).** For "like X" with a tagged seed: (a) the seed's cap key admits at most 1 pick; (b) audience distance: when the seed's `family` is true, a candidate whose `max(ageMin, rating age)` exceeds the seed's by more than 4 years loses 0.1 of score; (c) shared mood: candidates whose top-3 tag moods share none with the seed's top 3 rank after those that share one; if fewer than 5 share, the rest fill by score; (d) `SEED_AXIS_SHARE` 0.35 or 0.4. Measure: hits = expected neighbours (T1) in the top 5 of "like <seed>" (empty profile, solo), summed over 20 seeds, for share 0.2 without (b)-(c) (the arm-C state), 0.35 and 0.4 with (a)-(c). Choose the share with more hits (tie → 0.35). Ship (a)-(d) only if its hits ≥ the arm-C hits; else ship (a) only and report. The commit lists the primary-genre mix of the 100 picks (the "generic light comedies" risk).
 - **KTD13. Alternate titles (B9).** Migration `drizzle/0007_alt_titles.sql`: `film.alt_keys text[]`, nullable like every migration of this plan: null until the step has run for the film, empty when no alternate title differs. Setup step `alt-titles` (after `extra`): the films with null keys, chunks of 300 ids, P1476 and the label in the original language (P364 → P424), folded with `normalizeTitle`, kept when different from the primary key; resumable by chunk; `fetchTitle` does the same for one film. Search: new tiers after `prefix`: `alt-exact`, `alt-prefix`; `onlyClosest` treats them as real hits; a hit shows the canonical title and year. Resolver (`textNames().title`): exact, prefix, alt exact, alt prefix; no fuzzy match on alternate keys. Rule: on catalogue C with the U3 and U13a labels, X2 with the resolver must keep wrong 0, series → film 0, false seeds ≤ 1, misses not above X2 without the resolver, and resolve the 6 alternate-title probes; else the resolver part is reverted in the same unit and search keeps alternate matching.
 - **KTD14. Equal titles (B12).** No ranking change (Reading 9). Tests: an index with Frozen 2013 (110 sitelinks) and Frozen 2010 (22): search "frozen" lists 2013 first; the resolver returns 2013; Moana 2016 before 2026 and 1926; every film hit in the search and Similar pickers shows the year.
-- **KTD15. Commit order and arms.** See the table below. Zero-shot snapshot files change only in rows marked "switch". The data file is committed by the orchestrator, alone in its commit.
+- **KTD15. Commit order and arms.** See the table below. Zero-shot snapshot files change only in rows marked "switch". The data file is alone in its commit.
 - **KTD16. Rollout (B11).** See "Data rollout". `scripts/swap-check.ts` opens both folders with PGlite directly (no migrations, read-only transaction) and compares the profile-side tables.
 
 ### High-Level Technical Design
@@ -268,7 +268,7 @@ arms: A (main) ─► B (+films) ─► C (+tags) ─► D (+rules) ─► pool 
 
 | # | Commit | Unit | Snapshot files | Arm frozen after it |
 |---|---|---|---|---|
-| 1 | This plan | orchestrator | — | — |
+| 1 | This plan | — | — | — |
 | 2 | Evaluation harness | U1 | unchanged | **A** on a copy of `data/pglite-full` |
 | 3 | Tag plumbing, old values | U2 | byte-identical | |
 | 4 | eval:text labels for 7 titles (X2 red on the old catalogue until W1) | U3a | unchanged | |
@@ -281,8 +281,8 @@ arms: A (main) ─► B (+films) ─► C (+tags) ─► D (+rules) ─► pool 
 | 9 | Kids fallback rule | U6 | unchanged (kids rows by property) | |
 | 10 | Rubric and tagging tools | U7 | unchanged | |
 | 11 | Validation and reports | U8 | unchanged | **B** on catalogue B (W1) |
-| 12 | Seed neighbours | T1, orchestrator | — | |
-| 13 | **Checkpoint.** Tag file and report | T5, orchestrator | — | **C** on catalogue C |
+| 12 | Seed neighbours | T1 | — | |
+| 13 | **Checkpoint.** Tag file and report | T5 | — | **C** on catalogue C |
 | 14 | Tagged fixture | U9 | new tagged files | |
 | 15 | Kids rule | U10 | kids rows by property | |
 | 16 | Switch: stated era quota | U11a | both sets if rows change | |
@@ -292,7 +292,7 @@ arms: A (main) ─► B (+films) ─► C (+tags) ─► D (+rules) ─► pool 
 | 20 | eval:text labels for 6 alternate titles | U13a | — | |
 | 21 | Alternate titles in search and resolver | U13b | — | |
 | 22 | Equal titles, swap check | U14 | — | **D** on catalogue D (W2) |
-| 23 | Arm files, pool key, pooled labels | E3, orchestrator | — | — |
+| 23 | Arm files, pool key, pooled labels | E3 | — | — |
 | 24 | Specs; README and CHANGELOG | E4, E5 | — | — |
 
 NO-GO: commits 13-14 and 16-19 do not exist; commit 15 keeps only the fill; arm D is frozen on catalogue B after commit 22.
@@ -345,26 +345,24 @@ This replaces a single linear run where the two differ.
 
 ## Implementation Units
 
-Every code unit: `bash scripts/gate.sh` prints `PASS` (on a busy machine `search.test.ts > queryIndex speed` may be the only failure; run once more), then one commit. Evaluation commands run on a copy of a catalogue folder under `data/plan-b/`, never on `data/pglite-full` itself and never on a folder a server holds. Never start a server on port 4310. No Artifact tool.
+Every code unit: `bash scripts/gate.sh` prints `PASS` (on a busy machine `search.test.ts > queryIndex speed` may be the only failure; run once more), then one commit. Evaluation commands run on a copy of a catalogue folder under `data/plan-b/`, never on `data/pglite-full` itself and never on a folder a server holds. Never start a server on port 4310.
 
-### Part A (code agent; context: this plan's Planning Contract, `data/scout.md`, the files named)
+### Part A
 
 #### U1. Evaluation harness and arm A
-- **Done by:** code agent.
 - **Goal:** KTD9 as a runner; freeze arm A first.
 - **Files:** `src/eval/arms.ts` (new: `--freeze`, `--pool`, `--ingest`, `--score`, `--kids-ages`), `src/eval/prng.ts` (new: mulberry32, shuffle), `src/eval/label-cli.ts` (reuse its pool and apply helpers), `src/eval/__tests__/arms.test.ts`, `eval/arms/A.json` (new), `package.json` (`eval:arms`).
 - **Tests:** the shuffle is stable for a seed; the pool never holds a labelled pair and never names an arm; `--ingest` refuses a changed or duplicate row; P@5, coverage and the bootstrap on a hand-made two-arm example; the gate lines for pass, fail and void.
 - **Acceptance:** `npx tsx src/eval/arms.ts --freeze A --dir data/plan-b/arm-a` (a fresh copy of `data/pglite-full`) writes `eval/arms/A.json`; `--score` on the old labels prints main 0.650, relevance 0.560, mood 0.433 for arm A; gate PASS.
 
 #### U2. Tag plumbing, old values
-- **Done by:** code agent.
 - **Goal:** R7, KTD4, KTD5; B5 commit 1.
 - **Files:** `drizzle/0006_film_tags.sql` and its meta, `src/db/schema.ts`, `src/data/axes/tagfile.ts` (new: row schema, read, apply), `src/data/setup.ts` (step `tags`, `--no-tags`), `src/data/axes/zero-shot.ts` (protect `tags` rows; `--overwrite-tags`), `src/data/axes/schema.ts` (method `tags`), `src/server/candidates.ts` (read `family`, `tag_min_age`, `known`), `src/engine/types.ts`, `src/server/admin/titles.ts` (show the method), tests in `src/data/axes/__tests__/tagfile.test.ts`.
 - **Tests:** the row schema rejects a bad axis, an unknown mood, fit 0.55, age 19 and free text; apply writes only catalogue films and keeps zero-shot rows of films without a row; a zero-shot re-run keeps `tags` rows; no file → the build is unchanged.
 - **Acceptance:** gate PASS; `git diff --stat origin/main -- src/engine/__tests__/fixtures/` empty; golden 0.650 / 0.560 / 0.433 on a copy of `data/pglite-full` after the migration.
 
 #### U3. The id list, the add path and seven title labels
-- **Done by:** code agent; the orchestrator commits the generated list.
+- **Record:** the generated list is committed.
 - **Goal:** R1, R2, R5, KTD1, KTD3, Reading 2.
 - **Commit U3a (labels only, before the films land):** `eval/text/titles.jsonl` lines for Toy Story, Shrek, Finding Nemo, Spirited Away, Coco, Moana, Inside Out change from `{"expect":{"none":true}}` to a film label written from catalogue facts, not from resolver output: the title with the film id and year of Appendix B (Moana is the 2016 film). The file then holds 16 no-title phrases and 35 film titles; the X2 bounds stay (false seeds ≤ 1, misses ≤ 3), and the hard-coded "/23" in the X2 line of `src/eval/text.ts` becomes the count of no-title rows. The commit message says that `eval:text` X2 is red on the old catalogue from this commit until the films land (W1), and that `eval:text` is not run on the old catalogue after it.
 - **Commit U3b files:** `src/data/wikidata/queries.ts` (classes, `listQuery`), `src/data/wikidata/one-title.ts` (`classify`), `src/data/wikidata/extra.ts` (new), `src/data/setup.ts` (step `extra`), `src/server/admin/add-title.ts` (refusal text), `catalog/animated-films.json` (new, generated), `package.json` (`catalog:list`, `catalog:add`), `src/data/wikidata/__tests__/extra.test.ts`, `one-title.test.ts`, recorded HTTP fixtures next to the existing ones.
@@ -372,7 +370,6 @@ Every code unit: `bash scripts/gate.sh` prints `PASS` (on a busy machine `search
 - **Acceptance:** `npm run catalog:list` writes 528 ids (or the count of the day, with the difference listed in the commit); gate PASS.
 
 #### U4. Animation as a format flag; studio canons
-- **Done by:** code agent.
 - **Goal:** R4, KTD2; switch commits.
 - **Commit U4a files:** `src/data/wikidata/genres.ts` (`primaryGenreFor`, the hybrid genre), `src/data/wikidata/ingest.ts` and `extra.ts` (class flag), `src/data/wikidata/recompute.ts` (new step `genres`, scope and saved genre tree of decision A), `src/data/setup.ts`, `fixtures/catalog/films.jsonl` (only the `primary_genre` field of the 4 animated fixture films, decision B), `src/db/__tests__/schema.test.ts` (the fixture rule of decision B), the two zero-shot snapshot files if rows change, tests in `src/data/wikidata/__tests__/genres.test.ts` and the engine test of decision B.
 - **Commit U4a assertion (Reading 10):** every snapshot row that changes contains one of the 4 films (My Neighbor Totoro, Kiki's Delivery Service, Grave of the Fireflies, Coco) in its picks before or after; a changed row without one is a leak and blocks the commit.
@@ -381,35 +378,31 @@ Every code unit: `bash scripts/gate.sh` prints `PASS` (on a busy machine `search
 - **Acceptance:** gate PASS; each commit message lists the snapshot rows that changed and the assertion result; on a copy of `data/pglite-full` with the clean cache, `npm run setup -- --only genres` changes the primary genre of at most the 66 films with primary `animation`, changes no film outside the scope of decision A, and the next `embed` step re-embeds zero films.
 
 #### U5. Alternate-title column
-- **Done by:** code agent.
 - **Goal:** R20, KTD13 data part.
 - **Files:** `drizzle/0007_alt_titles.sql`, `src/db/schema.ts`, `src/data/wikidata/queries.ts` (`altTitlesQuery`), `src/data/wikidata/alt-titles.ts` (new step), `src/data/wikidata/one-title.ts`, `src/data/setup.ts`, tests.
 - **Tests:** "Le Salaire de la peur" folds to the key stored on The Wages of Fear; a key equal to the primary key is not stored; resume by chunk.
 - **Acceptance:** gate PASS; search and the resolver unchanged (`git diff --stat` shows no file under `src/server/`).
 
 #### U6. Kids fallback rule
-- **Done by:** code agent.
 - **Goal:** R24 (the rule for untagged films and for NO-GO).
 - **Files:** `src/engine/filters.ts` (`familyFilm`: `animation` admits only with a `family` bucket or G or PG; a G rating alone still admits, Reading 7; the tone and intensity cut stays), `src/server/candidates.ts` (SQL mirror), `src/engine/__tests__/invariants.test.ts`, `score.test.ts`, `src/server/__tests__/candidates.test.ts`, header comments in `src/eval/about.ts` and `src/eval/age.ts`.
 - **Tests:** an unrated animated film with no family bucket fails; animated PG passes; animated R fails; a G film with no family or animation bucket passes; the SQL set equals the TypeScript set on the fixture.
 - **Acceptance:** on a copy of `data/pglite-full`: eval:about A1-A6, A9-A16 OK; eval:age P1, P3, P4 OK; golden main, relevance, mood printed in the commit (the rule removes 9 films from the kids pool, so a small change is possible; any changed query is listed).
 
 #### U7. Rubric and tagging tools
-- **Done by:** code agent.
 - **Goal:** R8, KTD6, KTD7, layer 1 of KTD8.
 - **Files:** `src/data/axes/rubric.txt` (Appendix A verbatim), `src/data/axes/tagfile/export.ts`, `next.ts`, `save.ts`, `check.ts`, `assemble.ts` (new), `src/eval/prng.ts` (shared with U1), `.gitattributes` (tag file line), `package.json` (`tags:export`, `tags:next`, `tags:save`, `tags:assemble`), tests in `src/data/axes/tagfile/__tests__/`.
 - **Tests:** the rubric has an anchor film for every level of every axis and no smoke-alarm title; export refuses an existing folder and never prints a rating; the 48 fixture ids fill batch 1 and the start of batch 2; each checker rule R1-R5 rejects a crafted batch and passes a good one; flags appear, the `family` 1, age ≤ 8, intensity ≥ 4 flag among them; two claims at once get different batches; a stale claim is taken over and its batch redone; assemble is deterministic and refuses a missing fixture id; the compact-line parser rejects `Q1 3243 1 0 19`.
 - **Acceptance:** a dry run with three synthetic batches on a 300-film copy writes the journal, resumes after a deleted output, gives two concurrent claims two different batches, and assembles; gate PASS.
 
 #### U8. Validation and catalogue reports
-- **Done by:** code agent.
 - **Goal:** layers 2-3 of KTD8; R9; the seed tools for KTD12.
 - **Files:** `src/data/axes/tagfile/validate.ts` (anchors, `--second-export`, agreement, the one-sided age share of Reading 5, `--sessions` for the run-length rule of "Run order", GO/NO-GO line, `catalog/film-tags-report.txt`), `src/data/catalog-report.ts` (new: every row of "B2, F4", B7 and B6 in Measured facts, plus films, tagged share, the 40 named titles, and on a tagged catalogue the family-tagged films that the horror or war veto removes, Reading 6), `src/eval/seeds.ts` (new: `--resolve` neighbours to ids, `--score` hits@5 for a share), `package.json` (`tags:validate`, `catalog:report`, `eval:seeds`), tests.
 - **Tests:** κw of identical ratings is 1 and of a known 5×5 table matches a hand computation; Cohen's κ on a known 2×2 table; the second sample has 150 + 150 and the decade allocation sums to 150; the verdict is NO-GO when one threshold fails.
 - **Acceptance:** `npm run catalog:report -- --dir <copy of data/pglite-full>` reproduces the Measured facts (2,400 per level, Gentle 40.0%, `familyFilm` 381, the centroid counts, median 1986, the kids pool per mood); gate PASS.
 
 #### W1. Catalogue B, arm B and the part-A record
-- **Done by:** offline worker; the orchestrator commits `eval/arms/B.json` and the plan section.
+- **Record:** `eval/arms/B.json` and the plan section are committed.
 - **Steps:** follow "Part A as built" for the exact commands; every network step reads the clean cache `data/plan-b/cache-live` (decision E). `cp -R data/pglite-full data/plan-b/cat-b`; with `DATABASE_URL=pglite:data/plan-b/cat-b`: `npm run catalog:add` (its log lists the films with no English label, Reading 8), `npm run setup -- --only alt-titles`, `npm run setup -- --only genres`, `npm run setup -- --only derive`; `npm run catalog:report` (the 40 named titles present); `npx tsx src/eval/arms.ts --freeze B --dir data/plan-b/cat-b`; golden main, relevance, mood (old labels), eval:about, eval:age, eval:text. Append "Catalogue as built (part A)" to this plan: counts, the report, the eval lines, X2.
 - **Acceptance:** films 12,528; 40 of 40 named titles; eval:about and eval:age OK; X2 OK on the U3a labels.
 
@@ -529,7 +522,7 @@ npm run tags:assemble -- --retry data/plan-b/tagging-retry
 
 ### Retry rules fixed before any retry tagging (2026-12-03)
 
-Fixed after an independent methodology check and committed before any retry tagging; the section above is the code that follows them.
+Fixed and committed before any retry tagging; the section above is the code that follows them.
 
 - **Batches.** As in the first run: 38 films and 2 hidden anchors, formed by a shuffle of the retry films with seed 42. No batches sized by words. The checker is version 2 and unchanged byte for byte, its R3 and R4 constants included (R3: an axis mean at most 0.6 from the reference mean, batches 1-10 against their pooled mean; R4: one level on at most 70% of a batch and at least 3 levels per axis).
 - **Scope.** By the letter of KTD8, as the first paragraph below states. The 963 films whose retry input is their first-run input keep the stored text and get the input code that is true for what they see, `p250`.
@@ -579,27 +572,27 @@ npm run tags:validate -- --dir data/plan-b/cat-b --second data/plan-b/second --r
 ### Tagging and validation
 
 #### T1. Seed neighbours
-- **Done by:** blind judge (small agent), from `data/plan-b/seeds/input.txt` (Appendix C.4: about 2,000 words in, 20 × 12 titles out). The offline worker writes the input file and runs `npm run eval:seeds -- --resolve` on catalogue B; the orchestrator commits `eval/seeds/neighbours.jsonl` before U12.
+- **Method:** a blind judge (a small language model), from `data/plan-b/seeds/input.txt` (Appendix C.4: about 2,000 words in, 20 × 12 titles out). A script writes the input file, and `npm run eval:seeds -- --resolve` runs on catalogue B; `eval/seeds/neighbours.jsonl` is committed before U12.
 - **Acceptance:** at least 6 resolved neighbours for every seed; unresolved titles listed.
 
 #### T2. The tag run
-- **Done by:** offline worker, through the message file in Appendix C.1, one session at a time; the orchestrator relaunches sessions until `tags:next` prints `DONE`.
+- **Method:** offline tagging by a language model, through the message file in Appendix C.1, one session at a time, until `tags:next` prints `DONE`.
 - **When:** background time; it starts as soon as U7 and `data/plan-b/cat-b` (W1) exist on the branch ("Run order"). Nothing is merged or rolled out for it.
 - **Setup (once):** `npm run tags:export -- --dir data/plan-b/cat-b --out data/plan-b/tagging`. Batches 1 and 2 hold the 48 fixture films.
 - **Sessions:** first one trial of two sessions in parallel (atomic claims); if it works, the run uses two. Else a session takes 3 batches, and 6 only after the first 10 sessions pass the anchor thresholds and show no shift between batch 1 and batch 3 (`npm run tags:validate -- --sessions`). The whole catalogue is tagged.
-- **Acceptance:** about 330 accepted batches; the journal shows no batch rejected twice; about 10 hours of worker time.
+- **Acceptance:** about 330 accepted batches; the journal shows no batch rejected twice; about 10 hours of tagging time.
 
 #### T3. Second tagging of 300
-- **Done by:** second tagger (small agent), three files of 100 films (Appendix C.2: about 35,000 words in and 100 lines out per file). The offline worker writes them with `npm run tags:validate -- --second-export` after T2.
+- **Method:** a second tagger (a small language model), three files of 100 films (Appendix C.2: about 35,000 words in and 100 lines out per file). `npm run tags:validate -- --second-export` writes them after T2.
 - **Input:** the same rubric and the same input as the main run, with no MPA rating (Reading 5). The same tagger also tags the kids ages file of E1 (Reading 3).
 - **Acceptance:** three output files with 100 valid lines each (the compact-line parser).
 
 #### T4. Validation report and checkpoint
-- **Done by:** offline worker (`npm run tags:validate`); the orchestrator records the verdict in this plan.
+- **Method:** `npm run tags:validate`; this plan records the verdict.
 - **CHECKPOINT (go/no-go):** `validation: GO` → T5. `validation: NO-GO (<checks>)` with the plot-only condition of KTD8 → the retry, then T4 again once. Any other NO-GO → skip T5, U9, U11, U12; U10 keeps the fill only; README states that tags failed validation and zero-shot stays.
 
 #### T5. Tag file, catalogue C, arm C
-- **Done by:** offline worker; the orchestrator commits `catalog/film-tags.jsonl` and `catalog/film-tags-report.txt` (one commit), then `eval/arms/C.json`.
+- **Record:** `catalog/film-tags.jsonl` and `catalog/film-tags-report.txt` are committed together, then `eval/arms/C.json`.
 - **Steps:** `npm run tags:assemble`; `cp -R data/plan-b/cat-b data/plan-b/cat-c`; `npm run setup -- --only tags` and `--only derive` on `cat-c`; `npm run catalog:report` (the "after" numbers of B2 and B7, the kids pool); `--freeze C`. Append "Tags as built" to this plan: validation numbers, pass rates before and after, centroid sizes, era, kids pool.
 - **Acceptance:** 12,528 rows applied; all 48 fixture ids present.
 
@@ -634,17 +627,15 @@ Levels on C: tone 958 / 2,834 / 4,116 / 4,292 / 328; pace 323 / 3,765 / 5,579 / 
 
 KTD11 on C: the median year of the 60 bare-mood top-5 picks is 1994, before 1996, so fix 1 (U11b) applies; fix 2 (U11c) is decided on the state after fix 1 (10 bare moods have 3+ of 5 in one band on C).
 
-### Part B (code agent; context: this plan, the "as built" sections, the files named)
+### Part B
 
 #### U9. Tagged fixture
-- **Done by:** code agent.
 - **Goal:** R13; B5 commit 2.
 - **Files:** `src/engine/__tests__/fixture-source.ts` (`fixtureTaggedCandidates`), `no-about-identity.test.ts`, `no-viewer-identity.test.ts` (a second case each over the tagged candidates), `src/engine/__tests__/fixtures/no-about-snapshot-tagged.json`, `no-viewer-snapshot-tagged.json` (new), `src/db/fixture-catalog.ts` (apply the 48 rows).
 - **Tests:** the zero-shot cases still equal the old files; the tagged cases equal the new files.
 - **Acceptance:** gate PASS; the commit lists the fixture films whose axes moved by 2 or more levels.
 
 #### U10. Kids rule
-- **Done by:** code agent.
 - **Goal:** R14-R17, KTD10.
 - **Files:** `src/engine/age.ts` (`minorRule`, `Suitability`), `src/engine/filters.ts` (`familyFilm`, `childOk`, second signal), `src/engine/score.ts` (`kidsFamily` reads `family`), `src/engine/recommend.ts` and `src/engine/mmr.ts` (fill), `src/engine/reasons.ts` (`close_mood`), `src/server/candidates.ts` (SQL), `src/server/recommend-service.ts` (`understood.kidsFill`), `src/components/PickList.tsx`, `src/components/UnderstoodChips.tsx`, `src/i18n/en.ts`, `src/eval/age.ts` (P1 per KTD10), `src/eval/about.ts` (A9, A14 on the new rule), tests.
 - **Rule conditions (Reading 6):** tagged films lose the tone or intensity level-4 cut but keep a veto on intensity 5; the horror or war veto acts at every child age; the known-age rule applies under 13 only; the teen rule is unchanged.
@@ -652,21 +643,18 @@ KTD11 on C: the median year of the 60 bare-mood top-5 picks is 1994, before 1996
 - **Acceptance:** on catalogue C: eval:age P1, P3, P4 OK; eval:about OK; the commit lists the With-kids top 5 of the 12 moods and the fixture family films for E4.
 
 #### U11. Era
-- **Done by:** code agent.
 - **Goal:** R18, KTD11.
 - **Files:** `src/engine/mmr.ts` (quota; `maxPerEra`), `src/engine/weights.ts`, `src/engine/recommend.ts`, `src/engine/about.ts`, `src/data/derive.ts` (fix 1), `src/eval/about.ts` (A17), the snapshot files of both sets in their switch commits, tests.
 - **Tests:** a "2010 on" profile gets 3 of 5 when the well-fitting set has 3; the spread never takes a third film of one band; it is off when the request names an era and when the answers name 1 or 2 bands; with 3 or 4 bands named it stays on among those bands (Reading 11); band-percentile quality on a hand-made set.
 - **Acceptance:** U11a always; U11b and U11c only when KTD11's criteria hold on catalogue C (the numbers in each commit message); `catalog:report` era lines after each; gate PASS.
 
 #### U12. Seed similarity
-- **Done by:** code agent.
 - **Goal:** R19, KTD12.
 - **Files:** `src/engine/score.ts` (`SEED_AXIS_SHARE`, audience term), `src/engine/recommend.ts` (shared mood order), `src/engine/mmr.ts` (seed series cap 1), `src/engine/weights.ts`, the snapshot files of both sets, tests.
 - **Tests:** "like Paddington 2" on the fixture puts no film more than 4 years older in audience above a family film of equal score; the seed's series appears at most once; a candidate with no shared mood ranks after one with a shared mood.
 - **Acceptance:** `npm run eval:seeds -- --score --dir <catalogue C copy>` table for 0.2 (arm-C state), 0.35, 0.4 in the commit; KTD12's rule applied; gate PASS.
 
 #### U13. Alternate titles in search and the resolver
-- **Done by:** code agent.
 - **Goal:** R21, KTD13.
 - **Commit U13a (labels only):** `eval/text/titles.jsonl` adds the 6 probes (Le Salaire de la peur → The Wages of Fear; Les Quatre Cents Coups → The 400 Blows; Ladri di biciclette → Bicycle Thieves; Der Himmel über Berlin → Wings of Desire; El laberinto del fauno → Pan's Labyrinth; Cidade de Deus → City of God).
 - **Commit U13b files:** `src/server/search.ts` (tiers, index keys), `src/server/text-names.ts`, `src/server/api.ts` if the hit shape grows, `src/eval/text.ts` (X2 prints with and without alternate keys), tests.
@@ -674,14 +662,13 @@ KTD11 on C: the median year of the 60 bare-mood top-5 picks is 1994, before 1996
 - **Acceptance:** KTD13's X2 rule on catalogue C; on failure the resolver part is reverted in this unit and the message says so; gate PASS.
 
 #### U14. Equal titles and the swap check
-- **Done by:** code agent.
 - **Goal:** R25, R26, KTD14, KTD16.
 - **Files:** `src/server/__tests__/search.test.ts`, `src/server/__tests__/text-names.test.ts` (or the existing parse tests), `scripts/swap-check.ts` (new), `package.json` (`swap:check`), tests for the script on two tiny folders.
 - **Reading 9:** no ranking change; the unit prints the 8 homonym pairs where the older catalogue film stays first (on catalogue C) for a read. If two or more are plainly wrong, the search and the resolver offer the other film as a one-tap chip; the ranking does not change.
 - **Acceptance:** the KTD14 tests pass; the 8 pairs are in the commit message; `swap:check` prints `SWAP OK` for two copies of one folder and names the table when one profile row is added; gate PASS.
 
 #### W2. Catalogue D, arm D and the part-B record
-- **Done by:** offline worker; the orchestrator commits `eval/arms/D.json`.
+- **Record:** `eval/arms/D.json` is committed.
 - **Steps:** `cp -R data/plan-b/cat-c data/plan-b/cat-d`; `npm run setup -- --only derive` if U11b exists; `--freeze D`; golden (old labels), eval:about, eval:age, eval:text, `catalog:report`; append "Rules as built (part B)" to this plan.
 - **Acceptance:** every blocking line of eval:about, eval:age and eval:text OK.
 
@@ -735,15 +722,15 @@ Commits after the rebase (guard B identical): T5 tag file and report, arm C, X6 
 ### Evaluation and finish
 
 #### E1. Pool
-- **Done by:** offline worker: `npx tsx src/eval/arms.ts --pool` (engine and main-set baseline picks of every arm, Reading 4) and `--kids-ages` into `data/plan-b/judge/`. The ages file holds the unique With-kids picks of arm D (at most 120 films) mixed with about 60 other catalogue films drawn with seed 48, in a shuffled order, with no hint of where a film comes from (Reading 3).
+- **Method:** `npx tsx src/eval/arms.ts --pool` (engine and main-set baseline picks of every arm, Reading 4) and `--kids-ages` into `data/plan-b/judge/`. The ages file holds the unique With-kids picks of arm D (at most 120 films) mixed with about 60 other catalogue films drawn with seed 48, in a shuffled order, with no hint of where a film comes from (Reading 3).
 - **Acceptance:** two judge files of about equal size (expected 300-450 rows plus the 60 controls; about 90 words a row) and one ages file (at most 180 films).
 
 #### E2. Blind judging
-- **Done by:** blind judge (small agent), one file per dispatch (Appendix C.3), and the second tagger for the ages file (Appendix C.2 with the ages-only line `<id> <family> <min_age>`).
+- **Method:** the blind judge (a small language model), one file per run (Appendix C.3), and the second tagger for the ages file (Appendix C.2 with the ages-only line `<id> <family> <min_age>`).
 - **Acceptance:** every input row has one output row.
 
 #### E3. Scores and the gate
-- **Done by:** offline worker (`--ingest`, `--score`); the orchestrator commits the arm files, `eval/arms/pool-key.json` and the label rows, and applies KTD9's failure rules without changing a threshold.
+- **Method:** `--ingest`, then `--score`. The arm files, `eval/arms/pool-key.json` and the label rows are committed. KTD9's failure rules apply, and no threshold changes.
 - **Acceptance:** the gate lines print; the table and the bootstrap go into "Evaluation as built" in this plan.
 
 #### Kids property, first score (2026-12-04)
@@ -815,23 +802,22 @@ gate: PASS
 ```
 
 #### E4. Playwright specs
-- **Done by:** offline worker.
 - **File:** `e2e/catalogue.spec.ts` (new); `e2e/trust.spec.ts` (its five family titles become the U10 list).
 - **Tests:** search "toy story" shows Toy Story (1995) first; "frozen" shows Frozen (2013) before Frozen (2010) with years; "Le Salaire de la peur" finds The Wages of Fear; With kids + Scary shows `kids-fill` with "Only N films fit this mood with kids. Close ones follow." and no card without the family signal; a "2010 on" About-you profile with Cozy shows at least 3 cards from 2010 on (only with U11a).
 - **Acceptance:** type check and lint (gate PASS). No run here.
 
 #### E5. README and CHANGELOG
-- **Done by:** offline worker; text in plain English, numbers from the "as built" sections only.
+- **Style:** text in plain English, numbers from the "as built" sections only.
 - **README:** "How the algorithm works": the Mood fit row names the tag file and the zero-shot fallback; a paragraph on the kids rule (KTD10, with "This is not a parental control"); era and "like X" one line each. Provenance: "Mood axes, moods, a family flag and a minimum age come from one offline language-model pass that used its own knowledge and the stored Wikipedia excerpt. No human reviewed them. <share> of films were tagged from the excerpt only. The minimum age is an estimate, not a rating. A second independent tagger agreed on 300 films: <κw per axis>, family κ <value>." "Quality": the pooled numbers, with old-label numbers marked report-only, and the bootstrap intervals. "Data and licences": rows for `catalog/animated-films.json` (Wikidata ids, CC0 1.0, in this repository) and `catalog/film-tags.jsonl` (numbers and ids from the offline pass, in this repository; licence as decided at E5, proposed CC0 1.0); the Wikidata row no longer says "fixture only". "Limitations": remove "Few animated films" and "Alternate titles are not read yet"; add "Tags are one model's estimates", the romanised-title gap, and "The animated films use the Wikidata genre tree of their add; the other films keep the tree of their build" (decision A).
 - **CHANGELOG.md** under `## [Unreleased]`: animated and anime films; committed tags; kids rule and fill; era; "like X"; alternate titles.
 - **Acceptance:** gate PASS (the scans cover the new text).
 
 #### E6. One full test run
-- **Done by:** offline worker, when nothing else runs: `DATABASE_URL=pglite:data/plan-b/cat-d PW_PORT=4317 bash scripts/gate.sh --full`, once. The eval step reads `cat-d` (after E3, so the pooled labels exist); the e2e step builds its own fixture catalogue.
+- **Run:** when nothing else runs: `DATABASE_URL=pglite:data/plan-b/cat-d PW_PORT=4317 bash scripts/gate.sh --full`, once. The eval step reads `cat-d` (after E3, so the pooled labels exist); the e2e step builds its own fixture catalogue.
 - **Also accepted here ("Run order"):** the card genre label and the rating packs from the screens pull request, on the rebased branch.
-- **Report:** PASS, or each failed step with `grep -nE "✘|Error|expected" <log> | head -40`; each failed spec re-run alone once; pass / flake / real. Real failures go to the code agent as a fix brief naming the test.
+- **Report:** PASS, or each failed step with `grep -nE "✘|Error|expected" <log> | head -40`; each failed spec re-run alone once; pass / flake / real. Real failures need a fix, each with the name of its test.
 
-After E6: one review with fixes (code agent), the pull request, the merge and the rollout (orchestrator).
+After E6: the review, the pull request, the merge and the rollout.
 
 ### Full run findings (2026-12-04)
 
@@ -994,7 +980,7 @@ MINIMUM AGE (min_age): the youngest age at which a typical child can watch witho
 
 ## Appendix C. Message and input files
 
-**C.1 Offline worker, one tagging session (message file text):**
+**C.1 One tagging session (message file text):**
 
 ```text
 Task: tag films for CineMatch. One session = at most 3 batches. Work only in this repository folder.
@@ -1013,7 +999,7 @@ Do not change any tracked file. Do not open data/pglite-full or any data folder.
 5. Answer with one line per batch: N, PASS or REJECT, seconds.
 ```
 
-**C.2 Second tagger (small agent).** Input `data/plan-b/second/part-<n>.txt`: the rubric of Appendix A, then 100 blocks:
+**C.2 Second tagger (a small language model).** Input `data/plan-b/second/part-<n>.txt`: the rubric of Appendix A, then 100 blocks:
 
 ```text
 === Q123456
@@ -1025,6 +1011,6 @@ Text: <film_text.text_en as stored>
 
 Instruction at the top: "Tag every film by the rubric. Write data/plan-b/second/part-<n>.out.txt with one line per film in the input order. Read no other file." Size: about 35,000 words in, 100 lines out per file; three files. The ages file of E2 uses the same blocks with the lead and 100 plot words only, and the line `<id> <family> <min_age>`.
 
-**C.3 Blind judge (small agent).** Input `data/plan-b/judge/part-<n>.jsonl`, one row per line: `{"k":"j0412","request":"Cozy, at most 100 minutes, a couple","film":{"title":"...","year":1999,"runtime":124,"genres":["comedy","romance"],"directors":["..."],"about":"<Wikidata description>. <first 60 words of the Wikipedia lead>"}}`. Output `part-<n>.out.jsonl`: `{"k":"j0412","label":"fit"}` or `"miss"`, one per input row, same order. Instructions (top of the input folder's `README.txt`): "For each row, decide whether the film is a good answer to the request, as the person who typed it would see it. fit: you would be glad to see it among five picks. miss: it ignores or contradicts the request: wrong mood, wrong length when a length is named, wrong era when an era is named, not for children when the request is with kids, or not what 'like <film>' asks for. Use the card and what you know about the film. Do not judge popularity or quality alone. Answer every row. Read no other file." Size: about 230 rows and 21,000 words per file; two files.
+**C.3 Blind judge (a small language model).** Input `data/plan-b/judge/part-<n>.jsonl`, one row per line: `{"k":"j0412","request":"Cozy, at most 100 minutes, a couple","film":{"title":"...","year":1999,"runtime":124,"genres":["comedy","romance"],"directors":["..."],"about":"<Wikidata description>. <first 60 words of the Wikipedia lead>"}}`. Output `part-<n>.out.jsonl`: `{"k":"j0412","label":"fit"}` or `"miss"`, one per input row, same order. Instructions (top of the input folder's `README.txt`): "For each row, decide whether the film is a good answer to the request, as the person who typed it would see it. fit: you would be glad to see it among five picks. miss: it ignores or contradicts the request: wrong mood, wrong length when a length is named, wrong era when an era is named, not for children when the request is with kids, or not what 'like <film>' asks for. Use the card and what you know about the film. Do not judge popularity or quality alone. Answer every row. Read no other file." Size: about 230 rows and 21,000 words per file; two files.
 
-**C.4 Seed neighbours (small agent).** Input `data/plan-b/seeds/input.txt`: the 20 seeds with year, directors and one line of description. Instruction: "For each seed, list 12 feature films that a person who asks for 'something like <seed>' would be glad to get: similar feel, audience and kind of story, not only the same topic. Do not list the seed or its own sequels. Write data/plan-b/seeds/neighbours.txt, one line per seed: `<seed title> (<year>): <title> (<year>); ...`. Read no other file." Size: about 2,000 words in and out.
+**C.4 Seed neighbours (a small language model).** Input `data/plan-b/seeds/input.txt`: the 20 seeds with year, directors and one line of description. Instruction: "For each seed, list 12 feature films that a person who asks for 'something like <seed>' would be glad to get: similar feel, audience and kind of story, not only the same topic. Do not list the seed or its own sequels. Write data/plan-b/seeds/neighbours.txt, one line per seed: `<seed title> (<year>): <title> (<year>); ...`. Read no other file." Size: about 2,000 words in and out.

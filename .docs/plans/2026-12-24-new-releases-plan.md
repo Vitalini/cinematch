@@ -713,54 +713,41 @@ LIVE is the checkout that serves port 4310. Start only on an explicit instructio
 
 ---
 
-## Independent recheck
+## Facts and decisions behind the rules
 
-Each finding was compared with its source: the page, the Wikidata statement, the article text, or the code line. "Local" means the data of the reading of that day.
+"Local" means the data of the reading of that day.
 
-### Confirmed
-
-| # | Finding | Evidence | Change |
-|---|---|---|---|
-| 1 | A release day is not a run, so "in cinemas now" is not proved | no source in "Sources" holds showtimes | KTD1, title, R1, R4, R9, R15 to R17, AE2, route texts |
-| 2 | Four release days are wrong | outside pages: [Violent Night 2](https://www.abusdecine.com/critique/violent-night-2/) and [Behemoth!](https://www.offi.fr/cinema/evenement/behemoth-108661.html) France 2 December, not 3; [The Debut](https://www.cineart.nl/films/the-debut) Netherlands 10 December, not 11; [Madden](https://www.thewrap.com/creative-content/movies/nicolas-cage-john-madden-movie-prime-video-release-date/) cinemas 11 November, not 18. The sample was chosen to be hard, so this is a failure and not a rate | "First reported release"; V6 part a |
-| 3 | Four streaming releases pass because a date has a country | Steps and Clashing Through the Snow: P437 is streaming on their dates. Guarding Stars and The Man with the Bag: a streaming category and a United States date on Wikidata. The measuring script read countries only from the infobox and dropped three of the four; the written rule kept them | channel from evidence, no exclusion; AE7 |
-| 4 | 40 + 33 is not 71 | the two lost films are Minotaur (`Q137612975`; infobox: France 14 October) and The Only Living Pickpocket in New York (`Q134114136`; Wikidata: Hungary 22 October). For each, the other source moves the day before the window | the measurements are replaced |
-| 5 | "About 4 of 64" streaming films was not measured | true; it was an estimate from categories | measured: 56 cinema, 11 other channel only, 33 not stated |
-| 6 | "Showing now" needs a licensed listing; no evidence means unknown | follows from 1 | Scope Boundaries |
-| 7 | V6 was read against the articles and could not see their errors | the first form said "against their articles" | V6 is new: freeze, seeded draw, outside sources, unknowns, omissions |
-| 8 | Late openings, returns and city openings are missed | All of a Sudden: the infobox has Japan and France, no United States day. Only Living Pickpocket: 23 October is placed at two cities | named in R17 and Risks |
-| 9 | The infobox holds the earliest event, the producing countries and platform days; it is no country calendar | the documentation of the template says so | KTD1, Sources |
-| 10 | Two countries in one slot are lost | Wild Horse Nine: "United Kingdom and United States". Ebenezer: "United Kingdom/United States". Local: 28 of 2,326 fields | U2 parser and tests |
-| 11 | Other date forms need their own rules | local: 15 `Start date`, 6 plain, 2 other of 2,326 | U2 parser, log, guard of 90% |
-| 12 | Keep country, channel and source for each statement; refuse deprecated dates and months; read P437 | 2 of 499 statements are deprecated; `parseReleaseDates` in `src/data/wikidata/queries.ts` accepts precision 10. P437 is stated for only 8 of 262 films, so the gross is added as evidence | `releases`, `channel_evidence`, U2 |
-| 13 | Do not copy article text into the test files | the first form of U2 used recorded answers | synthetic texts |
-| 14 | 12,600 in 7 days is not the 30-day floor | local: 76 and 80 films pass, 16 differ. Mouse and Killing Castro pass only the week, Heartland only the month | KTD3: no floor |
-| 15 | 23 December was not a complete day, and `mapViews` adds the days that are there | a count for 108 of 262 films on that day, 260 on the day before. Way of the Warrior Kid: 11,487 with it, 13,549 for the complete week | common last day, reserve days, a function by day |
-| 16 | A pass that is kept fills the cap with old winners | Give Me Some Sugah went from 11,141 to 216,680 views in one week, so a week can change the order fully | KTD3: the cap at read time |
-| 17 | Keep the table apart, and run guard E also with a filled table | README: 86 of 92 golden queries kept their picks after 56 added films | KTD2, V2 |
-| 18 | 25 tagged films are not 25 cards | `filmViews` in `src/server/films.ts` joins mood and text as optional, and the tag file does not say what a local catalogue holds | the claim is gone; U3 counts joins, tags and cards |
-| 19 | Taste first buries films outside the catalogue | 70 of 100 have no tags to compare | KTD7: views first, taste on request |
-| 20 | Rows without a card need their own detail | `FilmRow` already shows children | R11, U5 |
-| 21 | Do not tag on entry | the local tagger writes `familyOk`, not `family` and `tag_min_age` | KTD2, Scope Boundaries |
-| 22 | The age check needs a catalogue film and both tags, in both lanes, before every count | `suitabilitySql` demands tags only for the fresh lane | U4: rule before the cap, negative tests |
-| 23 | The kids preset did not reach the shelf | `Tonight.tsx` starts with no company, and `companyField` then sends nothing. The first form of the route knew only `company=kids` | R6, AE8, U4 preset on the server, U5 late answers |
-| 24 | The public route must not stand in for the personal one | it knows no profile | KTD6, U5 test |
-| 25 | 64 + 100 films can become 0 + 100 and pass the half rule | 100 is more than half of 164 | guards for each window and source |
-| 26 | "New" could repeat after a film leaves and returns | the first form of the write deleted films that were not listed | history kept, R12, U3 tests |
-| 27 | The second run of a day has no cache in the Admin job | `withFreshCache` in `src/server/admin/job-kinds.ts` deletes it on success | marker of the finished day |
-| 28 | Without a daily run no film enters, and nothing said so | KTD5 has no timer by choice | R5 text, `stale`, rollout step 7 |
-| 29 | A film is in no list between midnight and the refresh | "soon" ended by date, and "now" needed the refresh | R3, KTD3, AE4 |
-
-### Confirmed in part
-
-| # | Finding | Evidence | Change |
-|---|---|---|---|
-| 30 | API manners: agent name, lag limit, `Retry-After`, all continuations, retries in the budget | the first three are already in `src/data/wikipedia/client.ts`. The continuation of categories and the count of retries were not in the plan | "Refresh", V5 |
-
-### Rejected
-
-| # | Finding | Evidence |
+| Fact | Evidence | Rule |
 |---|---|---|
-| 31 | Release order as the default | local, 24 December: the first three rows would have 305,074, 17,371 and 11,310 weekly views, and the three most viewed releases of the list (7,999,786, 1,869,363 and 549,745) would not be on Tonight. Order by views solves the buried films too (KTD7) |
+| A release day is not a run, and no source holds showtimes | "Sources" | The page never says "in cinemas now" (KTD1, R1, R4, R9, R15 to R17, AE2) |
+| A listed day can be wrong | outside pages: [Violent Night 2](https://www.abusdecine.com/critique/violent-night-2/) and [Behemoth!](https://www.offi.fr/cinema/evenement/behemoth-108661.html) France 2 December, not 3; [The Debut](https://www.cineart.nl/films/the-debut) Netherlands 10 December, not 11; [Madden](https://www.thewrap.com/creative-content/movies/nicolas-cage-john-madden-movie-prime-video-release-date/) cinemas 11 November, not 18. The sample was chosen to be hard, so these four are no rate | "First reported release"; V6 part a |
+| A date with a country can be a streaming release | Steps and Clashing Through the Snow: P437 is streaming on their dates. Guarding Stars and The Man with the Bag: a streaming category and a United States date on Wikidata | The channel comes from evidence, and nothing is excluded; AE7 |
+| Of 100 films, 56 state cinema, 11 only another channel, 33 none | local | An unknown channel is said, not guessed |
+| Late openings, returns and city openings are missed | All of a Sudden: the infobox has Japan and France, no United States day. The Only Living Pickpocket in New York: 23 October is placed at two cities | Named in R17 and Risks |
+| The infobox holds the earliest event, the producing countries and platform days; it is no country calendar | the documentation of the template | KTD1, Sources |
+| Two countries can stand in one slot, and dates have several forms | Wild Horse Nine: "United Kingdom and United States". Local, of 2,326 fields: 28 with two countries, 15 `Start date`, 6 plain, 2 other | U2 parser, log and a guard of 90% |
+| Some statements are deprecated or hold only a month | 2 of 499 are deprecated; `parseReleaseDates` in `src/data/wikidata/queries.ts` accepts precision 10; P437 is stated for 8 of 262 films | Country, channel and source are kept for each statement, deprecated dates and months are refused, and the gross is evidence too (`releases`, `channel_evidence`, U2) |
+| Article text does not belong in the test files | licence of the articles | Synthetic texts |
+| 12,600 views in 7 days are not the 30-day floor | local: 76 and 80 films pass, 16 differ | No floor (KTD3) |
+| The newest day of the counts can be incomplete | a count for 108 of 262 films on 23 December, 260 on the day before | A common last day, reserve days, a function by day |
+| One week can change the order fully | Give Me Some Sugah went from 11,141 to 216,680 views | The cap applies at read time (KTD3) |
+| Added films change picks | 86 of 92 golden queries kept their picks after 56 added films | The table stands apart, and guard E also runs with a filled table (KTD2, V2) |
+| A tagged film is not always a card | `filmViews` in `src/server/films.ts` joins mood and text as optional | U3 counts joins, tags and cards |
+| 70 of 100 films have no tags to compare | local | Views first, taste on request (KTD7) |
+| The local tagger writes `familyOk`, not `family` and `tag_min_age` | the tagger | No tagging on entry (KTD2, Scope Boundaries) |
+| `suitabilitySql` demands tags only for the fresh lane | the code | The age rule needs a catalogue film and both tags, in both lanes, before the cap and before every count (U4) |
+| `Tonight.tsx` starts with no company | `companyField` sends nothing then | The server applies the kids preset (R6, AE8, U4), and U5 handles late answers |
+| The public route knows no profile | its contract | It never stands in for the personal one (KTD6, U5 test) |
+| 64 + 100 films can become 0 + 100 and pass a half rule | 100 is more than half of 164 | Guards for each window and source |
+| A film can leave the lists and return | the write | The history is kept, so "New" does not repeat (R12, U3 tests) |
+| `withFreshCache` in `src/server/admin/job-kinds.ts` deletes the cache on success | the code | A marker of the finished day |
+| Without a daily run no film enters | KTD5 has no timer by choice | R5 text, `stale`, rollout step 7 |
+| "Soon" ends by date, and "now" needs the refresh | the rules of the lists | No film falls between the lists at midnight (R3, KTD3, AE4) |
+| API manners cover the continuation of categories and the count of retries too | `src/data/wikipedia/client.ts` holds the agent name, the lag limit and `Retry-After` | "Refresh", V5 |
 
-Not checked, because no decision depends on them: the earlier listings of Wild Horse Nine in South Africa and of The Hunger Games: Sunrise on the Reaping in Belgium.
+**Release order is not the default.** Local, 24 December: the first three rows would have 305,074, 17,371 and 11,310
+weekly views, and the three most viewed releases of the list (7,999,786, 1,869,363 and 549,745) would not be on
+Tonight. Order by views also shows films outside the catalogue (KTD7).
+
+Two facts were left open, because no decision depends on them: the earlier listings of Wild Horse Nine in South Africa
+and of The Hunger Games: Sunrise on the Reaping in Belgium.

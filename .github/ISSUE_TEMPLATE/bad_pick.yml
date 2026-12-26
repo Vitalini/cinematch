@@ -17,7 +17,7 @@ body:
   - type: textarea
     id: picks
     attributes:
-      label: The five picks
+      label: The picks
       description: Title and year of each pick, in order. Mark the ones that do not fit.
     validations:
       required: true

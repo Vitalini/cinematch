@@ -38,12 +38,12 @@ A kept place that reads only the present 30 best films would therefore almost ne
 
 ### Key Decisions
 
-- **One large pull request holds origin PR1, PR2, PR3 and the typed recency words.** (session-settled: user-directed — chosen over several small pull requests: one review at the end)
-- **One kept place for a fresh film in the first two cards, only from films that fit the mood well.** (session-settled: user-directed — chosen over a recency weight: one checkable property)
-- **A fresh film without committed tags is hidden from minors and With-kids requests; the With-kids rules stay untouched.** (session-settled: user-directed — chosen over a change of the kids rules: they were validated)
-- **Thresholds and the judging method are fixed before any new pick exists; golden labels are never edited.** (session-settled: user-directed — chosen over tuning after the picks: the verdict must be independent)
-- **Films with equal titles are ordered by popularity.** (session-settled: user-directed — chosen over the item number: the known film comes first) KTD10 records a conflict with the example given for this rule.
-- **TypeScript stays at 6 and no major version changes.** (session-settled: user-directed — chosen over TypeScript 7: the linter does not support it)
+- **One large pull request holds origin PR1, PR2, PR3 and the typed recency words.** (chosen over several small pull requests: one review at the end)
+- **One kept place for a fresh film in the first two cards, only from films that fit the mood well.** (chosen over a recency weight: one checkable property)
+- **A fresh film without committed tags is hidden from minors and With-kids requests; the With-kids rules stay untouched.** (chosen over a change of the kids rules: they were validated)
+- **Thresholds and the judging method are fixed before any new pick exists; golden labels are never edited.** (chosen over tuning after the picks: the verdict must be independent)
+- **Films with equal titles are ordered by popularity.** (chosen over the item number: the known film comes first) KTD10 records a conflict with the example given for this rule.
+- **TypeScript stays at 6 and no major version changes.** (chosen over TypeScript 7: the linter does not support it)
 
 ### Requirements
 
@@ -251,7 +251,7 @@ flowchart TB
 
 - U1 to U9 land the tools. U10 and U11 build the data and freeze arm E on the unchanged ranking. U12 and U13 change the parser and the engine. U14 scores. U15 writes the documents.
 - Arm E is frozen before U13, so its picks cannot depend on the new rule.
-- One agent does one unit, runs the quiet gate, commits and returns. Units run one after another; none runs in parallel.
+- Each unit ends with the quiet gate and a commit. Units run one after another; none runs in parallel.
 
 ---
 
@@ -576,7 +576,7 @@ flowchart TB
 
 ### U16. Tag age for minors
 
-- **Goal:** a viewer under 18 never gets a film with a tag age above their own, whatever its rating and intensity. The review of this pull request found the gap; it is older than this work.
+- **Goal:** a viewer under 18 never gets a film with a tag age above their own, whatever its rating and intensity. The gap is older than this work.
 - **Dependencies:** U6
 - **Files:** `src/engine/filters.ts`, `src/server/candidates.ts` and their tests, `README.md`, `CHANGELOG.md`
 - **Approach:** one condition, `tagAgeFits` in the engine and `tagAgeSql` in SQL, in front of the teen rule and the child rule. Both rules only become stricter. A row without a tag age keeps its behaviour. The With-kids rule and the untagged guard do not change.
@@ -666,13 +666,13 @@ G4 is strict: with 24 mood queries it passes when about 3 or fewer of the brough
 - **The success line is not met in this pull request.** G10 asks for a fresh film in the first two cards on at least 10 of 12 bare moods. The ranking that ships shows one on 0 of 12. On a mood tap a fresh film appears only when its score alone brings it in; typed recency words and search reach the fresh films directly.
 - G7, G8, G9 and G11 are OK for the ranking that ships; G7 now covers every golden query, and G8 covers the picks of E and F. G6 tested the removed rule and is no longer printed. `--score` still ends with `gate: FAIL`, because it reads G4 from the frozen arm F.
 - The files of F, F-taste0 and F-taste2 and the labels of rounds 3 and 4 stay as the record. The tool refuses to freeze or guard these arms, because the engine no longer holds their rule. Commit `8c91ed3` holds the first freeze and `1577a47` the second.
-- After the review of this pull request the parser also reads adjectives between "new" and the genre, and sets no bound for a refused year or refused new films. `eval:text` on `cat-e`: X4 77/77 phrases, X5 181/181 picks of 38 bound cases, X7 35/35 with no new allowed difference.
+- The parser also reads adjectives between "new" and the genre, and sets no bound for a refused year or refused new films. `eval:text` on `cat-e`: X4 77/77 phrases, X5 181/181 picks of 38 bound cases, X7 35/35 with no new allowed difference.
 - Future work: another rule for fresh films on mood requests, with its thresholds fixed in its own plan before any pick is seen.
 
 The rest of this section is the record of the experiment.
 
 - Guards before each freeze: D (`--checksum-apart`) and strict E identical.
-- The record of the earlier rounds calls the judge only "small agent" and names no model. The judge here is a larger model that is neither the first nor the second tagger, with the unchanged instructions. Labels of this round and of the earlier ones may differ in strictness for that reason.
+- The record of the earlier rounds calls the judge only a small language model and does not name it. The judge here is a larger model that is neither the first nor the second tagger, with the unchanged instructions. Labels of this round and of the earlier ones may differ in strictness for that reason.
 - The judge got a neutral folder with the instructions and its rows only: two sessions for round 3, one for round 4.
 - Round 3: 69 pairs, controls 52 of 60 (binding). Round 4: 24 pairs, the same 60 controls, 50 of 60. New rows: 93 (main 45, relevance 2, mood 46). No earlier row changed.
 - The second-tagger ages of the earlier evaluation were no longer on disk, so the second tagger aged all With-kids picks of D and F again: 127 films, 67 of them picks. The second freeze added no pick without an age.
@@ -834,7 +834,7 @@ gate: FAIL
 
 ### Full gate
 
-One separate agent on the smallest model runs it once on the final branch, after the review fixes: `DATABASE_URL=pglite:data/fresh/cat-e PW_PORT=4317 bash scripts/gate.sh --full`.
+It runs once on the final branch, after the review fixes: `DATABASE_URL=pglite:data/fresh/cat-e PW_PORT=4317 bash scripts/gate.sh --full`.
 It uses ports 4317 and 4318 and refuses a busy port.
 A failed spec runs once more alone; the report says pass, flake or real.
 

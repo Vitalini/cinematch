@@ -572,7 +572,7 @@ Waits on: PR A in `main`.
     "mcpServers": {
       "cinematch": {
         "command": "npm",
-        "args": ["--prefix", "/absolute/path/to/cinematch", "run", "--silent", "mcp"],
+        "args": ["--prefix", "<path of the clone>", "run", "--silent", "mcp"],
         "env": { "CINEMATCH_URL": "http://localhost:4310" }
       }
     }
@@ -667,46 +667,19 @@ Each step waits for an explicit instruction after the merge. `LIVE` is the folde
 | Does the app need a developer page? | No. The README section and one link from About are enough for the first version. |
 | Should the MCP server start the app when it is not running? | No. A hidden server that holds the data folder is worse than a clear error. |
 
-## Independent recheck
+## Rejected options and fixed points
 
-Each finding below was checked against the source or the named page. Of 34 findings, 33 are confirmed, two of them without one part, and one is rejected. No decision of the product contract changed. Units and pull requests stay as they were.
-
-| # | Finding | Verdict | Plan change or evidence |
-|---|---|---|---|
-| 1 | App handlers change sessions, replay map and log | Confirmed | KTD2 layer 2: longer ban list and an import-graph test; `buildProfile` gets its own module (`src/server/session.ts:55-62`, `src/server/recommend-service.ts:235-253`) |
-| 2 | Row counts and equal answers are no proof | Confirmed | KTD2 layers 3 to 5; new tests in U1, U2, U6 |
-| 3 | The public cache would keep text and taste scales | Confirmed | Film scales only; no response cache; `no-store` (`src/server/scale-cache.ts:24-31`) |
-| 4 | The shared source may come back after a refresh | Confirmed | U1 step 6: never with pgvector (`src/server/runtime.ts:137-140`) |
-| 5 | The raw error log holds request content | Confirmed | Safe log line; error table, U3 test |
-| 6 | The timing claim is too strong | Confirmed | KTD2: logical separation, own install for a shared service |
-| 7 | Answer "not ready" in place of opening the runtime on a public call | Rejected | `src/instrumentation.ts` opens it at start; a later open is a retry after a failure, the same for every route; it reads nothing of the caller |
-| 8 | Running app, port, container and remote host are not documented | Confirmed | KTD11 "Where it works"; README part of U6 |
-| 9 | Equal answers need the same day, data and input | Confirmed | KTD11, refinement of R36 |
-| 10 | MCP errors and client limits are incomplete | Confirmed | MCP error table; U5 client rules and tests |
-| 11 | `local` stays the default; `open` is anonymous | Confirmed | Was in the plan; KTD6 now says it in words |
-| 12 | The trusted proxy must be explicit | Confirmed, one part rejected | KTD6, KTD7: required setting, 403 past the proxy. Rejected: 403 for a missing entry; it locks out the local MCP server, and the shared window is already strict |
-| 13 | IPv4-mapped addresses share one /64 | Confirmed | KTD7: canonical address |
-| 14 | Eviction loses live windows; no total budget | Confirmed | KTD7: total limit, no eviction. The 60 per minute stay |
-| 15 | CORS lacks `Vary`, exposed headers, errors | Confirmed | KTD6; U3 tests |
-| 16 | One caller can fill the queue | Confirmed | KTD9: one running and one waiting call per address in `open` |
-| 17 | The rest does not cover all scans | Confirmed | KTD9: the slot stays closed until rest equals work (`src/engine/recommend.ts:223-236`) |
-| 18 | Search and facts have no cap | Confirmed | KTD9: second slot (`src/server/search.ts:267-301`) |
-| 19 | 20 loved films and taste are 21 references | Confirmed | U3 test: 5 queries |
-| 20 | No deadlines, no model cooldown, queue inside the gate | Confirmed | KTD9; 408 in the error table; U3 tests. Connections and memory: proxy or host |
-| 21 | The fixed prompts warm up all at once | Confirmed, no change | Once per model load, not per request (`src/server/parse-text.ts:329-338`) |
-| 22 | Search, facts, seed, alternatives and corrections skip the band | Confirmed, one part rejected | KTD8: `admitted` in every operation, AE-f. Rejected: a filter on the caller's own taste titles; the caller sent them |
-| 23 | A new untagged film without the `fresh` lane passes | Confirmed | KTD8: `untaggedBefore`; U1 and U6 tests (`src/engine/filters.ts:179-196`) |
-| 24 | The excerpt credit is incomplete | Confirmed | KTD13, `FilmFacts`, tool text |
-| 25 | The TMDB id has a second place; texts need a guard | Confirmed | KTD13: list of output fields; U2 tests (`src/db/schema.ts:55`) |
-| 26 | `description` is not always CC0 | Confirmed | No fallback; `excerpt: null` (`src/db/load-fixture.ts:139`) |
-| 27 | The importer must name itself and back off | Confirmed, no change | It does so today (README, data setup); no public call reaches it |
-| 28 | SDK version 2.6.0 is right | Confirmed, no change | Registry read on 2026-12-24 |
-| 29 | The factory in U5 registers no tool | Confirmed | U5 approach; one connection per protocol era |
-| 30 | Hidden films work as taste and seed | Confirmed | `admitted` before vectors; risk row corrected (`src/server/candidates.ts:295-303`) |
-| 31 | "Same order under a band" is false | Confirmed | U1 test: same `score` on fixed candidates (`src/engine/mmr.ts:64-94`) |
-| 32 | "A new `catalogVersion` after each refresh" is false | Confirmed | U1 test and field text. A separate revision number is deferred: answers are `no-store` |
-| 33 | Year-only films and the end of paging are not documented | Confirmed | Input limits, Paging (`src/engine/fresh.ts:13-18`) |
-| 34 | Maintenance, 5xx, timeout and broken answers have no text | Confirmed | With row 10 |
+| Point | Decision | Reason |
+|---|---|---|
+| Answer "not ready" in place of opening the runtime on a public call | Rejected | `src/instrumentation.ts` opens it at start; a later open is a retry after a failure, the same for every route; it reads nothing of the caller |
+| 403 for a missing proxy entry | Rejected | It locks out the local MCP server, and the shared window is already strict (KTD6, KTD7) |
+| A filter on the caller's own taste titles | Rejected | The caller sent them (KTD8) |
+| Default of the API | `local`; `open` is anonymous | KTD6 |
+| Limits | 60 calls per minute for one address, one total, and no eviction of a live window | KTD7 |
+| Warm-up of the fixed prompts | All at once | Once per model load, not per request (`src/server/parse-text.ts`) |
+| A second `catalogVersion` number after each refresh | Deferred | Answers are `no-store` |
+| SDK version | 2.6.0 | Registry read on 2026-12-24 |
+| The importer names itself and backs off | No change | No public call reaches it |
 
 ## Sources
 

@@ -13,7 +13,7 @@ execution: code
 
 - **Objective:** a person who types a condition gets only films that meet it, or is told how few there are. A person who knows the famous films can ask for less widely known ones. "Films like X" prefers films that share the genres of X. A rating is never lost by saving a film. A person can see where a film streams in their country.
 - **Means:** two open-data columns and one list of hard conditions (KTD1), a fame ceiling that the person turns on (KTD2), two separate marks per film (KTD3), genre overlap first for seeds (KTD6), and provider names inside the optional TMDB layer (KTD10).
-- **Authority:** the owner decisions below, then the project's hard rules, then this plan.
+- **Authority:** the product decisions below, then the project's hard rules, then this plan.
 - **Shape:** 9 units in 3 pull requests, in order. PR A (U1 to U3): defects and small words. PR B (U4 to U7): the algorithm. PR C (U8, U9): where to watch.
 - **Start:** U1 can start now.
 - **Stop conditions:** the ranking guard of PR A differs; a frozen file would have to be written twice; a table, a query list or a bound of KTD9 would have to change after a run; provider data would have to enter `src/engine/`, `src/eval/` or `src/server/public/`. Stop and report. Do not work around it.
@@ -26,7 +26,7 @@ execution: code
 
 A usability test found 20 problems, and one defect was known before. Twenty of these 21 are confirmed in the code. One is by design. The largest group is the algorithm: typed conditions are dropped, every list leans to famous films, and a "like X" list loses the genre of X. The most frequent single wish is to know where a film can be watched.
 
-### Owner decisions, already taken
+### Product decisions
 
 - The algorithm is the main thing.
 - The look stays. A change that needs a new layout needs a design first and gets no unit here.
@@ -673,47 +673,16 @@ One rollout per merged pull request.
 | New picks of the touched golden queries have no label, and the gate can fail | 1b states the allowance. The part is removed, and no label is added. |
 | Provider data is wrong or old | 30 days, the day of the check, and the link to the source page. |
 | TMDB or JustWatch terms change | The layer can be turned off with one switch, and the purge removes the data. U8 reads the terms again before it starts. |
-| U5 is the largest unit | Two dispatches with a fixed split. A dispatch that ends early leaves a finished commit, and the next one goes on from it. |
+| U5 is the largest unit | Two parts with a fixed split. Each part ends with a finished commit. |
 | Does the public API get "less widely known" as a field? | No. Its typed words use the new bound. A field can follow when somebody asks. |
 
-## Recheck of 2026-12-25
+## Registered cases
 
-A first review gave 20 findings, each checked against the plan and the code before any result. All were confirmed, four of them in part (6, 11, 14, 15). Findings 1, 2, 3, 7, 8, 12 and 18 were about the judged evaluation or a second fame bound, which are cut. 4, 5, 13 and 16 are in KTD1, 6 and 15 in KTD1 and table T, 9 in KTD7, 10 and 11 in KTD2, 14 in KTD1 and U4, 17 in KTD6, 19 in KTD3 and KTD4, and 20 in KTD9 (1b).
+The judged evaluation, a second fame bound, the counts before a tap and new labels are cut (KTD9, Scope out). The
+Russian group stays, and its chip says that it holds Soviet films.
 
-## Second recheck of 2026-12-25
-
-A second review found 11 of the 20 only partly closed (P, with the number above) and 21 new points (N). "Moot": the mechanism is cut.
-
-| # | Finding | Verdict | Where |
-|---|---|---|---|
-| P3, P8, P12, P18 | Losing arms, tolerances, the changed A17, the sentence check | moot | KTD9, 1b; Scope out |
-| P5 | Grouped limits; a change between page and tap | confirmed | KTD1, items; no counts |
-| P6 | T omits the company of c03 and the pace of c02 | confirmed | T |
-| P10 | .75 is not an exact quarter | confirmed | KTD2, Claim; U4 |
-| P11 | The rated profile cannot find a failed exclusion | confirmed | f2, AE6 |
-| P13 | The optional parser can change the fame bound | confirmed | KTD1, One reader; h8 |
-| P14 | A lost second code is not counted | confirmed | KTD1, Data; U4 |
-| P15 | "Not French-language" has no pattern; "Russian" includes Soviet | confirmed | KTD1, Reading; c31. The Russian group stays, and its chip says it |
-| N1 | One tap removes two conditions | confirmed | KTD1, items; h2, h3 |
-| N2 | A second time limit is lost; 2.05 hours reads 122 | confirmed | KTD1, Minutes; c29, c30, h4 |
-| N3 | A typed company replaces "With kids" in the app | confirmed | KTD1, Choices that protect; h7 |
-| N4 | A count can change before the tap | moot | no counts; the readiness rule stays (h9) |
-| N5 | The optional parser can bypass the fame bound | confirmed | KTD1, One reader; h8 |
-| N6, N7 | A cut arm or sentence is still checked | moot | KTD9 |
-| N8 | The lead with no calm film | confirmed | KTD7, group 3; e3 |
-| N9, N10, N12, N13, N14 | Shares, the frozen A17, tolerances, missing labels, the floor of the sentence check | moot | KTD9 |
-| N11 | Tests and the public snapshot still expect the inclusive reading | confirmed | U5 |
-| N15 | All rated films were over the ceiling | confirmed | f2, AE6 |
-| N16 | Seeds together with the bound are not checked | confirmed | KTD6; g4; Q |
-| N17 | `catalog:add` bypasses the data step | confirmed | KTD1, Data; U4 |
-| N18 | Parity compares unlike requests | confirmed | U7 |
-| N19 | Appending labels breaks the write-once rule | moot | no label is written |
-| N20 | Removing a form limit does nothing | confirmed | KTD1, Removal; h5, h6 |
-| N21 | Seven units leave no room for the judge | confirmed | four units, no judge |
-
-## Third recheck of 2026-12-25
-
-An independent review of PR B gave 11 more findings, before any run. Each has its registered row or check here and the unit that owns it. U4 checked 2, 4, 8, 10 and 11 against the code, and all five are confirmed. The owner of another finding may reject it only with a proof in the code.
+Each case has its registered row or check and the unit that owns it. An owner may reject a case only with a proof in
+the code.
 
 | # | Case | Registered as | Unit |
 |---|---|---|---|
@@ -771,9 +740,9 @@ An independent review of PR B gave 11 more findings, before any run. Each has it
 | U6 | Films that share a mood with the seed stand first among those that keep its genres. | It is the order of today, kept inside the first group. |
 | U6 | The rows with a seed in the frozen answers are checked by property: a full page, every filter, the films with the genres first. The files do not change. | Their order changed by design. U5a did the same for "lesser known". |
 | U6 | The property test of the caps knows the close moods of a kids list. | It failed in some runs, also on the code before this unit: such a list takes films of close moods past a cap before any other film, as the code says. |
-| U5, U7 | A refusal binds its whole list, through "or", "nor", "and" and commas, up to a new wish. Rows c39 to c60 are added to table T. | An independent review found texts whose second refused word was asked for: "no westerns, musicals or horror" gave horror films. The new rows make the registered table stricter; no row changed. |
+| U5, U7 | A refusal binds its whole list, through "or", "nor", "and" and commas, up to a new wish. Rows c39 to c60 are added to table T. | The second refused word was asked for: "no westerns, musicals or horror" gave horror films. The new rows make the registered table stricter; no row changed. |
 | U5, U7 | A length that is not an upper limit ("no shorter than two hours", "not short", "minimum 90 minutes") is named as not used. | It was read as an upper limit, the contrary of the text. |
-| U5, U7 | "Without anything frightening" and its synonyms set "not scary". "Crime family" and "saga" no longer mean "with kids". | Same review. |
+| U5, U7 | "Without anything frightening" and its synonyms set "not scary". "Crime family" and "saga" no longer mean "with kids". | They missed a refusal and set a company that nobody asked for. |
 | U5, U7 | Typed alone, "less widely known" gives no meaning to rank by. Beside a topic it stays in the embedded text. | The typed words must answer as the control does (f1). Cutting them out of every text changed the frozen reading of q35, and check 1b failed; that part was taken back. |
 | U5b, U7 | A typed limit and the same limit of the form are two items with two remove marks. The part of the form is `familiarity`. | Taking one away also took the other away, against h6. |
 | U5b, U7 | A typed "With kids" has a remove mark on a full page too. This replaces the row above on its chip. | Without it the typed company could not be taken back at all. |
@@ -784,7 +753,7 @@ An independent review of PR B gave 11 more findings, before any run. Each has it
 | U7 | The set Q of 1d asks every name the grammar knows, not one name for each code. The written expectation of the age rule replaces the engine's own filter, a refused film may stand nowhere in an answer, and `--picks-only` fails on a page without a card. | The check used the code it checks. Stricter only. |
 | U7 | f2 saves the marks as a tap does and reads them as a request does. | With an invented exclude list the row passed when marks were ignored. |
 | U7 | `npm run recommend` asks through `answerRequest`, the path of the app. `scripts/__tests__/recommend-parity.test.ts` compares the three ways in. | The command line had a reading of its own: no unread text, no age rule for names, no day. |
-| U5, U7 | No rule reads a wish inside the scope of a negation (KTD1, Reading). Rows c61 to c74 and h12, h13, d3 to d5 are added. No row of before changed. | A second independent review found refusals read as wishes: "nothing like Parasite" gave films like it, and "no horror or psychological thrillers" asked for thrillers. A rule for the scope replaces one more list of forms. |
+| U5, U7 | No rule reads a wish inside the scope of a negation (KTD1, Reading). Rows c61 to c74 and h12, h13, d3 to d5 are added. No row of before changed. | Refusals were read as wishes: "nothing like Parasite" gave films like it, and "no horror or psychological thrillers" asked for thrillers. A rule for the scope replaces one more list of forms. |
 | U5, U7 | "No horror and a comedy" leaves out horror and names "a comedy" as not used. "Anything but a French film" is named whole when the grammar does not know it. | It follows from the scope. A lost wish is said on the page; a refusal read as a wish is not. |
 | U5, U7 | The optional parser and the test for unread text get the text outside its negations. | Both read a refused word as a wish: the parser as a seed or a feel, the test as a known word that makes random letters readable. |
 | U5, U7 | An answer for a viewer under 18 shows "…" in place of a refused title inside a refusal. The fixed examples and hints of the pages name no film. | The typed phrase and the hint for "newer" repeated such a title. An adult still reads the words as typed. |

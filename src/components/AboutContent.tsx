@@ -6,7 +6,7 @@ const WIKIPEDIA = 'https://en.wikipedia.org/';
 const CC_BY_SA = 'https://creativecommons.org/licenses/by-sa/4.0/';
 const WIKIDATA = 'https://www.wikidata.org/';
 const CC0 = 'https://creativecommons.org/publicdomain/zero/1.0/';
-const API_DOCS = 'https://github.com/Vitalini/cinematch#use-cinematch-in-your-own-application';
+const API_DOCS = 'https://github.com/Vitalini/cinematch/blob/main/docs/api.md';
 const TMDB = 'https://www.themoviedb.org/';
 const TMDB_TERMS = 'https://www.themoviedb.org/api-terms-of-use';
 /** What TMDB staff wrote in public; the names are in the dictionary, in this order. */

@@ -93,7 +93,11 @@ export function documentedCalls(): Array<{ from: string; path: string; body?: ob
     }
     return [{ from: op.operationId, path: query.size ? `${filled}?${query}` : filled }];
   });
-  const readme = readFileSync(fromRoot('README.md'), 'utf8').replaceAll('\\\n', '');
-  const curls = [...readme.matchAll(/^curl .*\/api\/public\/v1\/([^' \n]+)(?:.* -d '(.+)')?/gm)].map(([, path, body], i) => ({ from: `README curl ${i + 1}`, path: path!, ...(body && { body: JSON.parse(body) as object }) }));
+  /** A page as a shell reads it: the joined lines, with the address of `API=` in its place. */
+  const page = (file: string) => {
+    const text = readFileSync(fromRoot(file), 'utf8').replaceAll('\\\n', '');
+    return text.replaceAll('$API', () => /^API=(.+)$/m.exec(text)![1]!);
+  };
+  const curls = ['README.md', 'docs/api.md'].flatMap((file) => [...page(file).matchAll(/^curl .*\/api\/public\/v1\/([^'" \n]+)(?:.* -d '([^']+)')?/gm)].map(([, path, body], i) => ({ from: `${file} curl ${i + 1}`, path: path!, ...(body && { body: JSON.parse(body) as object }) })));
   return [...examples, ...curls];
 }

@@ -13,7 +13,7 @@ execution: code
 
 - **Objective:** close the known defects of the app. A first mark is never lost. A person under 18 does not meet a film outside the picks that the picks refuse. Undo in Search restores what was there. Nothing moves when the profile arrives. The checks that guard the look can fail.
 - **Means:** one endpoint starts a profile, and no other request can (KTD1). The app's lookups use the age rule of the picks (KTD2). The rest is small and local.
-- **Authority:** the owner decisions below, then the project's hard rules, then this plan.
+- **Authority:** the product decisions below, then the project's hard rules, then this plan.
 - **Start:** PR A can start now. PR B can start when PR A is merged; its U5 waits for the "New releases" screens. PR C starts after those screens are on `main`. See "Order with the parallel work".
 - **Shape:** 7 units in 3 pull requests. PR A (U1, U2, U3) is the start and the end of a profile. PR B (U4, U5) is the age rule. PR C (U6, U7) is the screens, the checks and the Admin job button.
 - **Stop conditions:** a unit needs a migration, a new stored field, or a change in `src/engine/`, `src/server/candidates.ts` or `src/server/public/` (tests excepted); the ranking guard differs; an adult answer changes. Stop and report. Do not work around it.
@@ -22,7 +22,7 @@ execution: code
 
 ## Product Contract
 
-### Owner decisions, already taken
+### Product decisions
 
 - The profile is anonymous. The device cookie is the only thing that binds it. There is no tracking and no sign-in.
 - The year of birth and the "About you" answers never leave the machine. They are not kept in the browser.
@@ -489,62 +489,28 @@ Pull request 43 is closed after U7 is merged.
 | "Saved" on the list page rates with no old rating, so Undo there deletes a hidden older one | Noted, not fixed: the film stays on the list, and the page does not know the old rating |
 | The cause of the Stats shift is read from the code, not measured | U6 measures the source nodes first. KTD4 fixes both causes, so the plan holds in either case |
 
-## Independent recheck and decision
+## Decisions and rejected options
 
-An independent recheck of KTD1 and KTD2 returned: KTD1 redesign, KTD2 start after edits. Each finding was then checked in the source. "Moot" means: true for the earlier KTD1, and without effect on the present one.
+**KTD1.** The server holds the rule, and the client only repeats a refused save. Pages carry no cookie, and there is no
+proxy: a full prefetch has no prefetch header, and a static answer would stay publicly cacheable. Picks never start a
+profile, each write locks its profile, and the delete leaves the cookie alone. An insert by id would bring a deleted
+profile back, so a deleted id gets 409.
 
-| # | Finding | Checked in | Result | Edit |
-|---|---|---|---|---|
-| 1.1 | A two-tab race loses a saved mark | `session.ts` 55-62 | Confirmed | KTD1 is new. The residual case is stated (width corrected in 3.4) |
-| 1.2 | An Admin visit or a prefetched page skips the cookie | `SiteHeader.tsx`, `layout.tsx` 54 | Confirmed, moot | Pages carry no cookie |
-| 1.3 | A full prefetch has no prefetch header, and the framework strips its headers before a proxy | Next.js 16.5.3, `segment-cache/cache.js` 1735-1761, `web/adapter.js` 145-160 | Confirmed, moot | No proxy |
-| 1.4 | A static answer stays publicly cacheable | Next.js, `cache-control.js`: `s-maxage` for a prerendered page | Confirmed, moot | No proxy |
-| 1.5 | The browser tests set `COOKIE_SECRET` and cannot prove the file | `playwright.config.ts` 30-39 | Confirmed | U3 tests the file in unit tests. Rollout step 6 |
-| 1.6 | A reader can see a half-written secret | `runtime.ts` 163-169 | Confirmed | U3: publish a complete file, refuse a short one |
-| 1.7 | Insert by id brings a deleted profile back | `api.ts` 312-318, `admin/profiles.ts` 78-91 | Confirmed | No insert by id. A deleted id gets 409 |
-| 1.8 | Self-delete is not one transaction | `api.ts` 315-317; the log keeps its row when the profile goes | Confirmed | U1: one shared transaction |
-| 1.9 | The signature proves an id, not a device, and limits nothing | `session.ts` 6-23 | Confirmed, true today too | No limit. A clean-up, see 3.11 |
-| 1.10 | A changed secret cuts off every profile and leaves the rows | `runtime.ts` 163, `admin/http.ts` 56 | Confirmed | README and rollout step 6 |
-| 1.11 | The separation tests do not prove a proxy matcher | `separation.test.ts` | Confirmed, moot | No proxy. The new route is outside the public API |
-| 1.12 | README and the delete answer would disagree; opening a page starts a row | README API table, `Stats.tsx` 26-30 | Confirmed | Reads start no row. The delete no longer clears the cookie, see 3.1 |
-| 2.1 | A saved explanation can name an unmarked, refused film | `reactions.ts` 143-153, `reason-line.ts` 95-101 | Confirmed | U4: such a line is not returned under 18 |
-| 2.2 | The check of allowed ids ignores series | `recommend-core.ts` 181-183, 246 | Confirmed | U4: an input that only the app sets |
-| 2.3 | A failed reload brings the old films back | `Onboarding.tsx` 213-227 | Confirmed | U5: the error state, no films |
-| 2.4 | The last request survives a change of age | `tonight-session.ts` 41 | Confirmed | U5 |
-| 2.5 | Recent searches survive a change of age or profile | `recent-searches.ts`; only "Reset profile" clears them | Confirmed | U5 |
-| 2.6 | Refused credits decide which two people show | `search.ts` 228-255 | Confirmed | U4: filter, then rank and cut |
-| 2.7 | The word check reads all films | `recommend-service.ts` 147 | Confirmed | U4 passes the set |
-| 2.8 | A rule for minors only misses With kids | `engine/filters.ts` 88-99 | Confirmed as a gap | Decided in KTD2: under 18 the rule of the request; adults as today |
-| 2.9 | The picks permit untagged films that `admittedIds` leaves out for a missing vector | `candidates.ts` 119-158, 216-218 | **Rejected as a difference.** Both read from the same join with the vectors and use the same condition, so a film with no vector is no pick either | The effect on search is in the risks. The app does not pass `untaggedBefore` |
-| 2.10 | 18 sets by age, not two | `engine/age.ts` 14-26 | Confirmed | A cache of 4, and a measurement |
-| 2.11 | Missing surfaces: saved explanations, recent searches, restored requests, series notices, spoken counts | See the surface table | Confirmed | In the table, U4 and U5 |
-| 2.12 | Missing surfaces: changed ids, errors of a mark, Undo messages, fixed examples, article text | See the surface table | Added to the table. **Rejected as a leak:** ids with a count, the id that was sent, the film just acted on, words that are the same for everyone, and text of an admitted film | None. R4 now says what it covers |
-| 2.13 | Measure cold and warm search; test refused against absent titles, stale navigation, removed marks, failed reloads, refresh | Request, not a defect | Accepted | Tests of U4 and U5 |
+**KTD2.** One rule decides for every lookup. Under 18 it is the rule of the request; adults stay as they are.
 
-**Second round, only on the new KTD1.** The answer was: start after edits.
+| Point | Decision | Reason |
+|---|---|---|
+| A limit on new profile rows | Rejected; a clean-up in its place | KTD1 |
+| `navigator.cookieEnabled` as the test for a blocked cookie | Rejected; a test cookie, and one start for each load | It proves nothing |
+| `SameSite=Lax` alone as the border | Rejected; a same-origin rule of its own | A foreign post would look new |
+| Untagged films that the picks permit and `admittedIds` leaves out for a missing vector | No difference | Both read from the same join with the vectors and use the same condition (`candidates.ts`). The effect on search is in the risks |
+| Ids with a count, the id that was sent, the film just acted on, words that are the same for everyone, text of an admitted film | No leak | R4 says what it covers |
+| A save that goes past the shared client | None exists | `AboutYou.tsx`, `mcp/api-client.ts`, `public/sw.js` |
+| Repeat of a refused request | Only after a 409 that had no effect | KTD1 points 5 and 6 |
+| Safari, the Back cache and the timing of Web Locks | Open | Browser tests in U2 for the browser of the project. The rest is in the risks |
 
-| # | Finding | Checked in | Result | Edit |
-|---|---|---|---|---|
-| 3.1 | A late answer of the delete clears a newer cookie | `api.ts` 312-318 always answers with `clearCookieHeader()` | Confirmed | The delete does not touch the cookie. U1, and a held answer in U2 |
-| 3.2 | `PATCH` can report success for a deleted profile | `api.ts` 343: the count of rows is not read | Confirmed; the marks have the same gap | KTD1 point 5: every write locks the profile first |
-| 3.3 | A second 409 is not always a blocked cookie | KTD1, point 4 of the earlier text | Confirmed | The field `cookie`, and the table in KTD1 |
-| 3.4 | Without Web Locks the loss has no stated limit | KTD1, residual case of the earlier text | Confirmed: "one per film, in that first second" was too narrow | Restated: how long, what, who |
-| 3.5 | A link with a film starts a profile without an action | `page.tsx` 6-10; `Tonight.tsx` 77 asks on load, also for the kept request | Confirmed | Picks never start a profile. KTD1 point 3, AE9 |
-| 3.6 | A removal for nobody breaks a foreign key | `reactions.ts` 47-53, 66-68 | Confirmed | KTD1 point 4. U1 |
-| 3.7 | The places that save drop the reason | `save-queue.ts` 32, `AboutYou.tsx` 95 and 103, `HiddenFilms.tsx` 88, `useRowChanges.tsx` 43, `PickList.tsx` 186, 199, 223 | Confirmed, and more places than named | U2 lists them all, with a source check. R14, AE10 |
-| 3.8 | Picks for nobody need a contract | `recommend-service.ts` 84, 173-190; `usePicks.ts` 16, 74 | Confirmed. Also: a mark with `requestId: null` would be refused, `reactions.ts` 36 | `requestId: null`, no log, no `changed`, no field in the mark |
-| 3.9 | A returning person reads that nothing was saved | `ProfileLists.tsx` 83-89, `en.ts` 335 | Confirmed | The text is true for both cases. U2 |
-| 3.10 | JSON only is a weak border | `admin/http.ts` 85-91 | Confirmed. The danger is real: `SameSite=Lax` makes a foreign post look new | A same-origin rule of its own. U1 |
-| 3.11 | Rows without a limit or a clean-up | `session.ts` 61 | Confirmed | A clean-up. A limit is rejected, with the reason in KTD1 |
-| 3.12 | `navigator.cookieEnabled` proves nothing | Plan text | Confirmed | A test cookie, and one start for each load |
-| 3.13 | Only a 409 before any effect may be repeated | `reactions.ts` 60-62: two statements, no transaction | Confirmed | KTD1 points 5 and 6. U1 and U2 |
-| 3.14 | A restored backup brings a deleted id back | `admin/backups.ts` 172-198 | Confirmed | R3, KTD1, README |
-| 3.15 | All session calls are in one file; the Admin import is the only other insert | `api.ts`, `admin/marks-io.ts` 79 | Confirmed (15 calls, not 14) | The source check of U1 |
-| 3.16 | Search and the release lists must keep their films without a profile | `search/page.tsx` 17-23, `releases.ts` 68-84 | Confirmed; "empty" was the wrong word | KTD1 point 2. U1 tests it |
-| 3.17 | No save goes past the shared client | `AboutYou.tsx`, `mcp/api-client.ts`, `public/sw.js` | Confirmed | None |
-| 3.18 | Safari, the Back cache, Web Locks timing: not known | Not answered by the source | Open | Browser tests in U2 for the browser of the project. The rest is in the risks |
-
-**Decision.** KTD1 is replaced, not repaired. The recheck's own proposal guards only the client, so the server rule was added and the first request on each page was dropped. The second round changed three things in it: picks no longer start a profile, each write locks its profile, and the delete leaves the cookie alone. KTD2 stands with the edits above. Still unknown until U4 and U5 run: the time of the first search with a rule on the full catalogue, and whether `router.refresh()` drops every kept page. Both have a test and a fallback.
+Still unknown until U4 and U5 run: the time of the first search with a rule on the full catalogue, and whether
+`router.refresh()` drops every kept page. Both have a test and a fallback.
 
 ## Deviations
 
@@ -559,9 +525,9 @@ An independent recheck of KTD1 and KTD2 returned: KTD1 redesign, KTD2 start afte
 | U2 | The list of files | Also `.about-status` in `screens.css` | The longer text moved "Continue" to a line of its own on a wide screen |
 | U3 | The list of specs | Also `film-images` and `new-releases`; `first-paint` and `lighter` no longer wait for the cookie. `admin-profiles`, `tap-targets` and `you` have no edit of their own | The first two also write before a profile exists. The last three pass with the shared helpers |
 | U3 | Not stated | A secret file shorter than 32 characters stops the start with an error that names the file. The file is published with a hard link, without a fallback | A silent new secret would lock out every profile. A data folder on a file system without hard links needs `COOKIE_SECRET` |
-| Review | A save never brings back a deleted profile | Known limit: "Try again" on another save, pressed after a reset was confirmed and before the server has it, saves into the old profile and goes with it (`ResetProfile.tsx`) | The save and the reset cross in one request. No small rule in the browser closes it |
-| Review | A save never brings back a deleted profile | Known limit: when `localStorage` is full, the mark of the reset is not stored, and a late save can start one more profile (`visitor.ts`) | It needs a second channel between the tabs |
-| Review | A blocked cookie starts at most one profile per page | Known limit: when only the cookie of the server is refused, a save sent between the first start and its repeat starts a second empty profile (`api-client.ts`) | A rule that stops it would also refuse a page whose cookies were cleared. The clean-up removes an empty profile after a day |
+| U1 to U3 | A save never brings back a deleted profile | Known limit: "Try again" on another save, pressed after a reset was confirmed and before the server has it, saves into the old profile and goes with it (`ResetProfile.tsx`) | The save and the reset cross in one request. No small rule in the browser closes it |
+| U1 to U3 | A save never brings back a deleted profile | Known limit: when `localStorage` is full, the mark of the reset is not stored, and a late save can start one more profile (`visitor.ts`) | It needs a second channel between the tabs |
+| U1 to U3 | A blocked cookie starts at most one profile per page | Known limit: when only the cookie of the server is refused, a save sent between the first start and its repeat starts a second empty profile (`api-client.ts`) | A rule that stops it would also refuse a page whose cookies were cleared. The clean-up removes an empty profile after a day |
 | U4 | The list of files | Also the new `lookup-rule.ts` (the one helper) and its table test `age-lookups.test.ts`; `session.ts`, where `signedProfileId` also takes the headers of a page; `search-honesty.test.ts` | One place decides, and both pages read the cookie the same way |
 | U4 | `/?like=` reads the profile through `readSession` | It reads the signed cookie, as the Search page did | The answer is the same, and a page render writes nothing |
 | U4 | The line is new on Search | It takes the place of "All ages and ratings shown." | That sentence is false under 18, and one line is enough |
@@ -571,10 +537,10 @@ An independent recheck of KTD1 and KTD2 returned: KTD1 redesign, KTD2 start afte
 | U5 | The image test of PR A stays as it is | Its child of 8 moved to a test of its own, which expects 404. The deleted profile, the forged cookie and no cookie stay | It expected 200 for a film the child is refused, the opposite of the row above |
 | U5 | `AboutYou.tsx` calls `forget-visit.ts`, then `router.refresh()` | It calls it as soon as the year is stored, and the page then loads in full (`fresh-page.ts`), also when a film after the year fails or no clear answer comes | A refresh keeps the memory of the page, and each screen had to forget its own part |
 | U5 | The list of files | The Admin switch and "Reset profile" also ask About you again | A fresh profile is a new person |
-| Review of PR B | `forget-visit.ts` forgets in the page that saved the year | One rule: a change of the year or of the profile, and a restore, end with a full page load. A mark in `localStorage` brings it to the other open tabs. The load waits up to ten seconds for the saves on their way. Under an age rule Search drops words of its address that find nothing | Each tab could name a film of the old year after the change. The known limits are in the README |
-| Review of PR B | Not in the table of surfaces | The picks that Tonight offers after Taste changes a rating follow the age rule too | They come from stored rankings, which can be older than the year |
-| Review of PR B | Not stated | The first lookup under an age rule after a server start takes about 0.8 s and is not prepared at the start | The database runs one query at a time, so a load ahead only moves the wait to the next request |
-| Review of PR B | R4 | Known limits: a year that is typed and not saved does not limit the film search of the form; while a catalogue job runs, lookups use the films admitted before it | The first needs a new parameter of the title search, the second a load after each step of a job |
+| U4, U5 | `forget-visit.ts` forgets in the page that saved the year | One rule: a change of the year or of the profile, and a restore, end with a full page load. A mark in `localStorage` brings it to the other open tabs. The load waits up to ten seconds for the saves on their way. Under an age rule Search drops words of its address that find nothing | Each tab could name a film of the old year after the change. The known limits are in the README |
+| U4, U5 | Not in the table of surfaces | The picks that Tonight offers after Taste changes a rating follow the age rule too | They come from stored rankings, which can be older than the year |
+| U4, U5 | Not stated | The first lookup under an age rule after a server start takes about 0.8 s and is not prepared at the start | The database runs one query at a time, so a load ahead only moves the wait to the next request |
+| U4, U5 | R4 | Known limits: a year that is typed and not saved does not limit the film search of the form; while a catalogue job runs, lookups use the films admitted before it | The first needs a new parameter of the title search, the second a load after each step of a job |
 | U6 | Undo: the row tells `useRatings` that a list mark hid the old rating | It tells of any list mark that the new rating took away, so a film without an old rating goes back on the list too | The film was on the list before the tap |
 | U6 | Stats: keys and a summary block | Also one margin for the numbers in both states | The browser gives a `dl` a margin of its own and the skeleton none: 16 px |
 | U6 | Admin tabs: 6 px of padding | Also a scroll of the focused tab into view | A tab that shows in part does not scroll by itself, so its ring stayed cut on a phone |
@@ -583,5 +549,5 @@ An independent recheck of KTD1 and KTD2 returned: KTD1 redesign, KTD2 start afte
 | U7 | The Admin job button | Done in U6 | It is a defect of a screen |
 | U7 | `.gitignore` gets the logo | Nothing to change | The line is there already |
 | U7 | The list of files | Also the bounds of `art.spec.ts`, `search.test.ts`, `film-images.spec.ts` and `backups.test.ts` | They failed under load. The two speed bounds now count a fixed piece of the same work, not milliseconds |
-| U7 | Not stated | Two defects of New releases: the shelf for a typed "kids" request before its first picks (`kids-words.ts` holds the words for the parser and the page), and the strip closed under "With kids" that came back (`visits.ts`) | Found in the review of the shelf |
+| U7 | Not stated | Two defects of New releases: the shelf for a typed "kids" request before its first picks (`kids-words.ts` holds the words for the parser and the page), and the strip closed under "With kids" that came back (`visits.ts`) | The shelf keeps the company that the person typed or chose |
 | U7 | Not stated | A title such as "The Addams Family" shows the kids' shelf until its answer comes | The page reads only the words; the parser on the server knows the titles |
