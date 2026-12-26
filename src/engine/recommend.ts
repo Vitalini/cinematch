@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import { statedPrior } from './about.ts';
 import { childrenRule } from './age.ts';
 import { buildFilters, compareQids, familyFilm, passesFilters } from './filters.ts';
-import { byScore, CLOSE_MOODS, closeMoodFill, fitsMood, fullestOver, keepStatedEras, keepTastePick, KIDS_FILL_BELOW, moodFitSets, pastEraCap, requestCaps, selectDiverse, sharedMoodFirst, wellFitting, withoutEraCap } from './mmr.ts';
+import { byScore, CLOSE_MOODS, closeMoodFill, fillUnder, fitsMood, fullestOver, givingWay, type Caps, keepStatedEras, keepTastePick, KIDS_FILL_BELOW, moodFitSets, requestCaps, selectDiverse, sharedMoodFirst, wellFitting } from './mmr.ts';
 import { closeToLiked, reasonFacts } from './reasons.ts';
 import { catalogScale, type Scales, type SimilarityScale } from './scale.ts';
 import { requestTarget, scoreCandidate, scoringContext, seedRules, type Scored, type ScoringContext } from './score.ts';
@@ -69,7 +69,7 @@ export function rank(candidates: readonly Candidate[], input: RecommendInput, we
         withKids: missing(withoutKids, s.candidate.id),
       }, fill?.close.get(s.candidate.id)),
     })),
-    ...(fill && fill.close.size > 0 ? { kidsFill: { fit: fill.fit, moods: [...new Set(fill.close.values())] } } : {}),
+    ...(fill && picked.length > fill.fit ? { kidsFill: { fit: fill.fit, moods: [...new Set(fill.close.values())] } } : {}),
     engineVersion: ENGINE_VERSION,
     weights,
     catalogVersion: input.catalogVersion,
@@ -80,12 +80,15 @@ export function rank(candidates: readonly Candidate[], input: RecommendInput, we
 type Known = RankContext & { liked: readonly Candidate[]; scales: Scales };
 const requestK = (input: RecommendInput) => Math.max(0, Math.floor(input.request.k ?? DEFAULT_K));
 
+/** Each step of the caps that give way, with the number of films it fills up to: the era cap for the whole list, the others for the films of one page only. */
+const fillSteps = (caps: Caps, k: number) => givingWay(caps).map((loose, i) => ({ loose, size: i === 0 ? k : Math.min(k, DEFAULT_K) }));
+
 /**
  * The picks of a request. Under a kids rule a mood request with fewer than `KIDS_FILL_BELOW`
  * eligible films that fit the mood ranks those first, then fills from the close moods
- * (`closeMoodFill`): `fill` holds how many picks fit and the close mood of each fill pick. When
- * the era cap leaves that list short, the films that fit the mood and then those of the close
- * moods fill it past the era cap.
+ * (`closeMoodFill`): `fill` holds how many picks fit and the close mood of each fill pick. While the
+ * list is short, the caps give way (`fillSteps`), and at each step the films that fit the mood come
+ * before those of the close moods; then any other eligible film ends the list.
  */
 function choose(eligible: readonly Candidate[], input: RecommendInput, filters: Filters, weights: Weights, refs: Known): { picked: Scored[]; ctx: ScoringContext; fill?: { fit: number; close: Map<string, MoodId> } } {
   const { moodId } = input.request;
@@ -95,24 +98,30 @@ function choose(eligible: readonly Candidate[], input: RecommendInput, filters: 
       const k = requestK(input);
       const caps = requestCaps(input, weights, refs.seed);
       const first = pick(fitting, input, weights, refs, false);
-      const scored = eligible.map((c) => scoreCandidate(c, first.ctx));
-      const fill = closeMoodFill(first.picked, scored, moodId, k, caps);
-      const closePicks = () => fill.map((f) => f.scored);
-      const fits = [...first.picked, ...pastEraCap([...first.picked, ...closePicks()], ranked(scored.filter((s) => fitsMood(s.candidate, moodId))), k, caps)];
-      fill.push(...closeMoodFill([...fits, ...closePicks()], scored, moodId, k, withoutEraCap(caps)));
+      const all = ranked(eligible.map((c) => scoreCandidate(c, first.ctx)));
+      const allFitting = all.filter((s) => fitsMood(s.candidate, moodId));
+      const fits = [...first.picked];
+      const fill = closeMoodFill(fits, all, moodId, k, caps);
+      const taken = () => [...fits, ...fill.map((f) => f.scored)];
+      const steps = fillSteps(caps, k);
+      for (const { loose, size } of steps) {
+        fits.push(...fillUnder(taken(), allFitting, size, loose));
+        fill.push(...closeMoodFill(taken(), all, moodId, size, loose));
+      }
       const close = new Map(fill.map((f) => [f.scored.candidate.id, f.moodId]));
-      return { picked: [...fits, ...closePicks()], ctx: first.ctx, fill: { fit: fits.length, close } };
+      const { loose, size } = steps.at(-1)!;
+      return { picked: [...taken(), ...fillUnder(taken(), all, size, loose)], ctx: first.ctx, fill: { fit: fits.length, close } };
     }
   }
   return pick(eligible, input, weights, refs);
 }
 
 /**
- * The picks of one ranking over the eligible films, and the scoring context they came from. When
- * the era cap leaves fewer than k picks, the best remaining films that keep the other caps fill the
- * list (`fillPastEra`; the kids fill does this after its close moods).
+ * The picks of one ranking over the eligible films, and the scoring context they came from. With
+ * `fill` (the kids fill has one of its own) the best remaining films complete a list its caps left
+ * short, as the caps give way (`fillSteps`).
  */
-function pick(eligible: readonly Candidate[], input: RecommendInput, weights: Weights, refs: Known, fillPastEra = true): { picked: Scored[]; ctx: ScoringContext } {
+function pick(eligible: readonly Candidate[], input: RecommendInput, weights: Weights, refs: Known, fill = true): { picked: Scored[]; ctx: ScoringContext } {
   const { scales, liked } = refs;
   const ctx = scoringContext(input, weights, refs.seed, scales);
   const k = requestK(input);
@@ -127,8 +136,12 @@ function pick(eligible: readonly Candidate[], input: RecommendInput, weights: We
     }
   }
   const { picked: capped, pool, widest } = fullestOver(pools(), k, (p) => (sharedSeed ? sharedMoodFirst(p, sharedSeed, k, caps) : selectDiverse(p, k, caps)));
-  // Past the era cap, the films of the pool the picks came from first, then those of the widest pool.
-  const diverse = fillPastEra ? [...capped, ...pastEraCap(capped, [...ranked(pool), ...ranked(widest)], k, caps)] : capped;
+  const diverse = [...capped];
+  if (fill) {
+    // The films of the pool the picks came from first, then those of the widest pool.
+    const rest = [...ranked(pool), ...ranked(widest)];
+    for (const { loose, size } of fillSteps(caps, k)) diverse.push(...fillUnder(diverse, rest, size, loose));
+  }
   // A request with content keeps its picks on the content; only a bare mood keeps a taste pick,
   // and only one from the same well-fitting set.
   const picked = ctx.focus === 'mood' ? keepTastePick(diverse, pool, liked, caps, (c, l) => closeToLiked(c, l, scales)) : diverse;

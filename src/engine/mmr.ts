@@ -93,22 +93,28 @@ export function selectDiverse(scored: readonly Scored[], k: number, weights: Cap
   return picked;
 }
 
-/** The caps without the era spread: what a list the era cap would leave short fills under. */
-export const withoutEraCap = (caps: Caps): Caps => ({ ...caps, maxPerEra: Infinity });
+/** The caps without the era spread. */
+const withoutEraCap = (caps: Caps): Caps => ({ ...caps, maxPerEra: Infinity });
+
+/** The caps as they give way, in this order, while a page has fewer films than it shows: era, then genre, then series. */
+export function givingWay(caps: Caps): Caps[] {
+  const era = withoutEraCap(caps);
+  const genre = { ...era, maxPerGenre: Infinity };
+  return [era, genre, { ...genre, maxPerSeries: Infinity, seedSeries: null }];
+}
 
 /**
- * The films that fill a list the era cap would leave short: the films of `ranked`, in its order,
- * that are not in `taken` and keep every other cap, until there are `k` picks. None when `taken`
- * is full, so a list full under the caps stays as it is.
+ * The films that fill a list its caps left short: the films of `ranked`, in its order, that are not
+ * in `taken` and keep `caps`, until there are `k` picks. None when `taken` is full, so a full list
+ * stays as it is.
  */
-export function pastEraCap(taken: readonly Scored[], ranked: readonly Scored[], k: number, caps: Caps): Scored[] {
-  const loose = withoutEraCap(caps);
+export function fillUnder(taken: readonly Scored[], ranked: readonly Scored[], k: number, caps: Caps): Scored[] {
   const all = [...taken];
   const ids = new Set(taken.map((s) => s.candidate.id));
   const fill: Scored[] = [];
   for (const s of ranked) {
     if (all.length >= k) break;
-    if (ids.has(s.candidate.id) || breaksCap(s, all, loose)) continue;
+    if (ids.has(s.candidate.id) || breaksCap(s, all, caps)) continue;
     ids.add(s.candidate.id);
     all.push(s);
     fill.push(s);

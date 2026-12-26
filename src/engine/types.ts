@@ -228,7 +228,7 @@ export interface RecommendItem {
 
 export interface RecommendResult {
   items: RecommendItem[];
-  /** Under a kids rule fewer than five films fit the requested mood: how many picks fit it, and the close moods the others fit. */
+  /** Under a kids rule fewer than five films fit the requested mood: how many picks fit it, and the close moods the others fit (a film that fits none of them comes last). */
   kidsFill?: { fit: number; moods: MoodId[] };
   engineVersion: string;
   weights: Weights;

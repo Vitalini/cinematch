@@ -135,7 +135,11 @@ function expectFill(result: RecommendResult, films: readonly Candidate[], moodId
   const { fit, moods } = result.kidsFill!;
   expect(fit).toBe(Math.min(fitting.length, result.items.length));
   for (const item of result.items.slice(0, fit)) expect(fitsMood(byId.get(item.filmId)!, moodId)).toBe(true);
-  const fill = result.items.slice(fit).map((item) => ({ item, close: item.reasons.find((r) => r.kind === 'close_mood') }));
+  const rest = result.items.slice(fit).map((item) => ({ item, close: item.reasons.find((r) => r.kind === 'close_mood') }));
+  // A film that fits no close mood carries no label, and comes after those that do.
+  const fill = rest.filter((r) => r.close);
+  expect(rest.slice(0, fill.length)).toEqual(fill);
+  for (const { item } of rest.slice(fill.length)) expect(CLOSE_MOODS[moodId].some((m) => fitsMood(byId.get(item.filmId)!, m))).toBe(false);
   expect(fill.length).toBeGreaterThan(0);
   for (const { item, close } of fill) {
     expect(close?.kind === 'close_mood' && CLOSE_MOODS[moodId].includes(close.moodId)).toBe(true);
@@ -154,6 +158,8 @@ describe('the kids fill', () => {
 
   it('leaves a request without a kids rule, and a mood with enough fitting films, as it was', async () => {
     expect((await recommend(input({ moodId: 'scary' }), { source: fixtureTaggedSource() })).kidsFill).toBeUndefined();
-    expect((await recommend(input({ moodId: 'cozy', company: 'kids' }, { viewer: { birthYear: 2014, refYear: 2026 } }), { source: fixtureSource() })).kidsFill).toBeUndefined();
+    const cozy = fixtureCandidates.find((c) => familyFilm(c) && fitsMood(c, 'cozy'))!;
+    const five = [1, 2, 3, 4, 5].map((n) => ({ ...cozy, id: `Q90000${n}` }));
+    expect((await recommend(input({ moodId: 'cozy', company: 'kids' }), { source: fixtureSource([...fixtureCandidates, ...five]) })).kidsFill).toBeUndefined();
   });
 });
