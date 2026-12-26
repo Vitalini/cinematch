@@ -467,7 +467,8 @@ behaves exactly as with no keys, and each command prints `SKIP: <reason>` and ex
 
 - **TMDB data** is display-only: it never reaches the embeddings, the mood axes, the ranking, the
   reasons, the evaluation, an LLM prompt or the public API. A lint rule and tests enforce this.
-  `TMDB_DISPLAY=off` hides all of it, the rating and the services too, while the token stays set.
+  `TMDB_DISPLAY=off` hides all of it, the rating and the services too, while the token stays set. The
+  enrichment then asks TMDB for nothing.
 - **Your own TMDB agreement**: without a token the layer is off. Each person who turns it on uses
   their own token, under their own agreement with TMDB, and TMDB asks for a separate agreement for
   commercial use. TMDB has not reviewed or approved this application. Read the
@@ -482,7 +483,8 @@ behaves exactly as with no keys, and each command prints `SKIP: <reason>` and ex
 - **What TMDB can see**: the address of your server, the films the enrichment asks for and, unless film
   images are off, which image files the server fetched, each usually once in 150 days. That is a weak hint
   of which films people here looked at. The browser never asks TMDB. No rating of
-  yours, answer, profile, region or cookie is sent.
+  yours, answer, profile, region or cookie is sent. When you open the link of a credit, your browser opens
+  a page of TMDB; the link names the film, never your region.
 - <a id="film-images-from-tmdb"></a>**Turn on film images**: for non-commercial use, with your own token.
   1. Get an API Read Access Token from your own TMDB account and accept TMDB's terms there. Set it as
      `TMDB_API_TOKEN`.
@@ -505,18 +507,19 @@ behaves exactly as with no keys, and each command prints `SKIP: <reason>` and ex
   - `npm run tmdb:enrich` stores the services of all regions, so nobody is asked about one film or one region
     later. An installation that had the TMDB layer before must run it once more. Until then no film has the section.
   - You choose the region on the first film. CineMatch does not guess it. It stays in the storage of your
-    browser, not in your profile, and goes only to your own server.
+    browser, not in your profile, and goes only to your own server. In development mode (`npm run dev`) that
+    server prints each request with its region in its own terminal.
   - The section shows the day of the data. After 30 days the data is not shown, so run the command every 25
-    days. "No service known" means that the data names none, not that no service has the film.
+    days: it renews all services older than 15 days. "No service known" means that the data names none, not that no service has the film.
   - The services never choose a film. A service name in a typed request sets no limit, and the page says so.
 - **What is stored**: the rating, the TMDB id, the two image paths and the services of each film in the database, and
   the image files in `data/cache/tmdb-images`, at most 512 MB. Then the files not used for the longest
   time leave first.
-- **How long it stays**: a TMDB row is not used after 180 days, the services of a film not after 30, and an image file not after 150. The next
-  clean-up deletes them. It runs at the start of the server, after `npm run tmdb:enrich`, after a
-  restore, and after a refresh of the new releases that the server runs. A server that runs for months
-  with none of these needs a restart. Run `npm run tmdb:enrich` again to renew ratings over 150 days old and
-  services over 25 days old.
+- **How long it stays**: a TMDB row is not used after 180 days, the services of a film not after 30, and an image file not after 150. The
+  rows go while a person uses the app, at most once an hour. The rows and the files go at the start of the server, after
+  `npm run tmdb:enrich`, after a restore, and after a refresh of the new releases that the server runs. A server
+  that runs for months with none of these needs a restart to delete old files. Run `npm run tmdb:enrich` again to renew ratings over 150 days old and
+  services over 15 days old.
 - **How to remove it**: `npm run tmdb:purge` deletes all rows and image files at once; with a Postgres database, stop the
   server first. A browser can keep an image for one more day, and a backup made earlier still holds
   the rows: delete those backups too. The command needs no TMDB token, and it does not read `.env.local`
@@ -1097,6 +1100,8 @@ beside a server of yours, but not beside the specs. A new state is one entry in 
   "…" too. A title the catalogue does not have, or keeps hidden, stands as it was typed. An adult always reads the typed words.
 - **With loved eras, a page can hold two films of one series or genre more than usual**, when the eras have few
   films that fit. A short page with one genre can show fewer films of the loved eras than the catalogue has.
+- **The line about a typed service knows a fixed list of names**, such as Netflix and Hulu. A request with
+  another service gets no such line.
 - **Suitability data are incomplete.** Ratings do not cover every film. Estimated ages can differ
   from an independent tagger's ages. Known ratings remain part of the suitability check.
 - **About you answers are recommendation inputs, not a parental control.** Never genres and
