@@ -2,6 +2,8 @@
 
 [Front page](../README.md) · [All documentation](README.md) · [`NOTICE`](../NOTICE)
 
+Check what you may reuse and how to credit it.
+
 | Source | Used for | Licence | In this repository |
 |---|---|---|---|
 | [Wikidata](https://www.wikidata.org/wiki/Wikidata:Licensing) | films, series, people, genres, ids | CC0 1.0 | facts in the fixture and catalogue id lists |

@@ -2,6 +2,8 @@
 
 [Front page](../README.md) · [All documentation](README.md) · [Guide](guide.md)
 
+Check what the parser, data and age rules can miss.
+
 - [Typed requests](#typed-requests)
 - [Coverage and estimates](#coverage-and-estimates)
 - [Age and suitability](#age-and-suitability)

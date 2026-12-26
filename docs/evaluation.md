@@ -2,7 +2,7 @@
 
 [Front page](../README.md) · [All documentation](README.md) · [Ranking and explanations](algorithm.md)
 
-Precision@5 is the share of the first five picks that match the labels, on average over the requests of a set.
+Precision@5 averages the number of labelled fits in the first five slots divided by five, over the requests of a set.
 Coverage is the share of those picks that have a label. An unlabelled pick counts as a miss.
 
 These are regression checks on provisional labels. They are no viewer approval ratings and no independent
@@ -149,7 +149,7 @@ Precision of the first five cards on the new mood set fell from 0.908 to 0.842. 
 The checks are P1 (suitability), P3 (explicit-request equality) and P4 (family-leaning
 child picks); these block the full gate. P2 reports the release-year shift and remains report-only.
 Suitability means passing the app's rule, not a human assessment of each film. The child rule
-uses the strict family signal; the teen rule also reads the tag age. The report is `eval/reports/age.json`.
+uses the strict family signal; the teen rule also reads the tag age. `eval:age` writes `eval/reports/age.json` locally.
 
 ## About you
 
@@ -218,21 +218,29 @@ median with 30 ratings fell from 2,932 ms to 165 ms; the taste vector still upda
 
 ## Reproduce the checks
 
-Stop the server first: one process may hold a catalogue folder. Work on a copy.
-
-Reproduce the rule checks on a catalog copy:
+Stop the server first: one process may hold a catalogue folder. Work on a copy, and use it for every check:
 
 ```bash
-npm run eval:age -- --dir <catalog-copy>   # age P1, P3 and P4: OK; P2 report only
-npm run eval:about -- --dir <catalog-copy> # about A1-A6, A9-A17: OK; A7, A8 report only
-npm run eval:text -- --dir <catalog-copy>  # text X1-X7: OK
-npm run eval:reasons -- --dir <catalog-copy> # reason lines of every mood, no repeats: OK
+COPY=data/eval-copy
+cp -R data/pglite "$COPY"
+export DATABASE_URL="pglite:$COPY"   # eval:golden and eval:gate read this
 ```
+
+The rule checks:
+
+```bash
+npm run eval:age -- --dir "$COPY"     # age P1, P3 and P4: OK; P2 report only
+npm run eval:about -- --dir "$COPY"   # about A1-A6, A9-A17: OK; A7, A8 report only
+npm run eval:text -- --dir "$COPY"    # text X1-X7: OK
+npm run eval:reasons -- --dir "$COPY" # reason lines of every mood, no repeats: OK
+```
+
+The scores, the typed requests and the gate:
 
 ```bash
 npm run eval:golden                        # Precision@5 on the main set
 npm run eval:golden -- --set relevance     # and --set mood
-npm run eval:usability -- --guard --dir <catalog-copy>
-npm run eval:usability -- --check --dir <catalog-copy>
-npm run eval:gate                          # the blocking checks on the local catalogue
+npm run eval:usability -- --guard --dir "$COPY"
+npm run eval:usability -- --check --dir "$COPY"
+npm run eval:gate                          # the blocking checks on the copy
 ```

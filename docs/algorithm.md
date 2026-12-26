@@ -2,6 +2,8 @@
 
 [Front page](../README.md) · [All documentation](README.md) · [Evaluation](evaluation.md)
 
+Trace a request from limits to ranked picks.
+
 - [Stages and code](#stages-and-code)
 - [Order and ties](#order-and-ties)
 - [Reason lines](#reason-lines)

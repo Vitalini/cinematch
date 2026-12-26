@@ -21,22 +21,22 @@ npm ci
 ```bash
 npm run setup:fixture
 npm run build
-DATABASE_URL=pglite:data/pglite-fixture npm run start
+DATABASE_URL=pglite:data/pglite-fixture npm run start -- -H 127.0.0.1
 ```
 
-   The full way is `npm run setup`, `npm run build`, `npm run start`, as in the
+   The full way is `npm run setup`, `npm run build`, `npm run start -- -H 127.0.0.1`, as in the
    [full setup](setup.md#full-catalogue). One running app serves every host.
 
-3. Add the server to the configuration of your host. Many hosts read this form. Write the full path
-   of your clone:
+3. Add the server to the configuration of your host. Many hosts read this form. The host starts
+   it in the root of your clone:
 
 ```json
 {
   "mcpServers": {
     "cinematch": {
       "command": "npm",
-      "args": ["--prefix", "/absolute/path/to/cinematch", "run", "--silent", "mcp"],
-      "env": { "CINEMATCH_URL": "http://localhost:4310" }
+      "args": ["run", "--silent", "mcp"],
+      "env": { "CINEMATCH_URL": "http://127.0.0.1:4310" }
     }
   }
 }
@@ -45,7 +45,8 @@ DATABASE_URL=pglite:data/pglite-fixture npm run start
 Keep `--silent`: without it npm prints a banner into the channel of the protocol. For an app on
 another port, change `CINEMATCH_URL`.
 
-A host that starts programs in the root of the clone can leave out `--prefix` and the path.
+A host that starts programs in another folder needs the clone too: put `"--prefix"` and the full path of your
+clone before `"run"` in `args`.
 
 ## Tools
 

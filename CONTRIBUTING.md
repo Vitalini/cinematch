@@ -20,7 +20,7 @@ npm ci                   # dependencies and the git hooks
 npm run gate             # prints PASS on a fresh clone: no catalog, no network needed
 npm run setup:fixture    # a 48-film fixture catalog in data/pglite-fixture
 npm run setup            # the full catalog in data/pglite (see docs/setup.md for time and size)
-npm run dev              # http://localhost:4310
+npm run dev -- -H 127.0.0.1   # http://127.0.0.1:4310
 ```
 
 ## The gate

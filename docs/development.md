@@ -2,6 +2,8 @@
 
 [Front page](../README.md) · [All documentation](README.md) · [Contributing](../CONTRIBUTING.md)
 
+Find the code and run the checks before contributing.
+
 ## Project layout
 
 ```text
@@ -67,8 +69,8 @@ fixture catalog unchanged. Rebuild them offline with
 Say where the pictures go with `SHOTS_DIR`:
 
 ```bash
-SHOTS_DIR=/tmp/shots npm run shots                       # all of them
-SHOTS_DIR=/tmp/shots npm run shots -- --grep search      # only the states of Search
+SHOTS_DIR=data/shots npm run shots                       # all of them; git ignores data/
+SHOTS_DIR=data/shots npm run shots -- --grep search      # only the states of Search
 npm run shots -- readme                                  # the pictures of the README and the guide, in .github/assets
 ```
 

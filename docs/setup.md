@@ -2,6 +2,8 @@
 
 [Front page](../README.md) · [All documentation](README.md)
 
+Run the small demo or build a full catalogue.
+
 - [Quick demo](#quick-demo)
 - [Full catalogue](#full-catalogue)
 - [On a phone](#on-a-phone)
@@ -13,17 +15,35 @@
 ## Quick demo
 
 The demo has 48 films. It needs Node.js 22.13 or newer and npm, but no key.
+From the clone root, run these commands to try mood picks.
 
 ```bash
 npm ci
 npm run setup:fixture     # 48 films into data/pglite-fixture
-npm run model:fetch       # about 110 MB; only typed requests need it
+```
+
+Optional, for typed requests: download the model (about 110 MB) before you start the app.
+
+```bash
+npm run model:fetch
+```
+
+Then start the app:
+
+```bash
 DATABASE_URL=pglite:data/pglite-fixture npm run dev -- -H 127.0.0.1
 ```
 
 Open <http://127.0.0.1:4310> and choose a mood. Moods, ratings and search work without the model. A small
 catalogue gives short lists for narrow requests. `DATABASE_URL` selects the demo; without it the app opens
 `data/pglite`, the full catalogue.
+
+### First run not working?
+
+- **No films, or the wrong catalogue.** Check `DATABASE_URL`: the demo needs `pglite:data/pglite-fixture`.
+- **Moods work, but a typed request fails.** Run `npm run model:fetch`, then restart the app.
+- **The database does not open.** Another process can hold the data folder. Stop the other server, setup or
+  evaluation, then start again.
 
 ## Full catalogue
 
@@ -36,25 +56,27 @@ the catalog, 130 MB of response cache and the model.
 git clone https://github.com/Vitalini/cinematch.git && cd cinematch
 npm ci                 # dependencies and the git hooks
 npm run setup          # model + catalog into data/ (resumable; stop and rerun at any time)
-npm run dev            # http://localhost:4310
+npm run dev -- -H 127.0.0.1   # http://127.0.0.1:4310
 ```
 
 The build asks for about 12,000 films and then adds the listed animated films. The evaluated catalogue holds 12,584.
 Your count can differ, because Wikidata changes.
 
-Want to try it fast? `npm run setup -- --limit 300` builds a 300-film sample first.
+Want to try it fast? `npm run setup -- --limit 300` targets 300 films at ingest. Setup then adds the
+listed animated films and a few series, so this is no cap of 300 titles.
 `npm run setup -- --status` prints one line per step. Rerun `npm run setup` to resume: finished steps are skipped.
 
-The last thing a full setup does is to fill the lists of new releases, once. A failure there does not stop the setup.
+At its end, a full setup tries to fill the release lists once. If it reports `not refreshed`, run
+`npm run releases:refresh` later. Refresh daily to keep the lists current.
 Setup adds no fresh films to the catalogue. [Release lists and fresh films](releases.md) describes both refreshes.
 
 ## On a phone
 
-On a phone on the same network, open
-`http://<laptop-ip>:4310`. For another port, set `PORT`: `PORT=4321 npm run dev` (also for `npm run start`).
+The commands above answer this computer only. To use a phone on the same network, start the app with
+`npm run dev` (or `npm run start`) without `-H 127.0.0.1`, then open `http://<laptop-ip>:4310`. Do this only on a
+network you trust: the app has no login.
 
-`npm run dev -- -H 127.0.0.1` answers this computer only. For the phone, start `npm run dev` without `-H`. Do this
-only on a network you trust: the app has no login.
+For another port, set `PORT`: `PORT=4321 npm run dev` (also for `npm run start`).
 
 ## Command line
 
@@ -89,7 +111,7 @@ steps; `--force` reruns them; `--prune` removes stored films outside a new selec
 | `origin` | the countries and languages of each film, for typed conditions |
 | `kinds` | the wider genre kinds of each film; they only leave films out |
 
-After these steps, and unless you name one with `--only`, setup fills the release lists.
+After these steps, and unless you name one with `--only`, setup tries to fill the release lists once.
 
 ## Rebuilds and reports
 
