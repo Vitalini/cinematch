@@ -1,11 +1,12 @@
 /**
  * The kinds of film that the stored facts name beside the ranking genres: a compound genre holds the
  * kinds of its parts ("romantic comedy" is romance too), an item class can say that a film is
- * animated, and the first sentence of an article says what the film is ("a 1999 American animated
+ * animated, and the first sentence of an article defines the film ("is a 1999 American animated
  * science fiction film"). Only a condition that leaves a genre out reads these kinds. The ranking
  * genres, the text the model embeds and its hash never change with them.
  */
 import { GENRE_BUCKETS, type GenreBucket } from './wikidata/genres.ts';
+import { sentencesOf } from './wikipedia/sentences.ts';
 
 /** Genre items that hold a kind their ranking genres can lack: compound genres, and kinds outside the tree of film genres. */
 const GENRE_KINDS: Readonly<Record<string, readonly GenreBucket[]>> = {
@@ -66,7 +67,7 @@ export function genreKinds(genreQids: readonly string[], animatedClass: boolean)
   return GENRE_BUCKETS.filter((b) => found.has(b));
 }
 
-/** The words that name a kind in the first sentence of an article. */
+/** The words that name a kind in the definition of a film. */
 const KIND_WORDS: Record<GenreBucket, RegExp> = {
   action: /(?<!live[- ])\baction\b/i,
   adventure: /\badventure\b/i,
@@ -91,14 +92,19 @@ const KIND_WORDS: Record<GenreBucket, RegExp> = {
   western: /\bwestern\b/i,
 };
 
-/** Where the words that say what a film is end. */
-const DEFINITION = /\b(?:is|was) (?:an?|the) (.*?)(?:\b(?:films?|movies?)\b|[,.;:]|\b(?:directed|written|produced|released|starring|based|adapted|about|from|by|set|that|which|with|in|of)\b|$)/is;
+/** A definition of the film: the words between "is a" and the noun "film", with none that starts another part of the sentence. "A horror film director" is no film. */
+const DEFINITION = /\b(?:is|was) (?:an?|the) ((?:(?!\b(?:is|was|directed|written|produced|released|starring|based|adapted|about|from|by|set|that|which|who|with|in|of(?! age))\b)[^,.;:])*?\b(?:film|movie))\b(?! (?:director|maker|star|act(?:or|ress)|critic|fan|crew|studio|festival)\b)/i;
+/** What a definition says the film is not. */
+const REFUSED_WORDS = /\bno[nt]?-\S+|\b(?:no|non) \S+|\bnot\b.*?(?=\bbut\b|$)/gi;
 
-/** The kinds that the first sentence about a film gives it, in the order of the genre list. */
-export function leadKinds(lead: string | null): GenreBucket[] {
-  const found = DEFINITION.exec(lead ?? '');
-  if (!found) return [];
-  // The noun stays: "family film" names a kind, "family drama" does not.
-  const words = /\b(?:films?|movies?)$/i.test(found[0]) ? `${found[1]}film` : found[1]!;
-  return GENRE_BUCKETS.filter((b) => KIND_WORDS[b].test(words));
+/** The start of an article without the title and without what stands in brackets: a mark in them ("Help!", "lit. 'Night'") ends no sentence. */
+const afterTitle = (title: string, lead: string) => (lead.toLowerCase().startsWith(title.toLowerCase()) ? lead.slice(title.length) : lead).replace(/\([^()]*\)/g, '');
+
+/**
+ * The kinds that the article's first sentence gives the film, in the order of the genre list. Only
+ * "is a ... film" counts: a later sentence, and a noun other than the film, tell of something else.
+ */
+export function leadKinds(title: string, lead: string | null): GenreBucket[] {
+  const words = DEFINITION.exec(sentencesOf(afterTitle(title, lead ?? ''))[0]!)?.[1]?.replace(REFUSED_WORDS, '');
+  return words ? GENRE_BUCKETS.filter((b) => KIND_WORDS[b].test(words)) : [];
 }

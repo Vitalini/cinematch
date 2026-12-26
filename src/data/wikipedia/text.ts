@@ -166,7 +166,7 @@ export async function buildText(
           target: filmText.filmId,
           set: excludedSet(filmText, ['textEn', 'leadExcerpt', 'wordCount', 'textQuality', 'wpRevid', 'textHash', 'fetchedAt']),
         });
-      for (const r of rows) await db.update(film).set({ leadKinds: leadKinds(r.leadExcerpt) }).where(eq(film.id, r.filmId));
+      for (const [i, r] of rows.entries()) await db.update(film).set({ leadKinds: leadKinds(batch[i]!.title, r.leadExcerpt) }).where(eq(film.id, r.filmId));
     }
     const done = Math.min(i + TITLES_PER_REQUEST, films.length);
     if (done >= 200 && (done % 1000 < TITLES_PER_REQUEST || done === films.length)) log(progress('text', done, films.length, started));

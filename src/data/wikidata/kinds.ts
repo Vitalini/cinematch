@@ -43,7 +43,7 @@ export async function kindsCoverage(db: Db) {
 /** Fills the films without an answer. Returns the coverage of the whole catalogue and the number of films asked. */
 export async function storeKinds(db: Db, client: WikidataClient, opts: { chunk?: number; log?: (line: string) => void } = {}): Promise<StepCounts & Awaited<ReturnType<typeof kindsCoverage>> & { asked: number }> {
   const todo = await db
-    .select({ id: film.id, genreQids: film.genreQids, lead: filmText.leadExcerpt })
+    .select({ id: film.id, title: film.title, genreQids: film.genreQids, lead: filmText.leadExcerpt })
     .from(film)
     .leftJoin(filmText, eq(filmText.filmId, film.id))
     .where(or(isNull(film.kindBuckets), isNull(film.leadKinds)))
@@ -53,7 +53,7 @@ export async function storeKinds(db: Db, client: WikidataClient, opts: { chunk?:
   for (const part of chunks(todo, opts.chunk ?? KINDS_CHUNK)) {
     const animated = new Set((await client.query(animatedQuery(part.map((f) => f.id)))).map((r) => r.film!));
     await db.transaction(async (tx) => {
-      for (const f of part) await tx.update(film).set({ kindBuckets: genreKinds(f.genreQids, animated.has(f.id)), leadKinds: leadKinds(f.lead) }).where(eq(film.id, f.id));
+      for (const f of part) await tx.update(film).set({ kindBuckets: genreKinds(f.genreQids, animated.has(f.id)), leadKinds: leadKinds(f.title, f.lead) }).where(eq(film.id, f.id));
     });
     asked += part.length;
     opts.log?.(progress(STEP, asked, todo.length, started));
