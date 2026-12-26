@@ -214,6 +214,7 @@ test('three favourite films become Loved it ratings and a fourth cannot be added
 
 test('a favourite film sent again after its answer was lost is the same change', async ({ page }) => {
   await page.goto('/onboarding');
+  await startProfile(page);
   await page.getByTestId('about-more').click();
   await addFilm(page, 'Arrival', 'Arrival');
   const sent: string[] = [];
@@ -227,7 +228,7 @@ test('a favourite film sent again after its answer was lost is the same change',
   await expect(page.getByTestId('about-status')).toHaveText(t.aboutYou.filmsFailed);
   await save(page);
   expect(sent).toEqual([expect.any(String), sent[0]]);
-  expect(await profile(page)).toMatchObject({ marked: 1 });
+  await expectInHistory(page, { Arrival: t.rating.loved });
 });
 
 test('edit pre-fills all answers, saves changes and orders the Taste themes', async ({ page }) => {

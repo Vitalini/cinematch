@@ -244,22 +244,23 @@ test('"Add to list" saves a catalogue film on My list', async ({ page }) => {
 
 test('a film on Tonight is on the list in the picks and on the shelf at once, whichever button was used', async ({ page }) => {
   await startProfile(page);
-  await askMood(page);
-  await expect(rows(page).first()).toBeVisible();
-  const [title, id] = await pickCards(page).first().evaluate((el) => [el.querySelector('h3')!.textContent!, el.id.replace('film-', '')]);
-  // The shelf shows the film of the open pick too.
-  await editList(page, (list) => {
-    const at = list.items.findIndex((f) => f.inCatalogue);
-    list.items = [{ ...list.items[at]!, id: id!, title: title!, onList: false }];
+  // One of the picks stands in the place of a catalogue film on the shelf.
+  await page.route('**/api/v1/recommend', async (route) => {
+    const response = await route.fetch();
+    const answer = await response.json();
+    const { film } = answer.items[0];
+    await editList(page, (list) => {
+      list.items = [{ ...list.items.find((f) => f.film)!, id: film.id, title: film.title, film }];
+    });
+    await route.fulfill({ response, json: answer });
   });
-  await page.getByTestId('request-change').click();
-  await page.getByRole('button', { name: /^Cozy/ }).click();
-  await page.reload();
+  await page.route(PERSONAL, (route) => route.abort());
   await askMood(page);
-  await openRow(row(page, title!));
-  const shelfButton = row(page, title!).locator('[data-action="watchlist"]');
+  const title = (await pickCards(page).first().locator('h3').textContent())!;
+  await shelf(page).getByRole('button', { name: t.tonight.retry }).click();
+  await openRow(row(page, title));
+  const shelfButton = row(page, title).locator('[data-action="watchlist"]');
   const pickButton = pickCards(page).first().locator('[data-action="watchlist"]');
-  await expect(pickCards(page).first().locator('h3')).toHaveText(title!);
   await expect(shelfButton).toHaveAttribute('aria-pressed', 'false');
   await pickButton.click();
   await expect(shelfButton).toHaveAttribute('aria-pressed', 'true');
