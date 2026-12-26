@@ -92,19 +92,39 @@ const KIND_WORDS: Record<GenreBucket, RegExp> = {
   western: /\bwestern\b/i,
 };
 
-/** A definition of the film: the words between "is a" and the noun "film", with none that starts another part of the sentence. "A horror film director" is no film. */
-const DEFINITION = /\b(?:is|was) (?:an?|the) ((?:(?!\b(?:is|was|directed|written|produced|released|starring|based|adapted|about|from|by|set|that|which|who|with|in|of(?! age))\b)[^,.;:])*?\b(?:film|movie))\b(?! (?:director|maker|star|act(?:or|ress)|critic|fan|crew|studio|festival)\b)/i;
-/** What a definition says the film is not. */
-const REFUSED_WORDS = /\bno[nt]?-\S+|\b(?:no|non) \S+|\bnot\b.*?(?=\bbut\b|$)/gi;
+/** The words that may stand between the title and "is a": other names of the film, and where and when it had them. Any other word there starts another subject ("whose first project is a horror film"). */
+const NAMING = new Set(
+  ('a abbreviated aka alternately alternatively also and as better billed but by called commonly for formerly from in initialism initially internationally its just known later literally marketed of officially often on or original originally previously ' +
+    'pronounced referred release released retitled romanized shortened simply some sometimes spelled styled stylised stylized subtitled territories the title titled to translated transliterated under usually with written').split(' '),
+);
+const LOWER_WORD = /(?<![\p{L}\p{N}'’-])\p{Ll}+/gu;
+
+/** The words that end the definition of the film or start another one: "a comedy about ...", "a play and a horror film". A part of a hyphenated word is none. */
+const STOP = '(?<![\\w\'-])(?:an?|the|is|was|directed|written|produced|released|starring|based|adapted|about|from|by|set|that|which|who|whose|where|with|without|neither|nor|as|on|in|of(?! age))(?![\\w-])';
+const WORDS = `^((?:(?!${STOP}| -|- )[^,.;:])*?)(?<![\\w-])`;
+/** The definition with the noun that says it is a film. "A horror film director" is none. */
+const BEFORE_FILM = new RegExp(`${WORDS}(?:film|movie)(?![\\w-])(?! (?:director|producer|maker|star|act(?:or|ress)|critic|fan|crew|studio|company|project|festival|parody|spoof)\\b)`, 'i');
+/** "An animated short" and "an animated feature" are films too; in "a short horror film" and "a horror short story" the word is no noun of a film. */
+const BEFORE_SHORT = new RegExp(`${WORDS}(?:feature|short)(?= ?(?:$|[,.;:]|${STOP}))`, 'i');
+
+/** What a definition says the film is not, and what it is only close to ("horror-inspired"). */
+const REFUSED_WORDS = /\bno[nt]?-\S+|\b(?:no|non) \S+|\bnot\b.*?(?=\bbut\b|$)|\S+-(?:based|influenced|inspired|like|style|themed)\b/gi;
+
+/** One hyphen for every dash and hyphen, one space for every space, and no invisible character. */
+const plain = (s: string) => s.replace(/[\u00AD\u200B-\u200D\u2060\uFEFF]/g, '').replace(/[\p{Pd}\u2043\u2212]/gu, '-').replace(/\s+/g, ' ');
 
 /** The start of an article without the title and without what stands in brackets: a mark in them ("Help!", "lit. 'Night'") ends no sentence. */
-const afterTitle = (title: string, lead: string) => (lead.toLowerCase().startsWith(title.toLowerCase()) ? lead.slice(title.length) : lead).replace(/\([^()]*\)/g, '');
+const afterTitle = (title: string, lead: string) => (lead.toLowerCase().startsWith(title.toLowerCase()) ? lead.slice(title.length) : lead).replace(/\((?:[^()]|\([^()]*\))*\)|\[[^[\]]*\]/g, '');
 
-/**
- * The kinds that the article's first sentence gives the film, in the order of the genre list. Only
- * "is a ... film" counts: a later sentence, and a noun other than the film, tell of something else.
- */
+/** The defining phrase of the film: in the first sentence, its first "is a" up to and with the first "film" after it. Undefined when the sentence has another shape; no later clause is read in its place. */
+function definitionOf(title: string, lead: string): string | undefined {
+  const [, subject, rest] = /^(.*?)\bis an? (.*)$/.exec(sentencesOf(afterTitle(plain(title), plain(lead)))[0]!) ?? [];
+  if (subject == null || rest == null || subject.match(LOWER_WORD)?.some((w) => !NAMING.has(w))) return undefined;
+  return (BEFORE_FILM.exec(rest) ?? BEFORE_SHORT.exec(rest))?.[0];
+}
+
+/** The kinds that the film's own definition gives it, in the order of the genre list. A best effort: an article without such a definition gives none. */
 export function leadKinds(title: string, lead: string | null): GenreBucket[] {
-  const words = DEFINITION.exec(sentencesOf(afterTitle(title, lead ?? ''))[0]!)?.[1]?.replace(REFUSED_WORDS, '');
+  const words = definitionOf(title, lead ?? '')?.replace(REFUSED_WORDS, '');
   return words ? GENRE_BUCKETS.filter((b) => KIND_WORDS[b].test(words)) : [];
 }

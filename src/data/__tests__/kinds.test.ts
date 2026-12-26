@@ -27,6 +27,7 @@ describe('the kinds that the definition of the film names', () => {
     ['Remake', 'Remake is a 2019 American film based on the animated series of the same name.', []],
     ['Remake', 'Remake is a 2019 American live-action animated fantasy film.', ['fantasy']],
     ['Remake', 'Remake is a 2019 live-action adaptation of the romantic comedy film.', []],
+    ['Remake', 'Remake is a 1965 sequel to the French comedy film The Troops.', []],
     ['Spy', 'Spy is a 1965 Cold War film.', []],
     ['Front', 'Front is a 1965 war film.', ['war']],
     ['Hero', 'Hero is a 2005 American comic book film.', []],
@@ -39,7 +40,34 @@ describe('the kinds that the definition of the film names', () => {
     // Another subject.
     ['Set', 'Set follows two inept actors. Their next project is a horror film.', []],
     ['Set', 'Set is a 2020 comedy film. It is a horror film within a film.', ['comedy']],
-    ['Set', 'Set, whose hero is a horror film director, is a 2020 comedy film.', ['comedy']],
+    // The first "is a" belongs to another subject, and no later one is read in its place.
+    ['Set', 'Set, whose hero is a horror film director, is a 2020 comedy film.', []],
+    ['Set', 'Set is a 2018 American comedy about two filmmakers whose first project is a horror film.', []],
+    ['Set', 'Set follows two filmmakers whose first project is a horror film.', []],
+    ['Set', 'In Set, the first project of two filmmakers is a horror film.', []],
+    ['Set', 'Set is a 1935 play and a horror film.', []],
+    ['Set', 'Set is a 2020 comedy \u2014 a horror film it is not.', []],
+    ['Set', 'Set is a 2020 comedy film about a horror film.', ['comedy']],
+    ['Set', 'Set is a 2019 comedy directed by a horror film maker.', []],
+    ['Set', 'Set is a 2000 slasher film parody.', []],
+    ['Set', 'Set tells of two actors.', []],
+    // Every hyphen and every space.
+    ['Quiet', 'Quiet is a 2020 American non\u2011musical drama film.', ['drama']],
+    ['Quiet', 'Quiet is a 2020 American non\u2013musical drama film.', ['drama']],
+    ['Quiet', 'Quiet is a 2020\u00A0science\u2011fiction\u202Fcomedy\u00A0film.', ['comedy', 'science_fiction']],
+    ['Spider\u2011Man', 'Spider-Man is a 2002 action film.', ['action']],
+    ['Quiet', 'Quiet is a 2020 horror-inspired comedy film.', ['comedy']],
+    // Modifiers with a hyphen.
+    ['Childhood', 'Childhood is a 2026 American animated coming-of-age comedy film.', ['animation', 'comedy']],
+    ['Childhood', 'Childhood is a 2019 internationally co-produced made-for-television war drama film.', ['drama', 'war']],
+    ['Childhood', 'Childhood is a 2019 American animated musical fantasy film.', ['animation', 'fantasy', 'music']],
+    // The other names of the film, and the other nouns for one.
+    ['Night', 'Night (Italian: Notte (originale)), also known as The Long Night in the United States, is a 1961 drama film.', ['drama']],
+    ['The Wild Cat', 'The Wildcat is a 1921 German comedy film.', ['comedy']],
+    ['Lamp', 'Lamp is a 1986 American animated short directed by a sculptor.', ['animation']],
+    ['Lamp', 'Lamp is an animated feature.', ['animation']],
+    ['Lamp', 'Lamp is a short horror movie.', ['horror']],
+    ['Lamp', 'Lamp is a 1986 horror short story.', []],
     ['Set', '', []],
   ])('%s: %s', (title, lead, kinds) => {
     expect(leadKinds(title, lead)).toEqual(kinds);
