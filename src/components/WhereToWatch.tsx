@@ -98,12 +98,15 @@ function Services({ watch, title }: { watch: FilmWatch; title: string }) {
   useLayoutEffect(() => {
     if (all || !list.current) return;
     const el = list.current;
-    const observer = new ResizeObserver(() => {
+    const measure = () => {
       const cut = el.getBoundingClientRect().bottom + 1;
       const names = [...el.querySelectorAll('[data-service]')];
       const past = names.findIndex((name) => [...name.getClientRects()].some((line) => line.bottom > cut));
       setFits(past < 0 ? names.length : Math.max(past, 1));
-    });
+    };
+    // Before the first paint: a button that comes a frame later would move the day beside it.
+    measure();
+    const observer = new ResizeObserver(measure);
     observer.observe(el);
     return () => observer.disconnect();
   }, [all, watch]);
