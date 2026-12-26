@@ -783,14 +783,14 @@ An independent review of PR B gave 11 more findings, before any run. Each has it
 
 ## Result
 
-One run of all checks on commit `1c142ec`, engine `engine-5`, catalogue `wd-2026-12-23`. All numbers are in
+One run of all checks on commit `f8702ff`, engine `engine-5`, catalogue `wd-2026-12-23`. All numbers are in
 `eval/usability/result.json`. No part was removed: fame, eras and seeds all ship.
 
 | Check | Result |
 | --- | --- |
 | 1a. No change outside the 19 touched queries (top 20 and five picks) | 0 differences |
 | 1b. The evaluation gate | passes; the 35 frozen readings are unchanged; Precision@5 0.838 |
-| 1c. Every row of the tables and scenarios | 60 rows with conditions, 18 without, all scenario rows hold |
-| 1d. No pick breaks a condition | 857 requests, 1711 pages, 6,409 picks: 0 broken conditions, 0 picks that the age rule refuses, 0 wrong numbers of cards |
+| 1c. Every row of the tables and scenarios | 74 rows with conditions, 18 without, all scenario rows hold |
+| 1d. No pick breaks a condition | 899 requests, 1794 pages, 6,805 picks: 0 broken conditions, 0 picks that the age rule refuses, 0 answers that name a refused film, 0 wrong numbers of cards |
 
 Precision@5 went from 0.854 to 0.838 on the main set and from 0.740 to 0.730 on the relevance set; the mood set stays at 0.933. All of it comes from the queries whose rule changed on purpose. Their 95 picks have 25 films without a label, none before, and an unlabelled film counts as a miss. No label was added after the picks were seen.

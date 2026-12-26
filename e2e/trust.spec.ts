@@ -339,7 +339,7 @@ test('a comparative without a film explains the dropped phrase', async ({ page }
   await page.goto('/');
   await ask(page, 'a slow film but newer');
   await expect(page.getByTestId('understood-applied')).toHaveText('Slow pace');
-  await expect(page.getByTestId('understood-dropped')).toHaveText('Not used: “newer”. It needs a film to compare with, such as “like Arrival but newer”.');
+  await expect(page.getByTestId('understood-dropped')).toHaveText('Not used: “newer”. It needs a film to compare with: type “like”, the title, then “but newer”.');
   await expect(cards(page).first()).toBeVisible();
   await phone(page);
 });

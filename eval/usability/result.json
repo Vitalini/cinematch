@@ -1,5 +1,5 @@
 {
-  "commit": "1c142ec",
+  "commit": "f8702ff",
   "engine": "engine-5",
   "catalogVersion": "wd-2026-12-23",
   "films": 12584,
@@ -31,21 +31,21 @@
   },
   "rows1c": {
     "pass": true,
-    "T": 60,
+    "T": 74,
     "N": 18,
     "scenarios": "unit tests"
   },
   "check1d": {
     "pass": true,
     "day": "2026-12-26",
-    "asks": 857,
-    "requests": 1711,
-    "picks": 6409,
-    "shortLists": 487,
+    "asks": 899,
+    "requests": 1794,
+    "picks": 6805,
+    "shortLists": 491,
     "brokenConditions": 0,
     "refusedByAge": 0,
     "wrongNumberOfCards": 0,
-    "refusedSeedRequests": 3,
+    "refusedSeedRequests": 4,
     "refusedSeedShown": 0
   },
   "touched": [
