@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import { implicitRequest, statedPrior } from './about.ts';
 import { childrenRule } from './age.ts';
 import { buildFilters, compareQids, familyFilm, passesFilters } from './filters.ts';
-import { byScore, CLOSE_MOODS, closeMoodFill, fillUnder, fitsMood, fullestOver, givingWay, inEras, type Caps, keepTastePick, KIDS_FILL_BELOW, LEAD_POOL, moodFitSets, requestCaps, selectDiverse, sharedMoodFirst, STATED_ERA_MIN, statedStart, wellFitting } from './mmr.ts';
+import { type Admits, byScore, CLOSE_MOODS, closeMoodFill, fillUnder, fitsMood, fullestOver, givingWay, inEras, type Caps, keepTastePick, keepsGenres, KIDS_FILL_BELOW, LEAD_POOL, moodFitSets, requestCaps, seedGenres, selectDiverse, sharedGenreFirst, sharedMoodFirst, sharesMood, STATED_ERA_MIN, statedStart, wellFitting } from './mmr.ts';
 import { closeToLiked, reasonFacts } from './reasons.ts';
 import { catalogScale, type Scales, type SimilarityScale } from './scale.ts';
 import { requestTarget, scoreCandidate, scoringContext, seedRules, type Scored, type ScoringContext } from './score.ts';
@@ -13,6 +13,8 @@ import { DEFAULT_WEIGHTS, ENGINE_VERSION, type Weights } from './weights.ts';
 export const DEFAULT_K = 5;
 
 const ranked = (films: readonly Scored[]) => [...films].sort(byScore);
+/** The films that pass `test` first; each group keeps its order. */
+const partition = (films: readonly Scored[], test: (s: Scored) => boolean) => [...films.filter(test), ...films.filter((s) => !test(s))];
 
 /** JSON with sorted keys, sets as sorted arrays and typed arrays as plain arrays. */
 function canonical(value: unknown): unknown {
@@ -128,25 +130,38 @@ function pick(eligible: readonly Candidate[], input: RecommendInput, weights: We
   const k = requestK(input);
   const caps = requestCaps(input, weights, refs.seed);
   const sharedSeed = seedRules(input, refs.seed) ? refs.seed : null;
+  // One scored film per candidate, so that the pools share their films.
+  const scores = new Map(eligible.map((c) => [c, scoreCandidate(c, ctx)]));
   // A bare mood ranks only the films that fit it well, so taste orders them but never brings a
   // poor fit in; the set widens only when it leaves fewer than k picks under the caps.
   function* pools(): Generator<Scored[]> {
     for (const films of refs.seed && scales.seed ? seedNeighbourhoods(eligible, refs.seed, scales.seed) : [eligible]) {
-      const scored = films.map((c) => scoreCandidate(c, ctx));
+      const scored = films.map((c) => scores.get(c)!);
       yield* ctx.focus === 'mood' ? moodFitSets(scored, familyOf(ctx)) : [scored];
     }
   }
   // Without the weight of the era term the answer has no say: `rank` finds this way what it decided.
   const eras = fill && ctx.stated && ctx.stated.eraWeight > 0 ? ctx.stated.eras : [];
   const calm = fill && implicitRequest(input.request) && input.profile.stated?.intensity === 'some_tension';
-  const start = eras.length || calm ? statedStart(leadSet(eligible.map((c) => scoreCandidate(c, ctx)), ctx), eras, calm, k, caps) : [];
-  const { picked: capped, pool, widest } = fullestOver(pools(), k, (p) => (sharedSeed ? sharedMoodFirst(p, sharedSeed, k, caps) : selectDiverse(p, k, caps, start)));
-  const diverse = [...capped];
-  if (fill) {
-    // The films of the pool the picks came from first, then those of the widest pool.
-    const rest = [...ranked(pool), ...ranked(widest)];
-    for (const { loose, size } of fillSteps(caps, k)) diverse.push(...fillUnder(diverse, rest, size, loose));
+  const start = eras.length || calm ? statedStart(leadSet([...scores.values()], ctx), eras, calm, k, caps) : [];
+  const select = (p: readonly Scored[], from?: readonly Scored[], admits?: Admits) =>
+    sharedSeed ? sharedMoodFirst(p, sharedSeed, k, caps, from, admits) : selectDiverse(p, k, caps, from, admits);
+  /** While the list is short its caps give way, and the films of `rest` fill it in their order. */
+  const filled = (list: readonly Scored[], rest: readonly Scored[]) => {
+    const out = [...list];
+    if (fill) for (const { loose, size } of fillSteps(caps, k)) out.push(...fillUnder(out, rest, size, loose));
+    return out;
+  };
+  if (refs.seed && seedGenres(refs.seed).length > 0) {
+    const near = [...pools()];
+    const byGenre = (list: readonly Scored[]) => partition(list, keepsGenres(refs.seed!));
+    const picked = filled(sharedGenreFirst(near, refs.seed, k, DEFAULT_K, caps, select), byGenre(near.flatMap(ranked)));
+    // The films that keep the seed's genres stand first, whatever neighbourhood or cap brought them in, and among these the ones that share a mood.
+    return { picked: byGenre(sharedSeed ? partition(picked, sharesMood(sharedSeed)) : picked), ctx };
   }
+  const { picked: capped, pool, widest } = fullestOver(pools(), k, (p) => select(p, start));
+  // The films of the pool the picks came from first, then those of the widest pool.
+  const diverse = filled(capped, [...ranked(pool), ...ranked(widest)]);
   // A request with content keeps its picks on the content; only a bare mood keeps a taste pick,
   // and only one from the same well-fitting set.
   const inFirst = (list: readonly Scored[]) => list.slice(0, DEFAULT_K).filter(inEras(eras)).length;

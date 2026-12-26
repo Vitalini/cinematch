@@ -156,6 +156,7 @@ keep the caps; other generic picks spread across eras.
 With "Some tension" the lead is a calm film (intensity levels 1–3) when those 90 hold one, first one in the stated eras.
 The caps on an era, a genre and a series give way, in that order, before a page holds fewer than five films.
 "Like X" uses shared moods and audience age for tagged seeds; its similarity share is 0.35.
+Films that keep at least half of the genres of X stand first, drama left out unless it is the only one; other close films fill the list.
 
 Mood axes, moods, a family flag and a minimum age come from offline tagging.
 The tagger used its own knowledge and the stored Wikipedia excerpt. No human reviewed these tags.

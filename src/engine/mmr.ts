@@ -60,13 +60,17 @@ export function requestCaps(input: RecommendInput, weights: Weights, seed?: Cand
   };
 }
 
+/** Whether a film may stand next to the films picked so far. */
+export type Admits = (s: Scored, picked: readonly Scored[]) => boolean;
+const admitsAll: Admits = () => true;
+
 /**
  * Maximal marginal relevance over the top `mmrPool` films by score:
  * picks `argmax lambda * score - (1 - lambda) * max cos(e_i, e_picked)`, skipping any film that
  * breaks a cap. Returns fewer than `k` films rather than break a cap. The list starts with `start`;
  * `admits` may refuse a film next to the films picked so far.
  */
-export function selectDiverse(scored: readonly Scored[], k: number, weights: Caps, start: readonly Scored[] = [], admits: (s: Scored, picked: readonly Scored[]) => boolean = () => true): Scored[] {
+export function selectDiverse(scored: readonly Scored[], k: number, weights: Caps, start: readonly Scored[] = [], admits: Admits = admitsAll): Scored[] {
   const pool = [...scored].sort(byScore).slice(0, weights.mmrPool);
   const picked = [...start];
   const ids = new Set(start.map((s) => s.candidate.id));
@@ -108,15 +112,15 @@ export function givingWay(caps: Caps): Caps[] {
 /**
  * The films that fill a list its caps left short: the films of `ranked`, in its order, that are not
  * in `taken` and keep `caps`, until there are `k` picks. None when `taken` is full, so a full list
- * stays as it is.
+ * stays as it is. `admits` may refuse a film next to the picks so far, as in `selectDiverse`.
  */
-export function fillUnder(taken: readonly Scored[], ranked: readonly Scored[], k: number, caps: Caps): Scored[] {
+export function fillUnder(taken: readonly Scored[], ranked: readonly Scored[], k: number, caps: Caps, admits: Admits = admitsAll): Scored[] {
   const all = [...taken];
   const ids = new Set(taken.map((s) => s.candidate.id));
   const fill: Scored[] = [];
   for (const s of ranked) {
     if (all.length >= k) break;
-    if (ids.has(s.candidate.id) || breaksCap(s, all, caps)) continue;
+    if (ids.has(s.candidate.id) || breaksCap(s, all, caps) || !admits(s, all)) continue;
     ids.add(s.candidate.id);
     all.push(s);
     fill.push(s);
@@ -141,19 +145,55 @@ export function fullestOver(pools: Iterable<readonly Scored[]>, k: number, selec
   return { ...best, widest };
 }
 
-/**
- * The picks of a "like X" request under the seed rules: the films whose best moods share one with
- * the seed's (`topMoods`) first, by `selectDiverse`; when fewer than `k` share one, the rest fill
- * by score under the caps.
- */
-export function sharedMoodFirst(pool: readonly Scored[], seed: Candidate, k: number, caps: Caps): Scored[] {
+/** True for a film whose best moods (`topMoods`) share one with the seed's. */
+export function sharesMood(seed: Candidate): (s: Scored) => boolean {
   const seedMoods = topMoods(seed);
-  const shares = (s: Scored) => topMoods(s.candidate).some((m) => seedMoods.includes(m));
-  const picked = selectDiverse(pool.filter(shares), k, caps);
-  for (const s of [...pool].sort(byScore)) {
-    if (picked.length >= k) break;
-    if (!shares(s) && !breaksCap(s, picked, caps)) picked.push(s);
+  return (s) => topMoods(s.candidate).some((m) => seedMoods.includes(m));
+}
+
+/**
+ * The picks of a "like X" request under the seed rules: the films that share a mood with the
+ * seed (`sharesMood`) first, by `selectDiverse`; when fewer than `k` share one, the rest fill
+ * by score under the caps. `start` and `admits` are those of `selectDiverse`.
+ */
+export function sharedMoodFirst(pool: readonly Scored[], seed: Candidate, k: number, caps: Caps, start: readonly Scored[] = [], admits: Admits = admitsAll): Scored[] {
+  const shares = sharesMood(seed);
+  const picked = selectDiverse(pool.filter(shares), k, caps, start, admits);
+  return [...picked, ...fillUnder(picked, pool.filter((s) => !shares(s)).sort(byScore), k, caps, admits)];
+}
+
+/** The genres of a seed that its neighbours are compared by: without drama, which is on most films, unless it is the only one. */
+export function seedGenres(seed: Pick<Candidate, 'genres'>): readonly string[] {
+  const telling = seed.genres.filter((g) => g !== 'drama');
+  return telling.length > 0 ? telling : seed.genres;
+}
+
+/** The share of the seed's genres (`seedGenres`) that a film needs to stand before the other neighbours. */
+export const GENRE_KEEP_MIN = 0.5;
+/** True for a film with at least `GENRE_KEEP_MIN` of the seed's genres. */
+export function keepsGenres(seed: Pick<Candidate, 'genres'>): (s: Pick<Scored, 'candidate'>) => boolean {
+  const genres = seedGenres(seed);
+  return ({ candidate }) => genres.filter((g) => candidate.genres.includes(g)).length >= GENRE_KEEP_MIN * genres.length;
+}
+
+/**
+ * The picks of a "like X" request over the seed's `neighbourhoods`, the narrowest first. The films
+ * that keep its genres (`keepsGenres`) come first, each neighbourhood by `select`; the others take
+ * the places these leave empty under the caps, by score. No pick may take the room that the genre
+ * needs to fill the first `page` picks, when it can.
+ */
+export function sharedGenreFirst(neighbourhoods: ReadonlyArray<readonly Scored[]>, seed: Candidate, k: number, page: number, caps: Caps, select: (pool: readonly Scored[], start: readonly Scored[], admits: Admits) => Scored[]): Scored[] {
+  const keeps = keepsGenres(seed);
+  const keeping = neighbourhoods.map((films) => films.filter(keeps));
+  const want = Math.min(k, page);
+  const enough = keeping.find((films) => roomFor([], films, want, caps) === want) ?? keeping.at(-1) ?? [];
+  const admits = leavesRoom(enough, roomFor([], enough, want, caps), caps);
+  let picked: Scored[] = [];
+  for (const films of keeping) {
+    picked = select(films, picked, admits);
+    picked.push(...fillUnder(picked, [...films].sort(byScore), k, caps, admits));
   }
+  for (const films of neighbourhoods) picked.push(...fillUnder(picked, films.filter((s) => !keeps(s)).sort(byScore), k, caps));
   return picked;
 }
 
@@ -236,17 +276,30 @@ const isCalm = ({ candidate }: Scored) => (candidate.mood?.axes.intensity ?? Inf
 export function roomFor(picked: readonly Scored[], pool: readonly Scored[], want: number, caps: Caps): number {
   if (want <= 0) return 0;
   const open = pool.filter((s) => !breaksCap(s, picked, caps));
-  // Films alike to every cap leave the same room, so one of them stands for all.
+  // Films alike to every cap leave the same room, so one of them stands for all. A series with one
+  // film left caps nothing.
+  const inSeries = new Map<string | null, number>();
+  for (const { candidate } of open) inSeries.set(seriesCapKey(candidate), (inSeries.get(seriesCapKey(candidate)) ?? 0) + 1);
   const seen = new Set<string>();
   let most = 0;
   for (const [i, s] of open.entries()) {
-    const alike = [seriesCapKey(s.candidate), s.candidate.primaryGenre, eraOf(s.candidate.year)].join('|');
+    const series = seriesCapKey(s.candidate);
+    const alike = [inSeries.get(series)! > 1 ? series : null, s.candidate.primaryGenre, eraOf(s.candidate.year)].join('|');
     if (seen.has(alike)) continue;
     seen.add(alike);
     most = Math.max(most, 1 + roomFor([...picked, s], open.slice(i + 1), want - 1, caps));
     if (most === want) break;
   }
   return most;
+}
+
+/** Admits a film only when `pool` can still bring the list to `size` picks under the caps. */
+function leavesRoom(pool: readonly Scored[], size: number, caps: Caps): Admits {
+  return (s, picked) => {
+    const next = [...picked, s];
+    const left = Math.max(0, size - next.length);
+    return roomFor(next, pool.filter((o) => !next.includes(o)), left, caps) === left;
+  };
 }
 
 /**
@@ -265,12 +318,7 @@ export function statedStart(set: readonly Scored[], eras: readonly EraId[], calm
   if (!lead || k < 1) return [];
   const others = set.filter((s) => s !== lead && inEra(s));
   const size = 1 + roomFor([lead], others, Math.min(STATED_ERA_MIN - (inEra(lead) ? 1 : 0), k - 1), caps);
-  const leavesRoom = (s: Scored, picked: readonly Scored[]) => {
-    const next = [...picked, s];
-    const left = size - next.length;
-    return roomFor(next, others.filter((o) => !next.includes(o)), left, caps) === left;
-  };
-  return selectDiverse(others, size, { ...caps, mmrPool: Infinity }, [lead], leavesRoom);
+  return selectDiverse(others, size, { ...caps, mmrPool: Infinity }, [lead], leavesRoom(others, size, caps));
 }
 
 /** The continuous mood fit at which a film fits a mood under a kids rule. */

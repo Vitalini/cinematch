@@ -233,6 +233,26 @@ describe('the facts behind a condition', () => {
   });
 });
 
+describe('a named film and hard conditions together', () => {
+  it('g4: only the genre preference widens, on the next page too', async () => {
+    const id = 'Q8000001';
+    const seed = film({ id, genres: ['mystery', 'comedy'], popPct: 0.9 });
+    const passing = [...films(3, { genres: ['mystery'] }), ...films(12, { genres: ['war'] })];
+    const known = films(6, { genres: ['mystery', 'comedy'], popPct: 0.76 });
+    const american = films(6, { genres: ['mystery', 'comedy'], countryCodes: ['FR', 'US'] });
+    const ask = core([seed, ...passing, ...known, ...american], {}, [{ id, title: 'Glass Harbour', year: seed.year! }]);
+    const text = 'hidden gems like Glass Harbour, not American';
+    const one = await ask({ text });
+    expect([one.understood.seed?.filmId, one.understood.lesserKnown, one.conditions]).toEqual([id, true, expect.arrayContaining(['country_out:US'])]);
+    const two = await ask({ text, exclude: one.ids });
+    // The three films with a genre of the seed lead the first page.
+    expect(one.ids.slice(0, 3).sort()).toEqual(sorted(passing.slice(0, 3)));
+    expect([one.ids.length, two.ids.length, new Set([...one.ids, ...two.ids]).size]).toEqual([5, 5, 10]);
+    const allowed = new Set(passing.map((c) => c.id));
+    expect([...one.ids, ...two.ids].filter((pick) => !allowed.has(pick))).toEqual([]);
+  });
+});
+
 describe('d2: a named film that the age of the viewer refuses', () => {
   it('leaves no trace in the answer', async () => {
     const { filmId: id, title, year } = rowOf('c27').expect.seed!;
