@@ -9,6 +9,8 @@ no releases yet.
 
 ### Changed
 
+- The README is a short front page. The guide, the setup, the APIs, the evaluation and the limitations have
+  pages of their own in `docs/`, and `npm run links` checks every link between them.
 - New look: a cinema street at sunset opens Tonight, and every film has a scene of its own, drawn in the
   browser from its genre, year and tone. The pages are night blue or warm white, with one coral accent. Text
   is larger (14 px at least), no screen but Admin has text in capitals, every control has a wide focus ring,

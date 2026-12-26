@@ -5,7 +5,7 @@ Thank you for your interest. CineMatch is a small project, so the rules are shor
 ## Before you write code
 
 - For a bug, open an issue with the steps to reproduce it.
-- For a bad pick, use the "Bad pick" issue form: the request, the five picks and what you expected.
+- For a bad pick, use the "Bad pick" issue form: the request, the picks and what you expected.
 - For a new feature or a change to the ranking, open an issue first and describe the idea. A change
   to the engine needs a measured result (see "Evaluation" below), so agree on the approach before
   you build it.
@@ -19,14 +19,14 @@ git clone https://github.com/Vitalini/cinematch.git && cd cinematch
 npm ci                   # dependencies and the git hooks
 npm run gate             # prints PASS on a fresh clone: no catalog, no network needed
 npm run setup:fixture    # a 48-film fixture catalog in data/pglite-fixture
-npm run setup            # the full catalog in data/pglite (see the README for time and size)
+npm run setup            # the full catalog in data/pglite (see docs/setup.md for time and size)
 npm run dev              # http://localhost:4310
 ```
 
 ## The gate
 
 ```bash
-npm run gate        # secret scan, personal-data scan, type check, lint, unit tests
+npm run gate        # secret scan, personal-data scan, link check, type check, lint, unit tests
 npm run gate:full   # also the evaluation gate on your local catalog and the e2e specs
 ```
 

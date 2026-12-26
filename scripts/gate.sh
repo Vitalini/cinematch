@@ -29,6 +29,7 @@ failed=0
 run_step secrets "$bin/secretlint" "**/*"
 run_step secrets-history secrets_history
 run_step pii bash scripts/scan-pii.sh
+run_step links "$bin/tsx" scripts/check-links.ts
 run_step typecheck "$bin/tsc" --noEmit
 run_step lint "$bin/eslint" .
 run_step unit "$bin/vitest" run

@@ -31,10 +31,11 @@ docs/openapi/  the description of the public API, made by npm run openapi
 ```bash
 npm run gate        # PASS, or FAIL: <step> (<log>)
 npm run gate:full   # also the evaluation gate and the e2e specs
+npm run links       # only the links and anchors of the Markdown files
 ```
 
 The gate runs the secret scan over the tree and the whole git history, the personal-data scan,
-the type check, the linter and the unit tests. It needs no network and no catalog, and CI runs it
+the link check of the Markdown files, the type check, the linter and the unit tests. It needs no network and no catalog, and CI runs it
 on every pull request ([workflow](../.github/workflows/ci.yml)). `gate:full` adds the evaluation gate on your local catalog and the e2e
 specs on a fresh fixture catalog (`npx playwright install chromium` once first).
 
