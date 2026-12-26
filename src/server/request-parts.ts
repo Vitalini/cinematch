@@ -107,9 +107,11 @@ function withoutCodes(c: Condition, parts: readonly Removal[]): Condition[] {
   return codes.length ? [originItem(c.kind, codes)] : [];
 }
 
-/** The conditions left once `parts` are taken back; "runtime" takes every time limit of the text. */
-const conditionsWithout = (conditions: readonly Condition[], parts: readonly Removal[]) =>
-  conditions.filter((c) => !parts.includes(c.id) && !(c.kind === 'minutes' && parts.includes('runtime'))).flatMap((c) => withoutCodes(c, parts));
+/** The conditions left once `parts` are taken back, each once: a shortened list can say what another condition says. "runtime" takes every time limit of the text. */
+function conditionsWithout(conditions: readonly Condition[], parts: readonly Removal[]): Condition[] {
+  const left = conditions.filter((c) => !parts.includes(c.id) && !(c.kind === 'minutes' && parts.includes('runtime'))).flatMap((c) => withoutCodes(c, parts));
+  return left.filter((c, i) => left.findIndex((other) => other.id === c.id) === i);
+}
 
 /** The request without `parts`; a part it does not have changes nothing. The conditions left are enforced again, so the next time limit holds once the lowest is gone. */
 export function withoutParts(request: RecommendRequest, parts: readonly Removal[], { applied = [], conditions = [] }: Asked = {}): RecommendRequest {

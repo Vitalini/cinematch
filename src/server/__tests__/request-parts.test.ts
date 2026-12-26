@@ -62,6 +62,15 @@ describe('one country of a list left out', () => {
     expect(await left(['country_out:GB-US'])).toEqual([]);
   });
 
+  it('is one limit when another condition says the same: one row, one count, one check', async () => {
+    const both = 'a comedy, not from the United States or the United Kingdom, nothing American, under 1 minute';
+    const { understood } = await ask({ text: both, drop: ['country_out:GB'] });
+    expect(understood.conditions?.map((c) => c.id)).toEqual(['country_out:US', 'minutes:0']);
+    expect(understood.limits).toEqual(['genres', 'country_out:US', 'minutes:0']);
+    const { request, conditions } = await parseText(both, { embedder: stubEmbedder, names });
+    expect(withoutParts(request, ['country_out:GB'], { conditions }).origins).toEqual([{ kind: 'country_out', codes: ['US'] }]);
+  });
+
   it('changes what the engine checks, and a list of wanted countries keeps its id', async () => {
     const { request, conditions } = await parseText('a Danish or Swedish film, not in English or French', { embedder: stubEmbedder, names });
     const asked = withoutParts(request, ['language_out:fr', 'country_in:SE'], { conditions });
