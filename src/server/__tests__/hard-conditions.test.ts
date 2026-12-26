@@ -6,7 +6,7 @@ import { parseTable } from '../../eval/usability.ts';
 import { fixtureCentroids, fixtureTaggedCandidates, input } from '../../engine/__tests__/fixture-source.ts';
 import { familyFilm } from '../../engine/filters.ts';
 import { createMemorySource } from '../../engine/memory-source.ts';
-import type { Candidate, RecommendProfile } from '../../engine/types.ts';
+import type { Candidate, RecommendProfile, StatedTaste } from '../../engine/types.ts';
 import type { FirstReading } from '../parse-text.ts';
 import { loadProfile } from '../profile.ts';
 import { addReaction } from '../reactions.ts';
@@ -221,6 +221,21 @@ describe('the facts behind a condition', () => {
     const chosen = await ask({ text: 'films with some tension', familiarity: 'less' });
     expect(typed.ids).toEqual(chosen.ids);
     expect(typed.request.axisTarget).toEqual(chosen.request.axisTarget);
+  });
+
+  it('f1: typed alone, the words keep the intensity of the "About you" answers, as the control does', async () => {
+    const calm = film();
+    const frightening = film({ mood: { ...calm.mood!, axes: { ...calm.mood!.axes, intensity: 1 } } });
+    const stated: StatedTaste = { watchWith: [], lovedGenres: [], neverGenres: [], eras: [], intensity: 'some_tension' };
+    const ask = core([frightening], { profile: { stated } });
+    const typed = await ask({ text: 'less widely known films' });
+    expect((await ask({ familiarity: 'less' })).ids).toEqual([]);
+    expect(typed.ids).toEqual([]);
+    expect(typed.request).not.toHaveProperty('queryVector');
+    // A feel word beside them still counts.
+    expect((await ask({ text: 'less widely known slow films' })).request.axisTarget).toMatchObject({ pace: 0 });
+    // Beside a topic the words stay in the embedded text.
+    expect((await ask({ text: 'a thriller, a hidden gem' })).request).toHaveProperty('queryVector');
   });
 
   it('f2: films marked rated or seen do not return, and no pick is over the bound', async () => {

@@ -220,14 +220,8 @@ export function parseRules(text: string, names: TextNames): ParsedText {
     title = titleSpan(rest, names);
   }
 
-  const untitledRest = () => (title ? paint(rest, [title], PROTECTED) : rest);
-  // The phrase only sets the bound, as the field of the form does: it leaves the embedded text.
-  for (let fame = lessKnownPhrase(untitledRest()); fame; fame = lessKnownPhrase(untitledRest())) {
-    if (!conditions.some((c) => c.kind === 'less_known')) conditions.push({ id: 'lesser_known', kind: 'less_known' });
-    rest = cut(rest, fame);
-    title = titleSpan(rest, names);
-  }
-  const untitled = untitledRest();
+  const untitled = title ? paint(rest, [title], PROTECTED) : rest;
+  if (lessKnownPhrase(untitled)) conditions.push({ id: 'lesser_known', kind: 'less_known' });
   const lengths = [...untitled.matchAll(new RegExp(OTHER_LENGTH_RE.source, 'gi'))].map((m) => m[0]);
   const companies = [['kids', kidsPhrase(untitled)] as const, ...COMPANY_RULES.map(([company, re]) => [company, untitled.match(re)] as const)];
   const [company, phrase] = companies.find(([, m]) => m) ?? [];
@@ -418,6 +412,7 @@ const NO_TOPIC_PHRASES = [LIMIT_RE, SHORT_RE, LESSER_KNOWN_RE, KIDS_RE, ...COMPA
  * ("something cozy under 100 minutes", "slow and dark"). Any other word counts as a topic.
  */
 export function namesTopic(text: string): boolean {
+  if (onlyLessKnown(text, NO_TOPIC_PHRASES)) return false;
   const left = NO_TOPIC_PHRASES.reduce((t, re) => t.replace(re, ' '), text);
   return contentWords(left).some((w) => !CONNECTIVES.has(w) && !MOOD_WORDS.has(w));
 }
@@ -434,6 +429,11 @@ const RULE_PHRASES = [...NO_TOPIC_PHRASES, ERA_RE, SERIES_RE, MODIFIER_RE, DOCUM
   (re) => new RegExp(re.source, 'gi'),
 );
 const OTHER_FILLER = new Set(['films', 'movies', 'picture', 'pictures', 'by', 'from', 'directed', 'about']);
+
+const LESS_KNOWN_PHRASES = [new RegExp(LESSER_KNOWN_RE.source, 'gi')];
+/** True when "less widely known films" is all a text holds beside `phrases`: it sets the bound of the form's field, and no meaning to rank by. */
+const onlyLessKnown = (text: string, phrases = LESS_KNOWN_PHRASES) =>
+  LESSER_KNOWN_RE.test(text) && contentWords(phrases.reduce((t, re) => t.replace(re, ' '), text)).every((w) => CONNECTIVES.has(w) || OTHER_FILLER.has(w));
 
 /** The words of a text that no rule reads and that are not filler, lower-cased. */
 export function otherWords(text: string): string[] {
@@ -658,7 +658,7 @@ async function readText(text: string, deps: ParseDeps): Promise<ParsedText> {
   }
   const applied = [...negations.applied];
   const dropped = [...negations.dropped, ...undatable, ...(out.dropped ?? [])];
-  if (hasContent(out.rest)) {
+  if (hasContent(out.rest) && !onlyLessKnown(out.rest)) {
     const [queryVector] = await deps.embedder.embed([QUERY_PREFIX + out.rest]);
     out.request.queryVector = queryVector!;
     const genres = textGenres(out.rest).filter((g) => g !== 'documentary' && !ruledOut.has(g));
