@@ -52,7 +52,7 @@ const LIKE = 'like Arrival but newer, under two hours';
 
 describe('one country of a list left out', () => {
   const text = 'a comedy, not from the United States or the United Kingdom';
-  const left = async (drop: Removal[]) => (await ask({ text, drop })).understood.conditions?.map((c) => c.id) ?? [];
+  const left = async (drop: Removal[], request = text) => (await ask({ text: request, drop })).understood.conditions?.map((c) => c.id) ?? [];
 
   it('comes back alone, and the other one still holds', async () => {
     expect(await left([])).toEqual(['country_out:GB-US']);
@@ -69,6 +69,20 @@ describe('one country of a list left out', () => {
     expect(understood.limits).toEqual(['genres', 'country_out:US', 'minutes:0']);
     const { request, conditions } = await parseText(both, { embedder: stubEmbedder, names });
     expect(withoutParts(request, ['country_out:GB'], { conditions }).origins).toEqual([{ kind: 'country_out', codes: ['US'] }]);
+  });
+
+  it('leaves a separate refusal of one of its countries, when the row of the whole list is taken back', async () => {
+    const both = 'a comedy, not from the United States or the United Kingdom, nothing American, under 1 minute';
+    expect(await left([], both)).toEqual(['country_out:GB-US', 'country_out:US', 'minutes:0']);
+    expect(await left(['country_out:GB-US'], both)).toEqual(['country_out:US', 'minutes:0']);
+    // The chip of one country lets that country in.
+    expect(await left(['country_out:US'], both)).toEqual(['country_out:GB', 'minutes:0']);
+  });
+
+  it('leaves as a whole after one of its countries left', async () => {
+    const three = 'a comedy, not French, American or British';
+    expect(await left(['country_out:US'], three)).toEqual(['country_out:FR-GB']);
+    expect(await left(['country_out:US', 'country_out:FR-GB'], three)).toEqual([]);
   });
 
   it('changes what the engine checks, and a list of wanted countries keeps its id', async () => {
