@@ -127,6 +127,29 @@ test('six badges show at once, the earned and the closest first, and "Show all" 
   await expect(badges).toHaveCount(6);
 });
 
+for (const viewport of [{ width: 390, height: 844 }, { width: 1290, height: 800 }]) {
+  test(`with the keyboard "Show all" goes to the first new badge at ${viewport.width} px, and "Show fewer" back to its button`, async ({ page }) => {
+    await page.setViewportSize(viewport);
+    await fillProfile(page);
+    await page.goto('/you');
+    await expect(page.getByTestId('badge')).toHaveCount(6);
+    const toggle = page.getByTestId('badges').getByRole('button');
+    await toggle.focus();
+    await page.keyboard.press('Enter');
+    const seventh = page.getByTestId('badge').nth(6);
+    await expect(seventh).toBeFocused();
+    await expect(seventh).toHaveAttribute('tabindex', '-1');
+    await expect(seventh).toBeInViewport({ ratio: 1 });
+    await expect(seventh).not.toHaveCSS('outline-style', 'none');
+    await page.keyboard.press('Tab');
+    await expect(toggle).toBeFocused();
+    await page.keyboard.press('Enter');
+    await expect(page.getByTestId('badge')).toHaveCount(6);
+    await expect(toggle).toBeFocused();
+    await expect(toggle).toBeInViewport({ ratio: 1 });
+  });
+}
+
 for (const width of [360, 1120, 1280]) {
   test(`the longest texts of earned badges move nothing at ${width} px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });

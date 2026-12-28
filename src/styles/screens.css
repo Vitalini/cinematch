@@ -827,6 +827,13 @@ html:has(.about-bar) {
   background: var(--surface);
 }
 
+/* A script moves the focus here after "Show all": with a keyboard the ring says where it went. */
+.badges-list .badges-item:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: var(--focus-offset);
+  box-shadow: var(--focus-halo);
+}
+
 .badges-icon {
   display: grid;
   place-items: center;

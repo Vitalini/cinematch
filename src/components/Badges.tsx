@@ -1,7 +1,8 @@
 'use client';
 
 import { Award, Heart } from 'lucide-react';
-import { useId, useState } from 'react';
+import { useId, useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
 import { t } from '../i18n/index.ts';
 import type { Badge } from '../server/themes.ts';
 
@@ -56,14 +57,23 @@ export function BadgesLoading() {
 }
 
 /**
- * The theme badges with their progress ("7/10"): six, then "Show all".
+ * The theme badges with their progress ("7/10"): six, then "Show all", which leads on to the first badge
+ * it adds. "Show fewer" keeps the focus on the button, wherever the shorter list puts it.
  */
 export function Badges({ badges }: { badges: readonly Badge[] }) {
   const id = useId();
   const [all, setAll] = useState(false);
+  const firstAdded = useRef<HTMLLIElement>(null);
+  const toggle = useRef<HTMLButtonElement>(null);
   if (badges.length === 0) return null;
   const sorted = sortBadges(badges);
   const shown = all ? sorted : sorted.slice(0, BADGES_SHOWN);
+  const onToggle = () => {
+    flushSync(() => setAll(!all));
+    const next = all ? toggle.current : firstAdded.current;
+    next?.focus();
+    next?.scrollIntoView({ block: 'nearest' });
+  };
   const earned = badges.filter((b) => b.earned).length;
   return (
     <section className="badges" aria-labelledby={`${id}-title`} data-testid="badges">
@@ -75,11 +85,11 @@ export function Badges({ badges }: { badges: readonly Badge[] }) {
       </div>
       <p className="help">{t.badges.lead}</p>
       <ul className="badges-list">
-        {shown.map((b) => {
+        {shown.map((b, i) => {
           const key = badgeKey(b);
           const Icon = b.kind === 'loved' ? Heart : Award;
           return (
-            <li key={key} className="badges-item" data-testid="badge" data-badge={key} data-earned={b.earned}>
+            <li key={key} {...(i === BADGES_SHOWN && { ref: firstAdded, tabIndex: -1 })} className="badges-item" data-testid="badge" data-badge={key} data-earned={b.earned}>
               <span className="badges-icon" aria-hidden="true">
                 <Icon className="icon" />
               </span>
@@ -103,7 +113,7 @@ export function Badges({ badges }: { badges: readonly Badge[] }) {
         })}
       </ul>
       {sorted.length > BADGES_SHOWN && (
-        <button type="button" className="button button-ghost button-small" aria-expanded={all} onClick={() => setAll((a) => !a)}>
+        <button ref={toggle} type="button" className="button button-ghost button-small" aria-expanded={all} onClick={onToggle}>
           {all ? t.badges.showFewer : t.badges.showAll(sorted.length)}
         </button>
       )}
