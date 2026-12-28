@@ -5,7 +5,7 @@ import type { Axes } from '../engine/types.ts';
 import { t } from '../i18n/index.ts';
 import type { FilmView } from '../server/films.ts';
 import { FeelScales } from './FeelScales.tsx';
-import { useFilmImages } from './film-image.ts';
+import { useFilmImages, useTmdbLogo } from './film-image.ts';
 import { FilmArt } from './FilmArt.tsx';
 import { filmAxes } from './title-block.ts';
 import { WhereToWatch } from './WhereToWatch.tsx';
@@ -37,6 +37,7 @@ export function FilmDetail({ film, reasons = [], shownReason, lovedAxes, poster:
     film.awardWins > 0 && [t.detail.awards, t.detail.awardsValue(film.awardWins)],
   ].filter((f) => f !== false);
   const poster = useFilmImages() && mayShow && film.images?.poster != null;
+  const logo = useTmdbLogo();
   const about = (
     <>
       {film.excerpt && <p className="card-excerpt">{film.excerpt}</p>}
@@ -54,7 +55,7 @@ export function FilmDetail({ film, reasons = [], shownReason, lovedAxes, poster:
         <p className="card-tmdb" data-testid="tmdb-credit">
           <span className="card-tmdb-rating">{t.card.tmdbRating(tmdbRating)}</span>
           <span className="card-tmdb-credit">
-            <img src="/tmdb-logo.svg" alt={t.card.tmdbLogoAlt} className="tmdb-logo-small" />
+            {logo && <img src="/tmdb-logo.svg" alt={t.card.tmdbLogoAlt} className="tmdb-logo-small" />}
             {t.card.tmdbCredit}
           </span>
         </p>

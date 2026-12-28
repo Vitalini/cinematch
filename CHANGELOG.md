@@ -15,6 +15,7 @@ no releases yet.
 - "Show all" under the badges moves the focus to the first badge it adds, and "Show fewer" back to its button.
 - The links of You keep their place when a long line under "About you" comes, and the text of the Classics
   badges is shorter ("pre-1970 films"), so it stays on one line on a wide window.
+- The credit of a TMDB rating is words alone when the server has no TMDB logo, in place of a broken picture.
 - A long word without spaces no longer widens Search or Tonight.
 - A day of a film in "Coming soon" that is already past, such as a festival, stands under "Release days", not
   under "Expected release days".

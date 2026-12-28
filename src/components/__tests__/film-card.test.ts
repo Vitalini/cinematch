@@ -7,7 +7,7 @@ import type { Pick } from '../../server/recommend-service.ts';
 import { filmFacts } from '../film-label.ts';
 import { FilmCard, type CardControls } from '../FilmCard.tsx';
 import { FilmDetail } from '../FilmDetail.tsx';
-import { FilmImagesProvider } from '../film-image.ts';
+import { FilmImagesProvider, TmdbLogoProvider } from '../film-image.ts';
 import { PickList } from '../PickList.tsx';
 
 const film = (over: Partial<FilmView> = {}): FilmView => ({
@@ -154,6 +154,14 @@ describe('the detail of a film', () => {
     const bare = renderToStaticMarkup(createElement(FilmDetail, { film: film({ excerpt: null, wikipediaUrl: null, directors: [], criticScore: null, awardWins: 0 }) }));
     expect(bare).not.toContain('detail-section');
     expect(bare).toMatch(/^<p class="card-source"><a[^>]*data-testid="films-like-this"[^>]*href="\/\?like=Q\w+"/);
+  });
+
+  it('credits a TMDB rating in words, and with the logo only where its file is in place', () => {
+    const rated = createElement(FilmDetail, { film: film({ tmdb: { voteAverage: 7.4, voteCount: 1200 } }) });
+    const words = renderToStaticMarkup(rated);
+    expect(words).toContain(t.card.tmdbCredit);
+    expect(words).not.toContain('<img');
+    expect(renderToStaticMarkup(createElement(TmdbLogoProvider, { value: true }, rated))).toContain('<img src="/tmdb-logo.svg"');
   });
 
   it('has the poster beside the facts only with film images on and a film that has one', () => {

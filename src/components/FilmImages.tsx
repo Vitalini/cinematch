@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useEffect, type ReactNode } from 'react';
 import { t } from '../i18n/index.ts';
-import { FilmImagesProvider, imageStarts } from './film-image.ts';
+import { FilmImagesProvider, imageStarts, TmdbLogoProvider } from './film-image.ts';
 
 /** The pages with no film picture: they need no credit. */
 const NO_PICTURES = ['/you', '/you/data', '/stats'];
@@ -12,8 +12,9 @@ const NO_PICTURES = ['/you', '/you/data', '/stats'];
 /**
  * The state of the film images for the pages, known before the first paint. With them on, each page
  * that shows film pictures ends with the TMDB credit, whatever images it has at that moment.
+ * `logo` says that the server has the TMDB logo; the images are never on without it, but the rating of a film can show.
  */
-export function FilmImages({ on, children }: { on: boolean; children: ReactNode }) {
+export function FilmImages({ on, logo, children }: { on: boolean; logo: boolean; children: ReactNode }) {
   const path = usePathname();
   useEffect(() => {
     if (!on) return;
@@ -29,11 +30,13 @@ export function FilmImages({ on, children }: { on: boolean; children: ReactNode 
       removeEventListener('keydown', imageStarts.act);
     };
   }, [on, path]);
-  if (!on) return children;
+  if (!on) return <TmdbLogoProvider value={logo}>{children}</TmdbLogoProvider>;
   const credited = !NO_PICTURES.includes(path);
   return (
     <FilmImagesProvider value={true}>
-      <div className={credited ? 'credited-page' : undefined}>{children}</div>
+      <TmdbLogoProvider value={logo}>
+        <div className={credited ? 'credited-page' : undefined}>{children}</div>
+      </TmdbLogoProvider>
       {credited && <FilmCredit />}
     </FilmImagesProvider>
   );

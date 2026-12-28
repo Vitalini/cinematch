@@ -135,12 +135,12 @@ describe('an image on its way', () => {
 describe('the credit', () => {
   const page = createElement('main', null, 'x');
   it('is not there, and nothing else is added, while images are off', () => {
-    expect(renderToStaticMarkup(createElement(FilmImages, { on: false, children: page }))).toBe('<main>x</main>');
+    expect(renderToStaticMarkup(createElement(FilmImages, { on: false, logo: false, children: page }))).toBe('<main>x</main>');
   });
 
   it('has the logo, the link and the words TMDB asks for', () => {
     expect(t.about.tmdb).toBe('This product uses TMDB and the TMDB APIs but is not endorsed, certified, or otherwise approved by TMDB.');
-    const html = renderToStaticMarkup(createElement(FilmImages, { on: true, children: page }));
+    const html = renderToStaticMarkup(createElement(FilmImages, { on: true, logo: true, children: page }));
     expect(html).toContain('<img src="/tmdb-logo.svg" alt="TMDB"/>');
     expect(html).toContain('<a href="/about">Film images from TMDB</a>');
     expect(html.split(t.about.tmdb)).toHaveLength(2);

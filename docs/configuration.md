@@ -60,7 +60,8 @@ All of them are off by default.
   1. Get an API Read Access Token from your own TMDB account and accept TMDB's terms there. Set it as
      `TMDB_API_TOKEN`.
   2. Save an approved TMDB logo as `public/tmdb-logo.svg` **before** the server starts: a file that
-     comes later is not served until a restart. The repository does not hold the logo. Without it no image shows.
+     comes later is not served until a restart. The repository does not hold the logo. Without it no image
+     shows, and the credit of a TMDB rating is words alone.
   3. Run `npm run tmdb:enrich`. It asks TMDB for the rating and the image paths of the films. It downloads
      no image. When a running server holds the data folder, the server does the work, as the job `tmdb-enrich`,
      with its own token. Its admin must be on, else the command stops with an error.

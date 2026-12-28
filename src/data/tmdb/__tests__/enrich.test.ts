@@ -560,7 +560,6 @@ describe('film card', () => {
     const html = render({ ...film, tmdb: { voteAverage: 7.25, voteCount: 10 } });
     expect(html).toContain('TMDB rating 7.3/10');
     expect(html).toContain('data-testid="tmdb-credit"');
-    expect(html).toContain('/tmdb-logo.svg');
   });
 
   it('names no TMDB without a row', () => {

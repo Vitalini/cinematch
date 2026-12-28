@@ -8,8 +8,11 @@ import { freshRows } from './rows.ts';
 /** Whether anything from TMDB may show: a token is set, and `TMDB_DISPLAY` is not `off`. */
 export const tmdbDisplayOn = (): boolean => Boolean(process.env.TMDB_API_TOKEN) && process.env.TMDB_DISPLAY !== 'off';
 
+/** Whether the file of the TMDB logo is in place. The repository does not hold it. */
+export const tmdbLogoInPlace = (): boolean => existsSync(/*turbopackIgnore: true*/ TMDB_LOGO);
+
 /** Whether film images may show: TMDB may, `FILM_IMAGES` is not `off`, and the logo for the credit is in place. */
-export const filmImagesOn = (): boolean => tmdbDisplayOn() && process.env.FILM_IMAGES !== 'off' && existsSync(/*turbopackIgnore: true*/ TMDB_LOGO);
+export const filmImagesOn = (): boolean => tmdbDisplayOn() && process.env.FILM_IMAGES !== 'off' && tmdbLogoInPlace();
 
 /** True when film images are on and at least one film has one, so a page needs their credit. Reads nothing while they are off. */
 export async function filmImagesShown(db: Db): Promise<boolean> {
