@@ -1676,7 +1676,11 @@ html:has(.about-bar) {
 }
 
 .link-row-long {
+  display: -webkit-box;
   min-height: 2lh;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
 }
 
 .you .link-rows {

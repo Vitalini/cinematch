@@ -11,10 +11,11 @@ no releases yet.
 
 - The request field on Tonight says when it is full, so the end of a long text is not lost without a word.
 - The title fields take the 100 characters that a search reads, and say when they are full.
-- Escape closes an open film in a list and the limits on Tonight, and the focus goes back to the button that opened them.
+- Escape closes an open film in a list, "More about this film" and the limits on Tonight, and the focus goes back
+  to the button that opened them.
 - "Show all" under the badges moves the focus to the first badge it adds, and "Show fewer" back to its button.
-- The links of You keep their place when a long line under "About you" comes, and the text of the Classics
-  badges is shorter ("pre-1970 films"), so it stays on one line on a wide window.
+- The links of You keep their place when the line under "About you" comes: it shows two lines at most.
+- The text of the Classics badges is shorter ("pre-1970 films"), so it stays on one line on a wide window.
 - The credit of a TMDB rating is words alone when the server has no TMDB logo, in place of a broken picture.
 - A long word without spaces no longer widens Search or Tonight.
 - A day of a film in "Coming soon" that is already past, such as a festival, stands under "Release days", not

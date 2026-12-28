@@ -1,7 +1,7 @@
 import { ChevronRight } from 'lucide-react';
 import Link from 'next/link';
 
-/** A row that opens something else: its name, a quiet line under it and a chevron. The list has the class `link-rows`. A `long` line keeps room for two lines before it is known. */
+/** A row that opens something else: its name, a quiet line under it and a chevron. The list has the class `link-rows`. A `long` line has room for two lines before it is known, and shows no more; a screen reader reads all of it. */
 export function LinkRow({ name, value, long = false, testId, ...to }: { name: string; value?: string; long?: boolean; testId?: string } & ({ href: string } | { onPress(): void })) {
   const content = (
     <>

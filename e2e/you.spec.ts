@@ -1,5 +1,6 @@
 import { t } from '../src/i18n/index.ts';
 import { expect, test, type Page } from '@playwright/test';
+import { aboutShort } from '../src/components/about-sentence.ts';
 import { EMPTY_ABOUT } from '../src/server/about-answers.ts';
 import { fillProfile } from './consumer-routes.ts';
 import { settled } from './paint.ts';
@@ -151,7 +152,38 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 1290, height: 800 
   });
 }
 
-for (const width of [360, 1120, 1280, 1290, 1365]) {
+test('with the mouse the first new badge takes the focus without a ring', async ({ page }) => {
+  await fillProfile(page);
+  await page.goto('/you');
+  await expect(page.getByTestId('badge')).toHaveCount(6);
+  await page.getByTestId('badges').getByRole('button').click();
+  const seventh = page.getByTestId('badge').nth(6);
+  await expect(seventh).toBeFocused();
+  await expect(seventh).toHaveCSS('outline-style', 'none');
+});
+
+for (const width of [320, 390, 1000, 1440]) {
+  test(`long answers of "About you" take two lines at ${width} px, and are whole for a screen reader`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await fillProfile(page);
+    const about = { ...EMPTY_ABOUT, lovedGenres: ['documentary', 'animation', 'fantasy'], watchWith: ['alone', 'partner', 'kids'] } as const;
+    expect((await page.request.patch('/api/v1/profile', { data: { birthYear: 1987, about } })).ok()).toBe(true);
+    let release!: () => void;
+    const held = new Promise<void>((resolve) => { release = resolve; });
+    await page.route('**/api/v1/profile', async (route) => { await held; await route.continue(); });
+    await page.goto('/you');
+    await settled(page);
+    const tops = () => page.locator('.link-row, .you-theme').evaluateAll((els) => els.map((el) => Math.round(el.getBoundingClientRect().top)));
+    const before = await tops();
+    release();
+    const whole = aboutShort(1987, { ...about, lovedGenres: [...about.lovedGenres], watchWith: [...about.watchWith] });
+    await expect(page.getByTestId('you-about')).toHaveAccessibleName(new RegExp(whole.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')));
+    await settled(page);
+    expect(await tops()).toEqual(before);
+  });
+}
+
+for (const width of [360, 1120, 1280, 1290, 1300, 1365, 1440]) {
   test(`the longest texts of earned badges move nothing at ${width} px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });
     let release!: () => void;
