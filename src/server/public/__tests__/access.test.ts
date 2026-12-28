@@ -64,6 +64,7 @@ describe('who gets an answer', () => {
     ['a neighbour on the network', from(LAN)],
     ['a neighbour, mapped into IPv6', from(`::ffff:${LAN}`)],
     ['no stamp', { 'x-cinematch-peer': '' }],
+    ['no stamp, with headers that name this machine', { 'x-cinematch-peer': '', 'x-forwarded-for': '127.0.0.1', origin: 'http://localhost', 'sec-fetch-site': 'same-origin' }],
     ['a forged stamp', { 'x-cinematch-peer': '127.0.0.1 forged' }],
     ['a foreign Host', { host: 'example.org' }],
     ['a foreign forwarded address', { 'x-forwarded-for': LAN }],

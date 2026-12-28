@@ -5,10 +5,11 @@ import https from 'node:https';
 /**
  * The socket peer address of every request, as a header route handlers can read. Next.js does not
  * pass the socket on, so `emit` of the HTTP servers is wrapped: on each `request` event the header
- * is set from `req.socket.remoteAddress`, replacing any value the client sent. The value is signed
- * with a random key of this process, so a client value that reaches a handler unreplaced (a request
- * accepted before the wrapper was installed) does not verify. A request without a valid stamp is
- * not local, so a missing install fails closed.
+ * is set from `req.socket.remoteAddress`, replacing any value the client sent. Next.js accepts
+ * requests before it runs the instrumentation and holds them until it is ready, so the install also
+ * tags those. The value is signed with a random key of this process, so a client value that reaches
+ * a handler unreplaced does not verify. A request without a valid stamp is not local, so a missing
+ * install fails closed.
  */
 export const PEER_HEADER = 'x-cinematch-peer';
 
@@ -35,19 +36,30 @@ export function stampedPeer(value: string | null | undefined): string | null {
   return given.length === expected.length && timingSafeEqual(given, expected) ? address : null;
 }
 
+function tag(req: http.IncomingMessage): void {
+  const peer = req.socket?.remoteAddress;
+  if (peer) req.headers[PEER_HEADER] = peerStamp(peer);
+  else delete req.headers[PEER_HEADER];
+}
+
+/**
+ * Tags the requests whose `request` event is already over. Only the open sockets of the process lead
+ * to them, through internals of Node.js: where those differ (HTTPS), such a request stays untagged.
+ */
+function tagWaiting(): void {
+  const { _getActiveHandles: handles } = process as { _getActiveHandles?: () => Array<{ _httpMessage?: unknown }> };
+  for (const { _httpMessage: res } of handles?.() ?? []) if (res instanceof http.ServerResponse) tag(res.req);
+}
+
 export function installPeerTag(): void {
   for (const proto of [http.Server.prototype, https.Server.prototype] as Array<http.Server & { [INSTALLED]?: boolean }>) {
     if (proto[INSTALLED]) continue;
     const emit = proto.emit;
     proto.emit = function (this: http.Server, event: string | symbol, ...args: unknown[]) {
-      if (event === 'request') {
-        const req = args[0] as http.IncomingMessage;
-        const peer = req.socket?.remoteAddress;
-        if (peer) req.headers[PEER_HEADER] = peerStamp(peer);
-        else delete req.headers[PEER_HEADER];
-      }
+      if (event === 'request') tag(args[0] as http.IncomingMessage);
       return emit.call(this, event, ...args);
     } as typeof emit;
     proto[INSTALLED] = true;
   }
+  tagWaiting();
 }

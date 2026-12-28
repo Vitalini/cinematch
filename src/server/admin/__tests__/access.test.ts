@@ -67,6 +67,13 @@ describe('adminRoute', () => {
     for (const method of ['GET', 'POST', 'PATCH', 'DELETE']) expect((await call(req(method, { [PEER_HEADER]: peerStamp('10.0.0.5') }))).status, method).toBe(404);
   });
 
+  it('answers 404 to a request without a peer stamp, whatever its other headers say', async () => {
+    setAccessConfig(LOCAL);
+    const untagged = req('GET', { 'x-forwarded-for': '127.0.0.1', origin: 'http://localhost:4310', 'sec-fetch-site': 'same-origin' });
+    untagged.headers.delete(PEER_HEADER);
+    expect((await call(untagged)).status).toBe(404);
+  });
+
   it('refuses a mutation with a foreign or missing Origin, or a body that is not JSON', async () => {
     setAccessConfig(LOCAL);
     const json = { 'content-type': 'application/json' };

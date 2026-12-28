@@ -230,6 +230,8 @@ no releases yet.
 
 ### Fixed
 
+- A request from this machine that arrives while the server starts gets its answer. The public API answered
+  it with 403, and the local admin with 404.
 - The first marks of a new browser stay in one profile when several are saved at once. Only two tabs that
   save first at the same moment on an address without HTTPS can still start two.
 - Undo of a rating in Search puts back what the film had before: its older rating, or its place on My list.
