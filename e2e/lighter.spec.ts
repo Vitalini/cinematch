@@ -466,6 +466,22 @@ test('the limits line names the limits and opens them in place', async ({ page }
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
 });
 
+test('Escape closes "More about this film" and goes back to its button', async ({ page }) => {
+  await page.goto('/');
+  await mood(page, 'cozy');
+  const card = await showPick(page, 0);
+  const more = card.getByTestId('card-more');
+  await card.getByTestId('card-details').getByRole('radio').first().focus();
+  await page.keyboard.press('Escape');
+  await expect(card.getByTestId('card-details')).toBeHidden();
+  await expect(more).toHaveAttribute('aria-expanded', 'false');
+  await expect(more).toBeFocused();
+  await expect(more).toBeInViewport({ ratio: 1 });
+  // It only closes: on a closed detail the key does nothing.
+  await page.keyboard.press('Escape');
+  await expect(more).toHaveAttribute('aria-expanded', 'false');
+});
+
 test('Escape closes the limits and goes back to their button', async ({ page }) => {
   await page.goto('/');
   const toggle = page.getByTestId('filters-toggle');

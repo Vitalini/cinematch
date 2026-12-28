@@ -1,12 +1,13 @@
 'use client';
 
 import { Check, ChevronUp, Eye, Plus, Sparkle, X } from 'lucide-react';
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import type { Shot } from '../art/scene.ts';
 import type { Axes } from '../engine/types.ts';
 import { t } from '../i18n/index.ts';
 import type { FilmView } from '../server/films.ts';
 import type { RatingLevel } from '../server/rating.ts';
+import { closesOnEscape } from './escape.ts';
 import { DetailSection, FilmDetail } from './FilmDetail.tsx';
 import { filmFacts } from './film-label.ts';
 import { FilmArt } from './FilmArt.tsx';
@@ -39,7 +40,7 @@ const SHORT_TITLE = 11;
 /**
  * A film as the open pick: its picture across the page, `before`, then the title, the facts, the reason and
  * the actions, then `under` (the row of the five films), `after` and the detail. "Seen it" saves that at
- * once and puts the rating in place of the actions. The detail is open at first; "Less" closes it. The rating is there too,
+ * once and puts the rating in place of the actions. The detail is open at first; "Less" and Escape close it. The rating is there too,
  * unless the row already shows it, so a card has one rating control. `message` shows where its
  * action was. A card of the list that is not the open one (`shown` is false) stays mounted without
  * its picture. A card being replaced (`replacing`) keeps its height under a skeleton. The heading
@@ -88,6 +89,7 @@ export function FilmCard({
   const [place, setPlace] = useState<Place>('row');
   const row = useRef<HTMLDivElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
+  const more = useRef<HTMLButtonElement>(null);
   /** The control that takes the focus once the row has changed: the one pressed is gone. */
   const focusNext = useRef<string | null>(null);
   useEffect(() => {
@@ -101,13 +103,18 @@ export function FilmCard({
     setPlace(at);
     run();
   };
-  const toggle = (button: HTMLElement) => {
+  const toggle = () => {
     setOpen(!open);
     if (!open) return;
     setPlace('row');
     setRatedInDetail(false);
     // The detail above the button's place is gone: keep the button on screen.
-    requestAnimationFrame(() => button.scrollIntoView({ block: 'nearest' }));
+    requestAnimationFrame(() => more.current?.scrollIntoView({ block: 'nearest' }));
+  };
+  const onKeyDown = (e: KeyboardEvent) => {
+    if (!open || !closesOnEscape(e)) return;
+    more.current?.focus();
+    toggle();
   };
   const see = () => {
     setPlace('row');
@@ -207,8 +214,8 @@ export function FilmCard({
       </div>
       {under}
       {after}
-      <div className="card-about">
-        <button type="button" className="link-button card-more" aria-expanded={open} aria-controls={detailsId} onClick={(e) => toggle(e.currentTarget)} data-testid="card-more">
+      <div className="card-about" onKeyDown={onKeyDown}>
+        <button ref={more} type="button" className="link-button card-more" aria-expanded={open} aria-controls={detailsId} onClick={toggle} data-testid="card-more">
           <span>{open ? t.card.less : t.card.more}</span>
           <span className="visually-hidden">{t.card.aboutTitle(film.title)}</span>
           <ChevronUp className="icon" aria-hidden="true" />

@@ -8,6 +8,7 @@ import { flushSync } from 'react-dom';
 import { t } from '../i18n/index.ts';
 import type { ReleaseListWindow } from '../server/release-list.ts';
 import type { ProfileReleaseItem, ReleaseCompany, ReleaseOrder } from '../server/releases.ts';
+import { closesOnEscape } from './escape.ts';
 import { FilmArt } from './FilmArt.tsx';
 import { LoadError } from './LoadState.tsx';
 import { factsLine, releaseArt, ReleaseDetail, releaseFacts, releaseReason, ReleaseRow, ReleaseSkeleton, useReleaseSaves, type ReleaseSaves } from './ReleaseRow.tsx';
@@ -285,7 +286,7 @@ function State({ id, title, text, children }: { id: string; title: string; text?
 function Pane({ item, soon, saves, onLeave }: { item: ProfileReleaseItem; soon: boolean; saves: ReleaseSaves; onLeave(): void }) {
   const reason = releaseReason(item);
   return (
-    <section className="release-pane" id={PANE} aria-labelledby={`${PANE}-title`} data-testid="release-pane" onKeyDown={(e) => e.key === 'Escape' && onLeave()}>
+    <section className="release-pane" id={PANE} aria-labelledby={`${PANE}-title`} data-testid="release-pane" onKeyDown={(e) => closesOnEscape(e) && onLeave()}>
       <div className="release-scene">
         <FilmArt film={releaseArt(item)} size="full" drawn />
       </div>
