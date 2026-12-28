@@ -87,6 +87,8 @@ export const en = {
     canComeBack: 'It can come back in your picks.',
     shown: (title: string) => `${title} can come back in your picks.`,
   },
+  /** Under a text field that takes no more letters. */
+  fieldFull: (max: number) => `The field is full. Only the first ${max} characters are used.`,
   search: {
     title: 'Search',
     fieldLabel: 'Title, person or a film like it',

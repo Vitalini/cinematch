@@ -55,3 +55,15 @@ for (const width of [390, 1290]) {
     });
   });
 }
+
+test('the request field says that it is full, until the text is shorter', async ({ page }) => {
+  await page.goto('/');
+  const note = page.getByTestId('text-full');
+  await request(page).focus();
+  await page.keyboard.insertText(`comedy ${'funny '.repeat(49)}under 60 minutes, no romance`);
+  await expect(request(page)).toHaveValue(/^.{300}$/);
+  await expect(note).toHaveText(t.fieldFull(300));
+  await expect(page.locator('[aria-live="polite"]').filter({ has: note })).toHaveCount(1);
+  await request(page).press('Backspace');
+  await expect(note).toHaveCount(0);
+});
