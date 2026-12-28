@@ -60,4 +60,13 @@ describe('the facts of a new release', () => {
     expect(order).toEqual([...order].sort((a, b) => a - b));
     expect(order).not.toContain(-1);
   });
+
+  it('of a film to come lists a day that is past apart from the expected ones', () => {
+    const base = { country: null, placeKind: 'event', channel: null, source: 'wikidata', revision: null } as const;
+    const item = { id: 'Q1', title: 'Shown Early', genres: [], runtimeMin: null, channels: [], articleUrl: 'https://en.wikipedia.org/wiki/X', releases: [{ ...base, day: '2999-03-04', placeKind: 'none' }, { ...base, day: '2020-01-02' }] } as unknown as ProfileReleaseItem;
+    const html = renderToStaticMarkup(createElement(ReleaseDetail, { item, saves: {} as ReleaseSaves, soon: true }));
+    const order = [t.releases.days, '2 January 2020', t.releases.expectedDays, '4 March 2999'].map((text) => html.indexOf(`>${text}<`));
+    expect(order).toEqual([...order].sort((a, b) => a - b));
+    expect(order).not.toContain(-1);
+  });
 });

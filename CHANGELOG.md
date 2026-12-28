@@ -12,6 +12,8 @@ no releases yet.
 - The request field on Tonight says when it is full, so the end of a long text is not lost without a word.
 - The title fields take the 100 characters that a search reads, and say when they are full.
 - A long word without spaces no longer widens Search or Tonight.
+- A day of a film in "Coming soon" that is already past, such as a festival, stands under "Release days", not
+  under "Expected release days".
 - You shows three numbers (films rated, films loved, time watched) and the theme badges at once, and stands
   in two columns on a wide window. The stats screen is named "Your stats" and has no badges.
 - On a wide window the title and the field of Search, and the title and the views of My list, stand in the middle.
