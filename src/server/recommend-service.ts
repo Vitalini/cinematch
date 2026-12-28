@@ -23,6 +23,7 @@ import { requestDay } from './request-day.ts';
 import { REQUEST_PARTS, type Removal } from './request-parts.ts';
 import type { Runtime } from './runtime.ts';
 import { withProfile } from './session.ts';
+import { MAX_REQUEST } from './text-limits.ts';
 
 /** A Wikidata QID; the length cap keeps a long digit string out of the regex and the query. */
 const qid = z.string().max(16).regex(/^Q\d+$/, 'expected a Wikidata QID');
@@ -52,7 +53,7 @@ export const MAX_EXCLUDE = 100;
 export const recommendBody = z
   .object({
     moodId: z.enum(MOOD_IDS).optional(),
-    text: z.string().trim().min(1).max(300).optional(),
+    text: z.string().trim().min(1).max(MAX_REQUEST).optional(),
     maxRuntimeMin: z.number().int().min(30).max(400).optional(),
     company: z.enum(COMPANIES).optional(),
     familiarity: z.literal('less').optional(),

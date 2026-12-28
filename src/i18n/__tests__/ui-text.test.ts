@@ -111,6 +111,9 @@ describe('About page', () => {
     const credited = renderToStaticMarkup(createElement(AboutContent, { showTmdb: true }));
     expect(credited).toContain(t.about.tmdb);
     expect(credited).not.toContain(t.about.tmdbImages);
+    // The repository holds no logo: without the file the credit is words alone.
+    expect(credited).not.toContain('tmdb-logo.svg');
+    expect(renderToStaticMarkup(createElement(AboutContent, { showTmdb: true, showLogo: true }))).toContain('<img src="/tmdb-logo.svg"');
     expect(renderToStaticMarkup(createElement(AboutContent, { showTmdb: true, showImages: true }))).toContain(t.about.tmdbImages);
   });
 });

@@ -17,7 +17,7 @@ import { filmViews, tmdbShown } from '../../films.ts';
 import { requestDay } from '../../request-day.ts';
 import { createRuntime, warmUp, type Runtime } from '../../runtime.ts';
 import { COOKIE_NAME, signProfileId } from '../../session.ts';
-import { filmImagesOn, filmImagesShown, tmdbDisplayOn } from '../layer.ts';
+import { filmImagesOn, filmImagesShown, tmdbDisplayOn, tmdbLogoInPlace } from '../layer.ts';
 import { pageShowsImages } from '../page.ts';
 import { filmImageRoute } from '../route.ts';
 import { createImageStore, DAY_MS, filmImageStore, MIN_FREE_BYTES, pathTag, pictureKey } from '../store.ts';
@@ -79,7 +79,7 @@ describe('the switches', () => {
   it.each<[string, () => unknown, { images: boolean; rating: boolean }]>([
     ['no token', () => setSwitches({ token: '' }), { images: false, rating: false }],
     ['all of TMDB off', () => setSwitches({ display: 'off' }), { images: false, rating: false }],
-    ['no logo', () => rmSync(logo.path), { images: false, rating: true }],
+    ['no logo', () => { rmSync(logo.path); expect(tmdbLogoInPlace()).toBe(false); }, { images: false, rating: true }],
     ['images off', () => setSwitches({ images: 'off' }), { images: false, rating: true }],
     ['images not set', () => {}, { images: true, rating: true }],
     ['no fresh row with an image', async () => h.db.update(tmdbDisplay).set({ posterPath: null, backdropPath: null }), { images: false, rating: true }],

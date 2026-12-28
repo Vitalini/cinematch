@@ -524,6 +524,7 @@
 /* Results that are only the closest titles say so above the list. */
 .search-closest {
   margin-top: var(--space-2);
+  overflow-wrap: anywhere;
 }
 
 /* The status line after a film is added from search: the film, and Undo. */
@@ -824,6 +825,13 @@ html:has(.about-bar) {
   padding: var(--space-3);
   border-radius: var(--radius-l);
   background: var(--surface);
+}
+
+/* A script moves the focus here after "Show all": with a keyboard the ring says where it went. */
+.badges-list .badges-item:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: var(--focus-offset);
+  box-shadow: var(--focus-halo);
 }
 
 .badges-icon {
@@ -1600,7 +1608,8 @@ html:has(.about-bar) {
   }
 }
 
-@media (min-width: 1000px) and (max-width: 1289px) {
+/* Up to 1299 px: beside a scrollbar a text can still need its second line there. */
+@media (min-width: 1000px) and (max-width: 1299px) {
   .you .badges-item {
     min-height: 5.875rem;
   }
@@ -1657,12 +1666,21 @@ html:has(.about-bar) {
 }
 
 .link-row-name {
+  overflow-wrap: anywhere;
   font-weight: var(--weight-medium);
 }
 
 .link-row-value {
   color: var(--ink-muted);
   font-size: var(--text-s);
+}
+
+.link-row-long {
+  display: -webkit-box;
+  min-height: 2lh;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
 }
 
 .you .link-rows {
@@ -1805,6 +1823,11 @@ html:has(.about-bar) {
   .library > .view-switch {
     margin-inline: auto;
   }
+}
+
+/* The typed words stand in it, also a word wider than the screen. */
+.search-status {
+  overflow-wrap: anywhere;
 }
 
 .search-status:not(:has(.note, .state)) {

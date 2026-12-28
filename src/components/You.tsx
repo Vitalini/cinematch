@@ -93,7 +93,7 @@ export function You() {
             {t.you.knows}
           </h2>
           <ul className="link-rows">
-            <LinkRow href="/onboarding?about=edit" name={t.you.about} value={value((k) => aboutShort(k.birthYear, k.about))} testId="you-about" />
+            <LinkRow href="/onboarding?about=edit" name={t.you.about} value={value((k) => aboutShort(k.birthYear, k.about))} long testId="you-about" />
             <LinkRow href="/you/hidden" name={t.hidden.title} value={value((k) => t.you.hidden(k.hidden))} testId="you-hidden" />
             <LinkRow href="/you/data" name={t.reset.title} value={t.you.data} testId="you-data" />
           </ul>

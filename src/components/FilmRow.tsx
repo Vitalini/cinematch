@@ -1,7 +1,8 @@
 'use client';
 
 import { Sparkle } from 'lucide-react';
-import { useEffect, useRef, type ReactNode } from 'react';
+import { useEffect, useRef, type KeyboardEvent, type ReactNode } from 'react';
+import { closesOnEscape } from './escape.ts';
 import type { ArtFilm } from './film-art.ts';
 import { FilmArt } from './FilmArt.tsx';
 import { InlineMessage, type CardMessage } from './InlineMessage.tsx';
@@ -40,7 +41,7 @@ export interface FilmRowProps {
 /**
  * One film or series as a row: a crop of its picture and the text on the left, one labelled button on
  * the right. In a `scene` row they stand on the picture, and the detail and the message under it.
- * The picture and the text are one button that opens the row in place. When a pressed control leaves with a
+ * The picture and the text are one button that opens the row in place; Escape closes it and goes back to that button. When a pressed control leaves with a
  * change, the focus goes to the first control the row has then.
  */
 export function FilmRow({ id, title, art, artNear, scene = false, facts, line, end, action, onOpen, open = false, pane, children, message, gone = false, testId }: FilmRowProps) {
@@ -53,9 +54,14 @@ export function FilmRow({ id, title, art, artNear, scene = false, facts, line, e
     pressed.current = !next;
   }, [message, gone]);
 
+  const onKeyDown = (e: KeyboardEvent) => {
+    if (!open || pane || !onOpen || !closesOnEscape(e)) return;
+    row.current?.querySelector<HTMLElement>('.film-row-open')?.focus();
+    onOpen();
+  };
   const part = (name: string) => `row-${id}-${name}`;
   return (
-    <li ref={row} className="film-row" data-testid={testId} onClickCapture={() => (pressed.current = true)}>
+    <li ref={row} className="film-row" data-testid={testId} onClickCapture={() => (pressed.current = true)} onKeyDown={onKeyDown}>
       <div className={scene ? 'film-row-scene scene-row on-night' : 'film-row-head'}>
         {scene && art && (
           <div className="scene-row-art">

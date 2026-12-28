@@ -16,6 +16,7 @@ Check what the parser, data and age rules can miss.
 - **Typed conditions follow a fixed grammar.** After "no horror, thriller" the thriller is a wish, because a
   comma alone starts a new one; "no horror or thriller" refuses both. A refusal the grammar does not know is
   named as not used and never guessed, so a wish joined to it with "and" is lost too: "nothing new and scary" sets no limit. "No violence", "at least 90 minutes" and "between 90 and 120 minutes" are named as not used.
+- **A request holds at most 300 characters**, and a title search 100. The field says when it is full.
 - **"Less widely known" beside other words** also ranks by the words themselves. The control in the form
   only sets the bound, so the order can differ.
 - **The line about a typed service knows a fixed list of names**, such as Netflix and Hulu. A request with

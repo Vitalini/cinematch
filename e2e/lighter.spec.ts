@@ -466,6 +466,32 @@ test('the limits line names the limits and opens them in place', async ({ page }
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
 });
 
+test('Escape closes "More about this film" and goes back to its button', async ({ page }) => {
+  await page.goto('/');
+  await mood(page, 'cozy');
+  const card = await showPick(page, 0);
+  const more = card.getByTestId('card-more');
+  await card.getByTestId('card-details').getByRole('radio').first().focus();
+  await page.keyboard.press('Escape');
+  await expect(card.getByTestId('card-details')).toBeHidden();
+  await expect(more).toHaveAttribute('aria-expanded', 'false');
+  await expect(more).toBeFocused();
+  await expect(more).toBeInViewport({ ratio: 1 });
+  // It only closes: on a closed detail the key does nothing.
+  await page.keyboard.press('Escape');
+  await expect(more).toHaveAttribute('aria-expanded', 'false');
+});
+
+test('Escape closes the limits and goes back to their button', async ({ page }) => {
+  await page.goto('/');
+  const toggle = page.getByTestId('filters-toggle');
+  await toggle.press('Enter');
+  await page.getByRole('radio', { name: t.runtime.any, exact: true }).focus();
+  await page.keyboard.press('Escape');
+  await expect(page.getByTestId('filters-panel')).toBeHidden();
+  await expect(toggle).toBeFocused();
+});
+
 test.describe('laptop', () => {
   test.use({ viewport: { width: 1440, height: 900 }, isMobile: false, hasTouch: false });
   test('the request folds into one line, and the other four films stand to the right of the open one', async ({ page }) => {

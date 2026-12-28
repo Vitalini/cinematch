@@ -1,5 +1,7 @@
 import { t } from '../src/i18n/index.ts';
 import { expect, test, type Page } from '@playwright/test';
+import { aboutShort } from '../src/components/about-sentence.ts';
+import { EMPTY_ABOUT } from '../src/server/about-answers.ts';
 import { fillProfile } from './consumer-routes.ts';
 import { settled } from './paint.ts';
 
@@ -127,7 +129,61 @@ test('six badges show at once, the earned and the closest first, and "Show all" 
   await expect(badges).toHaveCount(6);
 });
 
-for (const width of [360, 1120, 1280]) {
+for (const viewport of [{ width: 390, height: 844 }, { width: 1290, height: 800 }]) {
+  test(`with the keyboard "Show all" goes to the first new badge at ${viewport.width} px, and "Show fewer" back to its button`, async ({ page }) => {
+    await page.setViewportSize(viewport);
+    await fillProfile(page);
+    await page.goto('/you');
+    await expect(page.getByTestId('badge')).toHaveCount(6);
+    const toggle = page.getByTestId('badges').getByRole('button');
+    await toggle.focus();
+    await page.keyboard.press('Enter');
+    const seventh = page.getByTestId('badge').nth(6);
+    await expect(seventh).toBeFocused();
+    await expect(seventh).toHaveAttribute('tabindex', '-1');
+    await expect(seventh).toBeInViewport({ ratio: 1 });
+    await expect(seventh).not.toHaveCSS('outline-style', 'none');
+    await page.keyboard.press('Tab');
+    await expect(toggle).toBeFocused();
+    await page.keyboard.press('Enter');
+    await expect(page.getByTestId('badge')).toHaveCount(6);
+    await expect(toggle).toBeFocused();
+    await expect(toggle).toBeInViewport({ ratio: 1 });
+  });
+}
+
+test('with the mouse the first new badge takes the focus without a ring', async ({ page }) => {
+  await fillProfile(page);
+  await page.goto('/you');
+  await expect(page.getByTestId('badge')).toHaveCount(6);
+  await page.getByTestId('badges').getByRole('button').click();
+  const seventh = page.getByTestId('badge').nth(6);
+  await expect(seventh).toBeFocused();
+  await expect(seventh).toHaveCSS('outline-style', 'none');
+});
+
+for (const width of [320, 390, 1000, 1440]) {
+  test(`long answers of "About you" take two lines at ${width} px, and are whole for a screen reader`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await fillProfile(page);
+    const about = { ...EMPTY_ABOUT, lovedGenres: ['documentary', 'animation', 'fantasy'], watchWith: ['alone', 'partner', 'kids'] } as const;
+    expect((await page.request.patch('/api/v1/profile', { data: { birthYear: 1987, about } })).ok()).toBe(true);
+    let release!: () => void;
+    const held = new Promise<void>((resolve) => { release = resolve; });
+    await page.route('**/api/v1/profile', async (route) => { await held; await route.continue(); });
+    await page.goto('/you');
+    await settled(page);
+    const tops = () => page.locator('.link-row, .you-theme').evaluateAll((els) => els.map((el) => Math.round(el.getBoundingClientRect().top)));
+    const before = await tops();
+    release();
+    const whole = aboutShort(1987, { ...about, lovedGenres: [...about.lovedGenres], watchWith: [...about.watchWith] });
+    await expect(page.getByTestId('you-about')).toHaveAccessibleName(new RegExp(whole.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')));
+    await settled(page);
+    expect(await tops()).toEqual(before);
+  });
+}
+
+for (const width of [360, 1120, 1280, 1290, 1300, 1365, 1440]) {
   test(`the longest texts of earned badges move nothing at ${width} px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });
     let release!: () => void;
@@ -136,6 +192,8 @@ for (const width of [360, 1120, 1280]) {
     await page.route('**/api/v1/badges', async (route) => { await held; await route.fulfill({ json: badges }); });
     await page.goto('/you');
     await expect(you(page)).toHaveAttribute('data-state', 'ready');
+    // The room that the scrollbar of a computer takes from the page.
+    if (width >= 1290) await page.addStyleTag({ content: 'html { padding-right: 17px }' });
     await settled(page);
     const list = async () => (await page.locator('.badges-list').boundingBox())!.height;
     const before = await list();
@@ -150,13 +208,14 @@ for (const width of [320, 390, 640, 1000, 1440]) {
   test(`nothing on You moves when its answers come at ${width} px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });
     await fillProfile(page);
+    expect((await page.request.patch('/api/v1/profile', { data: { birthYear: 1987, about: { ...EMPTY_ABOUT, lovedGenres: ['fantasy'], watchWith: ['alone'] } } })).ok()).toBe(true);
     let release!: () => void;
     const held = new Promise<void>((resolve) => { release = resolve; });
     await page.route(/\/api\/v1\/(profile|stats|badges)$/, async (route) => { await held; await route.continue(); });
     await page.goto('/you', { waitUntil: 'domcontentloaded' });
     await expect(page.getByTestId('badges-loading')).toBeVisible();
     await settled(page);
-    const tops = () => page.locator('.you-metrics, .badges, .badges-list, .badges > .button, .you-lists').evaluateAll((els) => els.map((el) => Math.round(el.getBoundingClientRect().top)));
+    const tops = () => page.locator('.you-metrics, .badges, .badges-list, .badges > .button, .you-lists, .link-row, .you-theme').evaluateAll((els) => els.map((el) => Math.round(el.getBoundingClientRect().top)));
     const before = await tops();
     release();
     await expect(page.getByTestId('badge').first()).toBeVisible();

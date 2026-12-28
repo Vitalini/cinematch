@@ -96,6 +96,8 @@ test(`with ${SWITCH}=off beside a token every screen is the one without a token`
   }
   await both((page) => askMood(page));
   await expect(off.getByTestId('tmdb-credit').filter({ visible: true })).toHaveCount(RATED ? 1 : 0);
+  // The logo file is there in these runs, so the credit has its picture.
+  if (RATED) await expect.poll(() => off.locator('.tmdb-logo-small').filter({ visible: true }).evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0);
   await same('the picks of a mood');
 
   expect(asked).toEqual([]);

@@ -7,7 +7,9 @@ import { t } from '../i18n/index.ts';
 import type { SearchAnswer, SearchHit, SeedFilm } from '../server/api.ts';
 import type { RatingLevel } from '../server/rating.ts';
 import type { PersonHit } from '../server/search.ts';
+import { cleanQuery, MAX_QUERY } from '../server/text-limits.ts';
 import { api, isAbort } from './api-client.ts';
+import { FieldFull } from './FieldFull.tsx';
 import { filmFacts } from './film-label.ts';
 import { marksOf } from './film-taps.ts';
 import { DetailSection, FilmDetail } from './FilmDetail.tsx';
@@ -108,7 +110,7 @@ export function SearchResults({ initial: first, person, loved }: { initial: Sear
   useLayoutEffect(() => setRecent(recentSearches()), []);
   useEffect(() => {
     // The browser's Back returns to the page as it first came, with the words typed since in the address.
-    const typed = new URLSearchParams(window.location.search).get('q')?.trim() ?? '';
+    const typed = cleanQuery(new URLSearchParams(window.location.search).get('q'));
     if (initial !== first && typed === first.query) search('');
     else if (!person && typed !== initial.query) {
       setQ(typed);
@@ -127,7 +129,7 @@ export function SearchResults({ initial: first, person, loved }: { initial: Sear
         </label>
         <div className="text-row">
           <Search className="icon" aria-hidden="true" />
-          <input id={id} ref={field} name="q" className="search-input" type="search" value={q} placeholder={t.search.fieldLabel} autoComplete="off" enterKeyHint="search" onChange={(e) => type(e.target.value)} />
+          <input id={id} ref={field} name="q" className="search-input" type="search" value={q} maxLength={MAX_QUERY} placeholder={t.search.fieldLabel} autoComplete="off" enterKeyHint="search" onChange={(e) => type(e.target.value)} />
           <button type="submit" className="button">
             {t.search.submit}
             <ArrowRight className="icon" aria-hidden="true" />
@@ -136,6 +138,9 @@ export function SearchResults({ initial: first, person, loved }: { initial: Sear
         <p className="help" aria-live="polite" data-testid="search-scope">
           {short && query.length < MIN_QUERY ? t.search.short : suitability ? t.search.limited[suitability] : t.search.help}
         </p>
+        <div aria-live="polite">
+          <FieldFull field={id} text={q} max={MAX_QUERY} />
+        </div>
       </form>
 
       {load.status === 'idle' && recent.length > 0 && (

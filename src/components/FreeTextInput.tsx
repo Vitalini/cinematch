@@ -3,6 +3,8 @@
 import { ArrowRight, Sparkle } from 'lucide-react';
 import { useId, useState, type FormEvent, type Ref } from 'react';
 import { t } from '../i18n/index.ts';
+import { MAX_REQUEST } from '../server/text-limits.ts';
+import { FieldFull } from './FieldFull.tsx';
 
 /** One letter says nothing about a film. */
 const MIN_TEXT = 2;
@@ -34,7 +36,7 @@ export function FreeTextInput({ text, onChange, onSubmit, ref }: { text: string;
           className="text-input"
           type="text"
           value={text}
-          maxLength={300}
+          maxLength={MAX_REQUEST}
           placeholder={t.tonight.textPlaceholder}
           autoComplete="off"
           enterKeyHint="search"
@@ -54,6 +56,7 @@ export function FreeTextInput({ text, onChange, onSubmit, ref }: { text: string;
             {t.tonight.textShort}
           </p>
         )}
+        <FieldFull field={id} text={text} max={MAX_REQUEST} />
       </div>
     </form>
   );

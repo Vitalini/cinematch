@@ -15,7 +15,7 @@ const TMDB_STAFF = ['https://www.themoviedb.org/talk/6ac52980139e3595c9d6817c', 
 const EXTERNAL = { target: '_blank', rel: 'noopener noreferrer' } as const;
 
 /** The About page body. The TMDB notice shows only when TMDB data is shown anywhere, and what it says of images only when they show. */
-export function AboutContent({ showTmdb, showImages = false }: { showTmdb: boolean; showImages?: boolean }) {
+export function AboutContent({ showTmdb, showLogo = false, showImages = false }: { showTmdb: boolean; showLogo?: boolean; showImages?: boolean }) {
   const a = t.about;
   return (
     <div className="prose">
@@ -82,7 +82,7 @@ export function AboutContent({ showTmdb, showImages = false }: { showTmdb: boole
                   <span className="visually-hidden">{a.newTab}</span>
                 </a>
               </h3>
-              <img src="/tmdb-logo.svg" alt={a.tmdbLogoAlt} className="tmdb-logo" />
+              {showLogo && <img src="/tmdb-logo.svg" alt={a.tmdbLogoAlt} className="tmdb-logo" />}
               <a className="licence" href={TMDB_TERMS} {...EXTERNAL}>
                 {a.tmdbTerms}
                 <span className="visually-hidden">{a.newTab}</span>

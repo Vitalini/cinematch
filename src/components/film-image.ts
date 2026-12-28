@@ -6,6 +6,11 @@ const PageShowsImages = createContext(false);
 export const FilmImagesProvider = PageShowsImages.Provider;
 export const useFilmImages = () => useContext(PageShowsImages);
 
+const LogoInPlace = createContext(false);
+/** Whether the server has the file of the TMDB logo. Without it the credit of a rating is words alone. */
+export const TmdbLogoProvider = LogoInPlace.Provider;
+export const useTmdbLogo = () => useContext(LogoInPlace);
+
 const RATIO: Record<ImageKind, number> = { poster: 2 / 3, backdrop: 16 / 9 };
 /** A file this much narrower than the place still looks sharp in it. */
 const CLOSE = 0.94;

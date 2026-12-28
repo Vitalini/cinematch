@@ -16,6 +16,11 @@ describe('the recent searches of a browser', () => {
     expect(recentSearches()).toEqual([]);
   });
 
+  it('holds a longer text of an earlier version as it is searched, once', () => {
+    store.set('cinematch.recent-searches', JSON.stringify([`${'a'.repeat(100)}b`, 'dune', `${'a'.repeat(100)}c`]));
+    expect(recentSearches()).toEqual(['a'.repeat(100), 'dune']);
+  });
+
   it('is empty when the stored value is damaged or the storage is blocked', () => {
     store.set('cinematch.recent-searches', '{"a"');
     expect(recentSearches()).toEqual([]);
