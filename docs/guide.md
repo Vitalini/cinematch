@@ -93,7 +93,8 @@ Tap the checked level to clear it. Rated films count as seen and leave the next 
 "It was OK" keeps a film out of the picks without steering your taste.
 
 **Taste**: about 30 well-known films, title search and theme packs of up to 24 films. Every tap
-saves at once; Show my picks works at any count. Each theme has badges for 10 rated and 10 loved.
+saves at once; Show my picks works at any count. Each theme has badges for 10 rated and 10 loved;
+the **You** screen shows them.
 
 1. Open **Taste**. Rate the films you have seen and leave the rest.
 2. Choose a theme pack, or tap **Find a film** to add one by title.
@@ -132,17 +133,20 @@ For a series, choose **Seen in full** or **Some seasons**, then a rating. Series
 
 Hidden films are under **You**. "Show again" lets one come back.
 
-**Stats**: films and series seen, time watched, a three-way rating split, badges, most-loved
+**You** shows the films you rated, the films you loved, the time you watched and your badges. The
+time is left out when a title you have seen has no known length.
+
+**Your stats**: films and series seen, time watched, a three-way rating split, most-loved
 genres, favourite genres, directors, actors and decades.
 
-Open Stats from **You → Your stats and badges**. The time of series is marked "about" where it is
+Open it from **You → Your stats**. The time of series is marked "about" where it is
 [an estimate](limitations.md#series).
 
 <p align="center">
   <picture>
     <source media="(max-width: 640px)" srcset="../.github/assets/stats-phone-dark.webp">
     <img src="../.github/assets/stats-dark.webp" width="800"
-         alt="Stats: five films seen, the time watched, and the split of loved, OK and not for me.">
+         alt="Your stats: five films seen, the time watched, and the split of loved, OK and not for me.">
   </picture>
 </p>
 
@@ -172,7 +176,7 @@ streams now. [Release lists](releases.md) holds the rules and the daily refresh.
 </p>
 
 **Where to watch** is another, optional section in the film details. It names the services of your region when they
-are known. [Turn it on](configuration.md#where-to-watch). Services never filter the picks.
+are known. The region starts from the languages or the time zone of your browser, and you can change it there. [Turn it on](configuration.md#where-to-watch). Services never filter the picks.
 
 ## Themes, phone and data
 

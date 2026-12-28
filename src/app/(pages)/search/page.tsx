@@ -22,7 +22,7 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
   const [person, loved] = await Promise.all([personId ? searchPerson(rt, profileId, personId) : null, lovedSeeds(rt, profileId)]);
   const answer = person ? { query: '', results: person.results, people: [], closest: false, suitability: person.suitability } : await searchTitles(rt, profileId, cleanQuery(one(params.q)));
   return (
-    <div className="library">
+    <div className="library search-a">
       <section className="hero hero-compact" aria-labelledby="search-title">
         <h1 className="page-title" id="search-title">
           {t.search.title}

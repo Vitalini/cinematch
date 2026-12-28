@@ -15,6 +15,7 @@ Check what you may reuse and how to credit it.
 | [`BAAI/bge-base-en-v1.5`](https://huggingface.co/BAAI/bge-base-en-v1.5) | text embeddings | MIT | no (downloaded at setup) |
 | TMDB (optional) | a rating and the services of a film (data of JustWatch) in the film details, and film images, display only | [TMDB API terms](https://www.themoviedb.org/api-terms-of-use), non-commercial, with your own token | never |
 | MovieLens `ml-latest-small` (optional) | an extra offline check | GroupLens, research use | never |
+| [IANA time zone database](https://www.iana.org/time-zones) (`zone.tab`) | the country of a time zone, for the first region of "Where to watch" | public domain | yes, as a table in `src/components/zone-regions.ts` |
 | Manrope (`@fontsource-variable`) | typeface | SIL Open Font License 1.1 | via npm |
 | Lucide (`lucide-react`) | icons | ISC | via npm |
 

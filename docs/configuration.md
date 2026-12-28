@@ -81,8 +81,12 @@ All of them are off by default.
   so: "Watch data by JustWatch, through TMDB".
   - `npm run tmdb:enrich` stores the services of all regions, so nobody is asked about one film or one region
     later. An installation that had the TMDB layer before must run it once more. Until then no film has the section.
-  - You choose the region on the first film. CineMatch does not guess it. It stays in the storage of your
-    browser, not in your profile, and goes only to your own server. In development mode (`npm run dev`) that
+  - The region starts from your browser: the first of its languages that names a region (`en-CA` is Canada),
+    else its time zone. The page works this out itself. It uses no IP address, asks for no location and stores nothing.
+    The section says "Region from your browser". When the browser names no region, it asks you to choose one.
+  - The browser can be wrong: one set to `en-US` in another country starts with the United States. Change the
+    region in the section. Your choice always wins and stays in the storage of your browser, not in your profile.
+  - The region goes only to your own server. In development mode (`npm run dev`) that
     server prints each request with its region in its own terminal.
   - The section shows the day of the data. After 30 days the data is not shown, so run the command every 25
     days: it renews all services older than 15 days. "No service known" means that the data names none, not that no service has the film.

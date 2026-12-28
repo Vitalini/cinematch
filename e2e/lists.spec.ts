@@ -189,6 +189,22 @@ test('the saved films sort by the chosen order', async ({ page }) => {
   await expect(titles).toHaveText([...newest].sort((a, b) => a.localeCompare(b, 'en')));
 });
 
+test('the title and the views stand in the middle on a wide window, and at the start on a narrower one', async ({ page }) => {
+  await page.goto('/list');
+  const views = page.getByRole('navigation', { name: t.lists.views.label });
+  const align = () => page.locator('#list-title').evaluate((el) => getComputedStyle(el).textAlign);
+  const off = async () => {
+    const [box, screen] = [(await views.boundingBox())!, (await page.locator('.library').boundingBox())!];
+    return Math.round(Math.abs(box.x + box.width / 2 - screen.x - screen.width / 2));
+  };
+  await page.setViewportSize({ width: 1290, height: 800 });
+  expect([await align(), await off()]).toEqual(['center', 0]);
+  expect((await views.boundingBox())!.width).toBe(420);
+  await page.setViewportSize({ width: 999, height: 800 });
+  expect(await align()).toBe('start');
+  expect(await off()).toBeGreaterThan(100);
+});
+
 for (const width of [390, 320]) {
   test(`a History row is compact on a ${width} px phone and opens in place`, async ({ page }) => {
     await page.setViewportSize({ width, height: 844 });

@@ -1,5 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { WATCH_REGIONS } from '../../data/tmdb/watch.ts';
 import { t } from '../../i18n/index.ts';
+import { regionOfZone } from '../zone-regions.ts';
 
 const KEY = 'cinematch.watch-region';
 
@@ -18,12 +20,44 @@ const load = async () => {
   vi.resetModules();
   return import('../watch-region.ts');
 };
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+});
 
 describe('the region of the services', () => {
-  it.each([[null, null], ['', null], ['XX', null], ['ca', null], ['CA', 'CA']])('stored %s reads as %s: no region is guessed', async (stored, region) => {
+  it.each([[null, null], ['', null], ['XX', null], ['ca', null], ['CA', 'CA']])('stored %s reads as %s', async (stored, region) => {
     browser(stored);
     expect((await load()).readWatchRegion()).toBe(region);
+  });
+
+  // The test server runs in one zone; the browser of a person can be in any.
+  const settings = (languages: string[], timeZone: string) => {
+    vi.stubGlobal('navigator', { languages });
+    vi.spyOn(Intl.DateTimeFormat.prototype, 'resolvedOptions').mockReturnValue({ timeZone } as Intl.ResolvedDateTimeFormatOptions);
+  };
+
+  it.each([
+    ['the region of the language', ['en-CA', 'fr-FR'], 'Europe/Paris', 'CA'],
+    ['the first language that has a region', ['en', 'zh-Hant-TW', 'en-US'], 'Europe/Paris', 'TW'],
+    ['the time zone for a language alone', ['en', 'uk'], 'America/Toronto', 'CA'],
+    ['the time zone for a region that is no country', ['es-419'], 'America/Argentina/Buenos_Aires', 'AR'],
+    ['the time zone for a broken language', ['not a language'], 'Asia/Tokyo', 'JP'],
+    ['the time zone by the older name', [], 'Asia/Calcutta', 'IN'],
+    ['nothing for a language alone and no country', ['en'], 'UTC', null],
+    ['nothing for an unknown zone', ['fr'], 'Europe/Nowhere', null],
+  ])('comes from the browser: %s', async (_, languages, zone, region) => {
+    const store = browser(null);
+    settings(languages, zone);
+    const { browserRegion, readWatchRegion } = await load();
+    expect(browserRegion()).toBe(region);
+    expect(readWatchRegion()).toBeNull();
+    expect(store.size).toBe(0);
+  });
+
+  it('is known for every time zone with a country', () => {
+    const none = Intl.supportedValuesOf('timeZone').filter((zone) => !WATCH_REGIONS.has(regionOfZone(zone) ?? ''));
+    expect(none.filter((zone) => !/^(?:Etc\/|UTC$|GMT$)/.test(zone))).toEqual([]);
   });
 
   it('is kept in the browser', async () => {

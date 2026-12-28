@@ -33,15 +33,15 @@ function useWatch(filmId: string, region: string | null, visits: number) {
 }
 
 /**
- * The services that show a film in the region this browser keeps. Without a region it only asks for
- * one. The place of the answer is there before the answer, so nothing under it moves. Every state
- * that names a service also names JustWatch.
+ * The services that show a film in the region a person chose, else in the one the browser names.
+ * Without a region it only asks for one. The place of the answer is there before the answer, so
+ * nothing under it moves. Every state that names a service also names JustWatch.
  */
 export function WhereToWatch({ film }: { film: { id: string; title: string } }) {
   const id = useId();
   const box = useRef<HTMLElement>(null);
   const [visits, setVisits] = useState(0);
-  const region = useWatchRegion();
+  const { region, chosen } = useWatchRegion();
   const { answer, retry } = useWatch(film.id, region, visits);
 
   useEffect(() => {
@@ -59,7 +59,7 @@ export function WhereToWatch({ film }: { film: { id: string; title: string } }) 
         {t.watch.title}
       </h4>
       <div className="watch-region">
-        <label htmlFor={`${id}-region`}>{region ? t.watch.changeRegion : t.watch.chooseRegion}</label>
+        <label htmlFor={`${id}-region`}>{chosen ? t.watch.changeRegion : region ? t.watch.browserRegion : t.watch.chooseRegion}</label>
         <select id={`${id}-region`} className="select" value={region ?? ''} onChange={(e) => chooseWatchRegion(e.target.value)}>
           {!region && <option value="">{t.watch.noRegion}</option>}
           {regions.map(({ code, name }) => (

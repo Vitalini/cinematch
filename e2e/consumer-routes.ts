@@ -11,7 +11,7 @@ export const CONSUMER_ROUTES: ReadonlyArray<readonly [path: string, ready: strin
   ['/list?view=history', '[data-testid="list-film"]'],
   ['/?like=Q20382729', '[data-testid="film-card"]'],
   ['/stats', '[data-testid="stats-film-ratings"]'],
-  ['/you', '[data-testid="you"][data-state="ready"]'],
+  ['/you', '[data-testid="you"][data-state="ready"] [data-testid="badge"]'],
   ['/you/hidden', '[data-testid="hidden-film"]'],
   ['/you/data', '[data-testid="reset"]'],
   ['/new-releases', '[data-testid="release-list"][aria-busy="false"]'],

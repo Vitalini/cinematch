@@ -1,9 +1,13 @@
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { t } from '../../i18n/index.ts';
 import { EMPTY_ABOUT } from '../../server/about-answers.ts';
 import { aboutShort } from '../about-sentence.ts';
 import type { ListEntry, ProfileListsData } from '../feedback-client.ts';
 import { deletionText } from '../ResetProfile.tsx';
+import { YouMetrics, type Load } from '../You.tsx';
+import type { Stats } from '../../server/stats.ts';
 
 describe('the About you row', () => {
   it('names the year, the loved genres and the company, each only when answered', () => {
@@ -30,4 +34,31 @@ describe('what a deletion takes', () => {
   });
 
   it('keeps the general wording for an empty profile', () => expect(deletionText(none)).toBe(t.reset.confirmBody));
+});
+
+describe('the three numbers', () => {
+  const stats = (time: Partial<Stats['time']> = {}): Load<Stats> => ({
+    status: 'ready',
+    data: { levels: { films: { loved: 12, ok: 9, notForMe: 3 }, series: { loved: 4, ok: 0, notForMe: 0 } }, time: { filmsMissingRuntime: 0, seriesMissingTime: 0, totalMinutes: 2700, estimated: false, ...time } } as Stats,
+  });
+  const render = (load: Load<Stats>) => renderToStaticMarkup(createElement(YouMetrics, { rated: { status: 'ready', data: 24 }, stats: load }));
+
+  it('counts rated and loved films, and the time watched', () => {
+    const html = render(stats());
+    for (const shown of ['>24<', '>12<', '>1 d 21 h<']) expect(html).toContain(shown);
+    expect(html).not.toContain(t.stats.about);
+  });
+
+  it('says "about" before an estimated time', () => expect(render(stats({ estimated: true }))).toContain(`${t.stats.about} </span>1 d 21 h`));
+
+  it('leaves out a time that does not count every title', () => {
+    expect(render(stats({ filmsMissingRuntime: 1 }))).not.toContain(t.stats.time);
+    expect(render(stats({ seriesMissingTime: 1 }))).not.toContain(t.stats.time);
+  });
+
+  it('shows no zero for numbers that did not load', () => {
+    const html = render({ status: 'error', message: t.stats.error });
+    expect(html).toContain('>24<');
+    expect(html.match(new RegExp(t.you.failedValue, 'g'))).toHaveLength(2);
+  });
 });

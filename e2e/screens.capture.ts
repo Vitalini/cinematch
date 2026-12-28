@@ -181,7 +181,7 @@ const STATES: readonly State[] = [
   { name: 'releases-short', open: async (page) => { await page.goto('/new-releases?company=kids'); await expect(page.getByTestId('releases-rated-only')).toBeVisible(); } },
   { name: 'releases-closed', open: async (page) => { await page.goto('/new-releases?view=soon&company=kids'); await expect(page.getByTestId('releases-soon-closed')).toBeVisible(); } },
   { name: 'list-empty', open: async (page) => { await page.goto('/list'); await expect(page.getByTestId('no-profile')).toBeVisible(); } },
-  { name: 'you-home', whole: true, open: async (page) => { await fillProfile(page); await page.goto('/you'); await expect(page.getByTestId('you')).toHaveAttribute('data-state', 'ready'); } },
+  { name: 'you-home', whole: true, open: async (page) => { await fillProfile(page); await page.goto('/you'); await expect(page.getByTestId('you')).toHaveAttribute('data-state', 'ready'); await expect(page.getByTestId('badges')).toBeVisible(); await expect(page.getByTestId('you-time')).toHaveText(/\d/); } },
   { name: 'hidden-films', open: async (page) => { await fillProfile(page); await page.goto('/you/hidden'); await expect(page.getByTestId('hidden-film').first()).toBeVisible(); } },
   { name: 'stats-filled', whole: true, open: async (page) => { await fillProfile(page); await page.goto('/stats'); await expect(page.getByTestId('stats-film-ratings')).toBeVisible(); } },
   { name: 'about-page', whole: true, open: async (page) => { await page.goto('/about'); await expect(page.locator('h1')).toBeVisible(); } },

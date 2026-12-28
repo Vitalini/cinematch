@@ -339,7 +339,7 @@ test('when the films do not load after a saved year, Taste shows the error alone
   expect(await shown()).not.toEqual(before);
 });
 
-test('Drama loads its pack and ten ratings earn Drama Explorer on Taste and Stats', async ({ page }) => {
+test('Drama loads its pack and ten ratings earn Drama Explorer on Taste and You', async ({ page }) => {
   await startProfile(page);
   await page.goto('/onboarding');
   await page.getByTestId('about-step').getByTestId('about-skip').click();
@@ -381,10 +381,11 @@ test('Drama loads its pack and ten ratings earn Drama Explorer on Taste and Stat
   await expect(rows).toHaveCount(6);
   await expect(page.getByTestId('badge-won')).toHaveCount(0);
   await expect(page.getByTestId('pack-default')).toHaveAttribute('aria-pressed', 'true');
-  await page.goto('/stats');
+  await page.goto('/you');
   const badge = page.getByTestId('badge').and(page.locator('[data-badge="drama:rated"]'));
   await expect(badge).toHaveAttribute('data-earned', 'true');
   await expect(badge.getByTestId('badge-progress')).toHaveText(t.badges.progress(10, 10));
+  await page.goto('/stats');
   await expect(page.getByTestId('stats-film-ratings').locator('[data-level="ok"]')).toContainText(t.stats.levelCount(10, 100));
 });
 

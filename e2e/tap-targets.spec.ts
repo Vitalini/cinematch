@@ -141,6 +141,7 @@ test('every control is at least 44 px in its smaller side on a 390 px phone', as
 
   await page.goto('/you');
   await expect(page.getByTestId('you')).toHaveAttribute('data-state', 'ready');
+  await expect(page.getByTestId('badges')).toBeVisible();
   await expectTapTargets(page, 'you');
 
   expect((await page.request.post('/api/v1/reactions', { data: { filmId: 'Q190908', kind: 'hide' } })).ok()).toBe(true);

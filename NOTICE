@@ -37,6 +37,8 @@ Data (downloaded and built locally into data/, not committed)
 Committed data
 - fixtures/catalog/: public facts from Wikidata (CC0), short synopses written for this project,
   and vectors computed from those synopses and the project's own mood prompts.
+- src/components/zone-regions.ts: the country of each time zone, from zone.tab of the IANA time zone
+  database (https://www.iana.org/time-zones), which is in the public domain.
 - eval/golden/: queries and fit/miss labels written for this project, keyed by Wikidata QID.
 - .github/assets/: screenshots of the app with the fixture catalogue. Their synopses were written for this
   project and their scenes are drawn by the app. They hold no film posters and no images of a data provider.

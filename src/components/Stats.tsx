@@ -6,14 +6,13 @@ import { useEffect, useState, type CSSProperties, type ReactNode } from 'react';
 import { formatDuration, genreLabel, t } from '../i18n/index.ts';
 import type { GenreFavourite, Levels, PersonFavourite, Stats as StatsData } from '../server/stats.ts';
 import { api, isAbort } from './api-client.ts';
-import { Badges, type Badge } from './Badges.tsx';
 import { LOAD_LIMIT_MS, LOAD_SLOW_MS, LoadError, loadErrorText, SlowNote, useSlow } from './LoadState.tsx';
 import { LEVEL_ICONS } from './RatingChoice.tsx';
 import { AboutSummary } from './AboutSummary.tsx';
 import type { AboutYou } from '../server/about-answers.ts';
 import { RATING_LEVELS } from '../server/rating.ts';
 
-export type StatsLoad = { status: 'loading' } | { status: 'error'; message: string } | { status: 'ready'; stats: StatsData; badges: Badge[]; about: AboutYou | null };
+export type StatsLoad = { status: 'loading' } | { status: 'error'; message: string } | { status: 'ready'; stats: StatsData; about: AboutYou | null };
 
 /** Bars as plain CSS: each bar's length is its share of the largest value, and the value is written beside it. */
 const share = (n: number, max: number) => ({ '--share': max > 0 ? n / max : 0 }) as CSSProperties;
@@ -26,8 +25,8 @@ export function Stats() {
   useEffect(() => {
     const ctrl = new AbortController();
     const init = { signal: ctrl.signal, timeoutMs: LOAD_LIMIT_MS };
-    Promise.all([api<StatsData>('/api/v1/stats', init), api<Badge[]>('/api/v1/badges', init), api<{ about: AboutYou | null }>('/api/v1/profile', init)])
-      .then(([stats, badges, profile]) => { if (!ctrl.signal.aborted) setLoad({ status: 'ready', stats, badges, about: profile.about }); })
+    Promise.all([api<StatsData>('/api/v1/stats', init), api<{ about: AboutYou | null }>('/api/v1/profile', init)])
+      .then(([stats, profile]) => { if (!ctrl.signal.aborted) setLoad({ status: 'ready', stats, about: profile.about }); })
       .catch((err) => !ctrl.signal.aborted && !isAbort(err) && setLoad({ status: 'error', message: loadErrorText(err, t.stats.error) }));
     return () => ctrl.abort();
   }, [attempt]);
@@ -106,11 +105,6 @@ export function StatsView({ load, onRetry }: { load: StatsLoad; onRetry(): void 
       <div className="stats-grid">
         {ratedAny(s.levels.films) && <RatingSplit levels={s.levels.films} title={t.stats.filmRatings} testId="stats-film-ratings" />}
         {ratedAny(s.levels.series) && <RatingSplit levels={s.levels.series} title={t.stats.seriesRatings} testId="stats-series-ratings" />}
-      </div>
-
-      <div>
-        <Badges badges={load.badges} />
-        <Link className="button button-ghost" href="/onboarding" data-testid="stats-earn-badges">{t.stats.earnBadges}</Link>
       </div>
 
       {hasSeries && (
