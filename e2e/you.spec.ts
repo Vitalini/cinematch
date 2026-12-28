@@ -127,7 +127,7 @@ test('six badges show at once, the earned and the closest first, and "Show all" 
   await expect(badges).toHaveCount(6);
 });
 
-for (const width of [390, 1000, 1440]) {
+for (const width of [320, 390, 640, 1000, 1440]) {
   test(`nothing on You moves when its answers come at ${width} px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });
     await fillProfile(page);

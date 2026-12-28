@@ -1505,6 +1505,13 @@ html:has(.about-bar) {
   grid-auto-columns: minmax(0, auto);
 }
 
+/* So does every time on the narrowest phones: "9 h 33 min" stays on one line. */
+@media (max-width: 359px) {
+  .you-metrics {
+    grid-auto-columns: minmax(0, auto);
+  }
+}
+
 .you-metrics .stat-about {
   display: inline;
   font-size: var(--text-2xs);
@@ -1583,6 +1590,19 @@ html:has(.about-bar) {
   .you .badges-icon {
     width: var(--space-6);
     height: var(--space-6);
+  }
+}
+
+/* Where a badge is too narrow for its text, every panel has room for two lines, so nothing moves when the badges come. */
+@media (max-width: 359px), (min-width: 640px) and (max-width: 767px) {
+  .you .badges-item {
+    min-height: 5.375rem;
+  }
+}
+
+@media (min-width: 1000px) and (max-width: 1239px) {
+  .you .badges-item {
+    min-height: 5.875rem;
   }
 }
 
