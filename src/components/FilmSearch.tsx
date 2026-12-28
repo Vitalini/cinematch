@@ -3,7 +3,9 @@
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { t } from '../i18n/index.ts';
 import type { FilmView } from '../server/films.ts';
+import { MAX_QUERY } from '../server/text-limits.ts';
 import { api, isAbort } from './api-client.ts';
+import { FieldFull } from './FieldFull.tsx';
 import { titleAndYear } from './film-label.ts';
 
 const MIN_QUERY = 2;
@@ -105,6 +107,7 @@ export function FilmSearch({ label, placeholder, action, actionLabel, doneLabel,
           className="search-input"
           type="search"
           value={q}
+          maxLength={MAX_QUERY}
           placeholder={placeholder}
           autoComplete="off"
           onChange={(e) => {
@@ -126,6 +129,7 @@ export function FilmSearch({ label, placeholder, action, actionLabel, doneLabel,
       </div>
       <AddedStatus film={added} onUndo={undo} />
       <div aria-live="polite">
+        <FieldFull text={q} max={MAX_QUERY} />
         {short && (
           <p className="note" data-testid="film-search-short">
             {t.search.short}

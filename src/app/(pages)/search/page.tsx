@@ -3,9 +3,10 @@ import type { Metadata } from 'next';
 import { headers } from 'next/headers';
 import { SearchResults } from '../../../components/SearchResults.tsx';
 import { t } from '../../../i18n/index.ts';
-import { cleanQuery, lovedSeeds, searchPerson, searchTitles } from '../../../server/api.ts';
+import { lovedSeeds, searchPerson, searchTitles } from '../../../server/api.ts';
 import { getRuntime } from '../../../server/runtime.ts';
 import { signedProfileId } from '../../../server/session.ts';
+import { cleanQuery } from '../../../server/text-limits.ts';
 
 export const metadata: Metadata = { title: t.meta.searchTitle };
 export const runtime = 'nodejs';

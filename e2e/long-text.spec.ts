@@ -67,3 +67,21 @@ test('the request field says that it is full, until the text is shorter', async 
   await request(page).press('Backspace');
   await expect(note).toHaveCount(0);
 });
+
+test('the title field holds what the server reads and says that it is full', async ({ page }) => {
+  await page.goto('/search');
+  const note = page.getByTestId('text-full');
+  await field(page).focus();
+  await page.keyboard.insertText(`${'qzvmjk '.repeat(14)}Night in Kyoto`);
+  const kept = `${'qzvmjk '.repeat(14)}Ni`;
+  await expect(field(page)).toHaveValue(kept);
+  await expect(note).toHaveText(t.fieldFull(100));
+  await expect(page.getByTestId('search-empty')).toContainText(t.search.empty(kept));
+  await field(page).press('Backspace');
+  await expect(note).toHaveCount(0);
+
+  // An address can hold more than the field takes.
+  await page.goto(`/search?q=${encodeURIComponent(`${kept}ght in Kyoto`)}`);
+  await expect(field(page)).toHaveValue(kept);
+  await expect(note).toBeVisible();
+});

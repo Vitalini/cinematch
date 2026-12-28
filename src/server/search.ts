@@ -1,6 +1,7 @@
 import { sql } from 'drizzle-orm';
 import type { Db } from '../db/client.ts';
 import { filmEffective, seriesEffective } from './overrides.ts';
+import { MAX_QUERY } from './text-limits.ts';
 
 /**
  * The title index: every title and every stored person, normalised once per server process.
@@ -15,8 +16,6 @@ const [EXACT, PREFIX, ALT_EXACT, ALT_PREFIX, WORD, CONTAINS, FUZZY] = [0, 1, 2, 
 type Match = (typeof MATCH_TIERS)[number] | 'person';
 export type Role = 'director' | 'cast';
 
-/** The longest query that is read; the rest is cut. */
-export const MAX_QUERY = 100;
 const MIN_QUERY = 2;
 const MIN_CONTAINS = 3;
 const MIN_FUZZY = 4;

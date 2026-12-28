@@ -16,12 +16,13 @@ import { requestDay } from './request-day.ts';
 import { changedBody, changedByRatings, recommendBody, recommendForProfile } from './recommend-service.ts';
 import { routeWith } from './route.ts';
 import { forgetAnswers, getRuntime, tapKey, type Runtime } from './runtime.ts';
-import { MAX_QUERY, onlyClosest, personFilms, queryIndex, queryPeople, type Hit, type PersonHit } from './search.ts';
+import { onlyClosest, personFilms, queryIndex, queryPeople, type Hit, type PersonHit } from './search.ts';
 import { removeWatch, seriesStates, seriesViews, setWatch, UNSEEN_SERIES, unwatchBody, watchBody, watchedSeries, watchedView, type SeriesState, type SeriesView } from './series.ts';
 import { loadStats } from './stats.ts';
 import { badgeProgress, isThemeId, orderThemes, themeOffers, themePack, visibleThemes } from './themes.ts';
 import { fromOtherOrigin, NO_PROFILE, readSession, removeProfile, signedProfileId, startSession, writeProfile, type Written } from './session.ts';
 import type { LookupSuitability } from './suitability.ts';
+import { cleanQuery } from './text-limits.ts';
 
 /** Rated films a profile needs before onboarding counts as done. */
 export const ONBOARDING_MIN_MARKS = 10;
@@ -118,8 +119,6 @@ export async function handleChanged(rt: Runtime, req: Request): Promise<Response
   return changed ? json({ changedByRatings: changed }) : fail(404, 'unknown_request', 'This request is not known.');
 }
 
-/** The search text of a request, trimmed and cut to the longest query the index reads. */
-export const cleanQuery = (q: string | null | undefined) => (q ?? '').trim().slice(0, MAX_QUERY);
 const queryOf = (url: URL) => cleanQuery(url.searchParams.get('q'));
 
 /**
