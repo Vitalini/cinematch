@@ -811,10 +811,6 @@ html:has(.about-bar) {
   justify-self: start;
 }
 
-.badges + .button {
-  margin-top: var(--space-4);
-}
-
 .badges-list {
   display: grid;
   gap: var(--space-2);
@@ -899,12 +895,6 @@ html:has(.about-bar) {
 @media (min-width: 640px) {
   .badges-list {
     grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
-
-@media (min-width: 1000px) {
-  .badges-list {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 }
 
@@ -1445,8 +1435,155 @@ html:has(.about-bar) {
   max-width: 44rem;
 }
 
+/* The numbers and the badges, and the two lists. */
+.you-summary,
+.you-lists {
+  display: grid;
+  align-content: start;
+  gap: var(--space-7);
+  min-width: 0;
+}
+
+.you-a .you-summary {
+  gap: var(--space-5);
+}
+
 .you-count {
   font-size: var(--text-m);
+}
+
+.you-count .link-button {
+  display: flex;
+  width: fit-content;
+  gap: var(--space-2);
+  margin-top: -12px;
+}
+
+.you-count .state {
+  margin-top: var(--space-3);
+}
+
+.you-metrics {
+  display: grid;
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
+  margin: 0;
+  padding: var(--space-3) 0;
+  border-radius: var(--radius-l);
+  background: var(--surface);
+  text-align: center;
+}
+
+.you-metrics > div {
+  display: flex;
+  flex-direction: column-reverse;
+  justify-content: end;
+  gap: var(--space-1);
+  overflow-wrap: anywhere;
+}
+
+.you-metrics > div + div {
+  border-inline-start: 1px solid var(--rule);
+}
+
+.you-metrics dt {
+  color: var(--ink-muted);
+  font-size: var(--text-2xs);
+  font-weight: var(--weight-medium);
+}
+
+.you-metrics dd {
+  margin: 0;
+  font-size: var(--text-l);
+  font-weight: var(--weight-semibold);
+  letter-spacing: var(--tracking-heading);
+  line-height: var(--leading-xl);
+}
+
+/* "about" stands on the line of its time; on a phone the time takes more of the row for it. */
+.you-metrics:has(.stat-about) {
+  grid-auto-columns: minmax(0, auto);
+}
+
+.you-metrics .stat-about {
+  display: inline;
+  font-size: var(--text-2xs);
+  letter-spacing: normal;
+}
+
+.you .badges {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.you .badges > .help {
+  display: none;
+}
+
+.you .badges-item {
+  padding-block: var(--space-2);
+}
+
+/* On a wide window: the lists on the left, the numbers and the badges on the right. */
+@media (min-width: 1000px) {
+  .you-page {
+    max-width: var(--library);
+    margin-inline: auto;
+  }
+
+  .you-page .hero {
+    padding-top: 33px;
+  }
+
+  .you-a .you {
+    grid-template-columns: minmax(0, 43fr) minmax(0, 57fr);
+    gap: var(--space-6) var(--space-7);
+    align-items: start;
+    max-width: none;
+  }
+
+  .you-a .you-lists {
+    grid-area: 1 / 1;
+    gap: var(--space-6);
+  }
+
+  .you-a .you-summary {
+    grid-area: 1 / 2;
+    gap: var(--space-6);
+  }
+
+  .you .badges > .help {
+    display: block;
+    margin: 0;
+  }
+
+  .you .badges-item {
+    padding-block: var(--space-3);
+  }
+
+  .you-metrics {
+    padding-block: var(--space-4);
+  }
+
+  .you-metrics dt {
+    font-size: var(--text-xs);
+  }
+
+  .you-metrics dd {
+    font-size: var(--text-xl);
+  }
+}
+
+@media (min-width: 1000px) and (max-width: 1119px) {
+  .you .badges-item {
+    gap: var(--space-2);
+    padding-inline: var(--space-2);
+  }
+
+  .you .badges-icon {
+    width: var(--space-6);
+    height: var(--space-6);
+  }
 }
 
 /* The text, not its padding, starts at the edge of the column. */

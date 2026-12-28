@@ -29,6 +29,32 @@ export function newlyEarned(before: readonly Badge[], after: readonly Badge[]): 
   return after.filter((b) => b.earned && !had.has(badgeKey(b)));
 }
 
+/** The place of the badges while they load: a heading, as many blank panels as show at first, and room for the button. */
+export function BadgesLoading() {
+  return (
+    <div className="badges" aria-hidden="true" data-testid="badges-loading">
+      <div className="badges-head">
+        <h2 className="section-title">{t.badges.title}</h2>
+        <p className="note">{'\u00a0'}</p>
+      </div>
+      <p className="help">{t.badges.lead}</p>
+      <ul className="badges-list">
+        {Array.from({ length: BADGES_SHOWN }, (_, i) => (
+          <li key={i} className="badges-item">
+            <span className="badges-icon" />
+            <div className="badges-text">
+              <p className="badges-name">{'\u00a0'}</p>
+              <p className="badges-what">{'\u00a0'}</p>
+              <div className="badges-meter" />
+            </div>
+          </li>
+        ))}
+      </ul>
+      <span className="button button-ghost button-small">{'\u00a0'}</span>
+    </div>
+  );
+}
+
 /**
  * The theme badges with their progress ("7/10"): six, then "Show all".
  */
