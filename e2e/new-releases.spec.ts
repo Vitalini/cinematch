@@ -740,6 +740,10 @@ test.describe('the whole lists', () => {
     await expect(film.getByRole('button')).toHaveCount(1);
     await expect(film.getByRole('radio')).toHaveCount(0);
     await expect(film.getByTestId('row-line')).toHaveCount(0);
+    await film.getByRole('link').first().focus();
+    await page.keyboard.press('Escape');
+    await expect(film.locator('.film-row-open')).toBeFocused();
+    await expect(film).not.toContainText(t.releases.expectedDays);
   });
 
   test('the order "For your taste" says how many films it compared, and why', async ({ page }) => {

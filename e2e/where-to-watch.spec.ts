@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { t } from '../src/i18n/index.ts';
 import { faint } from './contrast.ts';
+import { openRow, searchRow } from './lists.ts';
 import { settled, shiftInside } from './paint.ts';
 import { askMood, openDetail, pickCards, showPick } from './pick-helpers.ts';
 import { openIn, type Theme } from './theme.ts';
@@ -328,3 +329,23 @@ for (const theme of ['light', 'dark'] as Theme[]) {
     }
   });
 }
+
+test('Escape in the open list of regions leaves the film open, and the next one closes it', async ({ page }) => {
+  await page.goto('/search?q=memento');
+  const memento = searchRow(page, 'Memento');
+  await openRow(memento);
+  const region = memento.getByRole('combobox');
+  const listOpen = () => region.evaluate((el) => el.matches(':open'));
+  await region.focus();
+  await page.keyboard.press('Space');
+  await expect.poll(listOpen).toBe(true);
+  await page.keyboard.press('Escape');
+  await expect(region).toBeFocused();
+  // The keys of a test go to the page and not to the open list, so the test itself closes the list.
+  await region.blur();
+  await expect.poll(listOpen).toBe(false);
+  await region.focus();
+  await page.keyboard.press('Escape');
+  await expect(region).toHaveCount(0);
+  await expect(memento.locator('.film-row-open')).toBeFocused();
+});

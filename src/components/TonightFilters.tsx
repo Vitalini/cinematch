@@ -3,6 +3,7 @@
 import { SlidersHorizontal } from 'lucide-react';
 import type { Company } from '../engine/types.ts';
 import { t } from '../i18n/index.ts';
+import { closesOnEscape } from './escape.ts';
 import { RadioGroup } from './RadioGroup.tsx';
 
 export const RUNTIMES = ['any', '90', '100', '120', '150'] as const;
@@ -31,7 +32,7 @@ export const limitsLine = (minutes: number | null, company: Company | null, less
 
 /**
  * The company, the length and how well known the films are, behind "Change limits" on the line
- * that names them. A choice applies at once; "Done" only closes the panel. The page holds `open`, so a card can open the limits.
+ * that names them. A choice applies at once; "Done" and Escape only close the panel. The page holds `open`, so a card can open the limits.
  */
 export function TonightFilters({
   open,
@@ -58,7 +59,7 @@ export function TonightFilters({
   preset: boolean;
 }) {
   return (
-    <div className="limits">
+    <div className="limits" onKeyDown={(e) => open && closesOnEscape(e) && onDone()}>
       <div className="limits-row">
         <SlidersHorizontal className="icon" aria-hidden="true" />
         <div className="limits-text">

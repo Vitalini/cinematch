@@ -41,6 +41,22 @@ test('a title typed with its year is the film itself, not the closest one', asyn
   await expect(searchRow(page, 'Memento')).toBeVisible();
 });
 
+test('Escape closes an open film and goes back to its row', async ({ page }) => {
+  await page.goto('/search?q=memento');
+  const memento = searchRow(page, 'Memento');
+  const opener = memento.locator('.film-row-open');
+  await opener.press('Enter');
+  const inside = memento.getByRole('radio').first();
+  await inside.focus();
+  await page.keyboard.press('Escape');
+  await expect(opener).toBeFocused();
+  await expect(opener).toHaveAttribute('aria-expanded', 'false');
+  await expect(memento.getByRole('radio')).toHaveCount(0);
+  // It only closes: on a closed row the key does nothing.
+  await page.keyboard.press('Escape');
+  await expect(opener).toHaveAttribute('aria-expanded', 'false');
+});
+
 test('Find with nothing, spaces or one letter says what the field needs', async ({ page }) => {
   await page.goto('/search');
   const line = page.getByTestId('search-scope');

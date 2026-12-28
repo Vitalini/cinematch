@@ -117,7 +117,7 @@ This is [no parental control](limitations.md#age-and-suitability). The rules for
 tolerates a typo or two.
 
 1. Open **Search** and type a title, a director or an actor.
-2. Open a row to rate the film, save it or ask for something like it.
+2. Open a row to rate the film, save it or ask for something like it. **Escape** closes it, as in every list.
 
 **TV series**: mark a series seen in full or by seasons and rate it; watch time counts toward
 Stats.
