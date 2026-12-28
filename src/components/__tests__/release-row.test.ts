@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { ReleaseChannel } from '../../db/schema.ts';
 import { t } from '../../i18n/index.ts';
 import type { ProfileReleaseItem } from '../../server/releases.ts';
@@ -68,5 +68,27 @@ describe('the facts of a new release', () => {
     const order = [t.releases.days, '2 January 2020', t.releases.expectedDays, '4 March 2999'].map((text) => html.indexOf(`>${text}<`));
     expect(order).toEqual([...order].sort((a, b) => a - b));
     expect(order).not.toContain(-1);
+  });
+
+  describe('on the day itself', () => {
+    afterEach(() => {
+      vi.useRealTimers();
+      vi.unstubAllEnvs();
+    });
+    // The calendar of the viewer can be a day behind or before the one of UTC.
+    it.each([
+      ['America/Los_Angeles', '2027-03-05T02:00:00Z'],
+      ['UTC', '2027-03-04T12:00:00Z'],
+      ['Pacific/Auckland', '2027-03-03T20:00:00Z'],
+    ])('expects a film to come today in %s, and not one of the day before', (zone, now) => {
+      vi.stubEnv('TZ', zone);
+      vi.useFakeTimers({ now: new Date(now), toFake: ['Date'] });
+      const base = { country: null, placeKind: 'none', channel: null, source: 'wikidata', revision: null } as const;
+      const item = { id: 'Q1', title: 'Out Today', genres: [], runtimeMin: null, channels: [], articleUrl: 'https://en.wikipedia.org/wiki/X', releases: [{ ...base, day: '2027-03-03' }, { ...base, day: '2027-03-04' }] } as unknown as ProfileReleaseItem;
+      const html = renderToStaticMarkup(createElement(ReleaseDetail, { item, saves: {} as ReleaseSaves, soon: true }));
+      const order = [t.releases.days, '3 March 2027', t.releases.expectedDays, '4 March 2027'].map((text) => html.indexOf(`>${text}<`));
+      expect(order).toEqual([...order].sort((a, b) => a - b));
+      expect(order).not.toContain(-1);
+    });
   });
 });

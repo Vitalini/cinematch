@@ -47,11 +47,12 @@ export function releaseDays(releases: ProfileReleaseItem['releases']): Array<[da
 }
 
 /** All that is known of a film without a card. What no source states is left out, and nothing is made up for it. */
-function ReleasePanel({ item }: { item: ProfileReleaseItem }) {
+function ReleasePanel({ item, soon }: { item: ProfileReleaseItem; soon: boolean }) {
   // A stated day that is still to come, such as a later cinema release, is not a release yet. A film to come can
-  // have a day that is past, such as a festival.
-  const today = new Date().toISOString().slice(0, 10);
-  const [past, expected] = [false, true].map((later) => releaseDays(item.releases.filter((r) => r.day > today === later)));
+  // have a day that is past, such as a festival; its day is expected until the calendar of the viewer has passed it.
+  const now = new Date();
+  const today = (soon ? new Date(now.getTime() - now.getTimezoneOffset() * 60_000) : now).toISOString().slice(0, 10);
+  const [past, expected] = [false, true].map((later) => releaseDays(item.releases.filter((r) => (r.day > today || (soon && r.day === today)) === later)));
   const facts = [
     item.genres.length > 0 && [t.releases.genre, item.genres.map(genreLabel).join(', ')],
     item.runtimeMin != null && [t.releases.runtime, t.card.minutes(item.runtimeMin)],
@@ -102,7 +103,7 @@ export type ReleaseSaves = ReturnType<typeof useReleaseSaves>;
  */
 export function ReleaseDetail({ item, saves, soon = false }: { item: ProfileReleaseItem; saves: ReleaseSaves; soon?: boolean }) {
   const { film } = item;
-  if (!film || soon) return <ReleasePanel item={item} />;
+  if (!film || soon) return <ReleasePanel item={item} soon={soon} />;
   const listed = saves.isListed(item);
   const message = saves.messageOf(item.id);
   return (
