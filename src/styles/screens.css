@@ -1625,6 +1625,20 @@ html:has(.about-bar) {
   max-width: 44rem;
 }
 
+/* On a wide window the title, the field and its note are one centred column over both columns of results. */
+@media (min-width: 1000px) {
+  .search-a :is(.hero, .search-screen > form) {
+    width: 100%;
+    max-width: 44rem;
+    margin-inline: auto;
+    text-align: center;
+  }
+
+  .search-a .search-input {
+    text-align: start;
+  }
+}
+
 .search-status:not(:has(.note, .state)) {
   position: absolute;
 }

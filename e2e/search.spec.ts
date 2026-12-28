@@ -311,4 +311,18 @@ test.describe('on a desktop', () => {
     await expect(page).toHaveURL(/\/search\?q=kikis(\+|%20)delivery$/);
     await expect(page.getByTestId('search-film').first()).toContainText("Kiki's Delivery Service");
   });
+
+  test('the title, the field and its note stand in the middle over the results', async ({ page }) => {
+    await page.goto('/search?q=the');
+    const middle = async (selector: string) => {
+      const box = (await page.locator(selector).first().boundingBox())!;
+      return Math.round(box.x + box.width / 2);
+    };
+    const results = await middle('.film-rows');
+    for (const part of ['.hero', 'form[role="search"]']) {
+      expect(Math.abs((await middle(part)) - results), part).toBeLessThanOrEqual(1);
+      await expect(page.locator(part)).toHaveCSS('text-align', 'center');
+    }
+    await expect(field(page)).toHaveCSS('text-align', 'start');
+  });
 });
