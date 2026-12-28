@@ -524,6 +524,7 @@
 /* Results that are only the closest titles say so above the list. */
 .search-closest {
   margin-top: var(--space-2);
+  overflow-wrap: anywhere;
 }
 
 /* The status line after a film is added from search: the film, and Undo. */
@@ -1657,6 +1658,7 @@ html:has(.about-bar) {
 }
 
 .link-row-name {
+  overflow-wrap: anywhere;
   font-weight: var(--weight-medium);
 }
 
@@ -1805,6 +1807,11 @@ html:has(.about-bar) {
   .library > .view-switch {
     margin-inline: auto;
   }
+}
+
+/* The typed words stand in it, also a word wider than the screen. */
+.search-status {
+  overflow-wrap: anywhere;
 }
 
 .search-status:not(:has(.note, .state)) {
