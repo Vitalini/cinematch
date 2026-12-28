@@ -7,7 +7,7 @@ import https from 'node:https';
  * pass the socket on, so `emit` of the HTTP servers is wrapped: on each `request` event the header
  * is set from `req.socket.remoteAddress`, replacing any value the client sent. Next.js accepts
  * requests before it runs the instrumentation and holds them until it is ready, so the install also
- * tags those. The value is signed with a random key of this process, so a client value that reaches
+ * tags the first waiting request of each HTTP socket. The value is signed with a random key of this process, so a client value that reaches
  * a handler unreplaced does not verify. A request without a valid stamp is not local, so a missing
  * install fails closed.
  */
@@ -44,11 +44,17 @@ function tag(req: http.IncomingMessage): void {
 
 /**
  * Tags the requests whose `request` event is already over. Only the open sockets of the process lead
- * to them, through internals of Node.js: where those differ (HTTPS), such a request stays untagged.
+ * to them, through internals of Node.js. A socket shows the request it answers now, so one queued
+ * behind it (pipelining) stays untagged, and so does one over HTTPS. Untagged is not local. If the
+ * internals change, the scan stops and the start goes on.
  */
 function tagWaiting(): void {
   const { _getActiveHandles: handles } = process as { _getActiveHandles?: () => Array<{ _httpMessage?: unknown }> };
-  for (const { _httpMessage: res } of handles?.() ?? []) if (res instanceof http.ServerResponse) tag(res.req);
+  try {
+    for (const { _httpMessage: res } of handles?.() ?? []) if (res instanceof http.ServerResponse) tag(res.req);
+  } catch {
+    // The requests not reached stay untagged: refused, as without the scan.
+  }
 }
 
 export function installPeerTag(): void {

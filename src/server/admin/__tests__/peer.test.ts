@@ -1,6 +1,6 @@
 import http from 'node:http';
 import type { AddressInfo } from 'node:net';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { isLocal } from '../access.ts';
 import { installPeerTag, PEER_HEADER, peerStamp, stampedPeer } from '../peer.ts';
 
@@ -46,6 +46,22 @@ describe('the peer tag', () => {
 
   it('covers a request that was accepted before the install and is still waiting, with the address of its own socket', () => {
     expect(early).toEqual(['127.0.0.1', '127.0.0.1', '192.168.1.20']);
+  });
+
+  it.each<[string, unknown]>([
+    ['are missing', undefined],
+    ['throw', () => { throw new Error('gone'); }],
+    ['give no list', () => 5],
+    ['give an empty entry', () => [null]],
+    ['give a response without its request', () => [{ _httpMessage: Object.create(http.ServerResponse.prototype) }]],
+  ])('installs without an error when the Node.js internals %s, and tags later requests', async (_, handles) => {
+    vi.stubGlobal('process', Object.create(process, { _getActiveHandles: { value: handles } }));
+    try {
+      expect(() => installPeerTag()).not.toThrow();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+    expect(await ask()).toBe('127.0.0.1');
   });
 
   it('does not verify a client value that was never replaced', () => {

@@ -80,6 +80,9 @@ give other picks. An edit of a title on the server changes no version.
 `local` is no barrier behind a proxy or a tunnel on the same machine, because the requests they
 forward can look local. Before you start one, set `off`, or `open` on purpose.
 
+While the server starts, a local call over HTTPS, or one pipelined behind another on its connection,
+can get 403: send it again after the start.
+
 > [!WARNING]
 > `PUBLIC_API=open` opens the public path only, but the screens and `/api/v1/` use the same port and
 > have no login. Never expose the port itself. Put a proxy in front that passes `/api/public/v1/`
