@@ -1796,6 +1796,17 @@ html:has(.about-bar) {
   }
 }
 
+/* So do the title and the views of My list. */
+@media (min-width: 1000px) {
+  .library > .hero:has(#list-title) {
+    text-align: center;
+  }
+
+  .library > .view-switch {
+    margin-inline: auto;
+  }
+}
+
 .search-status:not(:has(.note, .state)) {
   position: absolute;
 }

@@ -11,7 +11,7 @@ no releases yet.
 
 - You shows three numbers (films rated, films loved, time watched) and the theme badges at once, and stands
   in two columns on a wide window. The stats screen is named "Your stats" and has no badges.
-- On a wide window the title and the field of Search stand in the middle over the results.
+- On a wide window the title and the field of Search, and the title and the views of My list, stand in the middle.
 - The README is a short front page. The guide, the setup, the APIs, the evaluation and the limitations have
   pages of their own in `docs/`, and `npm run links` checks every link between them.
 - New look: a cinema street at sunset opens Tonight, and every film has a scene of its own, drawn in the
@@ -96,8 +96,8 @@ no releases yet.
 
 - "Where to watch" in the film details, with the optional TMDB layer: the services that stream, rent or sell the
   film in your region, the day of the data and the credit of JustWatch. The region starts from the languages or
-  the time zone of your browser. You can change it, and your choice stays in your browser. The services never choose a film: for "on Netflix" in a request, the page says so and says
-  where the services are. Run `npm run tmdb:enrich` once more to get the data, then every 25 days.
+  the time zone of your browser. You can change it, and your choice stays in your browser. The services never
+  choose a film: for "on Netflix" in a request, the page says so and says where the services are. Run `npm run tmdb:enrich` once more to get the data, then every 25 days.
 - "At home" on New releases: films with a stated streaming, TV or video release. The page also says how many
   films state no channel.
 - New releases and Coming soon: films first released worldwide in the last 8 weeks, and films expected in
