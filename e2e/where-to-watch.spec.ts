@@ -36,41 +36,76 @@ async function openPick(page: Page, picks: boolean[], n = 0) {
   return card;
 }
 
-test('a person chooses the region once: no guess and no request before, then every film shows its services with the credit', async ({ page }) => {
-  const asked = asks(page);
-  const picks = await askPicks(page);
-  await openPick(page, picks);
-  await expect(regionOf(page)).toHaveAccessibleName(t.watch.chooseRegion);
-  await expect(regionOf(page)).toHaveValue('');
-  await expect(answerOf(page)).toHaveCount(0);
-  expect(asked).toEqual([]);
+for (const [source, settings] of [
+  ['language', { locale: 'en-CA', timezoneId: 'Europe/Paris' }],
+  ['time zone', { locale: 'en', timezoneId: 'America/Toronto' }],
+] as const) {
+  test.describe(`a browser that names the region by its ${source}`, () => {
+    test.use(settings);
+    test('shows the services at once and says where the region comes from; a choice wins and is kept', async ({ page }) => {
+      const errors: string[] = [];
+      page.on('pageerror', (e) => errors.push(e.message));
+      const asked = asks(page);
+      const stored = () => page.evaluate((key) => localStorage.getItem(key), KEY);
+      const picks = await askPicks(page);
+      await openPick(page, picks);
+      await expect(regionOf(page)).toHaveAccessibleName(t.watch.browserRegion);
+      await expect(regionOf(page)).toHaveValue('CA');
+      await expect(answerOf(page)).toContainText('Lantern Play');
+      expect(await stored()).toBeNull();
+      expect(asked.map((url) => new URL(url).host)).toEqual([new URL(page.url()).host]);
 
-  await regionOf(page).focus();
-  await regionOf(page).selectOption({ label: 'Canada' });
-  await expect(answerOf(page)).toContainText('Stream Lantern Play');
-  await expect(answerOf(page)).toContainText('Rent Orchard Rentals, Paper Reel');
-  await expect(answerOf(page)).toContainText(/Checked on \d+ [A-Z][a-z]+\./);
-  await expect(regionOf(page)).toHaveAccessibleName(t.watch.changeRegion);
-  await expect(regionOf(page)).toBeFocused();
-  const credit = answerOf(page).getByRole('link', { name: t.watch.credit });
-  await expect(credit).toHaveText(t.watch.credit);
-  // The page of the film: a link that names the region would tell it to TMDB.
-  await expect(credit).toHaveAttribute('href', /^https:\/\/www\.themoviedb\.org\/movie\/\d+$/);
+      await regionOf(page).selectOption('US');
+      await expect(regionOf(page)).toHaveAccessibleName(t.watch.changeRegion);
+      await expect(answerOf(page)).toContainText('Invented Channel 1');
+      expect(await stored()).toBe('US');
+      await page.reload();
+      await openPick(page, await askPicks(page));
+      await expect(regionOf(page)).toHaveValue('US');
+      await expect(regionOf(page)).toHaveAccessibleName(t.watch.changeRegion);
+      expect(errors).toEqual([]);
+    });
+  });
+}
 
-  await openPick(page, picks, 1);
-  await expect(answerOf(page)).toContainText('Lantern Play');
-  await regionOf(page).selectOption('US');
-  await expect(answerOf(page)).toContainText('Invented Channel 1');
-  await openPick(page, picks);
-  await expect(regionOf(page)).toHaveValue('US');
-  await expect(answerOf(page)).toContainText('Invented Channel 1');
-  await expect(answerOf(page)).not.toContainText('Lantern Play');
+test.describe('a browser that names no region', () => {
+  test.use({ locale: 'en', timezoneId: 'UTC' });
+  test('a person chooses the region once: no request before, then every film shows its services with the credit', async ({ page }) => {
+    const asked = asks(page);
+    const picks = await askPicks(page);
+    await openPick(page, picks);
+    await expect(regionOf(page)).toHaveAccessibleName(t.watch.chooseRegion);
+    await expect(regionOf(page)).toHaveValue('');
+    await expect(answerOf(page)).toHaveCount(0);
+    expect(asked).toEqual([]);
 
-  await page.reload();
-  await openPick(page, await askPicks(page));
-  await expect(regionOf(page)).toHaveValue('US');
-  // The region goes to this server only, and only for a film that is open.
-  expect(new Set(asked.map((url) => new URL(url).host))).toEqual(new Set([new URL(page.url()).host]));
+    await regionOf(page).focus();
+    await regionOf(page).selectOption({ label: 'Canada' });
+    await expect(answerOf(page)).toContainText('Stream Lantern Play');
+    await expect(answerOf(page)).toContainText('Rent Orchard Rentals, Paper Reel');
+    await expect(answerOf(page)).toContainText(/Checked on \d+ [A-Z][a-z]+\./);
+    await expect(regionOf(page)).toHaveAccessibleName(t.watch.changeRegion);
+    await expect(regionOf(page)).toBeFocused();
+    const credit = answerOf(page).getByRole('link', { name: t.watch.credit });
+    await expect(credit).toHaveText(t.watch.credit);
+    // The page of the film: a link that names the region would tell it to TMDB.
+    await expect(credit).toHaveAttribute('href', /^https:\/\/www\.themoviedb\.org\/movie\/\d+$/);
+
+    await openPick(page, picks, 1);
+    await expect(answerOf(page)).toContainText('Lantern Play');
+    await regionOf(page).selectOption('US');
+    await expect(answerOf(page)).toContainText('Invented Channel 1');
+    await openPick(page, picks);
+    await expect(regionOf(page)).toHaveValue('US');
+    await expect(answerOf(page)).toContainText('Invented Channel 1');
+    await expect(answerOf(page)).not.toContainText('Lantern Play');
+
+    await page.reload();
+    await openPick(page, await askPicks(page));
+    await expect(regionOf(page)).toHaveValue('US');
+    // The region goes to this server only, and only for a film that is open.
+    expect(new Set(asked.map((url) => new URL(url).host))).toEqual(new Set([new URL(page.url()).host]));
+  });
 });
 
 test('a region without a service says what is known and when, never that the film is not available', async ({ page }) => {
@@ -116,10 +151,10 @@ test('with a blocked storage the choice holds for the page', async ({ page }) =>
 });
 
 test.describe('a late answer', () => {
-  for (const [width, region] of [[320, 'US'], [390, 'CA'], [390, 'FR'], [1440, 'US']] as const) {
-    test(`moves nothing at ${width} px (${region})`, async ({ page }) => {
+  for (const [width, region] of [[320, 'US'], [390, 'CA'], [390, 'FR'], [1440, 'US'], [390, null], [1440, null]] as const) {
+    test(`moves nothing at ${width} px (${region ?? 'the region of the browser'})`, async ({ page }) => {
       await page.setViewportSize({ width, height: 900 });
-      await keep(page, region);
+      if (region) await keep(page, region);
       let answer = () => {};
       const held = new Promise<void>((resolve) => (answer = resolve));
       await page.route(/\/watch\?/, async (route) => (await held, await route.continue()));

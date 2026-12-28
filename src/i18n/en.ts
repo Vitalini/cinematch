@@ -678,6 +678,8 @@ export const en = {
     title: 'Where to watch',
     chooseRegion: 'Choose your region',
     changeRegion: 'Change region',
+    /** Beside a region that nobody chose yet. */
+    browserRegion: 'Region from your browser',
     noRegion: 'No region chosen',
     kinds: { stream: 'Stream', rent: 'Rent', buy: 'Buy' },
     none: (region: string) => `No service known in ${inRegion(region)}.`,
@@ -858,7 +860,7 @@ export const en = {
     tmdbTitle: 'TMDB',
     tmdb: 'This product uses TMDB and the TMDB APIs but is not endorsed, certified, or otherwise approved by TMDB.',
     tmdbUse: 'Optional, and off without a TMDB token. The rating in the film details comes from TMDB. TMDB data is shown only: it never reaches a model or the public API, and never affects which films are picked.',
-    tmdbWatch: 'The services in “Where to watch” are data of JustWatch, which this app gets through TMDB. They are shown only: they choose no film. The region you choose stays in this browser and goes only to this server.',
+    tmdbWatch: 'The services in “Where to watch” are data of JustWatch, which this app gets through TMDB. They are shown only: they choose no film. The region comes from the languages or the time zone of your browser until you choose one. Your choice stays in this browser. The region goes only to this server.',
     tmdbToken: 'Whoever runs this copy uses their own token, under their own agreement with TMDB.',
     tmdbTerms: 'TMDB API terms of use',
     tmdbStaff: ['TMDB staff on machine learning', 'TMDB staff on image copies'],

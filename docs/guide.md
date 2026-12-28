@@ -176,7 +176,7 @@ streams now. [Release lists](releases.md) holds the rules and the daily refresh.
 </p>
 
 **Where to watch** is another, optional section in the film details. It names the services of your region when they
-are known. [Turn it on](configuration.md#where-to-watch). Services never filter the picks.
+are known. The region starts from the languages or the time zone of your browser, and you can change it there. [Turn it on](configuration.md#where-to-watch). Services never filter the picks.
 
 ## Themes, phone and data
 
