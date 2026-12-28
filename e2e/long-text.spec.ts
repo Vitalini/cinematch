@@ -53,6 +53,17 @@ for (const width of [390, 1290]) {
         await expectWrapped(page, width, text.slice(0, 16));
       }
     });
+
+    test('an unbroken title widens nothing in the search for a film of "About you"', async ({ page }) => {
+      await page.goto('/onboarding?about=edit');
+      await page.getByTestId('about-more').click();
+      await page.getByTestId('about-film-search').fill(UNBROKEN);
+      await expect(page.locator('.search-results')).toContainText(t.onboarding.searchEmpty);
+      await expectWrapped(page, width, 'About you');
+      await page.getByTestId('about-film-search').fill(`memento ${UNBROKEN}`);
+      await page.waitForLoadState('networkidle');
+      await expectWrapped(page, width, 'About you, closest');
+    });
   });
 }
 
@@ -84,4 +95,28 @@ test('the title field holds what the server reads and says that it is full', asy
   await page.goto(`/search?q=${encodeURIComponent(`${kept}ght in Kyoto`)}`);
   await expect(field(page)).toHaveValue(kept);
   await expect(note).toBeVisible();
+});
+
+test('a paste cut inside an emoji leaves no half of it, and the field still says that it is full', async ({ page }) => {
+  for (const [path, input, max] of [['/', request(page), 300], ['/search', field(page), 100]] as const) {
+    await page.goto(path);
+    const note = page.getByTestId('text-full');
+    const short = 'a'.repeat(max - 1);
+    await input.focus();
+    await page.keyboard.insertText(short);
+    await expect(input).toHaveValue(short);
+    await expect(note).toHaveCount(0);
+    await input.fill('');
+    await page.keyboard.insertText(`${short}\u{1F600} and more`);
+    await expect(input).toHaveValue(short);
+    await expect(note).toHaveText(t.fieldFull(max));
+    await page.keyboard.press('Backspace');
+    await expect(note).toHaveCount(0);
+    // An emoji alone finds no room either.
+    await page.keyboard.insertText('a');
+    await expect(note).toHaveCount(0);
+    await page.keyboard.insertText('\u{1F600}');
+    await expect(input).toHaveValue(short);
+    await expect(note).toBeVisible();
+  }
 });

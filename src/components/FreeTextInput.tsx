@@ -56,7 +56,7 @@ export function FreeTextInput({ text, onChange, onSubmit, ref }: { text: string;
             {t.tonight.textShort}
           </p>
         )}
-        <FieldFull text={text} max={MAX_REQUEST} />
+        <FieldFull field={id} text={text} max={MAX_REQUEST} />
       </div>
     </form>
   );

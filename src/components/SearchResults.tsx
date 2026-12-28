@@ -139,7 +139,7 @@ export function SearchResults({ initial: first, person, loved }: { initial: Sear
           {short && query.length < MIN_QUERY ? t.search.short : suitability ? t.search.limited[suitability] : t.search.help}
         </p>
         <div aria-live="polite">
-          <FieldFull text={q} max={MAX_QUERY} />
+          <FieldFull field={id} text={q} max={MAX_QUERY} />
         </div>
       </form>
 

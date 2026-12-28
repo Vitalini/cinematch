@@ -129,7 +129,7 @@ export function FilmSearch({ label, placeholder, action, actionLabel, doneLabel,
       </div>
       <AddedStatus film={added} onUndo={undo} />
       <div aria-live="polite">
-        <FieldFull text={q} max={MAX_QUERY} />
+        <FieldFull field={id} text={q} max={MAX_QUERY} />
         {short && (
           <p className="note" data-testid="film-search-short">
             {t.search.short}
