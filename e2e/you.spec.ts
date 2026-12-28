@@ -127,6 +127,25 @@ test('six badges show at once, the earned and the closest first, and "Show all" 
   await expect(badges).toHaveCount(6);
 });
 
+for (const width of [360, 1120, 1280]) {
+  test(`the longest texts of earned badges move nothing at ${width} px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    let release!: () => void;
+    const held = new Promise<void>((resolve) => { release = resolve; });
+    const badges = ['classics', '2000s', 'romance', 'animation', '1990s', 'documentary'].map((themeId) => ({ themeId, kind: 'loved', count: 10, goal: 10, earned: true }));
+    await page.route('**/api/v1/badges', async (route) => { await held; await route.fulfill({ json: badges }); });
+    await page.goto('/you');
+    await expect(you(page)).toHaveAttribute('data-state', 'ready');
+    await settled(page);
+    const list = async () => (await page.locator('.badges-list').boundingBox())!.height;
+    const before = await list();
+    release();
+    await expect(page.getByTestId('badge')).toHaveCount(6);
+    await settled(page);
+    expect(await list()).toBe(before);
+  });
+}
+
 for (const width of [320, 390, 640, 1000, 1440]) {
   test(`nothing on You moves when its answers come at ${width} px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });
