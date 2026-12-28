@@ -224,7 +224,7 @@ it('stands in front of every public route file, and opens nothing of the app API
     const exported = [...code.matchAll(/^export .*$/gm)].map(([line]) => line).filter((line) => !/^export const (runtime|dynamic) = '/.test(line));
     expect(exported, file).toEqual([expect.stringMatching(/^export const \{ (GET|POST), OPTIONS \} = publicRoute\('\1', \w+\);$/)]);
   }
-  const app = globSync('src/{app/api/v1,server}/**/*.ts', { cwd: fromRoot(), exclude: ['src/server/public/**'] });
+  const app = globSync('src/{app/api/v1,server}/**/*.ts', { cwd: fromRoot() }).filter((file) => !file.startsWith('src/server/public/'));
   expect(app.length).toBeGreaterThan(50);
   expect(app.filter((file) => /access-control-/i.test(readFileSync(fromRoot(file), 'utf8')))).toEqual([]);
 });
