@@ -34,8 +34,8 @@ function useWatch(filmId: string, region: string | null, visits: number) {
 
 /**
  * The services that show a film in the region a person chose, else in the one the browser names.
- * Without a region it only asks for one. The place of the answer is there before the answer, so nothing under it moves. Every state
- * that names a service also names JustWatch.
+ * Without a region it only asks for one. The place of the answer is there before the answer, so
+ * nothing under it moves. Every state that names a service also names JustWatch.
  */
 export function WhereToWatch({ film }: { film: { id: string; title: string } }) {
   const id = useId();
