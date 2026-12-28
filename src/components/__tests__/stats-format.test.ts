@@ -21,12 +21,12 @@ const stats = (): Stats => ({
   minimums: { favourites: 5, rated: 3, personFilms: 2 },
 });
 const render = (load: StatsLoad) => renderToStaticMarkup(createElement(StatsView, { load, onRetry: () => {} }));
-const ready = (s = stats()) => render({ status: 'ready', about: null, stats: s, badges: [] });
+const ready = (s = stats()) => render({ status: 'ready', about: null, stats: s });
 
 describe('Stats formatting and screen', () => {
   it('reuses the starting-point sentence and edit link without a birth year', () => {
     const about: AboutYou = { ...EMPTY_ABOUT, lovedGenres: ['comedy'], neverGenres: ['thriller'] };
-    const html = render({ status: 'ready', stats: stats(), badges: [], about });
+    const html = render({ status: 'ready', stats: stats(), about });
     expect(html).toContain('<div data-testid="stats-about"><section class="about-summary"');
     expect(html).toContain(aboutSentence(about));
     expect(html).toContain('href="/onboarding?about=edit"');
@@ -45,7 +45,7 @@ describe('Stats formatting and screen', () => {
   it('shows saved answers even before the first rating', () => {
     const about: AboutYou = { ...EMPTY_ABOUT, intensity: 'gentle' };
     const s = stats();
-    const html = render({ status: 'ready', stats: { ...s, rated: 0, seen: { ...s.seen, films: 0 } }, badges: [], about });
+    const html = render({ status: 'ready', stats: { ...s, rated: 0, seen: { ...s.seen, films: 0 } }, about });
     expect(html).toContain('data-testid="stats-empty"');
     expect(html).toContain(aboutSentence(about));
   });
@@ -118,16 +118,6 @@ describe('Stats formatting and screen', () => {
     const s = stats(); s.lowData = true; s.seen = { films: 1, series: 0, episodes: 0 }; s.rated = 1;
     expect(ready(s)).toContain('Rate 4 more titles');
     expect(ready(s)).not.toContain('data-testid="stats-genres"');
-  });
-  it('reuses badges in both states with capped progress and a Taste link', () => {
-    const html = render({ status: 'ready', about: null, stats: stats(), badges: [
-      { themeId: 'drama', kind: 'rated', count: 12, goal: 10, earned: true },
-      { themeId: 'drama', kind: 'loved', count: 7, goal: 10, earned: false },
-    ] });
-    expect(html).toContain('data-earned="true"'); expect(html).toContain('data-earned="false"');
-    expect(html).toContain('>10/10<'); expect(html).toContain('>7/10<');
-    expect(html).toContain('data-testid="stats-earn-badges"');
-    expect(html).toContain('Earn more badges on Taste');
   });
   it('announces loading and renders only two headline placeholders', () => {
     const html = render({ status: 'loading' });

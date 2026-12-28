@@ -37,9 +37,8 @@ test('a new profile sees the empty state, and six seen films fill the numbers', 
     await expect(split.locator(`[data-level="${level}"]`)).toContainText(t.stats.levelCount(count, percent));
   }
   await expect(page.getByTestId('stats-most-loved')).toContainText(t.stats.mostLovedTitle);
-  await expect(page.getByTestId('badges')).toBeVisible();
-  await expect(page.getByTestId('badge').first().getByTestId('badge-progress')).toHaveText(/[1-9]\/10/);
-  await expect(page.getByTestId('stats-earn-badges')).toHaveAttribute('href', '/onboarding');
+  // The badges are on You only.
+  await expect(page.getByTestId('badges')).toHaveCount(0);
 
   await expect(page.getByTestId('stats-directors').getByTestId('by-count')).toContainText('Hayao Miyazaki');
   // The fixture stores no cast, so the actors section explains its minimum.
