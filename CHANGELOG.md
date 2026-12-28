@@ -9,6 +9,9 @@ no releases yet.
 
 ### Changed
 
+- You shows three numbers (films rated, films loved, time watched) and the theme badges at once, and stands
+  in two columns on a wide window. The stats screen is named "Your stats" and has no badges.
+- On a wide window the title and the field of Search stand in the middle over the results.
 - The README is a short front page. The guide, the setup, the APIs, the evaluation and the limitations have
   pages of their own in `docs/`, and `npm run links` checks every link between them.
 - New look: a cinema street at sunset opens Tonight, and every film has a scene of its own, drawn in the
