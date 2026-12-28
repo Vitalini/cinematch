@@ -1608,7 +1608,8 @@ html:has(.about-bar) {
   }
 }
 
-@media (min-width: 1000px) and (max-width: 1289px) {
+/* Up to 1299 px: beside a scrollbar a text can still need its second line there. */
+@media (min-width: 1000px) and (max-width: 1299px) {
   .you .badges-item {
     min-height: 5.875rem;
   }
@@ -1672,6 +1673,10 @@ html:has(.about-bar) {
 .link-row-value {
   color: var(--ink-muted);
   font-size: var(--text-s);
+}
+
+.link-row-long {
+  min-height: 2lh;
 }
 
 .you .link-rows {

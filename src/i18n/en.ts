@@ -760,7 +760,7 @@ export const en = {
     documentary: { label: 'Documentary', what: 'documentaries', rated: 'Fact Finder', loved: 'Documentary Fan' },
     crime: { label: 'Crime', what: 'crime films', rated: 'Crime Explorer', loved: 'Crime Buff' },
     fantasy: { label: 'Fantasy', what: 'fantasy films', rated: 'Fantasy Explorer', loved: 'Fantasy Dreamer' },
-    classics: { label: 'Classics', what: 'films made before 1970', rated: 'Classic Explorer', loved: 'Golden Age Fan' },
+    classics: { label: 'Classics', what: 'pre-1970 films', rated: 'Classic Explorer', loved: 'Golden Age Fan' },
     '1970s': { label: '1970s', what: 'films from the 1970s', rated: '1970s Explorer', loved: '1970s Fan' },
     '1980s': { label: '1980s', what: 'films from the 1980s', rated: '1980s Explorer', loved: '1980s Fan' },
     '1990s': { label: '1990s', what: 'films from the 1990s', rated: '1990s Explorer', loved: '1990s Fan' },

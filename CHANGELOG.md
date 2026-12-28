@@ -13,6 +13,8 @@ no releases yet.
 - The title fields take the 100 characters that a search reads, and say when they are full.
 - Escape closes an open film in a list and the limits on Tonight, and the focus goes back to the button that opened them.
 - "Show all" under the badges moves the focus to the first badge it adds, and "Show fewer" back to its button.
+- The links of You keep their place when a long line under "About you" comes, and the text of the Classics
+  badges is shorter ("pre-1970 films"), so it stays on one line on a wide window.
 - A long word without spaces no longer widens Search or Tonight.
 - A day of a film in "Coming soon" that is already past, such as a festival, stands under "Release days", not
   under "Expected release days".
